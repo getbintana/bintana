@@ -209,13 +209,14 @@ Cada una costó una corrida y está en el comentario del parche:
   corto en namespaces distintos comparten la entrada; el árbol tiene ese caso
   en `tests/widgets/Gadgets`, y no lo expone porque ninguna de las dos usa
   nombres desnudos. El namespace del archivo es la mitad que falta.
-- **`for (Btn1 of ...)`** no se rechaza; sí `Btn1 = ...`, `Btn1++` y
-  `delete Btn1`.
-- **Una asignación directa a un nombre del formulario en un `for`/destructuring**
-  es el borde que queda del mismo bloque de solo lectura.
+- **`for (Btn1 of ...)`** también se rechaza: la cabeza es una asignación en
+  cada vuelta, y reemplazaría el control. `Btn1 = ...`, `Btn1++` y
+  `delete Btn1` ya lo estaban.
+- **El destructuring** (`[Btn1] = ...`) es el borde que queda del mismo bloque
+  de solo lectura.
 
 ## Qué haría después
 
-1. Los nombres calificados y `for (Btn of ...)`.
+1. Los nombres calificados (`Gadgets.Stepper`).
 2. La decisión de estilo: migrar los ejemplos y el IDE a nombres desnudos o
    dejar `this.`.

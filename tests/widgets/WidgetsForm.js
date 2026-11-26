@@ -19959,6 +19959,16 @@ class Form1 extends Form {
         for (const src of ["const o = { import: 1 }; o.import;",
                            "const await = 1;", "function await() {}"])
             eq(`and '${src}' is still a script`, Application.CheckSource(src), null);
+
+        /* A `for ... of` head is an assignment on every turn: a bare control
+         * there would replace it, so the compiler refuses it once it is told
+         * the form's names. */
+        const forBad = Application.CheckSource(
+            "class MainForm extends Form { M() { for (Btn of []) {} } }",
+            "MainForm", ["Btn"]);
+        check("a for loop cannot assign a form's control",
+              forBad !== null && /for loop cannot assign/.test(forBad.Message),
+              JSON.stringify(forBad));
     }
 
     /* `typeof x` is safe on an undeclared name, but only written literally --

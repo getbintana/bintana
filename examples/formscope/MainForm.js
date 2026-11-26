@@ -99,6 +99,9 @@ class MainForm extends Form {
         check("delete refused",
               refused("class MainForm extends Form { M() { delete Btn; } }",
                       "cannot delete"), true);
+        check("for refused",
+              refused("class MainForm extends Form { M() { for (Btn of []) {} } }",
+                      "read-only"), true);
 
         /* A class with no `.form` has no form scope: `Lbl` is an ordinary free
          * name there, even though an instance has a property with that name. */
