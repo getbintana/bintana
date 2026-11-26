@@ -19836,6 +19836,12 @@ function* p_binding(ide) {
     check("and the row says which record the fields are from",
           field.Tooltip.includes("Client"), field.Tooltip);
 
+    const fieldGroups = ide.designer.grid.groupsOf(ide.designer.grid.propKeys);
+    const dataGroup = fieldGroups.find((g) => g.title === Locale.Text("Data"));
+    check("the field row is under Data",
+          !!dataGroup && dataGroup.keys.includes("DataField"),
+          JSON.stringify(fieldGroups));
+
     const stray = editor(ide, "DataField");
     check("a field the record does not have is said so too",
           stray.Tooltip.length > 0, stray.Tooltip);
@@ -19851,6 +19857,13 @@ function* p_binding(ide) {
               rec.Items.includes("Client") && rec.Items.includes("Loose"),
               JSON.stringify(rec.Items));
     }
+
+    const formGroups = ide.designer.grid.groupsOf(ide.designer.grid.propKeys);
+    const formData = formGroups.find((g) => g.title === Locale.Text("Data"));
+    check("the form's record and source are under Data",
+          !!formData && formData.keys.includes("Record") &&
+          formData.keys.includes("Source"),
+          JSON.stringify(formGroups));
 
     /* --- the sources the drop-down offers ---------------------------------
      *

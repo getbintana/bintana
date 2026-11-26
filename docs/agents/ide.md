@@ -210,6 +210,12 @@ whole-project count in [`docs/testing.md`](../testing.md) moves with it.
 
 ## The data view
 
+- **The record rows are one group in the grid.** `Record` and `Source` are
+  Form's, `DataField` is every Widget's, and the groups had them scattered
+  between the class's own properties and Behaviour. `DATA` puts them under
+  **Data**; `DataField` joins only once the form names a record, because before
+  that there is no field list to offer and the row's hint says so. A control in
+  a form with no `Record` keeps `DataField` where it was.
 - **It is a page of the side bar and a page of the bottom panel, both built in
   code.** `Data.install()` appends the schema page to `SideStack` and the
   console page to `ConsoleBox`; `MainForm.Form_Open` calls it before

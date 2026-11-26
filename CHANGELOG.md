@@ -109,6 +109,10 @@ three controls, a handler, a run -- and what got in the way.
   carries the two `git config --global …` commands, and the IDE used to leave
   them only in `Salida`; the Commit button looked like it had done nothing.
   The runtime's selectable message now shows Git's own words.
+- **`Record`, `Source` and `DataField` are one Data group** in the property
+  grid. A form that edits a record shows its source beside its record, and a
+  control's field joins them once the form names the record; before that the
+  row stays where it was, with the hint that says why.
 
 ## 0.4.2 — 2026-11-25
 

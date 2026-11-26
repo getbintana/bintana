@@ -181,6 +181,12 @@ const TAB_KEY = "Tab";
 
 const ESSENTIAL = ["Name", TAB_KEY, "Text"];
 
+/* What a form edits and where it reads it, and the field a control shows.
+ * `DataField` is every widget's, but it belongs here only once the form names
+ * a record; before that it stays with the rest, where it has nothing to offer
+ * and the row's hint says why. */
+const DATA = ["Record", "Source", "DataField"];
+
 
 /*
  * `FontScale` and `Opacity` sit with `Font` and not in the group at the end.
@@ -738,17 +744,22 @@ export class PropertyGrid {
 
         const pick = (names) => names.filter((k) => rest.includes(k));
 
-        const own    = rest.filter((k) => !base.includes(k));
+        const data = pick(DATA).filter((k) => k !== "DataField" || this.formRecord());
+        const own    = rest.filter((k) => !base.includes(k) &&
+                                           !data.includes(k));
         const look   = pick(APPEARANCE);
         const place  = pick(LAYOUT);
         const others = rest.filter((k) => !own.includes(k) &&
-                                          !look.includes(k) && !place.includes(k));
+                                          !look.includes(k) &&
+                                          !place.includes(k) &&
+                                          !data.includes(k));
 
         return [
             /* In the order they are written and not sorted: `Name` is the first
              * question and `Text` the second. */
             { title: Locale.Text("Essential"),
               keys: ESSENTIAL.filter((k) => keys.includes(k)) },
+            { title: Locale.Text("Data"), keys: data },
             { title: this.typeName(),   keys: own },
             { title: Locale.Text("Appearance"), keys: look },
             { title: Locale.Text("Layout"),     keys: place },
