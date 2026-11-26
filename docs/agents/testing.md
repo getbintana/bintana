@@ -161,6 +161,14 @@ measured 3.1, 3.2 and 3.5 s in three runs and stopped a release
 which is the thing the test is about. Bound a duration by what it must not
 reach, not by what it usually takes.
 
+**A chain that waits on callbacks needs a ceiling of its own.**
+`testHttpServerHold` builds six `Http.Get` chains and decrements `waiting` only
+when the last one answers; a callback that never came left the suite at the
+runner's 1200-second timeout with no line naming the request. A 30-second
+watchdog calls the same `done` now, so the failure is one red line. The
+watchdog is not an upper bound on an ordinary run -- it is the same rule as the
+paragraph above, for a chain with no `until` around it.
+
 **A test that cannot run says so, in a line or in an assertion.** The optional
 dependencies fork the suite (`no-vte`, `no-gstreamer`, `no-libxml` …), and the
 house style is to assert the refusal branch so the total stays the same in

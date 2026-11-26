@@ -32382,12 +32382,23 @@ function Main() {
         const url = srv.Url.replace(/\/$/, "");
 
         waiting++;
+        let finished = false;
+        let watchdog = null;
         const done = (why) => {
+            if (finished) return;
+            finished = true;
+            if (watchdog) { watchdog.Stop(); watchdog = null; }
             if (why) failures.push(why);
             Application.OnError = onError;
             srv.Stop();
             waiting--;
         };
+        /* A callback that never comes is a hang, and a hang is the runner's
+         * 1200-second timeout with no line saying which request it was. The
+         * chain here is local and answers in a frame or two; thirty seconds is
+         * the same order as `LOOPBACK` without being the whole suite's guard. */
+        watchdog = Timer.After(30000, () => done(
+            "the held-request chain did not finish in 30 s"));
         /* A callback that throws would end the chain with `waiting` still
          * owed -- a hang instead of a red line -- so a throw is a failure and
          * the end of the test. */
