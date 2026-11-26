@@ -1158,6 +1158,15 @@ static bool install_globals(BtaApp *app)
     JS_SetPropertyStr(ctx, application, "Symbols",
                       JS_NewCFunction(ctx, bta_application_symbols, "Symbols", 1));
 
+    /* FormUses(text, class, names) -> { Name, Line, Column }[]
+     *   every bare name the compiler resolves to a `.form`'s scope in `text`,
+     *   with the names of the form passed in. What an editor's rename moves:
+     *   a local, a parameter, a static member, a constructor, a string and a
+     *   comment look like a name and only the compiler knows which ones are
+     *   the control. */
+    JS_SetPropertyStr(ctx, application, "FormUses",
+                      JS_NewCFunction(ctx, bta_application_form_uses, "FormUses", 3));
+
     /* FreeNames(text) -> { Name, Line }[]
      *   every name the text reads, writes or calls that nothing in it
      *   declares and the runtime does not answer — one row per use, in the

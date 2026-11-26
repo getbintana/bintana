@@ -1077,6 +1077,205 @@ static const char *const *form_scope_lookup(JSContext *ctx, JSAtom class_name,
     return (const char *const *)names->pdata;
 }
 
+/* A one-class scope for one compile, on top of the project's.  The editor's
+ * rename compiles the form's text under the names of the `.form` it is editing
+ * -- which are not the project this process is running -- and asks the parser
+ * where each bare name is. */
+typedef struct {
+    char  *class_name;
+    char **names;
+    int    count;
+} FormScopeTemp;
+
+static GPtrArray *g_form_scope_temps;   /* stack, last is current */
+
+static void form_scope_temp_free(gpointer p)
+{
+    FormScopeTemp *t = p;
+    int            i;
+
+    g_free(t->class_name);
+    for (i = 0; i < t->count; i++)
+        g_free(t->names[i]);
+    g_free(t->names);
+    g_free(t);
+}
+
+static const char *const *form_scope_temp_lookup(JSContext *ctx, JSAtom class_name,
+                                                 int *count, void *opaque)
+{
+    if (g_form_scope_temps && g_form_scope_temps->len) {
+        FormScopeTemp *t = g_ptr_array_index(g_form_scope_temps,
+                                             g_form_scope_temps->len - 1);
+        const char    *s = JS_AtomToCString(ctx, class_name);
+
+        if (s) {
+            bool same = !strcmp(s, t->class_name);
+
+            JS_FreeCString(ctx, s);
+            if (same) {
+                *count = t->count;
+                return (const char *const *)t->names;
+            }
+        }
+    }
+    return form_scope_lookup(ctx, class_name, count, opaque);
+}
+
+void bta_form_scope_push(JSContext *ctx, const char *class_name,
+                         const char *const *names, int count)
+{
+    FormScopeTemp *t = g_new0(FormScopeTemp, 1);
+    int            i;
+
+    t->class_name = g_strdup(class_name);
+    t->count      = count > 0 ? count : 0;
+    t->names      = g_new0(char *, t->count > 0 ? t->count : 1);
+    for (i = 0; i < t->count; i++)
+        t->names[i] = g_strdup(names[i]);
+
+    if (!g_form_scope_temps)
+        g_form_scope_temps = g_ptr_array_new_with_free_func(form_scope_temp_free);
+    g_ptr_array_add(g_form_scope_temps, t);
+    JS_SetFormScopeHandler(JS_GetRuntime(ctx), form_scope_temp_lookup, NULL);
+}
+
+void bta_form_scope_pop(JSContext *ctx)
+{
+    if (!g_form_scope_temps || !g_form_scope_temps->len)
+        return;
+
+    g_ptr_array_remove_index(g_form_scope_temps, g_form_scope_temps->len - 1);
+    if (g_form_scope_temps->len)
+        JS_SetFormScopeHandler(JS_GetRuntime(ctx), form_scope_temp_lookup, NULL);
+    else
+        JS_SetFormScopeHandler(JS_GetRuntime(ctx),
+                               g_form_scopes ? form_scope_lookup : NULL, NULL);
+}
+
+/* One bare use, as the compiler saw it. */
+typedef struct {
+    char *name;
+    int   line;
+    int   column;
+} FormUseRow;
+
+typedef struct {
+    GPtrArray *rows;
+} FormUseSink;
+
+static void form_use_row_free(gpointer p)
+{
+    FormUseRow *row = p;
+
+    g_free(row->name);
+    g_free(row);
+}
+
+static void form_use_collect(JSContext *ctx, void *opaque, JSAtom name,
+                             int line, int column)
+{
+    FormUseSink *sink = opaque;
+    const char  *s    = JS_AtomToCString(ctx, name);
+
+    if (!s)
+        return;
+
+    FormUseRow *row = g_new0(FormUseRow, 1);
+
+    row->name   = g_strdup(s);
+    row->line   = line;
+    row->column = column;
+    g_ptr_array_add(sink->rows, row);
+    JS_FreeCString(ctx, s);
+}
+
+/*
+ * `Application.FormUses(text, class, names)`: where the compiler resolved a
+ * bare name to the `.form`'s scope.
+ *
+ * The editor's rename cannot answer this with a pattern: a local, a parameter,
+ * a static member, a constructor, a string and a comment all look like a name,
+ * and only the compiler knows which ones are the control.  This compiles the
+ * text under a **temporary** one-class scope -- the names the caller passes --
+ * and the parser's use handler records every rewrite.
+ */
+JSValue bta_application_form_uses(JSContext *ctx, JSValueConst this_val,
+                                  int argc, JSValueConst *argv)
+{
+    (void)this_val;
+
+    if (argc < 2 || !JS_IsString(argv[0]) || !JS_IsString(argv[1]))
+        return JS_ThrowTypeError(ctx,
+            "Application.FormUses(text, class, names) needs the text and the class");
+
+    const char *text = JS_ToCString(ctx, argv[0]);
+    const char *cls  = JS_ToCString(ctx, argv[1]);
+    if (!text || !cls) {
+        JS_FreeCString(ctx, text);
+        JS_FreeCString(ctx, cls);
+        return JS_EXCEPTION;
+    }
+
+    GPtrArray *names = g_ptr_array_new_with_free_func(g_free);
+    if (argc > 2 && JS_IsArray(argv[2])) {
+        JSValue  lenv = JS_GetPropertyStr(ctx, argv[2], "length");
+        uint32_t n    = 0;
+
+        JS_ToUint32(ctx, &n, lenv);
+        JS_FreeValue(ctx, lenv);
+        for (uint32_t i = 0; i < n; i++) {
+            JSValue     v = JS_GetPropertyUint32(ctx, argv[2], i);
+            const char *s = JS_IsString(v) ? JS_ToCString(ctx, v) : NULL;
+
+            if (s) {
+                if (bta_is_identifier(s))
+                    g_ptr_array_add(names, g_strdup(s));
+                JS_FreeCString(ctx, s);
+            }
+            JS_FreeValue(ctx, v);
+        }
+    }
+
+    FormUseSink sink = { g_ptr_array_new_with_free_func(form_use_row_free) };
+
+    bta_form_scope_push(ctx, cls, (const char *const *)names->pdata,
+                        names->len);
+    JS_SetFormUseHandler(JS_GetRuntime(ctx), form_use_collect, &sink);
+    bta_modules_checking(ctx, true);
+
+    bool    is_module;
+    JSValue compiled = bta_compile(ctx, text, strlen(text), "<form-uses>",
+                                   &is_module);
+
+    bta_modules_checking(ctx, false);
+    JS_SetFormUseHandler(JS_GetRuntime(ctx), NULL, NULL);
+    bta_form_scope_pop(ctx);
+
+    if (JS_IsException(compiled))
+        JS_FreeValue(ctx, JS_GetException(ctx));
+    else
+        JS_FreeUnevaluatedModule(ctx, compiled);
+
+    JSValue out = JS_NewArray(ctx);
+
+    for (guint i = 0; i < sink.rows->len; i++) {
+        FormUseRow *row = g_ptr_array_index(sink.rows, i);
+        JSValue     obj = JS_NewObject(ctx);
+
+        JS_SetPropertyStr(ctx, obj, "Name", JS_NewString(ctx, row->name));
+        JS_SetPropertyStr(ctx, obj, "Line", JS_NewInt32(ctx, row->line));
+        JS_SetPropertyStr(ctx, obj, "Column", JS_NewInt32(ctx, row->column));
+        JS_SetPropertyUint32(ctx, out, i, obj);
+    }
+
+    g_ptr_array_unref(sink.rows);
+    g_ptr_array_unref(names);
+    JS_FreeCString(ctx, text);
+    JS_FreeCString(ctx, cls);
+    return out;
+}
+
 void bta_form_scope_install(JSContext *ctx, const char *dir, GPtrArray *libs,
                             GPtrArray *sources)
 {
@@ -1123,6 +1322,10 @@ const char *bta_form_scope_reserved(JSContext *ctx, const char *name)
 void bta_form_scope_clear(JSContext *ctx)
 {
     JS_SetFormScopeHandler(JS_GetRuntime(ctx), NULL, NULL);
+    if (g_form_scope_temps) {
+        g_ptr_array_unref(g_form_scope_temps);
+        g_form_scope_temps = NULL;
+    }
     if (g_form_scopes) {
         g_hash_table_unref(g_form_scopes->by_class);
         g_hash_table_unref(g_form_scopes->reserved);

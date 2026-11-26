@@ -2,11 +2,11 @@
 
 The traps and decisions of this area, each with what it cost and the rule it left. [`AGENTS.md`](../../AGENTS.md) states the rules that apply to every change; this file is the evidence behind them and the detail that only matters here.
 
-## The twenty-three patches in vendor/
+## The twenty-four patches in vendor/
 
 `vendor/quickjs` is a **submodule** of
 [`getbintana/quickjs`](https://github.com/getbintana/quickjs), branch `bintana`:
-upstream **v0.18.0** plus the twenty-three patches below, one commit each (the eighth
+upstream **v0.18.0** plus the twenty-four patches below, one commit each (the eighth
 carries a fix as a second commit until it is squashed into it). The fork's
 `BINTANA.md` is the recipe; what follows is what each patch does and what
 dropping it costs.
@@ -99,7 +99,7 @@ git push --force-with-lease origin bintana
 git submodule update --remote vendor/quickjs              # and commit the pin
 ```
 
-Then the suite. All twenty-three are marked `Bintana patch` in the source, and
+Then the suite. All twenty-four are marked `Bintana patch` in the source, and
 **dropping one does not fail to build** -- that is the property they share and
 the reason `tests/widgets` asserts each of them (`Decimal`, `JsonFiles`,
 `strictChecks`, `testDebugger`, `testCuratedLanguage`, `ReferenceHint`,
@@ -972,6 +972,28 @@ a form's `Form_Open` and reads `Lbl.Text` in the immediate window; without the
 class atom the answer is *ReferenceError: Lbl is not defined*. The values panel
 still shows `this` and not 98 control rows: what a method names bare is an
 expression the box answers, and the control is under `this` for the tree.
+
+### 24. A compile reports a form's bare uses
+
+`JS_SetFormUseHandler`: the identifier path reports every bare name it resolves
+to a form's scope, with the 1-based line and column it was written at. It is
+called after the read-only/`delete` refusal and only on the road that really
+rewrites the name, so `this.Btn`, a local, a parameter, a static member, a
+constructor, a string and a comment are not reported. `new Btn` is not either.
+
+It exists for a rename. A pattern over a form's `.js` cannot tell a control
+from a local of the same spelling, and the compiler is the only thing that has
+already answered which is which. `Application.FormUses(text, class, names)`
+compiles the text under a **temporary one-class scope** (`bta_form_scope_push`/
+`pop`, which restores the project's handler when it goes) with this handler
+installed, and hands back `{ Name, Line, Column }` in source order; the IDE's
+`FormFiles.renameHandlers` replaces exactly those positions before its `this.`
+and handler patterns run.
+
+**Dropping it does not fail to build**: the call is the only use. `tests/ide`'s
+`prefixes` phase renames a control whose handler and bare reference both move,
+and a local of that name that does not; without the patch the bare reference
+keeps the old name and the assertion says so.
 
 ## The language: what the curation took and what it left
 

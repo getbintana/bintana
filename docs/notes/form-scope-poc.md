@@ -186,8 +186,10 @@ Cada una costó una corrida y está en el comentario del parche:
   muestra `this`, y la ventana inmediata entiende `Lbl.Text`.
 - **La completion ya ofrece los nombres del `.form` como desnudos**, entre los
   locales y los globales (`Completion.formControls`, con el orden del
-  compilador). El **rename** todavía no los mueve: una referencia desnuda no se
-  reconoce como el control en el refactor.
+  compilador). El **rename** mueve las referencias desnudas con
+  `Application.FormUses`: el compilador dice en qué línea y columna cada nombre
+  es el control, y el refactor no toca un local, un estático, un constructor,
+  un string ni un comentario.
 - **El check sí reporta el choque**, en el `.form` y con el mismo par de
   nombres que el runtime (`Names.formReserved`, en `lib/check`), así que el
   problema se ve antes de correr. Lo que falta es que `CheckSource` compile el
@@ -213,6 +215,6 @@ Cada una costó una corrida y está en el comentario del parche:
 
 ## Qué haría después
 
-1. Etapa 2 del plan: el rename; `CheckSource` con el mapa del proyecto.
+1. `CheckSource` con el mapa del proyecto, y los nombres calificados.
 2. La decisión de estilo: migrar los ejemplos y el IDE a nombres desnudos o
    dejar `this.`.

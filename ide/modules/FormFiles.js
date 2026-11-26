@@ -840,12 +840,24 @@ export class FormFiles {
             ? `(${events.map((e) => Regex.Escape(e)).join("|")})`
             : "([A-Za-z0-9]+)";
         const handler = new Regex(`\\b${quoted}_${suffix}\\b`);
+        const scope   = this.formScopeOf(formPath);
         let   moved   = 0;
 
         /* Counted on the text the user is looking at: the file and the tab can
          * differ, and the log line is about what changed where they will read. */
         this.ide.tabs.rewriteSource(File.Relative(jsPath, this.ide.project), (source) => {
             moved = 0;
+            /* The bare names first, at the positions the compiler resolved:
+             * a local, a static member, a constructor and a string are not
+             * among them, which a pattern over the whole file cannot say. */
+            if (scope) {
+                const uses = Application.FormUses(source, scope.Class, scope.Names)
+                                .filter((u) => u.Name === oldName);
+                if (uses.length) {
+                    moved += uses.length;
+                    source = this.replaceFormUses(source, uses, oldName, newName);
+                }
+            }
             source = member.Replace(source, () => {
                 moved++;
                 return `this.${newName}`;
@@ -856,6 +868,63 @@ export class FormFiles {
             });
         });
         return moved;
+    }
+
+    /*
+     * The class and the names a `.form` puts in scope: its class and every
+     * `children`/`components` name, at any depth.  `menus` and `actions` are
+     * deliberately absent -- they bind on the form but are not bare names a
+     * method may use, and `Application.FormUses` would never report one.
+     */
+    formScopeOf(formPath) {
+        let root;
+        try {
+            root = File.LoadJson(File.Absolute(formPath));
+        } catch (e) {
+            return null;
+        }
+        if (!root || typeof root !== "object") return null;
+
+        const names = [];
+        const walk = (nodes) => {
+            for (const node of nodes || []) {
+                if (node && typeof node.name === "string") names.push(node.name);
+                if (node) walk(node.children);
+            }
+        };
+
+        walk(root.children);
+        walk(root.components);
+        return {
+            Class: typeof root.class === "string" ? root.class : File.BaseName(formPath),
+            Names: names,
+        };
+    }
+
+    /*
+     * Replace the bare uses by their line and column, from the end so the
+     * earlier offsets stay true.  The text is checked first: a column the
+     * source does not spell the name at is left alone rather than moved to
+     * whatever is there.
+     */
+    replaceFormUses(source, uses, oldName, newName) {
+        const starts = [0];
+        for (let i = source.indexOf("\n"); i >= 0; i = source.indexOf("\n", i + 1))
+            starts.push(i + 1);
+
+        const rows = [];
+        for (const use of uses) {
+            const from = starts[use.Line - 1];
+            if (from === undefined) continue;
+            const at = from + use.Column - 1;
+
+            if (source.slice(at, at + oldName.length) === oldName)
+                rows.push(at);
+        }
+        rows.sort((a, b) => b - a);
+        for (const at of rows)
+            source = source.slice(0, at) + newName + source.slice(at + oldName.length);
+        return source;
     }
 
     /*

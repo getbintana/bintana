@@ -13390,6 +13390,15 @@
           "Native": true
         },
         {
+          "Name": "FormUses",
+          "Kind": "Method",
+          "Params": 3,
+          "Signature": "(text, class, names)",
+          "Returns": "{ Name, Line, Column }[]",
+          "Doc": "every bare name the compiler resolves to a `.form`'s scope in `text`, with the names of the form passed in. What an editor's rename moves: a local, a parameter, a static member, a constructor, a string and a comment look like a name and only the compiler knows which ones are the control.",
+          "Native": true
+        },
+        {
           "Name": "FreeNames",
           "Kind": "Method",
           "Params": 1,

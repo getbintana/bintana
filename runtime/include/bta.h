@@ -2126,6 +2126,16 @@ void bta_record_init(JSContext *ctx, JSValueConst global, const char *dir,
 void bta_form_scope_install(JSContext *ctx, const char *dir, GPtrArray *libs,
                             GPtrArray *sources);
 void bta_form_scope_clear(JSContext *ctx);
+/* A one-class scope for one compile: `Application.FormUses` compiles a form's
+ * text under its own names without making them the process's.  Push and pop are
+ * nestable and restore the project's scope when the last one goes. */
+void bta_form_scope_push(JSContext *ctx, const char *class_name,
+                         const char *const *names, int count);
+void bta_form_scope_pop(JSContext *ctx);
+/* `Application.FormUses(text, class, names)`: every bare form name the
+ * compiler resolves in `text`, as `{ Name, Line, Column }`, in source order. */
+JSValue bta_application_form_uses(JSContext *ctx, JSValueConst this_val,
+                                  int argc, JSValueConst *argv);
 /* Why `name` cannot be a control -- a class or other top-level name of the
  * program, or a name of the runtime -- or NULL.  The `.form` loader refuses
  * the control with that sentence before building anything. */

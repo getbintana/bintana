@@ -5446,8 +5446,13 @@ function* p_prefixes(ide) {
     const SOURCE = [
         "class Pre extends Form {",
         "    Btn_Click() {",
+        "        Btn.Text = \"x\";",
         "    }",
         "    Btn_Ok_Click() {",
+        "    }",
+        "    Local() {",
+        "        const Btn = { Text: \"local\" };",
+        "        return Btn.Text;",
         "    }",
         "}",
         "",
@@ -5474,6 +5479,9 @@ function* p_prefixes(ide) {
     yield* settled(ide);
     let js = File.Load(File.Join(TMP, "Pre.js"));
     check("moves its own handler", js.includes("Save_Click()"), js);
+    check("and a bare reference to the control", js.includes("Save.Text"), js);
+    check("but not a local of the same name",
+          js.includes("const Btn = { Text:") && js.includes("return Btn.Text;"), js);
     check("and leaves the other control's alone",
           js.includes("Btn_Ok_Click()") && !js.includes("Save_Ok_Click"), js);
 
@@ -5486,6 +5494,7 @@ function* p_prefixes(ide) {
     js = File.Load(File.Join(TMP, "Pre.js"));
     check("and the handler comes back under it",
           js.includes("    Btn_Click()") && js.includes("Btn_Ok_Click()"), js);
+    eq("...as does its bare reference", js.split("Btn.Text").length - 1, 2);
     eq("Btn_Ok's handlers are not Btn's",
        FormFiles.handlersIn(js, "Btn").join(), "Click");
 

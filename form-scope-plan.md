@@ -25,8 +25,8 @@ estático; `./tests/run.sh` quedó verde. La política conservadora del plan
 también: un control que choca con una declaración de nivel superior del
 proyecto o con un nombre del runtime se rechaza al cargar, el check lo reporta
 en el `.form` antes de correr, la completion y el debugger entienden los
-nombres desnudos, y los controles del árbol se renombraron. El detalle, las
-medidas y lo que falta están en
+nombres desnudos, el rename mueve las referencias desnudas y los controles del
+árbol se renombraron. El detalle, las medidas y lo que falta están en
 [`docs/notes/form-scope-poc.md`](docs/notes/form-scope-poc.md).
 
 ## Resumen

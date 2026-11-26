@@ -206,6 +206,8 @@ static void install_application(JSContext *ctx, JSValueConst global,
                       JS_NewCFunction(ctx, js_application_quit, "Quit", 1));
     JS_SetPropertyStr(ctx, application, "Symbols",
                       JS_NewCFunction(ctx, bta_application_symbols, "Symbols", 1));
+    JS_SetPropertyStr(ctx, application, "FormUses",
+                      JS_NewCFunction(ctx, bta_application_form_uses, "FormUses", 3));
     JS_SetPropertyStr(ctx, application, "CheckSource",
                       JS_NewCFunction(ctx, bta_application_check_source,
                                       "CheckSource", 1));
