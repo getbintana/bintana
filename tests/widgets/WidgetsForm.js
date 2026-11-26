@@ -25580,7 +25580,13 @@ class Form1 extends Form {
                () => Widget.PropertyNames("Timer"));
         throws("...and by Methods", () => Widget.Methods("Timer"));
 
-        const timer = Widget.Members("Timer");
+        /* **The completion road**: an editor hands `Sources` over, and for a
+         * FormPart that no source declares the walk reaches `signature_at`'s
+         * `Signatures` fallback, which most classes do not have. It must answer
+         * and not leave an exception pending for the next name the editor
+         * asks about -- `Widget.Members("Timer")` in the IDE after a run was
+         * where that showed. */
+        const timer = Widget.Members("Timer", { Sources: [] });
         const names = (kind) => timer.filter((m) => m.Kind === kind).map((m) => m.Name);
         check("Members answers for it anyway",
               names("Static").includes("After") && names("Static").includes("Every"),

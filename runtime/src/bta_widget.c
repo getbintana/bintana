@@ -2825,6 +2825,15 @@ static JSValue w_remove(JSContext *ctx, JSValueConst this_val,
  */
 static JSValue own_property(JSContext *ctx, JSValueConst obj, const char *name)
 {
+    /* **A thing that is not an object has no own properties, and asking
+     * `JS_GetOwnProperty` would throw** -- leaving the exception pending while
+     * this function answers `undefined`, which is how `signature_at`'s
+     * `Signatures` lookup (a class with no `static Signatures`, which is most
+     * of them) corrupted the context for whoever asked next. `Timer` was the
+     * one that showed it: `Widget.Members("Timer")` in the IDE after a run. */
+    if (!JS_IsObject(obj))
+        return JS_UNDEFINED;
+
     JSAtom               atom = JS_NewAtom(ctx, name);
     JSPropertyDescriptor desc;
     int                  found = JS_GetOwnProperty(ctx, &desc, obj, atom);
