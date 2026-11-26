@@ -15369,6 +15369,11 @@ function* p_check(ide) {
              * `.form` binds a name on the form. */
             { type: "Button", name: "MenuBtn",
               properties: { Menu: [{ name: "MnuOnControl", text: "In" }] } },
+            /* Two names the program already publishes: `Timer` is the
+             * runtime's, `Bad` is this file's own class.  The loader refuses
+             * the form; the project pass says it first. */
+            { type: "Label", name: "Timer", properties: { Text: "runtime" } },
+            { type: "Label", name: "Bad",   properties: { Text: "class" } },
         ],
     }, null, 2));
 
@@ -15433,6 +15438,11 @@ function* p_check(ide) {
           JSON.stringify(said));
     check("a property the class does not have is reported",
           has("Button has no Txt"), JSON.stringify(said));
+    check("a control that takes a runtime name is reported",
+          has("Timer is also a name of the runtime"), JSON.stringify(said));
+    check("...and a control that takes a project name",
+          has("Bad is also a name of the project"), JSON.stringify(said));
+
     /* The form's own file now has the control names in scope in its instance
      * methods: `Label1.Text` is the feature, not a missed `this.`.  The typo
      * below is still a free name and still gets the suggestion. */

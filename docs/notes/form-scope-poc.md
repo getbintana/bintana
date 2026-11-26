@@ -136,7 +136,9 @@ formulario desde otro objeto.
 La migración fue mecánica y no encontró locales ni parámetros que taparan un
 nombre de control. El único choque fue `Scroller` en `StencilsForm`, que es una
 clase del runtime: pasó a `Scroll` en el `.form`, sin usos en el código. El
-`check --strict` de Draw quedó limpio y el selfcheck pasó **629 de 629**. El
+check ya lo reporta en el `.form` antes de correr, así que el próximo choque no
+llega al loader. El `check --strict` de Draw quedó limpio y el selfcheck pasó
+**629 de 629**. El
 código de la app separa ahora dos cosas que antes se veían iguales: los nombres
 del `.form` van desnudos, el modelo y los métodos siguen con `this.`.
 
@@ -185,11 +187,12 @@ Cada una costó una corrida y está en el comentario del parche:
   la herramienta**, no con el mapa del proyecto. La supresión de arriba evita
   el falso positivo, pero un `Btn = 1` en el proyecto no lo reporta el check
   hasta que se le pase el mapa.
-- **El check no reporta el choque antes de correr.** El conjunto reservado vive
-  en el runtime; `lib/check` todavía no lo lee, así que `bintana check` deja
-  pasar un `.form` que el loader va a rechazar. Una declaración posterior en el
-  mismo bloque (`Lbl.Text` antes de `const Lbl`) sigue siendo la mitad que el
-  parser no puede ver.
+- **El check sí reporta el choque**, en el `.form` y con el mismo par de
+  nombres que el runtime (`Names.formReserved`, en `lib/check`), así que el
+  problema se ve antes de correr. Lo que falta es que `CheckSource` compile el
+  texto suelto con el mapa del proyecto. Una declaración posterior en el mismo
+  bloque (`Lbl.Text` antes de `const Lbl`) sigue siendo la mitad que el parser
+  no puede ver.
 - **Un nombre privado de un módulo también se reserva**, aunque no sea visible
   desde otro archivo: el escaneo no distingue un `const` exportado de uno que
   el archivo se guarda. Sobre-restringe un control (lo obliga a `this.Nombre`),
@@ -211,7 +214,5 @@ Cada una costó una corrida y está en el comentario del parche:
 
 1. Etapa 2 del plan: completion, rename, debugger y `CheckSource` con el mapa
    del proyecto.
-2. Llevar el conjunto reservado al check y al IDE: el choque se reporta en el
-   `.form` que se está editando, no recién cuando el formulario se construye.
-3. La decisión de estilo: migrar los ejemplos y el IDE a nombres desnudos o
+2. La decisión de estilo: migrar los ejemplos y el IDE a nombres desnudos o
    dejar `this.`.

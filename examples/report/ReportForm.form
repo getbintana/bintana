@@ -30,7 +30,7 @@
           "children": [
             {
               "type": "Report",
-              "name": "Report",
+              "name": "ReportView",
               "properties": {
                 "Expand": true,
                 "Margin": 8,

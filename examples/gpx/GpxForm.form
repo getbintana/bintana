@@ -98,7 +98,7 @@
     },
     {
       "type": "Overlay",
-      "name": "Map",
+      "name": "Canvas",
       "properties": {
         "HAlign": "Fill",
         "Height": 440,

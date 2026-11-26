@@ -928,6 +928,9 @@ and `components` before building and refuses a control that would take one:
 `Message`→`TxtMessage` (GitForm), `Grid`→`Grid1` (invoices, sales, sheets) and
 `Sheet`→`SheetView` (ReportForm). The map also omits a reserved name, which is
 the compiler's half: a form built in code cannot shadow a class either.
+`lib/check`'s `Names.formReserved` says the same rule on the `.form` while it
+is being edited, so `bintana check` and the IDE's Problems panel report the
+control before a run reaches the loader.
 
 **A bare form name is read-only.** `Btn1.Text = ...` is a property of the
 control, but `Btn1 = ...`, `Btn1++` and `delete Btn1` would replace or remove
