@@ -2607,6 +2607,34 @@ function* p_palette(ide) {
         yield* settled(ide);
     }
 
+    /*
+     * **A form can own more parts than fit.** `uptime` declares five and the
+     * tray showed the first, leaving the rest in a vertical scroll inside a
+     * one-row strip. The tray is a row now, scrolled sideways; every part has
+     * a button and the row is wider than the view when it has to be.
+     */
+    const many = [];
+    for (const type of ["Timer", "Connection", "Model", "HttpClient"]) {
+        palette(ide, type).Click();
+        yield* settled(ide);
+        many.push(ide.designer.selected);
+    }
+    yield* settled(ide);
+    const tray = ide.designer.workspace.partsTray;
+    check("the tray scrolls sideways",
+          !!tray.scroll && tray.scroll.Scrollbars === "Horizontal");
+    check("with every part in the row",
+          !!tray.row && tray.row.Children.length === many.length,
+          `${tray.row ? tray.row.Children.length : "no row"} of ${many.length}`);
+    check("and the row is wider than the tray",
+          !!tray.scroll && tray.scroll.ScrollMaxX > 0,
+          `${tray.scroll ? tray.scroll.ScrollMaxX : "none"}`);
+    for (const part of many) {
+        ide.designer.select(part);
+        ide.designer.deleteSelected();
+        yield* settled(ide);
+    }
+
     /* --- designer: dropping from the palette -----------------------------
      * Dragging a type to the form puts it where it is dropped, instead of in the
      * first free spot.  What arrives here is the runtime's Drop event: the same

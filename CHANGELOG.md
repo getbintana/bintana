@@ -101,6 +101,10 @@ three controls, a handler, a run -- and what got in the way.
   said *no control is named BtnSave: BtnSave_Click will never be called* about
   the handler it had just moved. `Designer.renameControl` moves the version
   now, and `tests/ide` opens the code tab first, as a double click does.
+- **Every component in the tray is reachable.** A form can own more parts than
+  fit; `uptime` declares five and the tray showed the first, leaving the rest
+  in a vertical scroll inside a one-row strip. The tray is a row that scrolls
+  sideways now, so every part has a button.
 
 ## 0.4.2 — 2026-11-25
 

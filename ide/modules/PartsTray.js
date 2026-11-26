@@ -38,18 +38,35 @@ export class PartsTray {
         this.label.VAlign  = "Center";
         this.label.Margin  = 4;
 
-        this.flow = new Flow();
-        this.flow.Spacing  = 4;
-        this.flow.HExpand  = true;
-        this.flow.VAlign   = "Center";
-        this.flow.AcceptDrop = true;
-        this.flow.On("Drop", (type) => {
+        this.row = new Panel();
+        this.row.Name         = "PartsRow";
+        this.row.Arrangement  = "Horizontal";
+        this.row.Spacing      = 4;
+        this.row.HExpand      = false;
+        this.row.VAlign       = "Center";
+        this.row.AcceptDrop   = true;
+        this.row.On("Drop", (type) => {
             if (this.designer && this.designer.isPart(type))
                 this.designer.addPart(type);
         });
 
+        /* **One row, scrolled sideways, and not a `Flow` whose second row is
+         * hidden under a 34-pixel tray.** A form may declare five parts
+         * (`uptime`: a Timer, a Connection, three Models and an HttpClient),
+         * and the tray used to show the first and leave the rest in a vertical
+         * scroll nobody could see. A toolbar is the shape: the row keeps its
+         * natural width and the scroller gives it a horizontal bar when the
+         * form has more parts than fit. */
+        this.scroll = new Scroller();
+        this.scroll.Name       = "PartsScroll";
+        this.scroll.Scrollbars = "Horizontal";
+        this.scroll.HExpand    = true;
+        this.scroll.VExpand    = false;
+        this.scroll.VAlign     = "Center";
+        this.scroll.Add(this.row);
+
         this.panel.Add(this.label);
-        this.panel.Add(this.flow);
+        this.panel.Add(this.scroll);
     }
 
     /*
@@ -70,7 +87,7 @@ export class PartsTray {
     }
 
     build(parts) {
-        this.flow.Clear();
+        this.row.Clear();
         this.buttons = {};
 
         for (const part of parts) {
@@ -87,7 +104,7 @@ export class PartsTray {
                 this.designer.ide.openHandler(part.Name,
                                               this.designer.defaultEvent(part));
             });
-            this.flow.Add(button);
+            this.row.Add(button);
             this.buttons[part.Name] = button;
         }
     }

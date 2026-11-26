@@ -181,11 +181,14 @@ whole-project count in [`docs/testing.md`](../testing.md) moves with it.
   The designer creates them with `__setDesigning(true)`, so a Timer's
   `Enabled: true` is the value the file declared and no source is armed.
 - **The tray is the part's place.** `PartsTray` is built per designer and put
-  under the canvas (`TabSet`); it is a `Flow` of flat buttons, hidden while the
-  form has none. A click selects, a double click opens the handler, and the
-  `Flow` accepts a palette drop: `addPart` gives the part a free name and the
-  tree lists it beside the controls. Dropping on the canvas does the same --
-  the gesture creates, it does not position.
+  under the canvas (`TabSet`); it is a `Scroller` around a row of flat
+  buttons, hidden while the form has none. **The row and not a `Flow`**: a
+  vertical Flow inside a one-row tray hid every part after the first --
+  `uptime` declares five and showed `Clock` -- so the row keeps its natural
+  width and the scroller gives it a horizontal bar. A click selects, a double
+  click opens the handler, and the row accepts a palette drop: `addPart` gives
+  the part a free name and the tree lists it beside the controls. Dropping on
+  the canvas does the same -- the gesture creates, it does not position.
 - **The tree and the name checks learn both lists.** `ControlTree` walks
   `surface.Children` and then `designer.allParts()`; `uniqueName`, the rename
   collision check, delete and undo include the parts. A part selected on the
