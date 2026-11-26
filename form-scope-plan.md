@@ -18,7 +18,7 @@ lugar de `this.Btn1.Text`?
 El núcleo funciona y costó **368 líneas en el fork**, no un motor: el parser
 pregunta por clase qué nombres declara su `.form`, pone el formulario en una
 variable oculta `<form>` en cada método de instancia y compila un nombre desnudo
-como `<form>.Nombre`. `examples/formscope` prueba lectura, escritura, llamada,
+como `<form>.Nombre`. `tests/widgets`' `FormScope` prueba lectura, escritura, llamada,
 control anidado, part, función anidada, arrow, local, parámetro, control en
 código, `this.`, solo lectura, sin `.form`, clase anidada, constructor y
 estático; `./tests/run.sh` quedó verde. La política conservadora del plan
@@ -359,7 +359,7 @@ vez, en el lugar donde se lee.
 ### Etapa 4 — estilo (hecha en el PoC)
 
 El IDE (736 referencias), `lib/` (157) y `examples/` (944) usan nombres
-desnudos para los controles; `examples/formscope` y los tests conservan las dos
+desnudos para los controles; `tests/widgets`' `FormScope` y los tests conservan las dos
 formas a propósito, y 42 referencias quedan `this.` porque un local o
 parámetro del mismo nombre gana. El feature es aditivo: `this.` sigue
 funcionando, así que no hay migración obligatoria.

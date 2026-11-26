@@ -1,6 +1,6 @@
 {
   "format": "bintana-form/1",
-  "class": "MainForm",
+  "class": "FormScope",
   "properties": {
     "Height": 260,
     "Text": "Form scope",

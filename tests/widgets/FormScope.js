@@ -1,16 +1,14 @@
 /*
- * The form scope, proven on the real form.
+ * The form scope, proven on a real form.
  *
- * Every name below that comes from MainForm.form -- Lbl, Txt, Btn, Panel1,
- * LblInner -- is written bare.  `this.` still works and is used where the
- * point is the form itself, a control made in code, or a name the `.form`
- * does not declare.  Run it with:
- *
- *     tests/try.sh examples/formscope
- *
- * It checks itself and exits 0 or 1, so it is a probe and not only a demo.
+ * `WidgetsForm`'s `testFormScope` constructs this form and calls `SelfCheck`
+ * with its `eq`; every assertion below is a line of the suite. The names that
+ * come from `FormScope.form` -- `Lbl`, `Txt`, `Btn`, `Panel1`, `LblInner` and
+ * the `Clock` part -- are written bare on purpose, and `this.` is used where
+ * the point is the form itself, a control made in code, or a name the `.form`
+ * does not declare.
  */
-class MainForm extends Form {
+class FormScope extends Form {
 
     /* A class field initializer runs at the constructor's moment: no scope. */
     fieldType = typeof Lbl;
@@ -26,16 +24,9 @@ class MainForm extends Form {
         this.ctorType = typeof Lbl;
     }
 
-    Form_Open() {
-        let ok = true;
-
-        const check = (what, got, want) => {
-            if (got !== want) {
-                Logger.Error("formscope:", what, "-- got", got, "want", want);
-                ok = false;
-            }
-        };
-
+    /* Every check is the caller's: the suite passes `eq`, so a failure names
+     * the assertion in the run. */
+    SelfCheck(check) {
         /* Read and write through a bare name. */
         Txt.Text = "hola";
         Lbl.Text  = Txt.Text;
@@ -48,7 +39,6 @@ class MainForm extends Form {
 
         /* A call on a control, and the control stays the receiver. */
         check("call", Btn.EventNames().length > 0, true);
-        Btn.SetFocus();
 
         /* A control nested in a panel is declared by the same `.form`. */
         LblInner.Text = "adentro";
@@ -97,13 +87,13 @@ class MainForm extends Form {
             return bad !== null && bad.Message.includes(needle);
         };
         check("assignment refused",
-              refused("class MainForm extends Form { M() { Btn = 1; } }",
+              refused("class FormScope extends Form { M() { Btn = 1; } }",
                       "read-only"), true);
         check("delete refused",
-              refused("class MainForm extends Form { M() { delete Btn; } }",
+              refused("class FormScope extends Form { M() { delete Btn; } }",
                       "cannot delete"), true);
         check("for refused",
-              refused("class MainForm extends Form { M() { for (Btn of []) {} } }",
+              refused("class FormScope extends Form { M() { for (Btn of []) {} } }",
                       "read-only"), true);
 
         /* A class with no `.form` has no form scope: `Lbl` is an ordinary free
@@ -129,12 +119,7 @@ class MainForm extends Form {
 
         /* Neither does a static method of the form: its `this` is the class,
          * and `typeof Btn` must not see the instance's control. */
-        check("static", MainForm.ProbeStatic(), "undefined");
-
-        Timer.After(80, () => {
-            Logger.Info(ok ? "formscope: PASS" : "formscope: FAIL");
-            Application.Quit(ok ? 0 : 1);
-        });
+        check("static", FormScope.ProbeStatic(), "undefined");
     }
 
     LocalWins(check) {

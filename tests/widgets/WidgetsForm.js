@@ -738,7 +738,7 @@ const TESTS = [
     "Toggle", "Switch", "Progress", "Slider", "DecimalBox", "Date", "Calendar", "Drawing", "PrintPreview", "Pdf", "Metrics", "Library", "Plugin", "ListMulti", "MenuState", "MenuVisible", "HandlerRemakes",
     "RowList", "RowFilter", "Reveal", "PropertyOptions", "CssNode", "TabAction", "Popover", "Image", "Switcher", "Reorder", "Aspect",
     "Removal", "AddMoves", "NumericSetters", "MissingArgs", "StrictArgs",
-    "Caption", "LabelWrap", "LabelEllipsize", "ChildRefs", "DragDrop", "Errors", "Component", "Namespace",
+    "Caption", "LabelWrap", "LabelEllipsize", "ChildRefs", "DragDrop", "Errors", "Component", "Namespace", "FormScope",
     "CuratedLanguage", "ReferenceHint", "NotAFunction", "LongAppend", "StringSearch", "StyleSameValue", "Dictionary", "Csv", "Regex", "Bytes", "Hash", "Cipher", "Random", "Gzip", "Zlib", "Zip", "ZipWrite", "Screen", "JsonFiles", "XmlFiles", "XmlWrite", "XmlRecord", "XmlOrder", "XmlSchema", "Keyring", "Log", "Privilege", "Apply", "TimerShorthand", "Terminal",
     "Settings", "Parts", "Timer", "ArgumentRefusals", "Icons", "Font", "Style", "Radius", "Padding", "Shadow", "StyleRule",
     "ColorButton",
@@ -19385,6 +19385,14 @@ class Form1 extends Form {
               !said(() => [1].map(5)).includes("map"), said(() => [1].map(5)));
         eq("nor a value a native function calls",
            said(() => nothing.call.call(5)), "not a function");
+    }
+
+    /* The form scope, end to end: a form class whose methods name its controls,
+     * its panel children and its `Timer` part without `this.`. The fixture and
+     * every assertion live in `FormScope.js`, beside the `.form` they read. */
+    testFormScope() {
+        const form = new FormScope();
+        form.SelfCheck((what, got, want) => eq(what, got, want));
     }
 
     /* --- the language a project actually gets --------------------------------

@@ -941,10 +941,10 @@ and is allowed. This is the review's recommendation, not the plan's rule 3
 way back.
 
 **Dropping it does not fail to build**: every `.form` name becomes an ordinary
-free name again, so `examples/formscope` fails with a `ReferenceError` on the
-first bare control and `tests/ide`'s project-pass assertion goes back to the
-old *write this.Label1*. `examples/formscope` is the end-to-end probe:
-`./tests/try.sh examples/formscope` checks read, write, call, a nested
+free name again, so `tests/widgets`' `FormScope` fails with a `ReferenceError`
+on the first bare control and `tests/ide`'s project-pass assertion goes back to
+the old *write this.Label1*. `FormScope` is the end-to-end probe:
+`./tests/run.sh widgets FormScope` checks read, write, call, a nested
 control, a `Timer` part, a nested function, an arrow, a local, a parameter, a
 control made in code, `this.`, the read-only refusals, a class with no
 `.form`, a nested class, the constructor and a static member.
@@ -1022,7 +1022,7 @@ if you mean it*; `for (Btn.Text of ...)` is a member and stays, a local of the
 same name is a local, and `this.Btn` is the explicit escape hatch.
 
 **Dropping it does not fail to build**: `tests/widgets`' `CuratedLanguage` and
-`examples/formscope` compile `for (Btn of [])` under the form's names; without
+`FormScope` compile `for (Btn of [])` under the form's names; without
 the flag it compiles and assigns `form.Btn` on every iteration.
 
 ### 27. The form scope handler knows the file

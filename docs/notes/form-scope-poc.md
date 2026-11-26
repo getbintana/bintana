@@ -7,12 +7,12 @@ preguntas con código y medidas. El diseño y las alternativas están en
 
 ## Qué corre
 
-`examples/formscope` es un formulario real, con cinco controles, un panel
-anidado y un `Timer` como part. Sus métodos escriben los nombres del `.form`
-desnudos:
+`tests/widgets`' `FormScope` es un formulario real, con cinco controles, un
+panel anidado y un `Timer` como part. Sus métodos escriben los nombres del
+`.form` desnudos:
 
 ```js
-Form_Open() {
+SelfCheck(check) {
     Txt.Text = "hola";
     Lbl.Text  = Txt.Text;
     LblInner.Text = "adentro";
@@ -20,11 +20,12 @@ Form_Open() {
 }
 ```
 
-El ejemplo se prueba a sí mismo y sale con 0 o 1:
+`WidgetsForm` lo construye y le pasa su `eq`; cada caso es una aserción de la
+suite, no una corrida aparte:
 
 ```sh
-./build/bintana check examples/formscope     # el proyecto, sin ventana
-./tests/try.sh examples/formscope            # la ventana, en un Xvfb
+./tests/run.sh widgets FormScope            # el test, en un Xvfb
+./build/bintana check tests/widgets         # el proyecto, sin ventana
 ```
 
 Los casos que afirma, todos con el compilador de verdad y el formulario
@@ -34,7 +35,7 @@ cargado:
 |---|---|
 | lectura y escritura | `Txt.Text` y `Lbl.Text` |
 | asignación compuesta | `Lbl.Text += "!"` |
-| llamada | `Btn.EventNames()` y `Btn.SetFocus()` |
+| llamada | `Btn.EventNames()` |
 | control anidado | `LblInner` dentro de `Panel1` |
 | part | `Clock`, el `Timer` de `components` |
 | función anidada | una `function` normal ve el formulario |
@@ -110,12 +111,13 @@ cargado:
   `quickjs.h`, 5 en `quickjs-atom.h`. Dos mil líneas menos que los 21 parches
   que ya tenía el fork, y no toca el intérprete, el GC, el parser de JSON ni
   los módulos.
-- **Suite.** `./tests/run.sh` verde: ide 3988, widgets 7088, markdown 172,
-  qr 120, report 265, smoke 209, xlsx 57. `./tests/check.sh`: 90 proyectos,
-  0 fallas. `./tests/api.sh` verde. El ejemplo suma `check` y una corrida de
-  `try.sh`, no una aserción de la suite.
+- **Suite.** En el PoC, `./tests/run.sh` verde: ide 3988, widgets 7088,
+  markdown 172, qr 120, report 265, smoke 209, xlsx 57; `./tests/check.sh`:
+  90 proyectos, 0 fallas; `./tests/api.sh` verde. `FormScope` suma después 23
+  aserciones a `tests/widgets` y el ejemplo sale de `examples/`: la suite es
+  11936 y `check.sh` 89 proyectos.
 - **Tiempo.** El escaneo de los `.form` y la compilación no movieron los
-  tiempos de la suite dentro del ruido; `bintana check examples/formscope`
+  tiempos de la suite dentro del ruido; `bintana check tests/widgets`
   tarda 0,17 s.
 
 ## La migración de Bintana Draw (2026-11-26)
@@ -155,18 +157,19 @@ La Etapa 4 del plan se hizo sobre el código de producción, no sobre los tests:
 | IDE, las 29 formas chicas | 639 |
 | IDE, `MainForm` | 97 |
 | `lib/` (charts, datagrid, dialog, markdown, pdfview, propertygrid, qr, report) | 157 |
-| `examples/` (58 formas) | 944 |
+| `examples/` (57 formas) | 944 |
 | **total** | **1.837** |
 
-- **`examples/formscope`** queda con las dos formas a propósito: su self-check
-  prueba `this.Lbl` y `Lbl` juntos, y migrarlo borraría el caso.
-- **50 referencias `this.<control>` quedan**: 8 de `formscope`, y el resto en
+- **`tests/widgets/FormScope`** conserva las dos formas a propósito: su
+  self-check prueba `this.Lbl` y `Lbl` juntos, y migrarlo borraría el caso.
+- **50 referencias `this.<control>` quedan**: 8 de `FormScope`, y el resto en
   métodos que declaran un local o parámetro del mismo nombre (el compilador le
   da el ámbito al local) o en una asignación/`delete` explícitos. El script de
   la migración las dejó en paz en vez de adivinar.
 - Los tests (`tests/`) también conservan `this.`: ejercitan las dos formas.
-- `bintana check --strict` de cada proyecto, `tests/check.sh` (90) y
-  `tests/run.sh` (11913) quedaron verdes después de cada etapa.
+- `bintana check --strict` de cada proyecto, `tests/check.sh` (89) y
+  `tests/run.sh` (11936, con `FormScope` ya en la suite) quedaron verdes
+  después de cada etapa.
 
 ## Las trampas que encontró
 

@@ -8,6 +8,7 @@
     "Tile.js",
     "Fielded.js",
     "Gadgets/Stepper.js",
+    "FormScope.js",
     "Translated.js",
     "TaskWork.js",
     "LibraryTask.js",
