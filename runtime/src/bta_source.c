@@ -67,6 +67,32 @@ static void check_restore_error(JSContext *ctx, JSValue err_ctor, bool guarded,
     JS_FreeValue(ctx, err_ctor);
 }
 
+/* The one-class scope `CheckSource` compiles a form's text under: the names are
+ * the caller's (the `.form` beside the file), not the process's project. */
+typedef struct {
+    const char        *class_name;
+    const char *const *names;
+    int                count;
+} CheckScope;
+
+static const char *const *check_scope_lookup(JSContext *ctx, JSAtom class_name,
+                                             int *count, void *opaque)
+{
+    CheckScope *scope = opaque;
+    const char *s     = JS_AtomToCString(ctx, class_name);
+
+    *count = 0;
+    if (!s)
+        return NULL;
+    bool same = !strcmp(s, scope->class_name);
+
+    JS_FreeCString(ctx, s);
+    if (!same)
+        return NULL;
+    *count = scope->count;
+    return scope->names;
+}
+
 /*
  * `null` when the text is valid JavaScript, and `{ Message, Line, Column }` when
  * it is not.  Compiled and not run: asking is not the same as executing.
@@ -80,6 +106,11 @@ static void check_restore_error(JSContext *ctx, JSValue err_ctor, bool guarded,
  *
  * Both answers keep the test that was already being written (`if (bad)`), since
  * `null` is as falsy as the `""` it replaces.
+ *
+ * **`(text, [class], [names])`**: with a form's class and the names its `.form`
+ * declares, the text is compiled as if it were that form's file -- a bare
+ * `Btn = 1` or `delete Btn` is refused where it is written, and a local still
+ * wins -- so an editor underlines it before the form has to load.
  */
 JSValue bta_application_check_source(JSContext *ctx, JSValueConst this_val,
                                      int argc, JSValueConst *argv)
@@ -121,10 +152,62 @@ JSValue bta_application_check_source(JSContext *ctx, JSValueConst this_val,
         JS_SetPropertyStr(ctx, err_ctor, "stackTraceLimit", JS_NewInt32(ctx, 10));
     }
 
+    /*
+     * The form scope, when the caller has one: `CheckSource(text, "MainForm",
+     * ["Lbl", "Btn"])` compiles under those names, so an assignment or a
+     * `delete` of a control is refused here, where the editor underlines it,
+     * and not only when the form loads.  A one-class handler is installed for
+     * this compile and the project's is put back after it.
+     */
+    const char         *cls      = NULL;
+    GPtrArray          *names    = NULL;
+    CheckScope          scope    = { NULL, NULL, 0 };
+    JSFormScopeHandler *saved_cb = NULL;
+    void               *saved_op = NULL;
+
+    if (argc > 1 && JS_IsString(argv[1])) {
+        cls   = JS_ToCString(ctx, argv[1]);
+        names = g_ptr_array_new_with_free_func(g_free);
+        if (cls && argc > 2 && JS_IsArray(argv[2])) {
+            JSValue  lenv = JS_GetPropertyStr(ctx, argv[2], "length");
+            uint32_t n    = 0;
+
+            JS_ToUint32(ctx, &n, lenv);
+            JS_FreeValue(ctx, lenv);
+            for (uint32_t i = 0; i < n; i++) {
+                JSValue     v = JS_GetPropertyUint32(ctx, argv[2], i);
+                const char *s = JS_IsString(v) ? JS_ToCString(ctx, v) : NULL;
+
+                if (s) {
+                    if (bta_is_identifier(s))
+                        g_ptr_array_add(names, g_strdup(s));
+                    JS_FreeCString(ctx, s);
+                }
+                JS_FreeValue(ctx, v);
+            }
+        }
+        if (cls) {
+            scope.class_name = cls;
+            scope.names      = (const char *const *)names->pdata;
+            scope.count      = names->len;
+            JS_GetFormScopeHandler(JS_GetRuntime(ctx), &saved_cb, &saved_op);
+            JS_SetFormScopeHandler(JS_GetRuntime(ctx), check_scope_lookup,
+                                   &scope);
+        } else {
+            g_ptr_array_unref(names);
+            names = NULL;
+        }
+    }
+
     bool    is_module;
     bta_modules_checking(ctx, true);
     JSValue r = bta_compile(ctx, src, strlen(src), "<check>", &is_module);
     bta_modules_checking(ctx, false);
+    if (cls) {
+        JS_SetFormScopeHandler(JS_GetRuntime(ctx), saved_cb, saved_op);
+        g_ptr_array_unref(names);
+        JS_FreeCString(ctx, cls);
+    }
     JS_FreeCString(ctx, src);
 
     if (!JS_IsException(r)) {

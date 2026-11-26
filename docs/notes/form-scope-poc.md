@@ -192,10 +192,11 @@ Cada una costó una corrida y está en el comentario del parche:
   un string ni un comentario.
 - **El check sí reporta el choque**, en el `.form` y con el mismo par de
   nombres que el runtime (`Names.formReserved`, en `lib/check`), así que el
-  problema se ve antes de correr. Lo que falta es que `CheckSource` compile el
-  texto suelto con el mapa del proyecto. Una declaración posterior en el mismo
-  bloque (`Lbl.Text` antes de `const Lbl`) sigue siendo la mitad que el parser
-  no puede ver.
+  problema se ve antes de correr. Y `Application.CheckSource(text, class,
+  names)` compila el archivo del formulario **con sus nombres**: un
+  `Btn = 1` o un `delete Btn` es el error del compilador en el editor, antes de
+  cargar. Una declaración posterior en el mismo bloque (`Lbl.Text` antes de
+  `const Lbl`) sigue siendo la mitad que el parser no puede ver.
 - **Un nombre privado de un módulo también se reserva**, aunque no sea visible
   desde otro archivo: el escaneo no distingue un `const` exportado de uno que
   el archivo se guarda. Sobre-restringe un control (lo obliga a `this.Nombre`),
@@ -215,6 +216,6 @@ Cada una costó una corrida y está en el comentario del parche:
 
 ## Qué haría después
 
-1. `CheckSource` con el mapa del proyecto, y los nombres calificados.
+1. Los nombres calificados y `for (Btn of ...)`.
 2. La decisión de estilo: migrar los ejemplos y el IDE a nombres desnudos o
    dejar `this.`.

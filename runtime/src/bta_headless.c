@@ -210,7 +210,7 @@ static void install_application(JSContext *ctx, JSValueConst global,
                       JS_NewCFunction(ctx, bta_application_form_uses, "FormUses", 3));
     JS_SetPropertyStr(ctx, application, "CheckSource",
                       JS_NewCFunction(ctx, bta_application_check_source,
-                                      "CheckSource", 1));
+                                      "CheckSource", 3));
     JS_SetPropertyStr(ctx, application, "FreeNames",
                       JS_NewCFunction(ctx, bta_application_free_names,
                                       "FreeNames", 1));

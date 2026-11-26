@@ -1041,7 +1041,11 @@ export class FormFiles {
              * structure the parser cannot read is a guess about where the class
              * ends. The answer is `{Message, Line, Column}` -- handed whole to
              * the message it read `[object Object]`. */
-            const bad = Application.CheckSource(written.source);
+            const scope = this.ide.activeFile
+                ? this.formScopeOf(this.ide.activeFile) : null;
+            const bad   = scope
+                ? Application.CheckSource(written.source, scope.Class, scope.Names)
+                : Application.CheckSource(written.source);
             if (bad) {
                 Message.Error("Adding {0}() to {1} would break it:\n{2}:{3}: {4}",
                               method, jsName, bad.Line, bad.Column, bad.Message);

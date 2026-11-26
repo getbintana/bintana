@@ -1100,13 +1100,15 @@ static bool install_globals(BtaApp *app)
     /* Would this text compile?  The one honest use of `Function` -- an IDE that
      * writes code wants to know before it saves -- published on its own so the
      * string-to-code hatch does not have to stay open for it. */
-    /* CheckSource(text) -> { Message, Line, Column }
+    /* CheckSource(text, [class], [names]) -> { Message, Line, Column }
      *   `null` when the text is valid JavaScript, else `{ Message, Line,
      *   Column }`. What an editor checks a file with before saving it, and
-     *   the answer `new Function(src)` is not allowed to give
+     *   the answer `new Function(src)` is not allowed to give.  With a form's
+     *   class and the names its `.form` declares, a bare `Btn = 1` or
+     *   `delete Btn` is refused here, before the form loads
      */
     JS_SetPropertyStr(ctx, application, "CheckSource",
-                      JS_NewCFunction(ctx, bta_application_check_source, "CheckSource", 1));
+                      JS_NewCFunction(ctx, bta_application_check_source, "CheckSource", 3));
 
     /*
      * `Application.Symbols(text)`: what the text declares, with the line of

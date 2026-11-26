@@ -75,13 +75,16 @@ export class HotSwap {
      * text it is about.
      * @param {string} before the text the program is running
      * @param {string} after the text just saved
+     * @param {{Class: string, Names: string[]}} [scope] the `.form` beside it
      * @returns {{ replace: object[], remove: object[], refused: object[] }}
      */
-    static Plan(before, after) {
+    static Plan(before, after, scope = null) {
         const out = { replace: [], remove: [], refused: [] };
         if (before === after) return out;
 
-        const bad = Application.CheckSource(after);
+        const bad = scope
+            ? Application.CheckSource(after, scope.Class, scope.Names)
+            : Application.CheckSource(after);
         if (bad) {
             out.refused.push({ line: bad.Line,
                                why: Locale.Text("It does not compile, so nothing of it was applied: {0}",

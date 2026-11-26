@@ -15411,7 +15411,7 @@ function* p_check(ide) {
               "    Form_Load() { this.Built = new Button(); this.Built.Name = \"Built\"; }\n" +
               "    Form_Open() { this.Btn.Txt = \"x\"; this.MnuOk.Enabld = 1; " +
               "this.MnuOnControl.Nope = 1; Label1.Text = \"x\"; " +
-              "Labl1.Text = \"y\"; const generated = \"this.Twice.Txt\"; }\n" +
+              "Labl1.Text = \"y\"; Btn = 1; const generated = \"this.Twice.Txt\"; }\n" +
               "}\n");
 
     /* A control built in another file, named where it is built: the handler
@@ -15460,6 +15460,9 @@ function* p_check(ide) {
           JSON.stringify(said));
     check("a property the class does not have is reported",
           has("Button has no Txt"), JSON.stringify(said));
+    check("a bare assignment to a control is refused by the syntax check",
+          said.some((r) => r.file === "Bad.js" && r.text.includes("read-only")),
+          JSON.stringify(said));
     check("a control that takes a runtime name is reported",
           has("Timer is also a name of the runtime"), JSON.stringify(said));
     check("...and a control that takes a project name",

@@ -13338,10 +13338,10 @@
         {
           "Name": "CheckSource",
           "Kind": "Method",
-          "Params": 1,
-          "Signature": "(text)",
+          "Params": 3,
+          "Signature": "(text, [class], [names])",
           "Returns": "{ Message, Line, Column }",
-          "Doc": "`null` when the text is valid JavaScript, else `{ Message, Line, Column }`. What an editor checks a file with before saving it, and the answer `new Function(src)` is not allowed to give",
+          "Doc": "`null` when the text is valid JavaScript, else `{ Message, Line, Column }`. What an editor checks a file with before saving it, and the answer `new Function(src)` is not allowed to give.  With a form's class and the names its `.form` declares, a bare `Btn = 1` or `delete Btn` is refused here, before the form loads",
           "Native": true
         },
         {

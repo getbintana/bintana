@@ -2,11 +2,11 @@
 
 The traps and decisions of this area, each with what it cost and the rule it left. [`AGENTS.md`](../../AGENTS.md) states the rules that apply to every change; this file is the evidence behind them and the detail that only matters here.
 
-## The twenty-four patches in vendor/
+## The twenty-five patches in vendor/
 
 `vendor/quickjs` is a **submodule** of
 [`getbintana/quickjs`](https://github.com/getbintana/quickjs), branch `bintana`:
-upstream **v0.18.0** plus the twenty-four patches below, one commit each (the eighth
+upstream **v0.18.0** plus the twenty-five patches below, one commit each (the eighth
 carries a fix as a second commit until it is squashed into it). The fork's
 `BINTANA.md` is the recipe; what follows is what each patch does and what
 dropping it costs.
@@ -99,7 +99,7 @@ git push --force-with-lease origin bintana
 git submodule update --remote vendor/quickjs              # and commit the pin
 ```
 
-Then the suite. All twenty-four are marked `Bintana patch` in the source, and
+Then the suite. All twenty-five are marked `Bintana patch` in the source, and
 **dropping one does not fail to build** -- that is the property they share and
 the reason `tests/widgets` asserts each of them (`Decimal`, `JsonFiles`,
 `strictChecks`, `testDebugger`, `testCuratedLanguage`, `ReferenceHint`,
@@ -994,6 +994,23 @@ and handler patterns run.
 `prefixes` phase renames a control whose handler and bare reference both move,
 and a local of that name that does not; without the patch the bare reference
 keeps the old name and the assertion says so.
+
+### 25. The form-scope handler can be read back
+
+`JS_GetFormScopeHandler`: the current handler and its opaque, so a compile that
+installs a one-class scope can put the project's back when it is done.
+`Application.CheckSource(text, class, names)` is the caller: with a form's class
+and the names its `.form` declares, the text is compiled **as that form's own
+file** -- a bare `Btn = 1` or `delete Btn` is the compiler's refusal, a local
+still wins -- which is what an editor underlines while the file is typed, long
+before the form has to load. The one-class handler is static in `bta_source.c`
+and the project's handler is untouched; `bta_form.c`'s temporary stack is for
+`Application.FormUses`, whose compile is a different question.
+
+**Dropping it does not fail to build**: the getter is the only use, `CheckSource`
+compiles without the names, and `tests/ide`'s project pass goes back to accepting
+`Btn = 1` -- the assertion is *a bare assignment to a control is refused by the
+syntax check*.
 
 ## The language: what the curation took and what it left
 

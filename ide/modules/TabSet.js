@@ -1187,7 +1187,14 @@ export class TabSet {
         editor.ClearMarks("Error");
         editor.ClearDiagnostics("Error");
 
-        const bad = Application.CheckSource(editor.Text);
+        /* A form's own file is compiled under its `.form` names, so a bare
+         * assignment or `delete` of a control is the compiler's refusal here,
+         * where it is typed, and not only when the form loads. */
+        const form  = this.ide.formOf(name);
+        const scope = form ? this.ide.formFiles.formScopeOf(form) : null;
+        const bad   = scope
+            ? Application.CheckSource(editor.Text, scope.Class, scope.Names)
+            : Application.CheckSource(editor.Text);
 
         /* Its own source, keyed by the file: saving one file says nothing about
          * whether another still compiles, and a collector that let it would
