@@ -2,11 +2,11 @@
 
 The traps and decisions of this area, each with what it cost and the rule it left. [`AGENTS.md`](../../AGENTS.md) states the rules that apply to every change; this file is the evidence behind them and the detail that only matters here.
 
-## The twenty-two patches in vendor/
+## The twenty-three patches in vendor/
 
 `vendor/quickjs` is a **submodule** of
 [`getbintana/quickjs`](https://github.com/getbintana/quickjs), branch `bintana`:
-upstream **v0.18.0** plus the twenty-two patches below, one commit each (the eighth
+upstream **v0.18.0** plus the twenty-three patches below, one commit each (the eighth
 carries a fix as a second commit until it is squashed into it). The fork's
 `BINTANA.md` is the recipe; what follows is what each patch does and what
 dropping it costs.
@@ -99,7 +99,7 @@ git push --force-with-lease origin bintana
 git submodule update --remote vendor/quickjs              # and commit the pin
 ```
 
-Then the suite. All twenty-two are marked `Bintana patch` in the source, and
+Then the suite. All twenty-three are marked `Bintana patch` in the source, and
 **dropping one does not fail to build** -- that is the property they share and
 the reason `tests/widgets` asserts each of them (`Decimal`, `JsonFiles`,
 `strictChecks`, `testDebugger`, `testCuratedLanguage`, `ReferenceHint`,
@@ -949,6 +949,29 @@ control, a `Timer` part, a nested function, an arrow, a local, a parameter, a
 control made in code, `this.`, the read-only refusals, a class with no
 `.form`, a nested class, the constructor and a static member.
 `docs/notes/form-scope-poc.md` is the design record and the measurements.
+
+### 23. A debugger expression reads a form's names
+
+`JSFunctionBytecode` gains `bta_form_class`, the form class a function may use
+-- set by the parser for an instance method, inherited by a function or arrow
+parsed inside it, and `JS_ATOM_NULL` everywhere else. The atom is duplicated
+onto the function def, moved to the bytecode in `js_create_function`, and freed
+with it; the parser's own copy is saved and restored around a nested class, so
+the class a method belongs to is the class whose `.form` is in scope.
+
+`JS_DebugEval` asks `JS_SetFormScopeHandler` for that class's names, finds the
+hidden `<form>` value -- a local of the method or the closure variable a nested
+function captured -- and adds each name as a parameter of the synthetic
+expression function, read with `JS_GetProperty`. They go **after** the frame's
+own and outer names, so a local or a closure of one spelling still wins, and a
+form name that already is one of those is skipped. A frame with no class (a
+static member, a constructor, an ordinary function) pays nothing.
+
+**Dropping it does not fail to build**: `tests/widgets`' `DebuggerForm` stops in
+a form's `Form_Open` and reads `Lbl.Text` in the immediate window; without the
+class atom the answer is *ReferenceError: Lbl is not defined*. The values panel
+still shows `this` and not 98 control rows: what a method names bare is an
+expression the box answers, and the control is under `this` for the tree.
 
 ## The language: what the curation took and what it left
 

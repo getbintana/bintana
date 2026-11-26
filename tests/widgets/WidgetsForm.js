@@ -799,6 +799,8 @@ const TESTS = [
     "DebuggerThis",
     /* Async: an expression that names `this`, in a method and in an arrow. */
     "DebuggerThisEval",
+    /* Async: a bare control of the form, read in a stopped form method. */
+    "DebuggerForm",
     /* Async: a breakpoint inside a Task, on the worker's thread. */
     "DebuggerTask",
     /* Async: Pause reaching a Task while the window is idle. */
@@ -37405,6 +37407,78 @@ class PQ extends Form {
                 eq("a program asked about this finishes", code, 0);
                 eq("this is named in a derived class's method", answers.method, "3");
                 eq("...and in an arrow inside it, as the arrow's own this", answers.arrow, "3");
+            });
+    }
+
+    /*
+     * A form's names in the immediate window: the frame carries the form, the
+     * compiler kept its class on the function, and `JS_DebugEval` asks the
+     * runtime for the names and reads each off the hidden `<form>`.  The
+     * control is the one the `.form` declares, so `Lbl.Text` is the same value
+     * the method reads; a local still wins.
+     */
+    testDebuggerForm() {
+        const proj = File.Join(SCRATCH, "dbgform");
+
+        Directory.Make(proj);
+        File.Save(File.Join(proj, "project.btp"),
+                  JSON.stringify({ id: "io.github.getbintana.test.DbgForm",
+                                   name: "dbgform", startup: "MainForm",
+                                   sources: ["MainForm.js"] }));
+        File.SaveJson(File.Join(proj, "MainForm.form"), {
+            format: "bintana-form/1", class: "MainForm",
+            properties: { Width: 220, Height: 120 },
+            children: [{ type: "Label", name: "Lbl",
+                         properties: { X: 8, Y: 8, Width: 160, Height: 24,
+                                       Text: "form-value" } }],
+        });
+        File.Save(File.Join(proj, "MainForm.js"),
+                  'class MainForm extends Form {\n' +    /* 1 */
+                  '    Form_Open() {\n' +                /* 2 */
+                  '        const text = Lbl.Text;\n' +    /* 3 */
+                  '        print(text);\n' +             /* 4 */
+                  '        Application.Quit(0);\n' +     /* 5 */
+                  '    }\n' +                            /* 6 */
+                  '}\n');
+
+        const answers = {};
+        let   stopped = 0;
+        let   answered = 0;
+        waiting++;
+        const job = Exec([Application.Executable, "--debug", proj],
+            {
+                Timeout: 30000,
+                Control: (line) => {
+                    const msg  = JSON.parse(line);
+                    const kind = msg.event || msg.reply;
+
+                    if (kind === "ready") {
+                        job.Write(JSON.stringify(
+                            { do: "break", file: "MainForm.js", line: 4, id: 1 }));
+                        job.Write(JSON.stringify({ do: "continue" }));
+                    } else if (kind === "stopped") {
+                        stopped++;
+                        job.Write(JSON.stringify({ do: "eval", frame: 0,
+                                                   text: "Lbl.Text" }));
+                        job.Write(JSON.stringify({ do: "eval", frame: 0,
+                                                   text: "this.Lbl.Text" }));
+                        job.Write(JSON.stringify({ do: "eval", frame: 0,
+                                                   text: "text" }));
+                    } else if (kind === "eval") {
+                        answers[msg.text] = msg.value;
+                        if (++answered === 3)
+                            job.Write(JSON.stringify({ do: "continue" }));
+                    }
+                },
+            },
+            () => {},
+            (code) => {
+                waiting--;
+                eq("a form run under the debugger finishes", code, 0);
+                eq("and stopped in the handler", stopped, 1);
+                eq("a bare control is readable", answers["Lbl.Text"], '"form-value"');
+                eq("...as is the qualified one", answers["this.Lbl.Text"], '"form-value"');
+                eq("...and a local still wins", answers["text"], '"form-value"');
             });
     }
 
