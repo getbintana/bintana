@@ -114,6 +114,32 @@ cargado:
   tiempos de la suite dentro del ruido; `bintana check examples/formscope`
   tarda 0,17 s.
 
+## La migración de Bintana Draw (2026-11-26)
+
+El primer programa migrado es `bintana-draw`, que ya estaba escrito antes del
+feature: 108 KB en `MainForm.js`, 98 controles y 211 métodos de instancia.
+
+| | antes | después |
+|---|---|---|
+| `this.<control>` en `MainForm` | 245 | 0 |
+| `this.<control>` en `StencilsForm` | 25 | 0 |
+| `this.` en `MainForm` | 1359 | 1114 |
+| `this.` en `StencilsForm` | 52 | 27 |
+| `this.` en `ConfirmForm` | 7 | 7 |
+
+`ConfirmForm` es el borde: sus únicos controles se tocan en el `static ask`,
+donde todavía no hay formulario, y siguen siendo `dialog.BtnSave`. El
+`selfcheck` de Draw alcanza `MainForm` desde afuera y sigue diciendo
+`fm.Canvas`; el ámbito es de los métodos de la clase, no de los que miran el
+formulario desde otro objeto.
+
+La migración fue mecánica y no encontró locales ni parámetros que taparan un
+nombre de control. El único choque fue `Scroller` en `StencilsForm`, que es una
+clase del runtime: pasó a `Scroll` en el `.form`, sin usos en el código. El
+`check --strict` de Draw quedó limpio y el selfcheck pasó **629 de 629**. El
+código de la app separa ahora dos cosas que antes se veían iguales: los nombres
+del `.form` van desnudos, el modelo y los métodos siguen con `this.`.
+
 ## Las trampas que encontró
 
 Cada una costó una corrida y está en el comentario del parche:
