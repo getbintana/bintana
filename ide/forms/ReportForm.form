@@ -250,7 +250,7 @@
           "children": [
             {
               "type": "DrawingArea",
-              "name": "Sheet",
+              "name": "SheetView",
               "properties": {
                 "Width": 476,
                 "Height": 674,

@@ -734,6 +734,7 @@ static int build_parts(JSContext *ctx, JSValueConst form_obj, JSValueConst root)
 
 typedef struct {
     GHashTable *by_class;   /* class name -> GPtrArray of names (char *) */
+    GHashTable *reserved;   /* name -> why it cannot be a control (char *) */
 } BtaFormScopes;
 
 static BtaFormScopes *g_form_scopes;   /* the process's project, read-only after install */
@@ -781,6 +782,167 @@ static void form_scope_collect(JSContext *ctx, JSValueConst list,
     }
 }
 
+/* A function's span, for telling a top-level declaration from a local: the
+ * symbol pass reports every `let`/`const`/`var`, and only the ones outside a
+ * function are names the project publishes.  A declaration on the same line
+ * as the scope it opens is treated as top-level -- over-reserving a name is a
+ * lost rewrite, under-reserving it is a shadowed class. */
+typedef struct {
+    int line;
+    int end;
+} FormSpan;
+
+static bool form_scope_is_local(const GArray *spans, int line)
+{
+    for (guint i = 0; i < spans->len; i++) {
+        const FormSpan *s = &g_array_index(spans, FormSpan, i);
+
+        if (line > s->line && s->end > 0 && line <= s->end)
+            return true;
+    }
+    return false;
+}
+
+static char *form_scope_string(JSContext *ctx, JSValueConst row, const char *key)
+{
+    JSValue     v = JS_GetPropertyStr(ctx, row, key);
+    char       *out = NULL;
+
+    if (JS_IsString(v)) {
+        const char *s = JS_ToCString(ctx, v);
+
+        if (s) {
+            out = g_strdup(s);
+            JS_FreeCString(ctx, s);
+        }
+    }
+    JS_FreeValue(ctx, v);
+    return out;
+}
+
+static int form_scope_int(JSContext *ctx, JSValueConst row, const char *key)
+{
+    JSValue v = JS_GetPropertyStr(ctx, row, key);
+    int32_t n = 0;
+
+    JS_ToInt32(ctx, &n, v);
+    JS_FreeValue(ctx, v);
+    return n;
+}
+
+static void form_scope_note(GHashTable *reserved, const char *name,
+                            const char *kind, const char *path,
+                            const char *root)
+{
+    if (!name || !*name || g_hash_table_contains(reserved, name))
+        return;
+
+    const char *shown = path;
+
+    if (root && g_str_has_prefix(path, root) &&
+        (path[strlen(root)] == '/' || path[strlen(root)] == '\\'))
+        shown = path + strlen(root) + 1;
+
+    g_hash_table_insert(reserved, g_strdup(name),
+                        g_strdup_printf("%s in %s", kind, shown));
+}
+
+/*
+ * **The names the program itself publishes, so a control cannot shadow one.**
+ * The parser already answers what a text declares (`bta_symbols`); this reads
+ * the answer once per source and keeps the top-level names.  A class, a
+ * function and an `import` are top-level by their rows; a variable is top-level
+ * when its line is not inside a function's span.  The set is the plan's
+ * precedence table row *a file-level declaration wins*, and it is what lets the
+ * loader refuse a `.form` that would take the name instead of silently
+ * compiling `Config.All()` against the control.
+ *
+ * The scan runs with the form-scope handler **out** (the caller cleared it):
+ * the names are the same whether a bare form name would be rewritten, and the
+ * compile should not depend on what the scan is about to build.
+ */
+static void form_scope_reserve(JSContext *ctx, const char *path, const char *root)
+{
+    size_t  len;
+    char   *src = bta_read_file(path, &len);
+
+    if (!src)
+        return;
+
+    JSValue list = bta_symbols(ctx, src);
+
+    g_free(src);
+    if (!JS_IsArray(list)) {
+        JS_FreeValue(ctx, list);
+        return;
+    }
+
+    JSValue  lenv = JS_GetPropertyStr(ctx, list, "length");
+    uint32_t n    = 0;
+
+    JS_ToUint32(ctx, &n, lenv);
+    JS_FreeValue(ctx, lenv);
+
+    GArray *spans = g_array_new(FALSE, FALSE, sizeof(FormSpan));
+
+    for (uint32_t i = 0; i < n; i++) {
+        JSValue    row  = JS_GetPropertyUint32(ctx, list, i);
+        char      *kind = form_scope_string(ctx, row, "Kind");
+
+        if (kind && !strcmp(kind, "Scope")) {
+            FormSpan span = {
+                form_scope_int(ctx, row, "Line"),
+                form_scope_int(ctx, row, "End"),
+            };
+
+            if (span.line > 0 && span.end >= span.line)
+                g_array_append_val(spans, span);
+        }
+        g_free(kind);
+        JS_FreeValue(ctx, row);
+    }
+
+    for (uint32_t i = 0; i < n; i++) {
+        JSValue row    = JS_GetPropertyUint32(ctx, list, i);
+        char   *kind   = form_scope_string(ctx, row, "Kind");
+        char   *name   = form_scope_string(ctx, row, "Name");
+        char   *parent = form_scope_string(ctx, row, "Parent");
+        int     line   = form_scope_int(ctx, row, "Line");
+
+        if (kind && name && *name) {
+            if ((!strcmp(kind, "Class") || !strcmp(kind, "Function") ||
+                 !strcmp(kind, "Assigned")) && (!parent || !*parent) &&
+                !form_scope_is_local(spans, line)) {
+                form_scope_note(g_form_scopes->reserved, name,
+                                !strcmp(kind, "Class") ? "a class" :
+                                !strcmp(kind, "Function") ? "a function" :
+                                "a top-level function", path, root);
+            } else if (!strcmp(kind, "Import")) {
+                form_scope_note(g_form_scopes->reserved, name, "an import",
+                                path, root);
+            } else if (!strcmp(kind, "Export")) {
+                form_scope_note(g_form_scopes->reserved, name, "an export",
+                                path, root);
+                if (parent && *parent && strcmp(parent, "default") &&
+                    strcmp(parent, "*"))
+                    form_scope_note(g_form_scopes->reserved, parent,
+                                    "an export", path, root);
+            } else if (!strcmp(kind, "Variable") &&
+                       !form_scope_is_local(spans, line)) {
+                form_scope_note(g_form_scopes->reserved, name,
+                                "a top-level name", path, root);
+            }
+        }
+        g_free(kind);
+        g_free(name);
+        g_free(parent);
+        JS_FreeValue(ctx, row);
+    }
+
+    g_array_free(spans, TRUE);
+    JS_FreeValue(ctx, list);
+}
+
 static void form_scope_read(JSContext *ctx, const char *path)
 {
     size_t  len;
@@ -818,19 +980,19 @@ static void form_scope_read(JSContext *ctx, const char *path)
             g_hash_table_unref(seen);
 
             /*
-             * **A runtime name wins over a control of the same name.**  The
-             * plan's first policy is to reject the control at load, which is
-             * the loud answer and the one a release wants; until the renames
-             * it would force are done, the safe half is this one: `Split` in a
-             * form is still `this.Split`, and `new Split()` is still the
-             * runtime's class.  The same rule is why the `new` expression does
-             * not rewrite its constructor name for a project class -- see the
-             * fork's `form_new_target`.
+             * **A reserved name is not a form name.**  The loader refuses a
+             * `.form` control that would take one (see `check_form_names`),
+             * and this is the compiler's half of the same rule: a form built
+             * in code, or a context that never runs the loader, must not have
+             * `Config` compiled as a property and shadow the project's class.
+             * The runtime names and the project's top-level names are both in
+             * `reserved`; `bta_form_scope_reserved` answers the sentence.
              */
             for (guint i = 0; i < names->len; ) {
                 const char *nm = g_ptr_array_index(names, i);
 
-                if (bta_module_runtime_owns(ctx, nm))
+                if (g_hash_table_contains(g_form_scopes->reserved, nm) ||
+                    bta_module_runtime_owns(ctx, nm))
                     g_ptr_array_remove_index(names, i);
                 else
                     i++;
@@ -915,7 +1077,8 @@ static const char *const *form_scope_lookup(JSContext *ctx, JSAtom class_name,
     return (const char *const *)names->pdata;
 }
 
-void bta_form_scope_install(JSContext *ctx, const char *dir, GPtrArray *libs)
+void bta_form_scope_install(JSContext *ctx, const char *dir, GPtrArray *libs,
+                            GPtrArray *sources)
 {
     bta_form_scope_clear(ctx);
 
@@ -923,6 +1086,15 @@ void bta_form_scope_install(JSContext *ctx, const char *dir, GPtrArray *libs)
     g_form_scopes->by_class =
         g_hash_table_new_full(g_str_hash, g_str_equal, g_free,
                               (GDestroyNotify)g_ptr_array_unref);
+    g_form_scopes->reserved =
+        g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
+
+    /* The program's names first: the forms are filtered against them, and the
+     * loader refuses a form that tries to take one.  `bta_symbols` runs with
+     * `bta_modules_checking` up, so its compile does not leave a second
+     * `Uses` row for a file the load compiles again. */
+    for (guint i = 0; sources && i < sources->len; i++)
+        form_scope_reserve(ctx, g_ptr_array_index(sources, i), dir);
 
     form_scope_scan(ctx, dir, 0);
     for (guint i = 0; libs && i < libs->len; i++)
@@ -931,11 +1103,29 @@ void bta_form_scope_install(JSContext *ctx, const char *dir, GPtrArray *libs)
     JS_SetFormScopeHandler(JS_GetRuntime(ctx), form_scope_lookup, NULL);
 }
 
+/* Why `name` cannot be a control of a `.form`, or NULL when it can.  The
+ * loader calls it for every name a form declares, before building anything. */
+const char *bta_form_scope_reserved(JSContext *ctx, const char *name)
+{
+    if (!name || !*name)
+        return NULL;
+    if (g_form_scopes) {
+        const char *why = g_hash_table_lookup(g_form_scopes->reserved, name);
+
+        if (why)
+            return why;
+    }
+    if (bta_module_runtime_owns(ctx, name))
+        return "a name of the runtime";
+    return NULL;
+}
+
 void bta_form_scope_clear(JSContext *ctx)
 {
     JS_SetFormScopeHandler(JS_GetRuntime(ctx), NULL, NULL);
     if (g_form_scopes) {
         g_hash_table_unref(g_form_scopes->by_class);
+        g_hash_table_unref(g_form_scopes->reserved);
         g_free(g_form_scopes);
         g_form_scopes = NULL;
     }
@@ -1234,6 +1424,79 @@ void bta_record_init(JSContext *ctx, JSValueConst global, const char *dir,
 /* -------------------------------------------------------------------- entry */
 
 #ifndef BTA_HEADLESS
+/*
+ * **A `.form` cannot take a name the program already publishes.**  A control
+ * named `Config` in a form next to a `class Config` would shadow the class for
+ * every bare use in the form's methods -- `Config.All()` would compile to
+ * `<form>.Config.All()` -- and the failure would be at runtime, far from the
+ * `.form`.  The plan's precedence table says the file-level declaration wins;
+ * the loud half of that rule is this refusal, before anything is built.
+ *
+ * The names a form declares are the controls (`children`, at any depth) and
+ * the parts (`components`).  A control made in code is a property and never
+ * reaches here, which is the distinction the plan draws between a declared
+ * name and a variable.
+ */
+static int check_names(JSContext *ctx, JSValueConst list, const char *path,
+                       int depth)
+{
+    if (depth > BTA_FORM_MAX_DEPTH || !JS_IsArray(list))
+        return 0;
+
+    JSValue  lenv = JS_GetPropertyStr(ctx, list, "length");
+    uint32_t n    = 0;
+
+    JS_ToUint32(ctx, &n, lenv);
+    JS_FreeValue(ctx, lenv);
+
+    for (uint32_t i = 0; i < n; i++) {
+        JSValue node = JS_GetPropertyUint32(ctx, list, i);
+        int     rc   = 0;
+
+        if (JS_IsObject(node) && !JS_IsArray(node)) {
+            JSValue nm = JS_GetPropertyStr(ctx, node, "name");
+
+            if (JS_IsString(nm)) {
+                const char *name = JS_ToCString(ctx, nm);
+                const char *why  = bta_form_scope_reserved(ctx, name);
+
+                if (why) {
+                    JS_ThrowPlainError(ctx, "%s: '%s' is also %s: rename the "
+                                       "control", path, name, why);
+                    JS_FreeCString(ctx, name);
+                    JS_FreeValue(ctx, nm);
+                    JS_FreeValue(ctx, node);
+                    return -1;
+                }
+                JS_FreeCString(ctx, name);
+            }
+            JS_FreeValue(ctx, nm);
+
+            JSValue kids = JS_GetPropertyStr(ctx, node, "children");
+
+            rc = check_names(ctx, kids, path, depth + 1);
+            JS_FreeValue(ctx, kids);
+        }
+        JS_FreeValue(ctx, node);
+        if (rc < 0)
+            return -1;
+    }
+    return 0;
+}
+
+static int check_form_names(JSContext *ctx, JSValueConst root, const char *path)
+{
+    JSValue kids  = JS_GetPropertyStr(ctx, root, "children");
+    JSValue parts = JS_GetPropertyStr(ctx, root, "components");
+    int     rc    = check_names(ctx, kids, path, 0);
+
+    if (rc == 0)
+        rc = check_names(ctx, parts, path, 0);
+    JS_FreeValue(ctx, kids);
+    JS_FreeValue(ctx, parts);
+    return rc;
+}
+
 /* The body, wrapped below by the profiler's span. */
 static int form_build(JSContext *ctx, JSValueConst form_obj,
                       const char *class_name)
@@ -1278,6 +1541,12 @@ static int form_build(JSContext *ctx, JSValueConst form_obj,
      */
     if (!is_json_object(root)) {
         JS_ThrowTypeError(ctx, "%s: a .form is a JSON object", path);
+        JS_FreeValue(ctx, root);
+        g_free(path);
+        return -1;
+    }
+
+    if (check_form_names(ctx, root, path) < 0) {
         JS_FreeValue(ctx, root);
         g_free(path);
         return -1;

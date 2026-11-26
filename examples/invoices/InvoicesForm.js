@@ -23,7 +23,7 @@
  *   - **an invoice and its lines are one transaction** (`Billing.Issue`): a line
  *     that cannot be invoiced leaves nothing behind;
  *   - **the list is a `Cursor`**: `Grid.Count` is how many invoices there are
- *     and `Grid_Data` reads only the rows on screen, a window at a time, so a
+ *     and `Grid1_Data` reads only the rows on screen, a window at a time, so a
  *     year of invoices is not a year of objects in memory;
  *   - **every amount is a `Decimal`**, typed with a comma or a point, and the
  *     total is exact to the cent on every engine;
@@ -90,8 +90,8 @@ class InvoicesForm extends Form {
             "SELECT i.id, i.day, c.name AS customer, i.total\n" +
             "FROM invoices i JOIN customers c ON c.id = i.customer_id\n" +
             "ORDER BY i.id DESC");
-        this.Grid.Count = this.cursor.Count;
-        this.Grid.Index = -1;
+        this.Grid1.Count = this.cursor.Count;
+        this.Grid1.Index = -1;
         this.LinesView.Clear();
         this.BtnDelete.Enabled = false;
         this.say(Locale.Plural("{1}: {0} invoice", "{1}: {0} invoices",
@@ -109,7 +109,7 @@ class InvoicesForm extends Form {
 
     /* --- the list ---------------------------------------------------------- */
 
-    Grid_Data(row, column) {
+    Grid1_Data(row, column) {
         const r = this.cursor ? this.cursor.Row(row) : null;
         if (!r) return "";
         switch (column) {
@@ -121,8 +121,8 @@ class InvoicesForm extends Form {
     }
 
     /* The selected invoice's lines, read when it is selected. */
-    Grid_Select() {
-        const r = this.Grid.Index >= 0 ? this.cursor.Row(this.Grid.Index) : null;
+    Grid1_Select() {
+        const r = this.Grid1.Index >= 0 ? this.cursor.Row(this.Grid1.Index) : null;
         this.BtnDelete.Enabled = !!r;
         this.LinesView.Clear();
         if (!r) return;
@@ -150,8 +150,8 @@ class InvoicesForm extends Form {
             return;
         }
 
-        if (this.Grid.Index >= 0) {
-            this.Grid.Index = -1;
+        if (this.Grid1.Index >= 0) {
+            this.Grid1.Index = -1;
             this.LinesView.Clear();
         }
         this.pending.push({ Product: product, Qty: qty, Price: price });
@@ -180,7 +180,7 @@ class InvoicesForm extends Form {
     }
 
     BtnDelete_Click() {
-        const r = this.Grid.Index >= 0 ? this.cursor.Row(this.Grid.Index) : null;
+        const r = this.Grid1.Index >= 0 ? this.cursor.Row(this.Grid1.Index) : null;
         if (!r) return;
         try {
             this.billing.Remove(r.id);

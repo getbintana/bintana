@@ -5,7 +5,7 @@
  *   Db     a Connection, uptime.db
  *   Checks a Model: Check.record, the history
  *   Sites  a Model: Site.record, seeded from sites.json the first time
- *   Config a Model: Config.record, the interval and the timeout
+ *   Cfg a Model: Config.record, the interval and the timeout
  *   Api    an HttpClient for the checks
  *
  * The first time the database is created, `sites.json` becomes rows in the
@@ -74,11 +74,11 @@ class UptimeForm extends Form {
     /* The one row of settings.  A new database gets it, and `Seeded` says
      * whether `sites.json` has already been imported into the sites table. */
     loadConfig() {
-        let cfg = this.Config.Find(1);
+        let cfg = this.Cfg.Find(1);
 
         if (!cfg) {
             cfg = new Config({ Id: 1, Interval: 30, Timeout: 5000, Seeded: false });
-            this.Config.Insert(cfg);
+            this.Cfg.Insert(cfg);
         }
         return cfg;
     }
@@ -111,7 +111,7 @@ class UptimeForm extends Form {
         }
 
         this.config.Seeded = true;
-        this.Config.Save(this.config);
+        this.Cfg.Save(this.config);
         this.LblStatus.Text = imported
             ? `imported ${imported} sites from sites.json`
             : "sites.json has no sites";
@@ -150,7 +150,7 @@ class UptimeForm extends Form {
     saveConfig(interval, timeout) {
         this.config.Interval = interval === undefined ? this.settings.Interval : interval;
         this.config.Timeout  = timeout  === undefined ? this.settings.Timeout  : timeout;
-        this.Config.Save(this.config);
+        this.Cfg.Save(this.config);
         this.applyConfig(this.config);
         this.LblStatus.Text = `saved: every ${this.config.Interval} s, ${this.config.Timeout} ms`;
         Popover.Close(this.settings);

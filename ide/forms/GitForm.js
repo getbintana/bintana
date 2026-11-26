@@ -322,7 +322,7 @@ export class GitForm extends Form {
      * a newline or a quote as anything.
      */
     BtnCommit_Click() {
-        const message = this.Message.Text.trim();
+        const message = this.TxtMessage.Text.trim();
 
         if (!message) {
             this.LblGitStatus.Text = Locale.Text("A commit needs a message.");
@@ -335,7 +335,7 @@ export class GitForm extends Form {
 
         const r = this.ide.git.commit(message);
 
-        if (r.ok) this.Message.Text = "";
+        if (r.ok) this.TxtMessage.Text = "";
         this.reload();
         this.ide.refresh();
     }

@@ -30,7 +30,7 @@ class SalesForm extends Form {
 
     Form_Open() {
         this.filter = "";
-        this.Grid.AddRows(Sales.Rows(400));
+        this.Grid1.AddRows(Sales.Rows(400));
         this.say();
 
         if (Application.Arguments.includes("--selftest"))
@@ -40,28 +40,28 @@ class SalesForm extends Form {
     /* --- what the screen says ----------------------------------------------- */
 
     say() {
-        const totals = this.Grid.Totals();
+        const totals = this.Grid1.Totals();
         this.LblCount.Text = Locale.Text("{0} sales, {1} units, {2} in all",
-                                         this.Grid.Count, totals[QTY], totals[AMOUNT]);
+                                         this.Grid1.Count, totals[QTY], totals[AMOUNT]);
     }
 
     /* --- the filter ----------------------------------------------------------- */
 
     TxtFilter_Change() {
         this.filter = this.TxtFilter.Text.trim().toLowerCase();
-        this.Grid.Refilter();
+        this.Grid1.Refilter();
     }
 
-    Grid_Filter(row) {
+    Grid1_Filter(row) {
         if (!this.filter) return true;
-        const r = this.Grid.Row(row);
+        const r = this.Grid1.Row(row);
         return `${r[CLIENT]} ${r[PRODUCT]}`.toLowerCase().includes(this.filter);
     }
 
     /* --- groups ------------------------------------------------------------- */
 
     CmbGroup_Select() {
-        this.Grid.GroupBy = [-1, CLIENT, REGION][this.CmbGroup.Index] ?? -1;
+        this.Grid1.GroupBy = [-1, CLIENT, REGION][this.CmbGroup.Index] ?? -1;
     }
 
     /* --- an edit -------------------------------------------------------------- */
@@ -72,18 +72,18 @@ class SalesForm extends Form {
      * is kept in the grid's own spelling, with the amount worked out again.
      * A paste arrives here too, cell by cell, with `how` saying so.
      */
-    Grid_CellEdit(row, column, text) {
+    Grid1_CellEdit(row, column, text) {
         if (column !== QTY && column !== PRICE) return undefined;
 
         let value;
         try { value = new Decimal(String(text).trim()); } catch (e) { return false; }
         if (value < new Decimal("0")) return false;
 
-        const qty   = column === QTY   ? value : new Decimal(String(this.Grid.Cell(row, QTY)));
-        const price = column === PRICE ? value : new Decimal(String(this.Grid.Cell(row, PRICE)));
+        const qty   = column === QTY   ? value : new Decimal(String(this.Grid1.Cell(row, QTY)));
+        const price = column === PRICE ? value : new Decimal(String(this.Grid1.Cell(row, PRICE)));
         /* After the grid keeps the edit: the amount is this row's other cell. */
         Timer.After(0, () => {
-            this.Grid.SetCell(row, AMOUNT, (qty * price).Round(2));
+            this.Grid1.SetCell(row, AMOUNT, (qty * price).Round(2));
             this.say();
         });
         return value.toString();
@@ -92,20 +92,20 @@ class SalesForm extends Form {
     /* --- a spreadsheet -------------------------------------------------------- */
 
     BtnCopy_Click() {
-        const text = this.Grid.Copy();
+        const text = this.Grid1.Copy();
         this.LblCount.Text = text
             ? Locale.Plural("{0} row copied", "{0} rows copied", text.split("\n").length)
             : Locale.Text("Choose the rows to copy first");
     }
 
     BtnPaste_Click() {
-        this.Grid.Paste();
+        this.Grid1.Paste();
     }
 
     /* --- what the suite runs -------------------------------------------------- */
 
     selftest() {
-        const g = this.Grid;
+        const g = this.Grid1;
         const out = [];
 
         out.push(`rows ${g.Count}`);
@@ -119,7 +119,7 @@ class SalesForm extends Form {
 
             this.TxtFilter.Text = "molino";
             const shown = [];
-            for (let i = 0; i < g.Count; i++) if (this.Grid_Filter(i)) shown.push(i);
+            for (let i = 0; i < g.Count; i++) if (this.Grid1_Filter(i)) shown.push(i);
             out.push(`filter keeps ${shown.length}`);
             this.TxtFilter.Text = "";
 

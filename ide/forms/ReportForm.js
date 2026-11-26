@@ -218,7 +218,7 @@ export class ReportForm extends Form {
             this.LblBandHint.Text = e.message;
             this.layoutPoints = null;
             this.docForDraw   = null;
-            this.Sheet.Redraw();
+            this.SheetView.Redraw();
             return;
         }
 
@@ -228,12 +228,12 @@ export class ReportForm extends Form {
         this.layoutPoints = points;
         this.docForDraw   = doc;
 
-        this.Sheet.Resize(Math.max(100, Math.round(points.Width * ZOOM)),
+        this.SheetView.Resize(Math.max(100, Math.round(points.Width * ZOOM)),
                           Math.max(100, Math.round(points.Height * ZOOM)));
-        this.Sheet.Redraw();
+        this.SheetView.Redraw();
     }
 
-    Sheet_Draw(p, width, height) {
+    SheetView_Draw(p, width, height) {
         const doc = this.docForDraw;
         if (!doc) return;
 
@@ -280,13 +280,13 @@ export class ReportForm extends Form {
 
     /* The same scale `PaintDesign` uses, from the requested sheet size. */
     scaleOf(points) {
-        return Math.max(0.01, Math.min(this.Sheet.Width / points.Width,
-                                       this.Sheet.Height / points.Height));
+        return Math.max(0.01, Math.min(this.SheetView.Width / points.Width,
+                                       this.SheetView.Height / points.Height));
     }
 
     originOf(points, scale) {
-        return { x: (this.Sheet.Width  - points.Width  * scale) / 2,
-                 y: (this.Sheet.Height - points.Height * scale) / 2 };
+        return { x: (this.SheetView.Width  - points.Width  * scale) / 2,
+                 y: (this.SheetView.Height - points.Height * scale) / 2 };
     }
 
     hit(x, y) {
@@ -324,7 +324,7 @@ export class ReportForm extends Form {
 
     /* ------------------------------------------------------------- the gesture */
 
-    Sheet_MouseDown(x, y, button) {
+    SheetView_MouseDown(x, y, button) {
         if (button !== 1) return;
         this.drag = null;
 
@@ -334,7 +334,7 @@ export class ReportForm extends Form {
             this.elIndex  = -1;
             this.fillBands();
             this.fillProps();
-            this.Sheet.Redraw();
+            this.SheetView.Redraw();
             return;
         }
 
@@ -342,7 +342,7 @@ export class ReportForm extends Form {
         this.elIndex  = hit.element ? hit.element.Index : -1;
         this.fillBands();
         this.fillProps();
-        this.Sheet.Redraw();
+        this.SheetView.Redraw();
 
         const points = this.layoutPoints;
         const scale  = this.scaleOf(points);
@@ -362,7 +362,7 @@ export class ReportForm extends Form {
         }
     }
 
-    Sheet_MouseMove(x, y) {
+    SheetView_MouseMove(x, y) {
         const d = this.drag;
         if (!d) return;
 
@@ -384,14 +384,14 @@ export class ReportForm extends Form {
         this.refreshSheet();
     }
 
-    Sheet_MouseUp() {
+    SheetView_MouseUp() {
         if (!this.drag) return;
         this.drag = null;
         this.fillProps();
         this.refreshSheet();
     }
 
-    Sheet_MouseCancel() { this.drag = null; }
+    SheetView_MouseCancel() { this.drag = null; }
 
     /* -------------------------------------------------------------- the panels */
 
@@ -417,7 +417,7 @@ export class ReportForm extends Form {
         this.bandName = names[this.BandList.Index] || "";
         this.elIndex  = -1;
         this.fillProps();
-        this.Sheet.Redraw();
+        this.SheetView.Redraw();
     }
 
     fillProps() {

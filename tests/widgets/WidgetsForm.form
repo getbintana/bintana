@@ -117,7 +117,7 @@
     },
     {
       "type": "Split",
-      "name": "Split",
+      "name": "Split1",
       "properties": {
         "Position": 200,
         "Expand": true

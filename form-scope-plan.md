@@ -21,8 +21,11 @@ variable oculta `<form>` en cada método de instancia y compila un nombre desnud
 como `<form>.Nombre`. `examples/formscope` prueba lectura, escritura, llamada,
 control anidado, part, función anidada, arrow, local, parámetro, control en
 código, `this.`, solo lectura, sin `.form`, clase anidada, constructor y
-estático; `./tests/run.sh` quedó verde. El detalle, las medidas y lo que falta
-están en [`docs/notes/form-scope-poc.md`](docs/notes/form-scope-poc.md).
+estático; `./tests/run.sh` quedó verde. La política conservadora del plan
+también: un control que choca con una declaración de nivel superior del
+proyecto o con un nombre del runtime se rechaza al cargar, y los controles del
+árbol se renombraron. El detalle, las medidas y lo que falta están en
+[`docs/notes/form-scope-poc.md`](docs/notes/form-scope-poc.md).
 
 ## Resumen
 

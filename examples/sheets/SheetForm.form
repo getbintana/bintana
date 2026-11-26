@@ -52,7 +52,7 @@
     },
     {
       "type": "TableView",
-      "name": "Grid",
+      "name": "Grid1",
       "properties": {
         "ColumnLines": true,
         "HAlign": "Fill",

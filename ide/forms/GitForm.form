@@ -176,8 +176,9 @@
     },
     {
       "type": "TextEditor",
-      "name": "Message",
+      "name": "TxtMessage",
       "properties": {
+        "AccessibleName": "Commit message",
         "HAlign": "Fill",
         "Height": 76,
         "Margin": 12,

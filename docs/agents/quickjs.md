@@ -914,13 +914,20 @@ function -- and the bare names inside it failed.
 workaround.** A control is an object and never a constructor, so the
 identifier after `new` stays a name: `new Config()` is the project's class even
 when the form has a `Config` part. Without it `examples/uptime` (`new Config`)
-and `tests/widgets` (`new Split`) both failed with *not a constructor*.
+and `tests/widgets` (`new Split`) both failed with *not a constructor*; those
+controls are renamed now, but the rule stays because a class local to a method
+can be declared after the `new` that constructs it.
 
-**A runtime name wins over a control of the same name, until the renames.**
-`Split` in `WidgetsForm` and `Message` in `GitForm` are controls and runtime
-names. `bta_form_scope_install` omits them from the map, so the control is
-still `this.Split` and `new Split()` is still the class; the plan's louder
-policy -- refuse the control at load -- waits for the two renames.
+**A reserved name is refused at load, and the tree paid the renames.**
+`bta_form_scope_install` builds the project's top-level names with
+`bta_symbols` (a variable is top-level when its line is outside every function
+span) and adds the runtime's; `check_form_names` walks a `.form`'s `children`
+and `components` before building and refuses a control that would take one:
+*`'Config' is also a class in Config.js: rename the control`*. The tree renamed
+`Config`→`Cfg` (uptime), `Split`→`Split1` (the IDE and widgets),
+`Message`→`TxtMessage` (GitForm), `Grid`→`Grid1` (invoices, sales, sheets) and
+`Sheet`→`SheetView` (ReportForm). The map also omits a reserved name, which is
+the compiler's half: a form built in code cannot shadow a class either.
 
 **A bare form name is read-only.** `Btn1.Text = ...` is a property of the
 control, but `Btn1 = ...`, `Btn1++` and `delete Btn1` would replace or remove

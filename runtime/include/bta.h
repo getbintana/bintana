@@ -2123,8 +2123,13 @@ void bta_record_init(JSContext *ctx, JSValueConst global, const char *dir,
  * the prelude and before the first source is compiled; a `.form` that is broken
  * or has no class is skipped here and reported by the loader when it is used.
  * `bta_form_scope_clear` takes the handler out before the context goes. */
-void bta_form_scope_install(JSContext *ctx, const char *dir, GPtrArray *libs);
+void bta_form_scope_install(JSContext *ctx, const char *dir, GPtrArray *libs,
+                            GPtrArray *sources);
 void bta_form_scope_clear(JSContext *ctx);
+/* Why `name` cannot be a control -- a class or other top-level name of the
+ * program, or a name of the runtime -- or NULL.  The `.form` loader refuses
+ * the control with that sentence before building anything. */
+const char *bta_form_scope_reserved(JSContext *ctx, const char *name);
 
 /* Installs `classOfName(name)`, the value a bare name resolves to; rad.js
  * captures it for the `.record` loader and the hatches take it away. */

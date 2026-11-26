@@ -1679,9 +1679,9 @@ class WidgetsForm extends Form {
     }
 
     testSplits() {
-        eq("Position from .form", this.Split.Position, 200);
-        this.Split.Position = 150;
-        eq("Position round-trip", this.Split.Position, 150);
+        eq("Position from .form", this.Split1.Position, 200);
+        this.Split1.Position = 150;
+        eq("Position round-trip", this.Split1.Position, 150);
 
         const s = new Split();
         s.Add(new Button());
@@ -22211,7 +22211,7 @@ class Form1 extends Form {
                         children: [{ type: "Label", name: "Card",
                                      properties: { Text: "card", DragData: "x",
                                                    X: 20, Y: 20, Width: 100, Height: 40 } },
-                                   { type: "Label", name: "Zone",
+                                   { type: "Label", name: "DropZone",
                                      properties: { Text: "zone", AcceptDrop: true,
                                                    X: 260, Y: 20, Width: 100, Height: 40 } },
                                    { type: "Label", name: "Plain",

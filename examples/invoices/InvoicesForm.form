@@ -135,7 +135,7 @@
       "children": [
         {
           "type": "TableView",
-          "name": "Grid",
+          "name": "Grid1",
           "properties": {
             "Columns": [
               { "Text": "Number", "Width": 70, "Alignment": "Right" },

@@ -15,7 +15,7 @@
  * rows there are (`Count`) and **asks** `Data(row, column)` for each cell it is
  * about to draw -- so a hundred thousand rows cost the rows themselves, held here as
  * arrays of strings, and a screenful of widgets. That is the whole of the code that
- * shows the sheet: `Grid_Data` below.
+ * shows the sheet: `Grid1_Data` below.
  *
  * ## The retired run
  *
@@ -136,8 +136,8 @@ class SheetForm extends Form {
 
         for (let i = 0; i < r.width; i++)
             columns.push({ Text: columnName(i), Width: 110 });
-        this.Grid.Columns = columns;
-        this.Grid.Count   = r.rows.length;
+        this.Grid1.Columns = columns;
+        this.Grid1.Count   = r.rows.length;
 
         this.Cmb.Items   = r.sheets;
         this.Cmb.Index   = r.current;
@@ -156,7 +156,7 @@ class SheetForm extends Form {
     /* --- the whole of showing it ------------------------------------------- */
 
     /* The table needs a cell: the answer is the return value. */
-    Grid_Data(row, column) {
+    Grid1_Data(row, column) {
         if (column === 0)
             return String(row + 1);
 

@@ -59,8 +59,11 @@ cargado:
   identificador que el lexer pueda producir, así que no colisiona con nada.
 - **Runtime.** `bta_form_scope_install` (en `bta_form.c`) recorre el proyecto y
   sus librerías una vez, lee cada `.form` antes de compilar el primer `.js`, y
-  arma `clase → nombres`. Un `.form` roto se saltea: el loader lo reporta
-  cuando se usa. `bta_form_scope_clear` saca el handler antes del contexto.
+  arma `clase → nombres`. También arma el **conjunto reservado**: las
+  declaraciones de nivel superior de todos los fuentes (`bta_symbols`, el
+  mismo parser del IDE) más los nombres del runtime. Un `.form` roto se
+  saltea: el loader lo reporta cuando se usa. `bta_form_scope_clear` saca el
+  handler antes del contexto.
 - **Mismo bytecode que `this.`.** `Btn1.Text` compila a `get_loc <form>;
   get_field Btn1; get_field Text`, la misma lectura de propiedad que
   `this.Btn1.Text`. Lo único que paga cada llamada es un `push_this` y un
@@ -75,11 +78,19 @@ cargado:
   `new Config()` es la clase del proyecto aunque el formulario tenga un part
   `Config`. Sin esta excepción se rompían `examples/uptime` (`new Config`) y
   `tests/widgets` (`new Split`).
-- **Un nombre del runtime gana.** `Split` en `WidgetsForm` y `Message` en
-  `GitForm` son controles que también son nombres del runtime. Hasta hacer los
-  renombres que el plan recomienda, el mapa los omite: el control sigue siendo
-  `this.Split`, y `new Split()` sigue siendo la clase. Es el "el nombre externo
-  gana" de la tabla del plan, no el rechazo al cargar.
+- **Un nombre reservado no puede ser un control.** Si un control se llama como
+  una clase, una función, un `const`/`let`/`var` de nivel superior, un
+  `import`/`export` o un nombre del runtime, el `.form` **no carga**:
+  `MainForm.form: 'Config' is also a class in Config.js: rename the control`.
+  El conjunto reservado sale de `bta_symbols` sobre cada fuente, con las
+  variables locales descartadas por el span de su función. La tabla del plan
+  queda implementada por el lado ruidoso: un nombre externo no se sombrea en
+  silencio.
+- **Los controles del árbol se renombraron** para poder rechazar: `Config` →
+  `Cfg` (uptime), `Split` → `Split1` (IDE y widgets), `Message` → `TxtMessage`
+  (GitForm), `Grid` → `Grid1` (invoices, sales, sheets) y `Sheet` → `SheetView`
+  (ReportForm). Los usos son `this.` y los handlers `Nombre_Evento`; la clase y
+  el tipo no cambian.
 - **El check no da falso positivo.** `lib/check/Names.js` gana un `formFile`:
   en el archivo de la clase que tiene el `.form`, un nombre del formulario ya no
   se reporta como un `this.` olvidado. Un typo (`Labl1`) sigue avisando.
@@ -118,13 +129,17 @@ Cada una costó una corrida y está en el comentario del parche:
    anidada se creía el método dueño, se inicializaba su propio `<form>` con su
    propio `this` —`undefined` en una función normal— y el nombre desnudo
    fallaba dentro de la función anidada.
-3. **`new` no es un nombre del formulario.** La excepción se descubrió con la
-   suite: `Config` y `Split` son controles y también clases. Un control no es
-   constructor; el identificador después de `new` no se reescribe, y eso
-   preserva el código existente sin renombrar nada.
-4. **Un nombre del runtime gana antes que un control.** Es la misma familia que
-   la anterior, y la política que el plan deja abierta. Sin el filtro,
-   `Split` (runtime) tapa el control y `new Split()` deja de ser la clase.
+3. **`new` no es un nombre del formulario.** Un control es un objeto y nunca
+   un constructor; el identificador después de `new` no se reescribe. La regla
+   sobrevive al rechazo porque un `new` dentro de un método puede nombrar una
+   clase local declarada más abajo, que el parser todavía no vio.
+4. **Un nombre reservado se rechaza al cargar, no se sombrea en silencio.**
+   La primera versión dejaba ganar al control salvo después de `new`; la suite
+   lo desmintió con `Config` (uptime) y `Split` (widgets): un `Config.All()`
+   fuera de un `new` se compilaba contra el part. El loader ahora recorre
+   `children` y `components` antes de construir y falla con el nombre y el
+   archivo que lo declara. Es la política del plan, y los renombres del árbol
+   son su costo.
 5. **El check de nombres tenía que saber del archivo del formulario.** El
    `unresolved` del proyecto avisaba "write this.Label1" sobre un uso que ahora
    es correcto. `formFile` apaga ese aviso solo en el archivo de la clase que
@@ -144,10 +159,15 @@ Cada una costó una corrida y está en el comentario del parche:
   la herramienta**, no con el mapa del proyecto. La supresión de arriba evita
   el falso positivo, pero un `Btn = 1` en el proyecto no lo reporta el check
   hasta que se le pase el mapa.
-- **La precedencia completa del plan.** Un `new` está cubierto; una
-  declaración de nivel de archivo usada como valor (`Config.Table`), un
-  `import` con el mismo nombre y una declaración posterior en el mismo bloque
-  todavía no. El conjunto reservado del proyecto es Etapa 2.
+- **El check no reporta el choque antes de correr.** El conjunto reservado vive
+  en el runtime; `lib/check` todavía no lo lee, así que `bintana check` deja
+  pasar un `.form` que el loader va a rechazar. Una declaración posterior en el
+  mismo bloque (`Lbl.Text` antes de `const Lbl`) sigue siendo la mitad que el
+  parser no puede ver.
+- **Un nombre privado de un módulo también se reserva**, aunque no sea visible
+  desde otro archivo: el escaneo no distingue un `const` exportado de uno que
+  el archivo se guarda. Sobre-restringe un control (lo obliga a `this.Nombre`),
+  no rompe código.
 - **Los ítems de menú y las acciones** no se recolectan; solo `children` y
   `components`.
 - **Los nombres calificados.** Un `.form` con `"class": "Gadgets.Stepper"` se
@@ -165,10 +185,7 @@ Cada una costó una corrida y está en el comentario del parche:
 
 1. Etapa 2 del plan: completion, rename, debugger y `CheckSource` con el mapa
    del proyecto.
-2. El conjunto reservado de declaraciones del proyecto, con la precedencia de
-   la tabla del plan, y el aviso para el control que choca.
-3. Los renombres de los dos controles del runtime (`Message` en `GitForm`,
-   `Split` en `WidgetsForm`) y entonces sí el rechazo al cargar, como
-   recomienda el plan.
-4. La decisión de estilo: migrar los ejemplos y el IDE a nombres desnudos o
+2. Llevar el conjunto reservado al check y al IDE: el choque se reporta en el
+   `.form` que se está editando, no recién cuando el formulario se construye.
+3. La decisión de estilo: migrar los ejemplos y el IDE a nombres desnudos o
    dejar `this.`.

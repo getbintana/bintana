@@ -51,7 +51,7 @@ const PROJECTS_KEY = "session.projects";
  * workspace's (`Workspace`): there is one set per open file, so what is
  * remembered is the width the person dragged, not a widget -- see `divider`.
  */
-const DIVIDERS = ["Split", "RightSplit", "ChangesSplit", "PageSplit", "CenterSplit",
+const DIVIDERS = ["Split1", "RightSplit", "ChangesSplit", "PageSplit", "CenterSplit",
                   "SideSplit", "EditSplit"];
 
 /*

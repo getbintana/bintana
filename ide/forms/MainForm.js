@@ -2561,10 +2561,10 @@ export class MainForm extends Form {
         if (this.sideHidden) return;
 
         this.sideWidth = openWidth > 0 ? Math.round(openWidth)
-                                       : Math.round(this.Split.Position);
+                                       : Math.round(this.Split1.Position);
         this.SideView.Visible  = false;
         this.SideStrip.Visible = true;
-        this.Split.Position    = SIDE_STRIP_W;
+        this.Split1.Position    = SIDE_STRIP_W;
         this.sideHidden        = true;
         this.session.noteSide(true, this.sideWidth);
         this.dressViewMenu();
@@ -2577,7 +2577,7 @@ export class MainForm extends Form {
         this.SideStrip.Visible = false;
         /* After the content, for the reason above: a position is clamped to
          * what the half holds, and a strip's worth of pixels is not that. */
-        if (this.sideWidth > 0) this.Split.Position = this.sideWidth;
+        if (this.sideWidth > 0) this.Split1.Position = this.sideWidth;
         this.sideHidden = false;
         this.session.noteSide(false, this.sideWidth);
         this.dressViewMenu();

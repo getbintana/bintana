@@ -1942,7 +1942,7 @@ static int run_console(BtaApp *app)
         return 2;
     /* Before the first source is compiled: the names every form's methods may
      * use, read from the `.form` files rather than from the instances. */
-    bta_form_scope_install(ctx, app->dir, app->libs);
+    bta_form_scope_install(ctx, app->dir, app->libs, app->sources);
     bta_debug_start(ctx);
 
     for (guint i = 0; i < app->sources->len; i++)
@@ -2103,7 +2103,7 @@ static void on_activate(GtkApplication *gapp, gpointer user_data)
     }
 
     /* Before the first source is compiled: see run_console. */
-    bta_form_scope_install(ctx, app->dir, app->libs);
+    bta_form_scope_install(ctx, app->dir, app->libs, app->sources);
 
     /*
      * Before a line of the project has run, and it **waits**: the IDE has

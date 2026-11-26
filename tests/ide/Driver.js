@@ -10069,7 +10069,7 @@ function* p_projects(ide) {
 
     const selfDeep = ide.designer.allControls().map((c) => c.Name);
     check("with its own controls in there",
-          selfDeep.includes("BtnOpen") && selfDeep.includes("Split") &&
+          selfDeep.includes("BtnOpen") && selfDeep.includes("Split1") &&
           selfDeep.includes("WelcomeCol"),
           JSON.stringify(selfDeep));
 
@@ -10080,10 +10080,10 @@ function* p_projects(ide) {
      * would do, and everything measured below is on it.
      */
     byName(ide, "Pages").Current = 1;
-    yield* until(() => ide.designer.rectOf(byName(ide, "Split")).w > 0);
+    yield* until(() => ide.designer.rectOf(byName(ide, "Split1")).w > 0);
 
     const btn   = byName(ide, "BtnOpen");
-    const split = byName(ide, "Split");
+    const split = byName(ide, "Split1");
     const tbAt  = ide.designer.rectOf(btn);
     const spAt  = ide.designer.rectOf(split);
 
@@ -16770,7 +16770,7 @@ function* p_git(ide) {
     eq("and takes it out of the other list",
        git.split().unstaged.map((r) => r.path).join(), "suelto.txt");
 
-    win.Message.Text = "segundo";
+    win.TxtMessage.Text = "segundo";
     win.BtnCommit_Click();
     yield* settled(ide);
 
@@ -17482,7 +17482,7 @@ function* p_git(ide) {
     eq("staging from a subdirectory stages the right file",
        git.split().staged.map((r) => r.path).join(), "Dos.js");
 
-    winSub.Message.Text = "desde el subproyecto";
+    winSub.TxtMessage.Text = "desde el subproyecto";
     winSub.BtnCommit_Click();
     yield* settled(ide);
 
@@ -19021,7 +19021,7 @@ function* p_session(ide) {
     /* --- the window ------------------------------------------------------- */
 
     const wasWide = ide.Width, wasTall = ide.Height;
-    const home    = ide.Split.Position;
+    const home    = ide.Split1.Position;
     const wasConsole = ide.RightSplit.Position;
 
     /* Down and not up: the pane over the console has a minimum height of its
@@ -19029,7 +19029,7 @@ function* p_session(ide) {
      * asserting about the toolkit rather than about this file. */
     const console_ = wasConsole + 30;
 
-    ide.Split.Position      = home + 40;
+    ide.Split1.Position      = home + 40;
     ide.RightSplit.Position = console_;
     ide.session.noteSize(980, 640);
     ide.session.saveWindow();
@@ -19038,7 +19038,7 @@ function* p_session(ide) {
     check("the window is written down", !!win, JSON.stringify(win));
     eq("with the size it was last seen at", win.width, 980);
     eq("and its height", win.height, 640);
-    eq("and where the tree divider was", win.dividers.Split, home + 40);
+    eq("and where the tree divider was", win.dividers.Split1, home + 40);
     eq("and where the console one was", win.dividers.RightSplit, console_);
     check("and how much room the console keeps, which is what survives a resize",
           typeof win.ends === "object" && win.ends.RightSplit > 0, JSON.stringify(win.ends));
@@ -19071,17 +19071,17 @@ function* p_session(ide) {
      * touch, so `Tabs` and `FileTree` here name nothing and move nothing while
      * the two real ones are restored around them.
      */
-    ide.Split.Position      = home;
+    ide.Split1.Position      = home;
     ide.RightSplit.Position = wasConsole;
     yield* settled(ide);
-    eq("moved away", ide.Split.Position, home);
+    eq("moved away", ide.Split1.Position, home);
 
     Settings.Set("session.window",
-                 { dividers: { Split: home + 40, RightSplit: console_,
+                 { dividers: { Split1: home + 40, RightSplit: console_,
                                Tabs: 3, FileTree: 7 } });
     ide.session.restoreWindow();
     yield* settled(ide);
-    eq("a divider is put back where it was left", ide.Split.Position, home + 40);
+    eq("a divider is put back where it was left", ide.Split1.Position, home + 40);
     eq("...and so is the one under it", ide.RightSplit.Position, console_);
 
     /*
@@ -19093,7 +19093,7 @@ function* p_session(ide) {
      * as its own buttons need, which is the theme's number and not this
      * file's.
      */
-    const sideOpen = ide.Split.Position;
+    const sideOpen = ide.Split1.Position;
     const sideWork = ide.WorkArea.Bounds().Width;
 
     ide.BtnSideHide.Emit("Click");
@@ -19105,8 +19105,8 @@ function* p_session(ide) {
     check("all of them showing", ide.sideButtons.every((b) => b.Visible),
           JSON.stringify(ide.sideButtons.map((b) => b.Visible)));
     check("the half of the split is a strip now",
-          ide.Split.Position > 0 && ide.Split.Position < 60,
-          `pos=${ide.Split.Position}`);
+          ide.Split1.Position > 0 && ide.Split1.Position < 60,
+          `pos=${ide.Split1.Position}`);
     check("and the work area took the room it gave up",
           ide.WorkArea.Bounds().Width > sideWork,
           `work=${ide.WorkArea.Bounds().Width} was ${sideWork}`);
@@ -19124,7 +19124,7 @@ function* p_session(ide) {
     eq("on the changes page", ide.SideStack.Current, 1);
     eq("with the chooser moved with it", ide.CmbView.Index, 2);
     check("which is the page that says so", ide.changes.visible);
-    eq("at the width it had", ide.Split.Position, sideOpen);
+    eq("at the width it had", ide.Split1.Position, sideOpen);
     eq("with the work area where it was", ide.WorkArea.Bounds().Width, sideWork);
 
     /* And a view of the tree: the strip opens *Files*, the chooser follows,
@@ -19174,7 +19174,7 @@ function* p_session(ide) {
     /* Out again, which is where the phase goes on from. */
     ide.sideButtons[0].Emit("Click");
     yield* settled(ide);
-    eq("unfolding gives the width back", ide.Split.Position, sideOpen);
+    eq("unfolding gives the width back", ide.Split1.Position, sideOpen);
 
     /* --- the View menu: the panels and the editor --------------------------- */
 
@@ -19214,7 +19214,7 @@ function* p_session(ide) {
     yield* settled(ide);
     check("...and the strip's button unfolds it", ide.SideView.Visible);
     eq("with the tick following that road", ide.MnuViewProjectPanel.Value, true);
-    eq("and the width the panel had", ide.Split.Position, sideOpen);
+    eq("and the width the panel had", ide.Split1.Position, sideOpen);
 
     /*
      * And the submenu is a road of its own: choosing a view from the menu
@@ -19332,21 +19332,21 @@ function* p_session(ide) {
      * The toolbar, which is not a split's half at all: the row over the split
      * goes away and the split takes its room.
      */
-    const belowRoom = ide.Split.Bounds().Height;
+    const belowRoom = ide.Split1.Bounds().Height;
     ide.MnuViewToolbar.Click();
     yield* settled(ide);
 
     check("the View item puts the toolbar away", !ide.ToolBar.Visible);
     eq("and its tick says so", ide.MnuViewToolbar.Value, false);
     check("the room it was in goes to what is under it",
-          ide.Split.Bounds().Height > belowRoom,
-          `${ide.Split.Bounds().Height} against ${belowRoom}`);
+          ide.Split1.Bounds().Height > belowRoom,
+          `${ide.Split1.Bounds().Height} against ${belowRoom}`);
 
     ide.MnuViewToolbar.Click();
     yield* settled(ide);
     check("and it comes back", ide.ToolBar.Visible);
     eq("with the tick", ide.MnuViewToolbar.Value, true);
-    eq("and the room it had", ide.Split.Bounds().Height, belowRoom);
+    eq("and the room it had", ide.Split1.Bounds().Height, belowRoom);
 
     /*
      * Full screen is a **command** and not a tick, because its state is the
@@ -19626,7 +19626,7 @@ function* p_session(ide) {
      * was, a clear desk, and no session to reopen it from. */
     ide.closeAllTabs();
     ide.Resize(wasWide, wasTall);
-    ide.Split.Position      = home;
+    ide.Split1.Position      = home;
     ide.RightSplit.Position = wasConsole;
     yield* settled(ide);
     Settings.Set("session.projects", {});
