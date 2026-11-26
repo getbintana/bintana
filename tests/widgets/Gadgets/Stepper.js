@@ -13,9 +13,9 @@ Gadgets.Stepper = class Stepper extends Component {
     set Value(v) {
         /* Counts by tens, so a test can tell whose setter ran. */
         this._value = Number(v) || 0;
-        this.Shown.Text = `${this._value}0`;
+        Shown.Text = `${this._value}0`;
         this.Emit("Change", this._value);
     }
 
-    Bump_Click() { this.Value = this.Value + 1; }
+    Bump_Click() { Bump.Text = "bumped"; this.Value = this.Value + 1; }
 };

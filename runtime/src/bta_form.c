@@ -732,8 +732,17 @@ static int build_parts(JSContext *ctx, JSValueConst form_obj, JSValueConst root)
  * built from is found by the same kind of walk the loader already does.
  */
 
+/* One `.form`: the names it puts in scope, and the file they came from.  The
+ * path is what tells two forms of one short class name apart -- a root
+ * `Stepper.form` and `Gadgets/Stepper.form` both answer `class Stepper`. */
 typedef struct {
-    GHashTable *by_class;   /* class name -> GPtrArray of names (char *) */
+    GPtrArray *names;
+    char      *path;
+} BtaForm;
+
+typedef struct {
+    GPtrArray  *forms;      /* owns every BtaForm */
+    GHashTable *by_class;   /* class name -> GPtrArray of BtaForm* (borrowed) */
     GHashTable *reserved;   /* name -> why it cannot be a control (char *) */
 } BtaFormScopes;
 
@@ -828,6 +837,15 @@ static int form_scope_int(JSContext *ctx, JSValueConst row, const char *key)
     JS_ToInt32(ctx, &n, v);
     JS_FreeValue(ctx, v);
     return n;
+}
+
+static void form_scope_form_free(gpointer p)
+{
+    BtaForm *form = p;
+
+    g_ptr_array_unref(form->names);
+    g_free(form->path);
+    g_free(form);
 }
 
 static void form_scope_note(GHashTable *reserved, const char *name,
@@ -943,6 +961,23 @@ static void form_scope_reserve(JSContext *ctx, const char *path, const char *roo
     JS_FreeValue(ctx, list);
 }
 
+/* A candidate under one class name.  The list borrows the BtaForm, which
+ * `forms` owns; a path already under this key is the scan meeting one file
+ * twice, not a second form. */
+static void form_scope_index(const char *key, BtaForm *form)
+{
+    GPtrArray *list = g_hash_table_lookup(g_form_scopes->by_class, key);
+
+    if (!list) {
+        list = g_ptr_array_new();
+        g_hash_table_insert(g_form_scopes->by_class, g_strdup(key), list);
+    }
+    for (guint i = 0; i < list->len; i++)
+        if (!g_strcmp0(((BtaForm *)list->pdata[i])->path, form->path))
+            return;
+    g_ptr_array_add(list, form);
+}
+
 static void form_scope_read(JSContext *ctx, const char *path)
 {
     size_t  len;
@@ -998,22 +1033,23 @@ static void form_scope_read(JSContext *ctx, const char *path)
                     i++;
             }
 
-            if (names->len &&
-                !g_hash_table_contains(g_form_scopes->by_class, class_name)) {
-                GHashTable *map = g_form_scopes->by_class;
-                const char *dot = strrchr(class_name, '.');
+            if (names->len) {
+                BtaForm *form = g_new0(BtaForm, 1);
+                const char *dot;
+
+                form->names = names;
+                form->path  = g_strdup(path);
+                g_ptr_array_add(g_form_scopes->forms, form);
 
                 /* The parser knows a class by the name it declares, and a
-                 * namespaced class declares `Stepper` inside `Gadgets.Stepper`
-                 * -- the same fallback `index_find` makes for the file.  The
-                 * full name keeps one reference, the bare one the array the
-                 * file made; the table owns both. */
-                g_hash_table_insert(map, g_strdup(class_name),
-                                    g_ptr_array_ref(names));
-                if (dot && !g_hash_table_contains(map, dot + 1))
-                    g_hash_table_insert(map, g_strdup(dot + 1), names);
-                else
-                    g_ptr_array_unref(names);
+                 * namespaced class declares `Stepper` inside
+                 * `Gadgets.Stepper` -- the same fallback `index_find` makes for
+                 * the file.  Both keys keep a candidate, and the file being
+                 * compiled chooses between them. */
+                form_scope_index(class_name, form);
+                dot = strrchr(class_name, '.');
+                if (dot)
+                    form_scope_index(dot + 1, form);
             } else {
                 g_ptr_array_unref(names);
             }
@@ -1049,8 +1085,40 @@ static void form_scope_scan(JSContext *ctx, const char *dir, int depth)
     g_dir_close(d);
 }
 
-/* The parser asks this, once per class, with the class name as written. */
+/* Whether `form_path` is the `.form` beside `source`: same directory and the
+ * same class name, which is what tells the root `Stepper` from
+ * `Gadgets/Stepper` when both declare `class Stepper`. */
+static bool form_scope_sibling(const char *source, const char *form_path)
+{
+    if (!source || !form_path)
+        return false;
+
+    char *sdir  = g_path_get_dirname(source);
+    char *fdir  = g_path_get_dirname(form_path);
+    char *sbase = g_path_get_basename(source);
+    char *fbase = g_path_get_basename(form_path);
+    char *dot;
+
+    if ((dot = strrchr(sbase, '.')) != NULL)
+        *dot = '\0';
+    if ((dot = strrchr(fbase, '.')) != NULL)
+        *dot = '\0';
+
+    bool same = !g_ascii_strcasecmp(sdir, fdir) &&
+                !g_ascii_strcasecmp(sbase, fbase);
+
+    g_free(sdir);
+    g_free(fdir);
+    g_free(sbase);
+    g_free(fbase);
+    return same;
+}
+
+/* The parser asks this, once per class, with the class name as written and the
+ * file being compiled.  The file picks the `.form` beside it when two classes
+ * share a short name; without one, the first candidate is the answer. */
 static const char *const *form_scope_lookup(JSContext *ctx, JSAtom class_name,
+                                            const char *filename,
                                             int *count, void *opaque)
 {
     (void)opaque;
@@ -1067,14 +1135,28 @@ static const char *const *form_scope_lookup(JSContext *ctx, JSAtom class_name,
         return NULL;
     }
 
-    GPtrArray *names = g_hash_table_lookup(g_form_scopes->by_class, name);
+    GPtrArray *list = g_hash_table_lookup(g_form_scopes->by_class, name);
+    BtaForm   *chosen = NULL;
+
+    if (list) {
+        for (guint i = 0; i < list->len; i++) {
+            BtaForm *form = list->pdata[i];
+
+            if (form_scope_sibling(filename, form->path)) {
+                chosen = form;
+                break;
+            }
+        }
+        if (!chosen)
+            chosen = list->pdata[0];
+    }
 
     JS_FreeCString(ctx, name);
-    if (!names)
+    if (!chosen)
         return NULL;
 
-    *count = names->len;
-    return (const char *const *)names->pdata;
+    *count = chosen->names->len;
+    return (const char *const *)chosen->names->pdata;
 }
 
 /* A one-class scope for one compile, on top of the project's.  The editor's
@@ -1102,6 +1184,7 @@ static void form_scope_temp_free(gpointer p)
 }
 
 static const char *const *form_scope_temp_lookup(JSContext *ctx, JSAtom class_name,
+                                                 const char *filename,
                                                  int *count, void *opaque)
 {
     if (g_form_scope_temps && g_form_scope_temps->len) {
@@ -1119,7 +1202,7 @@ static const char *const *form_scope_temp_lookup(JSContext *ctx, JSAtom class_na
             }
         }
     }
-    return form_scope_lookup(ctx, class_name, count, opaque);
+    return form_scope_lookup(ctx, class_name, filename, count, opaque);
 }
 
 void bta_form_scope_push(JSContext *ctx, const char *class_name,
@@ -1282,6 +1365,7 @@ void bta_form_scope_install(JSContext *ctx, const char *dir, GPtrArray *libs,
     bta_form_scope_clear(ctx);
 
     g_form_scopes = g_new0(BtaFormScopes, 1);
+    g_form_scopes->forms = g_ptr_array_new_with_free_func(form_scope_form_free);
     g_form_scopes->by_class =
         g_hash_table_new_full(g_str_hash, g_str_equal, g_free,
                               (GDestroyNotify)g_ptr_array_unref);
@@ -1329,6 +1413,7 @@ void bta_form_scope_clear(JSContext *ctx)
     if (g_form_scopes) {
         g_hash_table_unref(g_form_scopes->by_class);
         g_hash_table_unref(g_form_scopes->reserved);
+        g_ptr_array_unref(g_form_scopes->forms);
         g_free(g_form_scopes);
         g_form_scopes = NULL;
     }

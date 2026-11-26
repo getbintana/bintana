@@ -76,8 +76,10 @@ typedef struct {
 } CheckScope;
 
 static const char *const *check_scope_lookup(JSContext *ctx, JSAtom class_name,
+                                             const char *filename,
                                              int *count, void *opaque)
 {
+    (void)filename;
     CheckScope *scope = opaque;
     const char *s     = JS_AtomToCString(ctx, class_name);
 

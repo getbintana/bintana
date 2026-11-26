@@ -2,11 +2,11 @@
 
 The traps and decisions of this area, each with what it cost and the rule it left. [`AGENTS.md`](../../AGENTS.md) states the rules that apply to every change; this file is the evidence behind them and the detail that only matters here.
 
-## The twenty-six patches in vendor/
+## The twenty-seven patches in vendor/
 
 `vendor/quickjs` is a **submodule** of
 [`getbintana/quickjs`](https://github.com/getbintana/quickjs), branch `bintana`:
-upstream **v0.18.0** plus the twenty-six patches below, one commit each (the eighth
+upstream **v0.18.0** plus the twenty-seven patches below, one commit each (the eighth
 carries a fix as a second commit until it is squashed into it). The fork's
 `BINTANA.md` is the recipe; what follows is what each patch does and what
 dropping it costs.
@@ -99,7 +99,7 @@ git push --force-with-lease origin bintana
 git submodule update --remote vendor/quickjs              # and commit the pin
 ```
 
-Then the suite. All twenty-six are marked `Bintana patch` in the source, and
+Then the suite. All twenty-seven are marked `Bintana patch` in the source, and
 **dropping one does not fail to build** -- that is the property they share and
 the reason `tests/widgets` asserts each of them (`Decimal`, `JsonFiles`,
 `strictChecks`, `testDebugger`, `testCuratedLanguage`, `ReferenceHint`,
@@ -1024,6 +1024,20 @@ same name is a local, and `this.Btn` is the explicit escape hatch.
 **Dropping it does not fail to build**: `tests/widgets`' `CuratedLanguage` and
 `examples/formscope` compile `for (Btn of [])` under the form's names; without
 the flag it compiles and assigns `form.Btn` on every iteration.
+
+### 27. The form scope handler knows the file
+
+`JSFormScopeHandler` gains `filename`, the name the compile was given: the
+parser passes its own source name and `JS_DebugEval` the frame's bytecode file.
+A class short name is not unique -- the root `Stepper.form` and
+`Gadgets/Stepper.form` both say `class Stepper` -- so the runtime keeps the
+`.form` path with each candidate and answers the one beside the file; without a
+file of its own it falls back to the first, which is the old answer.
+
+**Dropping it does not fail to build**: the compiler reads the first candidate's
+names for both classes. `tests/widgets`' namespace test is the one that says so:
+the root class names `Down` and the namespaced one `Bump`, and with the file
+ignored the root's setter answers *ReferenceError: Down is not defined*.
 
 ## The language: what the curation took and what it left
 

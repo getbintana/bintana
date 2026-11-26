@@ -64,6 +64,10 @@ cargado:
   mismo parser del IDE) más los nombres del runtime. Un `.form` roto se
   saltea: el loader lo reporta cuando se usa. `bta_form_scope_clear` saca el
   handler antes del contexto.
+- **Dos `.form` con el mismo nombre corto.** El handler recibe el archivo que se
+  compila y elige el `.form` **hermano**; así el `Stepper` raíz y
+  `Gadgets/Stepper` -- dos clases `Stepper` distintas -- no comparten los
+  nombres. Es lo que usa el namespace de `tests/widgets`.
 - **Mismo bytecode que `this.`.** `Btn1.Text` compila a `get_loc <form>;
   get_field Btn1; get_field Text`, la misma lectura de propiedad que
   `this.Btn1.Text`. Lo único que paga cada llamada es un `push_this` y un
@@ -203,12 +207,7 @@ Cada una costó una corrida y está en el comentario del parche:
   no rompe código.
 - **Los ítems de menú y las acciones** no se recolectan; solo `children` y
   `components`.
-- **Los nombres calificados.** Un `.form` con `"class": "Gadgets.Stepper"` se
-  indexa también por `Stepper`, porque el parser conoce la clase por el nombre
-  que declara y no por el namespace del archivo. Dos clases con el mismo nombre
-  corto en namespaces distintos comparten la entrada; el árbol tiene ese caso
-  en `tests/widgets/Gadgets`, y no lo expone porque ninguna de las dos usa
-  nombres desnudos. El namespace del archivo es la mitad que falta.
+
 - **`for (Btn1 of ...)`** también se rechaza: la cabeza es una asignación en
   cada vuelta, y reemplazaría el control. `Btn1 = ...`, `Btn1++` y
   `delete Btn1` ya lo estaban.
@@ -217,6 +216,5 @@ Cada una costó una corrida y está en el comentario del parche:
 
 ## Qué haría después
 
-1. Los nombres calificados (`Gadgets.Stepper`).
-2. La decisión de estilo: migrar los ejemplos y el IDE a nombres desnudos o
+1. La decisión de estilo: migrar los ejemplos y el IDE a nombres desnudos o
    dejar `this.`.

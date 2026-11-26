@@ -33,6 +33,9 @@ class Stepper extends Component {
 
     set Value(v) {
         this._value = Number(v) || 0;
+        /* A name only the root form has: the namespaced `Stepper` has `Bump`
+         * instead, so a scope chosen by short name alone reads nothing here. */
+        Down.Text;
         this.Shown.Text = String(this._value);
         /* What it says to whoever holds it: arrives as Name_Change. */
         this.Emit("Change", this._value);
