@@ -15,7 +15,7 @@ class ChoiceList extends Component {
     static Events = ["Take"];
 
     Lst_Activate() {
-        this.Emit("Take", this.Lst.Index);
+        this.Emit("Take", Lst.Index);
     }
 
 }

@@ -95,11 +95,11 @@ class RichSelect extends Component {
     show() {
         const item = this.chosen >= 0 ? this.items[this.chosen] : null;
 
-        this.Face.Icon = item ? item.Icon : "";
-        this.Face.Text = item ? item.Title : "";
+        Face.Icon = item ? item.Icon : "";
+        Face.Text = item ? item.Title : "";
         /* The face says what is chosen; a screen reader gets the same words,
          * and the form's static name is the empty answer. */
-        this.Face.AccessibleName = item ? item.Title : Locale.Text("Choose");
+        Face.AccessibleName = item ? item.Title : Locale.Text("Choose");
 
         this.rows.forEach((row, i) => { row.Chosen = i === this.chosen; });
     }
@@ -108,7 +108,7 @@ class RichSelect extends Component {
 
     Face_Click() {
         if (Popover.IsOpen(this.list)) Popover.Close(this.list);
-        else                           Popover.Show(this.list, this.Face);
+        else                           Popover.Show(this.list, Face);
     }
 
 }

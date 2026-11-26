@@ -214,7 +214,7 @@ class Board extends Form {
     /* --- the columns, built from data ------------------------------------- */
 
     buildColumns() {
-        this.Cols.Clear();
+        Cols.Clear();
         this.views = [];
         for (const c of this.model.cols) this.views.push(this.buildColumn(c));
     }
@@ -234,7 +234,7 @@ class Board extends Form {
         box.Width = COLW;
         box.VExpand = true;
         box.VAlign = "Fill";
-        this.Cols.Add(box);
+        Cols.Add(box);
 
         const head = new Panel();
         head.Name = "ColHead_" + id;
@@ -459,11 +459,11 @@ class Board extends Form {
         const t = this.selTask === null ? null : this.model.taskById(this.selTask);
         const at = t ? this.model.colIndex(t.Column) : -1;
 
-        this.BtnLeft.Enabled = t !== null && at > 0;
-        this.BtnRight.Enabled = t !== null && at >= 0 && at < this.model.cols.length - 1;
-        this.BtnEdit.Enabled = t !== null;
-        this.BtnDel.Enabled = t !== null;
-        this.LblSel.Text = t ? t.Title : Locale.Text("No task selected");
+        BtnLeft.Enabled = t !== null && at > 0;
+        BtnRight.Enabled = t !== null && at >= 0 && at < this.model.cols.length - 1;
+        BtnEdit.Enabled = t !== null;
+        BtnDel.Enabled = t !== null;
+        LblSel.Text = t ? t.Title : Locale.Text("No task selected");
     }
 
     /* --- moving ------------------------------------------------------------ */
@@ -602,8 +602,8 @@ class Board extends Form {
     /* --- filtering ---------------------------------------------------------- */
 
     readFilters() {
-        this.needle = this.TxtFind.Text.trim();
-        const at = this.CmbPriority.Index;
+        this.needle = TxtFind.Text.trim();
+        const at = CmbPriority.Index;
         this.priFilter = at < 0 ? 0 : at;
     }
 
@@ -639,7 +639,7 @@ class Board extends Form {
     CmbPriority_Select() { this.refilter(); }
 
     TxtFind_IconClick() {
-        this.TxtFind.Text = "";
+        TxtFind.Text = "";
         this.refilter();
     }
 
@@ -662,11 +662,11 @@ class Board extends Form {
             ? Locale.Text("{0} of {1} shown", shownTotal, total)
             : Locale.Plural("{0} task", "{0} tasks", total);
         if (this.model.note) status += " · " + this.model.note;
-        this.LblStatus.Text = status;
+        LblStatus.Text = status;
     }
 
     say(text) {
-        this.LblStatus.Text = text;
+        LblStatus.Text = text;
         Timer.After(3000, () => this.showCounts());
     }
 

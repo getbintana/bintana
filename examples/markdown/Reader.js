@@ -41,15 +41,15 @@ class Reader extends Form {
     /* One document, and the contents beside it. Everything else on this form is
      * a consequence of these four lines. */
     show(path) {
-        this.Doc.Load(path);
-        this.LblWhere.Text = path;
+        Doc.Load(path);
+        LblWhere.Text = path;
         this.Text          = File.Name(path);
 
-        this.Contents.Clear();
+        Contents.Clear();
         /* Indented by level, which is the whole of the hierarchy a contents list
          * needs -- a `TreeView` here would be a tree nobody collapses. */
-        for (const h of this.Doc.Headings)
-            this.Contents.Add(`${"    ".repeat(Math.max(0, h.Level - 1))}${h.Text}`);
+        for (const h of Doc.Headings)
+            Contents.Add(`${"    ".repeat(Math.max(0, h.Level - 1))}${h.Text}`);
     }
 
     /*
@@ -62,7 +62,7 @@ class Reader extends Form {
      * document on its own -- which is why there is no case for one here.
      */
     Doc_Link(href, text) {
-        const beside = File.Join(File.Directory(this.Doc.Path), href);
+        const beside = File.Join(File.Directory(Doc.Path), href);
 
         if (File.IsExtension(href, "md") && File.Exists(beside)) {
             this.show(beside);                 /* the next document, in place */
@@ -76,7 +76,7 @@ class Reader extends Form {
         /* A web address has no verb here: `File.Open` is for files, and handing
          * a URI to the desktop is a `LinkButton`'s job. Saying so beats a click
          * that looks broken. */
-        this.LblWhere.Text = `${text} -> ${href}`;
+        LblWhere.Text = `${text} -> ${href}`;
         return true;
     }
 
@@ -86,16 +86,16 @@ class Reader extends Form {
      * what makes this an ordinary handler and not a throttle: the button is
      * enabled once per selection, and `Copy()` is the same verb Ctrl+C runs. */
     Doc_Select(text) {
-        this.BtnCopy.Enabled = !!text;
-        this.LblWhere.Text   = text ? `${text.length} characters selected`
-                                    : this.Doc.Path;
+        BtnCopy.Enabled = !!text;
+        LblWhere.Text   = text ? `${text.length} characters selected`
+                                    : Doc.Path;
     }
 
-    BtnCopy_Click() { this.Doc.Copy(); }
+    BtnCopy_Click() { Doc.Copy(); }
 
     Contents_Select() {
-        const at = this.Doc.Headings[this.Contents.Index];
-        if (at) this.Doc.ScrollTo(at.Id);
+        const at = Doc.Headings[Contents.Index];
+        if (at) Doc.ScrollTo(at.Id);
     }
 
     BtnOpen_Click() {
@@ -111,8 +111,8 @@ class Reader extends Form {
     BtnPdf_Click() {
         Dialog.SaveFile("Export as PDF", { Name: `${File.BaseName(this.Doc.Path)}.pdf` },
             (path) => {
-                const pages = this.Doc.SavePdf(path);
-                this.LblWhere.Text = `${pages} page${pages === 1 ? "" : "s"} to ${path}`;
+                const pages = Doc.SavePdf(path);
+                LblWhere.Text = `${pages} page${pages === 1 ? "" : "s"} to ${path}`;
             });
     }
 

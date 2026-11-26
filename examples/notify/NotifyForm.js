@@ -40,10 +40,10 @@ class NotifyForm extends Form {
      * when messages are worth reading in order, and for "saved" it is not.
      */
     notify(text, failed) {
-        this.LblToast.Text  = text;
+        LblToast.Text  = text;
         /* The two state colours plain GTK has; `error` reads on a label. */
-        this.LblToast.Style = failed ? "error" : "";
-        this.Toast.Visible  = true;
+        LblToast.Style = failed ? "error" : "";
+        Toast.Visible  = true;
 
         if (this.hider) this.hider.Stop();
         this.hider = Timer.After(failed ? 6000 : 2500, () => this.dismiss());
@@ -52,7 +52,7 @@ class NotifyForm extends Form {
     dismiss() {
         if (this.hider) this.hider.Stop();
         this.hider = null;
-        this.Toast.Visible = false;
+        Toast.Visible = false;
     }
 
     BtnDismiss_Click() { this.dismiss(); }
@@ -72,12 +72,12 @@ class NotifyForm extends Form {
      * a hidden layer is work nobody sees.
      */
     BtnSend_Click() {
-        this.Busy.Visible = true;
-        this.Spn.Active   = true;
+        Busy.Visible = true;
+        Spn.Active   = true;
 
         Timer.After(1500, () => {
-            this.Spn.Active   = false;
-            this.Busy.Visible = false;
+            Spn.Active   = false;
+            Busy.Visible = false;
             this.notify("The server did not answer", true);
         });
     }

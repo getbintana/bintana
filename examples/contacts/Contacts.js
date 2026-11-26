@@ -114,11 +114,11 @@ class Contacts extends Form {
         this.contacts.sort((a, b) => Locale.Compare(a.Name, b.Name));
 
         for (const contact of this.contacts)
-            this.List.Add(this.row(contact));
+            List.Add(this.row(contact));
 
-        this.List.Index = -1;
+        List.Index = -1;
         this.showCount();
-        this.TxtFind.SetFocus();
+        TxtFind.SetFocus();
     }
 
     /*
@@ -179,8 +179,8 @@ class Contacts extends Form {
     TxtFind_Change() {
         if (!this.contacts.length) return;
 
-        this.needle = this.TxtFind.Text.trim();
-        this.List.Refilter();
+        this.needle = TxtFind.Text.trim();
+        List.Refilter();
 
         /*
          * A row that has just been filtered away is still selected — `Index`
@@ -191,8 +191,8 @@ class Contacts extends Form {
          * nothing.
          */
         if (this.selected && !this.shows(this.selected)) {
-            this.List.Index = -1;
-            this.BtnCopy.Enabled = false;
+            List.Index = -1;
+            BtnCopy.Enabled = false;
         }
 
         this.showCount();
@@ -206,12 +206,12 @@ class Contacts extends Form {
      * as one typed would put these two out of step at the first keystroke.
      */
     get selected() {
-        const at = this.List.Index;
+        const at = List.Index;
         return at < 0 ? null : this.contacts[at];
     }
 
     List_Select() {
-        this.BtnCopy.Enabled = this.selected !== null;
+        BtnCopy.Enabled = this.selected !== null;
     }
 
     /*
@@ -229,14 +229,14 @@ class Contacts extends Form {
         if (!contact) return;
 
         Clipboard.Copy(contact.Phone);
-        this.LblCount.Text = Locale.Text("Copied {0}", contact.Phone);
+        LblCount.Text = Locale.Text("Copied {0}", contact.Phone);
         Timer.After(3000, () => this.showCount());
     }
 
     /* The button inside the field is `edit-clear-symbolic`, so it clears — an icon
      * in a text field is a promise about what pressing it does. */
     TxtFind_IconClick() {
-        this.TxtFind.Text = "";
+        TxtFind.Text = "";
         this.TxtFind_Change();
     }
 
@@ -246,12 +246,12 @@ class Contacts extends Form {
         if (!this.needle) {
             /* The catalogue's own rule for how many plural forms its language
              * has, rather than an `n === 1` written here. */
-            this.LblCount.Text = Locale.Plural("{0} contact", "{0} contacts", total);
+            LblCount.Text = Locale.Plural("{0} contact", "{0} contacts", total);
             return;
         }
 
         const shown = this.contacts.filter((c) => this.shows(c)).length;
-        this.LblCount.Text = Locale.Text("{0} of {1} shown", shown, total);
+        LblCount.Text = Locale.Text("{0} of {1} shown", shown, total);
     }
 
 }

@@ -43,16 +43,16 @@ class MainForm extends Form {
          * The editable combo: a country is usually one of these and often
          * something else -- write an invented one and it is just as valid.
          */
-        this.Sug1.Items = [
+        Sug1.Items = [
             "Argentina", "Bolivia", "Brasil", "Chile", "Colombia", "Costa Rica",
             "Cuba", "Ecuador", "El Salvador", "Guatemala", "Honduras", "México",
             "Nicaragua", "Panamá", "Paraguay", "Perú", "Uruguay", "Venezuela",
         ];
-        this.Sug1.Placeholder = "A country, or anything else";
+        Sug1.Placeholder = "A country, or anything else";
 
         /* The rich select: the state is `Index`, and assigning it is the same
          * road a click takes -- the row is ticked and the face follows. */
-        this.Sel1.Items = [
+        Sel1.Items = [
             { Icon: "audio-speakers-symbolic",    Title: "Digital Output",
               Detail: "Built-in Audio" },
             { Icon: "audio-headphones-symbolic", Title: "Headphones",
@@ -60,29 +60,29 @@ class MainForm extends Form {
             { Icon: "computer-symbolic",          Title: "Thunderbolt Dock",
               Detail: "USB Audio, ThinkPad" },
         ];
-        this.LblSelSaid.Text = `Chosen 0: ${this.Sel1.Text}`;
+        LblSelSaid.Text = `Chosen 0: ${this.Sel1.Text}`;
 
         /* And a set of words, which arrives as one array. */
-        this.Tag1.Items = ["urgent", "home"];
-        this.LblTagSaid.Text = `Tags: ${this.Tag1.Items.join(", ")}`;
+        Tag1.Items = ["urgent", "home"];
+        LblTagSaid.Text = `Tags: ${this.Tag1.Items.join(", ")}`;
     }
 
     /* What a `Suggest` raises: every text change, and a listed row taken. */
     Sug1_Change(text) {
-        this.LblSugSaid.Text = `Text: ${text}`;
+        LblSugSaid.Text = `Text: ${text}`;
     }
 
     Sug1_Select(text, index) {
-        this.LblSugSaid.Text = `Chosen ${index}: ${text}`;
+        LblSugSaid.Text = `Chosen ${index}: ${text}`;
     }
 
     /* The select says which row, and the tag field hands back the whole set. */
     Sel1_Select(title, index) {
-        this.LblSelSaid.Text = `Chosen ${index}: ${title}`;
+        LblSelSaid.Text = `Chosen ${index}: ${title}`;
     }
 
     Tag1_Change(items) {
-        this.LblTagSaid.Text = items.length ? `Tags: ${items.join(", ")}` : "(no tags)";
+        LblTagSaid.Text = items.length ? `Tags: ${items.join(", ")}` : "(no tags)";
     }
 
 }

@@ -72,7 +72,7 @@ class BoundForm extends Form {
      */
     show(index) {
         if (!this.records.length) {
-            this.LblStatus.Text = "No customers";
+            LblStatus.Text = "No customers";
             return;
         }
 
@@ -95,7 +95,7 @@ class BoundForm extends Form {
         for (const control of this.Controls)
             if (control.DataField && control.Error) refused.push(control.Error);
 
-        this.LblStatus.Text = refused.length
+        LblStatus.Text = refused.length
             ? refused[0]
             : `${this.at + 1} of ${this.records.length}`;
     }
@@ -142,7 +142,7 @@ class BoundForm extends Form {
 
         try {
             File.SaveJson(path, this.records.map((record) => record.Serialize()));
-            this.LblStatus.Text = `Saved ${this.records.length}`;
+            LblStatus.Text = `Saved ${this.records.length}`;
         } catch (e) {
             Message.Error("Cannot write {0}: {1}", path, e.message);
         }

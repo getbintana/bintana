@@ -30,8 +30,8 @@ class JokesForm extends Form {
     Form_Open() {
         this._api = Http.Client({ BaseUrl: "https://v2.jokeapi.dev", Timeout: 15000 });
         this._req = null;
-        this.CmbCategory.Items = ["Any", "Programming", "Misc", "Pun", "Spooky", "Christmas"];
-        this.CmbCategory.Index = 0;
+        CmbCategory.Items = ["Any", "Programming", "Misc", "Pun", "Spooky", "Christmas"];
+        CmbCategory.Index = 0;
         this.tellJoke();
     }
 
@@ -54,13 +54,13 @@ class JokesForm extends Form {
     tellJoke() {
         if (this._req && this._req.Running)
             this._req.Stop();
-        const cat = this.CmbCategory.Text || "Any";
+        const cat = CmbCategory.Text || "Any";
         let url = `/joke/${cat}`;
 
-        if (this.ChkSafe.Active)
+        if (ChkSafe.Active)
             url += "?safe-mode";
-        this.BtnJoke.Enabled = false;
-        this.LblStatus.Text = "Asking…";
+        BtnJoke.Enabled = false;
+        LblStatus.Text = "Asking…";
         this._req = this._api.Get(url, {},
                                   (r, h) => this.show(r, h),
                                   (e, h) => this.showError(e, h));
@@ -71,9 +71,9 @@ class JokesForm extends Form {
          * late. Whoever replaced it owns the status line now. */
         if (handle !== this._req)
             return;
-        this.BtnJoke.Enabled = true;
+        BtnJoke.Enabled = true;
         if (r.Status !== 200) {
-            this.LblStatus.Text = `The API answered ${r.Status} ${r.Reason}`;
+            LblStatus.Text = `The API answered ${r.Status} ${r.Reason}`;
             return;
         }
         let j = null;
@@ -81,21 +81,21 @@ class JokesForm extends Form {
         try {
             j = JSON.parse(r.Body.ToText());
         } catch (e) {
-            this.LblStatus.Text = "The API answered something that is not JSON";
+            LblStatus.Text = "The API answered something that is not JSON";
             return;
         }
         if (j.error) {
-            this.LblStatus.Text = j.message || "The API said no";
+            LblStatus.Text = j.message || "The API said no";
             return;
         }
-        this.LblJoke.Text = j.type === "single" ? j.joke : `${j.setup}\n\n${j.delivery}`;
-        this.LblStatus.Text = `${j.category} · #${j.id}`;
+        LblJoke.Text = j.type === "single" ? j.joke : `${j.setup}\n\n${j.delivery}`;
+        LblStatus.Text = `${j.category} · #${j.id}`;
     }
 
     showError(e, handle) {
         if (handle !== this._req)
             return;
-        this.BtnJoke.Enabled = true;
-        this.LblStatus.Text = `Offline? ${e.Kind}: ${e.Message}`;
+        BtnJoke.Enabled = true;
+        LblStatus.Text = `Offline? ${e.Kind}: ${e.Message}`;
     }
 }

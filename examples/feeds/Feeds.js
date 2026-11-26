@@ -58,10 +58,10 @@ class Feeds extends Form {
         this.items    = feed.Items;
         this.problems = feed.Problems;
 
-        this.LblFeed.Text = feed.Title || File.Name(path);
-        this.List.Clear();
-        for (const item of this.items) this.List.Add(this.row(item));
-        this.List.Index = this.items.length ? 0 : -1;
+        LblFeed.Text = feed.Title || File.Name(path);
+        List.Clear();
+        for (const item of this.items) List.Add(this.row(item));
+        List.Index = this.items.length ? 0 : -1;
         this.showSelected();
         this.showStatus();
     }
@@ -79,14 +79,14 @@ class Feeds extends Form {
     }
 
     showSelected() {
-        const at   = this.List.Index;
+        const at   = List.Index;
         const item = at < 0 || at >= this.items.length ? null : this.items[at];
         const link = item && item.Link ? item.Link : "";
 
-        this.Summary.Text = item ? item.Summary : "";
-        this.LblWhen.Text = item ? item.Date : "";
-        this.LnkItem.Text = link;
-        this.LnkItem.Uri  = link;
+        Summary.Text = item ? item.Summary : "";
+        LblWhen.Text = item ? item.Date : "";
+        LnkItem.Text = link;
+        LnkItem.Uri  = link;
     }
 
     showStatus() {
@@ -97,8 +97,8 @@ class Feeds extends Form {
                 Locale.Text("{0} things the shape does not model",
                             this.problems.length);
 
-        this.LblStatus.Text    = text;
-        this.LblStatus.Tooltip = this.problems.slice(0, 20).join("\n");
+        LblStatus.Text    = text;
+        LblStatus.Tooltip = this.problems.slice(0, 20).join("\n");
     }
 
     BtnOpen_Click() {

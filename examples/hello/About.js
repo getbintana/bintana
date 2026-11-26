@@ -35,6 +35,6 @@ class About extends Component {
      * looks up in the catalogue on the way in: this one is a program's name and
      * a number, and translating "hello 1.0" is not a thing anybody wants.
      */
-    get Caption()  { return this.LblCaption.Text; }
-    set Caption(v) { this.LblCaption.Text = String(v); }
+    get Caption()  { return LblCaption.Text; }
+    set Caption(v) { LblCaption.Text = String(v); }
 }

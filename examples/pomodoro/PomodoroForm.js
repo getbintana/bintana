@@ -68,9 +68,9 @@ class PomodoroForm extends Form {
     begin() {
         this.round = 0;
         this.enter("Work");
-        this.BtnStart.Text = Locale.Text("Stop");
-        this.BtnStart.Style = "destructive-action";
-        for (const s of [this.SpnWork, this.SpnBreak, this.SpnLong]) s.Enabled = false;
+        BtnStart.Text = Locale.Text("Stop");
+        BtnStart.Style = "destructive-action";
+        for (const s of [SpnWork, SpnBreak, SpnLong]) s.Enabled = false;
         this.putAway();
     }
 
@@ -80,10 +80,10 @@ class PomodoroForm extends Form {
         this.watch.Reset();
         this.phase = "Stopped";
         this.paused = false;
-        this.LblStatus.Text = Locale.Text("Stopped.");
-        this.BtnStart.Text = Locale.Text("Start");
-        this.BtnStart.Style = "suggested-action";
-        for (const s of [this.SpnWork, this.SpnBreak, this.SpnLong]) s.Enabled = true;
+        LblStatus.Text = Locale.Text("Stopped.");
+        BtnStart.Text = Locale.Text("Start");
+        BtnStart.Style = "suggested-action";
+        for (const s of [SpnWork, SpnBreak, SpnLong]) s.Enabled = true;
         this.tray.Tooltip = Locale.Text("Pomodoro");
         this.setMenu();
     }
@@ -91,9 +91,9 @@ class PomodoroForm extends Form {
     /* Starts a phase and says so; the minutes are read now, so a setting
      * changed while stopped applies to the next Start and no sooner. */
     enter(phase) {
-        const minutes = phase === "Work"  ? this.SpnWork.Value
-                      : phase === "Break" ? this.SpnBreak.Value
-                      :                     this.SpnLong.Value;
+        const minutes = phase === "Work"  ? SpnWork.Value
+                      : phase === "Break" ? SpnBreak.Value
+                      :                     SpnLong.Value;
         this.phase  = phase;
         this.length = minutes * 60000;
         this.watch.Reset();
@@ -140,7 +140,7 @@ class PomodoroForm extends Form {
         const mm = String(Math.floor(left / 60)).padStart(2, "0");
         const ss = String(left % 60).padStart(2, "0");
         const text = `${this.phaseName()} ${mm}:${ss}`;
-        this.LblStatus.Text = text;
+        LblStatus.Text = text;
         this.tray.Tooltip = this.paused ? `${text} (${Locale.Text("paused")})` : text;
     }
 

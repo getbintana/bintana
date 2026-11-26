@@ -87,8 +87,8 @@ class DownloadsForm extends Form {
 
     Form_Open() {
         this.dir = File.Join(Environment.HomeDirectory, "Downloads", "bintana-downloads");
-        this.TxtUrl.Text = "https://httpbin.org/delay/8";
-        this.LblStatus.Text = Locale.Text("Files are saved in {0}", this.dir);
+        TxtUrl.Text = "https://httpbin.org/delay/8";
+        LblStatus.Text = Locale.Text("Files are saved in {0}", this.dir);
         this.idle();
     }
 
@@ -96,7 +96,7 @@ class DownloadsForm extends Form {
     BtnAdd_Click()    { this.add(); }
 
     add() {
-        const url = this.TxtUrl.Text.trim();
+        const url = TxtUrl.Text.trim();
 
         if (!url.startsWith("http://") && !url.startsWith("https://")) {
             Message.Error("{0} is not an http or https address.", url);
@@ -106,11 +106,11 @@ class DownloadsForm extends Form {
 
         const t     = new Fetcher();
         const row   = this.row(url, t);
-        const stall = this.SpnTimeout.Value * 1000;   /* 0: wait for ever */
+        const stall = SpnTimeout.Value * 1000;   /* 0: wait for ever */
 
         t.Progress = (p) => this.moved(row, p);
         t.Done  = (r) => this.ended(row, r.stalled
-            ? Locale.Text("stalled: nothing arrived for {0} s", this.SpnTimeout.Value)
+            ? Locale.Text("stalled: nothing arrived for {0} s", SpnTimeout.Value)
             : Locale.Text("done, {0}", size(r.size)), !r.stalled);
         t.Error = (m) => this.ended(row,
             t.Cancelled ? Locale.Text("cancelled") :
@@ -138,7 +138,7 @@ class DownloadsForm extends Form {
         row.Arrangement = "Horizontal";
         row.Spacing = 8;
         row.Margin  = 4;
-        this.List.Add(row);
+        List.Add(row);
 
         const name = new Label();
         name.Text      = url;
@@ -196,11 +196,11 @@ class DownloadsForm extends Form {
     BtnClear_Click() {
         if (this.running > 0)
             return;
-        this.List.Clear();
+        List.Clear();
     }
 
     idle() {
-        this.BtnCancelAll.Enabled = this.running > 0;
-        this.BtnClear.Enabled     = this.running === 0;
+        BtnCancelAll.Enabled = this.running > 0;
+        BtnClear.Enabled     = this.running === 0;
     }
 }

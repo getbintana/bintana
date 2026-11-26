@@ -32,12 +32,12 @@ class ColumnDialog extends Form {
     }
 
     BtnOk_Click() {
-        const name = this.TxtName.Text.trim();
+        const name = TxtName.Text.trim();
         if (!name) return;
 
         for (const other of this.taken) {
             if (other === name) {
-                this.LblErr.Text = Locale.Text("{0} is already there.", name);
+                LblErr.Text = Locale.Text("{0} is already there.", name);
                 return;
             }
         }

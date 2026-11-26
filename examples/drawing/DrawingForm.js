@@ -86,7 +86,7 @@ class DrawingForm extends Form {
         const x = (i) => pad + i * (width - 2 * pad) / (n - 1);
         const y = (v) => height - pad - (v - lo) * (height - 2 * pad) / span;
 
-        p.Antialias = this.ChkSmooth.Active;
+        p.Antialias = ChkSmooth.Active;
 
         /* The grid, in the theme's ink at a fifth: a drawing that hard-codes grey
          * is grey on a dark theme too, where it should be lighter than the
@@ -142,18 +142,18 @@ class DrawingForm extends Form {
     Line_MouseMove(x, y) {
         const n   = this.data.length;
         const pad = 6;
-        const at  = Math.round((x - pad) * (n - 1) / Math.max(1, this.Line.Bounds().Width - 2 * pad));
+        const at  = Math.round((x - pad) * (n - 1) / Math.max(1, Line.Bounds().Width - 2 * pad));
         const was = this.hover;
 
         this.hover = at >= 0 && at < n ? at : -1;
         if (this.hover !== was) {
-            this.Line.Redraw();
+            Line.Redraw();
             this.showCost();
         }
     }
 
     Line_MouseLeave() {
-        if (this.hover !== -1) { this.hover = -1; this.Line.Redraw(); }
+        if (this.hover !== -1) { this.hover = -1; Line.Redraw(); }
     }
 
     /* ---------------------------------------------------------------- gauge
@@ -258,8 +258,8 @@ class DrawingForm extends Form {
     BtnSave_Click() {
         const path = File.Join(Application.DataDirectory, "sparkline.png");
 
-        this.Line.Save(path, 800, 240);
-        this.LblCost.Text = Locale.Text("Saved {0}", path);
+        Line.Save(path, 800, 240);
+        LblCost.Text = Locale.Text("Saved {0}", path);
     }
 
     /*
@@ -281,20 +281,20 @@ class DrawingForm extends Form {
         const watch = new Stopwatch().Start();
         const from  = this.drawn || 0;
 
-        this.BtnMeasure.Enabled = false;
-        const tick = Timer.Every(4, () => this.Line.Redraw());
+        BtnMeasure.Enabled = false;
+        const tick = Timer.Every(4, () => Line.Redraw());
 
         Timer.After(1000, () => {
             tick.Stop();
             this.rate = (this.drawn - from) / (watch.Elapsed / 1000);
-            this.BtnMeasure.Enabled = true;
+            BtnMeasure.Enabled = true;
             this.showCost();
         });
     }
 
     redrawAll() {
         this.rate = 0;
-        for (const area of [this.Line, this.Gauge, this.Pie]) area.Redraw();
+        for (const area of [Line, Gauge, Pie]) area.Redraw();
         Timer.After(30, () => this.showCost());
     }
 
@@ -304,10 +304,10 @@ class DrawingForm extends Form {
         const said = Locale.Text("{0} {1} · antialias {2} · {3} ms drawn",
             String(this.points),
             this.rough ? Locale.Text("jagged") : Locale.Text("smooth"),
-            this.ChkSmooth.Active ? Locale.Text("on") : Locale.Text("off"),
+            ChkSmooth.Active ? Locale.Text("on") : Locale.Text("off"),
             (this.lineCost || 0).toFixed(2));
 
-        if (!this.rate) { this.LblCost.Text = said; return; }
+        if (!this.rate) { LblCost.Text = said; return; }
 
         /* A measurement that says 60 has measured nothing interesting, and
          * saying so is the difference between an example and a demo. */
@@ -315,7 +315,7 @@ class DrawingForm extends Form {
             ? Locale.Text(" — try Rougher + More data ×3")
             : "";
 
-        this.LblCost.Text = Locale.Text("{0} · {1} frames/s{2}",
+        LblCost.Text = Locale.Text("{0} · {1} frames/s{2}",
                                         said, this.rate.toFixed(1), hint);
     }
 }

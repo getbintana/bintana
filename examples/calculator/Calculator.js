@@ -91,14 +91,14 @@ class Calculator extends Form {
 
     show(text) {
         if (text !== undefined) {
-            this.Display.Text = text;
+            Display.Text = text;
             return;
         }
         if (!this.typing) {
             /* Trimmed so a quotient reads `2,5` and not `2,50`: a scale and a
              * value are different things, and `10 / 4` answers at two places
              * because that is the rule division follows for a money column. */
-            this.Display.Text = Locale.Number(this.value.Trim());
+            Display.Text = Locale.Number(this.value.Trim());
             return;
         }
         /* A trailing separator is kept as typed -- `3,` on its way to `3,5` is
@@ -106,7 +106,7 @@ class Calculator extends Form {
         const bare = this.entry.endsWith(".") ? this.entry.slice(0, -1) : this.entry;
         const tail = this.entry.endsWith(".") ? Locale.DecimalPoint : "";
 
-        this.Display.Text = Locale.Number(new Decimal(bare)) + tail;
+        Display.Text = Locale.Number(new Decimal(bare)) + tail;
     }
 
     /* -------------------------------------------------------------- the keys */

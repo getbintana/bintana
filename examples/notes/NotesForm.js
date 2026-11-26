@@ -161,7 +161,7 @@ class NotesForm extends Form {
         }
 
         this.folder = File.Absolute(folder);
-        this.LblFolder.Text = this.folder;
+        LblFolder.Text = this.folder;
         Settings.Set("folder", this.folder);
 
         this.refresh(want);
@@ -191,7 +191,7 @@ class NotesForm extends Form {
         this.notes.sort((a, b) => Locale.Compare(a.title, b.title));
 
         this.showing = true;
-        this.Notes.Items = this.notes.map((one) => one.title);
+        Notes.Items = this.notes.map((one) => one.title);
         this.showing = false;
 
         const at = want ? this.notes.findIndex((one) => one.path === want) : -1;
@@ -206,23 +206,23 @@ class NotesForm extends Form {
         const one = at >= 0 ? this.notes[at] : null;
 
         this.showing = true;
-        this.Notes.Index = at;
-        this.Ed.Text     = one ? this.read(one.path) : "";
+        Notes.Index = at;
+        Ed.Text     = one ? this.read(one.path) : "";
         this.showing = false;
 
         this.path  = one ? one.path : "";
         this.dirty = false;
 
-        this.Ed.Enabled      = one !== null;
-        this.BtnMore.Enabled = one !== null;
+        Ed.Enabled      = one !== null;
+        BtnMore.Enabled = one !== null;
 
         this.Text = one ? one.title : Locale.Text("Notes");
-        this.LblWhere.Text = one ? "" : Locale.Text("No notes here yet.");
+        LblWhere.Text = one ? "" : Locale.Text("No notes here yet.");
 
         if (one) {
             Settings.Set("note", one.path);
             this.startWatching();
-            this.Ed.SetFocus();
+            Ed.SetFocus();
         }
     }
 
@@ -242,7 +242,7 @@ class NotesForm extends Form {
     Notes_Select() {
         if (this.showing) return;
 
-        const at = this.Notes.Index;
+        const at = Notes.Index;
         if (at < 0 || (this.notes[at] && this.notes[at].path === this.path)) return;
 
         this.write();
@@ -269,8 +269,8 @@ class NotesForm extends Form {
 
     Ed_Cursor() {
         if (this.path)
-            this.LblWhere.Text = Locale.Text("Line {0}, column {1}",
-                                             this.Ed.Line, this.Ed.Column);
+            LblWhere.Text = Locale.Text("Line {0}, column {1}",
+                                             Ed.Line, Ed.Column);
     }
 
     /*
@@ -282,7 +282,7 @@ class NotesForm extends Form {
         if (!this.path || !this.dirty) return true;
 
         try {
-            File.Save(this.path, this.Ed.Text);
+            File.Save(this.path, Ed.Text);
         } catch (e) {
             Message.Error("Cannot write {0}: {1}", this.path, e.message);
             return false;
@@ -351,7 +351,7 @@ class NotesForm extends Form {
      * control: the action and the less common things you can do to it, which is
      * what a split button is for.
      */
-    BtnMore_Click() { this.BtnMore.PopupMenu(0, 0); }
+    BtnMore_Click() { BtnMore.PopupMenu(0, 0); }
 
     /*
      * A menu item's entries land on the form by name and dispatch as
@@ -359,7 +359,7 @@ class NotesForm extends Form {
      * kind of menu, so these read like any other handler.
      */
     MnuRename_Click() {
-        const one = this.notes[this.Notes.Index];
+        const one = this.notes[Notes.Index];
         if (!one) return;
 
         AskText.Prompt(Locale.Text("What should it be called?"),
@@ -406,7 +406,7 @@ class NotesForm extends Form {
      * (a stick, a share, tmpfs) is there a question worth putting up.
      */
     MnuTrash_Click() {
-        const one = this.notes[this.Notes.Index];
+        const one = this.notes[Notes.Index];
         if (!one) return;
 
         try {
@@ -422,7 +422,7 @@ class NotesForm extends Form {
 
         this.dirty = false;                  /* it has nowhere to be written to */
         this.refresh("");
-        this.LblWhere.Text = Locale.Text("{0} is in the trash.", one.title);
+        LblWhere.Text = Locale.Text("{0} is in the trash.", one.title);
     }
 
     erase(one) {
@@ -467,7 +467,7 @@ class NotesForm extends Form {
          * is not on a disk somewhere. The autosave will write it out and the
          * other side is what has to be reconciled by whoever made both. */
         if (this.dirty) {
-            this.LblWhere.Text = Locale.Text(
+            LblWhere.Text = Locale.Text(
                 "{0} changed elsewhere while it was being edited here.",
                 File.Name(this.path));
             return;
@@ -476,7 +476,7 @@ class NotesForm extends Form {
         const at = this.notes.findIndex((one) => one.path === this.path);
         if (at >= 0) {
             this.open(at);
-            this.LblWhere.Text = Locale.Text("{0} changed elsewhere, and was reloaded.",
+            LblWhere.Text = Locale.Text("{0} changed elsewhere, and was reloaded.",
                                              File.Name(this.path));
         }
     }

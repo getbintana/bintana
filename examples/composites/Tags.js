@@ -46,8 +46,8 @@ class Tags extends Component {
     /* --- the field ------------------------------------------------------- */
 
     render() {
-        this.Chips.Clear();
-        for (const tag of this.tags) this.Chips.Add(this.chip(tag));
+        Chips.Clear();
+        for (const tag of this.tags) Chips.Add(this.chip(tag));
     }
 
     chip(tag) {
@@ -88,9 +88,9 @@ class Tags extends Component {
     TxtAdd_IconClick() { this.take(); }
 
     take() {
-        const text = this.TxtAdd.Text.trim();
-        this.TxtAdd.Text = "";
-        this.TxtAdd.SetFocus();
+        const text = TxtAdd.Text.trim();
+        TxtAdd.Text = "";
+        TxtAdd.SetFocus();
 
         /* A word the field already has is not an error, it is nothing to do. */
         if (!text || this.tags.includes(text)) return;

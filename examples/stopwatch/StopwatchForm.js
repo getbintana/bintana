@@ -99,7 +99,7 @@ class StopwatchForm extends Form {
         const from = this.laps.length ? this.laps[this.laps.length - 1] : 0;
 
         this.laps.push(at);
-        this.List.Add(this.row(this.laps.length, at - from, at));
+        List.Add(this.row(this.laps.length, at - from, at));
 
         /* And repaint now rather than waiting for the tick: the row is read off
          * the watch exactly, so without this the display can still be showing
@@ -113,7 +113,7 @@ class StopwatchForm extends Form {
 
         this.watch.Reset();
         this.laps = [];
-        this.List.Clear();
+        List.Clear();
 
         this.show();
         this.buttons();
@@ -124,16 +124,16 @@ class StopwatchForm extends Form {
     buttons() {
         const running = this.watch.Running;
 
-        this.BtnStart.Text    = running ? Locale.Text("Stop") : Locale.Text("Start");
-        this.BtnStart.Style   = running ? "destructive-action" : "suggested-action";
-        this.BtnLap.Enabled   = running;
-        this.BtnReset.Enabled = !running && this.watch.Elapsed > 0;
+        BtnStart.Text    = running ? Locale.Text("Stop") : Locale.Text("Start");
+        BtnStart.Style   = running ? "destructive-action" : "suggested-action";
+        BtnLap.Enabled   = running;
+        BtnReset.Enabled = !running && this.watch.Elapsed > 0;
     }
 
     /* --- what is on screen -------------------------------------------------- */
 
     show() {
-        this.LblTime.Text = clock(this.watch.Elapsed);
+        LblTime.Text = clock(this.watch.Elapsed);
     }
 
     row(number, split, total) {

@@ -124,15 +124,15 @@ class UsageForm extends Form {
         const gen = this.gen;
 
         this.folder = File.Absolute(folder);
-        this.LblPath.Text  = this.folder;
-        this.BtnUp.Enabled = File.Directory(this.folder) !== this.folder;
+        LblPath.Text  = this.folder;
+        BtnUp.Enabled = File.Directory(this.folder) !== this.folder;
 
         this.found = [];
         this.total = 0;
         this.errors = 0;
         this.shown = [];
-        this.List.Clear();
-        this.BtnOpen.Enabled = false;
+        List.Clear();
+        BtnOpen.Enabled = false;
 
         /* A folder that cannot be read says so, and why; it is not an empty
          * one, which is what the window said when the walk answered `[]`. */
@@ -140,11 +140,11 @@ class UsageForm extends Form {
         try {
             roots = Directory.Folders(this.folder);
         } catch (e) {
-            this.LblStatus.Text = e.message;
+            LblStatus.Text = e.message;
             return;
         }
         if (!roots.length) {
-            this.LblStatus.Text = Locale.Text("Nothing in there.");
+            LblStatus.Text = Locale.Text("Nothing in there.");
             return;
         }
         for (const group of taskGroups(roots)) {
@@ -157,8 +157,8 @@ class UsageForm extends Form {
             t.Start({ roots: group });
         }
 
-        this.BtnStop.Enabled = true;
-        this.LblStatus.Text  = Locale.Text("Reading {0}…", this.folder);
+        BtnStop.Enabled = true;
+        LblStatus.Text  = Locale.Text("Reading {0}…", this.folder);
     }
 
     /*
@@ -189,8 +189,8 @@ class UsageForm extends Form {
         if (!this.jobs.length)
             return;
         this.retire();
-        this.BtnStop.Enabled = false;
-        this.LblStatus.Text  = Locale.Text("Stopped.");
+        BtnStop.Enabled = false;
+        LblStatus.Text  = Locale.Text("Stopped.");
     }
     BtnUp_Click()     { this.open(File.Directory(this.folder)); }
 
@@ -214,7 +214,7 @@ class UsageForm extends Form {
                           size: partial.size });
         this.total += partial.size;
         this.errors += partial.errors;
-        this.LblStatus.Text = Locale.Plural("Reading… {0} folder so far",
+        LblStatus.Text = Locale.Plural("Reading… {0} folder so far",
                                             "Reading… {0} folders so far",
                                             this.found.length);
     }
@@ -251,10 +251,10 @@ class UsageForm extends Form {
     }
 
     finished() {
-        this.BtnStop.Enabled = false;
+        BtnStop.Enabled = false;
 
         if (!this.found.length) {
-            this.LblStatus.Text = Locale.Text("Nothing in there.");
+            LblStatus.Text = Locale.Text("Nothing in there.");
             return;
         }
 
@@ -263,7 +263,7 @@ class UsageForm extends Form {
         this.found.sort((a, b) => b.size - a.size);
         this.fill();
 
-        this.LblStatus.Text = this.errors === 0
+        LblStatus.Text = this.errors === 0
             ? Locale.Text("{0} in {1}", bytes(this.total),
                           Locale.Plural("{0} folder", "{0} folders", this.found.length))
             : Locale.Text("{0} in {1} — and some of it could not be read",
@@ -275,10 +275,10 @@ class UsageForm extends Form {
 
     fill() {
         this.shown = this.found;
-        for (const one of this.shown) this.List.Add(this.row(one));
+        for (const one of this.shown) List.Add(this.row(one));
 
-        this.List.Index = -1;
-        this.BtnOpen.Enabled = false;
+        List.Index = -1;
+        BtnOpen.Enabled = false;
     }
 
     row(one) {
@@ -315,12 +315,12 @@ class UsageForm extends Form {
     }
 
     get selected() {
-        const at = this.List.Index;
+        const at = List.Index;
         return at < 0 ? null : this.shown[at];
     }
 
     List_Select() {
-        this.BtnOpen.Enabled = this.selected !== null;
+        BtnOpen.Enabled = this.selected !== null;
     }
 
     BtnOpen_Click() {

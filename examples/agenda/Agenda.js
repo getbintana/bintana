@@ -150,13 +150,13 @@ class Agenda extends Form {
          * never read from — and assigning raises `Change`, which comes back to
          * this method with the same value.  `shown` is what stops that: the
          * second visit changes nothing and returns. */
-        if (this.Picker.Value !== date)
-            this.Picker.Value = date;
+        if (Picker.Value !== date)
+            Picker.Value = date;
 
         this.fill();
     }
 
-    Picker_Change()  { this.go(this.Picker.Value); }
+    Picker_Change()  { this.go(Picker.Value); }
     BtnPrev_Click()  { this.go(Day.Add(this.shown, -1)); }
     BtnNext_Click()  { this.go(Day.Add(this.shown,  1)); }
     BtnToday_Click() { this.go(Day.Today); }
@@ -193,11 +193,11 @@ class Agenda extends Form {
     fill() {
         const entries = this.entriesFor(this.shown);
 
-        this.List.Clear();
+        List.Clear();
         for (const entry of entries)
-            this.List.Add(this.row(entry));
+            List.Add(this.row(entry));
 
-        this.List.Index = -1;
+        List.Index = -1;
         this.showDay(entries.length);
     }
 
@@ -301,15 +301,15 @@ class Agenda extends Form {
          * fields at known offsets — and the *names* of the weekday and the month,
          * which are the parts that differ per desktop, are the locale's.
          */
-        this.LblDay.Text = Locale.Text("{0}, {1} {2} {3}",
+        LblDay.Text = Locale.Text("{0}, {1} {2} {3}",
                                        Locale.Date(day, "Weekday"),
                                        Number(day.slice(8, 10)),
                                        Locale.Date(day, "Month"),
                                        day.slice(0, 4));
 
-        this.LblWhen.Text = this.howFarOff(Day.Between(Day.Today, day));
+        LblWhen.Text = this.howFarOff(Day.Between(Day.Today, day));
 
-        this.LblCount.Text = count
+        LblCount.Text = count
             ? Locale.Plural("{0} entry", "{0} entries", count)
             : Locale.Text("Nothing on this day.");
     }

@@ -50,37 +50,37 @@ class TaskDialog extends Form {
         this.onSave = onSave;
         this.editId = task ? task.Id : 0;
 
-        this.CmbPriority.Items = new Task().PropertyOptions("Priority");
-        this.CmbColumn.Items = colDefs.map((c) => c.title);
+        CmbPriority.Items = new Task().PropertyOptions("Priority");
+        CmbColumn.Items = colDefs.map((c) => c.title);
 
-        this.TxtTitle.Text = task ? task.Title : "";
-        this.EdNotes.Text = task ? task.Notes : "";
+        TxtTitle.Text = task ? task.Title : "";
+        EdNotes.Text = task ? task.Notes : "";
 
         const pri = new Task().PropertyOptions("Priority");
         const atPri = task ? pri.indexOf(task.Priority) : 1;
-        this.CmbPriority.Index = atPri < 0 ? 1 : atPri;
+        CmbPriority.Index = atPri < 0 ? 1 : atPri;
 
         const atCol = this.colIds.indexOf(wantCol);
-        this.CmbColumn.Index = atCol < 0 ? 0 : atCol;
+        CmbColumn.Index = atCol < 0 ? 0 : atCol;
 
-        this.PckDue.Value = task && task.Due ? task.Due : "";
-        this.LblErr.Text = "";
+        PckDue.Value = task && task.Due ? task.Due : "";
+        LblErr.Text = "";
     }
 
     /* A picker has no gesture for emptying itself, so the button beside it
      * is one: `Value = ""` is the empty date the record already spells. */
-    BtnClearDate_Click() { this.PckDue.Value = ""; }
+    BtnClearDate_Click() { PckDue.Value = ""; }
 
     BtnSave_Click() {
-        const atCol = this.CmbColumn.Index;
-        const atPri = this.CmbPriority.Index;
+        const atCol = CmbColumn.Index;
+        const atPri = CmbPriority.Index;
         const pri = new Task().PropertyOptions("Priority");
 
         const data = {
-            Title: this.TxtTitle.Text.trim(),
-            Notes: this.EdNotes.Text,
+            Title: TxtTitle.Text.trim(),
+            Notes: EdNotes.Text,
             Priority: pri[atPri < 0 ? 1 : atPri],
-            Due: this.PckDue.Value,
+            Due: PckDue.Value,
             Column: this.colIds[atCol < 0 ? 0 : atCol],
         };
 
@@ -88,7 +88,7 @@ class TaskDialog extends Form {
             const probe = new Task(data);
             if (this.editId) probe.Id = this.editId;
         } catch (e) {
-            this.LblErr.Text = e.message;
+            LblErr.Text = e.message;
             return;
         }
 

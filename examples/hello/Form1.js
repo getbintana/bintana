@@ -26,18 +26,18 @@ class Form1 extends Form {
          * would go stale. (`BTA_VERSION` is the runtime's own, which is what an
          * About box gets wrong until it knows the difference.)
          */
-        this.About1.Caption = `${Application.Name} ${Application.Version}`;
+        About1.Caption = `${Application.Name} ${Application.Version}`;
 
-        this.TextBox1.SetFocus();
+        TextBox1.SetFocus();
     }
 
     Button1_Click() {
-        let name = this.TextBox1.Text.trim();
+        let name = TextBox1.Text.trim();
         if (!name) {
             Message.Warning("Type a name first.");
             return;
         }
-        if (this.CheckBox1.Active) name = name.toUpperCase();
+        if (CheckBox1.Active) name = name.toUpperCase();
 
         /*
          * `Message.Info` owns its text position: the literal goes through the
@@ -47,8 +47,8 @@ class Form1 extends Form {
          * translator can move it.
          */
         Message.Info("Hello {0}!", name);
-        this.TextBox1.Text = "";
-        this.TextBox1.SetFocus();
+        TextBox1.Text = "";
+        TextBox1.SetFocus();
     }
 
     TextBox1_Activate() {

@@ -14,32 +14,32 @@ class UptimeSettings extends Component {
 
     _sites = [];
 
-    get Interval() { return this.SpinInterval.Value.Number(); }
-    set Interval(value) { this.SpinInterval.Value = value; }
+    get Interval() { return SpinInterval.Value.Number(); }
+    set Interval(value) { SpinInterval.Value = value; }
 
-    get Timeout() { return this.SpinTimeout.Value.Number(); }
-    set Timeout(value) { this.SpinTimeout.Value = value; }
+    get Timeout() { return SpinTimeout.Value.Number(); }
+    set Timeout(value) { SpinTimeout.Value = value; }
 
     get Sites() { return this._sites; }
     set Sites(list) {
         this._sites = list || [];
-        this.TblSites.Clear();
+        TblSites.Clear();
         for (const site of this._sites)
-            this.TblSites.Add([site.Name, site.Url]);
+            TblSites.Add([site.Name, site.Url]);
     }
 
     BtnAdd_Click() {
-        const name = this.TxtName.Text.trim();
-        const url  = this.TxtUrl.Text.trim();
+        const name = TxtName.Text.trim();
+        const url  = TxtUrl.Text.trim();
 
         if (!name || !url) return;
         this.Emit("AddSite", name, url);
-        this.TxtName.Text = "";
-        this.TxtUrl.Text  = "";
+        TxtName.Text = "";
+        TxtUrl.Text  = "";
     }
 
     BtnRemove_Click() {
-        const at = this.TblSites.Index;
+        const at = TblSites.Index;
         if (at >= 0) this.Emit("RemoveSite", at);
     }
 

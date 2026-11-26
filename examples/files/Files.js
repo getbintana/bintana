@@ -111,7 +111,7 @@ class Files extends Form {
         /* A folder on the command line, and the project's own otherwise:
          * `./build/bintana examples/files ~/Documents`. */
         this.open(Application.Arguments[0] || Application.Directory);
-        this.TxtFind.SetFocus();
+        TxtFind.SetFocus();
     }
 
     /* --- reading a folder ---------------------------------------------------
@@ -137,10 +137,10 @@ class Files extends Form {
         }
 
         this.folder = folder;
-        this.LblPath.Text = folder;
-        this.BtnUp.Enabled = File.Directory(folder) !== folder;
+        LblPath.Text = folder;
+        BtnUp.Enabled = File.Directory(folder) !== folder;
 
-        this.List.Clear();
+        List.Clear();
         this.files = [];
         this.built = 0;
         this.asks  = 0;
@@ -161,8 +161,8 @@ class Files extends Form {
             this.addRow(name, info);
         }
 
-        this.List.Index = -1;
-        this.BtnOpen.Enabled = false;
+        List.Index = -1;
+        BtnOpen.Enabled = false;
         this.showCount();
     }
 
@@ -181,7 +181,7 @@ class Files extends Form {
         row.Spacing = 8;
         row.Margin  = 4;
 
-        this.List.Add(row);       /* the row first, then what goes inside it */
+        List.Add(row);       /* the row first, then what goes inside it */
         this.built++;
 
         const icon = new Image();
@@ -236,12 +236,12 @@ class Files extends Form {
     }
 
     readFilters() {
-        this.needle = this.TxtFind.Text.trim();
-        this.hidden = this.ChkHidden.Active;
+        this.needle = TxtFind.Text.trim();
+        this.hidden = ChkHidden.Active;
 
         /* Nothing chosen is a real state of a drop-down -- `Index` is `-1` for it
          * -- and here it means the same as the first entry: everything. */
-        const at = this.CmbKind.Index;
+        const at = CmbKind.Index;
         this.kind = at < 0 ? KIND_ANY : at;
     }
 
@@ -261,7 +261,7 @@ class Files extends Form {
         if (!this.folder) return;
 
         this.readFilters();
-        this.List.Refilter();
+        List.Refilter();
         this.showCount();
     }
 
@@ -272,14 +272,14 @@ class Files extends Form {
     /* The button inside the field. It is `edit-clear-symbolic`, so it clears --
      * an icon in a text field is a promise about what pressing it does. */
     TxtFind_IconClick() {
-        this.TxtFind.Text = "";
+        TxtFind.Text = "";
         this.refilter();
     }
 
     showCount() {
         const shown = this.files.filter((file) => this.shows(file)).length;
 
-        this.LblCount.Text = Locale.Text(
+        LblCount.Text = Locale.Text(
             "{0} of {1} shown. {2} rows built, {3} filter questions since this " +
             "folder was opened — the rows survive the search, so a selection does too.",
             shown, this.files.length, this.built, this.asks);
@@ -294,15 +294,15 @@ class Files extends Form {
      * keystroke.
      */
     get selected() {
-        const at = this.List.Index;
+        const at = List.Index;
         return at < 0 ? null : this.files[at];
     }
 
     List_Select() {
         const file = this.selected;
 
-        this.BtnOpen.Enabled = file !== null;
-        if (file) this.LblPath.Text = file.path;
+        BtnOpen.Enabled = file !== null;
+        if (file) LblPath.Text = file.path;
     }
 
     BtnOpen_Click() {

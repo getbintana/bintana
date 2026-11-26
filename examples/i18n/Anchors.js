@@ -67,7 +67,7 @@ class Anchors extends Form {
          * surface was the Measure button nobody thought to include. A report that
          * has to be right about which control matters is one that can be wrong. */
         for (const w of this.Controls) {
-            if (w === this.Report) continue;
+            if (w === Report) continue;
 
             const box = w.Bounds();
             const ask = w.SizeRequest()[0];
@@ -93,7 +93,7 @@ class Anchors extends Form {
                          "slack and no anchor has anything to do.");
         }
 
-        this.Report.Text = out.join("\n");
+        Report.Text = out.join("\n");
         print(`--- ${this.Text} ---\n${this.Report.Text}\n`);
     }
 }

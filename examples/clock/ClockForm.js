@@ -26,7 +26,7 @@
 class ClockForm extends Form {
 
     Form_Open() {
-        this.tick = Timer.Every(1000, () => this.Face.Redraw());
+        this.tick = Timer.Every(1000, () => Face.Redraw());
     }
 
     Form_Close() {

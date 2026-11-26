@@ -42,11 +42,11 @@ class PulseForm extends Form {
         /* The part was declared with no URL because the port is not known
          * until the server starts.  Assigning it drops the client that the
          * part had not made yet, and the next request uses the real one. */
-        this.Api.BaseUrl = this.server.Url;
-        this.Db.Query("CREATE TABLE IF NOT EXISTS pulse (" +
+        Api.BaseUrl = this.server.Url;
+        Db.Query("CREATE TABLE IF NOT EXISTS pulse (" +
                       "at TEXT NOT NULL, beat INTEGER NOT NULL)");
 
-        this.LblStatus.Text = `listening on ${this.server.Url}`;
+        LblStatus.Text = `listening on ${this.server.Url}`;
         this.poll();
     }
 
@@ -62,10 +62,10 @@ class PulseForm extends Form {
         if (this.busy || !this.server) return;
         this.busy = true;
 
-        this.Api.Get("/pulse", {}, (res) => {
+        Api.Get("/pulse", {}, (res) => {
             this.busy = false;
             if (res.Status !== 200) {
-                this.LblStatus.Text = `HTTP ${res.Status}`;
+                LblStatus.Text = `HTTP ${res.Status}`;
                 return;
             }
 
@@ -73,21 +73,21 @@ class PulseForm extends Form {
             try {
                 beat = JSON.parse(res.Body.ToText());
             } catch (e) {
-                this.LblStatus.Text = `not JSON: ${e.message}`;
+                LblStatus.Text = `not JSON: ${e.message}`;
                 return;
             }
 
-            this.Db.Execute("INSERT INTO pulse (at, beat) VALUES (?, ?)",
+            Db.Execute("INSERT INTO pulse (at, beat) VALUES (?, ?)",
                             [beat.At, beat.Beat]);
             this.rows++;
 
-            this.LblBeat.Text = `beat ${beat.Beat} at ${beat.At}`;
-            this.LblRows.Text = `${this.rows} rows in ${this.Db.Path}`;
+            LblBeat.Text = `beat ${beat.Beat} at ${beat.At}`;
+            LblRows.Text = `${this.rows} rows in ${this.Db.Path}`;
 
             if (this.selfTest && this.rows >= 3) this.finish();
         }, (message) => {
             this.busy = false;
-            this.LblStatus.Text = `error: ${message}`;
+            LblStatus.Text = `error: ${message}`;
         });
     }
 
@@ -97,8 +97,8 @@ class PulseForm extends Form {
         /* The test run keeps no database behind: it closes the part first, so
          * the file is not held by the connection when it is removed. */
         if (this.selfTest) {
-            const path = File.Join(Application.Directory, this.Db.Path);
-            this.Db.Close();
+            const path = File.Join(Application.Directory, Db.Path);
+            Db.Close();
             try { File.Delete(path); } catch (e) { /* already gone */ }
         }
 

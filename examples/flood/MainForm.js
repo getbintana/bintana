@@ -54,7 +54,7 @@ class MainForm extends Form {
     hover = -1;                 /* the swatch under the pointer, or -1 */
 
     Form_Open() {
-        this.CmbSize.Index = FLOOD_START;
+        CmbSize.Index = FLOOD_START;
         this.newGame();
 
         if (Application.Arguments.includes("--selftest")) this.selftest();
@@ -84,12 +84,12 @@ class MainForm extends Form {
     /* ------------------------------------------------------------- the game */
 
     newGame() {
-        const at   = Math.max(0, Math.min(FLOOD_SIZES.length - 1, this.CmbSize.Index));
+        const at   = Math.max(0, Math.min(FLOOD_SIZES.length - 1, CmbSize.Index));
         const size = FLOOD_SIZES[at];
 
         this.board = Flood.board(size.n, FLOOD_COLORS.length, size.limit);
         this.hover = -1;
-        this.Palette.Opacity = 1;           /* a game that ended had dimmed it */
+        Palette.Opacity = 1;           /* a game that ended had dimmed it */
 
         this.refresh();
     }
@@ -103,16 +103,16 @@ class MainForm extends Form {
 
     refresh() {
         if (this.board.over()) {
-            this.LblStatus.Text = this.board.won()
+            LblStatus.Text = this.board.won()
                 ? Locale.Text("You win in {0} moves!", String(this.board.moves))
                 : Locale.Text("Out of moves");
-            this.Palette.Opacity = 0.45;
+            Palette.Opacity = 0.45;
         } else {
-            this.LblStatus.Fill(String(this.board.left()));     /* "Moves left: {0}" */
+            LblStatus.Fill(String(this.board.left()));     /* "Moves left: {0}" */
         }
 
-        this.Board.Redraw();
-        this.Palette.Redraw();
+        Board.Redraw();
+        Palette.Redraw();
     }
 
     /* ------------------------------------------------------------ the board */
@@ -225,7 +225,7 @@ class MainForm extends Form {
     }
 
     swatchAt(x, y) {
-        const b   = this.Palette.Bounds();
+        const b   = Palette.Bounds();
         const box = this.paletteBox(b.Width, b.Height);
 
         if (box.size <= 0) return -1;
@@ -286,14 +286,14 @@ class MainForm extends Form {
         const was = this.hover;
 
         this.hover = at;
-        if (this.hover !== was) this.Palette.Redraw();    /* moved within a swatch: no frame */
+        if (this.hover !== was) Palette.Redraw();    /* moved within a swatch: no frame */
     }
 
     Palette_MouseLeave() {
         if (this.hover === -1) return;
 
         this.hover = -1;
-        this.Palette.Redraw();
+        Palette.Redraw();
     }
 
     /* --------------------------------------------------------------- misc */

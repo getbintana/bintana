@@ -100,12 +100,12 @@ class Suggest extends Component {
     get Items() { return this.items; }
     set Items(v) { this.fill(v); }
 
-    get Text() { return this.Txt.Text; }
+    get Text() { return Txt.Text; }
     set Text(v) {
         /* Ours, so the round trip out to GTK and back is not heard as typing:
          * assigning a value must not open the list over the assignment. */
         this.updating = true;
-        this.Txt.Text = String(v);
+        Txt.Text = String(v);
         this.updating = false;
 
         this.chosen = -1;
@@ -114,8 +114,8 @@ class Suggest extends Component {
 
     get Index() { return this.chosen; }
 
-    get Placeholder() { return this.Txt.Placeholder; }
-    set Placeholder(v) { this.Txt.Placeholder = String(v); }
+    get Placeholder() { return Txt.Placeholder; }
+    set Placeholder(v) { Txt.Placeholder = String(v); }
 
     /* --- the list -------------------------------------------------------- */
 
@@ -139,7 +139,7 @@ class Suggest extends Component {
 
     /* Which rows the needle keeps, once -- `SuggestList`'s `filter` is the lookup. */
     refilter() {
-        this.needle = this.Txt.Text.trim();
+        this.needle = Txt.Text.trim();
 
         this.shown = this.items.map(
             (text) => this.needle === "" || Locale.Matches(text, this.needle));
@@ -161,8 +161,8 @@ class Suggest extends Component {
 
         /* As wide as the field it belongs to, so the rows read as one column
          * and not as a box that happens to be below it. */
-        this.list.Width = Math.max(240, this.Txt.Bounds().Width);
-        Popover.Show(this.list, this.Txt, { Autohide: false, Arrow: false });
+        this.list.Width = Math.max(240, Txt.Bounds().Width);
+        Popover.Show(this.list, Txt, { Autohide: false, Arrow: false });
     }
 
     /* One step along the *visible* rows, wrapping. */
@@ -190,18 +190,18 @@ class Suggest extends Component {
         }
 
         const text  = this.items[at];
-        const moved = text !== this.Txt.Text;
+        const moved = text !== Txt.Text;
 
         this.updating = true;
-        this.Txt.Text = text;
+        Txt.Text = text;
         this.updating = false;
 
         this.chosen = at;
         Popover.Close(this.list);
 
         /* A click took the focus into the list; the field wants it back. */
-        this.Txt.SetFocus();
-        this.Txt.Select(this.Txt.Text.length, 0);
+        Txt.SetFocus();
+        Txt.Select(Txt.Text.length, 0);
 
         if (moved) this.Emit("Change", text);
         this.Emit("Select", text, at);
@@ -214,7 +214,7 @@ class Suggest extends Component {
 
         this.refilter();
         this.open();
-        this.Emit("Change", this.Txt.Text);
+        this.Emit("Change", Txt.Text);
     }
 
     Txt_Activate() {

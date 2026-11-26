@@ -80,7 +80,7 @@ class MainForm extends Form {
         this.grow  = 1;
 
         this.showStatus();
-        this.Board.Redraw();
+        Board.Redraw();
     }
 
     place(at) {
@@ -101,7 +101,7 @@ class MainForm extends Form {
         }
 
         this.showStatus();
-        this.Board.Redraw();
+        Board.Redraw();
     }
 
     winningLine() {
@@ -126,7 +126,7 @@ class MainForm extends Form {
 
             this.grow = 1 - (1 - t) * (1 - t);      /* fast in, soft landing */
             if (t >= 1) { this.anim.Stop(); this.anim = null; }
-            this.Board.Redraw();
+            Board.Redraw();
         });
     }
 
@@ -136,12 +136,12 @@ class MainForm extends Form {
     showStatus() {
         const mark = this.turn === 1 ? "X" : "O";
 
-        this.LblScore.Text = Locale.Text("X {0} · O {1}",
+        LblScore.Text = Locale.Text("X {0} · O {1}",
                                          String(this.score[0]), String(this.score[1]));
 
-        if (this.win)        this.LblStatus.Text = Locale.Text("{0} wins!", mark);
-        else if (this.over)  this.LblStatus.Text = Locale.Text("It's a draw");
-        else                 this.LblStatus.Text = Locale.Text("{0}'s turn", mark);
+        if (this.win)        LblStatus.Text = Locale.Text("{0} wins!", mark);
+        else if (this.over)  LblStatus.Text = Locale.Text("It's a draw");
+        else                 LblStatus.Text = Locale.Text("{0}'s turn", mark);
     }
 
     /* ------------------------------------------------------------- the sound
@@ -202,7 +202,7 @@ class MainForm extends Form {
     /* Which cell the point is over, or -1.  The rectangle is measured *now*:
      * a kept one would be the geometry of whatever the window was then. */
     cellAt(x, y) {
-        const b   = this.Board.Bounds();
+        const b   = Board.Bounds();
         const box = this.boardBox(b.Width, b.Height);
 
         if (box.side <= 0) return -1;
@@ -328,13 +328,13 @@ class MainForm extends Form {
         const was = this.hover;
 
         this.hover = at >= 0 && this.board[at] === 0 ? at : -1;
-        if (this.hover !== was) this.Board.Redraw();   /* moved within a cell: no frame */
+        if (this.hover !== was) Board.Redraw();   /* moved within a cell: no frame */
     }
 
     Board_MouseLeave() {
         if (this.hover === -1) return;
 
         this.hover = -1;
-        this.Board.Redraw();
+        Board.Redraw();
     }
 }

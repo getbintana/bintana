@@ -13,22 +13,22 @@ class Choice extends Component {
 
     /* No icon is no room taken: the image starts hidden in the `.form`, and an
      * empty `GtkImage` is not nothing. */
-    get Icon() { return this.Img.Visible ? this.Img.Icon : ""; }
+    get Icon() { return Img.Visible ? Img.Icon : ""; }
     set Icon(v) {
-        this.Img.Icon    = String(v || "");
-        this.Img.Visible = !!v;
+        Img.Icon    = String(v || "");
+        Img.Visible = !!v;
     }
 
-    get Title()  { return this.LblTitle.Text; }
-    set Title(v) { this.LblTitle.Text = String(v); }
+    get Title()  { return LblTitle.Text; }
+    set Title(v) { LblTitle.Text = String(v); }
 
-    get Detail() { return this.LblDetail.Text; }
+    get Detail() { return LblDetail.Text; }
     set Detail(v) {
-        this.LblDetail.Text    = String(v || "");
-        this.LblDetail.Visible = !!v;
+        LblDetail.Text    = String(v || "");
+        LblDetail.Visible = !!v;
     }
 
-    get Chosen()  { return this.ImgCheck.Visible; }
-    set Chosen(v) { this.ImgCheck.Visible = !!v; }
+    get Chosen()  { return ImgCheck.Visible; }
+    set Chosen(v) { ImgCheck.Visible = !!v; }
 
 }

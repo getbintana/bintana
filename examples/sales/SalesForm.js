@@ -30,7 +30,7 @@ class SalesForm extends Form {
 
     Form_Open() {
         this.filter = "";
-        this.Grid1.AddRows(Sales.Rows(400));
+        Grid1.AddRows(Sales.Rows(400));
         this.say();
 
         if (Application.Arguments.includes("--selftest"))
@@ -40,28 +40,28 @@ class SalesForm extends Form {
     /* --- what the screen says ----------------------------------------------- */
 
     say() {
-        const totals = this.Grid1.Totals();
-        this.LblCount.Text = Locale.Text("{0} sales, {1} units, {2} in all",
-                                         this.Grid1.Count, totals[QTY], totals[AMOUNT]);
+        const totals = Grid1.Totals();
+        LblCount.Text = Locale.Text("{0} sales, {1} units, {2} in all",
+                                         Grid1.Count, totals[QTY], totals[AMOUNT]);
     }
 
     /* --- the filter ----------------------------------------------------------- */
 
     TxtFilter_Change() {
-        this.filter = this.TxtFilter.Text.trim().toLowerCase();
-        this.Grid1.Refilter();
+        this.filter = TxtFilter.Text.trim().toLowerCase();
+        Grid1.Refilter();
     }
 
     Grid1_Filter(row) {
         if (!this.filter) return true;
-        const r = this.Grid1.Row(row);
+        const r = Grid1.Row(row);
         return `${r[CLIENT]} ${r[PRODUCT]}`.toLowerCase().includes(this.filter);
     }
 
     /* --- groups ------------------------------------------------------------- */
 
     CmbGroup_Select() {
-        this.Grid1.GroupBy = [-1, CLIENT, REGION][this.CmbGroup.Index] ?? -1;
+        Grid1.GroupBy = [-1, CLIENT, REGION][CmbGroup.Index] ?? -1;
     }
 
     /* --- an edit -------------------------------------------------------------- */
@@ -79,11 +79,11 @@ class SalesForm extends Form {
         try { value = new Decimal(String(text).trim()); } catch (e) { return false; }
         if (value < new Decimal("0")) return false;
 
-        const qty   = column === QTY   ? value : new Decimal(String(this.Grid1.Cell(row, QTY)));
-        const price = column === PRICE ? value : new Decimal(String(this.Grid1.Cell(row, PRICE)));
+        const qty   = column === QTY   ? value : new Decimal(String(Grid1.Cell(row, QTY)));
+        const price = column === PRICE ? value : new Decimal(String(Grid1.Cell(row, PRICE)));
         /* After the grid keeps the edit: the amount is this row's other cell. */
         Timer.After(0, () => {
-            this.Grid1.SetCell(row, AMOUNT, (qty * price).Round(2));
+            Grid1.SetCell(row, AMOUNT, (qty * price).Round(2));
             this.say();
         });
         return value.toString();
@@ -92,20 +92,20 @@ class SalesForm extends Form {
     /* --- a spreadsheet -------------------------------------------------------- */
 
     BtnCopy_Click() {
-        const text = this.Grid1.Copy();
-        this.LblCount.Text = text
+        const text = Grid1.Copy();
+        LblCount.Text = text
             ? Locale.Plural("{0} row copied", "{0} rows copied", text.split("\n").length)
             : Locale.Text("Choose the rows to copy first");
     }
 
     BtnPaste_Click() {
-        this.Grid1.Paste();
+        Grid1.Paste();
     }
 
     /* --- what the suite runs -------------------------------------------------- */
 
     selftest() {
-        const g = this.Grid1;
+        const g = Grid1;
         const out = [];
 
         out.push(`rows ${g.Count}`);
@@ -117,11 +117,11 @@ class SalesForm extends Form {
         Timer.After(50, () => {
             out.push(`edit kept ${kept} amount ${g.Cell(0, AMOUNT)}`);
 
-            this.TxtFilter.Text = "molino";
+            TxtFilter.Text = "molino";
             const shown = [];
             for (let i = 0; i < g.Count; i++) if (this.Grid1_Filter(i)) shown.push(i);
             out.push(`filter keeps ${shown.length}`);
-            this.TxtFilter.Text = "";
+            TxtFilter.Text = "";
 
             g.Index = 2;
             out.push(`copy ${g.Copy().split("\t").slice(0, 2).join("|")}`);
@@ -130,7 +130,7 @@ class SalesForm extends Form {
             const a = Number(String(g.Cell(0, AMOUNT))), b = Number(String(g.Cell(1, AMOUNT)));
             out.push(`sorted ${a >= b}`);
 
-            this.CmbGroup.Index = 2;
+            CmbGroup.Index = 2;
             const groups = g.groups.map((x) => g.MainView.Cell(x.key, REGION - 2));
             out.push(`grouped ${groups.join(", ")}`);
             const first = g.groups[0];

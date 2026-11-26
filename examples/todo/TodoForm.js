@@ -90,7 +90,7 @@ class TodoForm extends Form {
         this.kebab = ["view-more-symbolic", "open-menu-symbolic"]
                          .find((name) => Application.HasIcon(name)) || "";
 
-        this.TxtNew.SetFocus();
+        TxtNew.SetFocus();
     }
 
     /* Enter in the field, and the `+` inside it. */
@@ -98,17 +98,17 @@ class TodoForm extends Form {
     TxtNew_IconClick() { this.add(); }
 
     add() {
-        const text = this.TxtNew.Text.trim();
+        const text = TxtNew.Text.trim();
         if (!text) return;
 
         const task = { Text: text, Done: false };
         this.todos.push(task);
 
-        this.Todos.Add(this.row(task));
-        this.Todos.Reveal(this.Todos.Count - 1);
+        Todos.Add(this.row(task));
+        Todos.Reveal(Todos.Count - 1);
 
-        this.TxtNew.Text = "";
-        this.TxtNew.SetFocus();
+        TxtNew.Text = "";
+        TxtNew.SetFocus();
     }
 
     /* One row: a tick, its words, and the options it drops. */
@@ -160,9 +160,9 @@ class TodoForm extends Form {
         kebab.On("Click", () => {
             /* Where the row sits is not something it knew when it was built, so
              * which of the two ends is a real move is asked as it opens. */
-            const at = this.Todos.Children.indexOf(row);
+            const at = Todos.Children.indexOf(row);
             up.Enabled   = at > 0;
-            down.Enabled = at >= 0 && at < this.Todos.Count - 1;
+            down.Enabled = at >= 0 && at < Todos.Count - 1;
             Popover.Show(options, kebab);
         });
 
@@ -187,11 +187,11 @@ class TodoForm extends Form {
      * siblings *without* the one moving, which is the same number as its place
      * for a single step either way. */
     move(task, row, delta) {
-        const at = this.Todos.Children.indexOf(row);
+        const at = Todos.Children.indexOf(row);
         const to = at + delta;
-        if (at < 0 || to < 0 || to >= this.Todos.Count) return;
+        if (at < 0 || to < 0 || to >= Todos.Count) return;
 
-        this.Todos.Reorder(row, to);
+        Todos.Reorder(row, to);
         this.todos.splice(at, 1);
         this.todos.splice(to, 0, task);
     }

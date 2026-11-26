@@ -892,7 +892,7 @@ class FactoryForm extends Form {
 
         for (const [name, samples] of TABS) {
             for (const [, type] of samples) covered[type] = true;
-            this.Tabs.Append(this.buildPage(samples), name);
+            Tabs.Append(this.buildPage(samples), name);
         }
 
         /*
@@ -907,10 +907,10 @@ class FactoryForm extends Form {
 
         if (rest.length) {
             const samples = rest.map((t) => [t, t, () => Widget.New(t)]);
-            this.Tabs.Append(this.buildPage(samples), Locale.Text("Other"));
+            Tabs.Append(this.buildPage(samples), Locale.Text("Other"));
         }
 
-        this.Tabs.Current = 0;
+        Tabs.Current = 0;
     }
 
     /* One tab: the samples wrapped into as many columns as the window fits.

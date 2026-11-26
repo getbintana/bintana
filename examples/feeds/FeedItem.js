@@ -14,9 +14,9 @@
 
 class FeedItem extends Component {
 
-    get Title()  { return this.LblTitle.Text; }
-    set Title(v) { this.LblTitle.Text = String(v); }
+    get Title()  { return LblTitle.Text; }
+    set Title(v) { LblTitle.Text = String(v); }
 
-    get When()  { return this.LblWhen.Text; }
-    set When(v) { this.LblWhen.Text = String(v); }
+    get When()  { return LblWhen.Text; }
+    set When(v) { LblWhen.Text = String(v); }
 }

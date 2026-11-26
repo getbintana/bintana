@@ -69,15 +69,15 @@ class PlanForm extends Form {
     }
 
     fill() {
-        this.Sheet.Clear();
+        Sheet.Clear();
         this.nodes = {};
         for (const phase of this.plan.Phases) {
             const key = this.key();
 
             this.nodes[key] = { phase };
-            this.Sheet.Add([phase.Name, "", "", "", "", ""], { Key: key });
+            Sheet.Add([phase.Name, "", "", "", "", ""], { Key: key });
             for (const column of DERIVED)
-                this.Sheet.SetEditable(key, column, false);
+                Sheet.SetEditable(key, column, false);
             for (const task of phase.Tasks)
                 this.addTask(key, task);
             this.total(key);
@@ -92,7 +92,7 @@ class PlanForm extends Form {
         const key = this.key();
 
         this.nodes[key] = { phase: this.nodes[parent].phase, task, parent };
-        this.Sheet.Add([task.Name, `${task.Days}d`, task.Start,
+        Sheet.Add([task.Name, `${task.Days}d`, task.Start,
                         task.Done ? "Yes" : "No", task.Calendar, task.Notes],
                        { Key: key, Parent: parent });
         return key;
@@ -105,9 +105,9 @@ class PlanForm extends Form {
         const start = tasks.map(t => t.Start).filter(s => s).sort()[0] || "";
         const done  = tasks.length > 0 && tasks.every(t => t.Done);
 
-        this.Sheet.SetCell(key, COL.Days, `${days}d`);
-        this.Sheet.SetCell(key, COL.Start, start);
-        this.Sheet.SetCell(key, COL.Done, done ? "Yes" : "No");
+        Sheet.SetCell(key, COL.Days, `${days}d`);
+        Sheet.SetCell(key, COL.Start, start);
+        Sheet.SetCell(key, COL.Done, done ? "Yes" : "No");
     }
 
     /* ----------------------------------------------------------- the edits */
@@ -126,7 +126,7 @@ class PlanForm extends Form {
         if (column === COL.Notes) {
             AskText.Prompt(`Notes for "${node.task.Name}":`, (text) => {
                 node.task.Notes = text;
-                this.Sheet.SetCell(key, COL.Notes, text);
+                Sheet.SetCell(key, COL.Notes, text);
                 this.say(`Notes of "${node.task.Name}" changed`);
             }, { Title: "Notes", Initial: node.task.Notes });
         }
@@ -199,7 +199,7 @@ class PlanForm extends Form {
     }
 
     say(text) {
-        this.Status.Text = text;
+        Status.Text = text;
     }
 
     /* --------------------------------------------------------- the buttons */
@@ -207,32 +207,32 @@ class PlanForm extends Form {
     /* A task goes under the selected phase, or the selected task's, and its
      * name is opened for typing at once: `EditCell` is the click, from code. */
     BtnAdd_Click() {
-        const at = this.nodes[this.Sheet.Key];
+        const at = this.nodes[Sheet.Key];
 
         if (!at)
             return this.say("Select a phase or a task first");
 
-        const parent = at.task ? at.parent : this.Sheet.Key;
+        const parent = at.task ? at.parent : Sheet.Key;
         const task   = { Name: "New task", Days: 1, Start: "", Done: false,
                          Calendar: this.plan.Calendars[0], Notes: "" };
 
         this.nodes[parent].phase.Tasks.push(task);
         const key = this.addTask(parent, task);
         this.total(parent);
-        this.Sheet.Key = key;
+        Sheet.Key = key;
 
         /* The row is drawn on GTK's next frame, and a cell that is not on
          * screen has no editor to open: ask until it is. */
         let tries = 20;
         const open = () => {
-            if (!this.Sheet.EditCell(key, COL.Name) && --tries > 0)
+            if (!Sheet.EditCell(key, COL.Name) && --tries > 0)
                 Timer.After(20, open);
         };
         open();
     }
 
     BtnRemove_Click() {
-        const key  = this.Sheet.Key;
+        const key  = Sheet.Key;
         const node = this.nodes[key];
 
         if (!node || !node.task)
@@ -241,13 +241,13 @@ class PlanForm extends Form {
         const tasks = node.phase.Tasks;
         tasks.splice(tasks.indexOf(node.task), 1);
         delete this.nodes[key];
-        this.Sheet.RemoveNode(key);
+        Sheet.RemoveNode(key);
         this.total(node.parent);
         this.say(`"${node.task.Name}" removed`);
     }
 
     BtnSave_Click() {
-        this.Sheet.EndEdit();                     /* a field still open counts */
+        Sheet.EndEdit();                     /* a field still open counts */
         File.SaveJson(this.path(), this.plan);
         this.say(`Saved in ${this.path()}`);
     }

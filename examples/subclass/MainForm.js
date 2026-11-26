@@ -13,19 +13,19 @@ class MainForm extends Form {
     Form_Open() {
         if (!Application.Arguments.includes("--selftest")) return;
 
-        this.Names.Refill(["Dani", "Eva"]);
+        Names.Refill(["Dani", "Eva"]);
 
-        const ok = this.Names instanceof NameList &&
-                   this.Names.Count === 2 &&
-                   this.Names.Index === 0 &&
-                   this.Names.Text === "Dani";
+        const ok = Names instanceof NameList &&
+                   Names.Count === 2 &&
+                   Names.Index === 0 &&
+                   Names.Text === "Dani";
 
         print(ok ? "subclass: ok" : "subclass: failed");
         Application.Quit(ok ? 0 : 1);
     }
 
     BtnRefill_Click() {
-        this.Names.Refill(["Dani", "Eva", "Fer"]);
-        this.LblStatus.Text = `${this.Names.Count} names`;
+        Names.Refill(["Dani", "Eva", "Fer"]);
+        LblStatus.Text = `${this.Names.Count} names`;
     }
 }

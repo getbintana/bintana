@@ -23,7 +23,7 @@ class SuggestList extends Component {
     filter = null;
 
     Lst_Activate() {
-        this.Emit("Take", this.Lst.Index);
+        this.Emit("Take", Lst.Index);
     }
 
     /* A lookup, as the handler a layout asks is not allowed to be more. */

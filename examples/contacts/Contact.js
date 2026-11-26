@@ -32,12 +32,12 @@
  */
 class Contact extends Component {
 
-    get Person()  { return this.LblPerson.Text; }
-    set Person(v) { this.LblPerson.Text = String(v); }
+    get Person()  { return LblPerson.Text; }
+    set Person(v) { LblPerson.Text = String(v); }
 
-    get City()  { return this.LblCity.Text; }
-    set City(v) { this.LblCity.Text = String(v); }
+    get City()  { return LblCity.Text; }
+    set City(v) { LblCity.Text = String(v); }
 
-    get Phone()  { return this.LblPhone.Text; }
-    set Phone(v) { this.LblPhone.Text = String(v); }
+    get Phone()  { return LblPhone.Text; }
+    set Phone(v) { LblPhone.Text = String(v); }
 }

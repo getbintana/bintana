@@ -57,12 +57,12 @@ class SheetForm extends Form {
 
     Form_Open() {
         if (!Xml.Available) {
-            this.LblStatus.Text = Locale.Text("This build of Bintana has no libxml2, which reading a spreadsheet needs.");
-            this.BtnOpen.Enabled = false;
+            LblStatus.Text = Locale.Text("This build of Bintana has no libxml2, which reading a spreadsheet needs.");
+            BtnOpen.Enabled = false;
             return;
         }
 
-        this.LblStatus.Text = Locale.Text("Open an .xlsx, or drop one on this window.");
+        LblStatus.Text = Locale.Text("Open an .xlsx, or drop one on this window.");
 
         const given = Application.Arguments[0];
 
@@ -87,8 +87,8 @@ class SheetForm extends Form {
      * is loaded and not guarded by a flag, because filling the list raises this
      * too, and *when* is GTK's to say. */
     Cmb_Select() {
-        if (this.path && this.Cmb.Index >= 0 && this.Cmb.Index !== this.current)
-            this.open(this.path, this.Cmb.Index);
+        if (this.path && Cmb.Index >= 0 && Cmb.Index !== this.current)
+            this.open(this.path, Cmb.Index);
     }
 
     /* --- reading ---------------------------------------------------------- */
@@ -108,7 +108,7 @@ class SheetForm extends Form {
         t.Error = (m) => { if (gen === this.gen) this.failed(path, m); };
 
         this.job = t;
-        this.LblStatus.Text = Locale.Text("Reading {0} …", File.Name(path));
+        LblStatus.Text = Locale.Text("Reading {0} …", File.Name(path));
         t.Start({ path, sheet });
     }
 
@@ -127,7 +127,7 @@ class SheetForm extends Form {
         this.current = r.current;
         this.rows    = r.rows;
 
-        this.LblPath.Text = path;
+        LblPath.Text = path;
 
         /* The table is told its columns first and its length second: the length is
          * what makes it start asking. Column 0 is the row number a sheet shows in
@@ -136,21 +136,21 @@ class SheetForm extends Form {
 
         for (let i = 0; i < r.width; i++)
             columns.push({ Text: columnName(i), Width: 110 });
-        this.Grid1.Columns = columns;
-        this.Grid1.Count   = r.rows.length;
+        Grid1.Columns = columns;
+        Grid1.Count   = r.rows.length;
 
-        this.Cmb.Items   = r.sheets;
-        this.Cmb.Index   = r.current;
-        this.Cmb.Enabled = r.sheets.length > 1;
+        Cmb.Items   = r.sheets;
+        Cmb.Index   = r.current;
+        Cmb.Enabled = r.sheets.length > 1;
 
-        this.LblStatus.Text = Locale.Text("{0}: {1} rows, {2} columns", r.sheets[r.current],
+        LblStatus.Text = Locale.Text("{0}: {1} rows, {2} columns", r.sheets[r.current],
                                           Locale.Number(r.rows.length), r.width)
             + (r.truncated ? Locale.Text(" -- only the first part is shown") : "");
     }
 
     failed(path, message) {
         this.job = null;
-        this.LblStatus.Text = Locale.Text("{0} could not be read: {1}", File.Name(path), message);
+        LblStatus.Text = Locale.Text("{0} could not be read: {1}", File.Name(path), message);
     }
 
     /* --- the whole of showing it ------------------------------------------- */

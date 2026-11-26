@@ -37,7 +37,7 @@ class Layouts extends Form {
 
     Form_Open() {
         /* Which catalogue is in force, so a screenshot says what it is showing. */
-        this.LblLang.Text = Locale.Current
+        LblLang.Text = Locale.Current
             ? Locale.Text("Catalogue in use: {0}", Locale.Current)
             : Locale.Text("No catalogue: showing the msgids");
 
@@ -85,8 +85,8 @@ class Layouts extends Form {
             out.push(`${row.name}\n    ${parts.join("  ")}\n    ${verdict}`);
         }
 
-        this.Report.Text = out.join("\n\n");
-        print(this.Report.Text);
+        Report.Text = out.join("\n\n");
+        print(Report.Text);
     }
 
     /* Where a control's room ends, in the window's coordinates. */
