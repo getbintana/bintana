@@ -356,11 +356,13 @@ Completion de nombres desnudos, diagnóstico de colisiones, quick fix
 README si corresponde, y los tests del suite. La regla nueva se escribe una
 vez, en el lugar donde se lee.
 
-### Etapa 4 — estilo
+### Etapa 4 — estilo (hecha en el PoC)
 
-Decidir si los ejemplos y el IDE migran a nombres desnudos o si conviven con
-`this.`. El feature es aditivo: `this.` sigue funcionando, así que no hay
-migración obligatoria.
+El IDE (736 referencias), `lib/` (157) y `examples/` (944) usan nombres
+desnudos para los controles; `examples/formscope` y los tests conservan las dos
+formas a propósito, y 42 referencias quedan `this.` porque un local o
+parámetro del mismo nombre gana. El feature es aditivo: `this.` sigue
+funcionando, así que no hay migración obligatoria.
 
 ---
 

@@ -146,6 +146,28 @@ llega al loader. El `check --strict` de Draw quedó limpio y el selfcheck pasó
 código de la app separa ahora dos cosas que antes se veían iguales: los nombres
 del `.form` van desnudos, el modelo y los métodos siguen con `this.`.
 
+## El estilo en el árbol (2026-11-26)
+
+La Etapa 4 del plan se hizo sobre el código de producción, no sobre los tests:
+
+| | referencias movidas |
+|---|---|
+| IDE, las 29 formas chicas | 639 |
+| IDE, `MainForm` | 97 |
+| `lib/` (charts, datagrid, dialog, markdown, pdfview, propertygrid, qr, report) | 157 |
+| `examples/` (58 formas) | 944 |
+| **total** | **1.837** |
+
+- **`examples/formscope`** queda con las dos formas a propósito: su self-check
+  prueba `this.Lbl` y `Lbl` juntos, y migrarlo borraría el caso.
+- **50 referencias `this.<control>` quedan**: 8 de `formscope`, y el resto en
+  métodos que declaran un local o parámetro del mismo nombre (el compilador le
+  da el ámbito al local) o en una asignación/`delete` explícitos. El script de
+  la migración las dejó en paz en vez de adivinar.
+- Los tests (`tests/`) también conservan `this.`: ejercitan las dos formas.
+- `bintana check --strict` de cada proyecto, `tests/check.sh` (90) y
+  `tests/run.sh` (11913) quedaron verdes después de cada etapa.
+
 ## Las trampas que encontró
 
 Cada una costó una corrida y está en el comentario del parche:
@@ -216,5 +238,5 @@ Cada una costó una corrida y está en el comentario del parche:
 
 ## Qué haría después
 
-1. La decisión de estilo: migrar los ejemplos y el IDE a nombres desnudos o
-   dejar `this.`.
+1. Regenerar en `bintana-docs` y `bintana-llm` las filas de `FormUses`, la
+   firma nueva de `CheckSource` y el cambio del `for`.
