@@ -429,7 +429,7 @@ export class MainForm extends Form {
          * window is mapped. */
         const view = this.session.view();
         if (!view.console) this.foldConsole();
-        if (!view.toolbar) this.ToolBar.Visible = false;
+        if (!view.toolbar) ToolBar.Visible = false;
         this.buildTerminal();
         /* The menu last, entries before marks: the terminal page is one of the
          * console's, and an entry list is what a mark is on -- a check item is
@@ -459,7 +459,7 @@ export class MainForm extends Form {
             /* The welcome page says the rest; the log keeps the version,
              * which is the one thing it says that a button cannot. */
             this.log(`Bintana ${BTA_VERSION}\n`);
-            this.Pages.Current = PAGE_WELCOME;
+            Pages.Current = PAGE_WELCOME;
             this.refresh();
         }
     }
@@ -476,7 +476,7 @@ export class MainForm extends Form {
      */
     /* The button opens what it carries: a click and a right click on it are the
      * same question. */
-    TabActions_Click() { this.TabActions.PopupMenu(0, 0); }
+    TabActions_Click() { TabActions.PopupMenu(0, 0); }
 
     MnuTabClose_Click()   { this.closeActiveTab(); }
     MnuTabAll_Click()     { return this.closeAllTabs(); }
@@ -511,7 +511,7 @@ export class MainForm extends Form {
         this.project = dir;
         /* A filter is about the tree it was typed over, and not remembered. */
         this.projectTree.filter = "";
-        this.TxtFilter.Text     = "";
+        TxtFilter.Text     = "";
         this.git.forget();      /* another project is another repository */
         /* Without asking: every door that leads here asked first
          * (`leaveProject`), and asking here would be asking after `project`
@@ -521,7 +521,7 @@ export class MainForm extends Form {
 
         /* The workspace is what a project looks like; nothing takes the window
          * back to the welcome page, because nothing closes a project. */
-        this.Pages.Current = PAGE_WORK;
+        Pages.Current = PAGE_WORK;
 
         /* Asked once per project opened, before the tree is drawn: every row's
          * indicator and the branch in the bar read the same answer. */
@@ -652,22 +652,22 @@ export class MainForm extends Form {
          * so the menu and the page cannot disagree about what was opened last --
          * and the page is where it is worth having, since the menu is two clicks
          * away from a window that has nothing else to offer. */
-        this.WelcomeRecent.Items = empty ? [Locale.Text("(none yet)")] : entries;
-        this.LblWelcomeRecent.Visible = !empty;
-        this.WelcomeRecent.Visible    = !empty;
-        this.WelcomeRecent.Enabled    = !empty;
+        WelcomeRecent.Items = empty ? [Locale.Text("(none yet)")] : entries;
+        LblWelcomeRecent.Visible = !empty;
+        WelcomeRecent.Visible    = !empty;
+        WelcomeRecent.Enabled    = !empty;
 
         /* **With nothing to go back to, the door to suggest is the other one.**
          * A first run is a new project, and a welcome page whose blue button is
          * *Open* asks it to find one first -- leaving the only useful action as
          * the second, grey one.  Once there are recents, opening is what most
          * visits are. */
-        this.BtnWelcomeOpen.Style = empty ? "" : "suggested-action";
-        this.BtnWelcomeNew.Style  = empty ? "suggested-action" : "";
+        BtnWelcomeOpen.Style = empty ? "" : "suggested-action";
+        BtnWelcomeNew.Style  = empty ? "suggested-action" : "";
 
         /* An installation with no examples beside it offers no door to them. */
         const examples = ExampleForm.folder() !== "";
-        this.BtnWelcomeExample.Visible = examples;
+        BtnWelcomeExample.Visible = examples;
         this.MnuOpenExample.Visible    = examples;
     }
 
@@ -685,11 +685,11 @@ export class MainForm extends Form {
      */
     dressTabActions() {
         /* The options button over the project tree wears the same icon. */
-        this.BtnFtOptions.Icon = TAB_ACTION_ICON.find((n) => Application.HasIcon(n)) || "";
-        if (!this.BtnFtOptions.Icon) this.BtnFtOptions.Text = "\u22ef";
+        BtnFtOptions.Icon = TAB_ACTION_ICON.find((n) => Application.HasIcon(n)) || "";
+        if (!BtnFtOptions.Icon) BtnFtOptions.Text = "\u22ef";
 
-        this.TabActions.Icon = TAB_ACTION_ICON.find((n) => Application.HasIcon(n)) || "";
-        if (!this.TabActions.Icon) this.TabActions.Text = "⋯";   /* ⋯ */
+        TabActions.Icon = TAB_ACTION_ICON.find((n) => Application.HasIcon(n)) || "";
+        if (!TabActions.Icon) TabActions.Text = "⋯";   /* ⋯ */
     }
 
     /* ------------------------------------------------------- the file listing
@@ -1203,9 +1203,9 @@ export class MainForm extends Form {
     /* Opening a file *by name*, which is what the tree's own selection does:
      * the row is marked and the tab follows. */
     openNamed(name) {
-        if (!this.FileTree.Exists(name)) return;
+        if (!FileTree.Exists(name)) return;
         this.muted = true;
-        this.FileTree.Key = name;
+        FileTree.Key = name;
         this.muted = false;
         this.openInTab(name);
     }
@@ -1233,22 +1233,22 @@ export class MainForm extends Form {
      * length is kept here so the check does not read the buffer it guards.
      */
     log(text) {
-        this.LogView.Append(text);
+        LogView.Append(text);
         this.logged = (this.logged || 0) + text.length;
 
         if (this.logged <= LOG_MAX) return;
 
         const keep = Math.floor(LOG_MAX / 2);
-        const held = this.LogView.Text;
+        const held = LogView.Text;
 
-        this.LogView.Text = held.slice(held.length - keep);
+        LogView.Text = held.slice(held.length - keep);
         this.logged = keep;
     }
 
     /* Emptying it is a reset of the count too, or the first append after would
      * trim a buffer that is already gone. */
     clearLog() {
-        this.LogView.Clear();
+        LogView.Clear();
         this.logged = 0;
     }
 
@@ -1289,8 +1289,8 @@ export class MainForm extends Form {
         const tab = new Label();
         tab.Text = Locale.Text("Terminal");
 
-        this.shellPage = this.ConsoleBox.Append(this.Shell);
-        this.ConsoleBox.SetTabLabel(this.shellPage, tab);
+        this.shellPage = ConsoleBox.Append(this.Shell);
+        ConsoleBox.SetTabLabel(this.shellPage, tab);
     }
 
     /*
@@ -1422,7 +1422,7 @@ export class MainForm extends Form {
         /* Several siblings placed by coordinate, one such Panel, or the form. */
         this.ActArrange.Enabled = design && this.designer.canArrange();
         this.ActTabOrder.Enabled = design;
-        this.DesignGroup.Visible = design;
+        DesignGroup.Visible = design;
         this.ActUndo.Enabled = design ? this.designer.canUndo()
                                       : !!this.Editor && this.Editor.CanUndo;
         this.ActRedo.Enabled = design ? this.designer.canRedo()
@@ -1523,8 +1523,8 @@ export class MainForm extends Form {
 
         /* Asking is only a question a stopped program can answer; keeping one is
          * not, so a watch can be written down before anything runs. */
-        this.TxtImmediate.Enabled = halted;
-        this.BtnWatch.Enabled     = this.TxtImmediate.Text.trim() !== "";
+        TxtImmediate.Enabled = halted;
+        BtnWatch.Enabled     = TxtImmediate.Text.trim() !== "";
 
         /*
          * Git. The whole menu needs the tool and a project; the commands need a
@@ -1621,8 +1621,8 @@ export class MainForm extends Form {
          * button and a click, measured 2026-11-25, the window walking down
          * the screen as it grew -- since this line names the file, the
          * control and its geometry and gets longer as they do. */
-        this.LblStatus.Text = status;
-        this.LblStatus.Tooltip = status;
+        LblStatus.Text = status;
+        LblStatus.Tooltip = status;
     }
 
     /* -------------------------------------------------------------- eventos */
@@ -1649,10 +1649,10 @@ export class MainForm extends Form {
      * selected -- which GTK, rightly, does not report as a change.
      */
     WelcomeRecent_Select() {
-        const index = this.WelcomeRecent.Index;
+        const index = WelcomeRecent.Index;
         const dir   = index >= 0 ? this.recent[index] : null;
 
-        this.WelcomeRecent.Index = -1;
+        WelcomeRecent.Index = -1;
         if (!dir) return;
 
         /* Gone since the list was written: it drops off rather than being
@@ -1828,7 +1828,7 @@ export class MainForm extends Form {
     FileTree_Select() {
         if (this.muted) return;
 
-        const key  = this.FileTree.Key;
+        const key  = FileTree.Key;
         const name = this.byKey[key];
 
         /*
@@ -1960,7 +1960,7 @@ export class MainForm extends Form {
          * click itself, the release that follows handed the focus back to the
          * row, and the typing went to the tree all the same.
          */
-        else if (this.byKey[this.FileTree.Key] === this.activeFile)
+        else if (this.byKey[FileTree.Key] === this.activeFile)
             Timer.After(0, () => this.focusWork());
     }
 
@@ -2188,7 +2188,7 @@ export class MainForm extends Form {
         if (page < 0) return;
 
         this.showConsole(page);
-        this.ProblemView.SetFocus();
+        ProblemView.SetFocus();
     }
 
     MnuGotoFile_Click()  { QuickForm.show(this, false); }
@@ -2392,8 +2392,8 @@ export class MainForm extends Form {
     dressViews() {
         const views = this.sideViews();
 
-        this.CmbView.Items = views.map((v) => v.text);
-        this.CmbView.Index = this.sideView;
+        CmbView.Items = views.map((v) => v.text);
+        CmbView.Index = this.sideView;
 
         this.buildSideStrip(views);
     }
@@ -2421,7 +2421,7 @@ export class MainForm extends Form {
             if (!button.Icon) button.Text = view.text.slice(0, 1);
 
             button.On("Click", () => this.openSide(i));
-            this.SideStrip.Add(button);
+            SideStrip.Add(button);
             this.sideButtons.push(button);
         }
     }
@@ -2441,8 +2441,8 @@ export class MainForm extends Form {
     /* Escape empties a filter and gives the focus back to what it filters. */
     TxtFilter_KeyPress(key) {
         if (key !== "Escape") return false;
-        this.TxtFilter.Text = "";
-        this.FileTree.SetFocus();
+        TxtFilter.Text = "";
+        FileTree.SetFocus();
         return true;
     }
 
@@ -2453,21 +2453,21 @@ export class MainForm extends Form {
         return true;
     }
 
-    ActFocusFileFilter_Execute() { this.TxtFilter.SetFocus(); }
+    ActFocusFileFilter_Execute() { TxtFilter.SetFocus(); }
     ActFocusTreeFilter_Execute() { if (this.TreeFind) this.TreeFind.SetFocus(); }
 
-    BtnFtOptions_Click() { this.BtnFtOptions.PopupMenu(0, 0); }
+    BtnFtOptions_Click() { BtnFtOptions.PopupMenu(0, 0); }
 
     /* The project tree's options: the same two verbs the control tree has, a way
      * to drop the filter without reaching for the box, and a re-read of the disk. */
-    ActFtExpand_Execute()      { this.FileTree.ExpandAll(); }
-    ActFtCollapse_Execute()    { this.FileTree.CollapseAll(); }
-    ActFtClearFilter_Execute() { this.TxtFilter.Text = ""; }
+    ActFtExpand_Execute()      { FileTree.ExpandAll(); }
+    ActFtCollapse_Execute()    { FileTree.CollapseAll(); }
+    ActFtClearFilter_Execute() { TxtFilter.Text = ""; }
     ActFtRefresh_Execute()     { if (this.project) this.listFiles(); }
 
     /* The box over the tree: what is typed is what the tree keeps. */
     TxtFilter_Change() {
-        if (this.projectTree) this.projectTree.setFilter(this.TxtFilter.Text);
+        if (this.projectTree) this.projectTree.setFilter(TxtFilter.Text);
     }
 
     /*
@@ -2485,7 +2485,7 @@ export class MainForm extends Form {
      * chooser to nothing on the way past, and *nothing* is not a view.
      */
     CmbView_Select() {
-        const which = this.CmbView.Index;
+        const which = CmbView.Index;
         if (which < 0) return;
 
         this.showSideView(which);
@@ -2502,7 +2502,7 @@ export class MainForm extends Form {
         if (!view) return;
 
         Settings.Set("side.view", which);
-        this.SideStack.Current = view.page;
+        SideStack.Current = view.page;
         view.show(this);
 
         /* The chooser and the strip move the view without the menu, so the
@@ -2519,7 +2519,7 @@ export class MainForm extends Form {
      * left.
      */
     openSide(which) {
-        this.CmbView.Index = which;
+        CmbView.Index = which;
         this.unfoldSide();
     }
 
@@ -2530,8 +2530,8 @@ export class MainForm extends Form {
      * lacks is a blank button.  The strip's buttons dress themselves from
      * their rows when `buildSideStrip` makes them. */
     dressSide() {
-        this.BtnSideHide.Icon = SIDE_HIDE_ICON.find((n) => Application.HasIcon(n)) || "";
-        if (!this.BtnSideHide.Icon) this.BtnSideHide.Text = "\u00ab";
+        BtnSideHide.Icon = SIDE_HIDE_ICON.find((n) => Application.HasIcon(n)) || "";
+        if (!BtnSideHide.Icon) BtnSideHide.Text = "\u00ab";
     }
 
     BtnSideHide_Click() { this.foldSide(); }
@@ -2561,10 +2561,10 @@ export class MainForm extends Form {
         if (this.sideHidden) return;
 
         this.sideWidth = openWidth > 0 ? Math.round(openWidth)
-                                       : Math.round(this.Split1.Position);
-        this.SideView.Visible  = false;
-        this.SideStrip.Visible = true;
-        this.Split1.Position    = SIDE_STRIP_W;
+                                       : Math.round(Split1.Position);
+        SideView.Visible  = false;
+        SideStrip.Visible = true;
+        Split1.Position    = SIDE_STRIP_W;
         this.sideHidden        = true;
         this.session.noteSide(true, this.sideWidth);
         this.dressViewMenu();
@@ -2573,11 +2573,11 @@ export class MainForm extends Form {
     unfoldSide() {
         if (!this.sideHidden) return;
 
-        this.SideView.Visible  = true;
-        this.SideStrip.Visible = false;
+        SideView.Visible  = true;
+        SideStrip.Visible = false;
         /* After the content, for the reason above: a position is clamped to
          * what the half holds, and a strip's worth of pixels is not that. */
-        if (this.sideWidth > 0) this.Split1.Position = this.sideWidth;
+        if (this.sideWidth > 0) Split1.Position = this.sideWidth;
         this.sideHidden = false;
         this.session.noteSide(false, this.sideWidth);
         this.dressViewMenu();
@@ -2627,7 +2627,7 @@ export class MainForm extends Form {
     MnuViewBottom_Click(index) { this.showConsole(index); }
 
     MnuViewToolbar_Click(on) {
-        this.ToolBar.Visible = on;
+        ToolBar.Visible = on;
         this.dressViewMenu();
     }
 
@@ -2685,8 +2685,8 @@ export class MainForm extends Form {
         /* The project panel's own page: *Project*, or the *Files* grouping
          * when that is what the panel was left on. *Changes* is a page of the
          * same panel and not this tree, so it comes up as *Project*. */
-        this.openSide(this.CmbView.Index === 1 ? 1 : 0);
-        this.FileTree.SetFocus();
+        this.openSide(CmbView.Index === 1 ? 1 : 0);
+        FileTree.SetFocus();
     }
 
     MnuViewFocusConsole_Click() {
@@ -2704,11 +2704,11 @@ export class MainForm extends Form {
      * nothing rather than the wrong thing.
      */
     consoleFocus() {
-        const page = this.ConsoleBox.Children[this.ConsoleBox.Current];
+        const page = ConsoleBox.Children[ConsoleBox.Current];
         if (!page) return null;
 
-        return { LogView: this.LogView, DebugPage: this.StackList,
-                 ProblemView: this.ProblemView, Shell: this.Shell,
+        return { LogView: LogView, DebugPage: StackList,
+                 ProblemView: ProblemView, Shell: this.Shell,
                  DataConsole: this.data ? this.data.Sql : null }[page.Name] || null;
     }
 
@@ -2735,11 +2735,11 @@ export class MainForm extends Form {
      */
     dressViewMenu() {
         this.MnuViewProjectPanel.Value = !this.sideHidden;
-        this.MnuViewOutput.Value       = this.ConsoleBox.Visible;
-        this.MnuViewToolbar.Value      = this.ToolBar.Visible;
+        this.MnuViewOutput.Value       = ConsoleBox.Visible;
+        this.MnuViewToolbar.Value      = ToolBar.Visible;
 
-        this.MnuViewSide.Value   = this.CmbView.Index;
-        this.MnuViewBottom.Value = this.ConsoleBox.Current;
+        this.MnuViewSide.Value   = CmbView.Index;
+        this.MnuViewBottom.Value = ConsoleBox.Current;
 
         this.MnuViewGrid.Value        = Settings.Get(DESIGNER_GRID_KEY, true);
         this.MnuViewLineNumbers.Value = Settings.Get(EDITOR_LINES_KEY, true);
@@ -2765,7 +2765,7 @@ export class MainForm extends Form {
      */
     dressViewEntries() {
         this.MnuViewSide.Items   = this.sideViews().map((v) => v.text);
-        this.MnuViewBottom.Items = this.ConsoleBox.Tabs;
+        this.MnuViewBottom.Items = ConsoleBox.Tabs;
         this.MnuViewTheme.Items  = EDITOR_THEMES;
     }
 
@@ -2799,15 +2799,15 @@ export class MainForm extends Form {
      * no height kept here.
      */
     showConsole(page = -1) {
-        if (page >= 0) this.ConsoleBox.Current = page;
-        this.ConsoleBox.Visible = true;
+        if (page >= 0) ConsoleBox.Current = page;
+        ConsoleBox.Visible = true;
         this.dressViewMenu();
     }
 
     foldConsole() {
-        if (!this.ConsoleBox.Visible) return;
+        if (!ConsoleBox.Visible) return;
 
-        this.ConsoleBox.Visible = false;
+        ConsoleBox.Visible = false;
         this.dressViewMenu();
     }
 
@@ -2829,10 +2829,10 @@ export class MainForm extends Form {
         const gone  = state && state.goneFromDisk;
         const newer = state && state.changedOnDisk;
 
-        this.ReloadBar.Visible = !!(gone || newer);
-        if (!this.ReloadBar.Visible) return;
+        ReloadBar.Visible = !!(gone || newer);
+        if (!ReloadBar.Visible) return;
 
-        this.LblReload.Text = gone
+        LblReload.Text = gone
             ? Locale.Text("{0} is no longer on disk.", this.activeFile)
             : this.isDirty()
                 ? Locale.Text("{0} changed on disk, and there are unsaved changes here.",
@@ -2840,7 +2840,7 @@ export class MainForm extends Form {
                 : Locale.Text("{0} changed on disk.", this.activeFile);
 
         /* Nothing to take from a file that is gone. */
-        this.BtnTakeDisk.Enabled = !gone;
+        BtnTakeDisk.Enabled = !gone;
     }
 
     /*
@@ -2871,7 +2871,7 @@ export class MainForm extends Form {
             state.changedOnDisk = false;
             state.goneFromDisk  = false;
         }
-        this.ReloadBar.Visible = false;
+        ReloadBar.Visible = false;
     }
 
     /* --- el portapapeles del disenador --------------------------------------
@@ -2913,7 +2913,7 @@ export class MainForm extends Form {
      */
     MnuFindAll_Click() {
         const picked = this.Editor ? this.Editor.Selection : "";
-        SearchForm.find(this, picked || this.FindText.Text);
+        SearchForm.find(this, picked || FindText.Text);
     }
 
     /* --- disenador -------------------------------------------------------
@@ -3264,8 +3264,8 @@ export class MainForm extends Form {
     BreakView_CellEdit(row, column, text) {
         return column === 0 ? this.debugger_.ticked(row, text) : text;
     }
-    BreakView_Activate()    { this.debugger_.goToBreakpoint(this.BreakView.Index); }
-    BtnBpRemove_Click()     { this.debugger_.removeBreakpoint(this.BreakView.Index); }
+    BreakView_Activate()    { this.debugger_.goToBreakpoint(BreakView.Index); }
+    BtnBpRemove_Click()     { this.debugger_.removeBreakpoint(BreakView.Index); }
     BtnBpToggleAll_Click()  { this.debugger_.toggleAll(); }
     BtnBpClear_Click()      { this.debugger_.removeAll(); }
 
@@ -3276,7 +3276,7 @@ export class MainForm extends Form {
 
     /* The immediate box: Enter answers, the button keeps the question. */
     TxtImmediate_Activate() {
-        this.debugger_.ask(this.TxtImmediate.Text.trim());
+        this.debugger_.ask(TxtImmediate.Text.trim());
     }
 
     /*
@@ -3287,21 +3287,21 @@ export class MainForm extends Form {
      * same answer `refresh` gives, at the moment the answer changes.
      */
     TxtImmediate_Change() {
-        this.BtnWatch.Enabled = this.TxtImmediate.Text.trim() !== "";
+        BtnWatch.Enabled = TxtImmediate.Text.trim() !== "";
     }
 
     BtnWatch_Click() {
-        if (this.debugger_.watch(this.TxtImmediate.Text.trim())) {
-            this.TxtImmediate.Text = "";
-            this.BtnWatch.Enabled = false;
+        if (this.debugger_.watch(TxtImmediate.Text.trim())) {
+            TxtImmediate.Text = "";
+            BtnWatch.Enabled = false;
         }
     }
 
     /* A row of the values: a watch comes off, a value is changed. */
-    LocalList_Activate() { this.debugger_.activated(this.LocalList.Index); }
+    LocalList_Activate() { this.debugger_.activated(LocalList.Index); }
 
     /* A frame of the stack chosen: go to its line, and show *its* values. */
-    StackList_Select() { this.debugger_.showFrame(this.StackList.Index); }
+    StackList_Select() { this.debugger_.showFrame(StackList.Index); }
 
     /*
      * --- git ----------------------------------------------------------------
@@ -3327,7 +3327,7 @@ export class MainForm extends Form {
         const at = this.sideViews().findIndex((v) => v.text === name);
         if (at < 0) return;
 
-        this.CmbView.Index = at;
+        CmbView.Index = at;
         this.showSideView(at);
         this.unfoldSide();
     }
@@ -3416,8 +3416,8 @@ export class MainForm extends Form {
 
         /* Where am I, on the toolbar beside Pull and Push: a branch name is not a
          * label until somebody has been asked, so it is set here with the lists. */
-        this.LblBranch.Text    = on && here ? here : "";
-        this.LblBranch.Visible = on && !!here;
+        LblBranch.Text    = on && here ? here : "";
+        LblBranch.Visible = on && !!here;
     }
 
     /*
