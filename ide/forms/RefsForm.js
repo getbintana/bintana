@@ -57,14 +57,14 @@ export class RefsForm extends Form {
      */
     fill() {
         this.rows = this.ide.refactor.references(this.word);
-        this.List.Clear();
+        List.Clear();
 
         for (const row of this.rows) {
             const panel = new Panel();
             panel.Arrangement = "Horizontal";
             panel.Spacing     = 8;
             panel.Margin      = 3;
-            this.List.Add(panel);        /* the row first, then what is in it */
+            List.Add(panel);        /* the row first, then what is in it */
 
             const place = new Label();
             place.Text   = row.Line ? `${row.File}:${row.Line}` : row.File;
@@ -81,15 +81,15 @@ export class RefsForm extends Form {
             panel.Add(text);
         }
 
-        this.LblWord.Text  = Locale.Text("References to {0}", this.word);
-        this.LblCount.Text = Locale.Plural("{0} reference", "{0} references",
+        LblWord.Text  = Locale.Text("References to {0}", this.word);
+        LblCount.Text = Locale.Plural("{0} reference", "{0} references",
                                            this.rows.length);
     }
 
     /* A row is a place: double click or Enter goes there, and a `.form` opens
      * in the designer, which is where a control is. */
     List_Activate() {
-        const row = this.rows[this.List.Index];
+        const row = this.rows[List.Index];
         if (row) this.ide.runner.open(row.File, row.Line);
     }
 
@@ -104,7 +104,7 @@ export class RefsForm extends Form {
     BtnRename_Click() {
         AskForm.prompt(Locale.Text("Rename symbol"), Locale.Text("New name:"),
                        this.word, (name) => {
-            const row  = this.rows[this.List.Index];
+            const row  = this.rows[List.Index];
             const where = row && row.At >= 0
                 ? { file: row.File, at: row.At } : null;
             const done = this.ide.refactor.rename(this.word, name, where);

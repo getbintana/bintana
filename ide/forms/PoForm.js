@@ -127,7 +127,7 @@ export class PoForm extends Form {
             caption.Alignment = "Left";
             caption.Style     = "caption-heading";
             caption.Name      = `Cap${i}`;
-            this.Forms.Add(caption);
+            Forms.Add(caption);
 
             const box = new TextEditor();
             /*
@@ -140,7 +140,7 @@ export class PoForm extends Form {
              */
             box.Height          = FORM_HEIGHT;
             box.Expand          = true;
-            this.Forms.Add(box);
+            Forms.Add(box);
 
             /* The handler belongs to the box, which is what lets one be made
              * on the fly without a name for the dispatch to go through. */
@@ -180,13 +180,13 @@ export class PoForm extends Form {
         for (let i = 0; i < this.entries.length; i++) {
             const entry = this.entries[i];
             if (!this.isTranslatable(entry)) continue;
-            if (this.ChkTodo.Active && !this.isTodo(entry)) continue;
+            if (ChkTodo.Active && !this.isTodo(entry)) continue;
             this.shown.push(i);
         }
 
         this.updating = true;
         try {
-            this.LstEntries.Items = this.shown.map((i) => {
+            LstEntries.Items = this.shown.map((i) => {
                 const entry = this.entries[i];
                 const ctxt  = entry.ctxt !== undefined ? `[${entry.ctxt}] ` : "";
                 return `${this.markOf(entry)}${ctxt}${this.oneLine(entry.msgid)}`;
@@ -198,7 +198,7 @@ export class PoForm extends Form {
         this.count();
 
         const at = this.shown.indexOf(was);
-        this.LstEntries.Index = at >= 0 ? at : (this.shown.length ? 0 : -1);
+        LstEntries.Index = at >= 0 ? at : (this.shown.length ? 0 : -1);
         this.LstEntries_Select();
     }
 
@@ -223,7 +223,7 @@ export class PoForm extends Form {
          * expression should be asked to see. A lint that finds the common shapes
          * is worth having; one that promises to find all of them is not honest.
          */
-        this.LblCount.Text = todo.length
+        LblCount.Text = todo.length
             ? Locale.Text("{0} of {1} left to translate", todo.length, all.length)
             : Locale.Plural("{0} string, translated", "{0} strings, all translated",
                             all.length);
@@ -232,7 +232,7 @@ export class PoForm extends Form {
     LstEntries_Select() {
         if (this.updating) return;
 
-        const at = this.LstEntries.Index;
+        const at = LstEntries.Index;
         this.current = at >= 0 && at < this.shown.length ? this.shown[at] : -1;
         this.show();
     }
@@ -244,9 +244,9 @@ export class PoForm extends Form {
 
         this.updating = true;
         try {
-            this.LblSource.Text = entry ? entry.msgid : "";
-            this.ChkFuzzy.Active = entry ? (entry.flags || []).includes("fuzzy") : false;
-            this.ChkFuzzy.Enabled = !!entry;
+            LblSource.Text = entry ? entry.msgid : "";
+            ChkFuzzy.Active = entry ? (entry.flags || []).includes("fuzzy") : false;
+            ChkFuzzy.Enabled = !!entry;
 
             /* The references the extractor wrote: where in the project this
              * string is, which is what tells a translator what they are looking
@@ -256,7 +256,7 @@ export class PoForm extends Form {
                 ? (entry.comments || []).filter((c) => c.startsWith("#:"))
                                         .map((c) => c.slice(2).trim())
                 : [];
-            this.LblRefs.Text = refs.join("   ");
+            LblRefs.Text = refs.join("   ");
 
             /* A plural entry has one box per form; everything else has one, and
              * the caption says which is which rather than a number nobody can
@@ -279,7 +279,7 @@ export class PoForm extends Form {
 
             /* The plural's own source, so a translator can see both. */
             if (entry && entry.plural !== undefined) {
-                this.LblSource.Text = [entry.msgid, entry.plural].join("\n");
+                LblSource.Text = [entry.msgid, entry.plural].join("\n");
             }
         } finally {
             this.updating = false;
@@ -308,7 +308,7 @@ export class PoForm extends Form {
 
         const entry = this.entries[this.current];
         entry.flags = (entry.flags || []).filter((f) => f !== "fuzzy");
-        if (this.ChkFuzzy.Active) entry.flags.unshift("fuzzy");
+        if (ChkFuzzy.Active) entry.flags.unshift("fuzzy");
 
         this.touch();
         this.refreshRow();
@@ -332,14 +332,14 @@ export class PoForm extends Form {
         const ctxt  = entry.ctxt !== undefined ? `[${entry.ctxt}] ` : "";
         const text  = `${this.markOf(entry)}${ctxt}${this.oneLine(entry.msgid)}`;
 
-        const items = this.LstEntries.Items;
+        const items = LstEntries.Items;
         if (items[at] === text) return;
 
         this.updating = true;
         try {
             items[at] = text;
-            this.LstEntries.Items = items;
-            this.LstEntries.Index = at;
+            LstEntries.Items = items;
+            LstEntries.Index = at;
         } finally {
             this.updating = false;
         }

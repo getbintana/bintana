@@ -88,7 +88,7 @@ export class ExampleForm extends Form {
     }
 
     chosen() {
-        const at = this.LstExamples.Index;
+        const at = LstExamples.Index;
         return at >= 0 && at < this.examples.length ? this.examples[at] : null;
     }
 
@@ -97,14 +97,14 @@ export class ExampleForm extends Form {
     describe() {
         const ex = this.chosen();
 
-        this.LblExAbout.Text = ex
+        LblExAbout.Text = ex
             ? (ex.description || Locale.Text("No description."))
             : "";
-        this.LblExWhere.Text = ex
+        LblExWhere.Text = ex
             ? Locale.Text("Will copy it to {0}", ExampleForm.freshTarget(this.base, ex.name))
             : "";
-        this.LblExWhere.Tooltip = this.LblExWhere.Text;
-        this.BtnExOpen.Enabled  = ex !== null;
+        LblExWhere.Tooltip = LblExWhere.Text;
+        BtnExOpen.Enabled  = ex !== null;
     }
 
     accept() {

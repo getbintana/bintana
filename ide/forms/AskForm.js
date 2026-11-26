@@ -59,17 +59,17 @@ export class AskForm extends Form {
      * is taken away on purpose, which is still how a class goes to the root.
      */
     selectName() {
-        const text = this.TxtValue.Text;
+        const text = TxtValue.Text;
         const at   = text.lastIndexOf("/") + 1;
-        if (at > 0) this.TxtValue.Select(at, text.length - at);
+        if (at > 0) TxtValue.Select(at, text.length - at);
         return this;
     }
 
     accept() {
-        const value = this.TxtValue.Text.trim();
+        const value = TxtValue.Text.trim();
         if (!value) return;          // with no text there is nothing to accept
 
-        const checked = this.ChkOption.Visible && this.ChkOption.Active;
+        const checked = ChkOption.Visible && ChkOption.Active;
 
         this.dismiss();
         /* After closing: whoever answers often opens another dialog. */

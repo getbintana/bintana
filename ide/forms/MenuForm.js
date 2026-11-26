@@ -99,19 +99,19 @@ export class MenuForm extends Form {
 
     fillTree(select) {
         this.muted = true;
-        this.Tree.Clear();
+        Tree.Clear();
 
         const walk = (list, prefix) => {
             list.forEach((node, i) => {
                 const key = prefix === "" ? `${i}` : `${prefix}/${i}`;
-                this.Tree.Add(key, this.labelOf(node), prefix === "" ? undefined : prefix);
+                Tree.Add(key, this.labelOf(node), prefix === "" ? undefined : prefix);
                 if (Array.isArray(node.children)) walk(node.children, key);
             });
         };
         walk(this.menus, "");
         this.muted = false;
 
-        if (select && this.Tree.Exists(select)) this.Tree.Key = select;
+        if (select && Tree.Exists(select)) Tree.Key = select;
         else this.showNode(null);
     }
 
@@ -126,13 +126,13 @@ export class MenuForm extends Form {
         const dynamic = !!(node && node.dynamic);
         const plain   = editable && !submenu;
 
-        this.TxtText.Enabled     = editable;
-        this.TxtName.Enabled     = plain;
+        TxtText.Enabled     = editable;
+        TxtName.Enabled     = plain;
         /* An accelerator can only name a command that takes no argument, so the
          * kinds that are many commands cannot have one. */
-        this.TxtShortcut.Enabled = plain && !dynamic;
+        TxtShortcut.Enabled = plain && !dynamic;
         /* A submenu's entries are its children, so it cannot also fill its own. */
-        this.ChkDynamic.Enabled  = plain;
+        ChkDynamic.Enabled  = plain;
         /*
          * A tick is a state on one item; a dynamic item's state is *which* of its
          * entries was chosen, which is what radio marks.  So the two exclude each
@@ -140,20 +140,20 @@ export class MenuForm extends Form {
          * loader enforces, offered here as fields that go grey instead of as an
          * error on OK.
          */
-        this.ChkCheck.Enabled = plain && !dynamic;
-        this.ChkRadio.Enabled = plain && dynamic;
+        ChkCheck.Enabled = plain && !dynamic;
+        ChkRadio.Enabled = plain && dynamic;
 
-        this.TxtText.Text     = node && !node.separator ? (node.text || "") : "";
-        this.TxtName.Text     = node && !submenu ? (node.name || "") : "";
-        this.TxtShortcut.Text = node && !submenu ? this.shortcutText(node) : "";
-        this.ChkDynamic.Active = dynamic;
-        this.ChkCheck.Active   = !!(node && node.check);
-        this.ChkRadio.Active   = !!(node && node.radio);
+        TxtText.Text     = node && !node.separator ? (node.text || "") : "";
+        TxtName.Text     = node && !submenu ? (node.name || "") : "";
+        TxtShortcut.Text = node && !submenu ? this.shortcutText(node) : "";
+        ChkDynamic.Active = dynamic;
+        ChkCheck.Active   = !!(node && node.check);
+        ChkRadio.Active   = !!(node && node.radio);
 
         const has = !!node;
-        this.BtnDelete.Enabled = has;
-        this.BtnUp.Enabled     = has;
-        this.BtnDown.Enabled   = has;
+        BtnDelete.Enabled = has;
+        BtnUp.Enabled     = has;
+        BtnDown.Enabled   = has;
     }
 
     /* `shortcut` is one accelerator or a list of them; the field shows a list
@@ -165,14 +165,14 @@ export class MenuForm extends Form {
 
     Tree_Select() {
         if (this.muted) return;
-        this.showNode(this.Tree.Key);
+        this.showNode(Tree.Key);
     }
 
     /* The RAD gesture, the same one the canvas has: double click and you are
      * writing what it does.  The edit is applied first -- writing a handler for
      * an item that a Cancel would take away again is a trap. */
     Tree_Activate() {
-        const node = this.nodeAt(this.Tree.Key);
+        const node = this.nodeAt(Tree.Key);
         if (!node || node.separator || Array.isArray(node.children)) return;
         if (!node.name) return;
 
@@ -276,13 +276,13 @@ export class MenuForm extends Form {
      */
     relabel() {
         const node = this.nodeAt(this.selectedPath);
-        if (node) this.Tree.SetText(this.selectedPath, this.labelOf(node));
+        if (node) Tree.SetText(this.selectedPath, this.labelOf(node));
     }
 
     TxtText_Activate() {
         const node = this.nodeAt(this.selectedPath);
-        if (!node || node.text === this.TxtText.Text) return;
-        node.text = this.TxtText.Text;
+        if (!node || node.text === TxtText.Text) return;
+        node.text = TxtText.Text;
         this.relabel();
     }
     TxtText_LostFocus()     { this.TxtText_Activate(); }
@@ -293,16 +293,16 @@ export class MenuForm extends Form {
         const node = this.nodeAt(this.selectedPath);
         if (!node) return;
 
-        const name = this.TxtName.Text.trim();
+        const name = TxtName.Text.trim();
         if (name && !MENU_IDENT.test(name)) {
             Message.Error("\"{0}\" is not usable as a menu item name.", name);
-            this.TxtName.Text = node.name || "";
+            TxtName.Text = node.name || "";
             return;
         }
         if (name && this.allNames().filter((n) => n === name).length &&
             name !== node.name) {
             Message.Error("{0} is already used by another item.", name);
-            this.TxtName.Text = node.name || "";
+            TxtName.Text = node.name || "";
             return;
         }
 
@@ -317,7 +317,7 @@ export class MenuForm extends Form {
 
         /* One accelerator stays a string; several become a list, which is what
          * the format takes and what a desktop that steals a key needs. */
-        const parts = this.TxtShortcut.Text.split(",")
+        const parts = TxtShortcut.Text.split(",")
                           .map((s) => s.trim()).filter(Boolean);
 
         if (parts.length === 0)      delete node.shortcut;
@@ -336,9 +336,9 @@ export class MenuForm extends Form {
      */
     ChkDynamic_Click() {
         const node = this.nodeAt(this.selectedPath);
-        if (!node || !!node.dynamic === this.ChkDynamic.Active) return;
+        if (!node || !!node.dynamic === ChkDynamic.Active) return;
 
-        if (this.ChkDynamic.Active) {
+        if (ChkDynamic.Active) {
             node.dynamic = true;
             delete node.check;      /* its state is which entry, not on or off */
         } else {
@@ -350,9 +350,9 @@ export class MenuForm extends Form {
 
     ChkCheck_Click() {
         const node = this.nodeAt(this.selectedPath);
-        if (!node || !!node.check === this.ChkCheck.Active) return;
+        if (!node || !!node.check === ChkCheck.Active) return;
 
-        if (this.ChkCheck.Active) {
+        if (ChkCheck.Active) {
             node.check = true;
             delete node.dynamic;
             delete node.radio;
@@ -364,9 +364,9 @@ export class MenuForm extends Form {
 
     ChkRadio_Click() {
         const node = this.nodeAt(this.selectedPath);
-        if (!node || !!node.radio === this.ChkRadio.Active) return;
+        if (!node || !!node.radio === ChkRadio.Active) return;
 
-        if (this.ChkRadio.Active) {
+        if (ChkRadio.Active) {
             /* Radio is what a dynamic item's mark is called, so asking for one
              * asks for the other: the loader refuses radio on its own. */
             node.radio   = true;

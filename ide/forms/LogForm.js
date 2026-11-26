@@ -48,14 +48,14 @@ export class LogForm extends Form {
 
     /* Whether it is built: the controls named and `open()` having said which
      * IDE this belongs to -- `GitForm.ready`'s question, asked the same way. */
-    get ready() { return this.ide !== undefined && this.Commits !== undefined; }
+    get ready() { return this.ide !== undefined && Commits !== undefined; }
 
     setup() {
-        this.Commits.Columns = [{ Text: Locale.Text("Commit"), Width: 90 },
+        Commits.Columns = [{ Text: Locale.Text("Commit"), Width: 90 },
                                 { Text: Locale.Text("Subject") },
                                 { Text: Locale.Text("Who"), Width: 130 },
                                 { Text: Locale.Text("When"), Width: 130 }];
-        this.Touched.Columns = [{ Text: Locale.Text("File") },
+        Touched.Columns = [{ Text: Locale.Text("File") },
                                 { Text: Locale.Text("State"), Width: 70 }];
         this.commits = [];
         this.files   = [];
@@ -65,24 +65,24 @@ export class LogForm extends Form {
         if (!this.ready) return;
 
         this.commits = this.ide.git.log(HOW_MANY);
-        this.Commits.Clear();
+        Commits.Clear();
 
         for (const c of this.commits)
-            this.Commits.Add([c.sha, c.subject, c.who, c.when]);
+            Commits.Add([c.sha, c.subject, c.who, c.when]);
 
-        this.Touched.Clear();
+        Touched.Clear();
         this.files = [];
         this.clearPanes();
 
-        if (this.commits.length) this.Commits.Index = 0;
+        if (this.commits.length) Commits.Index = 0;
         this.showFiles();
     }
 
     clearPanes() {
-        this.Before.ClearMarks();
-        this.After.ClearMarks();
-        this.Before.Text = this.After.Text = this.Unified.Text = "";
-        this.LblWhat.Text = "";
+        Before.ClearMarks();
+        After.ClearMarks();
+        Before.Text = After.Text = Unified.Text = "";
+        LblWhat.Text = "";
     }
 
     /* --- a commit ----------------------------------------------------------- */
@@ -90,27 +90,27 @@ export class LogForm extends Form {
     showFiles() {
         if (!this.ready) return;
 
-        const commit = this.commits[this.Commits.Index];
+        const commit = this.commits[Commits.Index];
 
-        this.Touched.Clear();
+        Touched.Clear();
         this.files = [];
         this.clearPanes();
         if (!commit) return;
 
         this.files = this.ide.git.filesIn(commit.sha);
         for (const f of this.files)
-            this.Touched.Add([f.path, this.words(f.state)]);
+            Touched.Add([f.path, this.words(f.state)]);
 
-        this.LblWhat.Text = Locale.Plural("{0} file in this commit",
+        LblWhat.Text = Locale.Plural("{0} file in this commit",
                                           "{0} files in this commit",
                                           this.files.length);
 
         /* The whole commit until a file is chosen, which is what somebody
          * looking at a commit wants first: what it did, all of it. */
-        this.Unified.Text = this.ide.git.commitDiff(commit.sha, null);
+        Unified.Text = this.ide.git.commitDiff(commit.sha, null);
 
         if (this.files.length) {
-            this.Touched.Index = 0;
+            Touched.Index = 0;
             this.showOne();
         }
     }
@@ -135,30 +135,30 @@ export class LogForm extends Form {
     showOne() {
         if (!this.ready) return;
 
-        const commit = this.commits[this.Commits.Index];
-        const file   = this.files[this.Touched.Index];
+        const commit = this.commits[Commits.Index];
+        const file   = this.files[Touched.Index];
         if (!commit || !file) return;
 
         const git    = this.ide.git;
         const before = git.fileBefore(commit.sha, file.path);
         const after  = git.fileAt(commit.sha, file.path);
 
-        this.Unified.Text = git.commitDiff(commit.sha, file.path);
+        Unified.Text = git.commitDiff(commit.sha, file.path);
 
         /* Aligned and marked, out of the same diff that is in the tab beside
          * it -- the `Changes` window's argument, and the same class. */
-        const pair = Diff.sideBySide(before, after, this.Unified.Text);
+        const pair = Diff.sideBySide(before, after, Unified.Text);
 
-        this.Before.Text = Diff.text(pair.left);
-        this.After.Text  = Diff.text(pair.right);
-        Diff.mark(this.Before, pair.left);
-        Diff.mark(this.After,  pair.right);
+        Before.Text = Diff.text(pair.left);
+        After.Text  = Diff.text(pair.right);
+        Diff.mark(Before, pair.left);
+        Diff.mark(After,  pair.right);
 
         const lang = this.languageOf(file.path);
-        this.Before.Language = lang;
-        this.After.Language  = lang;
-        this.Before.ScrollY  = 0;
-        this.After.ScrollY   = 0;
+        Before.Language = lang;
+        After.Language  = lang;
+        Before.ScrollY  = 0;
+        After.ScrollY   = 0;
     }
 
     languageOf(path) {
@@ -174,8 +174,8 @@ export class LogForm extends Form {
     How_Switch()     { this.showOne(); }
 
     /* The two panes, locked, which is what `Editor.ScrollY` bought. */
-    Before_Scroll(x, y) { if (this.ready) this.After.ScrollY = y; }
-    After_Scroll(x, y)  { if (this.ready) this.Before.ScrollY = y; }
+    Before_Scroll(x, y) { if (this.ready) After.ScrollY = y; }
+    After_Scroll(x, y)  { if (this.ready) Before.ScrollY = y; }
 
     /*
      * Double clicking a file opens **the version in the worktree**, not the one
@@ -184,7 +184,7 @@ export class LogForm extends Form {
      * edit. A file the commit deleted is not there to open, and nothing happens.
      */
     Touched_Activate() {
-        const file = this.files[this.Touched.Index];
+        const file = this.files[Touched.Index];
         if (file && this.ide.openInTab(file.path)) this.ide.Show();
     }
 

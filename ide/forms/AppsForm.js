@@ -51,16 +51,16 @@ export class AppsForm extends Form {
     fill() {
         this.entries = Apps.List();
 
-        this.LstApps.Items      = this.entries.map((e) => e.Name);
-        this.LstApps.Visible    = this.entries.length > 0;
-        this.LblAppsNone.Visible = this.entries.length === 0;
-        this.BtnAppsRemove.Enabled = this.entries.length > 0;
+        LstApps.Items      = this.entries.map((e) => e.Name);
+        LstApps.Visible    = this.entries.length > 0;
+        LblAppsNone.Visible = this.entries.length === 0;
+        BtnAppsRemove.Enabled = this.entries.length > 0;
 
         if (this.entries.length > 0) {
-            this.LstApps.Index = 0;
+            LstApps.Index = 0;
             this.showWhere();
         } else {
-            this.LblAppsWhere.Text = "";
+            LblAppsWhere.Text = "";
         }
     }
 
@@ -68,22 +68,22 @@ export class AppsForm extends Form {
      * what tells two entries of the same name apart, and the files are what a
      * person deletes by hand if they would rather do that. */
     showWhere() {
-        const at = this.LstApps.Index;
+        const at = LstApps.Index;
         const entry = at >= 0 && at < this.entries.length ? this.entries[at] : null;
 
-        this.LblAppsWhere.Text = entry
+        LblAppsWhere.Text = entry
             ? Locale.Text("Project: {0}", entry.Project) : "";
-        this.BtnAppsRemove.Enabled = entry !== null;
+        BtnAppsRemove.Enabled = entry !== null;
 
         const files = entry ? Apps.Files(entry.Id) : [];
-        this.LblAppsFiles.Text = files.length
+        LblAppsFiles.Text = files.length
             ? `${Locale.Text("Installed files:")}\n${files.join("\n")}` : "";
     }
 
     LstApps_Select() { this.showWhere(); }
 
     BtnAppsRemove_Click() {
-        const at = this.LstApps.Index;
+        const at = LstApps.Index;
         const entry = at >= 0 && at < this.entries.length ? this.entries[at] : null;
         if (!entry) return;
 
@@ -109,7 +109,7 @@ export class AppsForm extends Form {
                 } catch (e) {
                     /* The menu is unchanged and the person is told why, the
                      * same bargain the install dialog makes. */
-                    this.LblAppsWhere.Text = e.message;
+                    LblAppsWhere.Text = e.message;
                     return;
                 }
 

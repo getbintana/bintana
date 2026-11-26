@@ -138,12 +138,12 @@ export class QuickForm extends Form {
 
     /* Which half the box is on. */
     get commanding() {
-        return this.TxtFind.Text.startsWith(QUICK_COMMAND);
+        return TxtFind.Text.startsWith(QUICK_COMMAND);
     }
 
     /* What is being searched for, without the character that chose the half. */
     get needle() {
-        const text = this.TxtFind.Text;
+        const text = TxtFind.Text;
         return (this.commanding ? text.slice(QUICK_COMMAND.length) : text).trim();
     }
 
@@ -161,7 +161,7 @@ export class QuickForm extends Form {
      * `Refilter` is for.
      */
     fill() {
-        this.List.Clear();
+        List.Clear();
         this.drawn = this.commanding;
 
         for (const entry of this.entries) {
@@ -169,7 +169,7 @@ export class QuickForm extends Form {
             row.Arrangement = "Horizontal";
             row.Spacing     = 6;
             row.Margin      = 3;
-            this.List.Add(row);          /* the row first, then what is in it */
+            List.Add(row);          /* the row first, then what is in it */
 
             /*
              * **No `Ellipsize` on either of these**, and that is not an
@@ -248,7 +248,7 @@ export class QuickForm extends Form {
      * lets go of the row. It costs one comparison to not depend on that.
      */
     wanted() {
-        const at = this.List.Index;
+        const at = List.Index;
         if (at >= 0 && this.matches(at)) return this.entries[at];
 
         return this.firstShowing();
@@ -260,7 +260,7 @@ export class QuickForm extends Form {
         let showing = 0;
         for (let i = 0; i < this.entries.length; i++) if (this.matches(i)) showing++;
 
-        this.LblCount.Text = this.commanding
+        LblCount.Text = this.commanding
             ? Locale.Plural("{0} command", "{0} commands", showing)
             : Locale.Plural("{0} file", "{0} files", showing);
     }
@@ -281,7 +281,7 @@ export class QuickForm extends Form {
                                         : Locale.Text("Go to file");
             return;
         }
-        this.List.Refilter();
+        List.Refilter();
         this.say();
     }
 
@@ -297,7 +297,7 @@ export class QuickForm extends Form {
      */
     BtnCancel_Click() { this.Close(); }
 
-    List_Activate() { this.chose(this.entries[this.List.Index]); }
+    List_Activate() { this.chose(this.entries[List.Index]); }
 
     BtnOk_Click() {
         const entry = this.wanted();

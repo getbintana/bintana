@@ -90,10 +90,10 @@ export class GitForm extends Form {
         const columns = [{ Text: Locale.Text("File") },
                          { Text: Locale.Text("State"), Width: 70 }];
 
-        this.Unstaged.Columns = columns;
-        this.Staged.Columns   = columns;
-        this.Unstaged.MultiSelect = true;
-        this.Staged.MultiSelect   = true;
+        Unstaged.Columns = columns;
+        Staged.Columns   = columns;
+        Unstaged.MultiSelect = true;
+        Staged.MultiSelect   = true;
         /* Which list is on screen; the rest of this file asks `list()`. */
         this.paths = { 0: [], 1: [] };
     }
@@ -112,7 +112,7 @@ export class GitForm extends Form {
         if (!this.ready) return;
 
         const git = this.ide.git;
-        const keep = [this.Unstaged.Index, this.Staged.Index];
+        const keep = [Unstaged.Index, Staged.Index];
 
         git.refresh();
         git.markTree();
@@ -121,25 +121,25 @@ export class GitForm extends Form {
          * which is the argument this window is a single instance for. */
         this.ide.changes.reload();
 
-        this.Unstaged.Clear();
-        this.Staged.Clear();
+        Unstaged.Clear();
+        Staged.Clear();
         this.paths = { 0: [], 1: [] };
 
         const rows = git.split();
 
         for (const row of rows.unstaged) {
-            this.Unstaged.Add([row.path, this.words(row.state)]);
+            Unstaged.Add([row.path, this.words(row.state)]);
             this.paths[0].push(row.path);
         }
         for (const row of rows.staged) {
-            this.Staged.Add([row.path, this.words(row.state)]);
+            Staged.Add([row.path, this.words(row.state)]);
             this.paths[1].push(row.path);
         }
 
         /* Where it was, when it is still there: reloading after staging one file
          * of eight must not send the reader back to the top. */
-        this.Unstaged.Index = Math.min(keep[0], this.paths[0].length - 1);
-        this.Staged.Index   = Math.min(keep[1], this.paths[1].length - 1);
+        Unstaged.Index = Math.min(keep[0], this.paths[0].length - 1);
+        Staged.Index   = Math.min(keep[1], this.paths[1].length - 1);
 
         this.say();
         this.showChosen();
@@ -170,11 +170,11 @@ export class GitForm extends Form {
      * second is still this window's own, which is why the guard is one
      * question asked in one place rather than a check per handler.
      */
-    get ready() { return this.ide !== undefined && this.Which !== undefined; }
+    get ready() { return this.ide !== undefined && Which !== undefined; }
 
     /* Which list is showing, and what is chosen in it. */
-    side()  { return this.ready && this.Which.Current === 1 ? 1 : 0; }
-    table() { return this.side() ? this.Staged : this.Unstaged; }
+    side()  { return this.ready && Which.Current === 1 ? 1 : 0; }
+    table() { return this.side() ? Staged : Unstaged; }
 
     chosen() {
         if (!this.ready) return [];
@@ -205,7 +205,7 @@ export class GitForm extends Form {
         const path = this.chosen()[0];
 
         if (!path) {
-            this.Before.Text = this.After.Text = this.Unified.Text = "";
+            Before.Text = After.Text = Unified.Text = "";
             return;
         }
 
@@ -214,7 +214,7 @@ export class GitForm extends Form {
 
         /* The unified view is what git itself says, which is also the only
          * thing that can describe a rename or a binary. */
-        this.Unified.Text = git.diff(path, staged);
+        Unified.Text = git.diff(path, staged);
 
         const before = staged ? git.show("HEAD", path) : git.show("", path);
         const after  = staged ? git.show("", path) : this.worktree(path);
@@ -223,9 +223,9 @@ export class GitForm extends Form {
 
         if (tooBig(before) || tooBig(after)) {
             const note = Locale.Text("Too big to show side by side. The unified tab has it.");
-            this.Before.ClearMarks();
-            this.After.ClearMarks();
-            this.Before.Text = this.After.Text = note;
+            Before.ClearMarks();
+            After.ClearMarks();
+            Before.Text = After.Text = note;
         } else {
             /*
              * The two columns, aligned and marked -- `Diff` reads git's own
@@ -233,12 +233,12 @@ export class GitForm extends Form {
              * two files: the change is not shown, and the lines stop facing
              * each other at the first one that was added.
              */
-            const pair = Diff.sideBySide(before, after, this.Unified.Text);
+            const pair = Diff.sideBySide(before, after, Unified.Text);
 
-            this.Before.Text = Diff.text(pair.left);
-            this.After.Text  = Diff.text(pair.right);
-            Diff.mark(this.Before, pair.left);
-            Diff.mark(this.After,  pair.right);
+            Before.Text = Diff.text(pair.left);
+            After.Text  = Diff.text(pair.right);
+            Diff.mark(Before, pair.left);
+            Diff.mark(After,  pair.right);
         }
 
         /*
@@ -247,11 +247,11 @@ export class GitForm extends Form {
          * the extensions the IDE already opens are the same ones.
          */
         const lang = this.languageOf(path);
-        this.Before.Language = lang;
-        this.After.Language  = lang;
+        Before.Language = lang;
+        After.Language  = lang;
 
-        this.Before.ScrollY = 0;
-        this.After.ScrollY  = 0;
+        Before.ScrollY = 0;
+        After.ScrollY  = 0;
     }
 
     /* The worktree's copy, or null where there is none -- a deleted file. */
@@ -322,20 +322,20 @@ export class GitForm extends Form {
      * a newline or a quote as anything.
      */
     BtnCommit_Click() {
-        const message = this.TxtMessage.Text.trim();
+        const message = TxtMessage.Text.trim();
 
         if (!message) {
-            this.LblGitStatus.Text = Locale.Text("A commit needs a message.");
+            LblGitStatus.Text = Locale.Text("A commit needs a message.");
             return;
         }
         if (!this.ide.git.staged) {
-            this.LblGitStatus.Text = Locale.Text("Nothing is staged.");
+            LblGitStatus.Text = Locale.Text("Nothing is staged.");
             return;
         }
 
         const r = this.ide.git.commit(message);
 
-        if (r.ok) this.TxtMessage.Text = "";
+        if (r.ok) TxtMessage.Text = "";
         this.reload();
         this.ide.refresh();
     }
@@ -353,8 +353,8 @@ export class GitForm extends Form {
      * Assigning a value an adjustment already has emits nothing, so the two
      * pointing at each other settle after one event rather than bouncing.
      */
-    Before_Scroll(x, y) { if (this.ready) this.After.ScrollY = y; }
-    After_Scroll(x, y)  { if (this.ready) this.Before.ScrollY = y; }
+    Before_Scroll(x, y) { if (this.ready) After.ScrollY = y; }
+    After_Scroll(x, y)  { if (this.ready) Before.ScrollY = y; }
 
     Unstaged_Select() { this.showChosen(); }
     Staged_Select()   { this.showChosen(); }
@@ -383,10 +383,10 @@ export class GitForm extends Form {
         if (!this.ready) return;
 
         const git = this.ide.git;
-        this.LblGitStatus.Text = git.summary();
-        this.BtnStage.Enabled   = this.side() === 0;
-        this.BtnUnstage.Enabled = this.side() === 1;
-        this.BtnDiscard.Enabled = this.side() === 0;
+        LblGitStatus.Text = git.summary();
+        BtnStage.Enabled   = this.side() === 0;
+        BtnUnstage.Enabled = this.side() === 1;
+        BtnDiscard.Enabled = this.side() === 0;
     }
 
     /* Letting go of itself, on every road out -- the button, Escape and the

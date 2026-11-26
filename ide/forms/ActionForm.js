@@ -52,7 +52,7 @@ export class ActionForm extends Form {
         this.muted = false;
         /* The literal at the call, so the extractor finds it and the
          * catalogue translates it: a constant would be neither. */
-        this.LblHint.Text = Locale.Text("A command is what a button's and a menu item's Action point at: they take its text and its icon when they declare none, and they are enabled and disabled together (this.Name.Enabled = false).\n\nIts handler is Name_Execute. Double click a command to write it.");
+        LblHint.Text = Locale.Text("A command is what a button's and a menu item's Action point at: they take its text and its icon when they declare none, and they are enabled and disabled together (this.Name.Enabled = false).\n\nIts handler is Name_Execute. Double click a command to write it.");
     }
 
     labelOf(act) {
@@ -63,7 +63,7 @@ export class ActionForm extends Form {
     /* The selection, by index. A key is the index as text: the list is rebuilt
      * after every change that moves an entry, so it is the identity too. */
     get index() {
-        const key = this.List.Key;
+        const key = List.Key;
         return key === null || key === undefined || key === "" ? -1 : Number(key);
     }
 
@@ -73,11 +73,11 @@ export class ActionForm extends Form {
 
     fillList(select) {
         this.muted = true;
-        this.List.Clear();
-        this.actions.forEach((act, i) => this.List.Add(`${i}`, this.labelOf(act)));
+        List.Clear();
+        this.actions.forEach((act, i) => List.Add(`${i}`, this.labelOf(act)));
         this.muted = false;
 
-        if (select !== undefined && this.List.Exists(`${select}`)) this.List.Key = `${select}`;
+        if (select !== undefined && List.Exists(`${select}`)) List.Key = `${select}`;
         else this.showAction();
     }
 
@@ -86,20 +86,20 @@ export class ActionForm extends Form {
         const has = !!act;
 
         this.muted = true;
-        for (const field of [this.TxtName, this.TxtText, this.TxtIcon,
-                             this.TxtShortcut, this.ChkEnabled]) {
+        for (const field of [TxtName, TxtText, TxtIcon,
+                             TxtShortcut, ChkEnabled]) {
             field.Enabled = has;
         }
-        this.TxtName.Text      = has ? (act.name || "") : "";
-        this.TxtText.Text      = has ? (act.text || "") : "";
-        this.TxtIcon.Text      = has ? (act.icon || "") : "";
-        this.TxtShortcut.Text  = has ? this.shortcutText(act) : "";
-        this.ChkEnabled.Active = !has || act.enabled !== false;
+        TxtName.Text      = has ? (act.name || "") : "";
+        TxtText.Text      = has ? (act.text || "") : "";
+        TxtIcon.Text      = has ? (act.icon || "") : "";
+        TxtShortcut.Text  = has ? this.shortcutText(act) : "";
+        ChkEnabled.Active = !has || act.enabled !== false;
         this.muted = false;
 
-        this.BtnDelete.Enabled = has;
-        this.BtnUp.Enabled     = has && this.index > 0;
-        this.BtnDown.Enabled   = has && this.index < this.actions.length - 1;
+        BtnDelete.Enabled = has;
+        BtnUp.Enabled     = has && this.index > 0;
+        BtnDown.Enabled   = has && this.index < this.actions.length - 1;
     }
 
     /* `shortcut` is one accelerator or a list of them, as in a menu item. */
@@ -145,7 +145,7 @@ export class ActionForm extends Form {
         this.actions.splice(at, 0, { name: this.freshName(), text: "Command" });
         this.from.splice(at, 0, null);
         this.fillList(at);
-        this.TxtName.SetFocus();
+        TxtName.SetFocus();
     }
 
     /* A command something points at stays: deleting it would leave a control
@@ -198,23 +198,23 @@ export class ActionForm extends Form {
         if (!act) return;
 
         apply(act);
-        this.List.SetText(`${this.index}`, this.labelOf(act));
+        List.SetText(`${this.index}`, this.labelOf(act));
     }
 
     TxtName_Change() {
-        this.edited((act) => { act.name = this.TxtName.Text.trim(); });
+        this.edited((act) => { act.name = TxtName.Text.trim(); });
     }
 
     TxtText_Change() {
         this.edited((act) => {
-            if (this.TxtText.Text) act.text = this.TxtText.Text;
+            if (TxtText.Text) act.text = TxtText.Text;
             else                   delete act.text;
         });
     }
 
     TxtIcon_Change() {
         this.edited((act) => {
-            const icon = this.TxtIcon.Text.trim();
+            const icon = TxtIcon.Text.trim();
             if (icon) act.icon = icon;
             else      delete act.icon;
         });
@@ -223,15 +223,15 @@ export class ActionForm extends Form {
     /* The picker the property grid's Icon row opens. */
     TxtIcon_IconClick() {
         if (!this.current()) return;
-        this.iconPicker = IconForm.pick(this.TxtIcon.Text.trim(), (name) => {
-            this.TxtIcon.Text = name;
+        this.iconPicker = IconForm.pick(TxtIcon.Text.trim(), (name) => {
+            TxtIcon.Text = name;
         });
     }
 
     TxtShortcut_Change() {
         this.edited((act) => {
             /* One accelerator stays a string; several become a list. */
-            const parts = this.TxtShortcut.Text.split(",")
+            const parts = TxtShortcut.Text.split(",")
                               .map((s) => s.trim()).filter(Boolean);
 
             if (parts.length === 0)      delete act.shortcut;
@@ -245,7 +245,7 @@ export class ActionForm extends Form {
      * first is written. */
     ChkEnabled_Click() {
         this.edited((act) => {
-            if (this.ChkEnabled.Active) delete act.enabled;
+            if (ChkEnabled.Active) delete act.enabled;
             else                        act.enabled = false;
         });
     }

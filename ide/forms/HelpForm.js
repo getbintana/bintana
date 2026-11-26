@@ -189,20 +189,20 @@ export class HelpForm extends Form {
     /* The tree of a reference built from the runtime: the same two sections, a
      * node per name, keyed `topic:Name` where a page's key is its path. */
     fillBuilt() {
-        this.Pages.Clear();
+        Pages.Clear();
 
         const names = HelpForm.source.referenceNames();
         for (const section of SECTIONS) {
             const list = names[section.key] || [];
             if (!list.length) continue;
 
-            this.Pages.Add(`cat:${section.key}`, this.sectionTitle(section.key), "",
+            Pages.Add(`cat:${section.key}`, this.sectionTitle(section.key), "",
                            "folder-documents-symbolic");
             for (const name of list)
-                this.Pages.Add(`topic:${name}`, name, `cat:${section.key}`,
+                Pages.Add(`topic:${name}`, name, `cat:${section.key}`,
                                "text-x-generic-symbolic");
         }
-        this.Pages.ExpandAll();
+        Pages.ExpandAll();
     }
 
     /* What a built reference opens on: where it comes from and where the rest
@@ -251,21 +251,21 @@ export class HelpForm extends Form {
     /* The tree: a node per section, a node per page. The key is the path, so
      * choosing one needs no lookup at all. */
     fill() {
-        this.Pages.Clear();
+        Pages.Clear();
         this.byKey = {};
 
         for (const section of SECTIONS) {
             const dir = File.Join(this.root, section.key);
             if (!File.IsDir(dir)) continue;
 
-            this.Pages.Add(`cat:${section.key}`, this.sectionTitle(section.key), "",
+            Pages.Add(`cat:${section.key}`, this.sectionTitle(section.key), "",
                            "folder-documents-symbolic");
 
             for (const path of Directory.Files(dir, "*.md"))
-                this.Pages.Add(path, File.BaseName(path), `cat:${section.key}`,
+                Pages.Add(path, File.BaseName(path), `cat:${section.key}`,
                                "text-x-generic-symbolic");
         }
-        this.Pages.ExpandAll();
+        Pages.ExpandAll();
     }
 
     /*
@@ -285,18 +285,18 @@ export class HelpForm extends Form {
 
         if (this.current && this.current !== path) this.history.push(this.current);
         this.current = path;
-        this.BtnBack.Enabled = this.history.length > 0;
+        BtnBack.Enabled = this.history.length > 0;
 
-        this.Doc.Load(path);
-        this.LblWhere.Text = File.Name(path);
+        Doc.Load(path);
+        LblWhere.Text = File.Name(path);
         this.Text = Locale.Text("Reference -- {0}", File.BaseName(path));
 
-        if (this.Pages.Exists(path)) {
+        if (Pages.Exists(path)) {
             this.muted = true;
-            this.Pages.Key = path;
+            Pages.Key = path;
             this.muted = false;
         }
-        if (member) this.Doc.Find(member);
+        if (member) Doc.Find(member);
         return true;
     }
 
@@ -315,30 +315,30 @@ export class HelpForm extends Form {
          * the two kinds: it used to know only paths, and a topic left no trace. */
         if (!quiet && this.current && this.current !== key) this.history.push(this.current);
         this.current = key;
-        this.BtnBack.Enabled = this.history.length > 0;
+        BtnBack.Enabled = this.history.length > 0;
 
-        this.Doc.Path = "";
-        this.Doc.Text = topic.Text;
-        this.LblWhere.Text = topic.Where || "";
+        Doc.Path = "";
+        Doc.Text = topic.Text;
+        LblWhere.Text = topic.Where || "";
         this.Text = Locale.Text("Reference -- {0}", topic.Name);
-        if (topic.Member) this.Doc.Find(topic.Member);
+        if (topic.Member) Doc.Find(topic.Member);
     }
 
     Pages_Select() {
         if (this.muted) return;
-        const key = this.Pages.Key;
+        const key = Pages.Key;
         if (key && key.startsWith("topic:")) this.showTopic(key.slice("topic:".length));
         else if (key && !key.startsWith("cat:")) this.go(key);
     }
 
     BtnBack_Click() {
         const back = this.history.pop();
-        this.BtnBack.Enabled = this.history.length > 0;
+        BtnBack.Enabled = this.history.length > 0;
 
         if (back === "index:") {
             this.index();
             this.history.pop();                 /* `index` pushed what it left */
-            this.BtnBack.Enabled = this.history.length > 0;
+            BtnBack.Enabled = this.history.length > 0;
         } else if (back && back.startsWith("topic:")) {
             const name  = back.slice("topic:".length);
             const topic = HelpForm.source ? HelpForm.source.reference(name) : null;
@@ -347,11 +347,11 @@ export class HelpForm extends Form {
             /* Not through `go`, which would push the page being left and make
              * Back a way of going round in circles between two pages. */
             this.current = back;
-            this.Doc.Load(back);
-            this.LblWhere.Text = File.Name(back);
-            if (this.Pages.Exists(back)) {
+            Doc.Load(back);
+            LblWhere.Text = File.Name(back);
+            if (Pages.Exists(back)) {
                 this.muted = true;
-                this.Pages.Key = back;
+                Pages.Key = back;
                 this.muted = false;
             }
         }
@@ -372,30 +372,30 @@ export class HelpForm extends Form {
          * this machine, and where that cannot be had the address is shown, as
          * it was. */
         if (href.startsWith("https://") || href.startsWith("http://")) {
-            if (!openAddress(href)) this.LblWhere.Text = `${text} -> ${href}`;
+            if (!openAddress(href)) LblWhere.Text = `${text} -> ${href}`;
             return true;
         }
 
-        const target = File.Absolute(File.Join(File.Directory(this.Doc.Path),
+        const target = File.Absolute(File.Join(File.Directory(Doc.Path),
                                                href.replace(/#.*$/, "")));
         if (File.Exists(target) && File.IsExtension(target, "md"))
             return this.go(target);
 
-        this.LblWhere.Text = `${text} -> ${href}`;
+        LblWhere.Text = `${text} -> ${href}`;
         return true;
     }
 
     TxtFind_Activate() { this.find(); }
-    TxtFind_IconClick() { this.TxtFind.Text = ""; }
+    TxtFind_IconClick() { TxtFind.Text = ""; }
 
     find() {
-        const what = this.TxtFind.Text.trim();
-        if (what) this.Doc.Find(what);
+        const what = TxtFind.Text.trim();
+        if (what) Doc.Find(what);
     }
 
     /* F3 is the next match, which is what every find box in this tree does. */
     Form_KeyPress(key) {
-        if (key === "F3") { this.Doc.FindNext(); return true; }
+        if (key === "F3") { Doc.FindNext(); return true; }
         return false;
     }
 }

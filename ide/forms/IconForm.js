@@ -47,7 +47,7 @@ export class IconForm extends Form {
      * of all 2575 means rendering all 2575, which is a wait nobody asked for.
      */
     matches() {
-        const want = this.TxtFind.Text.trim().toLowerCase();
+        const want = TxtFind.Text.trim().toLowerCase();
         const out  = [];
 
         for (const name of this.all) {
@@ -63,7 +63,7 @@ export class IconForm extends Form {
     fill() {
         /* Nothing to unwire: each handler belongs to its own button and goes
          * with it when the board is emptied. */
-        this.Board.Clear();
+        Board.Clear();
 
         const found = this.matches();
 
@@ -73,12 +73,12 @@ export class IconForm extends Form {
             b.Tooltip = name;         /* with no text, the name has to be somewhere */
             b.Resize(ICON_SIZE, ICON_SIZE);
             b.On("Click", () => this.choose(name));
-            this.Board.Add(b);
+            Board.Add(b);
         });
 
-        const total = this.TxtFind.Text.trim()
+        const total = TxtFind.Text.trim()
             ? `${found.length} match` : `${found.length} of ${this.all.length}`;
-        this.LblCount.Text = found.length >= PAGE
+        LblCount.Text = found.length >= PAGE
             ? `${total} — narrow the search to see the rest`
             : total;
     }
@@ -92,7 +92,7 @@ export class IconForm extends Form {
     dismiss() { this.Close(); }
 
     TxtFind_Change()   { this.fill(); }
-    TxtFind_IconClick() { this.TxtFind.Text = ""; }
+    TxtFind_IconClick() { TxtFind.Text = ""; }
 
     BtnNone_Click()   { this.choose(""); }
     BtnCancel_Click() { this.dismiss(); }

@@ -59,13 +59,13 @@ export class LaunchForm extends Form {
      */
     showList(keep) {
         this.filling = true;
-        this.LstLcNames.Items = this.list.map((one) => one.Name);
+        LstLcNames.Items = this.list.map((one) => one.Name);
         this.filling = false;
 
         const at = Math.max(-1, Math.min(keep, this.list.length - 1));
 
         this.at = at;
-        this.LstLcNames.Index = at;
+        LstLcNames.Index = at;
         this.showOne();
     }
 
@@ -74,20 +74,20 @@ export class LaunchForm extends Form {
         const one = this.list[this.at] || null;
 
         this.filling = true;
-        this.TxtLcName.Text = one ? one.Name : "";
-        this.TxtLcArgs.Text = one ? one.Arguments.join("\n") : "";
-        this.TxtLcDir.Text  = one ? one.Directory : "";
-        this.TxtLcEnv.Text  = one ? one.Environment.join("\n") : "";
+        TxtLcName.Text = one ? one.Name : "";
+        TxtLcArgs.Text = one ? one.Arguments.join("\n") : "";
+        TxtLcDir.Text  = one ? one.Directory : "";
+        TxtLcEnv.Text  = one ? one.Environment.join("\n") : "";
 
         /* With nothing selected the boxes show the suggestion, which is the
          * other thing they are: what the next Add will copy in. */
-        this.ChkLcStrict.Active = one ? one.Strict      : this.suggestion.Strict;
-        this.ChkLcThrow.Active  = one ? one.StopOnThrow : this.suggestion.StopOnThrow;
+        ChkLcStrict.Active = one ? one.Strict      : this.suggestion.Strict;
+        ChkLcThrow.Active  = one ? one.StopOnThrow : this.suggestion.StopOnThrow;
         this.filling = false;
 
-        for (const c of [this.TxtLcName, this.TxtLcArgs, this.TxtLcDir, this.TxtLcEnv])
+        for (const c of [TxtLcName, TxtLcArgs, TxtLcDir, TxtLcEnv])
             c.Enabled = one !== null;
-        this.BtnLcRemove.Enabled = one !== null;
+        BtnLcRemove.Enabled = one !== null;
     }
 
     /*
@@ -105,12 +105,12 @@ export class LaunchForm extends Form {
         const lines = (text) => text.split("\n").map((s) => s.trim()).filter((s) => s);
 
         try {
-            one.Name        = this.TxtLcName.Text.trim();
-            one.Arguments   = lines(this.TxtLcArgs.Text);
-            one.Directory   = this.TxtLcDir.Text.trim();
-            one.Environment = lines(this.TxtLcEnv.Text);
-            one.Strict      = this.ChkLcStrict.Active;
-            one.StopOnThrow = this.ChkLcThrow.Active;
+            one.Name        = TxtLcName.Text.trim();
+            one.Arguments   = lines(TxtLcArgs.Text);
+            one.Directory   = TxtLcDir.Text.trim();
+            one.Environment = lines(TxtLcEnv.Text);
+            one.Strict      = ChkLcStrict.Active;
+            one.StopOnThrow = ChkLcThrow.Active;
         } catch (e) {
             Message.Error("That configuration was not changed:\n{0}", e.message);
             return false;
@@ -124,7 +124,7 @@ export class LaunchForm extends Form {
         if (this.filling) return;
         if (!this.gather()) return;
 
-        this.at = this.LstLcNames.Index;
+        this.at = LstLcNames.Index;
         this.showOne();
     }
 
@@ -139,12 +139,12 @@ export class LaunchForm extends Form {
         const one = new LaunchConfig();
 
         one.Name        = this.freshName();
-        one.Strict      = this.ChkLcStrict.Active;
-        one.StopOnThrow = this.ChkLcThrow.Active;
+        one.Strict      = ChkLcStrict.Active;
+        one.StopOnThrow = ChkLcThrow.Active;
 
         this.list.push(one);
         this.showList(this.list.length - 1);
-        this.TxtLcName.SetFocus();
+        TxtLcName.SetFocus();
     }
 
     /* `Run`, `Run 2`, `Run 3`: a name has to be there and has to be its own, and
@@ -180,14 +180,14 @@ export class LaunchForm extends Form {
         if (this.filling || this.at < 0) return;
 
         try {
-            this.list[this.at].Name = this.TxtLcName.Text.trim();
+            this.list[this.at].Name = TxtLcName.Text.trim();
         } catch (e) {
             return;                       /* too long, or empty: say so on Save */
         }
 
         this.filling = true;
-        this.LstLcNames.Items = this.list.map((one) => one.Name);
-        this.LstLcNames.Index = this.at;
+        LstLcNames.Items = this.list.map((one) => one.Name);
+        LstLcNames.Index = this.at;
         this.filling = false;
     }
 
@@ -225,8 +225,8 @@ export class LaunchForm extends Form {
         }
 
         this.onAccept(this.list, {
-            Strict:      this.ChkLcStrict.Active,
-            StopOnThrow: this.ChkLcThrow.Active,
+            Strict:      ChkLcStrict.Active,
+            StopOnThrow: ChkLcThrow.Active,
         });
         this.done();
     }

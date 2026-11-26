@@ -48,15 +48,15 @@ export class BreakpointForm extends Form {
     }
 
     accept() {
-        const condition = this.TxtCondition.Text.trim();
-        const message   = this.TxtMessage.Text.trim();
-        const hits      = this.TxtHits.Text.trim();
+        const condition = TxtCondition.Text.trim();
+        const message   = TxtMessage.Text.trim();
+        const hits      = TxtHits.Text.trim();
 
         /* A hit count that is not one stays in the dialog, said beside it: the
          * runtime would refuse it, and the breakpoint would come off. */
         if (!BreakpointForm.IsHitCount(hits)) {
-            this.LblHits.Text = Locale.Text("Stop on pass: a number, == n, >= n or % n");
-            this.TxtHits.SetFocus();
+            LblHits.Text = Locale.Text("Stop on pass: a number, == n, >= n or % n");
+            TxtHits.SetFocus();
             return false;
         }
 

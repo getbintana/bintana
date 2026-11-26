@@ -81,7 +81,7 @@ export class ConnectionForm extends Form {
         return dlg;
     }
 
-    get kind() { return CONN_KINDS[this.CmbConnKind.Index] || "sqlite"; }
+    get kind() { return CONN_KINDS[CmbConnKind.Index] || "sqlite"; }
 
     /*
      * The rows the kind has. A file has a path and a chooser for it; a server
@@ -92,14 +92,14 @@ export class ConnectionForm extends Form {
     dressKind() {
         const odbc = this.kind === "odbc";
 
-        this.LblConnPath.Text       = odbc ? Locale.Text("Connection:") : Locale.Text("Database:");
-        this.TxtConnPath.Placeholder = odbc ? "DSN=sales" : "data/sales.db";
-        this.TxtConnPath.Icon       = odbc ? "" : "document-open-symbolic";
-        this.TxtConnPath.Tooltip    = odbc
+        LblConnPath.Text       = odbc ? Locale.Text("Connection:") : Locale.Text("Database:");
+        TxtConnPath.Placeholder = odbc ? "DSN=sales" : "data/sales.db";
+        TxtConnPath.Icon       = odbc ? "" : "document-open-symbolic";
+        TxtConnPath.Tooltip    = odbc
             ? Locale.Text("The driver's connection string, DSN=… or Driver={…};Server=…;Database=…, with no password in it")
             : Locale.Text("The file, relative to the project so it travels with it. It need not exist yet: the program creates it the first time it opens it");
-        for (const c of [this.LblConnUser, this.TxtConnUser, this.LblConnSecret,
-                         this.TxtConnSecret, this.BtnConnTest])
+        for (const c of [LblConnUser, TxtConnUser, LblConnSecret,
+                         TxtConnSecret, BtnConnTest])
             c.Visible = odbc;
     }
 
@@ -111,22 +111,22 @@ export class ConnectionForm extends Form {
      */
     showState() {
         const problem = this.refusal();
-        this.BtnConnOk.Enabled   = problem === "";
-        this.BtnConnTest.Enabled = problem === "";
+        BtnConnOk.Enabled   = problem === "";
+        BtnConnTest.Enabled = problem === "";
         if (problem) {
             this.say(problem, false);
             return;
         }
 
         if (this.kind === "odbc") {
-            const env = this.TxtConnSecret.Text.trim();
+            const env = TxtConnSecret.Text.trim();
             this.say(env && !Environment.Get(env)
                 ? Locale.Text("{0} is not set here, so Connect tries with no password.", env)
                 : Locale.Text("Connect asks the server and says what it answers."), false);
             return;
         }
 
-        const path = this.TxtConnPath.Text.trim();
+        const path = TxtConnPath.Text.trim();
         const abs  = File.IsAbsolute(path) ? path : File.Join(this.project, path);
         const away = File.Within(abs, this.project) ? ""
             : Locale.Text("Outside the project, so it will not travel with it.") + " ";
@@ -156,15 +156,15 @@ export class ConnectionForm extends Form {
     }
 
     say(text, isError) {
-        this.LblConnState.Text  = text;
-        this.LblConnState.Style = isError ? "error" : "dim-label";
+        LblConnState.Text  = text;
+        LblConnState.Style = isError ? "error" : "dim-label";
     }
 
     /* Why OK cannot be pressed, or `""`. The sentence goes under the fields, so
      * the reason is on screen before anybody presses anything. */
     refusal() {
         if (!this.file) {
-            const name = this.TxtConnName.Text.trim();
+            const name = TxtConnName.Text.trim();
             if (!name)
                 return Locale.Text("A connection needs a name: the forms reach its tables by it.");
             if (!CONN_NAME.test(name))
@@ -173,8 +173,8 @@ export class ConnectionForm extends Form {
                 return Locale.Text("{0}.conn already exists.", name);
         }
         if (this.kind === "odbc") {
-            const cs  = this.TxtConnPath.Text.trim();
-            const env = this.TxtConnSecret.Text.trim();
+            const cs  = TxtConnPath.Text.trim();
+            const env = TxtConnSecret.Text.trim();
             if (!cs)
                 return Locale.Text("The driver's connection string: DSN=… or Driver={…};Server=…;Database=….");
             if (carriesPassword(cs))
@@ -183,7 +183,7 @@ export class ConnectionForm extends Form {
                 return Locale.Text("\"{0}\" cannot be an environment variable's name.", env);
             return "";
         }
-        if (!this.TxtConnPath.Text.trim())
+        if (!TxtConnPath.Text.trim())
             return Locale.Text("Where the database file is, relative to the project.");
         return "";
     }
@@ -199,16 +199,16 @@ export class ConnectionForm extends Form {
         doc.kind = this.kind;
         if (doc.kind === "odbc") {
             delete doc.path;
-            doc.connection = this.TxtConnPath.Text.trim();
-            const user = this.TxtConnUser.Text.trim();
-            const env  = this.TxtConnSecret.Text.trim();
+            doc.connection = TxtConnPath.Text.trim();
+            const user = TxtConnUser.Text.trim();
+            const env  = TxtConnSecret.Text.trim();
             if (user) doc.user = user; else delete doc.user;
             if (env) doc.password_env = env; else delete doc.password_env;
         } else {
             delete doc.connection;
             delete doc.user;
             delete doc.password_env;
-            doc.path = this.TxtConnPath.Text.trim();
+            doc.path = TxtConnPath.Text.trim();
         }
 
         this.Close();
@@ -224,7 +224,7 @@ export class ConnectionForm extends Form {
      */
     TxtConnPath_IconClick() {
         if (this.kind !== "sqlite") return;
-        const typed = this.TxtConnPath.Text.trim();
+        const typed = TxtConnPath.Text.trim();
         const abs   = File.IsAbsolute(typed) ? typed : File.Join(this.project, typed);
         const dir   = typed ? File.Directory(abs) : this.project;
 
@@ -233,7 +233,7 @@ export class ConnectionForm extends Form {
               Filters: [[Locale.Text("SQLite databases"), "*.db *.sqlite *.sqlite3"],
                         [Locale.Text("All files"), "*"]] },
             (path) => {
-                this.TxtConnPath.Text = File.Within(path, this.project)
+                TxtConnPath.Text = File.Within(path, this.project)
                     ? File.Relative(path, this.project) : path;
                 this.showState();
             });
@@ -244,9 +244,9 @@ export class ConnectionForm extends Form {
         if (this.refusal()) return;
         let db = null;
         try {
-            db = Data.open({ kind: "odbc", connection: this.TxtConnPath.Text.trim(),
-                             user: this.TxtConnUser.Text.trim(),
-                             passwordEnv: this.TxtConnSecret.Text.trim() });
+            db = Data.open({ kind: "odbc", connection: TxtConnPath.Text.trim(),
+                             user: TxtConnUser.Text.trim(),
+                             passwordEnv: TxtConnSecret.Text.trim() });
             const tables = db.Tables.length;
             this.say(Locale.Plural("Connected to {1} {2}: {0} table.",
                                    "Connected to {1} {2}: {0} tables.",

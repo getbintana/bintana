@@ -180,12 +180,12 @@ export class RecordForm extends Form {
         const was = this.filling;
         this.filling = true;
 
-        this.RecList.Clear();
+        RecList.Clear();
         for (const row of this.rows)
-            this.RecList.Add([row.name, row.kind, this.summaryOf(row)]);
+            RecList.Add([row.name, row.kind, this.summaryOf(row)]);
 
         this.picked = keep >= 0 && keep < this.rows.length ? keep : -1;
-        this.RecList.Index = this.picked;
+        RecList.Index = this.picked;
         this.filling = was;
 
         if (refill)
@@ -198,17 +198,17 @@ export class RecordForm extends Form {
         const row = this.rows[this.picked];
 
         this.filling = true;
-        this.TxtRecName.Text       = row ? row.name : "";
-        this.CmbRecKind.Text       = row ? row.kind : NEW_FIELD_KIND;
-        this.ChkRecRequired.Active = row ? row.opts.required : false;
-        this.ChkRecKey.Active      = row ? row.opts.key : false;
-        this.TxtRecAs.Text         = row ? row.opts.as : "";
-        this.TxtRecDef.Text        = row ? row.opts.def : "";
-        this.TxtRecMin.Text        = row ? row.opts.min : "";
-        this.TxtRecMax.Text        = row ? row.opts.max : "";
-        this.TxtRecValues.Text     = row ? row.opts.values : "";
-        this.TxtRecOf.Text         = row ? row.opts.of : "";
-        this.CmbRecDec.Index       = row && row.opts.decimals !== ""
+        TxtRecName.Text       = row ? row.name : "";
+        CmbRecKind.Text       = row ? row.kind : NEW_FIELD_KIND;
+        ChkRecRequired.Active = row ? row.opts.required : false;
+        ChkRecKey.Active      = row ? row.opts.key : false;
+        TxtRecAs.Text         = row ? row.opts.as : "";
+        TxtRecDef.Text        = row ? row.opts.def : "";
+        TxtRecMin.Text        = row ? row.opts.min : "";
+        TxtRecMax.Text        = row ? row.opts.max : "";
+        TxtRecValues.Text     = row ? row.opts.values : "";
+        TxtRecOf.Text         = row ? row.opts.of : "";
+        CmbRecDec.Index       = row && row.opts.decimals !== ""
                                    ? Number(row.opts.decimals) + 1 : 0;
         this.filling = false;
     }
@@ -217,21 +217,21 @@ export class RecordForm extends Form {
      * the dialog does not change shape under the hand. */
     enable() {
         const on    = this.picked >= 0;
-        const takes = TAKES[this.CmbRecKind.Text] || [];
+        const takes = TAKES[CmbRecKind.Text] || [];
 
         for (const option in OPTION_CONTROL)
             this[OPTION_CONTROL[option]].Enabled = on && takes.includes(option);
 
-        this.TxtRecName.Enabled = on;
-        this.CmbRecKind.Enabled = on;
-        this.ChkRecKey.Enabled  = on;
-        this.TxtRecAs.Enabled   = on;
+        TxtRecName.Enabled = on;
+        CmbRecKind.Enabled = on;
+        ChkRecKey.Enabled  = on;
+        TxtRecAs.Enabled   = on;
         /* A `Bytes` default has no spelling a document can hold, so the dialog
          * does not offer to write one (`Record.Shape` refuses the same). */
-        this.TxtRecDef.Enabled  = on && this.CmbRecKind.Text !== "bytes";
-        this.BtnRecDel.Enabled  = on;
-        this.BtnRecUp.Enabled   = on && this.picked > 0;
-        this.BtnRecDown.Enabled = on && this.picked < this.rows.length - 1;
+        TxtRecDef.Enabled  = on && CmbRecKind.Text !== "bytes";
+        BtnRecDel.Enabled  = on;
+        BtnRecUp.Enabled   = on && this.picked > 0;
+        BtnRecDown.Enabled = on && this.picked < this.rows.length - 1;
     }
 
     /* A gloss of the declaration and not prose: the tokens of the file itself. */
@@ -258,17 +258,17 @@ export class RecordForm extends Form {
 
         const row = this.rows[this.picked];
 
-        row.name          = this.TxtRecName.Text;
-        row.opts.required = this.ChkRecRequired.Active;
-        row.opts.key      = this.ChkRecKey.Active;
-        row.opts.as       = this.TxtRecAs.Text;
-        row.opts.def      = this.TxtRecDef.Text;
-        row.opts.min      = this.TxtRecMin.Text;
-        row.opts.max      = this.TxtRecMax.Text;
-        row.opts.values   = this.TxtRecValues.Text;
-        row.opts.of       = this.TxtRecOf.Text;
-        row.opts.decimals = this.CmbRecDec.Index <= 0
-                          ? "" : String(this.CmbRecDec.Index - 1);
+        row.name          = TxtRecName.Text;
+        row.opts.required = ChkRecRequired.Active;
+        row.opts.key      = ChkRecKey.Active;
+        row.opts.as       = TxtRecAs.Text;
+        row.opts.def      = TxtRecDef.Text;
+        row.opts.min      = TxtRecMin.Text;
+        row.opts.max      = TxtRecMax.Text;
+        row.opts.values   = TxtRecValues.Text;
+        row.opts.of       = TxtRecOf.Text;
+        row.opts.decimals = CmbRecDec.Index <= 0
+                          ? "" : String(CmbRecDec.Index - 1);
 
         this.show(this.picked, false);
     }
@@ -284,7 +284,7 @@ export class RecordForm extends Form {
         if (this.filling || this.picked < 0) return;
 
         const row  = this.rows[this.picked];
-        const kind = this.CmbRecKind.Text;
+        const kind = CmbRecKind.Text;
 
         row.kind = kind;
 
@@ -308,7 +308,7 @@ export class RecordForm extends Form {
     BtnRecAdd_Click() {
         this.rows.push(this.newRow());
         this.show(this.rows.length - 1);
-        this.TxtRecName.SetFocus();
+        TxtRecName.SetFocus();
     }
 
     /* A name nothing has yet, so the row somebody just added is never the one
@@ -448,7 +448,7 @@ export class RecordForm extends Form {
 
     RecList_Select() {
         if (this.filling) return;
-        this.picked = this.RecList.Index;
+        this.picked = RecList.Index;
         this.fill();
         this.enable();
     }
@@ -474,13 +474,13 @@ export class RecordForm extends Form {
             if (!name) {
                 Message.Error("Field {0} has no name.", i + 1);
                 this.show(i);
-                this.TxtRecName.SetFocus();
+                TxtRecName.SetFocus();
                 return;
             }
             if (seen.has(name)) {
                 Message.Error("'{0}' is declared twice.", name);
                 this.show(i);
-                this.TxtRecName.SetFocus();
+                TxtRecName.SetFocus();
                 return;
             }
             seen.add(name);
@@ -507,7 +507,7 @@ export class RecordForm extends Form {
 
         const shape = { format: "bta-record/1", class: this.doc.class };
 
-        const naming = this.CmbRecNaming.Text;
+        const naming = CmbRecNaming.Text;
         if (naming && naming !== "same")
             shape.naming = naming;
 

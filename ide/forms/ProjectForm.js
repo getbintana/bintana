@@ -126,8 +126,8 @@ export class ProjectForm extends Form {
     CmbPrKind_Select() { this.showKind(this.startsAt()); }
 
     startsAt() {
-        return (this.TxtPrMain.Visible ? this.TxtPrMain.Text
-                                       : this.CmbPrStartup.Text).trim();
+        return (TxtPrMain.Visible ? TxtPrMain.Text
+                                       : CmbPrStartup.Text).trim();
     }
 
     /*
@@ -248,7 +248,7 @@ export class ProjectForm extends Form {
     /* Moves the selected entry one place. Reordering *is* the edit here: which
      * files are listed follows from which files exist. */
     move(delta) {
-        const at = this.LstPrSources.Index;
+        const at = LstPrSources.Index;
         const to = at + delta;
         const list = this.record.Sources.slice();
 
@@ -261,7 +261,7 @@ export class ProjectForm extends Form {
         /* Through the setter, which is what checks it. */
         this.record.Sources = list;
         this.showSources();
-        this.LstPrSources.Index = to;
+        LstPrSources.Index = to;
     }
 
     /*
@@ -272,22 +272,22 @@ export class ProjectForm extends Form {
     apply() {
         /* One of the two carries the name and the other is emptied, so the
          * manifest this writes can never declare both. */
-        const console = this.CmbPrKind.Index === Kind.Function;
+        const console = CmbPrKind.Index === Kind.Function;
         const starts  = this.startsAt();
 
         const fields = [
-            ["Name",        this.TxtPrName.Text.trim()],
-            ["Version",     this.TxtPrVersion.Text.trim()],
-            ["Id",          this.TxtPrId.Text.trim()],
+            ["Name",        TxtPrName.Text.trim()],
+            ["Version",     TxtPrVersion.Text.trim()],
+            ["Id",          TxtPrId.Text.trim()],
             ["Startup",     console ? "" : starts],
             ["Main",        console ? starts : ""],
-            ["Description", this.TxtPrDesc.Text.trim()],
+            ["Description", TxtPrDesc.Text.trim()],
         ];
 
         /* By position, for the reason `Kind` is: the entries are prose and
          * translated. `warning` is what no word means, so choosing it writes
          * none. */
-        const a11y = this.CmbPrA11y.Index;
+        const a11y = CmbPrA11y.Index;
         if (a11y >= 0 && a11y !== this.a11yShown)
             fields.push(["Accessibility", a11y === 0 ? "" : A11Y_CHOICES[a11y]]);
 
@@ -331,8 +331,8 @@ export class ProjectForm extends Form {
      * to make, and a modal on every keystroke would be a toll on all of them.
      */
     showIdNote() {
-        const typed = this.TxtPrId.Text.trim();
-        this.LblPrIdNote.Text = this.idShown && typed !== this.idShown
+        const typed = TxtPrId.Text.trim();
+        LblPrIdNote.Text = this.idShown && typed !== this.idShown
             ? Locale.Text("Settings and data kept under {0} stay there: a new id does not move them.",
                           this.idShown)
             : Locale.Text("Its settings, data and cache are kept in folders named by it.");

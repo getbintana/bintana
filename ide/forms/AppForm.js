@@ -58,7 +58,7 @@ export class AppForm extends Form {
      * so here is cheaper than a complaint after the click.
      */
     showState() {
-        const id  = Apps.EntryId(this.appId, this.TxtAppName.Text);
+        const id  = Apps.EntryId(this.appId, TxtAppName.Text);
         const win = Apps.isWindows();
         const dir = win ? Desktop.Shortcut.Directory : Desktop.Entries.Directory;
         let   where = this.installed
@@ -71,20 +71,20 @@ export class AppForm extends Form {
          * sentence around it in whatever language the catalogue has. */
         if (win)
             where = where.replace(".desktop", ".lnk");
-        this.LblAppWhere.Text = where;
+        LblAppWhere.Text = where;
 
-        this.BtnAppInstall.Text    = this.installed ? Locale.Text("Update")
+        BtnAppInstall.Text    = this.installed ? Locale.Text("Update")
                                                     : Locale.Text("Install");
-        this.BtnAppUninstall.Visible = this.installed !== null;
-        this.BtnAppInstall.Enabled   = this.TxtAppName.Text.trim() !== "";
+        BtnAppUninstall.Visible = this.installed !== null;
+        BtnAppInstall.Enabled   = TxtAppName.Text.trim() !== "";
     }
 
     fields() {
         return {
-            Name:    this.TxtAppName.Text.trim(),
+            Name:    TxtAppName.Text.trim(),
             AppId:   this.appId,
-            Comment: this.TxtAppComment.Text.trim(),
-            Icon:    this.TxtAppIcon.Text.trim(),
+            Comment: TxtAppComment.Text.trim(),
+            Icon:    TxtAppIcon.Text.trim(),
         };
     }
 
@@ -101,11 +101,11 @@ export class AppForm extends Form {
             { Folder: File.IsDir(icons) ? icons : this.project,
               Filters: [[Locale.Text("Images"), "*.svg *.png *.jpg *.jpeg"],
                         [Locale.Text("All files"), "*"]] },
-            (path) => { this.TxtAppIcon.Text = path; this.showState(); });
+            (path) => { TxtAppIcon.Text = path; this.showState(); });
     }
 
     BtnAppInstall_Click() {
-        if (!this.TxtAppName.Text.trim()) {
+        if (!TxtAppName.Text.trim()) {
             Message.Error("An application needs a name to appear under.");
             return;
         }

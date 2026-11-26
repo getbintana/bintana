@@ -67,33 +67,33 @@ export class MetainfoForm extends Form {
     }
 
     fill(f) {
-        this.TxtId.Text       = f.Id;
-        this.TxtName.Text     = f.Name;
-        this.TxtSummary.Text  = f.Summary;
-        this.TxtDesc.Text     = f.Description;
-        this.TxtDevId.Text    = f.DeveloperId;
-        this.TxtDevName.Text  = f.DeveloperName;
-        this.TxtMetaLic.Text  = f.MetadataLicense;
-        this.TxtProjLic.Text  = f.ProjectLicense;
-        this.TxtHome.Text     = f.Homepage;
-        this.TxtBug.Text      = f.Bugtracker;
-        this.TxtCats.Text     = f.Categories;
+        TxtId.Text       = f.Id;
+        TxtName.Text     = f.Name;
+        TxtSummary.Text  = f.Summary;
+        TxtDesc.Text     = f.Description;
+        TxtDevId.Text    = f.DeveloperId;
+        TxtDevName.Text  = f.DeveloperName;
+        TxtMetaLic.Text  = f.MetadataLicense;
+        TxtProjLic.Text  = f.ProjectLicense;
+        TxtHome.Text     = f.Homepage;
+        TxtBug.Text      = f.Bugtracker;
+        TxtCats.Text     = f.Categories;
 
-        this.LblWhere.Text    = Locale.Text("In {0}, as AppStream metadata: what a software centre and an installer read.", File.Name(this.path));
-        this.LblProblem.Text  = "";
+        LblWhere.Text    = Locale.Text("In {0}, as AppStream metadata: what a software centre and an installer read.", File.Name(this.path));
+        LblProblem.Text  = "";
     }
 
     fields() {
         return {
-            Summary:         this.TxtSummary.Text.trim(),
-            Description:     this.TxtDesc.Text.trim(),
-            DeveloperId:     this.TxtDevId.Text.trim(),
-            DeveloperName:   this.TxtDevName.Text.trim(),
-            MetadataLicense: this.TxtMetaLic.Text.trim(),
-            ProjectLicense:  this.TxtProjLic.Text.trim(),
-            Homepage:        this.TxtHome.Text.trim(),
-            Bugtracker:      this.TxtBug.Text.trim(),
-            Categories:      this.TxtCats.Text.trim(),
+            Summary:         TxtSummary.Text.trim(),
+            Description:     TxtDesc.Text.trim(),
+            DeveloperId:     TxtDevId.Text.trim(),
+            DeveloperName:   TxtDevName.Text.trim(),
+            MetadataLicense: TxtMetaLic.Text.trim(),
+            ProjectLicense:  TxtProjLic.Text.trim(),
+            Homepage:        TxtHome.Text.trim(),
+            Bugtracker:      TxtBug.Text.trim(),
+            Categories:      TxtCats.Text.trim(),
         };
     }
 
@@ -106,7 +106,7 @@ export class MetainfoForm extends Form {
         const fields = this.fields();
 
         if (!fields.Summary) {
-            this.LblProblem.Text = Locale.Text("A summary is required: it is the line a software centre shows under the name.");
+            LblProblem.Text = Locale.Text("A summary is required: it is the line a software centre shows under the name.");
             return;
         }
 
@@ -119,14 +119,14 @@ export class MetainfoForm extends Form {
 
         const problems = Metainfo.problems(this.doc, wanted, this.config);
         if (problems.length) {
-            this.LblProblem.Text = problems.join("\n");
+            LblProblem.Text = problems.join("\n");
             return;
         }
 
         /* Somebody else's file at the name the id wants is not this one's to
          * replace -- the same refusal `Metainfo.rename` makes. */
         if (wanted !== this.path && File.Exists(wanted)) {
-            this.LblProblem.Text = Locale.Text("{0} already exists, so this file was not moved over it.", File.Name(wanted));
+            LblProblem.Text = Locale.Text("{0} already exists, so this file was not moved over it.", File.Name(wanted));
             return;
         }
 

@@ -76,14 +76,14 @@ export class SymbolForm extends Form {
      * nothing to do with.
      */
     fill() {
-        this.List.Clear();
+        List.Clear();
 
         for (const symbol of this.symbols) {
             const row = new Panel();
             row.Arrangement = "Horizontal";
             row.Spacing     = 6;
             row.Margin      = 3;
-            this.List.Add(row);          /* the row first, then what is in it */
+            List.Add(row);          /* the row first, then what is in it */
 
             const name = new Label();
             name.Text    = symbol.name;
@@ -111,7 +111,7 @@ export class SymbolForm extends Form {
     lineWanted() {
         if (this.project) return 0;         /* no file of its own to number */
 
-        const text = this.TxtFind.Text.trim();
+        const text = TxtFind.Text.trim();
         if (!/^\d+$/.test(text)) return 0;
 
         const line = Number(text);
@@ -130,7 +130,7 @@ export class SymbolForm extends Form {
         const symbol = this.symbols[index];
         if (!symbol) return false;
 
-        const text = this.TxtFind.Text.trim();
+        const text = TxtFind.Text.trim();
         if (text === "") return true;
 
         /* Over the whole project the file is half of what tells two symbols of
@@ -171,7 +171,7 @@ export class SymbolForm extends Form {
      * letters and press Enter* the whole gesture.
      */
     wanted() {
-        const at = this.List.Index;
+        const at = List.Index;
         if (at >= 0 && this.matches(at))
             return this.project ? this.symbols[at] : this.symbols[at].line;
 
@@ -184,13 +184,13 @@ export class SymbolForm extends Form {
     say() {
         const line = this.lineWanted();
         if (line) {
-            this.LblCount.Text = Locale.Text("line {0}", line);
+            LblCount.Text = Locale.Text("line {0}", line);
             return;
         }
 
-        const text = this.TxtFind.Text.trim();
+        const text = TxtFind.Text.trim();
         if (!this.project && /^\d+$/.test(text) && text !== "") {
-            this.LblCount.Text = Locale.Plural("the file has {0} line",
+            LblCount.Text = Locale.Plural("the file has {0} line",
                                                "the file has {0} lines", this.lines);
             return;
         }
@@ -198,7 +198,7 @@ export class SymbolForm extends Form {
         let showing = 0;
         for (let i = 0; i < this.symbols.length; i++) if (this.matches(i)) showing++;
 
-        this.LblCount.Text = this.project
+        LblCount.Text = this.project
             ? Locale.Plural("{0} symbol", "{0} symbols", showing)
             : Locale.Plural("{0} method", "{0} methods", showing);
     }
@@ -208,7 +208,7 @@ export class SymbolForm extends Form {
     List_Filter(control, index) { return this.matches(index); }
 
     TxtFind_Change() {
-        this.List.Refilter();
+        List.Refilter();
         this.say();
     }
 
@@ -226,7 +226,7 @@ export class SymbolForm extends Form {
      */
     BtnCancel_Click() { this.Close(); }
 
-    List_Activate() { this.chose(this.symbols[this.List.Index]); }
+    List_Activate() { this.chose(this.symbols[List.Index]); }
 
     BtnOk_Click() {
         /* A number is a line wherever the selection is: it names a place the

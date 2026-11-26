@@ -108,16 +108,16 @@ export class ColumnForm extends Form {
         const was = this.filling;
         if (!refill) this.filling = true;
 
-        this.ColList.Clear();
+        ColList.Clear();
         for (const c of this.cols) {
-            this.ColList.Add([c.Text || "",
+            ColList.Add([c.Text || "",
                               c.Width ? String(c.Width) : "",
                               c.Alignment || "Left",
                               cellOf(c) === "None" ? "" : cellOf(c)]);
         }
 
         this.picked = keep >= 0 && keep < this.cols.length ? keep : -1;
-        this.ColList.Index = this.picked;
+        ColList.Index = this.picked;
         this.filling = was;
         if (refill)
             this.fill();
@@ -129,9 +129,9 @@ export class ColumnForm extends Form {
         const c = this.cols[this.picked] || {};
 
         this.filling = true;
-        this.TxtColText.Text   = c.Text || "";
-        this.SpnColWidth.Value = c.Width || 0;
-        this.CmbColAlign.Text  = c.Alignment || "Left";
+        TxtColText.Text   = c.Text || "";
+        SpnColWidth.Value = c.Width || 0;
+        CmbColAlign.Text  = c.Alignment || "Left";
 
         /* An option shows as the text the declaration holds, and an empty
          * field is an option not given -- the kind's default. */
@@ -139,33 +139,33 @@ export class ColumnForm extends Form {
         const opts = c.Editor && typeof c.Editor === "object" ? c.Editor : {};
         const said = (key) => (opts[key] === undefined ? "" : String(opts[key]));
 
-        this.CmbColCell.Text = cellKinds().includes(kind) ? kind : "None";
+        CmbColCell.Text = cellKinds().includes(kind) ? kind : "None";
         for (const [key, field] of NUMBER_FIELDS.concat(CHECK_FIELDS))
             this[field].Text = said(key);
-        this.TxtColItems.Text = Array.isArray(opts.Items) ? opts.Items.join("\n") : "";
+        TxtColItems.Text = Array.isArray(opts.Items) ? opts.Items.join("\n") : "";
         this.filling = false;
         this.showOptions();
     }
 
     /* Only the options of the kind chosen are on show. */
     showOptions() {
-        const kind = this.CmbColCell.Text;
+        const kind = CmbColCell.Text;
 
-        this.NumPanel.Visible   = kind === "Number";
-        this.CheckPanel.Visible = kind === "Check";
-        this.ComboPanel.Visible = kind === "Combo";
+        NumPanel.Visible   = kind === "Number";
+        CheckPanel.Visible = kind === "Check";
+        ComboPanel.Visible = kind === "Combo";
     }
 
     enable() {
         const on = this.picked >= 0;
 
-        this.TxtColText.Enabled  = on;
-        this.SpnColWidth.Enabled = on;
-        this.CmbColAlign.Enabled = on;
-        this.CmbColCell.Enabled  = on;
-        this.BtnColDel.Enabled   = on;
-        this.BtnColUp.Enabled    = on && this.picked > 0;
-        this.BtnColDown.Enabled  = on && this.picked < this.cols.length - 1;
+        TxtColText.Enabled  = on;
+        SpnColWidth.Enabled = on;
+        CmbColAlign.Enabled = on;
+        CmbColCell.Enabled  = on;
+        BtnColDel.Enabled   = on;
+        BtnColUp.Enabled    = on && this.picked > 0;
+        BtnColDown.Enabled  = on && this.picked < this.cols.length - 1;
     }
 
     /* --- editing ----------------------------------------------------------- */
@@ -183,12 +183,12 @@ export class ColumnForm extends Form {
         if (this.filling || this.picked < 0) return;
 
         const c = this.cols[this.picked];
-        c.Text = this.TxtColText.Text;
+        c.Text = TxtColText.Text;
 
-        const w = Math.round(this.SpnColWidth.Value);
+        const w = Math.round(SpnColWidth.Value);
         if (w > 0) c.Width = w; else delete c.Width;
 
-        const a = this.CmbColAlign.Text;
+        const a = CmbColAlign.Text;
         if (a && a !== "Left") c.Alignment = a; else delete c.Alignment;
 
         /* The cell is rewritten only when it is what was touched, so renaming
@@ -208,7 +208,7 @@ export class ColumnForm extends Form {
      * dropped in silence.
      */
     writeCell(c) {
-        const kind = this.CmbColCell.Text;
+        const kind = CmbColCell.Text;
 
         delete c.Editable;
         delete c.Link;
@@ -229,7 +229,7 @@ export class ColumnForm extends Form {
                 if (t) opts[key] = t;
             }
         if (kind === "Combo") {
-            const items = this.TxtColItems.Text.split("\n")
+            const items = TxtColItems.Text.split("\n")
                               .map((t) => t.trim()).filter((t) => t);
             if (items.length) opts.Items = items;
         }
@@ -241,7 +241,7 @@ export class ColumnForm extends Form {
 
     ColList_Select() {
         if (this.filling) return;
-        this.picked = this.ColList.Index;
+        this.picked = ColList.Index;
         this.fill();
         this.enable();
     }
@@ -267,7 +267,7 @@ export class ColumnForm extends Form {
     BtnColAdd_Click() {
         this.cols.push({ Text: NEW_COLUMN_TEXT });
         this.show(this.cols.length - 1);
-        this.TxtColText.SetFocus();
+        TxtColText.SetFocus();
     }
 
     BtnColDel_Click() {
@@ -298,7 +298,7 @@ export class ColumnForm extends Form {
         if (blank >= 0) {
             Message.Error("Column {0} has no heading.", blank + 1);
             this.show(blank);
-            this.TxtColText.SetFocus();
+            TxtColText.SetFocus();
             return;
         }
 

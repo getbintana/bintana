@@ -77,15 +77,15 @@ export class ClassForm extends Form {
     /* Which control edits which property: one list, read three ways -- filling
      * the fields, reading them back, and showing the sample. */
     fields() {
-        return [["Background", this.ColBack,    "Value"],
-                ["Foreground", this.ColFore,    "Value"],
-                ["Font",       this.TxtFont,    "Text"],
-                ["FontScale",  this.SpnScale,   "Value"],
-                ["Opacity",    this.SpnOpacity, "Value"],
-                ["Border",     this.TxtBorder,  "Text"],
-                ["Radius",     this.TxtRadius,  "Text"],
-                ["Padding",    this.TxtPadding, "Text"],
-                ["Shadow",     this.TxtShadow,  "Text"]];
+        return [["Background", ColBack,    "Value"],
+                ["Foreground", ColFore,    "Value"],
+                ["Font",       TxtFont,    "Text"],
+                ["FontScale",  SpnScale,   "Value"],
+                ["Opacity",    SpnOpacity, "Value"],
+                ["Border",     TxtBorder,  "Text"],
+                ["Radius",     TxtRadius,  "Text"],
+                ["Padding",    TxtPadding, "Text"],
+                ["Shadow",     TxtShadow,  "Text"]];
     }
 
     /*
@@ -161,15 +161,15 @@ export class ClassForm extends Form {
             const none = (key === "FontScale" || key === "Opacity") ? 1 : "";
 
             try {
-                this.Sample[key] = props[key] === undefined ? none : props[key];
+                Sample[key] = props[key] === undefined ? none : props[key];
             } catch (e) {
                 said = `${key}: ${e.message}`;
-                this.Sample[key] = none;
+                Sample[key] = none;
             }
         }
 
-        this.LblSays.Text  = said;
-        this.BtnSave.Enabled = !said;
+        LblSays.Text  = said;
+        BtnSave.Enabled = !said;
     }
 
     ColBack_Change()    { this.showSample(); }
@@ -182,8 +182,8 @@ export class ClassForm extends Form {
     TxtPadding_Change() { this.showSample(); }
     TxtShadow_Change()  { this.showSample(); }
 
-    BtnColBackNone_Click() { this.ColBack.Value = ""; this.showSample(); }
-    BtnColForeNone_Click() { this.ColFore.Value = ""; this.showSample(); }
+    BtnColBackNone_Click() { ColBack.Value = ""; this.showSample(); }
+    BtnColForeNone_Click() { ColFore.Value = ""; this.showSample(); }
 
     BtnSave_Click() {
         const name = this.TxtName.Text.trim();

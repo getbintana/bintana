@@ -97,17 +97,17 @@ export class ImageForm extends Form {
      * so that half still asks again.
      */
     fit(tries = 25) {
-        const room = this.View.Bounds();
+        const room = View.Bounds();
         if (room.Width && room.Height) {
             this.fitImage(tries);
             return;
         }
-        this.View.On("Allocated", () => this.fitImage(tries));
+        View.On("Allocated", () => this.fitImage(tries));
     }
 
     fitImage(tries) {
-        const room = this.View.Bounds();
-        const w = this.Shown.SourceWidth, h = this.Shown.SourceHeight;
+        const room = View.Bounds();
+        const w = Shown.SourceWidth, h = Shown.SourceHeight;
 
         if (!w || !h) {
             if (tries > 0) Timer.After(20, () => this.fitImage(tries - 1));
@@ -117,23 +117,23 @@ export class ImageForm extends Form {
     }
 
     zoomTo(zoom) {
-        this.Shown.Zoom = Math.min(Math.max(zoom, ZOOM_MIN), ZOOM_MAX);
+        Shown.Zoom = Math.min(Math.max(zoom, ZOOM_MIN), ZOOM_MAX);
         this.retitle();
     }
 
     /* What it is and how it is being shown, which is the whole of what a viewer
      * has to say. */
     retitle() {
-        const pct = Math.round(this.Shown.Zoom * 100);
-        this.LblAbout.Text = Locale.Text("{0} x {1}  ·  {2}%",
-                                         this.Shown.SourceWidth,
-                                         this.Shown.SourceHeight, pct);
+        const pct = Math.round(Shown.Zoom * 100);
+        LblAbout.Text = Locale.Text("{0} x {1}  ·  {2}%",
+                                         Shown.SourceWidth,
+                                         Shown.SourceHeight, pct);
     }
 
     BtnFit_Click() { this.fit(); }
     BtnOne_Click() { this.zoomTo(1); }
-    BtnIn_Click()  { this.zoomTo(this.Shown.Zoom * ZOOM_STEP); }
-    BtnOut_Click() { this.zoomTo(this.Shown.Zoom / ZOOM_STEP); }
+    BtnIn_Click()  { this.zoomTo(Shown.Zoom * ZOOM_STEP); }
+    BtnOut_Click() { this.zoomTo(Shown.Zoom / ZOOM_STEP); }
 
     /* The keys a viewer has: +/- zoom, 0 is one to one, F fits. */
     Form_KeyPress(key, ctrl) {

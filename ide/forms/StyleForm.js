@@ -77,7 +77,7 @@ export class StyleForm extends Form {
         this.boxes   = [];
         this.rows    = [];      /* what each row of the list is: see List_Filter */
 
-        this.List.Clear();
+        List.Clear();
 
         let heading = "";
         this.classes.forEach((name) => {
@@ -102,7 +102,7 @@ export class StyleForm extends Form {
             }
 
             this.rows.push([name]);
-            this.List.Add(box);
+            List.Add(box);
             this.boxes.push(box);
 
             /* The handler belongs to the box, so emptying the list takes it
@@ -124,7 +124,7 @@ export class StyleForm extends Form {
         head.Margin = 4;
 
         this.rows.push(null);          /* null: a heading, not a class */
-        this.List.Add(head);
+        List.Add(head);
     }
 
     /*
@@ -164,7 +164,7 @@ export class StyleForm extends Form {
      * a list, and a list one cannot see is a list one gets wrong. */
     showChosen() {
         const on = this.chosen();
-        this.LblChosen.Text = on.length ? on.join(" ") : Locale.Text("No class");
+        LblChosen.Text = on.length ? on.join(" ") : Locale.Text("No class");
     }
 
     /*
@@ -173,7 +173,7 @@ export class StyleForm extends Form {
      * out.
      */
     List_Filter(control, index) {
-        const want = this.TxtFind.Text.trim().toLowerCase();
+        const want = TxtFind.Text.trim().toLowerCase();
         if (!want) return true;
 
         /* A heading carries the rows under it, so it goes when they do. */
@@ -207,7 +207,7 @@ export class StyleForm extends Form {
     /* And editing the one the list is on. A theme's class is not ours to rewrite
      * -- it belongs to the desktop -- so this offers only the project's. */
     BtnEdit_Click() {
-        const at   = this.List.Index;
+        const at   = List.Index;
         const name = at >= 0 && this.rows[at] ? this.rows[at][0] : "";
 
         if (!name || Styles.find(name)) {
@@ -237,8 +237,8 @@ export class StyleForm extends Form {
         if (this.about.ide) this.about.ide.classEditor = editor;
     }
 
-    TxtFind_Change()    { this.List.Refilter(); }
-    TxtFind_IconClick() { this.TxtFind.Text = ""; this.List.Refilter(); }
+    TxtFind_Change()    { List.Refilter(); }
+    TxtFind_IconClick() { TxtFind.Text = ""; List.Refilter(); }
 
     BtnOk_Click() {
         const answer = this.onChoose;

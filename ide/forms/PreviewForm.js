@@ -101,10 +101,10 @@ export class PreviewForm extends Form {
 
     look() {
         return {
-            language: this.languages[this.CmbLanguage.Index] || "",
-            scale:    (PREVIEW_SCALES[this.CmbScale.Index] || PREVIEW_SCALES[0]).value,
-            theme:    (PREVIEW_THEMES[this.CmbTheme.Index] || PREVIEW_THEMES[0]).value,
-            rtl:      this.ChkRtl.Active,
+            language: this.languages[CmbLanguage.Index] || "",
+            scale:    (PREVIEW_SCALES[CmbScale.Index] || PREVIEW_SCALES[0]).value,
+            theme:    (PREVIEW_THEMES[CmbTheme.Index] || PREVIEW_THEMES[0]).value,
+            rtl:      ChkRtl.Active,
         };
     }
 

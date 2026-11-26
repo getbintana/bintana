@@ -82,21 +82,21 @@ export class NewProjectForm extends Form {
      * name typed a letter at a time, the dialog walked down the screen. The
      * tooltip keeps the whole sentence reachable. */
     updateHint() {
-        const name = this.TxtName.Text.trim();
-        const base = this.TxtBase.Text.trim();
+        const name = TxtName.Text.trim();
+        const base = TxtBase.Text.trim();
 
         /* What will be there afterwards, and not only where: the two kinds of
          * project are two different sets of files, and finding that out by
          * looking at the tree afterwards is late. */
-        const first = this.CmbKind.Index === Kind.Function ? "Main.js"
+        const first = CmbKind.Index === Kind.Function ? "Main.js"
                                                           : "forms/Form1.form";
 
-        this.LblHint.Text = name && base
+        LblHint.Text = name && base
             ? Locale.Text("Will create {0}, starting at {1}",
                           File.Join(base, name), first)
             : "";
-        this.LblHint.Tooltip = this.LblHint.Text;
-        this.BtnCreate.Enabled = name !== "" && base !== "";
+        LblHint.Tooltip = LblHint.Text;
+        BtnCreate.Enabled = name !== "" && base !== "";
     }
 
     accept() {
@@ -144,7 +144,7 @@ export class NewProjectForm extends Form {
          * it read as Spanish in the English IDE and no catalogue could reach
          * it -- the failure mode this project's whole text story is about. */
         Dialog.SelectFolder(Locale.Text("Base folder"), (dir) => {
-            this.TxtBase.Text = dir;
+            TxtBase.Text = dir;
             this.updateHint();
         });
     }
@@ -155,8 +155,8 @@ export class NewProjectForm extends Form {
     TxtName_Change() {
         if (!this.idTyped) {
             this.proposing = true;
-            this.TxtId.Text = this.TxtName.Text.trim()
-                ? NewProjectForm.suggestId(this.TxtName.Text.trim()) : "";
+            TxtId.Text = TxtName.Text.trim()
+                ? NewProjectForm.suggestId(TxtName.Text.trim()) : "";
             this.proposing = false;
         }
         this.updateHint();

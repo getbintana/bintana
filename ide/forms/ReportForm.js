@@ -102,14 +102,14 @@ export class ReportForm extends Form {
     Form_Open() {
         this.filling = true;
 
-        this.CmbPaper.Items = Dictionary.Keys(Printer.Papers);
-        this.CmbPaper.Text  = this.paper;
-        this.CmbOrientation.Items = ["Portrait", "Landscape"];
-        this.CmbOrientation.Text  = this.orientation;
-        this.SpnMargin.Value      = this.margin;
+        CmbPaper.Items = Dictionary.Keys(Printer.Papers);
+        CmbPaper.Text  = this.paper;
+        CmbOrientation.Items = ["Portrait", "Landscape"];
+        CmbOrientation.Text  = this.orientation;
+        SpnMargin.Value      = this.margin;
 
-        this.CmbAddKind.Items = KINDS;
-        this.CmbAddKind.Text  = "Text";
+        CmbAddKind.Items = KINDS;
+        CmbAddKind.Text  = "Text";
 
         this.filling = false;
 
@@ -201,9 +201,9 @@ export class ReportForm extends Form {
                     el.File = "missing-image";
 
         const doc = new ReportDocument();
-        doc.Paper       = this.CmbPaper.Text || "A4";
-        doc.Orientation = this.CmbOrientation.Text || "Portrait";
-        doc.Margins     = this.SpnMargin.Value;
+        doc.Paper       = CmbPaper.Text || "A4";
+        doc.Orientation = CmbOrientation.Text || "Portrait";
+        doc.Margins     = SpnMargin.Value;
         doc.Sections    = copy;
         return doc;
     }
@@ -215,22 +215,22 @@ export class ReportForm extends Form {
         try {
             doc = this.previewDocument();
         } catch (e) {
-            this.LblBandHint.Text = e.message;
+            LblBandHint.Text = e.message;
             this.layoutPoints = null;
             this.docForDraw   = null;
-            this.SheetView.Redraw();
+            SheetView.Redraw();
             return;
         }
 
-        this.LblBandHint.Text = Locale.Text("Drag an element on the page. Drag a band's bottom edge to make it taller.");
+        LblBandHint.Text = Locale.Text("Drag an element on the page. Drag a band's bottom edge to make it taller.");
 
         const points = doc.DesignLayout();
         this.layoutPoints = points;
         this.docForDraw   = doc;
 
-        this.SheetView.Resize(Math.max(100, Math.round(points.Width * ZOOM)),
+        SheetView.Resize(Math.max(100, Math.round(points.Width * ZOOM)),
                           Math.max(100, Math.round(points.Height * ZOOM)));
-        this.SheetView.Redraw();
+        SheetView.Redraw();
     }
 
     SheetView_Draw(p, width, height) {
@@ -280,13 +280,13 @@ export class ReportForm extends Form {
 
     /* The same scale `PaintDesign` uses, from the requested sheet size. */
     scaleOf(points) {
-        return Math.max(0.01, Math.min(this.SheetView.Width / points.Width,
-                                       this.SheetView.Height / points.Height));
+        return Math.max(0.01, Math.min(SheetView.Width / points.Width,
+                                       SheetView.Height / points.Height));
     }
 
     originOf(points, scale) {
-        return { x: (this.SheetView.Width  - points.Width  * scale) / 2,
-                 y: (this.SheetView.Height - points.Height * scale) / 2 };
+        return { x: (SheetView.Width  - points.Width  * scale) / 2,
+                 y: (SheetView.Height - points.Height * scale) / 2 };
     }
 
     hit(x, y) {
@@ -334,7 +334,7 @@ export class ReportForm extends Form {
             this.elIndex  = -1;
             this.fillBands();
             this.fillProps();
-            this.SheetView.Redraw();
+            SheetView.Redraw();
             return;
         }
 
@@ -342,7 +342,7 @@ export class ReportForm extends Form {
         this.elIndex  = hit.element ? hit.element.Index : -1;
         this.fillBands();
         this.fillProps();
-        this.SheetView.Redraw();
+        SheetView.Redraw();
 
         const points = this.layoutPoints;
         const scale  = this.scaleOf(points);
@@ -399,14 +399,14 @@ export class ReportForm extends Form {
         const names = this.bandNames();
 
         this.filling = true;
-        this.BandList.Items = names.map((name) => this.bandPretty(name));
+        BandList.Items = names.map((name) => this.bandPretty(name));
 
         if (!this.bandName && names.length) this.bandName = names[0];
         const at = names.indexOf(this.bandName);
-        if (at >= 0) this.BandList.Index = at;
+        if (at >= 0) BandList.Index = at;
 
-        this.CmbBandAdd.Items = this.missingFixed();
-        this.CmbBandAdd.Text  = this.CmbBandAdd.Items[0] || "";
+        CmbBandAdd.Items = this.missingFixed();
+        CmbBandAdd.Text  = CmbBandAdd.Items[0] || "";
         this.filling = false;
     }
 
@@ -414,14 +414,14 @@ export class ReportForm extends Form {
         if (this.filling) return;
 
         const names = this.bandNames();
-        this.bandName = names[this.BandList.Index] || "";
+        this.bandName = names[BandList.Index] || "";
         this.elIndex  = -1;
         this.fillProps();
-        this.SheetView.Redraw();
+        SheetView.Redraw();
     }
 
     fillProps() {
-        this.Props.Clear();
+        Props.Clear();
         this.rows = {};
 
         const band = this.bandByName(this.bandName);
@@ -430,7 +430,7 @@ export class ReportForm extends Form {
 
         this.target       = el || band || null;
         this.targetIsBand = !el && !!band;
-        this.LblProps.Text = el ? `${el.Kind} element`
+        LblProps.Text = el ? `${el.Kind} element`
                            : band ? this.bandPretty(this.bandName)
                                   : "Properties";
 
@@ -440,7 +440,7 @@ export class ReportForm extends Form {
             this.bandRows(band);
         }
 
-        this.Props.Resize(280, Math.max(40, this.Props.Children.length * (ROW_H + 4)));
+        Props.Resize(280, Math.max(40, Props.Children.length * (ROW_H + 4)));
     }
 
     bandRows(band) {
@@ -592,7 +592,7 @@ export class ReportForm extends Form {
             editor = field;
             line.Add(box);
             this.rows[key] = field;
-            this.Props.Add(line);
+            Props.Add(line);
             return;
         } else {
             editor = new TextBox();
@@ -603,7 +603,7 @@ export class ReportForm extends Form {
         }
 
         line.Add(editor);
-        this.Props.Add(line);
+        Props.Add(line);
         this.rows[key] = editor;
     }
 
@@ -706,7 +706,7 @@ export class ReportForm extends Form {
     /* ---------------------------------------------------------------- commands */
 
     BtnBandAdd_Click() {
-        const name = this.CmbBandAdd.Text;
+        const name = CmbBandAdd.Text;
         if (!name) return;
 
         this.sections[name] = { Height: name === "Detail" ? 40 : 30, Elements: [] };
@@ -739,9 +739,9 @@ export class ReportForm extends Form {
     }
 
     BtnGroupAdd_Click() {
-        const on = this.TxtGroup.Text.trim();
+        const on = TxtGroup.Text.trim();
         if (!on) {
-            this.LblBandHint.Text = Locale.Text("Group by needs a field name.");
+            LblBandHint.Text = Locale.Text("Group by needs a field name.");
             return;
         }
 
@@ -764,7 +764,7 @@ export class ReportForm extends Form {
     BtnGroupDel_Click() {
         const at = this.groupAt(this.bandName);
         if (at < 0) {
-            this.LblBandHint.Text = Locale.Text("Select a group band first.");
+            LblBandHint.Text = Locale.Text("Select a group band first.");
             return;
         }
         this.removeGroup(at);
@@ -790,11 +790,11 @@ export class ReportForm extends Form {
     BtnAdd_Click() {
         const band = this.bandByName(this.bandName) || this.sections.Detail;
         if (!band) {
-            this.LblBandHint.Text = Locale.Text("Add a Detail band first.");
+            LblBandHint.Text = Locale.Text("Add a Detail band first.");
             return;
         }
 
-        const kind = this.CmbAddKind.Text;
+        const kind = CmbAddKind.Text;
         if (kind === "Image") {
             Dialog.OpenFile(Locale.Text("Choose an image"),
                 { Filters: [[Locale.Text("Images"), "*.png *.jpg *.jpeg *.webp *.svg *.bmp *.tif *.tiff"]] },
@@ -881,9 +881,9 @@ export class ReportForm extends Form {
         let doc;
         try {
             doc = new ReportDocument();
-            doc.Paper       = this.CmbPaper.Text;
-            doc.Orientation = this.CmbOrientation.Text;
-            doc.Margins     = this.SpnMargin.Value;
+            doc.Paper       = CmbPaper.Text;
+            doc.Orientation = CmbOrientation.Text;
+            doc.Margins     = SpnMargin.Value;
             doc.Sections    = this.sections;
         } catch (e) {
             Message.Error("The report is not valid: {0}", e.message);

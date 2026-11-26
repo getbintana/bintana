@@ -111,7 +111,7 @@ export class SearchForm extends Form {
      */
     fillFilters() {
         const was = this.filters
-                    ? this.filters[Math.max(this.CboFiles.Index, 0)].ext : "";
+                    ? this.filters[Math.max(CboFiles.Index, 0)].ext : "";
 
         const exts = [...new Set(this.searchable().map((f) => File.Extension(f).toLowerCase()))]
                      .filter((e) => e)
@@ -120,18 +120,18 @@ export class SearchForm extends Form {
         this.filters = [{ label: Locale.Text("Every file"), ext: "" },
                         ...exts.map((e) => ({ label: `*.${e}`, ext: e }))];
 
-        this.CboFiles.Items = this.filters.map((f) => f.label);
+        CboFiles.Items = this.filters.map((f) => f.label);
 
         const at = this.filters.findIndex((f) => f.ext === was);
-        this.CboFiles.Index = at < 0 ? 0 : at;
+        CboFiles.Index = at < 0 ? 0 : at;
     }
 
     /* The three switches and the file filter, as one answer. */
     options() {
         return {
-            CaseSensitive: this.ChkCase.Active,
-            WholeWord:     this.ChkWord.Active,
-            Regex:         this.ChkRegex.Active,
+            CaseSensitive: ChkCase.Active,
+            WholeWord:     ChkWord.Active,
+            Regex:         ChkRegex.Active,
         };
     }
 
@@ -139,7 +139,7 @@ export class SearchForm extends Form {
      * same bargain `Dialog.OpenFile`'s filters make: `*.js` is a suffix there
      * too, and two spellings of "which files" in one program is one too many. */
     chosenFiles() {
-        const pick = this.filters[Math.max(this.CboFiles.Index, 0)];
+        const pick = this.filters[Math.max(CboFiles.Index, 0)];
         if (!pick || !pick.ext) return this.searchable();
 
         return this.searchable().filter((f) => File.IsExtension(f, pick.ext));
@@ -198,13 +198,13 @@ export class SearchForm extends Form {
      * function, because the search and both replaces must not disagree about
      * what is being looked for. */
     patternNow() {
-        const term = this.TxtTerm.Text;
+        const term = TxtTerm.Text;
         if (!this.ide.project || !term) return null;
 
         try {
             return this.patternOf(term, this.options());
         } catch (e) {
-            this.LblCount.Text = Locale.Text("bad regex");
+            LblCount.Text = Locale.Text("bad regex");
             return null;
         }
     }
@@ -212,7 +212,7 @@ export class SearchForm extends Form {
     /* Runs it and fills the list. Answers how many there were, which is what
      * lets a caller say something when there were none. */
     search() {
-        const term = this.TxtTerm.Text;
+        const term = TxtTerm.Text;
 
         this.clear();
         const re = this.patternNow();
@@ -251,13 +251,13 @@ export class SearchForm extends Form {
      *   the sentence the IDE says everywhere else.
      */
     replacementSpec() {
-        const text = this.TxtReplace.Text;
+        const text = TxtReplace.Text;
 
         /* With the search literal the replacement is too, and a **function** is
          * what keeps a `$` a `$`: a string spec goes through `Regex`'s own
          * expansion, where `$1` is a group and `$$` is one dollar -- and
          * `"$3,50"` is neither. */
-        if (this.ChkRegex.Active) return text;
+        if (ChkRegex.Active) return text;
         return () => text;
     }
 
@@ -308,7 +308,7 @@ export class SearchForm extends Form {
     }
 
     replaceOne() {
-        const hit = this.hits.get(this.Results.Key);
+        const hit = this.hits.get(Results.Key);
         if (!hit) {
             this.ide.log(`${Locale.Text("Choose one of the matches to replace it.")}\n`);
             return false;
@@ -390,7 +390,7 @@ export class SearchForm extends Form {
             if (listed >= SEARCH_LISTED) break;
 
             const key = `f:${file.name}`;
-            this.Results.Add(key, `${file.name}  (${file.hits.length})`, undefined,
+            Results.Add(key, `${file.name}  (${file.hits.length})`, undefined,
                              this.ide.treeIcon(searchIcon(file.name)));
 
             for (const hit of file.hits) {
@@ -401,11 +401,11 @@ export class SearchForm extends Form {
                  * back out: a key is an address here, not a record. */
                 const at = `h:${listed++}`;
                 this.hits.set(at, hit);
-                this.Results.Add(at, `${hit.line}: ${hit.text}`, key);
+                Results.Add(at, `${hit.line}: ${hit.text}`, key);
             }
         }
 
-        this.LblCount.Text = found.length === 0
+        LblCount.Text = found.length === 0
             ? Locale.Text('No file contains "{0}"', term)
             : listed < found.length
                 ? Locale.Text('{0} of {1} matches for "{2}", in {3} files',
@@ -417,8 +417,8 @@ export class SearchForm extends Form {
 
     clear() {
         this.hits.clear();
-        this.Results.Clear();
-        this.LblCount.Text = "";
+        Results.Clear();
+        LblCount.Text = "";
     }
 
     /*
@@ -436,7 +436,7 @@ export class SearchForm extends Form {
      * else about a form being a drawing rather than a file one reads.
      */
     Results_Activate() {
-        const key = this.Results.Key;
+        const key = Results.Key;
         const hit = this.hits.get(key);
         const name = hit ? hit.file : (key.startsWith("f:") ? key.slice(2) : "");
         if (!name) return;

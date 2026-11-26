@@ -99,17 +99,17 @@ export class TabOrderForm extends Form {
     }
 
     fill(chosen) {
-        this.LblWhich.Text = Locale.Text("Tab order of {0}",
+        LblWhich.Text = Locale.Text("Tab order of {0}",
                                          TabOrderForm.titleOf(this.ide, this.target));
-        this.LstOrder.Items = this.order.map((c) => c.Name);
-        this.LstOrder.Index = this.order.length ? chosen : -1;
+        LstOrder.Items = this.order.map((c) => c.Name);
+        LstOrder.Index = this.order.length ? chosen : -1;
         this.updateButtons();
     }
 
     updateButtons() {
-        const at = this.LstOrder.Index;
-        this.BtnUp.Enabled   = at > 0;
-        this.BtnDown.Enabled = at >= 0 && at < this.order.length - 1;
+        const at = LstOrder.Index;
+        BtnUp.Enabled   = at > 0;
+        BtnDown.Enabled = at >= 0 && at < this.order.length - 1;
     }
 
     LstOrder_Select() { this.updateButtons(); }
@@ -118,7 +118,7 @@ export class TabOrderForm extends Form {
     BtnDown_Click() { this.move(1); }
 
     move(delta) {
-        const at = this.LstOrder.Index;
+        const at = LstOrder.Index;
         const to = at + delta;
 
         if (at < 0 || to < 0 || to >= this.order.length) return;
