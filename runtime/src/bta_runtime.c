@@ -1644,6 +1644,7 @@ void bta_app_free(BtaApp *app)
     forms_hooks_cleanup(app->ctx);
     bta_locale_cleanup();
     bta_widgets_cleanup(app->ctx);
+    bta_form_scope_clear(app->ctx);
     JS_FreeContext(app->ctx);
     JS_FreeRuntime(app->rt);
     bta_pdf_cleanup();
@@ -1939,6 +1940,9 @@ static int run_console(BtaApp *app)
 
     if (!install_globals(app))
         return 2;
+    /* Before the first source is compiled: the names every form's methods may
+     * use, read from the `.form` files rather than from the instances. */
+    bta_form_scope_install(ctx, app->dir, app->libs);
     bta_debug_start(ctx);
 
     for (guint i = 0; i < app->sources->len; i++)
@@ -2097,6 +2101,9 @@ static void on_activate(GtkApplication *gapp, gpointer user_data)
         g_application_quit(G_APPLICATION(gapp));
         return;
     }
+
+    /* Before the first source is compiled: see run_console. */
+    bta_form_scope_install(ctx, app->dir, app->libs);
 
     /*
      * Before a line of the project has run, and it **waits**: the IDE has

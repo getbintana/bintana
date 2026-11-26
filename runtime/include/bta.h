@@ -2117,6 +2117,15 @@ int bta_form_build(JSContext *ctx, JSValueConst form_obj, const char *class_name
 void bta_record_init(JSContext *ctx, JSValueConst global, const char *dir,
                      GPtrArray *libs);
 
+/* Reads every `.form` under the project and its libraries and installs the
+ * parser's form scope: the names a class's `.form` declares, so its instance
+ * methods can write `Btn1.Text` instead of `this.Btn1.Text`.  Called once, after
+ * the prelude and before the first source is compiled; a `.form` that is broken
+ * or has no class is skipped here and reported by the loader when it is used.
+ * `bta_form_scope_clear` takes the handler out before the context goes. */
+void bta_form_scope_install(JSContext *ctx, const char *dir, GPtrArray *libs);
+void bta_form_scope_clear(JSContext *ctx);
+
 /* Installs `classOfName(name)`, the value a bare name resolves to; rad.js
  * captures it for the `.record` loader and the hatches take it away. */
 void bta_class_of_name_init(JSContext *ctx, JSValueConst global);

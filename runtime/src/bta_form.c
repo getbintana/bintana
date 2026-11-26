@@ -710,6 +710,237 @@ static int build_parts(JSContext *ctx, JSValueConst form_obj, JSValueConst root)
 
 #endif
 
+/* ------------------------------------------------------- the form scope
+ *
+ * A form owns its controls, and its methods should be able to name them the
+ * way the `.form` does: `Btn1.Text = "x"`, not `this.Btn1.Text = "x"`.  The
+ * compiler gets there by putting the form in a hidden local of every instance
+ * method and compiling a bare name from the `.form` as a property read on it;
+ * this section is where the names come from.
+ *
+ * **Read once, before the first source is compiled.**  The loader only reads a
+ * class's `.form` when the form is instantiated, which is after every `.js` has
+ * been compiled; a scope that arrived then would be a scope the compiler had
+ * already finished without.  So the project and its libraries are walked once,
+ * every `.form` is read, and the answer is a table from class name to the names
+ * its methods may use.  A form added while the program runs is not in the table
+ * and its controls are `this.` -- the same rule the plan states for the `.form`
+ * that changes in runtime.
+ *
+ * The walk is deliberately the whole project and not the project's `sources`:
+ * a `.form` names its class and a class names no path, so the file a class is
+ * built from is found by the same kind of walk the loader already does.
+ */
+
+typedef struct {
+    GHashTable *by_class;   /* class name -> GPtrArray of names (char *) */
+} BtaFormScopes;
+
+static BtaFormScopes *g_form_scopes;   /* the process's project, read-only after install */
+
+static void form_scope_collect(JSContext *ctx, JSValueConst list,
+                               GPtrArray *names, GHashTable *seen, int depth)
+{
+    if (depth > BTA_FORM_MAX_DEPTH || !JS_IsArray(list))
+        return;
+
+    JSValue  lenv = JS_GetPropertyStr(ctx, list, "length");
+    uint32_t n    = 0;
+
+    JS_ToUint32(ctx, &n, lenv);
+    JS_FreeValue(ctx, lenv);
+
+    for (uint32_t i = 0; i < n; i++) {
+        JSValue node = JS_GetPropertyUint32(ctx, list, i);
+
+        if (JS_IsObject(node) && !JS_IsArray(node)) {
+            JSValue nm = JS_GetPropertyStr(ctx, node, "name");
+
+            if (JS_IsString(nm)) {
+                const char *s = JS_ToCString(ctx, nm);
+
+                /* The loader refuses a name that is not an identifier when the
+                 * form is built; a fixture the loader never reaches must not
+                 * put something in the table the compiler would then treat as
+                 * a name. */
+                if (s && bta_is_identifier(s) && !g_hash_table_contains(seen, s)) {
+                    g_hash_table_add(seen, g_strdup(s));
+                    g_ptr_array_add(names, g_strdup(s));
+                }
+                JS_FreeCString(ctx, s);
+            }
+            JS_FreeValue(ctx, nm);
+
+            /* A panel's children are names too, at any depth. */
+            JSValue kids = JS_GetPropertyStr(ctx, node, "children");
+
+            form_scope_collect(ctx, kids, names, seen, depth + 1);
+            JS_FreeValue(ctx, kids);
+        }
+        JS_FreeValue(ctx, node);
+    }
+}
+
+static void form_scope_read(JSContext *ctx, const char *path)
+{
+    size_t  len;
+    char   *src = bta_read_file(path, &len);
+
+    if (!src)
+        return;
+
+    JSValue root = JS_ParseJSON(ctx, src, len, path);
+
+    g_free(src);
+    if (JS_IsException(root)) {
+        /* The loader will report it, with the line, when the form is used.  A
+         * broken file here must not stop the map for every other form. */
+        JS_FreeValue(ctx, JS_GetException(ctx));
+        return;
+    }
+
+    JSValue cls = JS_GetPropertyStr(ctx, root, "class");
+
+    if (JS_IsString(cls)) {
+        const char *class_name = JS_ToCString(ctx, cls);
+
+        if (class_name && *class_name) {
+            GPtrArray  *names = g_ptr_array_new_with_free_func(g_free);
+            GHashTable *seen  = g_hash_table_new_full(g_str_hash, g_str_equal,
+                                                      g_free, NULL);
+            JSValue     kids  = JS_GetPropertyStr(ctx, root, "children");
+            JSValue     parts = JS_GetPropertyStr(ctx, root, "components");
+
+            form_scope_collect(ctx, kids, names, seen, 0);
+            form_scope_collect(ctx, parts, names, seen, 0);
+            JS_FreeValue(ctx, kids);
+            JS_FreeValue(ctx, parts);
+            g_hash_table_unref(seen);
+
+            /*
+             * **A runtime name wins over a control of the same name.**  The
+             * plan's first policy is to reject the control at load, which is
+             * the loud answer and the one a release wants; until the renames
+             * it would force are done, the safe half is this one: `Split` in a
+             * form is still `this.Split`, and `new Split()` is still the
+             * runtime's class.  The same rule is why the `new` expression does
+             * not rewrite its constructor name for a project class -- see the
+             * fork's `form_new_target`.
+             */
+            for (guint i = 0; i < names->len; ) {
+                const char *nm = g_ptr_array_index(names, i);
+
+                if (bta_module_runtime_owns(ctx, nm))
+                    g_ptr_array_remove_index(names, i);
+                else
+                    i++;
+            }
+
+            if (names->len &&
+                !g_hash_table_contains(g_form_scopes->by_class, class_name)) {
+                GHashTable *map = g_form_scopes->by_class;
+                const char *dot = strrchr(class_name, '.');
+
+                /* The parser knows a class by the name it declares, and a
+                 * namespaced class declares `Stepper` inside `Gadgets.Stepper`
+                 * -- the same fallback `index_find` makes for the file.  The
+                 * full name keeps one reference, the bare one the array the
+                 * file made; the table owns both. */
+                g_hash_table_insert(map, g_strdup(class_name),
+                                    g_ptr_array_ref(names));
+                if (dot && !g_hash_table_contains(map, dot + 1))
+                    g_hash_table_insert(map, g_strdup(dot + 1), names);
+                else
+                    g_ptr_array_unref(names);
+            } else {
+                g_ptr_array_unref(names);
+            }
+        }
+        JS_FreeCString(ctx, class_name);
+    }
+    JS_FreeValue(ctx, cls);
+    JS_FreeValue(ctx, root);
+}
+
+static void form_scope_scan(JSContext *ctx, const char *dir, int depth)
+{
+    GDir *d = g_dir_open(dir, 0, NULL);
+
+    if (!d)
+        return;
+
+    const char *name;
+    while ((name = g_dir_read_name(d))) {
+        if (name[0] == '.')
+            continue;
+
+        char *path = g_build_filename(dir, name, NULL);
+
+        if (g_file_test(path, G_FILE_TEST_IS_DIR)) {
+            if (depth < BTA_FORM_MAX_DEPTH)
+                form_scope_scan(ctx, path, depth + 1);
+        } else if (g_str_has_suffix(name, ".form")) {
+            form_scope_read(ctx, path);
+        }
+        g_free(path);
+    }
+    g_dir_close(d);
+}
+
+/* The parser asks this, once per class, with the class name as written. */
+static const char *const *form_scope_lookup(JSContext *ctx, JSAtom class_name,
+                                            int *count, void *opaque)
+{
+    (void)opaque;
+    *count = 0;
+    if (!g_form_scopes)
+        return NULL;
+
+    const char *name = JS_AtomToCString(ctx, class_name);
+
+    if (!name) {
+        /* Out of memory leaves an exception where the parser is not expecting
+         * one; the answer is "no scope", which is the old language. */
+        JS_FreeValue(ctx, JS_GetException(ctx));
+        return NULL;
+    }
+
+    GPtrArray *names = g_hash_table_lookup(g_form_scopes->by_class, name);
+
+    JS_FreeCString(ctx, name);
+    if (!names)
+        return NULL;
+
+    *count = names->len;
+    return (const char *const *)names->pdata;
+}
+
+void bta_form_scope_install(JSContext *ctx, const char *dir, GPtrArray *libs)
+{
+    bta_form_scope_clear(ctx);
+
+    g_form_scopes = g_new0(BtaFormScopes, 1);
+    g_form_scopes->by_class =
+        g_hash_table_new_full(g_str_hash, g_str_equal, g_free,
+                              (GDestroyNotify)g_ptr_array_unref);
+
+    form_scope_scan(ctx, dir, 0);
+    for (guint i = 0; libs && i < libs->len; i++)
+        form_scope_scan(ctx, g_ptr_array_index(libs, i), 0);
+
+    JS_SetFormScopeHandler(JS_GetRuntime(ctx), form_scope_lookup, NULL);
+}
+
+void bta_form_scope_clear(JSContext *ctx)
+{
+    JS_SetFormScopeHandler(JS_GetRuntime(ctx), NULL, NULL);
+    if (g_form_scopes) {
+        g_hash_table_unref(g_form_scopes->by_class);
+        g_free(g_form_scopes);
+        g_form_scopes = NULL;
+    }
+}
+
 /* --------------------------------------------------- where a class's file lives
  *
  * A project may organise its classes in directories, so <Class>.form is not

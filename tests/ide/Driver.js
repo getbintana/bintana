@@ -15433,8 +15433,11 @@ function* p_check(ide) {
           JSON.stringify(said));
     check("a property the class does not have is reported",
           has("Button has no Txt"), JSON.stringify(said));
-    check("a control written without this. is reported by the project pass",
-          has("Label1 is a name of this form, not a global"), JSON.stringify(said));
+    /* The form's own file now has the control names in scope in its instance
+     * methods: `Label1.Text` is the feature, not a missed `this.`.  The typo
+     * below is still a free name and still gets the suggestion. */
+    check("a control written without this. is allowed in a form method",
+          !has("Label1 is a name of this form, not a global"), JSON.stringify(said));
     check("...and a misspelt one suggests this.Label1",
           has("Labl1 is not declared anywhere: did you mean this.Label1?"),
           JSON.stringify(said));

@@ -2,11 +2,11 @@
 
 The traps and decisions of this area, each with what it cost and the rule it left. [`AGENTS.md`](../../AGENTS.md) states the rules that apply to every change; this file is the evidence behind them and the detail that only matters here.
 
-## The twenty-one patches in vendor/
+## The twenty-two patches in vendor/
 
 `vendor/quickjs` is a **submodule** of
 [`getbintana/quickjs`](https://github.com/getbintana/quickjs), branch `bintana`:
-upstream **v0.18.0** plus the twenty-one patches below, one commit each (the eighth
+upstream **v0.18.0** plus the twenty-two patches below, one commit each (the eighth
 carries a fix as a second commit until it is squashed into it). The fork's
 `BINTANA.md` is the recipe; what follows is what each patch does and what
 dropping it costs.
@@ -99,7 +99,7 @@ git push --force-with-lease origin bintana
 git submodule update --remote vendor/quickjs              # and commit the pin
 ```
 
-Then the suite. All twenty-one are marked `Bintana patch` in the source, and
+Then the suite. All twenty-two are marked `Bintana patch` in the source, and
 **dropping one does not fail to build** -- that is the property they share and
 the reason `tests/widgets` asserts each of them (`Decimal`, `JsonFiles`,
 `strictChecks`, `testDebugger`, `testCuratedLanguage`, `ReferenceHint`,
@@ -881,6 +881,64 @@ read through (`swap`, `perm`, an optional chain's merge) is no name.
 
 **Dropping it does not fail to build**: `tests/widgets`' `NotAFunction` goes
 red on five assertions, which is how it was watched to fail.
+
+### 22. A form's names are in scope in its methods
+
+`JS_SetFormScopeHandler` in `quickjs.h`: the parser asks the embedder, once per
+class and before the class body, for the names that class's `.form` declares.
+For a class that answers, every non-static instance method gets a hidden local
+`<form>`, initialised from `this` at the method's entry, and a bare name from
+the list compiles to a property read on it: `Btn1.Text` is `this.Btn1.Text`
+without the `this.`. A function or arrow lexically inside the method inherits
+the scope and captures the local; a constructor, a static member, a field
+initializer, a nested class and a class with no `.form` do not. The name
+`<form>` is not an identifier the lexer can produce, so nothing can collide
+with it, and `JS_DebugLocals` skips it.
+
+**The local belongs to the body scope, and `add_var`'s scope 0 is not it.**
+A nested function reaches an enclosing local through its parent's scope chain
+keyed by `parent_scope_level` -- the body scope -- and only falls back to
+`find_var` when that level is not the argument scope. A var at scope 0 was
+invisible: the resolver took the body for the argument scope and stopped, the
+name became a global read of `undefined`, and the failure was inside the
+nested function, not the method. `add_scope_var` at the body is both what
+works and what is true: the binding lives as long as the body.
+
+**`form_member` is read and cleared at the entry of
+`js_parse_function_decl2`.** The first version only read it, so every function
+nested in a form method was taken for the method itself: it got its own
+`<form>` local, initialised from its own `this` -- `undefined` in a normal
+function -- and the bare names inside it failed.
+
+**`new` does not rewrite, and that is a semantic rule and not a test
+workaround.** A control is an object and never a constructor, so the
+identifier after `new` stays a name: `new Config()` is the project's class even
+when the form has a `Config` part. Without it `examples/uptime` (`new Config`)
+and `tests/widgets` (`new Split`) both failed with *not a constructor*.
+
+**A runtime name wins over a control of the same name, until the renames.**
+`Split` in `WidgetsForm` and `Message` in `GitForm` are controls and runtime
+names. `bta_form_scope_install` omits them from the map, so the control is
+still `this.Split` and `new Split()` is still the class; the plan's louder
+policy -- refuse the control at load -- waits for the two renames.
+
+**A bare form name is read-only.** `Btn1.Text = ...` is a property of the
+control, but `Btn1 = ...`, `Btn1++` and `delete Btn1` would replace or remove
+what the `.form` bound; they are refused where they are written, with the
+sentence that says `this.Btn1`. `delete Btn1.Tag` is a property of the control
+and is allowed. This is the review's recommendation, not the plan's rule 3
+(which compiled the assignment to `this.Nombre`); removing the block is the
+way back.
+
+**Dropping it does not fail to build**: every `.form` name becomes an ordinary
+free name again, so `examples/formscope` fails with a `ReferenceError` on the
+first bare control and `tests/ide`'s project-pass assertion goes back to the
+old *write this.Label1*. `examples/formscope` is the end-to-end probe:
+`./tests/try.sh examples/formscope` checks read, write, call, a nested
+control, a `Timer` part, a nested function, an arrow, a local, a parameter, a
+control made in code, `this.`, the read-only refusals, a class with no
+`.form`, a nested class, the constructor and a static member.
+`docs/notes/form-scope-poc.md` is the design record and the measurements.
 
 ## The language: what the curation took and what it left
 

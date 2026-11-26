@@ -1,0 +1,78 @@
+{
+  "format": "bintana-form/1",
+  "class": "MainForm",
+  "properties": {
+    "Height": 260,
+    "Text": "Form scope",
+    "Width": 440
+  },
+  "components": [
+    {
+      "type": "Timer",
+      "name": "Clock",
+      "properties": {
+        "Delay": 1000,
+        "Enabled": false
+      }
+    }
+  ],
+  "children": [
+    {
+      "type": "Label",
+      "name": "Lbl",
+      "properties": {
+        "For": "Txt",
+        "Height": 24,
+        "Text": "start",
+        "Width": 400,
+        "X": 12,
+        "Y": 12
+      }
+    },
+    {
+      "type": "TextBox",
+      "name": "Txt",
+      "properties": {
+        "Height": 34,
+        "Text": "",
+        "Width": 400,
+        "X": 12,
+        "Y": 44
+      }
+    },
+    {
+      "type": "Button",
+      "name": "Btn",
+      "properties": {
+        "Height": 34,
+        "Text": "Set",
+        "Width": 120,
+        "X": 12,
+        "Y": 90
+      }
+    },
+    {
+      "type": "Panel",
+      "name": "Panel1",
+      "properties": {
+        "Height": 90,
+        "Width": 400,
+        "X": 12,
+        "Y": 136
+      },
+      "children": [
+        {
+          "type": "Label",
+          "name": "LblInner",
+          "properties": {
+            "Height": 24,
+            "Text": "inner",
+            "Width": 380,
+            "X": 8,
+            "Y": 8
+          }
+        }
+      ]
+    }
+  ]
+}

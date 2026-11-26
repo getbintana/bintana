@@ -125,9 +125,11 @@ export class Live {
          * three. What belongs to this class is the *moment*: the pause, and the
          * caret rule that goes with it. */
         const controls = ide.completion.controls();
+        const form     = ide.formOf(name);
         const found = [...ide.names.curated(text, name, at),
                        ...ide.names.ambiguous(text, name, at),
-                       ...ide.names.unresolved(text, name, at, controls),
+                       ...ide.names.unresolved(text, name, at, controls,
+                                               form !== null),
                        ...ide.names.globalUses(text, name, at),
                        ...ide.names.shadowing(text, name, at)];
 
@@ -140,7 +142,6 @@ export class Live {
          * none has nothing to check a control against and says nothing rather
          * than guessing.
          */
-        const form = ide.formOf(name);
         if (form)
             found.push(...ide.names.check(text, controls, name, at));
 
