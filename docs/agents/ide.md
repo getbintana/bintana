@@ -1550,6 +1550,23 @@ that does not declare its own field is an inherited use and is **refused**, as
 is one in a nested function or a field initializer: those cannot be attributed
 safely, and a missed use is a wrong rename that still runs.
 
+## Renaming a control
+
+**The version and the tree move together.** `TabSet.contentOf` serialises a
+design tab's form once and caches it by `designer.version`, because the code
+beside it asks for the form on every caret move. `Designer.renameControl`
+renamed the widget, saved the file and moved the handler in the `.js`, but
+never called `touch()`: the serialisation stayed at the old name. The code
+tab's live pass then read the old form and said *no control is named BtnSave:
+BtnSave_Click will never be called* about the handler it had just moved, after
+the form on disk already said `BtnSave`. It takes the code tab to be open and
+to have run once before the rename -- the state a double click leaves -- which
+is why the fresh-project walk of `tests/widgets` did not see it. `renameControl`
+now calls `touch()` before `save()`, so the cache is invalidated and `save`
+still clears `dirty`. `tests/ide`' `handlers` phase opens `Child.js`, runs
+`live.pass`, switches to the design tab, renames the control and back, and
+asserts no orphan; without the `touch()` it is one red.
+
 ## Unresolved names
 
 **`Names.unresolved` is a third pass of `Live` and of the project check**,

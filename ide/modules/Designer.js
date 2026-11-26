@@ -3950,6 +3950,13 @@ export class Designer {
         const moved = this.ide.renameHandlers(this.path, oldName, newName, events);
         control.Name = newName;
 
+        /* **The version moves with the name.** `TabSet.contentOf` serialises
+         * this designer once per version and the code's live check reads that
+         * serialisation; a rename that changed the tree without bumping it left
+         * the check reading the old control, so the handler it had just moved
+         * was reported as one no control answers. `touch` first, so `save` is
+         * still what clears `dirty`. */
+        this.touch();
         this.save();
         this.undoStack = [];
         this.redoStack = [];

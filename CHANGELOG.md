@@ -89,6 +89,12 @@ three controls, a handler, a run -- and what got in the way.
   to*, *Project:*, *Renamed* and some forty other lines were English in the
   Spanish IDE, and one (*Ojo: … todavia nombran a …*) was Spanish in the
   English one.
+- **A renamed control's handler is not called an orphan.** Renaming from the
+  property grid changed the form without moving the version the code tab's
+  serialised form is cached by; the live check beside it read the old name and
+  said *no control is named BtnSave: BtnSave_Click will never be called* about
+  the handler it had just moved. `Designer.renameControl` moves the version
+  now, and `tests/ide` opens the code tab first, as a double click does.
 
 ## 0.4.2 — 2026-11-25
 

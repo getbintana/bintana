@@ -5288,6 +5288,30 @@ function* p_handlers(ide) {
        JSON.stringify(FormFiles.handlersIn(File.Load(jsPath), doomed)),
        '["Click"]');
 
+    /* The code tab is open, as it is after the double click; a rename made from
+     * the designer has to move the table the live pass reads, or the handler it
+     * just moved is reported as one no control answers. */
+    ide.openInTab("Child.js");
+    yield* settled(ide);
+    ide.live.pass();
+    ide.openInTab("Child.form");
+    yield* settled(ide);
+    const renamed = doomed + "X";
+    check("renaming it with the code tab open works",
+          ide.designer.renameControl(renamed));
+    yield* settled(ide);
+    ide.openInTab("Child.js");
+    yield* settled(ide);
+    ide.live.pass();
+    eq("and the live pass has no orphan",
+       ide.problems.of("names:Child.js")
+                   .filter((p) => p.text.includes("no control is named")).length, 0);
+    ide.openInTab("Child.form");
+    yield* settled(ide);
+    ide.designer.select(byName(ide, renamed));
+    check("renaming it back", ide.designer.renameControl(doomed));
+    yield* settled(ide);
+
     /* --- deleting it ------------------------------------------------------- */
     ide.openInTab("Child.form");
     yield* settled(ide);
