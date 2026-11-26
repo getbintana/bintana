@@ -1150,6 +1150,22 @@ wins now, but a name the runtime publishes is a name a program cannot reach
 while it declares its own, so `grep` the whole tree -- `examples/`, `tests/`,
 `lib/`, not only `runtime/` -- before installing one.
 
+**A C helper that promises `undefined` for anything must not ask for a property
+first.** `own_property` in `bta_widget.c` is documented as *an absent property
+and an object that will not answer are the same answer*, yet it called
+`JS_GetOwnProperty` on whatever it was handed. That function throws
+`TypeError: not an object` for a non-object and leaves the exception **pending**
+while `own_property` returns `undefined`. `signature_at` asks for the
+`Signatures` static of a class that has none -- `Timer`, like most classes -- so
+`Widget.Members("Timer")` poisoned the context for the next call. It usually
+looked fine because the walk's next property read consumed the exception; in
+the IDE, after Run, the live pass's `Widget.Members("Timer")` threw at `Members`
+with the JavaScript `catch` skipped (`finally` still ran), and the editor
+stopped. `own_property` now returns `undefined` for a non-object before asking.
+`tests/widgets`' `ClassIntrospection` asks `Timer` with the `Sources` option an
+editor passes, which is the same `signature_at` fallback; the rerun that proves
+it is the IDE's Run on the form-scope probe, not the console.
+
 **A second run of a `singleInstance` project is a `GApplication` remote on
 Linux/macOS, and three details were measured rather than assumed.** The id is
 the bus name, so `"singleInstance": true` without an `"id"` is refused at load

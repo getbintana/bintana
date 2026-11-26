@@ -32,6 +32,12 @@ three controls, a handler, a run -- and what got in the way.
   first line a person writes -- is told it is `this.Label1`, instead of the
   misleading *did you mean Label?*, and a bare `TextBox2` suggests
   `this.TextBox1`.
+- **`Widget.Members` on a class with no `static Signatures` no longer poisons
+  the context.** The `Signatures` lookup called `JS_GetOwnProperty` on
+  `undefined`, which throws and leaves the exception pending; the next caller
+  saw `TypeError: not an object`, and in the IDE's live check the `catch` was
+  skipped. `Timer` is the class that showed it; the fix is the guard in
+  `own_property`.
 
 ### IDE
 
