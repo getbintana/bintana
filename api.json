@@ -12824,7 +12824,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "",
-          "Doc": "how the form reaches it — `this.BtnSave` — and the prefix its handlers carry: `BtnSave_Click`. A valid JavaScript identifier, unique on the form",
+          "Doc": "how the form reaches it — `BtnSave` in the form's instance methods, `this.BtnSave` anywhere — and the prefix its handlers carry: `BtnSave_Click`. A valid JavaScript identifier, unique on the form",
           "Native": true
         },
         {

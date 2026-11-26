@@ -8437,9 +8437,9 @@ void bta_strict_init(JSContext *ctx, JSValueConst global)
 
 static const JSCFunctionListEntry widget_props[] = {
     /* Name
-     *   how the form reaches it — `this.BtnSave` — and the prefix its
-     *   handlers carry: `BtnSave_Click`. A valid JavaScript identifier,
-     *   unique on the form
+     *   how the form reaches it — `BtnSave` in the form's instance methods,
+     *   `this.BtnSave` anywhere — and the prefix its handlers carry:
+     *   `BtnSave_Click`. A valid JavaScript identifier, unique on the form
      */
     JS_CGETSET_DEF("Name",    w_get_name, w_set_name),
     /* X
