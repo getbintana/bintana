@@ -4325,6 +4325,19 @@ function* p_completion(ide) {
           JSON.stringify(answer("Loc", "    const l = ")));
 
     /*
+     * **A bare control of the form beside the file.** `Child.js` has
+     * `Child.form` beside it, and `Ok` and `Msg` are its controls: the
+     * compiler puts them in scope for the class's methods, and the completion
+     * offers them as bare names between the locals and the globals.
+     */
+    const formBare = answer("O", "        ");
+    check("a bare control of the form beside the file is offered",
+          formBare.includes("Ok"), JSON.stringify(formBare));
+    check("...and a label's name too",
+          answer("Ms", "        ").includes("Msg"),
+          JSON.stringify(answer("Ms", "        ")));
+
+    /*
      * **`Timer.` returned zero entries**, and it is the clearest thing this ever
      * got wrong: `Timer` *was* in the hand-written table, and `Dictionary.Keys`
      * on a class is empty, because a static is a property of the class and not of

@@ -181,8 +181,10 @@ Cada una costó una corrida y está en el comentario del parche:
 - **El debugger no evalúa un nombre desnudo.** `JS_DebugLocals` esconde
   `<form>` y `JS_DebugEval` no agrega `Btn1` a la función sintética; la ventana
   inmediata sigue necesitando `this.Btn1`. Es Etapa 2.
-- **La completion y el rename no conocen el ámbito.** El compilador sí; el IDE
-  todavía no.
+- **La completion ya ofrece los nombres del `.form` como desnudos**, entre los
+  locales y los globales (`Completion.formControls`, con el orden del
+  compilador). El **rename** todavía no los mueve: una referencia desnuda no se
+  reconoce como el control en el refactor.
 - **El check y `CheckSource` compilan el texto del proyecto en el contexto de
   la herramienta**, no con el mapa del proyecto. La supresión de arriba evita
   el falso positivo, pero un `Btn = 1` en el proyecto no lo reporta el check
@@ -212,7 +214,7 @@ Cada una costó una corrida y está en el comentario del parche:
 
 ## Qué haría después
 
-1. Etapa 2 del plan: completion, rename, debugger y `CheckSource` con el mapa
-   del proyecto.
+1. Etapa 2 del plan: el rename y el debugger; `CheckSource` con el mapa del
+   proyecto.
 2. La decisión de estilo: migrar los ejemplos y el IDE a nombres desnudos o
    dejar `this.`.

@@ -412,8 +412,11 @@ export class Completion {
              * apart on the one piece of evidence that distinguishes them. */
             if (!/[\w$]/.test(word)) return [];
             if (HANDLER_WORD.test(word)) return [];
-            return this.inScope(word, line).concat(
-                this.globals(word).filter((g) => !this._scopeNames.has(g.Text)));
+            return this.inScope(word, line)
+                       .concat(this.formControls(word)
+                                   .filter((c) => !this._scopeNames.has(c.Text)))
+                       .concat(this.globals(word)
+                                   .filter((g) => !this._scopeNames.has(g.Text)));
         }
 
         const parts = path[1].split(".");
@@ -941,6 +944,25 @@ export class Completion {
         for (const name of this._globals)
             if (name !== word) out.push({ Text: name, Detail: "global" });
         return out;
+    }
+
+    /*
+     * The names the `.form` beside this file declares, for a bare name in an
+     * instance method. They sit between the locals and the globals because
+     * that is the compiler's order: a local wins, the form's names win over a
+     * name of the program, and a collision with one of those is refused at
+     * load rather than guessed at here.
+     *
+     * The list is `controls()`, which already reads the designer's live tree
+     * when the form is open and the file otherwise; asking it on a keystroke
+     * costs the cached lookup, not a parse.
+     */
+    formControls(word) {
+        const form = this.ide.formOf(this.ide.activeFile);
+        if (!form) return [];
+        return this.controls()
+                   .filter((c) => c.name !== word)
+                   .map((c) => ({ Text: c.name, Detail: "control" }));
     }
 
     /*
