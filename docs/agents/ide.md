@@ -739,6 +739,14 @@ whole-project count in [`docs/testing.md`](../testing.md) moves with it.
   where** when the branch follows nothing and there are several remotes --
   `--set-upstream origin` was a guess that failed on a repository whose only
   remote had another name.
+- **A first commit with no Git identity was silent.** `git commit` failed with
+  the two `git config --global …` commands in its output, and the IDE put that
+  output only in `Salida`; the Commit button stayed there, looking like it had
+  done nothing. `Changes.commit` now raises the runtime's selectable message
+  with Git's own words when `user.name`/`user.email` is the fault, so the
+  commands are on screen and can be copied. The test replaces `ide.git.commit`
+  with that failure and asserts the message, without needing a machine whose
+  Git has no identity.
 - **A `force` flag on a close is a decision nobody asked about, and five
   roads were taking it.** `closeByName(name, true)` skips the dirty question,
   which is right *after* a question -- and Close all, Close others and

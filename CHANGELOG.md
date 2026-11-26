@@ -105,6 +105,10 @@ three controls, a handler, a run -- and what got in the way.
   fit; `uptime` declares five and the tray showed the first, leaving the rest
   in a vertical scroll inside a one-row strip. The tray is a row that scrolls
   sideways now, so every part has a button.
+- **A first commit without a Git identity says how to set it.** Git's failure
+  carries the two `git config --global …` commands, and the IDE used to leave
+  them only in `Salida`; the Commit button looked like it had done nothing.
+  The runtime's selectable message now shows Git's own words.
 
 ## 0.4.2 — 2026-11-25
 

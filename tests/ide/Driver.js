@@ -17199,6 +17199,27 @@ function* p_git(ide) {
     ide.TxtCommit_Change();
     check("with a message and something staged it is on", ide.BtnChCommit.Enabled);
 
+    /* **A first commit on a machine with no Git identity.** Git's own output
+     * already carries the two commands; the commit used to leave it only in
+     * Salida, where the button looked like it had done nothing. The message is
+     * the runtime's selectable window. */
+    const realCommit = ide.git.commit;
+    const realError  = Message.Error;
+    const said       = [];
+    Message.Error = (...args) => said.push(args.map(String).join(" "));
+    ide.git.commit = () => ({
+        ok: false,
+        out: 'git config --global user.name "Your Name"\n' +
+             'git config --global user.email "you@example.com"\n\n' +
+             'fatal: unable to auto-detect email address',
+    });
+    ide.changes.commit();
+    check("a commit without an identity says how to set it",
+          said.some((m) => m.includes("user.name") && m.includes("user.email")),
+          JSON.stringify(said));
+    ide.git.commit = realCommit;
+    Message.Error   = realError;
+
     ide.BtnChCommit_Click();
     yield* settled(ide);
 
