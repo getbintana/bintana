@@ -12,6 +12,9 @@
  */
 class MainForm extends Form {
 
+    /* A class field initializer runs at the constructor's moment: no scope. */
+    fieldType = typeof Lbl;
+
     /*
      * The constructor is before the controls exist, and its `this` is a form
      * still being made: no form scope.  `this.Lbl` is set here so a leaked
@@ -120,6 +123,9 @@ class MainForm extends Form {
         /* The constructor runs before the controls exist and is not a form
          * method; it must not see the scope either. */
         check("constructor", this.ctorType, "undefined");
+
+        /* A class field is initialized at the same moment. */
+        check("field initializer", this.fieldType, "undefined");
 
         /* Neither does a static method of the form: its `this` is the class,
          * and `typeof Btn` must not see the instance's control. */
