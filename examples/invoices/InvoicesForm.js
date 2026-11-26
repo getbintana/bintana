@@ -44,11 +44,11 @@ class InvoicesForm extends Form {
         this.selftest = SelfTest.For(this);
 
         const cs = Environment.Get("INVOICES_ODBC");
-        if (cs) this.Store.ConnectionString = cs;
+        if (cs) Store.ConnectionString = cs;
         const user = Environment.Get("INVOICES_DB_USER");
-        if (user) this.Store.User = user;
+        if (user) Store.User = user;
         const password = Environment.Get("INVOICES_DB_PASSWORD");
-        if (password) this.Store.Password = password;
+        if (password) Store.Password = password;
 
         try {
             this.prepare();
@@ -62,49 +62,49 @@ class InvoicesForm extends Form {
     /* The tables, created from the records the first time, and three
      * customers on an empty database so there is somebody to invoice. */
     prepare() {
-        this.Customers.Ensure();
-        this.Invoices.Ensure();
-        this.Lines.Ensure();
+        Customers.Ensure();
+        Invoices.Ensure();
+        Lines.Ensure();
 
-        if (!this.Customers.All().length)
+        if (!Customers.All().length)
             for (const [name, tax] of [["Álvarez e Hijos", "30-11111111-1"],
                                        ["Bodega Norte", "30-22222222-2"],
                                        ["Ñandú Distribuidora", "30-33333333-3"]]) {
                 const c = new Customer();
                 c.Name = name;
                 c.TaxId = tax;
-                this.Customers.Insert(c);
+                Customers.Insert(c);
             }
     }
 
     /* Everything read again: the customers for the combo, and the invoices as
      * a cursor the grid asks a row at a time. */
     refresh() {
-        this.customers = this.Customers.All()
+        this.customers = Customers.All()
             .sort((a, b) => Locale.Compare(a.Name, b.Name));
-        const was = this.CmbCustomer.Index;
-        this.CmbCustomer.Items = this.customers.map((c) => c.Name);
-        this.CmbCustomer.Index = was >= 0 && was < this.customers.length ? was : 0;
+        const was = CmbCustomer.Index;
+        CmbCustomer.Items = this.customers.map((c) => c.Name);
+        CmbCustomer.Index = was >= 0 && was < this.customers.length ? was : 0;
 
-        this.cursor = this.Store.Db.Cursor(
+        this.cursor = Store.Db.Cursor(
             "SELECT i.id, i.day, c.name AS customer, i.total\n" +
             "FROM invoices i JOIN customers c ON c.id = i.customer_id\n" +
             "ORDER BY i.id DESC");
-        this.Grid1.Count = this.cursor.Count;
-        this.Grid1.Index = -1;
-        this.LinesView.Clear();
-        this.BtnDelete.Enabled = false;
+        Grid1.Count = this.cursor.Count;
+        Grid1.Index = -1;
+        LinesView.Clear();
+        BtnDelete.Enabled = false;
         this.say(Locale.Plural("{1}: {0} invoice", "{1}: {0} invoices",
-                               this.cursor.Count, this.Store.Db.Dbms));
+                               this.cursor.Count, Store.Db.Dbms));
     }
 
-    say(text)  { this.LblStatus.Text = text; this.LblStatus.Style = "dim-label"; }
+    say(text)  { LblStatus.Text = text; LblStatus.Style = "dim-label"; }
 
     /* The driver's sentence comes in the desktop's language; the SQLSTATE is
      * what does not, and what a program would branch on. */
     fail(e) {
-        this.LblStatus.Text  = e.Code ? `${e.message} (${e.Code})` : `${e.message}`;
-        this.LblStatus.Style = "error";
+        LblStatus.Text  = e.Code ? `${e.message} (${e.Code})` : `${e.message}`;
+        LblStatus.Style = "error";
     }
 
     /* --- the list ---------------------------------------------------------- */
@@ -122,13 +122,13 @@ class InvoicesForm extends Form {
 
     /* The selected invoice's lines, read when it is selected. */
     Grid1_Select() {
-        const r = this.Grid1.Index >= 0 ? this.cursor.Row(this.Grid1.Index) : null;
-        this.BtnDelete.Enabled = !!r;
-        this.LinesView.Clear();
+        const r = Grid1.Index >= 0 ? this.cursor.Row(Grid1.Index) : null;
+        BtnDelete.Enabled = !!r;
+        LinesView.Clear();
         if (!r) return;
 
-        const lines = this.Lines.Table.Where("invoice_id = ? ORDER BY id", r.id);
-        this.LinesView.AddRows(lines.map((l) =>
+        const lines = Lines.Table.Where("invoice_id = ? ORDER BY id", r.id);
+        LinesView.AddRows(lines.map((l) =>
             [l.Product, `${l.Qty}`, `${l.Price}`, `${l.Amount}`]));
     }
 
@@ -137,11 +137,11 @@ class InvoicesForm extends Form {
     /* A line typed in the bar joins the pending invoice, which the right-hand
      * list shows until it is issued. */
     BtnAdd_Click() {
-        const product = this.TxtProduct.Text.trim();
-        const qty     = Number(this.TxtQty.Text.trim());
+        const product = TxtProduct.Text.trim();
+        const qty     = Number(TxtQty.Text.trim());
         let price;
         try {
-            price = new Decimal(this.TxtPrice.Text.trim().replace(",", "."), 2);
+            price = new Decimal(TxtPrice.Text.trim().replace(",", "."), 2);
         } catch (e) {
             price = null;
         }
@@ -150,14 +150,14 @@ class InvoicesForm extends Form {
             return;
         }
 
-        if (this.Grid1.Index >= 0) {
-            this.Grid1.Index = -1;
-            this.LinesView.Clear();
+        if (Grid1.Index >= 0) {
+            Grid1.Index = -1;
+            LinesView.Clear();
         }
         this.pending.push({ Product: product, Qty: qty, Price: price });
-        this.LinesView.Add([product, `${qty}`, `${price}`, `${price * qty}`]);
-        this.TxtProduct.Text = this.TxtQty.Text = this.TxtPrice.Text = "";
-        this.BtnIssue.Enabled = true;
+        LinesView.Add([product, `${qty}`, `${price}`, `${price * qty}`]);
+        TxtProduct.Text = TxtQty.Text = TxtPrice.Text = "";
+        BtnIssue.Enabled = true;
 
         let total = new Decimal("0");
         for (const p of this.pending) total = total + p.Price * p.Qty;
@@ -167,12 +167,12 @@ class InvoicesForm extends Form {
     }
 
     BtnIssue_Click() {
-        const customer = this.customers[this.CmbCustomer.Index];
+        const customer = this.customers[CmbCustomer.Index];
         if (!customer || !this.pending.length) return;
         try {
             this.billing.Issue(customer.Id, Day.Today, this.pending);
             this.pending = [];
-            this.BtnIssue.Enabled = false;
+            BtnIssue.Enabled = false;
             this.refresh();
         } catch (e) {
             this.fail(e);
@@ -180,7 +180,7 @@ class InvoicesForm extends Form {
     }
 
     BtnDelete_Click() {
-        const r = this.Grid1.Index >= 0 ? this.cursor.Row(this.Grid1.Index) : null;
+        const r = Grid1.Index >= 0 ? this.cursor.Row(Grid1.Index) : null;
         if (!r) return;
         try {
             this.billing.Remove(r.id);

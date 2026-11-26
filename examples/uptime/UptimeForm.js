@@ -44,12 +44,12 @@ class UptimeForm extends Form {
          * from its shape. */
         this.config = this.loadConfig();
         if (!this.config.Seeded) this.seedSites();
-        this.sites = this.Sites.All().filter((s) => s.Active);
+        this.sites = Sites.All().filter((s) => s.Active);
         this.settings.Sites = this.sites;
 
-        for (const row of this.Checks.All()) {
-            if (this.History.Count >= 200) this.History.RemoveRow(0);
-            this.History.Add([row.Site, String(row.Status), String(row.Ms),
+        for (const row of Checks.All()) {
+            if (History.Count >= 200) History.RemoveRow(0);
+            History.Add([row.Site, String(row.Status), String(row.Ms),
                               row.At, row.Error]);
             this.count++;
         }
@@ -68,17 +68,17 @@ class UptimeForm extends Form {
             Popover.Close(this.settings);
             return;
         }
-        Popover.Show(this.settings, this.BtnSettings, { Position: "Bottom" });
+        Popover.Show(this.settings, BtnSettings, { Position: "Bottom" });
     }
 
     /* The one row of settings.  A new database gets it, and `Seeded` says
      * whether `sites.json` has already been imported into the sites table. */
     loadConfig() {
-        let cfg = this.Cfg.Find(1);
+        let cfg = Cfg.Find(1);
 
         if (!cfg) {
             cfg = new Config({ Id: 1, Interval: 30, Timeout: 5000, Seeded: false });
-            this.Cfg.Insert(cfg);
+            Cfg.Insert(cfg);
         }
         return cfg;
     }
@@ -95,7 +95,7 @@ class UptimeForm extends Form {
         try {
             rows = File.LoadJson(path);
         } catch (e) {
-            this.LblStatus.Text = `cannot read sites.json: ${e.message}`;
+            LblStatus.Text = `cannot read sites.json: ${e.message}`;
             return;
         }
         if (!Array.isArray(rows)) return;
@@ -104,35 +104,35 @@ class UptimeForm extends Form {
         for (const row of rows) {
             if (!row || typeof row.Name !== "string" || typeof row.Url !== "string")
                 continue;
-            this.Sites.Insert(new Site({
+            Sites.Insert(new Site({
                 Name: row.Name, Url: row.Url, Active: true,
             }));
             imported++;
         }
 
         this.config.Seeded = true;
-        this.Cfg.Save(this.config);
-        this.LblStatus.Text = imported
+        Cfg.Save(this.config);
+        LblStatus.Text = imported
             ? `imported ${imported} sites from sites.json`
             : "sites.json has no sites";
     }
 
     addSite(name, url) {
-        this.Sites.Insert(new Site({ Name: name, Url: url, Active: true }));
+        Sites.Insert(new Site({ Name: name, Url: url, Active: true }));
         this.refreshSites();
     }
 
     removeSite(at) {
-        const rows = this.Sites.All();
+        const rows = Sites.All();
         if (at < 0 || at >= rows.length) return;
-        this.Sites.Delete(rows[at]);
+        Sites.Delete(rows[at]);
         this.refreshSites();
     }
 
     refreshSites() {
-        this.sites = this.Sites.All().filter((s) => s.Active);
+        this.sites = Sites.All().filter((s) => s.Active);
         this.settings.Sites = this.sites;
-        this.LblStatus.Text = `${this.sites.length} sites`;
+        LblStatus.Text = `${this.sites.length} sites`;
     }
 
     applyConfig(cfg) {
@@ -141,18 +141,18 @@ class UptimeForm extends Form {
 
         this.settings.Interval = interval;
         this.settings.Timeout  = timeout;
-        this.Api.Timeout       = timeout;
-        this.Clock.Delay        = interval * 1000;
-        this.Clock.Start();
-        this.LblStatus.Text = `every ${interval} s — ${this.sites.length} sites`;
+        Api.Timeout       = timeout;
+        Clock.Delay        = interval * 1000;
+        Clock.Start();
+        LblStatus.Text = `every ${interval} s — ${this.sites.length} sites`;
     }
 
     saveConfig(interval, timeout) {
         this.config.Interval = interval === undefined ? this.settings.Interval : interval;
         this.config.Timeout  = timeout  === undefined ? this.settings.Timeout  : timeout;
-        this.Cfg.Save(this.config);
+        Cfg.Save(this.config);
         this.applyConfig(this.config);
-        this.LblStatus.Text = `saved: every ${this.config.Interval} s, ${this.config.Timeout} ms`;
+        LblStatus.Text = `saved: every ${this.config.Interval} s, ${this.config.Timeout} ms`;
         Popover.Close(this.settings);
     }
 
@@ -183,13 +183,13 @@ class UptimeForm extends Form {
         if (!site) {
             this.busy = false;
             this.rounds++;
-            this.LblStatus.Text = `round ${this.rounds} — ${this.count} checks`;
+            LblStatus.Text = `round ${this.rounds} — ${this.count} checks`;
             this.test.afterRound();
             return;
         }
 
         const started = Date.now();
-        this.Api.Get(site.Url, {}, (res) => {
+        Api.Get(site.Url, {}, (res) => {
             const error = res.Status >= 400
                 ? (res.Reason || `HTTP ${res.Status}`) : "";
             this.record(site, res.Status, Date.now() - started, error);
@@ -205,15 +205,15 @@ class UptimeForm extends Form {
     record(site, status, ms, error) {
         const at = Time.Now;
 
-        this.Checks.Insert(new Check({
+        Checks.Insert(new Check({
             At: at, Site: site.Name, Url: site.Url,
             Status: status, Ms: ms, Error: error,
         }));
-        this.History.Add([site.Name, String(status), String(ms), at, error]);
+        History.Add([site.Name, String(status), String(ms), at, error]);
         this.count++;
 
         /* The table is a window, not the record: the database keeps all of it. */
-        if (this.History.Count > 200) this.History.RemoveRow(0);
+        if (History.Count > 200) History.RemoveRow(0);
     }
 
     finish() {

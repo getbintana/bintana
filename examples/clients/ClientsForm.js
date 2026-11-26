@@ -123,7 +123,7 @@ class ClientsForm extends Form {
          * refuses a category nobody has and `PropertyOptions` hands out the same
          * three. Inside the guard, because assigning `Items` raises `Select`. */
         this.showing = true;
-        this.CmbCategory.Items = new Client().PropertyOptions("Category");
+        CmbCategory.Items = new Client().PropertyOptions("Category");
         this.showing = false;
 
         this.fill();
@@ -279,7 +279,7 @@ class ClientsForm extends Form {
      * would replace is this line and the `ORDER BY` beside it.
      */
     fill() {
-        const wanted = this.TxtFilter.Text.trim();
+        const wanted = TxtFilter.Text.trim();
 
         this.rows = wanted
             ? this.clients.Where("name LIKE ?", `%${wanted}%`)
@@ -304,8 +304,8 @@ class ClientsForm extends Form {
          */
         this.rows.sort((a, b) => Locale.Compare(a.Name, b.Name));
 
-        this.Clients.Clear();
-        for (const c of this.rows) this.Clients.Add(this.cells(c));
+        Clients.Clear();
+        for (const c of this.rows) Clients.Add(this.cells(c));
 
         /*
          * A row's rules and today's rules can disagree, and a row read leniently
@@ -326,7 +326,7 @@ class ClientsForm extends Form {
             this.say(Locale.Text("{0} rows could not be read as they are: {1}",
                                  wrong.length, wrong.join("; ")));
 
-        this.Clients.Index = -1;
+        Clients.Index = -1;
         this.pick();
     }
 
@@ -347,14 +347,14 @@ class ClientsForm extends Form {
      * one branch and not two.
      */
     pick() {
-        const at = this.Clients.Index;
+        const at = Clients.Index;
 
         this.current = at < 0 ? null : this.rows[at];
         this.show();
         this.fillOrders();
 
-        this.BtnDelete.Enabled = this.current !== null && this.current.Id !== 0;
-        this.BtnSave.Enabled   = this.current !== null;
+        BtnDelete.Enabled = this.current !== null && this.current.Id !== 0;
+        BtnSave.Enabled   = this.current !== null;
     }
 
     /* --- the record onto the controls, and back ---------------------------
@@ -369,7 +369,7 @@ class ClientsForm extends Form {
 
         const c = this.current;
 
-        this.TxtName.Text = c ? c.Name : "";
+        TxtName.Text = c ? c.Name : "";
 
         /*
          * **Two widget limits a binding has to answer, and one is no longer
@@ -382,23 +382,23 @@ class ClientsForm extends Form {
          * `required` while the control could not show *no date*, which is
          * exactly the leak a declared binding has to decide about.
          */
-        if (c) this.CmbCategory.Text  = c.Category;
-        else   this.CmbCategory.Index = -1;
+        if (c) CmbCategory.Text  = c.Category;
+        else   CmbCategory.Index = -1;
 
-        this.PckSince.Value = c && c.Since ? c.Since : "";
+        PckSince.Value = c && c.Since ? c.Since : "";
         /* A decimal reaches a TextBox as its own text, which is exactly what it
          * reads back from -- so there is no formatting here and no parsing in
          * `read()`. */
-        this.TxtBalance.Text  = c ? `${c.Balance}` : "";
-        this.TxtPostal.Text   = c ? c.PostalCode : "";
-        this.ChkActive.Active = c ? c.Active : true;
+        TxtBalance.Text  = c ? `${c.Balance}` : "";
+        TxtPostal.Text   = c ? c.PostalCode : "";
+        ChkActive.Active = c ? c.Active : true;
 
-        this.TxtName.Enabled     = c !== null;
-        this.CmbCategory.Enabled = c !== null;
-        this.PckSince.Enabled    = c !== null;
-        this.TxtBalance.Enabled  = c !== null;
-        this.TxtPostal.Enabled   = c !== null;
-        this.ChkActive.Enabled   = c !== null;
+        TxtName.Enabled     = c !== null;
+        CmbCategory.Enabled = c !== null;
+        PckSince.Enabled    = c !== null;
+        TxtBalance.Enabled  = c !== null;
+        TxtPostal.Enabled   = c !== null;
+        ChkActive.Enabled   = c !== null;
 
         this.mark([]);
         this.showing = false;
@@ -423,12 +423,12 @@ class ClientsForm extends Form {
 
         try {
             this.current.Apply({
-                Name:       this.TxtName.Text,
-                Category:   this.CmbCategory.Text,
-                Since:      this.PckSince.Value,
-                Balance:    this.TxtBalance.Text || "0",
-                PostalCode: this.TxtPostal.Text,
-                Active:     this.ChkActive.Active,
+                Name:       TxtName.Text,
+                Category:   CmbCategory.Text,
+                Since:      PckSince.Value,
+                Balance:    TxtBalance.Text || "0",
+                PostalCode: TxtPostal.Text,
+                Active:     ChkActive.Active,
             });
             this.say("");
         } catch (e) {
@@ -459,8 +459,8 @@ class ClientsForm extends Form {
      * exactly what a binding would have declared.
      */
     mark(problems) {
-        const of = { Name: this.TxtName, PostalCode: this.TxtPostal,
-                     Balance: this.TxtBalance };
+        const of = { Name: TxtName, PostalCode: TxtPostal,
+                     Balance: TxtBalance };
 
         for (const field in of) {
             of[field].Icon    = "";
@@ -505,8 +505,8 @@ class ClientsForm extends Form {
 
         if (fresh) {
             this.rows.push(this.current);
-            this.Clients.Add(this.cells(this.current));
-            this.Clients.Index = this.rows.length - 1;
+            Clients.Add(this.cells(this.current));
+            Clients.Index = this.rows.length - 1;
         } else {
             /*
              * Three cells, in place. Refilling the list would be one line and
@@ -514,10 +514,10 @@ class ClientsForm extends Form {
              * being edited, which is `examples/files`' argument one step
              * sharper.
              */
-            const at   = this.Clients.Index;
+            const at   = Clients.Index;
             const said = this.cells(this.current);
             for (let col = 0; col < said.length; col++)
-                this.Clients.SetCell(at, col, said[col]);
+                Clients.SetCell(at, col, said[col]);
         }
 
         this.pick();
@@ -528,20 +528,20 @@ class ClientsForm extends Form {
         /* Not in `rows` and not in the list until it is saved: a row that exists
          * on the screen and not in the table is the thing a list and a query
          * disagreeing about looks like. */
-        this.Clients.Index = -1;
+        Clients.Index = -1;
         this.current       = new Client();
         this.show();
         this.fillOrders();
 
-        this.BtnDelete.Enabled = false;
-        this.BtnSave.Enabled   = true;
-        this.TxtName.SetFocus();
+        BtnDelete.Enabled = false;
+        BtnSave.Enabled   = true;
+        TxtName.SetFocus();
         this.say(Locale.Text("A new client. It is not in the table until it is saved."));
     }
 
     BtnDelete_Click() {
         const c  = this.current;
-        const at = this.Clients.Index;
+        const at = Clients.Index;
         if (!c || at < 0)
             return;
 
@@ -558,7 +558,7 @@ class ClientsForm extends Form {
                 return;
             }
             this.rows.splice(at, 1);
-            this.Clients.RemoveRow(at);
+            Clients.RemoveRow(at);
             this.pick();
             this.say(Locale.Text("Deleted {0}", c.Name));
         }, { Title: Locale.Text("Clients"), Accept: Locale.Text("Delete") });
@@ -633,13 +633,13 @@ class ClientsForm extends Form {
             ? this.orders.Where("client_id = ? ORDER BY placed DESC, id DESC", c.Id)
             : [];
 
-        this.Orders.Clear();
-        for (const o of this.orderRows) this.Orders.Add(this.orderCells(o));
+        Orders.Clear();
+        for (const o of this.orderRows) Orders.Add(this.orderCells(o));
 
         /* An order needs a client to belong to, so a client that was never
          * saved has nowhere to put one. This is the *entire* cost of not having
          * a cascade save, and it is one disabled button. */
-        this.BtnAddOrder.Enabled = c !== null && c.Id !== 0;
+        BtnAddOrder.Enabled = c !== null && c.Id !== 0;
         this.showOrder();
         this.enableOrderButtons();
         this.total();
@@ -668,11 +668,11 @@ class ClientsForm extends Form {
         const o = this.selectedOrder();
         const open = o !== null && o.State === "Pending";
 
-        this.BtnExecute.Enabled     = open;
-        this.BtnRemoveOrder.Enabled = open;
-        this.PckPlaced.Enabled      = open;
-        this.TxtWhat.Enabled        = open;
-        this.TxtAmount.Enabled      = open;
+        BtnExecute.Enabled     = open;
+        BtnRemoveOrder.Enabled = open;
+        PckPlaced.Enabled      = open;
+        TxtWhat.Enabled        = open;
+        TxtAmount.Enabled      = open;
     }
 
     /* --- and the same loop again, one record smaller ----------------------
@@ -689,7 +689,7 @@ class ClientsForm extends Form {
      * thing nobody would guess.
      */
     selectedOrder() {
-        const at = this.Orders.Index;
+        const at = Orders.Index;
         return at < 0 ? null : this.orderRows[at];
     }
 
@@ -698,9 +698,9 @@ class ClientsForm extends Form {
 
         const o = this.selectedOrder();
 
-        this.PckPlaced.Value = o && o.Placed ? o.Placed : Day.Today;
-        this.TxtWhat.Text    = o ? o.What : "";
-        this.TxtAmount.Text  = o ? `${o.Amount}` : "";
+        PckPlaced.Value = o && o.Placed ? o.Placed : Day.Today;
+        TxtWhat.Text    = o ? o.What : "";
+        TxtAmount.Text  = o ? `${o.Amount}` : "";
 
         this.showing = false;
     }
@@ -720,9 +720,9 @@ class ClientsForm extends Form {
             return;
 
         try {
-            o.Apply({ Placed: this.PckPlaced.Value,
-                      What:   this.TxtWhat.Text,
-                      Amount: this.TxtAmount.Text || "0" });
+            o.Apply({ Placed: PckPlaced.Value,
+                      What:   TxtWhat.Text,
+                      Amount: TxtAmount.Text || "0" });
         } catch (e) {
             this.say(e.message);
             return;
@@ -743,10 +743,10 @@ class ClientsForm extends Form {
 
         /* Its own row repainted, and nothing else -- the list is not rebuilt,
          * because rebuilding it would take the selection that is being edited. */
-        const at = this.Orders.Index;
-        this.Orders.SetCell(at, 0, o.Placed);
-        this.Orders.SetCell(at, 1, o.What);
-        this.Orders.SetCell(at, 2, Locale.Currency(o.Amount));
+        const at = Orders.Index;
+        Orders.SetCell(at, 0, o.Placed);
+        Orders.SetCell(at, 1, o.What);
+        Orders.SetCell(at, 2, Locale.Currency(o.Amount));
         this.total();
         this.say("");
     }
@@ -775,7 +775,7 @@ class ClientsForm extends Form {
         const c = this.current;
 
         if (!c || !c.Id) {
-            this.LblTotal.Text = "";
+            LblTotal.Text = "";
             return;
         }
         /* Over the orders already loaded, which is the cheap half of the
@@ -783,7 +783,7 @@ class ClientsForm extends Form {
         let ordered = new Decimal("0", 2);
         for (const o of this.orderRows) ordered = ordered + o.Amount;
 
-        this.LblTotal.Text = Locale.Text("Ordered {0} · executed {1}",
+        LblTotal.Text = Locale.Text("Ordered {0} · executed {1}",
                                          Locale.Currency(ordered),
                                          Locale.Currency(this.executed(c.Id)));
     }
@@ -820,11 +820,11 @@ class ClientsForm extends Form {
         this.fillOrders();
         for (let at = 0; at < this.orderRows.length; at++)
             if (this.orderRows[at].Id === o.Id)
-                this.Orders.Index = at;
+                Orders.Index = at;
         this.enableOrderButtons();
 
-        this.TxtWhat.SetFocus();
-        this.TxtWhat.SelectAll();
+        TxtWhat.SetFocus();
+        TxtWhat.SelectAll();
     }
 
     /*
@@ -886,10 +886,10 @@ class ClientsForm extends Form {
             return;
         }
 
-        const at = this.Orders.Index;
+        const at = Orders.Index;
         const said = this.orderCells(o);
         for (let col = 0; col < said.length; col++)
-            this.Orders.SetCell(at, col, said[col]);
+            Orders.SetCell(at, col, said[col]);
 
         this.repaintClient();
         this.enableOrderButtons();
@@ -902,18 +902,18 @@ class ClientsForm extends Form {
     /* The selected client's row, repainted where it is. Reaching from the detail
      * back into the master's list is the part a bound grid would own. */
     repaintClient() {
-        const at = this.Clients.Index;
+        const at = Clients.Index;
         if (at < 0)
             return;
 
         const said = this.cells(this.current);
         for (let col = 0; col < said.length; col++)
-            this.Clients.SetCell(at, col, said[col]);
+            Clients.SetCell(at, col, said[col]);
     }
 
     /* What was rolled back, read again. */
     reload() {
-        const at = this.Clients.Index;
+        const at = Clients.Index;
         if (at >= 0) {
             this.rows[at] = this.clients.Find(this.rows[at].Id);
             this.current  = this.rows[at];
@@ -924,7 +924,7 @@ class ClientsForm extends Form {
     }
 
     BtnRemoveOrder_Click() {
-        const at = this.Orders.Index;
+        const at = Orders.Index;
         if (at < 0)
             return;
         /* Belt as well as braces: the button is disabled for an executed order,
@@ -943,14 +943,14 @@ class ClientsForm extends Form {
             return;
         }
         this.orderRows.splice(at, 1);
-        this.Orders.RemoveRow(at);
+        Orders.RemoveRow(at);
         this.showOrder();
         this.total();
     }
 
     /* --- the small ones ---------------------------------------------------- */
 
-    say(text) { this.LblStatus.Text = text; }
+    say(text) { LblStatus.Text = text; }
 
     Form_Close() {
         /* Not required -- the finaliser closes it -- but a program that says so

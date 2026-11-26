@@ -97,7 +97,7 @@ class CameraForm extends Form {
     Form_Open() {
         this._dir = this.remembered() || this.picturesFolder();
         if (!Media.Available || !Widget.Available("Video")) {
-            this.LblStatus.Text = Locale.Text(
+            LblStatus.Text = Locale.Text(
                 "This machine cannot show video: GStreamer and its GTK4 sink are needed.");
             this.showButtons();
             return;
@@ -117,12 +117,12 @@ class CameraForm extends Form {
      * nothing to start. */
     list() {
         this._devices = Media.Devices("Video/Source");
-        this.CmbCamera.Items = this._devices.map((d) => d.Name);
+        CmbCamera.Items = this._devices.map((d) => d.Name);
         if (!this._devices.length) {
-            this.LblStatus.Text = Locale.Text("No camera found.");
+            LblStatus.Text = Locale.Text("No camera found.");
             return false;
         }
-        this.CmbCamera.Index = 0;
+        CmbCamera.Index = 0;
         return true;
     }
 
@@ -134,7 +134,7 @@ class CameraForm extends Form {
 
     /* The chosen camera's source, with the caps that pick its size. */
     source(pipe) {
-        const device = this._devices[this.CmbCamera.Index];
+        const device = this._devices[CmbCamera.Index];
         const src    = pipe.Add(device.Element());
         const caps   = bestCaps(device);
 
@@ -179,7 +179,7 @@ class CameraForm extends Form {
                .Link(pipe.Add(Media.Element("vp8enc", { deadline: 1 })))
                .Link(mux)
                .Link(pipe.Add(Media.Element("filesink", { location: path })));
-            if (this.ChkSound.Active) {
+            if (ChkSound.Active) {
                 pipe.Add(Media.Element("autoaudiosrc"))
                     .Link(pipe.Add(Media.Element("audioconvert")))
                     .Link(pipe.Add(Media.Element("audioresample")))
@@ -191,7 +191,7 @@ class CameraForm extends Form {
         }
         pipe.Bus.On("error", (message, kind) => this.failed(message, kind));
 
-        this.Preview.Attach(sink);
+        Preview.Attach(sink);
         this._pipe = pipe;
         pipe.State = "Playing";
     }
@@ -210,12 +210,12 @@ class CameraForm extends Form {
         this.drop();
         try {
             this.build(null);
-            this.LblStatus.Text = this.where();
+            LblStatus.Text = this.where();
         } catch (e) {
             /* A missing element (no decodebin, no GTK4 sink) is a throw, and
              * a camera that fails once it runs is an `error` on the bus. */
             this.drop();
-            this.LblStatus.Text = e.message;
+            LblStatus.Text = e.message;
         }
         this.showButtons();
     }
@@ -226,15 +226,15 @@ class CameraForm extends Form {
         this.drop();
         this.stopClock();
         this.showButtons();
-        this.LblStatus.Text = message + (kind ? " (" + kind + ")" : "");
+        LblStatus.Text = message + (kind ? " (" + kind + ")" : "");
         /* A recording that failed leaves the preview to come back; a preview
          * that failed is left failed, with its reason on screen. */
         if (recording)
             Timer.After(0, () => {
-                const said = this.LblStatus.Text;
+                const said = LblStatus.Text;
 
                 this.preview();
-                this.LblStatus.Text = said;
+                LblStatus.Text = said;
             });
     }
 
@@ -254,13 +254,13 @@ class CameraForm extends Form {
         const path = File.Join(this._dir, this.fileName("Photo", "png"));
 
         try {
-            this.Preview.Save(path);
+            Preview.Save(path);
         } catch (e) {
-            this.LblStatus.Text = e.message;     /* no frame yet, or no disk */
+            LblStatus.Text = e.message;     /* no frame yet, or no disk */
             return;
         }
         this.wrote(path);
-        this.LblStatus.Text = Locale.Text("Photograph saved.");
+        LblStatus.Text = Locale.Text("Photograph saved.");
     }
 
     /* --------------------------------------------------------- recording */
@@ -289,7 +289,7 @@ class CameraForm extends Form {
             const said = e.message;
 
             this.preview();
-            this.LblStatus.Text = said;
+            LblStatus.Text = said;
             return;
         }
         this._rec = { path: path, watch: new Stopwatch().Start(),
@@ -300,7 +300,7 @@ class CameraForm extends Form {
 
     tick() {
         if (this._rec)
-            this.LblStatus.Text = Locale.Text("Recording… {0}",
+            LblStatus.Text = Locale.Text("Recording… {0}",
                                               clock(this._rec.watch.Elapsed / 1000));
     }
 
@@ -309,8 +309,8 @@ class CameraForm extends Form {
     stop() {
         if (!this._pipe)
             return;
-        this.BtnRecord.Enabled = false;
-        this.LblStatus.Text    = Locale.Text("Finishing…");
+        BtnRecord.Enabled = false;
+        LblStatus.Text    = Locale.Text("Finishing…");
         this._pipe.Eos();
     }
 
@@ -321,7 +321,7 @@ class CameraForm extends Form {
         this.preview();
         if (path) {
             this.wrote(path);
-            this.LblStatus.Text = Locale.Text("Recording saved.");
+            LblStatus.Text = Locale.Text("Recording saved.");
         }
     }
 
@@ -358,7 +358,7 @@ class CameraForm extends Form {
                             (path) => {
                                 this._dir = path;
                                 Settings.Set("folder", path);
-                                this.LblStatus.Text = this.where();
+                                LblStatus.Text = this.where();
                                 if (then)
                                     then();
                             });
@@ -376,8 +376,8 @@ class CameraForm extends Form {
 
     wrote(path) {
         this._last = path;
-        this.BtnLast.Text    = File.Name(path);
-        this.BtnLast.Tooltip = path;
+        BtnLast.Text    = File.Name(path);
+        BtnLast.Tooltip = path;
         this.showButtons();
     }
 
@@ -394,14 +394,14 @@ class CameraForm extends Form {
         const live = this._pipe !== null;
         const rec  = this._rec !== null;
 
-        this.BtnPhoto.Enabled  = live && !rec;
-        this.BtnRecord.Enabled = live;
-        this.BtnRecord.Text    = rec ? Locale.Text("Stop") : Locale.Text("Record");
-        this.BtnRecord.Style   = rec ? "destructive-action" : "";
-        this.CmbCamera.Enabled = !rec && this._devices.length > 0;
-        this.ChkSound.Enabled  = !rec;
-        this.BtnFolder.Enabled = !rec;
-        this.BtnLast.Enabled   = !rec && this._last !== null;
+        BtnPhoto.Enabled  = live && !rec;
+        BtnRecord.Enabled = live;
+        BtnRecord.Text    = rec ? Locale.Text("Stop") : Locale.Text("Record");
+        BtnRecord.Style   = rec ? "destructive-action" : "";
+        CmbCamera.Enabled = !rec && this._devices.length > 0;
+        ChkSound.Enabled  = !rec;
+        BtnFolder.Enabled = !rec;
+        BtnLast.Enabled   = !rec && this._last !== null;
     }
 
     Form_Close() {

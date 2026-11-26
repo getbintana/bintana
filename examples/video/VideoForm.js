@@ -47,7 +47,7 @@ class VideoForm extends Form {
 
     Form_Close() {
         if (this._clock) this._clock.Stop();
-        this.Vid.Stop();
+        Vid.Stop();
         /* Forgotten, not just stopped: a cue ending after this touches a
          * control on a closed form, which is the crash. */
         if (this._cue) {
@@ -57,23 +57,23 @@ class VideoForm extends Form {
     }
 
     playSelected() {
-        const i = this.CmbClips.Index;
+        const i = CmbClips.Index;
         if (i < 0) return;
 
-        this.Vid.Uri = CLIPS[i][1];
-        this.LblStatus.Text = `Loading ${CLIPS[i][0]}…`;
+        Vid.Uri = CLIPS[i][1];
+        LblStatus.Text = `Loading ${CLIPS[i][0]}…`;
         try {
-            this.Vid.Play();
+            Vid.Play();
         } catch (e) {
-            this.LblStatus.Text = e.message;
+            LblStatus.Text = e.message;
         }
     }
 
     tick() {
-        const pos = this.Vid.Position.toFixed(1);
-        const dur = this.Vid.Duration;
+        const pos = Vid.Position.toFixed(1);
+        const dur = Vid.Duration;
 
-        this.LblPos.Text = dur < 0 ? `${pos} / live` : `${pos} / ${dur.toFixed(1)}`;
+        LblPos.Text = dur < 0 ? `${pos} / live` : `${pos} / ${dur.toFixed(1)}`;
 
         /*
          * Buffering is polled like the position, and for the same reason: it
@@ -84,12 +84,12 @@ class VideoForm extends Form {
          *
          * `Buffering` is `0`…`100`, which is `ProgressBar.Value`'s own range.
          */
-        const buffered = this.Vid.Buffering;
+        const buffered = Vid.Buffering;
 
-        this.PrgBuf.Visible = buffered < 100;
+        PrgBuf.Visible = buffered < 100;
         if (buffered < 100) {
-            this.PrgBuf.Value = buffered;
-            this.PrgBuf.Text  = `Buffering ${buffered}%`;
+            PrgBuf.Value = buffered;
+            PrgBuf.Text  = `Buffering ${buffered}%`;
         }
     }
 
@@ -99,34 +99,34 @@ class VideoForm extends Form {
 
     BtnPlay_Click() {
         try {
-            this.Vid.Play();
+            Vid.Play();
         } catch (e) {
-            this.LblStatus.Text = e.message;
+            LblStatus.Text = e.message;
         }
     }
 
     BtnPause_Click() {
-        this.Vid.Pause();
+        Vid.Pause();
     }
 
     BtnStop_Click() {
         /* The bar is the tick's business and nobody else's: Stop drops the
          * buffer with the state, so `Buffering` reads 100 again and the next
          * tick hides it. */
-        this.Vid.Stop();
-        this.LblStatus.Text = "Stopped.";
+        Vid.Stop();
+        LblStatus.Text = "Stopped.";
     }
 
     ChkLoop_Click() {
-        this.Vid.Loop = this.ChkLoop.Active;
+        Vid.Loop = ChkLoop.Active;
     }
 
     ChkMuted_Click() {
-        this.Vid.Muted = this.ChkMuted.Active;
+        Vid.Muted = ChkMuted.Active;
     }
 
     SldVol_Change() {
-        this.Vid.Volume = this.SldVol.Value / 100;
+        Vid.Volume = SldVol.Value / 100;
     }
 
     BtnAudio_Click() {
@@ -134,25 +134,25 @@ class VideoForm extends Form {
 
         const cue = new AudioPlayer();
         cue.Uri = CUE;
-        cue.OnEnded = () => { this.LblStatus.Text = "Cue finished."; };
-        cue.OnError = (msg, kind) => { this.LblStatus.Text = `Cue (${kind}): ${msg}`; };
+        cue.OnEnded = () => { LblStatus.Text = "Cue finished."; };
+        cue.OnError = (msg, kind) => { LblStatus.Text = `Cue (${kind}): ${msg}`; };
         this._cue = cue;
         try {
             cue.Play();
-            this.LblStatus.Text = "Playing audio cue…";
+            LblStatus.Text = "Playing audio cue…";
         } catch (e) {
-            this.LblStatus.Text = e.message;
+            LblStatus.Text = e.message;
         }
     }
 
     Vid_Ended() {
-        this.LblStatus.Text = "Finished — replaying needs only Play.";
+        LblStatus.Text = "Finished — replaying needs only Play.";
     }
 
     /* `kind` is what a program can branch on -- `NotAuthorized` is a password
      * to ask for, `Unreachable` is a camera to retry -- while the message is
      * the sentence to show. Here the line shows both. */
     Vid_Error(msg, kind) {
-        this.LblStatus.Text = `${kind}: ${msg}`;
+        LblStatus.Text = `${kind}: ${msg}`;
     }
 }

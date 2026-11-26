@@ -133,12 +133,12 @@ class GpxForm extends Form {
                     ? (this.track.Name || (this.record.Metadata || {}).Name || "")
                     : "";
 
-        this.LblTitle.Text   = named || File.Name(path);
-        this.TxtName.Text    = named;
-        this.TxtName.Enabled = this.track !== null;
-        this.BtnSave.Enabled = this.track !== null;
+        LblTitle.Text   = named || File.Name(path);
+        TxtName.Text    = named;
+        TxtName.Enabled = this.track !== null;
+        BtnSave.Enabled = this.track !== null;
 
-        this.Area.Redraw();
+        Area.Redraw();
         this.showStats();
     }
 
@@ -192,8 +192,8 @@ class GpxForm extends Form {
 
         /* The attribution is on screen exactly when a tile is: the licence is
          * for the map, and there is no map to credit without one. */
-        if (this.Credits.Visible !== (painted > 0))
-            this.Credits.Visible = painted > 0;
+        if (Credits.Visible !== (painted > 0))
+            Credits.Visible = painted > 0;
         this.painted = painted;
 
         /* The status counts what the cache did, and a cache hit happens in
@@ -287,7 +287,7 @@ class GpxForm extends Form {
             for (let tx = firstX; tx <= lastX; tx++) {
                 const state = this.tiles.get(z, tx, ty, () => {
                     this.showStats();
-                    this.Area.Redraw();
+                    Area.Redraw();
                 });
 
                 if (state !== "ok") continue;
@@ -426,7 +426,7 @@ class GpxForm extends Form {
                 this.hover = -1;
                 this.showHover();
             }
-            this.Area.Redraw();
+            Area.Redraw();
             return;
         }
 
@@ -437,7 +437,7 @@ class GpxForm extends Form {
 
         this.hover = at;
         this.showHover();
-        this.Area.Redraw();
+        Area.Redraw();
     }
 
     Area_MouseDown(x, y, button) {
@@ -496,7 +496,7 @@ class GpxForm extends Form {
                 this.hover = -1;
                 this.showHover();
             }
-            this.Area.Redraw();
+            Area.Redraw();
             this.showNorth();
             return;
         }
@@ -546,7 +546,7 @@ class GpxForm extends Form {
                    A: g.A0 + (g.A1 - g.A0) * e, DX: g.DX, DY: g.DY };
         if (t >= 1) this.commitPinch();
         else {
-            this.Area.Redraw();
+            Area.Redraw();
             this.showNorth();
         }
     }
@@ -595,7 +595,7 @@ class GpxForm extends Form {
         this.panned  = true;
         this.showNorth();
         this.showStats();
-        this.Area.Redraw();
+        Area.Redraw();
     }
 
     /* Ask for the tiles the settled view will show, without painting them. */
@@ -613,13 +613,13 @@ class GpxForm extends Form {
 
         for (let ty = Math.max(0, Math.floor(t / TILE_PX)); ty <= Math.min(n - 1, Math.floor(b / TILE_PX)); ty++)
             for (let tx = Math.max(0, Math.floor(l / TILE_PX)); tx <= Math.min(n - 1, Math.floor(r / TILE_PX)); tx++)
-                this.tiles.get(g.Level, tx, ty, () => this.Area.Redraw());
+                this.tiles.get(g.Level, tx, ty, () => Area.Redraw());
     }
 
     /* The compass is redrawn whenever the bearing is: while the fingers turn the
      * map (`Live`), as it settles, and when it is put back. */
     showNorth() {
-        this.Compass.Redraw();
+        Compass.Redraw();
     }
 
     /*
@@ -686,7 +686,7 @@ class GpxForm extends Form {
                 this.turning = null;
             }
             this.showNorth();
-            this.Area.Redraw();
+            Area.Redraw();
         });
     }
 
@@ -725,7 +725,7 @@ class GpxForm extends Form {
                 this.hover = -1;
                 this.showHover();
             }
-            this.Area.Redraw();
+            Area.Redraw();
             return true;
         }
 
@@ -749,7 +749,7 @@ class GpxForm extends Form {
 
         this.hover = -1;
         this.showHover();
-        this.Area.Redraw();
+        Area.Redraw();
     }
 
     nearest(sx, sy) {
@@ -774,7 +774,7 @@ class GpxForm extends Form {
 
     showHover() {
         if (this.hover < 0) {
-            this.Hover.Visible = false;
+            Hover.Visible = false;
             return;
         }
 
@@ -784,13 +784,13 @@ class GpxForm extends Form {
                     ? ` · ${this.pace(mark.Elapsed / (mark.Distance / 1000))} /km`
                     : "";
 
-        this.put(this.LblHoverAt,
+        this.put(LblHoverAt,
                  `${Locale.Number(mark.Distance / 1000, 2)} km · ` +
                  `${Locale.Number(point.Ele, 0)} m`);
-        this.put(this.LblHoverWhen, mark.Elapsed === null
+        this.put(LblHoverWhen, mark.Elapsed === null
                  ? ""
                  : `${this.hms(mark.Elapsed)}${pace}`);
-        this.Hover.Visible = true;
+        Hover.Visible = true;
     }
 
     /* hh:mm:ss for the clock, m:ss for a pace. */
@@ -813,8 +813,8 @@ class GpxForm extends Form {
 
     showStats() {
         if (!this.points.length) {
-            this.LblStats.Text = Locale.Text("No track in this file");
-            this.LblMap.Text   = "";
+            LblStats.Text = Locale.Text("No track in this file");
+            LblMap.Text   = "";
             return;
         }
 
@@ -833,12 +833,12 @@ class GpxForm extends Form {
             bits.push(Locale.Text("{0} things the shape does not model",
                                   this.problems.length));
 
-        this.put(this.LblStats, bits.join(" · "));
-        this.LblStats.Tooltip = this.problems.slice(0, 20).join("\n");
+        this.put(LblStats, bits.join(" · "));
+        LblStats.Tooltip = this.problems.slice(0, 20).join("\n");
 
-        this.put(this.LblMap, `z${this.zoom < 0 ? "–" : this.zoom} · ` +
+        this.put(LblMap, `z${this.zoom < 0 ? "–" : this.zoom} · ` +
                               this.tiles.summary());
-        this.LblMap.Tooltip = this.tiles.blocked
+        LblMap.Tooltip = this.tiles.blocked
             ? this.tiles.reason
             : `gpx.tiles · cached in ${this.tiles.dir}`;
     }
@@ -874,7 +874,7 @@ class GpxForm extends Form {
         this.commitPinch();
 
         if (this.zoom < 0) {
-            const box = this.Area.Bounds();
+            const box = Area.Bounds();
 
             this.fit  = this.fitZoom(box.Width > 1 ? box.Width : 876,
                                      box.Height > 1 ? box.Height : 440);
@@ -909,7 +909,7 @@ class GpxForm extends Form {
         }
 
         this.showStats();
-        this.Area.Redraw();
+        Area.Redraw();
     }
 
     centerOnCourse() {
@@ -952,7 +952,7 @@ class GpxForm extends Form {
     BtnSave_Click() {
         if (!this.track || !this.path) return;
 
-        this.track.Name = this.TxtName.Text;
+        this.track.Name = TxtName.Text;
 
         try {
             this.record.SaveXml(this.doc);
@@ -962,8 +962,8 @@ class GpxForm extends Form {
             return;
         }
 
-        this.LblTitle.Text = this.track.Name || File.Name(this.path);
-        this.LblStats.Text = Locale.Text("Saved — the extensions are still there");
+        LblTitle.Text = this.track.Name || File.Name(this.path);
+        LblStats.Text = Locale.Text("Saved — the extensions are still there");
         Timer.After(3000, () => this.showStats());
     }
 }

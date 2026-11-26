@@ -136,7 +136,7 @@ class RecorderForm extends Form {
     }
 
     showWhere() {
-        this.LblWhere.Text = this._dir
+        LblWhere.Text = this._dir
             ? Locale.Text("Saving to {0}", this._dir)
             : Locale.Text("No Music folder: Record will ask where to save.");
     }
@@ -205,7 +205,7 @@ class RecorderForm extends Form {
 
         const peak = Math.max(...fields.peak);
 
-        this.Meter.Value = (peak + 60) / 60 * 100;
+        Meter.Value = (peak + 60) / 60 * 100;
     }
 
     /* A name no later recording takes -- `recording.wav` would be written
@@ -218,14 +218,14 @@ class RecorderForm extends Form {
     /* How long it has been recording, from the clock and not from the count
      * of ticks: a timer asked for 200 ms fires a little late every time. */
     tick() {
-        this.LblStatus.Text =
+        LblStatus.Text =
             Locale.Text("Recording… {0}", clock(this._watch.Elapsed / 1000));
     }
 
     BtnStop_Click() {
         if (this._rec) {
-            this.BtnStop.Enabled = false;
-            this.LblStatus.Text  = Locale.Text("Finishing…");
+            BtnStop.Enabled = false;
+            LblStatus.Text  = Locale.Text("Finishing…");
             this._rec.Eos();
             return;
         }
@@ -240,11 +240,11 @@ class RecorderForm extends Form {
         if (pipe)
             pipe.State = "Null";
         this.stopClock();
-        this.Meter.Value = 0;
+        Meter.Value = 0;
         this._path = path;
         this.showButtons();
         this.showFile();
-        this.LblStatus.Text = Locale.Text("Saved.");
+        LblStatus.Text = Locale.Text("Saved.");
     }
 
     failed(message, kind) {
@@ -254,9 +254,9 @@ class RecorderForm extends Form {
         if (pipe)
             pipe.State = "Null";
         this.stopClock();
-        this.Meter.Value = 0;
+        Meter.Value = 0;
         this.showButtons();
-        this.LblStatus.Text = message + (kind ? " (" + kind + ")" : "");
+        LblStatus.Text = message + (kind ? " (" + kind + ")" : "");
     }
 
     /* The timer repaints, the watch is what is read: stopping either without
@@ -284,7 +284,7 @@ class RecorderForm extends Form {
 
         this._play = pipe;
         this.showButtons();
-        this.LblStatus.Text = Locale.Text("Playing…");
+        LblStatus.Text = Locale.Text("Playing…");
         pipe.State = "Playing";
     }
 
@@ -297,12 +297,12 @@ class RecorderForm extends Form {
         if (pipe)
             pipe.State = "Null";
         this.showButtons();
-        this.LblStatus.Text = Locale.Text("Ready.");
+        LblStatus.Text = Locale.Text("Ready.");
     }
 
     playFailed(message, kind) {
         this.stopPlayback();
-        this.LblStatus.Text = message + (kind ? " (" + kind + ")" : "");
+        LblStatus.Text = message + (kind ? " (" + kind + ")" : "");
     }
 
     /* ------------------------------------------------------------- the file */
@@ -315,11 +315,11 @@ class RecorderForm extends Form {
 
         const info = File.Info(this._path);
 
-        this.BtnPlay.Text    = File.Name(this._path);
-        this.BtnPlay.Tooltip = this._path;
-        this.BtnPlay.AccessibleName =
+        BtnPlay.Text    = File.Name(this._path);
+        BtnPlay.Tooltip = this._path;
+        BtnPlay.AccessibleName =
             Locale.Text("Play {0}", File.Name(this._path));
-        this.LblInfo.Text    = `${clock(wavSeconds(this._path))} · ${size(info.Size)}`;
+        LblInfo.Text    = `${clock(wavSeconds(this._path))} · ${size(info.Size)}`;
     }
 
     /* One place decides what each button can do: four handlers and the two
@@ -328,11 +328,11 @@ class RecorderForm extends Form {
     showButtons() {
         const busy = this._rec !== null || this._play !== null;
 
-        this.BtnRecord.Enabled = !busy;
-        this.BtnStop.Enabled   = busy;
-        this.BtnFolder.Enabled = !busy;
-        this.BtnPlay.Enabled   = !busy && this._path !== null;
-        this.Meter.Visible     = this._rec !== null;
+        BtnRecord.Enabled = !busy;
+        BtnStop.Enabled   = busy;
+        BtnFolder.Enabled = !busy;
+        BtnPlay.Enabled   = !busy && this._path !== null;
+        Meter.Visible     = this._rec !== null;
     }
 
     Form_Close() {

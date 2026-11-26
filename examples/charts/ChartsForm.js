@@ -65,14 +65,14 @@ class ChartsForm extends Form {
          * bottom, which is the chart that lies by drawing honestly. `Axis:
          * "Right"` gives it its own range, its own ticks and its own margin.
          */
-        this.Sales.Series = [
+        Sales.Series = [
             { Name: Locale.Text("2025"), Values: [12, 19, 7, 15] },
             { Name: Locale.Text("2026"), Values: [15, 12, 21, 18] },
             { Name: Locale.Text("Margin %"), Values: [31, 28, 35, 33],
               Color: "#e5a50a", Axis: "Right" },
         ];
 
-        this.Share.Labels = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
+        Share.Labels = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
                              "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
         /* One reading a second for six hours: a walk with a couple of spikes in
          * it, because a spike one sample wide is what tells min/max decimation
@@ -85,7 +85,7 @@ class ChartsForm extends Form {
             load.push(i === 9000 || i === 15000 ? 99 : at);
         }
         this.readings   = load;
-        this.Load.Series = [{ Name: Locale.Text("CPU %"), Values: load }];
+        Load.Series = [{ Name: Locale.Text("CPU %"), Values: load }];
 
         /*
          * **A time axis, which is `Marks` and not `Labels`.** Six labels spread
@@ -98,14 +98,14 @@ class ChartsForm extends Form {
         const marks = [];
         for (let h = 0; h * 3600 < n; h++)
             marks.push({ At: h * 3600, Text: Locale.Text("{0}h", String(h)) });
-        this.Load.Marks = marks;
+        Load.Marks = marks;
 
         /* The one series a pie reads, and the labels that name its slices. */
-        this.Mix.Series = [{ Values: [38, 24, 18, 12, 8] }];
+        Mix.Series = [{ Values: [38, 24, 18, 12, 8] }];
 
         /* The area chart stacks two series, which is the other half of `Stacked`:
          * bars and areas both do it, a line and a pie do not. */
-        this.Share.Series = [
+        Share.Series = [
             { Name: Locale.Text("Retail"),    Color: "#2ec27e",
               Values: [31.5, 33.1, 32.8, 35.0, 36.2, 35.8,
                        37.4, 38.0, 37.1, 39.6, 41.2, 40.5] },
@@ -113,15 +113,15 @@ class ChartsForm extends Form {
               Values: [12.0, 11.4, 13.2, 12.8, 14.1, 15.0,
                        14.4, 13.9, 15.6, 16.2, 15.8, 17.1] },
         ];
-        this.Share.Stacked = true;
-        this.Share.Legend  = "Bottom";
+        Share.Stacked = true;
+        Share.Legend  = "Bottom";
 
         /* Filled here and not in the .form: `Items` is prose, so the loader
          * would translate "Bar" and `Sales.Type` would be handed the
          * translation. These are the chart's own words. `ready` is still down,
          * so the `Select` this raises is ignored. */
-        this.CmbType.Items = ["Bar", "Line", "Area", "Pie", "Doughnut"];
-        this.CmbType.Text = "Bar";
+        CmbType.Items = ["Bar", "Line", "Area", "Pie", "Doughnut"];
+        CmbType.Text = "Bar";
         this.ready = true;
         this.say(Locale.Text("{0} readings in the bottom chart", String(n)));
     }
@@ -131,8 +131,8 @@ class ChartsForm extends Form {
      * a chart that cannot have a tooltip. */
     Sales_Select(series, at, value) {
         this.say(Locale.Text("Clicked {0} in {1}: {2}",
-                             this.Sales.Labels[at] || String(at),
-                             this.Sales.Series[series].Name,
+                             Sales.Labels[at] || String(at),
+                             Sales.Series[series].Name,
                              Locale.Number(value)));
     }
 
@@ -150,22 +150,22 @@ class ChartsForm extends Form {
     CmbType_Select() {
         if (!this.ready) return;
 
-        const want = this.CmbType.Text;
-        this.Sales.Type = want;
-        this.Load.Type  = ["Pie", "Doughnut", "Bar"].includes(want) ? "Line" : want;
+        const want = CmbType.Text;
+        Sales.Type = want;
+        Load.Type  = ["Pie", "Doughnut", "Bar"].includes(want) ? "Line" : want;
     }
 
     Mix_Select(series, at, value) {
-        this.say(Locale.Text("{0}: {1} of {2}", this.Mix.Labels[at],
+        this.say(Locale.Text("{0}: {1} of {2}", Mix.Labels[at],
                              Locale.Number(value),
-                             Locale.Number(this.Mix.Series[0].Values
+                             Locale.Number(Mix.Series[0].Values
                                                .reduce((a, b) => a + b, 0))));
     }
 
     ChkStack_Click() {
         if (!this.ready) return;
-        this.Sales.Stacked    = this.ChkStack.Active;
-        this.Sales.ShowValues = this.ChkStack.Active;
+        Sales.Stacked    = ChkStack.Active;
+        Sales.ShowValues = ChkStack.Active;
     }
 
     /*
@@ -176,13 +176,13 @@ class ChartsForm extends Form {
      */
     ChkCurve_Click() {
         if (!this.ready) return;
-        for (const c of [this.Share, this.Load]) c.Curved = this.ChkCurve.Active;
+        for (const c of [Share, Load]) c.Curved = ChkCurve.Active;
     }
 
     ChkGrid_Click() {
         if (!this.ready) return;
-        for (const c of [this.Sales, this.Share, this.Load])
-            c.Grid = this.ChkGrid.Active;
+        for (const c of [Sales, Share, Load])
+            c.Grid = ChkGrid.Active;
     }
 
     /*
@@ -192,8 +192,8 @@ class ChartsForm extends Form {
      */
     ChkReduce_Click() {
         if (!this.ready) return;
-        this.Load.Reduced = this.ChkReduce.Active;
-        this.Load.Refresh();
+        Load.Reduced = ChkReduce.Active;
+        Load.Refresh();
     }
 
     /*
@@ -214,29 +214,29 @@ class ChartsForm extends Form {
 
     BtnMeasure_Click() {
         const watch = new Stopwatch().Start();
-        const from  = this.Load.Document.frames || 0;
+        const from  = Load.Document.frames || 0;
 
-        this.BtnMeasure.Enabled = false;
-        const tick = Timer.Every(4, () => this.Load.Refresh());
+        BtnMeasure.Enabled = false;
+        const tick = Timer.Every(4, () => Load.Refresh());
 
         Timer.After(1000, () => {
             tick.Stop();
-            const fps = (this.Load.Document.frames - from) / (watch.Elapsed / 1000);
-            this.BtnMeasure.Enabled = true;
+            const fps = (Load.Document.frames - from) / (watch.Elapsed / 1000);
+            BtnMeasure.Enabled = true;
             this.say(Locale.Text("{0} readings, {1} — {2} frames/s, {3} ms drawn",
                                  String(this.readings.length),
-                                 this.ChkReduce.Active ? Locale.Text("decimated")
+                                 ChkReduce.Active ? Locale.Text("decimated")
                                                        : Locale.Text("every point"),
-                                 fps.toFixed(1), (this.Load.Document.drawn || 0).toFixed(1)));
+                                 fps.toFixed(1), (Load.Document.drawn || 0).toFixed(1)));
         });
     }
 
     BtnSave_Click() {
         const path = File.Join(Application.DataDirectory, "sales.png");
 
-        this.Sales.Save(path, 800, 400);
+        Sales.Save(path, 800, 400);
         this.say(Locale.Text("Saved {0}", path));
     }
 
-    say(text) { this.LblSaid.Text = text; }
+    say(text) { LblSaid.Text = text; }
 }

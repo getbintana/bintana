@@ -39,8 +39,8 @@ class Viewer extends Form {
          * takes -- and putting the words in the .form would have sent them
          * through the catalogue, where a translated "Cover" is a value the
          * runtime refuses. */
-        this.CmbFit.Items = this.Shown.PropertyOptions("Fit");
-        this.CmbFit.Text  = "Contain";
+        CmbFit.Items = Shown.PropertyOptions("Fit");
+        CmbFit.Text  = "Contain";
 
         this.open(Application.Arguments[0] || File.Join(Application.Directory, "images"));
     }
@@ -60,12 +60,12 @@ class Viewer extends Form {
                          .filter((f) => SHOWS.includes(File.Extension(f).toLowerCase()))
                          .sort(Locale.Compare);
 
-        this.Files.Items = this.files;
+        Files.Items = this.files;
         this.Text = File.Name(folder);
 
         if (!this.files.length) {
-            this.Shown.File = "";
-            this.LblAbout.Text = Locale.Text("No images in {0}", File.Name(folder));
+            Shown.File = "";
+            LblAbout.Text = Locale.Text("No images in {0}", File.Name(folder));
             return;
         }
         this.showAt(0);
@@ -99,7 +99,7 @@ class Viewer extends Form {
 
         const at = this.files.indexOf(File.Name(first));
         if (at >= 0) this.showAt(at);
-        else this.LblAbout.Text = Locale.Text("{0} is not an image this can show",
+        else LblAbout.Text = Locale.Text("{0} is not an image this can show",
                                               File.Name(first));
     }
 
@@ -109,23 +109,23 @@ class Viewer extends Form {
         if (index < 0 || index >= this.files.length) return;
 
         this.at = index;
-        this.Files.Index = index;      /* the list follows, whoever moved */
+        Files.Index = index;      /* the list follows, whoever moved */
 
         try {
-            this.Shown.File = File.Join(this.folder, this.files[index]);
+            Shown.File = File.Join(this.folder, this.files[index]);
         } catch (e) {
             /* A file this cannot read is not a reason to stop: say so, leave the
              * frame empty, and let the next one be chosen. */
-            this.Shown.File = "";
-            this.LblAbout.Text = e.message;
+            Shown.File = "";
+            LblAbout.Text = e.message;
             return;
         }
         this.fit();
     }
 
     Files_Select() {
-        if (this.Files.Index >= 0 && this.Files.Index !== this.at)
-            this.showAt(this.Files.Index);
+        if (Files.Index >= 0 && Files.Index !== this.at)
+            this.showAt(Files.Index);
     }
 
     BtnPrev_Click() { this.showAt(this.at - 1); }
@@ -139,17 +139,17 @@ class Viewer extends Form {
      * size may not have decoded yet, so that half still asks again.
      */
     fit(tries = 25) {
-        const room = this.View.Bounds();
+        const room = View.Bounds();
         if (room.Width && room.Height) {
             this.fitImage(tries);
             return;
         }
-        this.View.On("Allocated", () => this.fitImage(tries));
+        View.On("Allocated", () => this.fitImage(tries));
     }
 
     fitImage(tries) {
-        const room = this.View.Bounds();
-        const w = this.Shown.SourceWidth, h = this.Shown.SourceHeight;
+        const room = View.Bounds();
+        const w = Shown.SourceWidth, h = Shown.SourceHeight;
 
         if (!w || !h) {
             if (tries > 0) Timer.After(20, () => this.fitImage(tries - 1));
@@ -159,24 +159,24 @@ class Viewer extends Form {
     }
 
     zoomTo(zoom) {
-        this.Shown.Zoom = Math.min(Math.max(zoom, ZOOM_MIN), ZOOM_MAX);
+        Shown.Zoom = Math.min(Math.max(zoom, ZOOM_MIN), ZOOM_MAX);
         this.retitle();
     }
 
     retitle() {
-        if (!this.Shown.SourceWidth) return;
+        if (!Shown.SourceWidth) return;
 
-        this.LblAbout.Text = Locale.Text("{0}  ·  {1} x {2}  ·  {3}%",
+        LblAbout.Text = Locale.Text("{0}  ·  {1} x {2}  ·  {3}%",
                                          this.files[this.at] || "",
-                                         this.Shown.SourceWidth,
-                                         this.Shown.SourceHeight,
-                                         Math.round(this.Shown.Zoom * 100));
+                                         Shown.SourceWidth,
+                                         Shown.SourceHeight,
+                                         Math.round(Shown.Zoom * 100));
     }
 
     BtnFit_Click() { this.fit(); }
     BtnOne_Click() { this.zoomTo(1); }
-    BtnIn_Click()  { this.zoomTo(this.Shown.Zoom * ZOOM_STEP); }
-    BtnOut_Click() { this.zoomTo(this.Shown.Zoom / ZOOM_STEP); }
+    BtnIn_Click()  { this.zoomTo(Shown.Zoom * ZOOM_STEP); }
+    BtnOut_Click() { this.zoomTo(Shown.Zoom / ZOOM_STEP); }
 
     /*
      * `Fit` matters only while there is no zoom -- with one, the picture is the
@@ -184,8 +184,8 @@ class Viewer extends Form {
      * gives the room back its say.
      */
     CmbFit_Select() {
-        this.Shown.Zoom = 0;
-        this.Shown.Fit  = this.CmbFit.Text;
+        Shown.Zoom = 0;
+        Shown.Fit  = CmbFit.Text;
         this.retitle();
     }
 

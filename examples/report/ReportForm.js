@@ -59,7 +59,7 @@ class ReportForm extends Form {
             Locale.Compare(a.Category, b.Category) || Locale.Compare(a.Client, b.Client));
 
         this.localize();
-        this.ReportView.Data = rows;
+        ReportView.Data = rows;
         this.showPage();
     }
 
@@ -73,7 +73,7 @@ class ReportForm extends Form {
      * is the form's; this only fills the values that change between runs.
      */
     localize() {
-        const sec = this.ReportView.Sections;
+        const sec = ReportView.Sections;
 
         const band = (b) => {
             for (const el of (b && b.Elements) || []) {
@@ -94,10 +94,10 @@ class ReportForm extends Form {
     }
 
     showPage() {
-        this.LblPage.Text = Locale.Text("Page {0} of {1}",
-            String(this.ReportView.Page), String(this.ReportView.PageCount));
-        this.BtnPrev.Enabled = this.ReportView.Page > 1;
-        this.BtnNext.Enabled = this.ReportView.Page < this.ReportView.PageCount;
+        LblPage.Text = Locale.Text("Page {0} of {1}",
+            String(ReportView.Page), String(ReportView.PageCount));
+        BtnPrev.Enabled = ReportView.Page > 1;
+        BtnNext.Enabled = ReportView.Page < ReportView.PageCount;
     }
 
     /* The report says back where it is. Two events: `Prepared` when the pages
@@ -110,21 +110,21 @@ class ReportForm extends Form {
 
     /* **Assigning `Page` raises nothing** -- a property setter must not -- so
      * the buttons that turn it say so themselves. */
-    BtnPrev_Click() { this.ReportView.Page = this.ReportView.Page - 1; this.showPage(); }
+    BtnPrev_Click() { ReportView.Page = ReportView.Page - 1; this.showPage(); }
 
-    BtnNext_Click() { this.ReportView.Page = this.ReportView.Page + 1; this.showPage(); }
+    BtnNext_Click() { ReportView.Page = ReportView.Page + 1; this.showPage(); }
 
     /* One page, as a picture. `2` is 144 dpi: an A4 page is a 1190px-wide PNG.
      * This is what to reach for when a page is going into something else -- an
      * email, a slide -- and it is one file per page by construction. */
     BtnExport_Click() {
         const dir = Application.DataDirectory;
-        const n   = this.ReportView.PageCount;
+        const n   = ReportView.PageCount;
 
         for (let p = 1; p <= n; p++)
-            this.ReportView.Save(File.Join(dir, `statement-${p}.png`), p, 2);
+            ReportView.Save(File.Join(dir, `statement-${p}.png`), p, 2);
 
-        this.LblStatus.Text = Locale.Text("Saved {0} page(s) in {1}", String(n), dir);
+        LblStatus.Text = Locale.Text("Saved {0} page(s) in {1}", String(n), dir);
     }
 
     /* **The whole thing, as one document.** `SavePdf` draws every page the
@@ -135,9 +135,9 @@ class ReportForm extends Form {
     BtnPdf_Click() {
         const path = File.Join(Application.DataDirectory, "statement.pdf");
 
-        this.ReportView.SavePdf(path);
-        this.LblStatus.Text = Locale.Text("Saved {0} page(s) as {1}",
-                                          String(this.ReportView.PageCount), path);
+        ReportView.SavePdf(path);
+        LblStatus.Text = Locale.Text("Saved {0} page(s) as {1}",
+                                          String(ReportView.PageCount), path);
     }
 
     /* **And onto paper**, which is the one thing a statement of account is
@@ -156,8 +156,8 @@ class ReportForm extends Form {
      * to report: the person may have asked for two copies of page three.
      */
     BtnPrint_Click() {
-        this.ReportView.Send((sent) => {
-            this.LblStatus.Text = Locale.Text("Printed page(s) {0} to {1}, {2} copy/copies",
+        ReportView.Send((sent) => {
+            LblStatus.Text = Locale.Text("Printed page(s) {0} to {1}, {2} copy/copies",
                                               String(sent.From), String(sent.To),
                                               String(sent.Copies));
         });

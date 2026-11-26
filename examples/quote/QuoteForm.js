@@ -167,7 +167,7 @@ class QuoteForm extends Form {
             Message.Warning("{0}", opening.join("\n"));
 
         this.show();
-        this.TxtCustomer.SetFocus();
+        TxtCustomer.SetFocus();
     }
 
     /* --- the record onto the controls, and back ----------------------------
@@ -191,14 +191,14 @@ class QuoteForm extends Form {
          * blank customer back into a record that requires one, and the window
          * opened behind an error about a name nobody had been asked for yet.
          */
-        if (!this.CmbTax.Count)
-            this.CmbTax.Items = this.quote.PropertyOptions("Tax");
+        if (!CmbTax.Count)
+            CmbTax.Items = this.quote.PropertyOptions("Tax");
 
-        this.TxtCustomer.Text     = this.quote.Customer;
-        this.PckDate.Value        = this.quote.Date;
-        this.SpnDiscount.Value    = this.quote.Discount.Number();
-        this.CmbTax.Text          = this.quote.Tax;
-        this.SpnInstalments.Value = this.quote.Instalments;
+        TxtCustomer.Text     = this.quote.Customer;
+        PckDate.Value        = this.quote.Date;
+        SpnDiscount.Value    = this.quote.Discount.Number();
+        CmbTax.Text          = this.quote.Tax;
+        SpnInstalments.Value = this.quote.Instalments;
 
         this.showing = false;
 
@@ -229,11 +229,11 @@ class QuoteForm extends Form {
 
         try {
             this.quote.Apply({
-                Customer:    this.TxtCustomer.Text,
-                Date:        this.PckDate.Value,
+                Customer:    TxtCustomer.Text,
+                Date:        PckDate.Value,
                 Discount:    `${this.SpnDiscount.Value}`,
-                Tax:         this.CmbTax.Text,
-                Instalments: this.SpnInstalments.Value,
+                Tax:         CmbTax.Text,
+                Instalments: SpnInstalments.Value,
             });
         } catch (e) {
             Message.Error("{0}", e.message);
@@ -251,17 +251,17 @@ class QuoteForm extends Form {
     /* --- the lines ---------------------------------------------------------- */
 
     fill() {
-        this.List.Clear();
+        List.Clear();
         this.rows = [];
 
         for (const line of this.quote.Lines) {
             const row = this.row();
             this.rows.push(row);
-            this.List.Add(row);
+            List.Add(row);
         }
         for (let at = 0; at < this.quote.Lines.length; at++) this.paint(at);
 
-        this.List.Index = -1;
+        List.Index = -1;
         this.pick();
     }
 
@@ -308,7 +308,7 @@ class QuoteForm extends Form {
     }
 
     get selected() {
-        const at = this.List.Index;
+        const at = List.Index;
         return at < 0 ? null : this.quote.Lines[at];
     }
 
@@ -324,15 +324,15 @@ class QuoteForm extends Form {
         const line = this.selected;
 
         this.showing = true;
-        this.TxtWhat.Text     = line ? line.What : "";
-        this.TxtQuantity.Text = line ? `${line.Quantity.Trim()}` : "";
-        this.TxtPrice.Text    = line ? `${line.Price}` : "";
+        TxtWhat.Text     = line ? line.What : "";
+        TxtQuantity.Text = line ? `${line.Quantity.Trim()}` : "";
+        TxtPrice.Text    = line ? `${line.Price}` : "";
         this.showing = false;
 
-        for (const field of [this.TxtWhat, this.TxtQuantity, this.TxtPrice])
+        for (const field of [TxtWhat, TxtQuantity, TxtPrice])
             field.Enabled = line !== null;
 
-        this.BtnRemove.Enabled = line !== null;
+        BtnRemove.Enabled = line !== null;
     }
 
     List_Select() { this.pick(); }
@@ -358,9 +358,9 @@ class QuoteForm extends Form {
 
         try {
             line.Apply({
-                What:     this.TxtWhat.Text.trim(),
-                Quantity: this.TxtQuantity.Text.trim() || "0",
-                Price:    this.TxtPrice.Text.trim() || "0",
+                What:     TxtWhat.Text.trim(),
+                Quantity: TxtQuantity.Text.trim() || "0",
+                Price:    TxtPrice.Text.trim() || "0",
             });
         } catch (e) {
             /* The record refused it, so the record is unchanged — and the field
@@ -371,7 +371,7 @@ class QuoteForm extends Form {
             return;
         }
 
-        this.paint(this.List.Index);
+        this.paint(List.Index);
         this.total();
     }
 
@@ -402,18 +402,18 @@ class QuoteForm extends Form {
 
         const row = this.row();
         this.rows.push(row);
-        this.List.Add(row);
+        List.Add(row);
         this.paint(this.quote.Lines.length - 1);
 
-        this.List.Index = this.quote.Lines.length - 1;
+        List.Index = this.quote.Lines.length - 1;
         this.total();
 
-        this.TxtWhat.SetFocus();
-        this.TxtWhat.SelectAll();
+        TxtWhat.SetFocus();
+        TxtWhat.SelectAll();
     }
 
     BtnRemove_Click() {
-        const at = this.List.Index;
+        const at = List.Index;
         if (at < 0) return;
 
         this.quote.Lines.splice(at, 1);
@@ -430,12 +430,12 @@ class QuoteForm extends Form {
     total() {
         const { Subtotal: subtotal, Discount: off, Tax: vat, Total: total } = this.quote.Totals;
 
-        this.LblSubtotal.Text = Locale.Currency(subtotal);
+        LblSubtotal.Text = Locale.Currency(subtotal);
         /* Shown even at zero: a blank in the middle of a column of amounts reads
          * as something that failed, not as nothing taken off. */
-        this.LblDiscount.Text = `− ${Locale.Currency(off)}`;
-        this.LblTax.Text      = Locale.Currency(vat);
-        this.LblTotal.Text    = Locale.Currency(total);
+        LblDiscount.Text = `− ${Locale.Currency(off)}`;
+        LblTax.Text      = Locale.Currency(vat);
+        LblTotal.Text    = Locale.Currency(total);
 
         this.showInstalments(total);
     }
@@ -450,7 +450,7 @@ class QuoteForm extends Form {
         const many = this.quote.Instalments;
 
         if (many < 2 || !total.Sign) {
-            this.LblSplit.Text = "";
+            LblSplit.Text = "";
             return;
         }
 
@@ -464,7 +464,7 @@ class QuoteForm extends Form {
         const first  = `${shares[0]}`;
         const big    = shares.filter((one) => `${one}` === first).length;
 
-        this.LblSplit.Text = big === many
+        LblSplit.Text = big === many
             ? Locale.Text("{0} × {1}", many, Locale.Currency(shares[0]))
             : Locale.Text("{0} × {1} and {2} × {3}",
                           big, Locale.Currency(shares[0]),

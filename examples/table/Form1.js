@@ -122,8 +122,8 @@ class Form1 extends Form {
         /* The three the .form declares, kept as the logical set: the headings
          * come back with their text already translated, which is what the menu
          * shows and what the status line quotes. */
-        this.bigColumns = this.Big.Columns.map((c) => ({ ...c }));
-        this.Big.Count = BIG_ROWS;
+        this.bigColumns = Big.Columns.map((c) => ({ ...c }));
+        Big.Count = BIG_ROWS;
 
         /*
          * The label is written from a timer and not from `Data`, and that is
@@ -136,7 +136,7 @@ class Form1 extends Form {
         this.showHeld();
         this.showBig();
         this.showTree();
-        this.Files.SetFocus();
+        Files.SetFocus();
     }
 
     /* --- rows that nest -------------------------------------------------- */
@@ -156,13 +156,13 @@ class Form1 extends Form {
      */
     growTree() {
         for (const [key, parent, name, size, kind] of TREE) {
-            this.Tree.Add([kind, name, size], parent ? { Key: key, Parent: parent }
+            Tree.Add([kind, name, size], parent ? { Key: key, Parent: parent }
                                                      : { Key: key });
             /* Every row in the column carries one, or none: a hidden icon takes
              * no room, so a column where only some rows have one is ragged.
              * `iconFor` is the same question the other page asks -- the first
              * name this desktop actually has. */
-            this.Tree.SetIcon(key, 1, kind === "Folder" ? "folder" : iconFor(kind));
+            Tree.SetIcon(key, 1, kind === "Folder" ? "folder" : iconFor(kind));
         }
     }
 
@@ -172,7 +172,7 @@ class Form1 extends Form {
      * parent -- a child above its own parent is not an order -- and the
      * selection stays on the node it was on. */
     Tree_Sort(column, ascending) {
-        this.Tree.SortBy(column, ascending);
+        Tree.SortBy(column, ascending);
         this.showTree();
     }
 
@@ -181,13 +181,13 @@ class Form1 extends Form {
      * declared -- `ColumnOrder` is what a program keeps to restore the
      * person's order next time, with `MoveColumn`. */
     Tree_ColumnMove(column, position) {
-        this.LblStatus.Text = Locale.Text("Moved {0} to place {1}: {2}",
-            this.Tree.Columns[column].Text, String(position + 1),
-            this.Tree.ColumnOrder.map((c) => this.Tree.Columns[c].Text).join(", "));
+        LblStatus.Text = Locale.Text("Moved {0} to place {1}: {2}",
+            Tree.Columns[column].Text, String(position + 1),
+            Tree.ColumnOrder.map((c) => Tree.Columns[c].Text).join(", "));
     }
 
-    BtnExpand_Click()   { this.Tree.ExpandAll();   this.showTree(); }
-    BtnCollapse_Click() { this.Tree.CollapseAll(); this.showTree(); }
+    BtnExpand_Click()   { Tree.ExpandAll();   this.showTree(); }
+    BtnCollapse_Click() { Tree.CollapseAll(); this.showTree(); }
 
     /*
      * Removing a node takes its subtree with it, which is the answer this
@@ -195,13 +195,13 @@ class Form1 extends Form {
      * *the folder* and not *the row*.
      */
     BtnPrune_Click() {
-        const key = this.Tree.Key;
+        const key = Tree.Key;
 
         if (!key) {
-            this.LblTree.Text = Locale.Text("Choose a node first.");
+            LblTree.Text = Locale.Text("Choose a node first.");
             return;
         }
-        this.Tree.RemoveNode(key);
+        Tree.RemoveNode(key);
         this.showTree();
     }
 
@@ -211,13 +211,13 @@ class Form1 extends Form {
      * what a program keeps, since `Index` is a position in the visible list.
      */
     showTree() {
-        const key = this.Tree.Key;
+        const key = Tree.Key;
 
-        this.LblTree.Text = key
+        LblTree.Text = key
             ? Locale.Text("{0} nodes. Selected: {1} — row {2} of what is on screen, " +
                           "which is why the key is what to keep.",
-                          String(this.Tree.Count), key, String(this.Tree.Index))
-            : Locale.Text("{0} nodes, addressed by key.", String(this.Tree.Count));
+                          String(Tree.Count), key, String(Tree.Index))
+            : Locale.Text("{0} nodes, addressed by key.", String(Tree.Count));
     }
 
     /* ------------------------------------------------- rows it holds ---- */
@@ -230,14 +230,14 @@ class Form1 extends Form {
      * what keeps `Add(["a", "b", "c"])` the way a row is written.
      */
     addFile([name, size, kind]) {
-        this.Files.Add([name, size, kind]);
-        this.Files.SetIcon(this.Files.Count - 1, 0, iconFor(kind));
+        Files.Add([name, size, kind]);
+        Files.SetIcon(Files.Count - 1, 0, iconFor(kind));
     }
 
     BtnAdd_Click() {
-        const n = this.Files.Count + 1;
+        const n = Files.Count + 1;
         this.addFile([`New file ${n}.js`, `${n * 37} B`, "JavaScript"]);
-        this.Files.Index = this.Files.Count - 1;
+        Files.Index = Files.Count - 1;
     }
 
     /*
@@ -250,33 +250,33 @@ class Form1 extends Form {
      * turns "Many at once" on.
      */
     BtnDelete_Click() {
-        const rows = this.Files.Selection;
+        const rows = Files.Selection;
         if (!rows.length) {
             Message.Info("Nothing is selected.");
             return;
         }
-        for (const i of rows.slice().reverse()) this.Files.RemoveRow(i);
+        for (const i of rows.slice().reverse()) Files.RemoveRow(i);
         this.showHeld();
     }
 
     /* One cell, in place: the selection, the scroll position and every other
      * row's widgets survive, which is why a table has a cell setter at all. */
     BtnRename_Click() {
-        const at = this.Files.Index;
+        const at = Files.Index;
         if (at < 0) {
             Message.Info("Select a row first.");
             return;
         }
-        this.Files.SetCell(at, 0, `${this.Files.Cell(at, 0)} (renamed)`);
+        Files.SetCell(at, 0, `${this.Files.Cell(at, 0)} (renamed)`);
     }
 
     BtnClear_Click() {
-        this.Files.Clear();
+        Files.Clear();
         this.showHeld();
     }
 
     ChkMulti_Click() {
-        this.Files.MultiSelect = this.ChkMulti.Active;
+        Files.MultiSelect = ChkMulti.Active;
         this.showHeld();
     }
 
@@ -284,10 +284,10 @@ class Form1 extends Form {
 
     /* Double click, or Enter: the row is meant and not merely pointed at. */
     Files_Activate() {
-        const at = this.Files.Index;
+        const at = Files.Index;
         if (at >= 0)
-            Message.Info("{0} is {1}", this.Files.Cell(at, 0),
-                                       this.Files.Cell(at, 2));
+            Message.Info("{0} is {1}", Files.Cell(at, 0),
+                                       Files.Cell(at, 2));
     }
 
     /*
@@ -296,23 +296,23 @@ class Form1 extends Form {
      * mean two things. Here the table owns its rows, so the answer is one line.
      */
     Files_Sort(column, ascending) {
-        this.Files.SortBy(column, ascending);
-        this.LblStatus.Text = Locale.Text("Sorted by {0}, {1}",
-            this.Files.Columns[column].Text,
+        Files.SortBy(column, ascending);
+        LblStatus.Text = Locale.Text("Sorted by {0}, {1}",
+            Files.Columns[column].Text,
             ascending ? Locale.Text("ascending") : Locale.Text("descending"));
     }
 
     showHeld() {
-        const rows = this.Files.Selection;
+        const rows = Files.Selection;
 
-        this.LblHeld.Text = Locale.Text(
+        LblHeld.Text = Locale.Text(
             "{0} rows. Selected: {1}. Click a heading to sort; double click a row.",
-            this.Files.Count,
+            Files.Count,
             rows.length ? rows.join(", ") : Locale.Text("none"));
 
-        this.BtnDelete.Enabled = rows.length > 0;
-        this.BtnRename.Enabled = this.Files.Index >= 0;
-        this.BtnClear.Enabled  = this.Files.Count > 0;
+        BtnDelete.Enabled = rows.length > 0;
+        BtnRename.Enabled = Files.Index >= 0;
+        BtnClear.Enabled  = Files.Count > 0;
     }
 
     /* -------------------------------------------- rows it does not ------ */
@@ -387,9 +387,9 @@ class Form1 extends Form {
             shown.push(this.bigColumns[i]);
         }
 
-        this.Big.Columns = shown;
-        this.Big.Count = 0;
-        this.Big.Count = BIG_ROWS;
+        Big.Columns = shown;
+        Big.Count = 0;
+        Big.Count = BIG_ROWS;
     }
 
     /* The column is the visible one this click was over; the map turns it into
@@ -402,14 +402,14 @@ class Form1 extends Form {
 
         this.bigHidden.push(logical);
         this.applyBigColumns();
-        this.LblStatus.Text = Locale.Text("Column {0} is hidden.",
+        LblStatus.Text = Locale.Text("Column {0} is hidden.",
                                           this.bigColumns[logical].Text);
     }
 
     MnuBigShow_Click() {
         this.bigHidden = [];
         this.applyBigColumns();
-        this.LblStatus.Text = Locale.Text("Every column is shown again.");
+        LblStatus.Text = Locale.Text("Every column is shown again.");
     }
 
     Big_Sort(column, ascending) {
@@ -420,20 +420,20 @@ class Form1 extends Form {
          * it already is says every row changed, and GTK asks again for the ones
          * on screen. Nothing was reordered -- what changed is the answer.
          */
-        this.Big.Count = 0;
-        this.Big.Count = BIG_ROWS;
+        Big.Count = 0;
+        Big.Count = BIG_ROWS;
     }
 
     Big_Select() {
-        const at = this.Big.Index;
-        this.LblStatus.Text = at < 0 ? ""
+        const at = Big.Index;
+        LblStatus.Text = at < 0 ? ""
             : Locale.Text("Row {0} is selected", at);
     }
 
     showBig() {
         /* One literal, however long: joined with `+` only the first piece is
          * extracted, so no catalogue could ever match it. */
-        this.LblBig.Text = Locale.Text(
+        LblBig.Text = Locale.Text(
             "{0} rows, and {1} questions asked so far. Scroll, and watch the second number: a table that answers Data is only ever asked about what is on screen. Right click a heading to hide a column.",
             BIG_ROWS, this.dataCalls);
     }

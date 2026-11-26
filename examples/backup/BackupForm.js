@@ -67,9 +67,9 @@ class BackupForm extends Form {
     Form_Open() {
         const [from, to] = Application.Arguments;
 
-        this.TxtSource.Text = from || Environment.HomeDirectory;
-        this.TxtTarget.Text = to || File.Join(Environment.HomeDirectory, "Backup");
-        this.LblStatus.Text = Locale.Text("Choose a folder and press Back up.");
+        TxtSource.Text = from || Environment.HomeDirectory;
+        TxtTarget.Text = to || File.Join(Environment.HomeDirectory, "Backup");
+        LblStatus.Text = Locale.Text("Choose a folder and press Back up.");
 
         /* Two arguments is a request to start, which is also how this is run
          * without a pointer. */
@@ -81,14 +81,14 @@ class BackupForm extends Form {
 
     BtnSource_Click() {
         Dialog.SelectFolder(Locale.Text("Which folder to back up"),
-                            { Folder: this.TxtSource.Text },
-                            (path) => { this.TxtSource.Text = path; });
+                            { Folder: TxtSource.Text },
+                            (path) => { TxtSource.Text = path; });
     }
 
     BtnTarget_Click() {
         Dialog.SelectFolder(Locale.Text("Where to save the copies"),
-                            { Folder: this.TxtTarget.Text },
-                            (path) => { this.TxtTarget.Text = path; });
+                            { Folder: TxtTarget.Text },
+                            (path) => { TxtTarget.Text = path; });
     }
 
     /* --- starting and stopping ------------------------------------------- */
@@ -96,8 +96,8 @@ class BackupForm extends Form {
     BtnStart_Click() { this.start(); }
 
     start() {
-        const src = this.TxtSource.Text.trim();
-        const dst = this.TxtTarget.Text.trim();
+        const src = TxtSource.Text.trim();
+        const dst = TxtTarget.Text.trim();
 
         if (!File.IsDir(src)) {
             Message.Error("{0} is not a folder.", src);
@@ -129,10 +129,10 @@ class BackupForm extends Form {
 
         this.job = t;
         this.unreadable = 0;
-        this.Bar.Value = 0;
-        this.BtnStart.Enabled = false;
-        this.BtnStop.Enabled  = true;
-        this.LblStatus.Text   = Locale.Text("Reading {0} …", src);
+        Bar.Value = 0;
+        BtnStart.Enabled = false;
+        BtnStop.Enabled  = true;
+        LblStatus.Text   = Locale.Text("Reading {0} …", src);
         t.Start({ src, dst });
     }
 
@@ -142,7 +142,7 @@ class BackupForm extends Form {
 
         this.retire();
         this.idle();
-        this.LblStatus.Text = Locale.Text("Stopped. What was already copied is in place.");
+        LblStatus.Text = Locale.Text("Stopped. What was already copied is in place.");
     }
 
     /* The run is over, whatever it says from now on. `Stop()` asks the thread to
@@ -156,8 +156,8 @@ class BackupForm extends Form {
     }
 
     idle() {
-        this.BtnStart.Enabled = true;
-        this.BtnStop.Enabled  = false;
+        BtnStart.Enabled = true;
+        BtnStop.Enabled  = false;
     }
 
     /* --- what the task says ------------------------------------------------ */
@@ -165,41 +165,41 @@ class BackupForm extends Form {
     took(p) {
         if (!p.ok)
             this.unreadable++;
-        this.Bar.Value      = p.total ? (p.done / p.total) * 100 : 0;
-        this.LblStatus.Text = Locale.Text("{0} of {1}: {2}", p.done, p.total, p.rel);
+        Bar.Value      = p.total ? (p.done / p.total) * 100 : 0;
+        LblStatus.Text = Locale.Text("{0} of {1}: {2}", p.done, p.total, p.rel);
     }
 
     finished(r) {
         this.job = null;
         this.idle();
-        this.Bar.Value = 100;
+        Bar.Value = 100;
 
         const problems = r.bad.length;
         const saved    = r.bytesIn > 0 ? Math.round((1 - r.bytesOut / r.bytesIn) * 100) : 0;
         const summary  = Locale.Text("{0} files, {1} → {2} ({3}% smaller)",
                                      r.files - problems, size(r.bytesIn), size(r.bytesOut), saved);
 
-        this.LblStatus.Text = problems
+        LblStatus.Text = problems
             ? Locale.Text("{0} The copies of {1} files did not read back and were removed.", summary, problems)
             : summary;
-        print(this.LblStatus.Text);
+        print(LblStatus.Text);
 
         this.tell(problems
             ? Locale.Text("Backup finished with problems")
             : Locale.Text("Backup finished"),
-            this.LblStatus.Text, problems > 0);
+            LblStatus.Text, problems > 0);
     }
 
     failed(message) {
         this.job = null;
         this.idle();
-        this.LblStatus.Text = Locale.Text("The backup stopped: {0}", message);
+        LblStatus.Text = Locale.Text("The backup stopped: {0}", message);
         this.tell(Locale.Text("Backup failed"), message, true);
     }
 
     /* A toast, when somebody is not looking at this window. */
     tell(title, body, urgent) {
-        if (!this.ChkNotify.Active || this.Focused)
+        if (!ChkNotify.Active || this.Focused)
             return;
 
         Notification.Send(title, body, { Urgency: urgent ? "High" : "Normal",

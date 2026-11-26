@@ -203,21 +203,21 @@ class VectorForm extends Form {
         this.choose("pencil");
 
         /* The style controls apply to the path the Edit tool has, live. */
-        this.Colour.On("Change",     () => this.restyle());
-        this.FillColour.On("Change", () => this.restyle());
-        this.Alpha.On("Change",      () => this.restyle());
-        this.Brush.On("Change",      () => this.restyle());
-        this.ChkFill.On("Click",     () => this.restyle());
+        Colour.On("Change",     () => this.restyle());
+        FillColour.On("Change", () => this.restyle());
+        Alpha.On("Change",      () => this.restyle());
+        Brush.On("Change",      () => this.restyle());
+        ChkFill.On("Click",     () => this.restyle());
 
         /* The order of the selected path. */
-        this.BtnRaise.On("Click", () => this.raiseEdited());
-        this.BtnLower.On("Click", () => this.lowerEdited());
+        BtnRaise.On("Click", () => this.raiseEdited());
+        BtnLower.On("Click", () => this.lowerEdited());
 
         /* The sheet's size is the canvas' declaration in the `.form`, read here
          * so the two cannot drift -- and the blank page is the first step of
          * the history, size included. */
-        this.pageW   = this.Canvas.Width;
-        this.pageH   = this.Canvas.Height;
+        this.pageW   = Canvas.Width;
+        this.pageH   = Canvas.Height;
         this.history = [{ Shapes: [], W: this.pageW, H: this.pageH }];
         this.at      = 0;
 
@@ -640,19 +640,19 @@ class VectorForm extends Form {
         const s = this.shapes[this.edited];
         if (s.Kind === "image") return;      /* a picture has no colour of its own */
 
-        const line  = this.Colour.Value || "#000000";
+        const line  = Colour.Value || "#000000";
         const alpha = this.alpha();
 
         this.shapes[this.edited] = { ...s, Color: line, Alpha: alpha,
-                                     Width: this.Brush.Value,
-                                     Fill: this.ChkFill.Active,
-                                     FillColor: this.FillColour.Value || line,
+                                     Width: Brush.Value,
+                                     Fill: ChkFill.Active,
+                                     FillColor: FillColour.Value || line,
                                      FillAlpha: alpha };
 
         if (this.restyling) {
             this.history[this.at] = { Shapes: this.shapes.slice(),
                                       W: this.pageW, H: this.pageH };
-            this.Canvas.Redraw();
+            Canvas.Redraw();
         } else {
             this.commit();               /* clears the flag... */
             this.restyling = true;       /* ...and the adjustment rides it */
@@ -704,17 +704,17 @@ class VectorForm extends Form {
      */
 
     polyDown(x, y) {
-        const line  = this.Colour.Value || "#000000";
+        const line  = Colour.Value || "#000000";
         const alpha = this.alpha();
 
         if (!this.polyline) {
             this.polyline = {
                 Kind: "polyline", Points: [x, y], Closed: false,
-                Color: line, Alpha: alpha, Width: this.Brush.Value,
-                Fill: this.ChkFill.Active,
-                FillColor: this.FillColour.Value || line, FillAlpha: alpha,
+                Color: line, Alpha: alpha, Width: Brush.Value,
+                Fill: ChkFill.Active,
+                FillColor: FillColour.Value || line, FillAlpha: alpha,
             };
-            this.Canvas.Redraw();
+            Canvas.Redraw();
             return;
         }
 
@@ -730,7 +730,7 @@ class VectorForm extends Form {
         }
 
         first.push(x, y);
-        this.Canvas.Redraw();
+        Canvas.Redraw();
     }
 
     finishPolyline() {
@@ -740,7 +740,7 @@ class VectorForm extends Form {
         this.polyline = null;
 
         if (s.Points.length < 4) {            /* a click that made no line */
-            this.Canvas.Redraw();
+            Canvas.Redraw();
             return;
         }
 
@@ -787,7 +787,7 @@ class VectorForm extends Form {
 
         if (kind === "select") {
             this.marquee = { X0: x, Y0: y, X1: x, Y1: y };
-            this.Canvas.Redraw();
+            Canvas.Redraw();
             return;
         }
 
@@ -803,7 +803,7 @@ class VectorForm extends Form {
             return;
         }
 
-        const inked = kind === "eraser" ? PAPER : (this.Colour.Value || "#000000");
+        const inked = kind === "eraser" ? PAPER : (Colour.Value || "#000000");
         const alpha = kind === "eraser" ? 1 : this.alpha();
 
         /* The settings are taken once, when the stroke starts: changing the
@@ -813,23 +813,23 @@ class VectorForm extends Form {
             Kind:      kind,
             Color:     inked,
             Alpha:     alpha,
-            Fill:      this.ChkFill.Active,
-            FillColor: this.FillColour.Value || inked,
+            Fill:      ChkFill.Active,
+            FillColor: FillColour.Value || inked,
             FillAlpha: alpha,
             Width:     this.brushWidth(kind),
             Points:    kind === "pencil" || kind === "eraser" ? [x, y] : [],
             X0: x, Y0: y, X1: x, Y1: y,
         };
-        this.Canvas.Redraw();
+        Canvas.Redraw();
     }
 
     Canvas_MouseMove(x, y) {
         if (this.resizing) {                  /* the corner follows the pointer */
             this.pageW = Math.max(MIN_PAGE, Math.round(x));
             this.pageH = Math.max(MIN_PAGE, Math.round(y));
-            this.Canvas.Resize(this.pageW, this.pageH);
+            Canvas.Resize(this.pageW, this.pageH);
             this.showSize();
-            this.Canvas.Redraw();
+            Canvas.Redraw();
             return;
         }
 
@@ -841,40 +841,40 @@ class VectorForm extends Form {
 
             e.Moved = true;
             this.shapes[e.At] = s;
-            this.Canvas.Redraw();
+            Canvas.Redraw();
             return;
         }
 
         if (this.floating) {                  /* it follows the pointer, centred */
             this.floating.X0 = x - this.floating.W / 2;
             this.floating.Y0 = y - this.floating.H / 2;
-            this.Canvas.Redraw();
+            Canvas.Redraw();
             return;
         }
 
         if (this.marquee) {
             this.marquee.X1 = x;
             this.marquee.Y1 = y;
-            this.Canvas.Redraw();
+            Canvas.Redraw();
             return;
         }
 
         const s = this.drag;
         if (!s) {                             /* no button: the outline follows */
             this.pointer = { X: x, Y: y };
-            this.Canvas.Redraw();
+            Canvas.Redraw();
             return;
         }
 
         if (s.Points.length) s.Points.push(x, y);
         s.X1 = x;
         s.Y1 = y;
-        this.Canvas.Redraw();
+        Canvas.Redraw();
     }
 
     Canvas_MouseLeave() {
         this.pointer = null;
-        this.Canvas.Redraw();
+        Canvas.Redraw();
     }
 
     Canvas_MouseUp(x, y) {
@@ -896,7 +896,7 @@ class VectorForm extends Form {
 
             this.editing = null;
             if (e.Moved) this.commit();
-            else this.Canvas.Redraw();
+            else Canvas.Redraw();
             return;
         }
 
@@ -935,7 +935,7 @@ class VectorForm extends Form {
             this.resizing = null;
             this.pageW = was.W;
             this.pageH = was.H;
-            this.Canvas.Resize(this.pageW, this.pageH);
+            Canvas.Resize(this.pageW, this.pageH);
             this.showSize();
         } else if (this.editing) {
             const e = this.editing;
@@ -945,7 +945,7 @@ class VectorForm extends Form {
         }
         this.marquee = null;
         this.drag    = null;
-        this.Canvas.Redraw();
+        Canvas.Redraw();
     }
 
     /* A double click ends the polyline, the point it landed having already
@@ -976,17 +976,17 @@ class VectorForm extends Form {
         }
         if (key !== "polyline") this.finishPolyline();
 
-        this.Canvas.Redraw();           /* the ring is the tool's size */
+        Canvas.Redraw();           /* the ring is the tool's size */
     }
 
     /* The opacity slider, as the 0..1 an `rgba()` colour takes. */
     alpha() {
-        return Math.max(0, Math.min(1, this.Alpha.Value / 100));
+        return Math.max(0, Math.min(1, Alpha.Value / 100));
     }
 
     brushWidth(kind) {
-        return kind === "eraser" ? Math.max(12, this.Brush.Value * 4)
-                                 : this.Brush.Value;
+        return kind === "eraser" ? Math.max(12, Brush.Value * 4)
+                                 : Brush.Value;
     }
 
     /* ---------------------------------------------------------------- the model
@@ -1012,7 +1012,7 @@ class VectorForm extends Form {
         this.shapes = state.Shapes.slice();
         this.pageW  = state.W;
         this.pageH  = state.H;
-        this.Canvas.Resize(this.pageW, this.pageH);
+        Canvas.Resize(this.pageW, this.pageH);
         this.selection = null;
         this.edited    = null;                /* the index may mean another path now */
         this.editing   = null;
@@ -1037,13 +1037,13 @@ class VectorForm extends Form {
     /* One place that answers the buttons and the frame, so a way in that
      * forgets one of them cannot leave the bar lying about it. */
     restack() {
-        this.BtnUndo.Enabled  = this.at > 0;
-        this.BtnRedo.Enabled  = this.at < this.history.length - 1;
-        this.BtnCopy.Enabled  = this.selection !== null;
-        this.BtnRaise.Enabled = this.edited !== null &&
+        BtnUndo.Enabled  = this.at > 0;
+        BtnRedo.Enabled  = this.at < this.history.length - 1;
+        BtnCopy.Enabled  = this.selection !== null;
+        BtnRaise.Enabled = this.edited !== null &&
                                 this.edited < this.shapes.length - 1;
-        this.BtnLower.Enabled = this.edited !== null && this.edited > 0;
-        this.Canvas.Redraw();
+        BtnLower.Enabled = this.edited !== null && this.edited > 0;
+        Canvas.Redraw();
     }
 
     /* ------------------------------------------------------------------ tools */
@@ -1062,7 +1062,7 @@ class VectorForm extends Form {
      * same objects, so a field written in place would rewrite the past.
      */
     bucket(x, y) {
-        const ink = this.FillColour.Value || this.Colour.Value || "#000000";
+        const ink = FillColour.Value || Colour.Value || "#000000";
 
         for (let i = this.shapes.length - 1; i >= 0; i--) {
             const s = this.shapes[i];
@@ -1132,7 +1132,7 @@ class VectorForm extends Form {
         if (size.Width > this.pageW || size.Height > this.pageH) {
             this.pageW = Math.max(this.pageW, size.Width);
             this.pageH = Math.max(this.pageH, size.Height);
-            this.Canvas.Resize(this.pageW, this.pageH);
+            Canvas.Resize(this.pageW, this.pageH);
         }
 
         this.shapes.unshift({
@@ -1223,7 +1223,7 @@ class VectorForm extends Form {
             }
 
             const w = probe.SourceWidth, h = probe.SourceHeight;
-            const box = this.Canvas.Bounds();
+            const box = Canvas.Bounds();
             const at  = this.pointer || { X: box.Width / 2, Y: box.Height / 2 };
 
             this.floating = {
@@ -1245,11 +1245,11 @@ class VectorForm extends Form {
     /* The page alone, written: the chrome the screen adds is not part of the
      * file, and `exporting` is what keeps the handler from adding it. */
     write(path) {
-        const box = this.Canvas.Bounds();
+        const box = Canvas.Bounds();
 
         try {
             this.exporting = true;
-            this.Canvas.Save(path, box.Width, box.Height);
+            Canvas.Save(path, box.Width, box.Height);
         } catch (e) {
             Message.Error(Locale.Text("Cannot save {0}: {1}", path, e.message));
             return;
@@ -1281,7 +1281,7 @@ class VectorForm extends Form {
 
         if (key === "Escape" && this.polyline) {
             this.polyline = null;
-            this.Canvas.Redraw();
+            Canvas.Redraw();
             return true;
         }
         if (key === "Escape" && this.floating) {
@@ -1308,18 +1308,18 @@ class VectorForm extends Form {
      * reminder back, because a hint that disappears after the first save is a
      * hint the next person does not get. */
     say(text) {
-        this.LblHint.Text = text;
+        LblHint.Text = text;
         Timer.After(3000, () => this.hint());
     }
 
     /* The size, live, while the corner is being dragged: the label is the one
      * place the page's measurements are told. */
     showSize() {
-        this.LblHint.Text = Locale.Text("Page {0} x {1}", this.pageW, this.pageH);
+        LblHint.Text = Locale.Text("Page {0} x {1}", this.pageW, this.pageH);
     }
 
     hint() {
-        this.LblHint.Text = Locale.Text(
+        LblHint.Text = Locale.Text(
             "Page {0} x {1} · 1–9 pick a tool · the corner resizes the page",
             this.pageW, this.pageH);
     }
