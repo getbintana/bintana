@@ -413,7 +413,18 @@ bool bta_message_show(int kind, const char *text, JSContext *ctx,
     GtkWidget *win = g_object_new(GTK_TYPE_WINDOW,
                                   "accessible-role", GTK_ACCESSIBLE_ROLE_ALERT_DIALOG,
                                   NULL);
-    GtkWindow *parent = gtk_application_get_active_window(app->gapp);
+    /*
+     * **The form whose handler asked**, not the active window: a Message raised
+     * in `Form_Open` used to be transient for whatever was active before the
+     * form was presented, and a Message from a background handler was parented
+     * to the window the person happened to be looking at. `bta_current_form`
+     * is the dispatch's answer; the active window is the fallback for a timer
+     * callback or an action.
+     */
+    BtaWidget *current = bta_current_form();
+    GtkWindow *parent  = current && !current->closed && GTK_IS_WINDOW(current->gtk)
+                             ? GTK_WINDOW(current->gtk)
+                             : gtk_application_get_active_window(app->gapp);
 
     gtk_window_set_title(GTK_WINDOW(win), app->name ? app->name : "");
     gtk_window_set_modal(GTK_WINDOW(win), TRUE);
@@ -859,6 +870,30 @@ static JSValue js_app_get_theme(JSContext *ctx, JSValueConst this_val)
     return JS_NewString(ctx, theme_forced ? theme_forced : "");
 }
 
+/* One answer for both questions: the form as the program sees it, or null.
+ * `closed` is checked because a handler may close the form and ask again in
+ * the same turn; `gtk` because a form that has not been shown has no window
+ * to parent anything against, though it can still be the current form (see
+ * `Form_Open`). */
+static JSValue js_app_form_value(JSContext *ctx, BtaWidget *w)
+{
+    if (!w || w->closed || JS_IsUndefined(w->self))
+        return JS_NULL;
+    return JS_DupValue(ctx, w->self);
+}
+
+static JSValue js_app_current_form(JSContext *ctx, JSValueConst this_val,
+                                   int argc, JSValueConst *argv)
+{
+    return js_app_form_value(ctx, bta_current_form());
+}
+
+static JSValue js_app_active_form(JSContext *ctx, JSValueConst this_val,
+                                  int argc, JSValueConst *argv)
+{
+    return js_app_form_value(ctx, bta_active_form());
+}
+
 static JSValue js_app_set_theme(JSContext *ctx, JSValueConst this_val, JSValueConst val)
 {
     /* A word and only one of three: `Theme = true` or `"Dark mode"` doing
@@ -901,6 +936,57 @@ static const JSCFunctionListEntry app_props[] = {
     JS_CGETSET_DEF("Theme", js_app_get_theme, js_app_set_theme),
 };
 
+/*
+ * The prelude's Toast needs a box it can reach in every window, and the shape
+ * of that box is the runtime's: the JS class builds a Panel, this puts it in
+ * the layer and takes it out. Internal -- the public verb is `Toast`, and the
+ * layer is not a control a form declares.
+ */
+static JSValue js_toast_show(JSContext *ctx, JSValueConst this_val,
+                             int argc, JSValueConst *argv)
+{
+    if (argc < 3)
+        return JS_FALSE;
+
+    BtaWidget *form  = bta_widget_of(argv[0]);
+    BtaWidget *panel = bta_widget_of(argv[1]);
+    if (!form || !form->is_form || form->closed || !form->toast_box ||
+        !panel || !panel->gtk)
+        return JS_FALSE;
+
+    const char *where = JS_ToCString(ctx, argv[2]);
+    if (!where)
+        return JS_EXCEPTION;
+    gboolean top = !g_ascii_strcasecmp(where, "Top");
+    JS_FreeCString(ctx, where);
+
+    GtkWidget *box = form->toast_box;
+    GtkWidget *child;
+    while ((child = gtk_widget_get_first_child(box)))
+        gtk_box_remove(GTK_BOX(box), child);
+
+    gtk_box_append(GTK_BOX(box), panel->gtk);
+    gtk_widget_set_halign(box, GTK_ALIGN_CENTER);
+    gtk_widget_set_valign(box, top ? GTK_ALIGN_START : GTK_ALIGN_END);
+    gtk_widget_set_visible(box, TRUE);
+    return JS_TRUE;
+}
+
+static JSValue js_toast_hide(JSContext *ctx, JSValueConst this_val,
+                             int argc, JSValueConst *argv)
+{
+    BtaWidget *form = argc > 0 ? bta_widget_of(argv[0]) : NULL;
+    if (!form || !form->is_form || form->closed || !form->toast_box)
+        return JS_FALSE;
+
+    GtkWidget *box = form->toast_box;
+    GtkWidget *child;
+    while ((child = gtk_widget_get_first_child(box)))
+        gtk_box_remove(GTK_BOX(box), child);
+    gtk_widget_set_visible(box, FALSE);
+    return JS_TRUE;
+}
+
 /* Answers false when a library carried a native plugin that cannot be used, in
  * which case the caller stops the program. See bta_plugins_load. */
 static bool install_globals(BtaApp *app)
@@ -910,6 +996,19 @@ static bool install_globals(BtaApp *app)
 
     JS_SetPropertyStr(ctx, global, "print",
                       JS_NewCFunction(ctx, js_print, "print", 1));
+
+    /* __toastShow(form, panel, [position]) -> bool
+     *   internal: put a panel in the form's toast layer and answer whether it
+     *   could. The public door is `Toast`, whose prelude class owns the panel,
+     *   the timer and replacement; this half is the window's
+     */
+    JS_SetPropertyStr(ctx, global, "__toastShow",
+                      JS_NewCFunction(ctx, js_toast_show, "__toastShow", 3));
+    /* __toastHide(form) -> bool
+     *   internal: take whatever the toast layer holds out and hide it
+     */
+    JS_SetPropertyStr(ctx, global, "__toastHide",
+                      JS_NewCFunction(ctx, js_toast_hide, "__toastHide", 1));
 
     /*
      * The runtime's own version, out of the one place it is declared:
@@ -970,6 +1069,23 @@ static bool install_globals(BtaApp *app)
      *   opens, a data file that ships with the application
      */
     JS_SetPropertyStr(ctx, application, "Directory", JS_NewString(ctx, app->dir));
+    /* CurrentForm() -> Form|null
+     *   the form whose event handler is running, or `null` outside one (a
+     *   timer callback, an action, a library function called later). It is
+     *   the form `this` would be in a handler, without needing `this`; a
+     *   component's handler answers with the form that hosts it. A closed
+     *   form is `null`. Under a project with a `main` it is always `null`
+     */
+    JS_SetPropertyStr(ctx, application, "CurrentForm",
+                      JS_NewCFunction(ctx, js_app_current_form, "CurrentForm", 0));
+    /* ActiveForm() -> Form|null
+     *   the form of the application's active window, or `null` when that
+     *   window is not one of the program's forms (a `Message`, a dialog of
+     *   another kind). It is what a timer callback has when it wants the
+     *   window a person is looking at
+     */
+    JS_SetPropertyStr(ctx, application, "ActiveForm",
+                      JS_NewCFunction(ctx, js_app_active_form, "ActiveForm", 0));
     /* Quit(code)
      *   quit with that exit status. `0` is *it worked*, and a console tool
      *   that answers a question answers with this. A `code` that is not a

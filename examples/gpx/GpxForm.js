@@ -963,7 +963,6 @@ class GpxForm extends Form {
         }
 
         LblTitle.Text = this.track.Name || File.Name(this.path);
-        LblStats.Text = Locale.Text("Saved — the extensions are still there");
-        Timer.After(3000, () => this.showStats());
+        Toast.New("Saved — the extensions are still there").Show();
     }
 }

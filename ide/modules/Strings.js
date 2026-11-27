@@ -43,6 +43,7 @@ const CALLS = [
     { call: "Message.Info",    args: 1, ctxt: false },
     { call: "Message.Warning", args: 1, ctxt: false },
     { call: "Message.Error",   args: 1, ctxt: false },
+    { call: "Toast.New",       args: 1, ctxt: false },
     /* The IDE's two dialog helpers, whose leading arguments are prose. They do
      * not translate by themselves -- what a caller passes reaches a form's
      * `Text`, which only the `.form` loader puts through a catalogue -- so the

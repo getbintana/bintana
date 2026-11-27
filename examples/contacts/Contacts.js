@@ -218,19 +218,16 @@ class Contacts extends Form {
      * `Clipboard.Copy` is immediate — the copying half of the clipboard is a call,
      * and only pasting is an answer that has to arrive.
      *
-     * The status line says what happened and then goes back to saying what it
-     * says: a confirmation that stays forever stops being one, and there is
-     * nowhere else on this window for it. `Timer.After` is the whole mechanism,
-     * and a second copy inside those seconds simply arms another one — both end
-     * up calling `showCount`, which works out the truth from scratch either way.
+     * The confirmation is a Toast: it does not take the count off the status
+     * line, it does not take the focus, and the newest one replaces the last
+     * without a timer of its own to be cancelled.
      */
     BtnCopy_Click() {
         const contact = this.selected;
         if (!contact) return;
 
         Clipboard.Copy(contact.Phone);
-        LblCount.Text = Locale.Text("Copied {0}", contact.Phone);
-        Timer.After(3000, () => this.showCount());
+        Toast.New("Copied {0}", contact.Phone).Show();
     }
 
     /* The button inside the field is `edit-clear-symbolic`, so it clears — an icon

@@ -43,7 +43,7 @@ class NotifyForm extends Form {
         LblToast.Text  = text;
         /* The two state colours plain GTK has; `error` reads on a label. */
         LblToast.Style = failed ? "error" : "";
-        Toast.Visible  = true;
+        Banner.Visible  = true;
 
         if (this.hider) this.hider.Stop();
         this.hider = Timer.After(failed ? 6000 : 2500, () => this.dismiss());
@@ -52,7 +52,7 @@ class NotifyForm extends Form {
     dismiss() {
         if (this.hider) this.hider.Stop();
         this.hider = null;
-        Toast.Visible = false;
+        Banner.Visible = false;
     }
 
     BtnDismiss_Click() { this.dismiss(); }

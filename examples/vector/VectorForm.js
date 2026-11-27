@@ -1304,12 +1304,10 @@ class VectorForm extends Form {
         return false;
     }
 
-    /* One status line for the buttons: what just happened, and then the
-     * reminder back, because a hint that disappears after the first save is a
-     * hint the next person does not get. */
+    /* What just happened, over the window: the hint label keeps the reminder
+     * that is true after the action, and a newer message replaces the last. */
     say(text) {
-        LblHint.Text = text;
-        Timer.After(3000, () => this.hint());
+        Toast.New(text).Show();
     }
 
     /* The size, live, while the corner is being dragged: the label is the one

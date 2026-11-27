@@ -511,6 +511,42 @@ bool bta_widget_drawn(BtaWidget *w)
     return false;
 }
 
+/*
+ * **The form whose handler is running**, which no argument names.
+ *
+ * `Message` and a Toast need a window, and a toast needs the form's own host:
+ * the active window is not the form that opened a dialog in `Form_Open` (it is
+ * shown after the handler), and a handler in a background window is not the
+ * active one. The dispatch knows both -- `w` is the form itself for its own
+ * events and the control for a control's -- so it says so for the length of
+ * the call and no longer. A handler may close the form; the pointer is not
+ * dereferenced after `JS_Call`.
+ *
+ * A component is not a window: its own events answer with the form that hosts
+ * it, which is where a toast would have to live.
+ */
+static BtaWidget *current_form = NULL;
+
+BtaWidget *bta_current_form(void)
+{
+    return current_form;
+}
+
+static BtaWidget *emit_form_of(BtaWidget *w)
+{
+    int guard = 0;
+
+    while (w && !w->is_form && guard++ < 64) {
+        if (JS_IsUndefined(w->form))
+            return NULL;
+        BtaWidget *up = bta_widget_of(w->form);
+        if (!up || up == w)
+            return NULL;
+        w = up;
+    }
+    return w && w->is_form ? w : NULL;
+}
+
 static JSValue emit_on(JSContext *ctx, BtaWidget *w, JSValueConst form,
                        const char *name, const char *event,
                        int argc, JSValueConst *argv, bool *threw)
@@ -580,7 +616,17 @@ static JSValue emit_on(JSContext *ctx, BtaWidget *w, JSValueConst form,
         char   *said   = prof && name && *name ? g_strdup(name) : NULL;
         JSValue holder = JS_DupValue(ctx, self);
 
+        BtaWidget *owner = w ? emit_form_of(w) : NULL;
+        if (!owner && JS_IsObject(form))
+            owner = emit_form_of(bta_widget_of(form));
+
+        BtaWidget *was = current_form;
+        if (owner)
+            current_form = owner;
+
         result = JS_Call(ctx, fn, holder, argc, argv);
+
+        current_form = was;
 
         /* Read before the label below: the profiler's own string work is not
          * part of what the handler took. */
@@ -10196,6 +10242,10 @@ static void widget_finalizer(JSRuntime *rt, JSValue val)
     JS_FreeValueRT(rt, w->painter);
     JS_FreeValueRT(rt, w->handlers);
     JS_FreeValueRT(rt, w->decimal);
+
+    /* The window owns the stage that owns this; our reference is only what
+     * lets a pending timer ask whether the form is still there. */
+    g_clear_object(&w->toast_box);
 
     if (w->gtk) {
         /*

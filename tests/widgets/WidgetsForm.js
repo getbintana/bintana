@@ -741,6 +741,7 @@ const TESTS = [
     "Caption", "LabelWrap", "LabelEllipsize", "ChildRefs", "DragDrop", "Errors", "Component", "Namespace", "FormScope",
     "CuratedLanguage", "ReferenceHint", "NotAFunction", "LongAppend", "StringSearch", "StyleSameValue", "Dictionary", "Csv", "Regex", "Bytes", "Hash", "Cipher", "Random", "Gzip", "Zlib", "Zip", "ZipWrite", "Screen", "JsonFiles", "XmlFiles", "XmlWrite", "XmlRecord", "XmlOrder", "XmlSchema", "Keyring", "Log", "Privilege", "Apply", "TimerShorthand", "Terminal",
     "Settings", "Parts", "Timer", "ArgumentRefusals", "Icons", "Font", "Style", "Radius", "Padding", "Shadow", "StyleRule",
+    "Toast",
     "ColorButton",
     "ColorDialog", "FontDialog", "FileDialog", "Dialog", "IconList", "FormIcon", "ButtonClick",
     "Available", "TextProperties", "ClassIntrospection", "LibraryEvents", "Signatures", "Locale", "LocaleRead", "TranslatedForm", "Fill", "DesignValues",
@@ -13847,6 +13848,75 @@ class Form1 extends Form {
         eq("and read back whole", Zip.Open(at("many.zip")).Entries.length, 65534);
 
         Directory.DeleteTree(dir);
+    }
+
+    /* --- Toast -------------------------------------------------------------
+     *
+     * The form is implicit: `Show()` in a handler uses `Application.CurrentForm`,
+     * which is `this` for the length of the call -- `Form_Open` included. The
+     * newest wins, the action runs on its button and the toast leaves by itself
+     * (or with `Dismiss`), and the panel is a normal control: it is measured in
+     * the form's toast layer, at the bottom centre.
+     */
+    testToast() {
+        eq("a handler knows the form it runs in", Application.CurrentForm(), this);
+
+        /* A control's own handler is the same dispatch: the current form is
+         * the one the control belongs to, not only `Form_Open`. */
+        let seen = null;
+        const btn = new Button();
+        btn.On("Click", () => { seen = Application.CurrentForm(); });
+        this.Add(btn);
+        btn.Click();
+        eq("a control's handler also knows its form", seen, this);
+        this.Remove(btn);
+
+        const first = Toast.New("Saved").Duration(0).Show();
+        check("a toast shows", !!first);
+        if (!first) return;
+        eq("with the words it was given", first.Children[0].Text, "Saved");
+        eq("and it is the form's current toast", Toast.Current(this), first);
+
+        const second = Toast.New("Replaced").Duration(0).Show();
+        eq("a second toast replaces the first", Toast.Current(this), second);
+        eq("with its own words", second.Children[0].Text, "Replaced");
+
+        let undone = false;
+        const third = Toast.New("Deleted")
+                           .Duration(0)
+                           .Action(Locale.Text("Undo"), () => { undone = true; })
+                           .Show();
+        eq("an action sits beside the words", third.Children[1].Text, "Undo");
+        third.Children[1].Click();
+        check("the action runs", undone);
+        eq("and takes the toast with it", Toast.Current(this), null);
+
+        Toast.New("Earlier").Duration(0.05).Show();
+        until("a timed toast leaves by itself", () => Toast.Current(this) === null, () => {
+            check("...and it did", Toast.Current(this) === null);
+
+            /* In a timer there is no handler and no current form; the form is
+             * named. (The no-argument path is what a handler uses, above.) */
+            const placed = Toast.New("Placed").Duration(0).Show(this);
+            check("a toast shows from a timer", !!placed);
+            if (!placed) return;
+
+            until("the panel is laid out", () => placed.Bounds().Width > 0, () => {
+                const b = placed.Bounds();
+                const f = this.Bounds();
+
+                check("the toast is at the bottom",
+                      b.Y + b.Height >= f.Height - 40 &&
+                      b.Y + b.Height <= f.Height,
+                      JSON.stringify(b) + " in " + JSON.stringify(f));
+                check("and centred",
+                      Math.abs((b.X + b.Width / 2) - (f.Width / 2)) <= 5,
+                      JSON.stringify(b) + " in " + JSON.stringify(f));
+
+                Toast.Dismiss(this);
+                eq("Dismiss takes it out", Toast.Current(this), null);
+            });
+        });
     }
 
     /* --- Clipboard ----------------------------------------------------------

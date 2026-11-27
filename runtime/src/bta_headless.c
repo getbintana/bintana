@@ -161,6 +161,12 @@ static int core_status(void)
     return headless_uncaught ? 1 : 0;
 }
 
+static JSValue js_application_no_form(JSContext *ctx, JSValueConst this_val,
+                                     int argc, JSValueConst *argv)
+{
+    return JS_NULL;
+}
+
 static void install_application(JSContext *ctx, JSValueConst global,
                                 const char *directory, const char *name,
                                 const char *version, const char *id,
@@ -172,6 +178,24 @@ static void install_application(JSContext *ctx, JSValueConst global,
 
     JS_SetPropertyStr(ctx, application, "Directory",
                       JS_NewString(ctx, directory ? directory : ""));
+    /* CurrentForm() -> Form|null
+     *   the form whose event handler is running, or `null` outside one (a
+     *   timer callback, an action, a library function called later). It is
+     *   the form `this` would be in a handler, without needing `this`; a
+     *   component's handler answers with the form that hosts it. A closed
+     *   form is `null`. Under a project with a `main` it is always `null`
+     */
+    JS_SetPropertyStr(ctx, application, "CurrentForm",
+                      JS_NewCFunction(ctx, js_application_no_form, "CurrentForm", 0));
+    /* ActiveForm() -> Form|null
+     *   the form of the application's active window, or `null` when that
+     *   window is not one of the program's forms (a `Message`, a dialog of
+     *   another kind). It is what a timer callback has when it wants the
+     *   window a person is looking at; a project with a `main` has no window,
+     *   so it is always `null`
+     */
+    JS_SetPropertyStr(ctx, application, "ActiveForm",
+                      JS_NewCFunction(ctx, js_application_no_form, "ActiveForm", 0));
     JS_SetPropertyStr(ctx, application, "Name",
                       JS_NewString(ctx, name ? name : ""));
     JS_SetPropertyStr(ctx, application, "Version",

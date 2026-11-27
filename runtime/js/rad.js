@@ -771,6 +771,204 @@ GLOBAL.Timer = class Timer extends FormPart {
 formPartTypes.Timer = GLOBAL.Timer;
 
 /* ------------------------------------------------------------------------
+ * Toast -- a message over the window that asks nothing.
+ *
+ *   Toast.New("Saved").Show();
+ *   Toast.New("Card deleted")
+ *        .Action(Locale.Text("Undo"), () => this.undo())
+ *        .Show();
+ *
+ * The newest replaces the previous one in the same form and resets its timer;
+ * a message is not a queue. It takes no focus, blocks nothing and leaves on
+ * its own -- three seconds, six for an error, or never with `Duration(0)`
+ * (closed by its ✕, by `Toast.Dismiss()` or by the action). The action runs
+ * on its button and on nothing else: a click elsewhere does not dismiss it.
+ *
+ * **The form is implicit.** `Show()` uses `Application.CurrentForm()` -- the
+ * form whose event is running, `Form_Open` included -- and falls back to the
+ * active window for a timer or a library call. `Show(form)` names one for a
+ * background window; a program with no window prints the message to stdout,
+ * like `Message` does under a `main`.
+ *
+ * The host is the runtime's: every window has a toast layer over its surface,
+ * so the message follows the edge when the window is resized, and the panel a
+ * `Show()` answers is measured and styled like any other control.
+ * ---------------------------------------------------------------------- */
+
+/* One toast per form, the newest winning.  The form is the key, so a closed
+ * one takes its panel and timer with it. */
+const toastStates = new WeakMap();
+
+/* The form a call is about: the one named, the one whose event is running, or
+ * the one in the active window -- in that order. */
+function toastForm(form) {
+    return form || Application.CurrentForm() || Application.ActiveForm() || null;
+}
+
+/* Stop the timer, take the panel out and forget it.  Answers the panel when
+ * there was one.  `__toastHide` is the C half and checks a closed form itself,
+ * so a timer that fires after the window went is harmless. */
+function toastStop(form) {
+    const state = form ? toastStates.get(form) : null;
+    if (!state) return null;
+
+    if (state.timer) state.timer.Stop();
+    toastStates.delete(form);
+    __toastHide(form);
+    return state.panel;
+}
+
+GLOBAL.Toast = class Toast {
+
+    constructor(text) {
+        this.text         = text;
+        this.seconds      = null;
+        this.error        = false;
+        this.position     = "Bottom";
+        this.actionLabel  = "";
+        this.action       = null;
+    }
+
+    /**
+     * the toast this builder describes: `text` is a msgid, and the arguments
+     * after it fill its `{0}` holes. It is translated here, so a call site
+     * needs no `Locale.Text` around it
+     */
+    static New(text, ...args) {
+        if (typeof text !== "string")
+            throw new TypeError("Toast.New(text) needs the message as its first argument");
+        return new Toast(Locale.Text(text, ...args));
+    }
+
+    /**
+     * the one button the toast carries: `label` is prose (wrap it in
+     * `Locale.Text`) and `handler` runs when it is pressed, after the toast is
+     * gone. Answers the toast
+     */
+    Action(label, handler) {
+        if (typeof handler !== "function")
+            throw new TypeError("Toast.Action(label, handler) needs a function");
+        this.actionLabel = String(label);
+        this.action      = handler;
+        return this;
+    }
+
+    /**
+     * how long it stays, in seconds; `0` keeps it until its ✕, its action or
+     * `Toast.Dismiss()`. The default is 3, or 6 after `Error()`. Answers the
+     * toast
+     */
+    Duration(seconds) {
+        const n = Number(seconds);
+        if (!Number.isFinite(n) || n < 0)
+            throw new RangeError("Toast.Duration(seconds) takes zero or more seconds");
+        this.seconds = n;
+        return this;
+    }
+
+    /** an error: red words and six seconds instead of three; answers the toast */
+    Error() {
+        this.error = true;
+        return this;
+    }
+
+    /**
+     * where it sits: `"Top"` or `"Bottom"` (the default); answers the toast
+     */
+    Position(where) {
+        const word = String(where).toLowerCase();
+        if (word !== "top" && word !== "bottom")
+            throw new RangeError("Toast.Position(where) is \"Top\" or \"Bottom\"");
+        this.position = word === "top" ? "Top" : "Bottom";
+        return this;
+    }
+
+    /**
+     * show it in `form`, or in the form whose event is running, or in the
+     * active window's. Answers the panel -- measured and styled like any
+     * control -- or `null` when there is no window to put it in
+     */
+    Show(form) {
+        const target = toastForm(form);
+        if (!target) {
+            print(`toast: ${this.text}`);
+            return null;
+        }
+
+        /* The newest wins: the previous timer goes before its panel does, or
+         * it would hide this one when it fired. */
+        toastStop(target);
+
+        const panel = new Panel();
+        panel.Arrangement = "Horizontal";
+        panel.Style       = "osd";
+        panel.Padding     = "8 8 8 14";
+        panel.Spacing     = 12;
+        panel.Radius      = 12;
+        panel.Shadow      = "0 2 10 0 rgba(0,0,0,0.35)";
+
+        const label = new Label();
+        label.Text   = this.text;
+        label.VAlign = "Center";
+        label.Style  = this.error ? "error" : "";
+        panel.Add(label);
+
+        if (this.action) {
+            const action = new Button();
+            action.Text  = this.actionLabel;
+            action.Style = "flat";
+            action.On("Click", () => {
+                toastStop(target);
+                this.action();
+            });
+            panel.Add(action);
+        }
+
+        const close = new Button();
+        close.Text   = "✕";
+        close.Style  = "flat";
+        close.Width  = 28;
+        close.Height = 28;
+        close.On("Click", () => toastStop(target));
+        panel.Add(close);
+
+        if (!__toastShow(target, panel, this.position)) {
+            /* A closed form: there is nowhere to show it, and the panel never
+             * reaches a parent. */
+            print(`toast: ${this.text}`);
+            return null;
+        }
+
+        const seconds = this.seconds === null ? (this.error ? 6 : 3) : this.seconds;
+        const timer = seconds > 0
+            ? Timer.After(seconds * 1000, () => toastStop(target))
+            : null;
+
+        toastStates.set(target, { panel, timer });
+        return panel;
+    }
+
+    /**
+     * the panel showing in `form` (or in the current/active form), or `null`
+     * when there is none
+     */
+    static Current(form) {
+        const target = toastForm(form);
+        const state  = target ? toastStates.get(target) : null;
+        return state ? state.panel : null;
+    }
+
+    /**
+     * take the toast out of `form` (or the current/active one) now; answers
+     * the panel it took out, or `null`
+     */
+    static Dismiss(form) {
+        const target = toastForm(form);
+        return target ? toastStop(target) : null;
+    }
+};
+
+/* ------------------------------------------------------------------------
  * Connection -- the database a form owns.
  *
  *   "components": [

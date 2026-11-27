@@ -11520,6 +11520,7 @@ function* p_strings(ide) {
         '    // Locale.Text("only in a line comment")',
         '    /* Message.Info("only in a block comment") */',
         '    l() { return Locale.Text("see http://example.org"); }',
+        '    m() { Toast.New("a toast"); }',
         '}',
     ].join("\n"));
 
@@ -11540,6 +11541,7 @@ function* p_strings(ide) {
     check("a declared caption is extracted", ids.includes("a caption"),
           JSON.stringify(ids.slice(-14)));
     check("and a window title", ids.includes("a window title"));
+    check("and a Toast.New message", ids.includes("a toast"));
     check("and a menu label, at both levels",
           ids.includes("a menu") && ids.includes("a menu item"));
 

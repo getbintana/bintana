@@ -209,6 +209,12 @@ struct BtaWidget {
     GtkWidget *inner;  /* the control proper (differs when wrapped in a scroller) */
     GtkWidget *slot;   /* containers: where children go. NULL for leaf controls */
 
+    /* Forms: the raw box a Toast lives in, a child of the window's overlay.
+     * Held with a reference of its own so a timer that outlives the window has
+     * a valid pointer to check the form's `closed` against; NULL on anything
+     * that is not a form. */
+    GtkWidget *toast_box;
+
     JSContext *ctx;
     JSValue    form;   /* owning Form, duplicated -- reported via gc_mark */
     JSValue    self;   /* this widget's own wrapper, BORROWED (never freed):
@@ -1200,6 +1206,13 @@ bool       bta_to_number(JSContext *ctx, JSValueConst val, const char *name,
                          double *out);
 bool       bta_to_int(JSContext *ctx, JSValueConst val, const char *name,
                       int32_t *out);
+/* The form whose event handler is running now, or NULL outside one -- the
+ * ambient answer `Application.CurrentForm` gives and `Message` uses as a
+ * parent. A component answers with its host form. */
+BtaWidget *bta_current_form(void);
+/* The form of the application's active window, or NULL when the active window
+ * is not one of the program's forms. */
+BtaWidget *bta_active_form(void);
 /* Calls form.<Name>_<event>() if the form defines it. */
 void       bta_emit(BtaWidget *w, const char *event, int argc, JSValueConst *argv);
 /* The same, answering whether the handler threw -- which only an exporter needs:

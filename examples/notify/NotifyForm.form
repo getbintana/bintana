@@ -130,7 +130,7 @@
         },
         {
           "type": "Panel",
-          "name": "Toast",
+          "name": "Banner",
           "properties": {
             "Arrangement": "Horizontal",
             "HAlign": "Center",

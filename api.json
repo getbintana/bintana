@@ -13318,6 +13318,15 @@
       "Name": "Application",
       "Members": [
         {
+          "Name": "ActiveForm",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "Form|null",
+          "Doc": "the form of the application's active window, or `null` when that window is not one of the program's forms (a `Message`, a dialog of another kind). It is what a timer callback has when it wants the window a person is looking at; a project with a `main` has no window, so it is always `null`",
+          "Native": true
+        },
+        {
           "Name": "Arguments",
           "Kind": "Property",
           "Params": -1,
@@ -13351,6 +13360,15 @@
           "Signature": "",
           "Returns": "",
           "Doc": "`~/.config/<id>`, **created at startup**: the application's configuration -- what a person chose, kept apart from what the application made. [`Settings`](docs/reference/globals/Settings.md) writes there. On Windows it is `%LOCALAPPDATA%\\<id>`, the same folder as `DataDirectory`, which is what GLib answers for both. Nothing of yours should go in the project directory, which is a thing people hand to each other",
+          "Native": true
+        },
+        {
+          "Name": "CurrentForm",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "Form|null",
+          "Doc": "the form whose event handler is running, or `null` outside one (a timer callback, an action, a library function called later). It is the form `this` would be in a handler, without needing `this`; a component's handler answers with the form that hosts it. A closed form is `null`. Under a project with a `main` it is always `null`",
           "Native": true
         },
         {
@@ -18483,6 +18501,83 @@
           "Name": "Tick",
           "Signature": "()",
           "Doc": "the timer fired: `Timer.<Name>_Tick` on the form, and then its own `On(\"Tick\")` handler. A timer declared in a `.form` with `Enabled: true` starts when the form loads; a drawing of the form does not start it"
+        }
+      ]
+    },
+    {
+      "Name": "Toast",
+      "Members": [
+        {
+          "Name": "Action",
+          "Kind": "Method",
+          "Params": 2,
+          "Signature": "(label, handler)",
+          "Returns": "",
+          "Doc": "the one button the toast carries: `label` is prose (wrap it in `Locale.Text`) and `handler` runs when it is pressed, after the toast is gone. Answers the toast",
+          "Native": false
+        },
+        {
+          "Name": "Current",
+          "Kind": "Static",
+          "Params": 1,
+          "Signature": "(form)",
+          "Returns": "",
+          "Doc": "the panel showing in `form` (or in the current/active form), or `null` when there is none",
+          "Native": false
+        },
+        {
+          "Name": "Dismiss",
+          "Kind": "Static",
+          "Params": 1,
+          "Signature": "(form)",
+          "Returns": "",
+          "Doc": "take the toast out of `form` (or the current/active one) now; answers the panel it took out, or `null`",
+          "Native": false
+        },
+        {
+          "Name": "Duration",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(seconds)",
+          "Returns": "",
+          "Doc": "how long it stays, in seconds; `0` keeps it until its ✕, its action or `Toast.Dismiss()`. The default is 3, or 6 after `Error()`. Answers the toast",
+          "Native": false
+        },
+        {
+          "Name": "Error",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "an error: red words and six seconds instead of three; answers the toast",
+          "Native": false
+        },
+        {
+          "Name": "New",
+          "Kind": "Static",
+          "Params": 1,
+          "Signature": "(text, ...args)",
+          "Returns": "",
+          "Doc": "the toast this builder describes: `text` is a msgid, and the arguments after it fill its `{0}` holes. It is translated here, so a call site needs no `Locale.Text` around it",
+          "Native": false
+        },
+        {
+          "Name": "Position",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(where)",
+          "Returns": "",
+          "Doc": "where it sits: `\"Top\"` or `\"Bottom\"` (the default); answers the toast",
+          "Native": false
+        },
+        {
+          "Name": "Show",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(form)",
+          "Returns": "",
+          "Doc": "show it in `form`, or in the form whose event is running, or in the active window's. Answers the panel -- measured and styled like any control -- or `null` when there is no window to put it in",
+          "Native": false
         }
       ]
     },

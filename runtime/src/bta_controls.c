@@ -90,6 +90,28 @@ void bta_forms_cleanup(void)
 }
 
 /*
+ * The form of the application's active window, which is what a timer callback
+ * or a library outside an event has instead of `bta_current_form`. The active
+ * window may be a message, a dialog or a form; only a held form answers here.
+ */
+BtaWidget *bta_active_form(void)
+{
+    BtaApp    *app    = bta_current_app();
+    GtkWindow *active = app && app->gapp
+                            ? gtk_application_get_active_window(app->gapp) : NULL;
+
+    if (!active)
+        return NULL;
+
+    for (GList *l = held_forms; l; l = l->next) {
+        BtaWidget *w = l->data;
+        if (w && w->gtk == GTK_WIDGET(active) && !w->closed)
+            return w;
+    }
+    return NULL;
+}
+
+/*
  * `Remember`: the window as the person left it, kept in `Settings`.
  *
  * The bookkeeping is `rememberWindow` in `forms.js` -- which key, which numbers,
@@ -475,10 +497,38 @@ static void build_form(BtaWidget *w)
      * there is a bar to put in it, which is the only moment it is a widget doing
      * anything.
      */
+    /*
+     * The window's child is the stage: an overlay whose main child is the
+     * surface and whose toast layer is the box a Toast uses. The surface is
+     * `w->slot` still, so `Arrangement`, the anchors and the designer's input
+     * layer see what they always did; the menu bar, when there is one, goes
+     * inside the overlay as the main child (`bta_menus_build`).
+     */
     w->slot = bta_fixed_new();
     gtk_widget_set_hexpand(w->slot, TRUE);
     gtk_widget_set_vexpand(w->slot, TRUE);
-    gtk_window_set_child(GTK_WINDOW(w->gtk), w->slot);
+
+    GtkWidget *stage = gtk_overlay_new();
+    gtk_overlay_set_child(GTK_OVERLAY(stage), w->slot);
+    gtk_window_set_child(GTK_WINDOW(w->gtk), stage);
+
+    /*
+     * **The toast layer, empty until something asks for one.** A box of its
+     * own and not the form's Fixed: the toast is a child of the window, so it
+     * follows the edge on resize and sits above the surface, and the Fixed's
+     * coordinates stay the design's. The box is hidden while empty, which is
+     * why a form that never toasts draws nothing extra.
+     */
+    GtkWidget *toast = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+    gtk_widget_set_halign(toast, GTK_ALIGN_CENTER);
+    gtk_widget_set_valign(toast, GTK_ALIGN_END);
+    gtk_widget_set_margin_top(toast, 12);
+    gtk_widget_set_margin_bottom(toast, 12);
+    gtk_widget_set_margin_start(toast, 12);
+    gtk_widget_set_margin_end(toast, 12);
+    gtk_widget_set_visible(toast, FALSE);
+    gtk_overlay_add_overlay(GTK_OVERLAY(stage), toast);
+    w->toast_box = g_object_ref(toast);
 
     w->w = 400;
     w->h = 300;

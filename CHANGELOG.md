@@ -38,6 +38,16 @@ three controls, a handler, a run -- and what got in the way.
   saw `TypeError: not an object`, and in the IDE's live check the `catch` was
   skipped. `Timer` is the class that showed it; the fix is the guard in
   `own_property`.
+- **`Toast` is a message over the window that asks nothing, and goes by
+  itself.** `Toast.New("Saved").Show()`, with `Action`, `Duration`, `Error` and
+  `Position` chainable; the newest replaces the previous and resets its timer
+  (3 s, 6 after `Error`, `0` until closed). Five examples were writing this by
+  hand and four shared the bug of the first timer hiding the second message.
+  **The form is implicit**: `Show()` uses the form whose handler is running,
+  `Form_Open` included, and falls back to the active window for a timer. New
+  `Application.CurrentForm()` and `ActiveForm()` say the same to any code, and
+  `Message` now parents itself to the current form instead of whichever window
+  happened to be active.
 
 ### IDE
 

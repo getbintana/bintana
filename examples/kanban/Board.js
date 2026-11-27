@@ -666,8 +666,7 @@ class Board extends Form {
     }
 
     say(text) {
-        LblStatus.Text = text;
-        Timer.After(3000, () => this.showCounts());
+        Toast.New(text).Show();
     }
 
     /* --- tasks -------------------------------------------------------------- */

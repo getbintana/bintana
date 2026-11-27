@@ -1672,11 +1672,11 @@ int bta_menus_build(JSContext *ctx, JSValueConst form_obj, BtaWidget *w,
 
     /*
      * The column the bar sits in, made here because here is where it starts
-     * doing something: a window's child is its surface, and a form with no menus
+     * doing something: a window's child is its stage, and a form with no menus
      * -- thirty-six of the thirty-nine in this tree -- carries no box for one.
      *
-     * The surface is held across the move: `gtk_window_set_child` drops the
-     * window's reference to what was there, and that is the only one it has.
+     * The surface is held across the move: detaching it from the overlay or
+     * the window drops the last reference to what was there.
      */
     GtkWidget *holder = gtk_widget_get_parent(w->slot);
 
@@ -1684,9 +1684,17 @@ int bta_menus_build(JSContext *ctx, JSValueConst form_obj, BtaWidget *w,
         GtkWidget *column = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
         GtkWidget *slot   = g_object_ref(w->slot);
 
-        gtk_window_set_child(GTK_WINDOW(w->gtk), NULL);
-        gtk_box_append(GTK_BOX(column), slot);
-        gtk_window_set_child(GTK_WINDOW(w->gtk), column);
+        if (GTK_IS_OVERLAY(holder)) {
+            /* The stage stays the window's child, and the toast layer with
+             * it: only the main child changes. */
+            gtk_overlay_set_child(GTK_OVERLAY(holder), NULL);
+            gtk_box_append(GTK_BOX(column), slot);
+            gtk_overlay_set_child(GTK_OVERLAY(holder), column);
+        } else {
+            gtk_window_set_child(GTK_WINDOW(w->gtk), NULL);
+            gtk_box_append(GTK_BOX(column), slot);
+            gtk_window_set_child(GTK_WINDOW(w->gtk), column);
+        }
         g_object_unref(slot);
 
         holder = column;

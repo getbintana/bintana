@@ -408,6 +408,17 @@ icon when the theme has one by that name (`gtkapplication.c`).
   control into a container asks before it touches GTK -- through
   **`bta_widget_bring_in`**, which asks the other two questions a child arriving
   has to answer (see *`Add` moves* below).
+- **The form a handler runs in is ambient for the length of the call.**
+  `emit_on` sets `current_form` from `w` (a control's form, a component's host,
+  a form itself) around `JS_Call` and restores it after; `Application.CurrentForm()`
+  and `Message`'s transient parent read it, and `Toast.Show()` uses it.
+  **`Form_Open` counts** because it is an emit, and the active window would
+  still be the previous one there. It is a raw `BtaWidget *`, not a `JSValue`:
+  the handler call is synchronous and the form is held by `holder`; nothing
+  dereferences the pointer after the call, and a handler that closes the form
+  makes the getters answer `null` (`closed`). `ActiveForm()` is the fallback,
+  mapped from the active window through `held_forms` -- a `Message` or another
+  program's window answers no form.
   **The framing that hid the third one was *refused where the second handler is
   written*.** That reads as a symmetry and is not one: `BtnOk_Click` is a method
   in a class body, so it is never handed to the runtime at all and can never be

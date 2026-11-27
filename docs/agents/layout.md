@@ -4,6 +4,16 @@ The traps and decisions of this area, each with what it cost and the rule it lef
 
 ## Fixed surfaces, boxes and anchors
 
+- **A form's window child is the stage: a `GtkOverlay` with the surface as its
+  main child and a hidden toast box over it.** `w->slot` is still the `Fixed`,
+  so `Arrangement`, the anchors and the designer's input layer see what they
+  did; `bta_menus_build` puts the menu column inside the overlay's main child
+  instead of setting the window's child. The toast box is a raw `GtkBox`, not a
+  `BtaWidget`: it is an overlay child, it is hidden while empty, and the prelude
+  adds the toast `Panel` to it through `__toastShow`. The form holds a
+  reference to the box because a timer may outlive the window; the finalizer
+  drops it.
+
 - **The property grid greyed `HAlign` and `VAlign` on a `Fixed` surface, and
   they are the only two that work there.** `PLACED_BY_ANCHORS` listed them with
   `Expand`/`HExpand`/`VExpand` under *a fixed surface keeps the place it was
