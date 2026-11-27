@@ -26,7 +26,7 @@ export class Installer {
     run() {
         const ide = this.ide;
         if (!ide.project) {
-            Message.Info("Open a project first.");
+            Toast.New("Open a project first.").Show(ide);
             return;
         }
 
@@ -122,7 +122,7 @@ export class Installer {
                          exe, data.join(", "));
             return exe;
         }
-        Message.Info("Installer written to {0}", exe);
+        Toast.New("Installer written to {0}", exe).Show(this.ide);
         return exe;
     }
 }

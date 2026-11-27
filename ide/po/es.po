@@ -137,6 +137,9 @@ msgstr "Instalar"
 msgid "Installed applications"
 msgstr "Aplicaciones instaladas"
 
+msgid "Installed"
+msgstr "Instalado"
+
 #: forms/AppsForm.form: LblAppsHint.Text
 msgid ""
 "Applications installed for this user from the IDE. Removing one takes it out "
@@ -536,6 +539,9 @@ msgstr "Tirar lo que se escribió en los archivos elegidos. No hay vuelta atrás
 msgid "Commit"
 msgstr "Commit"
 
+msgid "Committed"
+msgstr "Commit hecho"
+
 #: forms/GitForm.form: BtnCommit.Tooltip forms/MainForm.form:
 #: BtnChCommit.Tooltip modules/Changes.js:284
 msgid "Commit what is staged, with the message above"
@@ -609,6 +615,9 @@ msgstr "Una configuración nueva, con los valores de abajo copiados dentro"
 #: BtnBpRemove.Text forms/ReportForm.js:731 forms/ReportForm.js:779
 msgid "Remove"
 msgstr "Quitar"
+
+msgid "Removed"
+msgstr "Quitado"
 
 #: forms/LaunchForm.form: LblLcArgs.Text
 msgid "Arguments, one per line:"

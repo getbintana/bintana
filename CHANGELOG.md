@@ -139,6 +139,11 @@ three controls, a handler, a run -- and what got in the way.
   project with no application info is told so before a folder is asked for and
   taken to the dialog that writes it, and the Output leaves the
   `flatpak-builder` command beside the manifest it names.
+- **The IDE confirms without a window.** Export, package, the Windows
+  installer, a commit, installing the user's menu entry, and the short
+  "nothing to tidy" / "nothing to translate" / "a class with nothing" answers
+  are a Toast over the window; errors and instructions keep their Message.
+  The Output keeps the command and the history either way.
 
 ## 0.4.2 — 2026-11-25
 

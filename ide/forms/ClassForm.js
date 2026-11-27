@@ -202,7 +202,7 @@ export class ClassForm extends Form {
             return;
         }
         if (!body) {
-            Message.Info("A class with nothing in it would do nothing.");
+            Toast.New("A class with nothing in it would do nothing.").Show(this);
             return;
         }
 

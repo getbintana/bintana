@@ -682,7 +682,7 @@ export class FormFiles {
 
         const plan = this.tidyPlan();
         if (!plan.length) {
-            Message.Info("Nothing to tidy: every class is already in a folder.");
+            Toast.New("Nothing to tidy: every class is already in a folder.").Show(this.ide);
             return;
         }
 

@@ -349,7 +349,7 @@ export class Translations {
          * `Strings`'s answer, and what a catalogue is made of is this file's. */
         const found = this.ide.strings.collect();
         if (!found.length) {
-            Message.Info("Nothing to translate: no declared text found.");
+            Toast.New("Nothing to translate: no declared text found.").Show(this.ide);
             return;
         }
 

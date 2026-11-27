@@ -1749,6 +1749,39 @@ function* p_designer(ide) {
     check("while one it wrote itself reads back",
           Sheet.owned(sheet, "made-here") !== null);
 
+    /* A class with no body would do nothing; the answer is in the dialog, not
+     * in a window of its own. */
+    const blank = ClassForm.edit(TMP, "", () => {});
+    check("the class editor opens for a new class", !!blank);
+    if (blank) {
+        blank.TxtName.Text = "nothing-here";
+        blank.BtnSave_Click();
+        const said = Toast.Current(blank);
+        check("a class with nothing says so, in the dialog",
+              !!said && said.Children[0].Text.includes("nothing"),
+              said ? said.Children[0].Text : "no toast");
+        Toast.Dismiss(blank);
+        blank.Close();
+    }
+
+    /* The theme's own classes are not ours to rewrite, and the dialog says so
+     * where the list is. */
+    let themeAt = -1;
+    for (let i = 0; i < styleDlg.rows.length; i++)
+        if (styleDlg.rows[i] && styleDlg.rows[i].includes("title-1")) {
+            themeAt = i;
+            break;
+        }
+    if (themeAt >= 0) {
+        styleDlg.List.Index = themeAt;
+        styleDlg.BtnEdit_Click();
+        const said = Toast.Current(styleDlg);
+        check("a theme class is not offered for editing, and the dialog says so",
+              !!said && said.Children[0].Text.includes("Pick one"),
+              said ? said.Children[0].Text : "no toast");
+        Toast.Dismiss(styleDlg);
+    }
+
     styleDlg.BtnOk_Click();
     yield;
     check("and applying writes what was ticked",
@@ -11057,6 +11090,13 @@ function* p_folders(ide) {
 
     eq("tidying again has nothing to do", ide.tidyPlan().length, 0);
 
+    ide.MnuTidy_Click();
+    const tidy = Toast.Current(ide);
+    check("a tidy project says so, over the window",
+          !!tidy && tidy.Children[0].Text.includes("Nothing to tidy"),
+          tidy ? tidy.Children[0].Text : "no toast");
+    Toast.Dismiss(ide);
+
     openFresh(ide, TMP);
     yield;
     removeTree(FLAT);
@@ -13518,6 +13558,16 @@ function* p_export(ide) {
     yield* until(() => File.Exists(out), 200);
     check("the archive is written", File.Exists(out), out);
 
+    /* The answer is a Toast over the window: the Output already has the
+     * command, and a separate window for "it is there" is one to dismiss. */
+    yield* until(() => Toast.Current(ide) !== null, 200);
+    const exported = Toast.Current(ide);
+    check("and says where over the window",
+          !!exported && exported.Children[0].Text.includes("Exported to") &&
+          exported.Children[0].Text.includes(File.Name(out)),
+          exported ? exported.Children[0].Text : "no toast");
+    Toast.Dismiss(ide);
+
     /*
      * Read back with tar itself, because the assertion that matters is about
      * what is *inside*: one directory named after the project and every member
@@ -13631,6 +13681,12 @@ function* p_export(ide) {
         Package.Write = realPackage;
         ide.log       = realLog;
     }
+
+    const packaged = Toast.Current(ide);
+    check("packaging says where over the window",
+          !!packaged && packaged.Children[0].Text.includes("Packaged"),
+          packaged ? packaged.Children[0].Text : "no toast");
+    Toast.Dismiss(ide);
 
     check("the chooser's answer is packaged", wrote !== null);
     eq("from the project's absolute path", wrote && wrote.project, File.Absolute(TMP));
@@ -13803,6 +13859,11 @@ function* p_appsWindows(ide) {
     const installed = at();
     check("installing writes a shortcut this project owns", installed !== null);
     if (!installed) return;
+    check("...and says it installed, over the window",
+          !!Toast.Current(ide) &&
+          Toast.Current(ide).Children[0].Text === "Installed",
+          Toast.Current(ide) ? Toast.Current(ide).Children[0].Text : "no toast");
+    Toast.Dismiss(ide);
 
     eq("under the project's own id, as a development entry", installed.Id,
        "io.github.getbintana.IdeChild.devel");
@@ -13856,6 +13917,11 @@ function* p_appsWindows(ide) {
     yield;
 
     check("uninstalling leaves nothing this project owns", at() === null);
+    check("...and says it removed, over the window",
+          !!Toast.Current(ide) &&
+          Toast.Current(ide).Children[0].Text === "Removed",
+          Toast.Current(ide) ? Toast.Current(ide).Children[0].Text : "no toast");
+    Toast.Dismiss(ide);
     check("and the .lnk is gone",
           !File.Exists(File.Join(Desktop.Shortcut.Directory,
                                  "io.github.getbintana.IdeChild.devel.lnk")));
@@ -13934,6 +14000,11 @@ function* p_apps(ide) {
     const installed = at();
     check("installing writes an entry this project owns", installed !== null);
     if (!installed) return;
+    check("...and says it installed, over the window",
+          !!Toast.Current(ide) &&
+          Toast.Current(ide).Children[0].Text === "Installed",
+          Toast.Current(ide) ? Toast.Current(ide).Children[0].Text : "no toast");
+    Toast.Dismiss(ide);
 
     eq("under the project's own id, as a development entry", installed.Id,
        "io.github.getbintana.IdeChild.devel");
@@ -13999,6 +14070,11 @@ function* p_apps(ide) {
     yield;
 
     check("uninstalling leaves nothing this project owns", at() === null);
+    check("...and says it removed, over the window",
+          !!Toast.Current(ide) &&
+          Toast.Current(ide).Children[0].Text === "Removed",
+          Toast.Current(ide) ? Toast.Current(ide).Children[0].Text : "no toast");
+    Toast.Dismiss(ide);
     check("and the file is gone",
           !File.Exists(File.Join(Desktop.Entries.Directory,
                                  "io.github.getbintana.IdeChild.devel.desktop")));
@@ -17373,6 +17449,11 @@ function* p_git(ide) {
     check("which is the commit",
           run("log", "--oneline").Output.includes("tercero"));
     eq("and empties the box", ide.TxtCommit.Text, "");
+    check("and says it committed, over the window",
+          !!Toast.Current(ide) &&
+          Toast.Current(ide).Children[0].Text === "Committed",
+          Toast.Current(ide) ? Toast.Current(ide).Children[0].Text : "no toast");
+    Toast.Dismiss(ide);
     eq("leaving nothing staged", git.split().staged.length, 0);
     eq("nor anything else to show", ide.ChangeTable.Count, 0);
 

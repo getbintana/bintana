@@ -1008,11 +1008,17 @@ export class MainForm extends Form {
      */
     installAsApp() {
         if (!this.project) {
-            Message.Info("Open a project first.");
+            Toast.New("Open a project first.").Show(this);
             return;
         }
         this.appEditor = AppForm.edit(this.project, this.manifest.read() || {},
-                                      () => this.refresh());
+                                      (what) => {
+                                          this.refresh();
+                                          if (what === "install")
+                                              Toast.New("Installed").Show(this);
+                                          else if (what === "remove")
+                                              Toast.New("Removed").Show(this);
+                                      });
     }
 
     /* Kept while it is open, for the same reason the app editor is: it is what
@@ -1821,7 +1827,7 @@ export class MainForm extends Form {
      */
     MnuTranslations_Click() {
         if (!this.project) {
-            Message.Info("Open a project first.");
+            Toast.New("Open a project first.").Show(this);
             return;
         }
         this.catalogues.update();

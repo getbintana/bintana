@@ -168,6 +168,9 @@ msgstr ""
 msgid "Installed applications"
 msgstr ""
 
+msgid "Installed"
+msgstr ""
+
 #: forms/AppsForm.form: LblAppsHint.Text
 msgid "Applications installed for this user from the IDE. Removing one takes it out of the menu; the project and its files are not touched."
 msgstr ""
@@ -563,6 +566,9 @@ msgstr ""
 msgid "Commit"
 msgstr ""
 
+msgid "Committed"
+msgstr ""
+
 #: forms/GitForm.form: BtnCommit.Tooltip
 #: forms/MainForm.form: BtnChCommit.Tooltip
 #: modules/Changes.js:284
@@ -644,6 +650,9 @@ msgstr ""
 #: forms/ReportForm.js:731
 #: forms/ReportForm.js:779
 msgid "Remove"
+msgstr ""
+
+msgid "Removed"
 msgstr ""
 
 #: forms/LaunchForm.form: LblLcArgs.Text

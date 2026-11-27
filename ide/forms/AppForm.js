@@ -20,8 +20,8 @@ export class AppForm extends Form {
      *
      * `config` is the project's `ProjectFile`, which is where the name and the
      * description the entry starts on come from; `onChanged` runs after an
-     * install or a removal, so the caller can say so somewhere.  Answers the
-     * dialog, which `tests/ide` drives.
+     * install or a removal with `"install"` or `"remove"`, so the caller can
+     * say so somewhere.  Answers the dialog, which `tests/ide` drives.
      */
     static edit(project, config, onChanged) {
         const dlg   = new AppForm();
@@ -116,7 +116,7 @@ export class AppForm extends Form {
             Message.Error("{0}", e.message);
             return;
         }
-        this.done();
+        this.done("install");
     }
 
     BtnAppUninstall_Click() {
@@ -128,7 +128,7 @@ export class AppForm extends Form {
             Message.Error("{0}", e.message);
             return;
         }
-        this.done();
+        this.done("remove");
     }
 
     TxtAppName_Change()    { this.showState(); }
@@ -142,10 +142,10 @@ export class AppForm extends Form {
 
     BtnAppCancel_Click() { this.dismiss(); }
 
-    done() {
+    done(what) {
         const said = this.onChanged;
         this.dismiss();
-        if (said) said();
+        if (said) said(what);
     }
 
     dismiss() { this.Close(); }

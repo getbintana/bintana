@@ -208,6 +208,27 @@ whole-project count in [`docs/testing.md`](../testing.md) moves with it.
   parts and its `Record` row the project's records, the same list a form's own
   `Record` uses.
 
+## Messages: a Toast, unless it must be read
+
+**A short success or a "nothing to do" answer is a Toast** over the window:
+export and package, the Windows installer, a commit, installing the user's menu
+entry, nothing to tidy or translate, a class with no body, a theme class that is
+not the project's. **An error or an instruction is a Message** -- the two
+windows are not interchangeable: a code path, a database list, "no application
+info", "no template" and every `Message.Error` are read, not glanced at.
+
+The Toast is shown **in the form that asked**: `Show(this.ide)` in a module
+whose operation belongs to the main window (`Exporter`, `Installer`, `Changes`,
+`Translations`, `FormFiles`), `Show(this)` inside a dialog (`ClassForm`,
+`StyleForm`). The no-argument `Show()` uses `Application.CurrentForm()` and is
+for a handler; an `Exec` callback has no current form, which is why the export
+and installer name the main window explicitly. `AppForm` closes before the
+message can be seen in it, so its `onChanged` carries `"install"`/`"remove"`
+to `MainForm`, which shows the Toast there.
+
+`tests/ide`'s `export`, `apps`, `git`, `folders` and `forms` phases assert the
+panel's text where the old `Message.Info` was.
+
 ## The data view
 
 - **The record rows are one group in the grid.** `Record` and `Source` are

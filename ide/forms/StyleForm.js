@@ -211,7 +211,7 @@ export class StyleForm extends Form {
         const name = at >= 0 && this.rows[at] ? this.rows[at][0] : "";
 
         if (!name || Styles.find(name)) {
-            Message.Info("Pick one of the project's own classes to edit. The theme's belong to the desktop.");
+            Toast.New("Pick one of the project's own classes to edit. The theme's belong to the desktop.").Show(this);
             return;
         }
         this.editClass(name);

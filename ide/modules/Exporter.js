@@ -39,7 +39,7 @@ export class Exporter {
     run() {
         const ide = this.ide;
         if (!ide.project) {
-            Message.Info("Open a project first.");
+            Toast.New("Open a project first.").Show(ide);
             return;
         }
 
@@ -82,7 +82,7 @@ export class Exporter {
     package() {
         const ide = this.ide;
         if (!ide.project) {
-            Message.Info("Open a project first.");
+            Toast.New("Open a project first.").Show(ide);
             return;
         }
 
@@ -129,7 +129,7 @@ export class Exporter {
         /* The next step, where a command line is copied from: the manifest is
          * a build context, and `flatpak-builder` is what reads it. */
         this.ide.log(`> flatpak-builder ${written.Manifest}\n`);
-        Message.Info(Locale.Text("Packaged the build context in {0}", out));
+        Toast.New("Packaged the build context in {0}", out).Show(this.ide);
         return written;
     }
 
@@ -217,6 +217,6 @@ export class Exporter {
             return;
         }
         this.ide.log(Locale.Text("Exported {0}\n", File.Name(path)));
-        Message.Info("Exported to {0}", path);
+        Toast.New("Exported to {0}", path).Show(this.ide);
     }
 }
