@@ -1,16 +1,20 @@
 /*
- * Exporting a project: the whole directory, as one `.tar` beside it.
+ * Exporting a project: the whole directory as one `.tar` beside it, and the
+ * build context a Flatpak is built from.
  *
- * Not the packaging on the README's list -- that is an application *without* its
- * project tree, and this is the tree itself. What this answers is the smaller
- * question that comes before it: handing a project to somebody, or keeping a
- * copy of one, without either end needing the IDE to do it.
+ * Two answers, two menu items: `run` hands the tree to somebody, or keeps a
+ * copy of one, without either end needing the IDE to do it. `package` is the
+ * step after that -- the metainfo, the desktop entry, the icon, a copy of the
+ * project and the manifest, in a folder `flatpak-builder` reads. `lib/package`
+ * owns what each one says and every refusal; this is the menu, the chooser and
+ * the sentence afterwards.
  *
- * **Plain tar and nothing else.** A Bintana project is text -- `.form`, `.js`,
- * `.po`, `.css`, a handful of SVGs -- so what an archive of one is *for* is
- * holding the tree together, and which compressor to use is a question nobody
- * asked. One format is one code path, one filter in the chooser and one sentence
- * here; a menu of them would be three of each and the same file at the end.
+ * **Plain tar and nothing else**, for the tree. A Bintana project is text
+ * -- `.form`, `.js`, `.po`, `.css`, a handful of SVGs -- so what an archive of
+ * one is *for* is holding the tree together, and which compressor to use is a
+ * question nobody asked. One format is one code path, one filter in the chooser
+ * and one sentence here; a menu of them would be three of each and the same
+ * file at the end.
  *
  * It is also the first caller of `Dialog.SaveFile`, and reads the way that call
  * was meant to: a name to suggest, a folder to start in, and a filter whose
@@ -62,6 +66,55 @@ export class Exporter {
             Filters: [[Locale.Text("tar archives"), "*.tar"],
                       [Locale.Text("All files"), "*"]],
         }, (path) => this.write(path));
+    }
+
+    /*
+     * The Flatpak build context, in a folder the person chooses. The suggested
+     * place is beside the project: a build context inside the tree it copies is
+     * a folder that is both source and output, and the copy would carry the
+     * last build's.
+     *
+     * The output is one directory named after the project and not `<parent>`
+     * itself: a person choosing their projects folder gets
+     * `Notes-flatpak/` rather than five packaging files dropped among their
+     * projects.
+     */
+    package() {
+        const ide = this.ide;
+        if (!ide.project) {
+            Message.Info("Open a project first.");
+            return;
+        }
+
+        /* The package copies what is on disk, so an unsaved form would ship a
+         * different program than the one on screen -- the same reason Run and
+         * Export save first. */
+        ide.saveAllDirty();
+
+        Dialog.SelectFolder(Locale.Text("Package for Flatpak"), {
+            Folder: File.Directory(File.Absolute(ide.project)),
+        }, (dir) => this.writePackage(dir));
+    }
+
+    /*
+     * The half a test can reach, `write`'s counterpart. Every refusal is
+     * `Package.Write`'s and arrives as a sentence: a project with no id, a
+     * metainfo that disagrees with `project.btp`, no icon.
+     */
+    writePackage(chosen) {
+        const out = File.Join(File.Absolute(chosen), `${this.name}-flatpak`);
+
+        let written;
+        try {
+            written = Package.Write(File.Absolute(this.ide.project), out);
+        } catch (e) {
+            Message.Error("{0}", e.message);
+            return null;
+        }
+
+        this.ide.log(Locale.Text("Packaged {0}\n", written.Manifest));
+        Message.Info(Locale.Text("Packaged the build context in {0}", out));
+        return written;
     }
 
     /*

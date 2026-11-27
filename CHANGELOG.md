@@ -120,6 +120,10 @@ three controls, a handler, a run -- and what got in the way.
   selected table's query -- the preview's own, quotes and limit included -- on
   the clipboard; *Export* writes the rows the query answered as CSV, header
   first, all of them and not only the page the table shows.
+- **Project → Package for Flatpak…** writes the build context a Flatpak is
+  built from: the metainfo, the `.desktop`, the icon, a copy of the project and
+  the manifest, into `<project>-flatpak/` beside it. `tools/pack.sh` did this
+  from a shell and `lib/package` is what both call; the IDE had no door.
 
 ## 0.4.2 — 2026-11-25
 

@@ -1706,6 +1706,13 @@ tripped on, each fixed and asserted in `tests/ide`:
   `--force-local`. The suite runs under MSYS and saw GNU tar, so Export was
   green here and broken on every plain Windows. `Exporter.tar()` asks
   `tar --version`; `export` drives `System32\tar.exe` by its path.
+- **The IDE could export the tree but not package it.** `tools/pack.sh` and
+  `lib/package` had the Flatpak build context -- metainfo, `.desktop`, icon,
+  the project and the manifest -- and the File menu had no door. *Package for
+  Flatpak…* asks for a folder and writes `<project>-flatpak/` inside it, so
+  choosing the projects folder does not drop four files among the projects.
+  The `export` phase stands in for `Package.Write` and asserts the project and
+  the output path it is called with; the files and refusals are `tests/pack`'s.
 - **The installer's refusal for no id came after the chooser.** `Installer.run`
   reads `ide.manifest.read()` -- `Package.configOf` throws on exactly this --
   and opens Project settings on `TxtPrId`. A project made since the id became

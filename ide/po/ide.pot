@@ -942,6 +942,23 @@ msgstr ""
 msgid "Export project..."
 msgstr ""
 
+#: forms/MainForm.form: menu MnuPackage
+msgid "Package for Flatpak..."
+msgstr ""
+
+#: modules/Exporter.js
+msgid "Package for Flatpak"
+msgstr ""
+
+#: modules/Exporter.js
+msgid ""
+"Packaged {0}\n"
+msgstr ""
+
+#: modules/Exporter.js
+msgid "Packaged the build context in {0}"
+msgstr ""
+
 #: modules/Data.js
 msgid "Export rows"
 msgstr ""

@@ -680,6 +680,10 @@
           "shortcut": "<Control><Shift>e"
         },
         {
+          "name": "MnuPackage",
+          "text": "Package for Flatpak..."
+        },
+        {
           "name": "MnuAppInstall",
           "text": "Install as user application..."
         },

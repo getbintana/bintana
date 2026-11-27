@@ -894,6 +894,24 @@ msgstr "Ordenar los archivos en carpetas..."
 msgid "Export project..."
 msgstr "Exportar el proyecto..."
 
+#: forms/MainForm.form: menu MnuPackage
+msgid "Package for Flatpak..."
+msgstr "Empaquetar para Flatpak..."
+
+#: modules/Exporter.js
+msgid "Package for Flatpak"
+msgstr "Empaquetar para Flatpak"
+
+#: modules/Exporter.js
+msgid ""
+"Packaged {0}\n"
+msgstr ""
+"Empaquetado {0}\n"
+
+#: modules/Exporter.js
+msgid "Packaged the build context in {0}"
+msgstr "Empaquetado el contexto de compilación en {0}"
+
 #: modules/Data.js
 msgid "Export rows"
 msgstr "Exportar filas"

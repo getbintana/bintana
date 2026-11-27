@@ -13533,6 +13533,46 @@ function* p_export(ide) {
     File.Delete(out);
     File.Delete(`${bare}.tar`);
 
+    /* --- the Flatpak build context ----------------------------------------
+     *
+     * The second item in the same menu: a folder chooser, and a directory
+     * named after the project inside the folder chosen. `Package.Write` owns
+     * the files and every refusal (`tests/pack`); what this asserts is the
+     * wiring -- where it opens, and the two arguments it passes.
+     */
+    check("and packaging for Flatpak is offered", ide.MnuPackage.Enabled);
+
+    const realFolder = Dialog.SelectFolder;
+    let folderAsked  = null;
+    Dialog.SelectFolder = (title, opts, cb) => { folderAsked = { title, opts, cb }; };
+    try {
+        ide.MnuPackage_Click();
+    } finally {
+        Dialog.SelectFolder = realFolder;
+    }
+
+    check("the packaging item reaches the folder chooser", folderAsked !== null);
+    eq("opening beside the project",
+       folderAsked && folderAsked.opts.Folder, File.Directory(File.Absolute(TMP)));
+
+    const realPackage = Package.Write;
+    let wrote = null;
+    Package.Write = (project, out) => {
+        wrote = { project, out };
+        return { Manifest: File.Join(out, "manifest.json") };
+    };
+    try {
+        if (folderAsked) folderAsked.cb(File.Directory(File.Absolute(TMP)));
+    } finally {
+        Package.Write = realPackage;
+    }
+
+    check("the chooser's answer is packaged", wrote !== null);
+    eq("from the project's absolute path", wrote && wrote.project, File.Absolute(TMP));
+    eq("into a folder named after the project beside it",
+       wrote && wrote.out,
+       File.Join(File.Directory(File.Absolute(TMP)), `${File.Name(TMP)}-flatpak`));
+
     /* --- the tar a Windows machine has ------------------------------------
      *
      * The suite runs under MSYS, so the `tar` above is GNU's and wants

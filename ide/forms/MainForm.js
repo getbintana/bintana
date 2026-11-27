@@ -1456,6 +1456,7 @@ export class MainForm extends Form {
         this.MnuFtProject.Enabled = open;
         this.MnuProjectSettings.Enabled = open;
         this.MnuExport.Enabled = open;
+        this.MnuPackage.Enabled = open;
         this.MnuAppInstall.Enabled = open;
         this.MnuMetainfo.Enabled = open;
         this.MnuInstaller.Enabled = open;
@@ -1797,6 +1798,7 @@ export class MainForm extends Form {
      */
     MnuTidy_Click()   { this.tidyProject(); }
     MnuExport_Click() { this.exporter.run(); }
+    MnuPackage_Click() { this.exporter.package(); }
     MnuAppInstall_Click() { this.installAsApp(); }
     MnuAppsInstalled_Click() { this.installedApps(); }
     MnuInstaller_Click() { this.installer.run(); }
