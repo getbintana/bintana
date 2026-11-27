@@ -276,7 +276,10 @@ whole-project count in [`docs/testing.md`](../testing.md) moves with it.
   in the box without running it, *Copy* puts `selectFor`'s query -- the
   preview's own, quotes and limit included -- on the clipboard, and *Export*
   writes `resultRows` with `Csv.Save`, header first. None of the three opens a
-  connection: they are things done to what is already on screen.
+  connection: they are things done to what is already on screen. **The write
+  is wrapped**: the chooser's callback runs inside a signal, where an
+  exception is a traceback on stderr, so a folder that does not exist is a
+  line in the console saying what the filesystem answered.
 
 ## The stack buttons
 

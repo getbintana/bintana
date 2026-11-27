@@ -119,7 +119,9 @@ three controls, a handler, a run -- and what got in the way.
   twenty statements and puts one back in the box for editing; *Copy* puts the
   selected table's query -- the preview's own, quotes and limit included -- on
   the clipboard; *Export* writes the rows the query answered as CSV, header
-  first, all of them and not only the page the table shows.
+  first, all of them and not only the page the table shows. A write that fails
+  says why in the status line, where an uncaught error in the chooser's
+  callback was a traceback and no visible answer.
 - **Project → Package for Flatpak…** writes the build context a Flatpak is
   built from: the metainfo, the `.desktop`, the icon, a copy of the project and
   the manifest, into `<project>-flatpak/` beside it. `tools/pack.sh` did this

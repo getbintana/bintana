@@ -13167,6 +13167,30 @@ function* p_data(ide) {
     check("and the rows it shows", csv.includes("Carla"), JSON.stringify(csv));
     File.Delete(csvPath);
 
+    /*
+     * **A write that fails is a line in the console, not a traceback.** The
+     * chooser's callback runs inside a signal, where an uncaught error goes to
+     * stderr -- a save into a folder that is not there would look like nothing
+     * happened. The sentence is `File.Save`'s own, and names the path.
+     */
+    const realSave = Dialog.SaveFile;
+    let saveAsked = null;
+    Dialog.SaveFile = (title, opts, cb) => { saveAsked = cb; };
+    try {
+        ide.data.exportRows();
+    } finally {
+        Dialog.SaveFile = realSave;
+    }
+    check("the export reaches a chooser", saveAsked !== null);
+
+    const beforeFailure = ide.data.Status.Text;
+    if (saveAsked) saveAsked(File.Join(TMP, "missing", "rows.csv"));
+    check("a failed write is said in the console",
+          ide.data.Status.Style === "error" &&
+          ide.data.Status.Text !== beforeFailure &&
+          ide.data.Status.Text.includes("rows.csv"),
+          `${ide.data.Status.Style}: ${ide.data.Status.Text}`);
+
     /* The `Export` button is on only while there are rows to write. */
     ide.data.fill([]);
     eq("an empty answer has nothing to export", ide.data.Export.Enabled, false);

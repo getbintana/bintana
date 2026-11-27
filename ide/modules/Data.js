@@ -917,8 +917,16 @@ export class Data {
             Filters: [[Locale.Text("All files"), "*"]],
         }, (path) => {
             const out = File.Extension(path) ? path : `${path}.csv`;
-            if (this.writeRows(out))
-                this.say(Locale.Text("Exported to {0}", out));
+            try {
+                if (this.writeRows(out))
+                    this.say(Locale.Text("Exported to {0}", out));
+            } catch (e) {
+                /* A folder without permission, a path that is a directory: the
+                 * callback runs inside a signal, where an uncaught error goes
+                 * to stderr and the person sees nothing. The sentence names the
+                 * file and what the filesystem answered. */
+                this.say(e.message, true);
+            }
         });
     }
 
