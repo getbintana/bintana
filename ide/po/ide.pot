@@ -942,6 +942,14 @@ msgstr ""
 msgid "Export project..."
 msgstr ""
 
+#: modules/Data.js
+msgid "Export rows"
+msgstr ""
+
+#: modules/Data.js
+msgid "Copy the SELECT"
+msgstr ""
+
 #: forms/MainForm.form: menu MnuAppInstall
 msgid "Install as user application..."
 msgstr ""
@@ -3296,6 +3304,9 @@ msgstr ""
 
 #: modules/Data.js:694
 msgid "Choose a database first."
+msgstr ""
+
+msgid "Choose a table first."
 msgstr ""
 
 #: modules/Data.js:698

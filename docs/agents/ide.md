@@ -270,6 +270,13 @@ whole-project count in [`docs/testing.md`](../testing.md) moves with it.
   state line, a missing file left uncreated, Cancel, a key it does not show
   kept on OK, and the three refusals of a new name. A build without sqlite
   skips it and says so.
+- **The console's history, clipboard and CSV belong to the view, not the
+  database.** `Data` keeps `sqlHistory` (the last twenty statements) and
+  `resultRows` (what the last query answered); *History* puts a statement back
+  in the box without running it, *Copy* puts `selectFor`'s query -- the
+  preview's own, quotes and limit included -- on the clipboard, and *Export*
+  writes `resultRows` with `Csv.Save`, header first. None of the three opens a
+  connection: they are things done to what is already on screen.
 
 ## The stack buttons
 

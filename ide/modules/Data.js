@@ -25,6 +25,10 @@
  * a side panel.  Both are built in code: how many pages there are is this
  * module's answer, and a `.form` is loaded once with no way to say *one page
  * per database*.
+ *
+ * **The console's history and its last answer are the view's.**  A statement
+ * that was run can be put back in the box, the selected table's `SELECT`
+ * copied, and the rows written as CSV -- none of the three opens a connection.
  */
 "use strict";
 
@@ -160,17 +164,27 @@ export class Data {
          * is answered when there is no project yet. */
         this.DbList = null;
         this.Reload = null;
+        this.Copy = null;
         this.Schema = null;
         this.Message = null;
         this.Target = null;
+        this.History = null;
         this.Sql = null;
         this.Rows = null;
+        this.Export = null;
         this.Status = null;
         this.sidePage = -1;
         this.consolePage = -1;
         this.installed = false;
         this.dressing = false;
         this.keySeq = 0;
+
+        /* The statements the console has run, newest first, and the rows the
+         * last query answered. Both are the view's and not the database's. */
+        this.sqlHistory = [];
+        this.resultRows = [];
+        this.resultKeys = [];
+        this.updatingHistory = false;
     }
 
     /*
@@ -211,6 +225,16 @@ export class Data {
         this.Reload.Width   = 30;
         this.Reload.On("Click", () => this.ide.listFiles());
 
+        /* The table's own SELECT, on the clipboard: the console is where a
+         * person edits it, and retyping the columns is the work this saves. */
+        this.Copy = new Button();
+        this.Copy.Name    = "BtnDataCopy";
+        this.Copy.Style   = "flat";
+        this.Copy.Icon    = "edit-copy-symbolic";
+        this.Copy.Tooltip = Locale.Text("Copy the SELECT");
+        this.Copy.Width   = 30;
+        this.Copy.On("Click", () => this.copySelect());
+
         this.Schema = new TreeView();
         this.Schema.Name    = "DataTree";
         this.Schema.HExpand = true;
@@ -225,6 +249,7 @@ export class Data {
 
         bar.Add(this.DbList);
         bar.Add(this.Reload);
+        bar.Add(this.Copy);
         page.Add(bar);
         page.Add(this.Schema);
         page.Add(this.Message);
@@ -263,6 +288,26 @@ export class Data {
         this.Run.Width = 90;
         this.Run.On("Click", () => this.run());
 
+        /* The statements this console has run, newest first. Selecting one
+         * puts it back in the box; it does not run it, because the reader may
+         * want to change it first. */
+        this.History = new ComboBox();
+        this.History.Name    = "CmbDataHistory";
+        this.History.Width   = 180;
+        this.History.Tooltip = Locale.Text("History");
+        this.History.Items   = [Locale.Text("History")];
+        this.History.Index   = 0;
+        this.History.On("Select", () => this.pickHistory());
+
+        this.Export = new Button();
+        this.Export.Name    = "BtnDataExport";
+        this.Export.Style   = "flat";
+        this.Export.Icon    = "document-save-symbolic";
+        this.Export.Tooltip = Locale.Text("Export rows");
+        this.Export.Width   = 30;
+        this.Export.Enabled = false;
+        this.Export.On("Click", () => this.exportRows());
+
         this.Sql = new SourceEditor();
         this.Sql.Name     = "DataSql";
         this.Sql.Language = "sql";
@@ -285,7 +330,9 @@ export class Data {
         this.Status.Wrap   = true;
 
         bar.Add(this.Target);
+        bar.Add(this.History);
         bar.Add(this.Run);
+        bar.Add(this.Export);
         page.Add(bar);
         page.Add(this.Sql);
         page.Add(this.Rows);
@@ -662,24 +709,72 @@ export class Data {
     /* The table, or one column of it, in the console.  The limit is this
      * view's and is said in the SQL, so the reader can see it and take it
      * away. */
-    preview(table, column) {
+    selectFor(table, column) {
         const db = this.current;
-        if (!db || db.missing || !Data.opens(db)) return;
+        if (!db) return "";
 
         const quote = db.quote || '"';
         const q = (name) => quote + String(name).split(quote).join(quote + quote) + quote;
         /* An engine with no LIMIT (SQL Server) gets the bare SELECT; the
          * console reads it a row at a time and stops at what it shows. */
         const limit = db.page === "Limit" ? ` LIMIT ${PREVIEW_ROWS}` : "";
-        const sql = column
+        return column
             ? `SELECT ${q(column)} FROM ${q(table)}${limit}`
             : `SELECT * FROM ${q(table)}${limit}`;
+    }
 
-        this.Sql.Text = sql;
+    preview(table, column) {
+        const db = this.current;
+        if (!db || db.missing || !Data.opens(db)) return;
+
+        this.Sql.Text = this.selectFor(table, column);
         this.run();
     }
 
+    /* The SELECT for the schema row on screen; `""` when it is not a table or
+     * a column. */
+    selectForSelected() {
+        const action = this.actions[this.Schema.Key];
+        if (!action) return "";
+        if (action.kind === "table") return this.selectFor(action.table, "");
+        if (action.kind === "column")
+            return this.selectFor(action.table, action.column);
+        return "";
+    }
+
+    /* **The query a person would have typed**, on the clipboard. It is the
+     * same `selectFor` the preview uses, so the two cannot disagree about the
+     * quoting or the limit. */
+    copySelect() {
+        const sql = this.selectForSelected();
+        if (!sql) {
+            this.say(Locale.Text("Choose a table first."), true);
+            return;
+        }
+        Clipboard.Copy(sql);
+    }
+
     /* --- the console --------------------------------------------------------- */
+
+    /* The console's history: newest first, one entry per statement, capped so
+     * the drop-down stays a history and not a log. */
+    remember(sql) {
+        if (!sql) return;
+        if (this.sqlHistory[0] !== sql) this.sqlHistory.unshift(sql);
+        this.sqlHistory = this.sqlHistory.slice(0, 20);
+
+        this.updatingHistory = true;
+        this.History.Items = [Locale.Text("History"), ...this.sqlHistory];
+        this.History.Index = 0;
+        this.updatingHistory = false;
+    }
+
+    pickHistory() {
+        if (this.updatingHistory) return;
+        const at = this.History.Index;
+        if (at > 0 && this.sqlHistory[at - 1])
+            this.Sql.Text = this.sqlHistory[at - 1];
+    }
 
     /*
      * Run what the box says.  A statement that answers rows (`SELECT`,
@@ -704,6 +799,7 @@ export class Data {
             this.say(Locale.Text("Type a statement first."), true);
             return;
         }
+        this.remember(sql);
 
         /*
          * **A statement that writes, run on purpose, creates the file.** The
@@ -766,6 +862,9 @@ export class Data {
 
     fill(rows) {
         const keys = rows.length ? Dictionary.Keys(rows[0]) : [];
+        this.resultRows = rows;
+        this.resultKeys = keys;
+        this.Export.Enabled = rows.length > 0;
 
         this.Rows.Columns = keys.map((key, i) => ({
             Text: key,
@@ -791,7 +890,36 @@ export class Data {
                              { Text: Locale.Text("Last id"), Width: 120 }];
         this.Rows.Clear();
         this.Rows.Add([String(info.Changes), String(info.LastId)]);
+        this.resultRows = [];
+        this.resultKeys = [];
+        this.Export.Enabled = false;
         this.say(Locale.Text("Statement executed."));
+    }
+
+    /* The last query's rows as CSV, in the column order the grid shows.
+     * `writeRows` is the half a test can reach; the chooser is a separate
+     * modal surface nothing can close from JS. */
+    writeRows(path) {
+        if (!this.resultRows.length) return false;
+
+        const rows = [this.resultKeys, ...this.resultRows.map((row) =>
+            this.resultKeys.map((key) => cellText(row[key])))];
+        Csv.Save(path, rows);
+        return true;
+    }
+
+    exportRows() {
+        if (!this.resultRows.length) return;
+
+        Dialog.SaveFile(Locale.Text("Export rows"), {
+            Folder:  File.Directory(File.Absolute(this.ide.project)),
+            Name:    "rows.csv",
+            Filters: [[Locale.Text("All files"), "*"]],
+        }, (path) => {
+            const out = File.Extension(path) ? path : `${path}.csv`;
+            if (this.writeRows(out))
+                this.say(Locale.Text("Exported to {0}", out));
+        });
     }
 
     say(text, isError) {

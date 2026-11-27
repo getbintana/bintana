@@ -114,6 +114,13 @@ three controls, a handler, a run -- and what got in the way.
   control's field joins them once the form names the record; before that the
   row stays where it was, with the hint that says why.
 
+- **The Data console keeps what it ran, copies a table's `SELECT` and writes
+  its answer as CSV.** A *History* drop-down beside *Run* holds the last
+  twenty statements and puts one back in the box for editing; *Copy* puts the
+  selected table's query -- the preview's own, quotes and limit included -- on
+  the clipboard; *Export* writes the rows the query answered as CSV, header
+  first, all of them and not only the page the table shows.
+
 ## 0.4.2 — 2026-11-25
 
 [Compare with 0.4.0](https://github.com/getbintana/bintana/compare/v0.4.0...v0.4.2)

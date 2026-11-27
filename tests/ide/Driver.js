@@ -13138,6 +13138,44 @@ function* p_data(ide) {
     yield* until(() => ide.data.Rows.Count === 2 && ide.data.Rows.Cell(1, 0) === "Carla");
     eq("and the update is visible", ide.data.Rows.Cell(1, 0), "Carla");
 
+    /* **The console's history and its clipboard.** The statement just run is
+     * in the drop-down; selecting it puts it back in the box without running
+     * it. The table's SELECT is the preview's own, copied. */
+    check("the console remembers the statements",
+          ide.data.History.Items.includes("select name from clients order by name"),
+          JSON.stringify(ide.data.History.Items));
+    ide.data.History.Index =
+        ide.data.History.Items.indexOf("select name from clients order by name");
+    ide.data.pickHistory();
+    eq("selecting one puts it back",
+       ide.data.Sql.Text, "select name from clients order by name");
+
+    ide.data.Schema.Key = ide.data.tableKeys["clients"];
+    let copied = null;
+    ide.data.copySelect();
+    Clipboard.Paste((text) => { copied = text; });
+    yield* until(() => copied !== null);
+    check("copy SELECT puts the preview's query on the clipboard",
+          String(copied).includes('SELECT * FROM "clients"'), String(copied));
+
+    /* And the rows on screen are written as CSV, in the grid's column order. */
+    const csvPath = File.Join(TMP, "rows.csv");
+    try { File.Delete(csvPath); } catch (e) {}
+    check("the result can be written as CSV", ide.data.writeRows(csvPath));
+    const csv = File.Load(csvPath);
+    check("with the header the grid shows", csv.startsWith("name\n"), JSON.stringify(csv));
+    check("and the rows it shows", csv.includes("Carla"), JSON.stringify(csv));
+    File.Delete(csvPath);
+
+    /* The `Export` button is on only while there are rows to write. */
+    ide.data.fill([]);
+    eq("an empty answer has nothing to export", ide.data.Export.Enabled, false);
+    ide.data.fill([{ name: "Ana" }]);
+    eq("rows put the export on", ide.data.Export.Enabled, true);
+    ide.data.Sql.Text = "select name from clients order by name";
+    ide.data.run();
+    yield* until(() => ide.data.Rows.Count === 2);
+
     /*
      * **A database that is not there yet is made by a statement, not by a
      * look.** A new connection's file does not exist, and the console refused

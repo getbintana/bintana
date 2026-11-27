@@ -894,6 +894,14 @@ msgstr "Ordenar los archivos en carpetas..."
 msgid "Export project..."
 msgstr "Exportar el proyecto..."
 
+#: modules/Data.js
+msgid "Export rows"
+msgstr "Exportar filas"
+
+#: modules/Data.js
+msgid "Copy the SELECT"
+msgstr "Copiar el SELECT"
+
 #: forms/MainForm.form: menu MnuAppInstall
 msgid "Install as user application..."
 msgstr "Instalar como aplicación del usuario..."
@@ -3362,6 +3370,9 @@ msgstr "Esta base de datos no tiene tablas."
 #: modules/Data.js:694
 msgid "Choose a database first."
 msgstr "Elegí una base de datos primero."
+
+msgid "Choose a table first."
+msgstr "Elegí una tabla primero."
 
 #: modules/Data.js:698
 msgid "The console speaks SQLite and ODBC."
