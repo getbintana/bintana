@@ -912,6 +912,16 @@ msgstr ""
 msgid "Packaged the build context in {0}"
 msgstr "Empaquetado el contexto de compilación en {0}"
 
+#: modules/Exporter.js
+msgid ""
+"A Flatpak package is described by the project's application info, and this "
+"project has none yet. Fill it in and save it, then choose Package for "
+"Flatpak again."
+msgstr ""
+"Un paquete Flatpak se describe con la información de la aplicación del "
+"proyecto, y este proyecto todavía no tiene. Completala y guardala, y después "
+"elegí Empaquetar para Flatpak otra vez."
+
 #: modules/Data.js
 msgid "Export rows"
 msgstr "Exportar filas"

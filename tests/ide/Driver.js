@@ -13562,33 +13562,72 @@ function* p_export(ide) {
      * The second item in the same menu: a folder chooser, and a directory
      * named after the project inside the folder chosen. `Package.Write` owns
      * the files and every refusal (`tests/pack`); what this asserts is the
-     * wiring -- where it opens, and the two arguments it passes.
+     * wiring -- the door a project without application info is sent to, where
+     * the chooser opens, the two arguments `Write` receives, and the command
+     * the Output leaves for the next step.
      */
     check("and packaging for Flatpak is offered", ide.MnuPackage.Enabled);
 
     const realFolder = Dialog.SelectFolder;
+    const realFind   = Metainfo.find;
+    const realEdit   = ide.editMetainfo;
+    const realInfo   = Message.Info;
     let folderAsked  = null;
+
+    /* **No application info: the sentence comes before the folder.** The
+     * library's refusal would arrive only after a folder was picked, and a new
+     * project has no metainfo until Application info writes one. */
+    let edited = 0;
+    const said = [];
+    Metainfo.find      = () => null;
+    ide.editMetainfo   = () => { edited++; };
+    Message.Info       = (...a) => { said.push(Locale.Text(...a)); };
     Dialog.SelectFolder = (title, opts, cb) => { folderAsked = { title, opts, cb }; };
     try {
         ide.MnuPackage_Click();
     } finally {
+        Metainfo.find       = realFind;
+        ide.editMetainfo    = realEdit;
+        Message.Info        = realInfo;
+        Dialog.SelectFolder = realFolder;
+    }
+    check("no application info is said before a folder is chosen",
+          folderAsked === null);
+    eq("and Application info opens instead", edited, 1);
+    check("with a sentence that says why",
+          said.some((s) => s.includes("application info")), JSON.stringify(said));
+
+    /* With one, the chooser is the next thing. */
+    Metainfo.find       = () => "fake.metainfo.xml";
+    Dialog.SelectFolder = (title, opts, cb) => { folderAsked = { title, opts, cb }; };
+    try {
+        ide.MnuPackage_Click();
+    } finally {
+        Metainfo.find       = realFind;
         Dialog.SelectFolder = realFolder;
     }
 
-    check("the packaging item reaches the folder chooser", folderAsked !== null);
+    check("with application info the item reaches the folder chooser",
+          folderAsked !== null);
     eq("opening beside the project",
        folderAsked && folderAsked.opts.Folder, File.Directory(File.Absolute(TMP)));
 
     const realPackage = Package.Write;
     let wrote = null;
+    const manifest = File.Join(File.Directory(File.Absolute(TMP)),
+                               `${File.Name(TMP)}-flatpak`, "manifest.json");
     Package.Write = (project, out) => {
         wrote = { project, out };
-        return { Manifest: File.Join(out, "manifest.json") };
+        return { Manifest: manifest };
     };
+    const realLog = ide.log.bind(ide);
+    const logged  = [];
+    ide.log = (text) => { logged.push(String(text)); realLog(text); };
     try {
         if (folderAsked) folderAsked.cb(File.Directory(File.Absolute(TMP)));
     } finally {
         Package.Write = realPackage;
+        ide.log       = realLog;
     }
 
     check("the chooser's answer is packaged", wrote !== null);
@@ -13596,6 +13635,10 @@ function* p_export(ide) {
     eq("into a folder named after the project beside it",
        wrote && wrote.out,
        File.Join(File.Directory(File.Absolute(TMP)), `${File.Name(TMP)}-flatpak`));
+    check("and the Output says how to build it",
+          logged.some((line) => line.includes("flatpak-builder") &&
+                                line.includes(manifest)),
+          JSON.stringify(logged));
 
     /* --- the tar a Windows machine has ------------------------------------
      *

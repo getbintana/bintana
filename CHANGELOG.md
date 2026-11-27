@@ -125,7 +125,10 @@ three controls, a handler, a run -- and what got in the way.
 - **Project → Package for Flatpak…** writes the build context a Flatpak is
   built from: the metainfo, the `.desktop`, the icon, a copy of the project and
   the manifest, into `<project>-flatpak/` beside it. `tools/pack.sh` did this
-  from a shell and `lib/package` is what both call; the IDE had no door.
+  from a shell and `lib/package` is what both call; the IDE had no door. A
+  project with no application info is told so before a folder is asked for and
+  taken to the dialog that writes it, and the Output leaves the
+  `flatpak-builder` command beside the manifest it names.
 
 ## 0.4.2 — 2026-11-25
 

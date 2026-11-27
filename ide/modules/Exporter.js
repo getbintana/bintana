@@ -86,6 +86,19 @@ export class Exporter {
             return;
         }
 
+        /*
+         * **The application info comes before the folder.** A package is
+         * described by `<id>.metainfo.xml`, and a project has none until
+         * Application info is opened -- so the chooser used to come first and
+         * the refusal only after a folder was picked. `MetainfoForm.open`
+         * writes a minimal file at once, which is the door the sentence opens.
+         */
+        if (!Metainfo.find(ide.project)) {
+            Message.Info("A Flatpak package is described by the project's application info, and this project has none yet. Fill it in and save it, then choose Package for Flatpak again.");
+            ide.editMetainfo();
+            return;
+        }
+
         /* The package copies what is on disk, so an unsaved form would ship a
          * different program than the one on screen -- the same reason Run and
          * Export save first. */
@@ -113,6 +126,9 @@ export class Exporter {
         }
 
         this.ide.log(Locale.Text("Packaged {0}\n", written.Manifest));
+        /* The next step, where a command line is copied from: the manifest is
+         * a build context, and `flatpak-builder` is what reads it. */
+        this.ide.log(`> flatpak-builder ${written.Manifest}\n`);
         Message.Info(Locale.Text("Packaged the build context in {0}", out));
         return written;
     }
