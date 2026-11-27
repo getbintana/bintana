@@ -115,7 +115,7 @@ cargado:
   markdown 172, qr 120, report 265, smoke 209, xlsx 57; `./tests/check.sh`:
   90 proyectos, 0 fallas; `./tests/api.sh` verde. `FormScope` suma después 23
   aserciones a `tests/widgets` y el ejemplo sale de `examples/`: la suite es
-  11990 y `check.sh` 89 proyectos.
+  11996 y `check.sh` 89 proyectos.
 - **Tiempo.** El escaneo de los `.form` y la compilación no movieron los
   tiempos de la suite dentro del ruido; `bintana check tests/widgets`
   tarda 0,17 s.
@@ -168,7 +168,7 @@ La Etapa 4 del plan se hizo sobre el código de producción, no sobre los tests:
   la migración las dejó en paz en vez de adivinar.
 - Los tests (`tests/`) también conservan `this.`: ejercitan las dos formas.
 - `bintana check --strict` de cada proyecto, `tests/check.sh` (89) y
-  `tests/run.sh` (11990, con `FormScope` ya en la suite) quedaron verdes
+  `tests/run.sh` (11996, con `FormScope` ya en la suite) quedaron verdes
   después de cada etapa.
 
 ## Las trampas que encontró
