@@ -229,6 +229,17 @@ to `MainForm`, which shows the Toast there.
 `tests/ide`'s `export`, `apps`, `git`, `folders` and `forms` phases assert the
 panel's text where the old `Message.Info` was.
 
+**A task that can outlast the person's attention says so off the window.**
+`MainForm.notify` asks `Application.ActiveForm()`: a Toast in that form when any
+IDE window is active, `Notification.Send` otherwise -- another application in
+front, or the window minimized. `alert` is the same for a failure whose
+`Message`/Problems row is already the answer: it adds only the notification,
+never a second Toast. `Notification.OnActivate` brings the IDE forward. The
+runner sets `BINTANA_TEST` and the IDE answers with a Toast, so no test can send
+a real notification; `p_export` replaces `Notification.Send` for the off-window
+path. Export, package, the installer, tests and a run use it; a commit and an
+install are too short to be worth an interruption.
+
 ## The data view
 
 - **The record rows are one group in the grid.** `Record` and `Source` are

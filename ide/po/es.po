@@ -1116,6 +1116,15 @@ msgstr "Buscar..."
 msgid "Run"
 msgstr "Ejecutar"
 
+msgid "Run finished"
+msgstr "Ejecución terminada"
+
+msgid "Run stopped"
+msgstr "Ejecución detenida"
+
+msgid "Run ended with code {0}"
+msgstr "La ejecución terminó con código {0}"
+
 #: forms/MainForm.form: action ActCheck BtnCheck.Tooltip
 msgid "Check the project"
 msgstr "Comprobar el proyecto"
@@ -1479,6 +1488,12 @@ msgstr "Problemas"
 #: forms/MainForm.form: ConsoleBox.Tabs modules/Tests.js:250
 msgid "Tests"
 msgstr "Tests"
+
+msgid "Tests: {0} passed, {1} failed"
+msgstr "Tests: {0} pasaron, {1} fallaron"
+
+msgid "Tests did not run: code {0}"
+msgstr "Los tests no corrieron: código {0}"
 
 #: forms/MainForm.form: LogView.AccessibleName
 msgid "Log"

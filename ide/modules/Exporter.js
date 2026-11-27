@@ -122,6 +122,7 @@ export class Exporter {
             written = Package.Write(File.Absolute(this.ide.project), out);
         } catch (e) {
             Message.Error("{0}", e.message);
+            this.ide.alert(e.message, { Urgency: "High" });
             return null;
         }
 
@@ -129,7 +130,7 @@ export class Exporter {
         /* The next step, where a command line is copied from: the manifest is
          * a build context, and `flatpak-builder` is what reads it. */
         this.ide.log(`> flatpak-builder ${written.Manifest}\n`);
-        Toast.New("Packaged the build context in {0}", out).Show(this.ide);
+        this.ide.notify(Locale.Text("Packaged the build context in {0}", out));
         return written;
     }
 
@@ -213,10 +214,12 @@ export class Exporter {
         if (code !== 0) {
             /* What tar reported is already in the console, which is where a
              * message this short has to point. */
-            Message.Error("tar failed ({0}); the console says what it reported.", code);
+            const said = Locale.Text("tar failed ({0}); the console says what it reported.", code);
+            Message.Error(said);
+            this.ide.alert(said, { Urgency: "High" });
             return;
         }
         this.ide.log(Locale.Text("Exported {0}\n", File.Name(path)));
-        Toast.New("Exported to {0}", path).Show(this.ide);
+        this.ide.notify(Locale.Text("Exported to {0}", path));
     }
 }

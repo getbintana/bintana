@@ -399,6 +399,11 @@ export class MainForm extends Form {
     shellPage = -1;
 
     Form_Open() {
+        /* A click on a task's desktop notification brings the IDE forward,
+         * whichever page it was on. The handler is global because the
+         * notification service is one per application. */
+        Notification.OnActivate = (id, action) => this.Show();
+
         /* First, because this is the one moment a window's size is not a resize
          * somebody watches happen: `Form_Open` runs before the window is
          * presented, so what is restored here is what it is mapped at. */
@@ -1238,6 +1243,49 @@ export class MainForm extends Form {
      * trimming per append would make a runaway child quadratic. The running
      * length is kept here so the check does not read the buffer it guards.
      */
+    /*
+     * **A finished task answers where the person is.** `notify` is for a task
+     * that ended: a Toast in the active window when the IDE has one, a desktop
+     * notification when it does not -- another application in front, or the
+     * window minimized. `alert` is the same for a failure whose Message or
+     * Problems row is already the answer: it adds only the notification, so an
+     * error being looked at is not said twice.
+     *
+     * `BINTANA_TEST` is the suite's: there the Toast is always the answer, and
+     * a test that wants the notification path replaces `Notification.Send`.
+     */
+    notify(text, options) {
+        const form = this.activeForm();
+        if (form || !this.notificationsAllowed()) {
+            Toast.New(text).Show(form || this);
+            return;
+        }
+        this.sendNotification(text, options);
+    }
+
+    alert(text, options) {
+        if (this.activeForm() || !this.notificationsAllowed()) return;
+        this.sendNotification(text, options);
+    }
+
+    activeForm() { return Application.ActiveForm(); }
+    notificationsAllowed() { return Environment.Get("BINTANA_TEST") === null; }
+
+    sendNotification(text, options) {
+        const wanted = options || {};
+        const opts   = { Urgency: wanted.Urgency || "Normal" };
+        if (this.Icon && Application.HasIcon(this.Icon))
+            opts.Icon = this.Icon;
+
+        try {
+            Notification.Send(Application.Name, text, opts);
+        } catch (e) {
+            /* No notification service, or no id to send under: the Toast is
+             * the only place left, and the Output has the result either way. */
+            Toast.New(text).Show(this);
+        }
+    }
+
     log(text) {
         LogView.Append(text);
         this.logged = (this.logged || 0) + text.length;

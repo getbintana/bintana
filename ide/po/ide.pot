@@ -1171,6 +1171,15 @@ msgstr ""
 msgid "Run"
 msgstr ""
 
+msgid "Run finished"
+msgstr ""
+
+msgid "Run stopped"
+msgstr ""
+
+msgid "Run ended with code {0}"
+msgstr ""
+
 #: forms/MainForm.form: action ActCheck
 #: forms/MainForm.form: BtnCheck.Tooltip
 msgid "Check the project"
@@ -1555,6 +1564,12 @@ msgstr ""
 #: forms/MainForm.form: ConsoleBox.Tabs
 #: modules/Tests.js:250
 msgid "Tests"
+msgstr ""
+
+msgid "Tests: {0} passed, {1} failed"
+msgstr ""
+
+msgid "Tests did not run: code {0}"
 msgstr ""
 
 #: forms/MainForm.form: LogView.AccessibleName

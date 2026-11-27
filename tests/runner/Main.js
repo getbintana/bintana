@@ -264,7 +264,7 @@ function display() {
     const forced = (Environment.Get("HEADLESS") || "") !== "";
 
     if (!forced && Environment.HasDisplay)
-        return { argv: [], env: {} };
+        return { argv: [], env: { BINTANA_TEST: "1" } };
 
     if (!Application.HasCommand("xvfb-run"))
         return null;
@@ -273,7 +273,9 @@ function display() {
         argv: ["xvfb-run", "-a", "--server-args=-screen 0 1280x1024x24"],
         /* A GL context is what a virtual display is least likely to have, and
          * the tests do not need one: the cairo renderer draws the same widgets. */
-        env: { GDK_BACKEND: "x11", GSK_RENDERER: Environment.Get("GSK_RENDERER") || "cairo" },
+        env: { BINTANA_TEST: "1",
+               GDK_BACKEND: "x11",
+               GSK_RENDERER: Environment.Get("GSK_RENDERER") || "cairo" },
     };
 }
 

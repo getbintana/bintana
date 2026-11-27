@@ -96,6 +96,7 @@ export class Installer {
         } catch (e) {
             ide.log(Locale.Text("Windows installer: {0}\n", e.message));
             Message.Error(e.message);
+            ide.alert(e.message, { Urgency: "High" });
             return null;
         }
 
@@ -122,7 +123,7 @@ export class Installer {
                          exe, data.join(", "));
             return exe;
         }
-        Toast.New("Installer written to {0}", exe).Show(this.ide);
+        this.ide.notify(Locale.Text("Installer written to {0}", exe));
         return exe;
     }
 }

@@ -3968,6 +3968,12 @@ function* p_tests(ide) {
     eq("...counting both", `${ide.tests.passed}/${ide.tests.failed}`, "1/1");
     eq("failures come first", ide.TestView.Count && ide.tests.shown[0].Name, "testBroken");
     eq("with the message the runtime gave", ide.tests.shown[0].Message, "sum: expected 3, got 2");
+    const said = Toast.Current(ide);
+    check("the test run says how it went, over the window",
+          !!said && said.Children[0].Text.includes("1 passed") &&
+          said.Children[0].Text.includes("1 failed"),
+          said ? said.Children[0].Text : "no toast");
+    Toast.Dismiss(ide);
     eq("the tab says how many failed", ide.tests.tab.Text, "1 test failed");
     eq("and the page is the one on show", ide.ConsoleBox.Current, ide.tests.page);
 
@@ -13697,6 +13703,54 @@ function* p_export(ide) {
           logged.some((line) => line.includes("flatpak-builder") &&
                                 line.includes(manifest)),
           JSON.stringify(logged));
+
+    /* --- where the answer goes ----------------------------------------------
+     *
+     * A finished task is a Toast where the person is looking; when the IDE is
+     * not the active application, it is a desktop notification. The test
+     * replaces the service and the two questions, so no desktop is touched.
+     */
+    check("a notification click brings the IDE forward",
+          typeof Notification.OnActivate === "function");
+    check("the suite never sends a real notification",
+          !ide.notificationsAllowed());
+
+    const realSend    = Notification.Send;
+    const realActive  = ide.activeForm;
+    const realAllowed = ide.notificationsAllowed;
+    let sent = null;
+    Notification.Send = (title, body, opts) => {
+        sent = { title, body, opts };
+        return "bta-test-notification";
+    };
+    ide.activeForm           = () => null;
+    ide.notificationsAllowed = () => true;
+    try {
+        ide.notify(Locale.Text("Exported to {0}", "/tmp/behind.tar"));
+        check("behind another application, a finished task is a notification",
+              !!sent && sent.title === Application.Name &&
+              sent.body.includes("Exported to") &&
+              sent.opts.Urgency === "Normal",
+              JSON.stringify(sent));
+
+        sent = null;
+        ide.notify(Locale.Text("Tests: {0} passed, {1} failed", 3, 0),
+                   { Urgency: "High" });
+        check("...and its urgency is carried", sent && sent.opts.Urgency === "High",
+              JSON.stringify(sent));
+
+        sent = null;
+        ide.alert(Locale.Text("tar failed ({0}); the console says what it reported.", 2),
+                  { Urgency: "High" });
+        check("a failure behind another application is a notification too",
+              !!sent && sent.body.includes("tar failed") &&
+              sent.opts.Urgency === "High",
+              JSON.stringify(sent));
+    } finally {
+        Notification.Send        = realSend;
+        ide.activeForm           = realActive;
+        ide.notificationsAllowed = realAllowed;
+    }
 
     /* --- the tar a Windows machine has ------------------------------------
      *

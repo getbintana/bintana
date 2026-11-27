@@ -203,6 +203,14 @@ export class Tests {
             this.ide.log(Locale.Text("[tests did not run: code {0}]\n", code));
         else
             this.ide.log(Locale.Text("[tests: {0} passed, {1} failed]\n", this.passed, this.failed));
+
+        if (code !== 0 && code !== 1)
+            this.ide.notify(Locale.Text("Tests did not run: code {0}", code),
+                            { Urgency: "High" });
+        else
+            this.ide.notify(Locale.Text("Tests: {0} passed, {1} failed",
+                                        this.passed, this.failed),
+                            { Urgency: this.failed ? "High" : "Normal" });
         this.show();
         this.ide.refresh();
     }

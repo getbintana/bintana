@@ -144,6 +144,12 @@ three controls, a handler, a run -- and what got in the way.
   "nothing to tidy" / "nothing to translate" / "a class with nothing" answers
   are a Toast over the window; errors and instructions keep their Message.
   The Output keeps the command and the history either way.
+- **A task that ends while the IDE is behind another application sends a
+  desktop notification**, and clicking it brings the IDE forward. The Toast is
+  for the window that has the focus; a failure adds the notification only when
+  the IDE is elsewhere, because its `Message` or Problems row is already the
+  answer in front. Export, package, the Windows installer, tests and a run use
+  it.
 
 ## 0.4.2 — 2026-11-25
 

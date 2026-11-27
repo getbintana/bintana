@@ -317,6 +317,15 @@ export class Runner {
         ide.log(asked ? Locale.Text("\n[stopped]\n")
                 : code === 0 ? "\n[finished ok]\n"
                 : `\n[finished with code ${code}]\n`);
+
+        /* The person may have been watching the program, not the IDE. A run
+         * that ends is a notification when the IDE is elsewhere; when it is
+         * here, the Output already says so and a Toast would repeat it. */
+        const result = asked ? Locale.Text("Run stopped")
+                     : code === 0 ? Locale.Text("Run finished")
+                     : Locale.Text("Run ended with code {0}", code);
+        ide.alert(result, { Urgency: code !== 0 && !asked ? "High" : "Normal" });
+
         ide.running = false;
         ide.refresh();
 
