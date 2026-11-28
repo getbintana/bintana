@@ -280,8 +280,9 @@ class Files extends Form {
         const shown = this.files.filter((file) => this.shows(file)).length;
 
         LblCount.Text = Locale.Text(
-            "{0} of {1} shown. {2} rows built, {3} filter questions since this " +
-            "folder was opened — the rows survive the search, so a selection does too.",
+            /* One literal, however long: the extractor reads the first of two
+             * joined with `+` and a translation of it never matches. */
+            "{0} of {1} shown. {2} rows built, {3} filter questions since this folder was opened — the rows survive the search, so a selection does too.",
             shown, this.files.length, this.built, this.asks);
     }
 

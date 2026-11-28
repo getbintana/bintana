@@ -11922,6 +11922,23 @@ function* p_strings(ide) {
     check("no message in the IDE is two literals joined", joined.length === 0,
           joined.join("\n"));
 
+    /* **Nor in the examples**, which are read to be copied: `files` and
+     * `table` each built a status line out of two literals, and a learner
+     * running Update translations on the copy got the first half to
+     * translate. Asked of every example, the way the walk found them. */
+    const exRoot   = File.Join(Application.Directory, "..", "..", "examples");
+    const exJoined = [];
+    for (const name of Directory.List(exRoot)) {
+        const dir = File.Join(exRoot, name);
+        if (!File.Exists(File.Join(dir, "project.btp"))) continue;
+        const ex = new Strings({ project: dir });
+        for (const path of ex.projectFiles(".js", dir)) ex.fromSource(path);
+        for (const w of ex.warnings)
+            if (w.includes("two literals joined")) exJoined.push(`${name}: ${w}`);
+    }
+    check("no message in an example is two literals joined", exJoined.length === 0,
+          exJoined.join("\n"));
+
     /* --- the template ---------------------------------------------------- */
     ide.catalogues.update();
     yield* until(() => File.Exists(File.Join(TMP, "po",

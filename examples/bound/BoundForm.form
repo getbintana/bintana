@@ -76,7 +76,7 @@
       "properties": {
         "X": 100,
         "Y": 102,
-        "Width": 160,
+        "Width": 180,
         "Height": 34,
         "Decimals": 2,
         "DataField": "Balance"
@@ -176,9 +176,9 @@
       "type": "Label",
       "name": "LblKind",
       "properties": {
-        "X": 280,
+        "X": 292,
         "Y": 108,
-        "Width": 60,
+        "Width": 52,
         "Height": 20,
         "Text": "Kind",
         "For": "CmbKind"

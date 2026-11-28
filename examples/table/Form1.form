@@ -31,7 +31,10 @@
         {
           "type": "Panel",
           "name": "BigPage",
-          "properties": {},
+          "properties": {
+            "Width": 574,
+            "Height": 342
+          },
           "children": [
             {
               "type": "TableView",
@@ -77,16 +80,6 @@
                 "X": 10,
                 "Y": 272
               }
-            },
-            {
-              "type": "Separator",
-              "name": "Separator1",
-              "properties": {
-                "Height": 12,
-                "Width": 160,
-                "X": 56,
-                "Y": 308
-              }
             }
           ]
         },
@@ -94,8 +87,8 @@
           "type": "Panel",
           "name": "HeldPage",
           "properties": {
-            "Height": 310,
-            "Width": 540
+            "Height": 326,
+            "Width": 574
           },
           "children": [
             {
@@ -208,8 +201,8 @@
           "type": "Panel",
           "name": "TreePage",
           "properties": {
-            "Height": 310,
-            "Width": 540
+            "Height": 316,
+            "Width": 574
           },
           "children": [
             {

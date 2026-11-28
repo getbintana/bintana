@@ -4,5 +4,5 @@
   "version": "1.0",
   "startup": "Form1",
   "sources": ["Form1.js"],
-  "description": "TableView, both ways: rows it holds and rows it does not"
+  "description": "TableView, three ways: rows it holds, rows it does not, and rows that nest"
 }

@@ -230,6 +230,17 @@ three controls, a handler, a run -- and what got in the way.
   separator.
 - The links in the examples' comments to pages that moved to `bintana-docs`
   point there, absolute, so they work from a copy too.
+- `table`: the *Rows it holds* and *Rows that nest* pages declared 540 wide,
+  less than their own buttons, which came out cut by the window's edge; the
+  first page's table did not stretch. Each page now declares the size its
+  controls were drawn in, a stray separator is gone, and the description says
+  three ways, as the window does.
+- `bound`: the balance field is as wide as it draws, and *Kind* no longer
+  touches it. `quote`: *Discount %* was under its field and *Add* under
+  *Remove*; every control there now declares the size it draws.
+- `files` and `table` built a status line out of two literals joined with
+  `+`, which the extractor reads as the first half; each is one string, and
+  `tests/ide` holds every example to it.
 
 ## 0.4.2 — 2026-11-25
 

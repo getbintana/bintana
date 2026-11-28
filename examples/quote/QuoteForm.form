@@ -95,7 +95,7 @@
         "Placeholder": "Qty",
         "Purpose": "Number",
         "VAlign": "End",
-        "Width": 80,
+        "Width": 72,
         "X": 352,
         "Y": 310,
         "AccessibleName": "Quantity"
@@ -111,8 +111,8 @@
         "Placeholder": "Unit price",
         "Purpose": "Number",
         "VAlign": "End",
-        "Width": 100,
-        "X": 440,
+        "Width": 92,
+        "X": 432,
         "Y": 310,
         "AccessibleName": "Unit price"
       }
@@ -125,8 +125,8 @@
         "Height": 34,
         "Text": "Add",
         "VAlign": "End",
-        "Width": 76,
-        "X": 548,
+        "Width": 80,
+        "X": 532,
         "Y": 310
       }
     },
@@ -139,8 +139,8 @@
         "Height": 34,
         "Text": "Remove",
         "VAlign": "End",
-        "Width": 76,
-        "X": 632,
+        "Width": 88,
+        "X": 620,
         "Y": 310
       }
     },
@@ -166,7 +166,7 @@
         "Min": 1,
         "VAlign": "End",
         "Value": 1,
-        "Width": 70,
+        "Width": 132,
         "X": 104,
         "Y": 354
       }
@@ -178,7 +178,7 @@
         "Height": 66,
         "Style": "dim-label",
         "VAlign": "End",
-        "Width": 376,
+        "Width": 320,
         "Wrap": true,
         "X": 12,
         "Y": 394
@@ -205,8 +205,8 @@
         "Height": 22,
         "Text": "Subtotal",
         "VAlign": "End",
-        "Width": 120,
-        "X": 400,
+        "Width": 128,
+        "X": 340,
         "Y": 358
       }
     },
@@ -232,8 +232,8 @@
         "Height": 22,
         "Text": "Discount %",
         "VAlign": "End",
-        "Width": 120,
-        "X": 400,
+        "Width": 128,
+        "X": 340,
         "Y": 394,
         "For": "SpnDiscount"
       }
@@ -244,14 +244,14 @@
       "properties": {
         "Decimals": 2,
         "HAlign": "End",
-        "Height": 30,
+        "Height": 34,
         "Max": 100,
         "Min": 0,
         "Step": 0.5,
         "VAlign": "End",
-        "Width": 80,
-        "X": 528,
-        "Y": 390
+        "Width": 132,
+        "X": 476,
+        "Y": 386
       }
     },
     {
@@ -277,8 +277,8 @@
         "Height": 22,
         "Text": "VAT %",
         "VAlign": "End",
-        "Width": 120,
-        "X": 400,
+        "Width": 128,
+        "X": 340,
         "Y": 430,
         "For": "CmbTax"
       }
@@ -288,11 +288,11 @@
       "name": "CmbTax",
       "properties": {
         "HAlign": "End",
-        "Height": 30,
+        "Height": 34,
         "VAlign": "End",
-        "Width": 80,
-        "X": 528,
-        "Y": 426
+        "Width": 132,
+        "X": 476,
+        "Y": 422
       }
     },
     {
@@ -319,8 +319,8 @@
         "Style": "heading",
         "Text": "Total",
         "VAlign": "End",
-        "Width": 120,
-        "X": 400,
+        "Width": 128,
+        "X": 340,
         "Y": 466
       }
     },
@@ -333,8 +333,8 @@
         "Height": 24,
         "Style": "title-4",
         "VAlign": "End",
-        "Width": 180,
-        "X": 528,
+        "Width": 232,
+        "X": 476,
         "Y": 466
       }
     }

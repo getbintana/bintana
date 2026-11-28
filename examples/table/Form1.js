@@ -214,8 +214,7 @@ class Form1 extends Form {
         const key = Tree.Key;
 
         LblTree.Text = key
-            ? Locale.Text("{0} nodes. Selected: {1} — row {2} of what is on screen, " +
-                          "which is why the key is what to keep.",
+            ? Locale.Text("{0} nodes. Selected: {1} — row {2} of what is on screen, which is why the key is what to keep.",
                           String(Tree.Count), key, String(Tree.Index))
             : Locale.Text("{0} nodes, addressed by key.", String(Tree.Count));
     }
