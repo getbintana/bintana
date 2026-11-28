@@ -424,15 +424,27 @@ class Board extends Form {
      * and the highlight is `kanban-sel` on the card (see `app.css`). */
     select(colId, taskId) {
         if (!this.loaded) return;
-        if (this.selTask !== null) {
-            const old = this.cardOf(this.selTask);
-            if (old) old.Style = "kanban-card";
-        }
+        if (this.selTask !== null) this.mark(this.selTask, false);
         this.selCol = colId;
         this.selTask = taskId;
-        const card = this.cardOf(taskId);
-        if (card) card.Style = "kanban-card kanban-sel";
+        this.mark(taskId, true);
         this.updateActions();
+    }
+
+    /*
+     * Selected or not, in one place: the class, and the tone of the meta line.
+     * The tone is a `Foreground` set from code, and a colour on the control
+     * beats the sheet's `.kanban-sel label` -- so a Medium task's blue line sat
+     * on the selection blue and could not be read. While selected the line goes
+     * back to the sheet, which writes it in the selection's own ink.
+     */
+    mark(taskId, on) {
+        const card = this.cardOf(taskId);
+        if (!card) return;
+        card.Style = on ? "kanban-card kanban-sel" : "kanban-card";
+
+        const t = this.model.taskById(taskId);
+        card.Children[1].Foreground = on || !t ? "" : this.toneFor(t);
     }
 
     cardOf(taskId) {
@@ -450,8 +462,7 @@ class Board extends Form {
             return;
         }
         this.selCol = t.Column;
-        const card = this.cardOf(t.Id);
-        if (card) card.Style = "kanban-card kanban-sel";
+        this.mark(t.Id, true);
         this.updateActions();
     }
 

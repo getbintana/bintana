@@ -7619,6 +7619,7 @@ class Form1 extends Form {
                "edit refused false\n" +
                "edit kept 10 amount 84000.00\n" +
                "filter keeps 48\n" +
+               "accentless finds true\n" +
                "copy V-1002|Casa Rivas\n" +
                "sorted true\n" +
                "grouped Centro (120), Litoral (83), Norte (93), Sur (104)\n" +

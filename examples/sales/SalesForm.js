@@ -48,14 +48,17 @@ class SalesForm extends Form {
     /* --- the filter ----------------------------------------------------------- */
 
     TxtFilter_Change() {
-        this.filter = TxtFilter.Text.trim().toLowerCase();
+        this.filter = TxtFilter.Text.trim();
         Grid1.Refilter();
     }
 
+    /* `Locale.Matches` and not `includes` on a lowercased string, which leaves
+     * an accent where it is: `azucar` never found *Azúcar 10 kg*. It folds case
+     * and accents the way the desktop does -- see `examples/contacts`. */
     Grid1_Filter(row) {
         if (!this.filter) return true;
         const r = Grid1.Row(row);
-        return `${r[CLIENT]} ${r[PRODUCT]}`.toLowerCase().includes(this.filter);
+        return Locale.Matches(`${r[CLIENT]} ${r[PRODUCT]}`, this.filter);
     }
 
     /* --- groups ------------------------------------------------------------- */
@@ -121,6 +124,15 @@ class SalesForm extends Form {
             const shown = [];
             for (let i = 0; i < g.Count; i++) if (this.Grid1_Filter(i)) shown.push(i);
             out.push(`filter keeps ${shown.length}`);
+
+            /* Typed without its accent, as people type: every Azúcar row. */
+            TxtFilter.Text = "azucar";
+            let sugar = 0, sugarRows = 0;
+            for (let i = 0; i < g.Count; i++) {
+                if (this.Grid1_Filter(i)) sugar++;
+                if (String(g.Row(i)[PRODUCT]).startsWith("Azúcar")) sugarRows++;
+            }
+            out.push(`accentless finds ${sugar === sugarRows && sugar > 0}`);
             TxtFilter.Text = "";
 
             g.Index = 2;

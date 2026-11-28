@@ -256,6 +256,10 @@ three controls, a handler, a run -- and what got in the way.
 - `files` and `table` built a status line out of two literals joined with
   `+`, which the extractor reads as the first half; each is one string, and
   `tests/ide` holds every example to it.
+- `kanban`: the selected card's priority line was its colour on the
+  selection's blue, unreadable; it takes the selection's ink while selected.
+- `sales`: the filter folds accents (`Locale.Matches`), so *azucar* finds
+  *Azúcar*, as `contacts` and `files` already taught.
 
 ## 0.4.2 — 2026-11-25
 
