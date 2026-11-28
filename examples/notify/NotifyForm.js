@@ -26,7 +26,7 @@ class NotifyForm extends Form {
     }
 
     BtnSave_Click() {
-        Toast.New("Saved {0}", this.TxtName.Text).Show();
+        Toast.New("Saved {0}", TxtName.Text).Show();
     }
 
     BtnDelete_Click() {

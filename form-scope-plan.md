@@ -1,9 +1,10 @@
 # Ámbito de formulario: los nombres del formulario en sus métodos
 
-**Estado: PoC construido (2026-11-26).** El diseño de abajo sigue siendo la
-propuesta; hay una prueba de concepto funcional, con su fork, su ejemplo y sus
-medidas, en [`docs/notes/form-scope-poc.md`](docs/notes/form-scope-poc.md). No
-hay todavía decisión de adoptar el feature ni de migrar el estilo.
+**Estado: adoptado (2026-11-26); segunda pasada 2026-11-28.** El feature está en
+el runtime, la guía de `bintana-llm` lo enseña y el código de producción usa los
+nombres desnudos. El diseño de abajo es la propuesta que se aceptó; cómo se
+construyó, lo que se midió y las trampas están en
+[`docs/notes/form-scope-poc.md`](docs/notes/form-scope-poc.md).
 
 **Fecha:** 2026-11-25, PoC 2026-11-26.
 
@@ -356,13 +357,15 @@ Completion de nombres desnudos, diagnóstico de colisiones, quick fix
 README si corresponde, y los tests del suite. La regla nueva se escribe una
 vez, en el lugar donde se lee.
 
-### Etapa 4 — estilo (hecha en el PoC)
+### Etapa 4 — estilo (hecha)
 
 El IDE (736 referencias), `lib/` (157) y `examples/` (944) usan nombres
 desnudos para los controles; `tests/widgets`' `FormScope` y los tests conservan las dos
-formas a propósito, y 42 referencias quedan `this.` porque un local o
-parámetro del mismo nombre gana. El feature es aditivo: `this.` sigue
-funcionando, así que no hay migración obligatoria.
+formas a propósito. Una segunda pasada (2026-11-28) movió 36 más que la
+primera había dejado (IDE 23, `lib/` 2, `examples/` 11) y 1.813 en las
+aplicaciones fuera de este repositorio. Quedan 6 referencias `this.<control>`,
+todas en comentarios que explican el orden de carga. El feature es aditivo:
+`this.` sigue funcionando, así que la migración no era obligatoria.
 
 ---
 

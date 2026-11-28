@@ -97,19 +97,19 @@ export class ProjectForm extends Form {
      * way, which is what lets a broken name be seen and fixed.
      */
     showKind(name) {
-        const isFunction = this.CmbPrKind.Index === Kind.Function;
+        const isFunction = CmbPrKind.Index === Kind.Function;
 
         /* One control per kind, in the same place, one shown at a time: a
          * `ComboBox` is a list and refuses a name that is not in it, which is
          * right for a class of this project and impossible for a function the
          * IDE has never seen. */
-        this.CmbPrStartup.Visible = !isFunction;
-        this.TxtPrMain.Visible    = isFunction;
+        CmbPrStartup.Visible = !isFunction;
+        TxtPrMain.Visible    = isFunction;
 
         if (isFunction)
-            this.TxtPrMain.Text = name || "";
+            TxtPrMain.Text = name || "";
         else if (this.classNames.includes(name))
-            this.CmbPrStartup.Text = name;
+            CmbPrStartup.Text = name;
     }
 
     /*
@@ -157,7 +157,7 @@ export class ProjectForm extends Form {
         const found = this.available.map((lib) => lib.Name);
         const names = [...used, ...found.filter((name) => !used.includes(name))];
 
-        this.LstPrUses.Clear();
+        LstPrUses.Clear();
         /* The widgets, kept the way the class chooser keeps its own: a handle on
          * the rows for whoever is driving this dialog rather than clicking it.
          * Not a second copy of the answer -- what is ticked is the record's. */
@@ -182,7 +182,7 @@ export class ProjectForm extends Form {
                 box.Tooltip = Locale.Text("This project names it and nothing on this machine has it. The runtime refuses to start a project whose library is missing.");
             }
 
-            this.LstPrUses.Add(box);
+            LstPrUses.Add(box);
             this.useBoxes.push(box);
             /* The handler belongs to the box, so rebuilding the list takes
              * it with them -- and no name is invented to dispatch by. */
@@ -194,7 +194,7 @@ export class ProjectForm extends Form {
          * at the catalogue with half of itself missing. It says so out loud when
          * Project > Update translations runs, which is how these two were
          * caught. */
-        this.LblPrUsesHint.Text = names.length
+        LblPrUsesHint.Text = names.length
             ? Locale.Text("Directories of shared classes, loaded before this project's own. Offered here are the ones this machine has, nearest first: the project's own lib/ before anything installed.")
             : Locale.Text("A library is a directory of shared classes that several projects can load. There is none on this machine, and none named here.");
     }
@@ -226,18 +226,18 @@ export class ProjectForm extends Form {
     showSources() {
         const decides = this.record.Lists;
         const shown   = decides ? this.record.Sources : this.scanned;
-        const index   = this.LstPrSources.Index;
+        const index   = LstPrSources.Index;
 
-        this.LstPrSources.Items   = shown;
-        this.LstPrSources.Enabled = decides;
-        this.BtnPrUp.Enabled      = decides;
-        this.BtnPrDown.Enabled    = decides;
-        this.BtnPrDecide.Enabled  = !decides && shown.length > 0;
+        LstPrSources.Items   = shown;
+        LstPrSources.Enabled = decides;
+        BtnPrUp.Enabled      = decides;
+        BtnPrDown.Enabled    = decides;
+        BtnPrDecide.Enabled  = !decides && shown.length > 0;
 
         if (decides && index >= 0 && index < shown.length)
-            this.LstPrSources.Index = index;
+            LstPrSources.Index = index;
 
-        this.LblPrHint.Text = decides
+        LblPrHint.Text = decides
             ? "The order the project's code is loaded in. It only matters when one " +
               "class extends another of the same project: the parent has to come first."
             : "This project loads every .js under it, sorted by path -- which is why " +

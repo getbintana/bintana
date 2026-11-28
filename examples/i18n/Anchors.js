@@ -94,6 +94,6 @@ class Anchors extends Form {
         }
 
         Report.Text = out.join("\n");
-        print(`--- ${this.Text} ---\n${this.Report.Text}\n`);
+        print(`--- ${this.Text} ---\n${Report.Text}\n`);
     }
 }

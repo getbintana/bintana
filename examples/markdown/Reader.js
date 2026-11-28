@@ -109,7 +109,7 @@ class Reader extends Form {
     /* The document as a document. `SavePdf` answers how many pages it wrote,
      * which is the only interesting thing to say about it afterwards. */
     BtnPdf_Click() {
-        Dialog.SaveFile("Export as PDF", { Name: `${File.BaseName(this.Doc.Path)}.pdf` },
+        Dialog.SaveFile("Export as PDF", { Name: `${File.BaseName(Doc.Path)}.pdf` },
             (path) => {
                 const pages = Doc.SavePdf(path);
                 LblWhere.Text = `${pages} page${pages === 1 ? "" : "s"} to ${path}`;

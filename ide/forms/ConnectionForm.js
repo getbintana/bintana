@@ -191,7 +191,7 @@ export class ConnectionForm extends Form {
     accept() {
         if (this.refusal()) return;
 
-        const file = this.file || `${this.TxtConnName.Text.trim()}.conn`;
+        const file = this.file || `${TxtConnName.Text.trim()}.conn`;
         const doc  = this.doc;
 
         /* The other kind's keys go: they are this dialog's, and a file that

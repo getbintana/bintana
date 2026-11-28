@@ -231,7 +231,7 @@ class QuoteForm extends Form {
             this.quote.Apply({
                 Customer:    TxtCustomer.Text,
                 Date:        PckDate.Value,
-                Discount:    `${this.SpnDiscount.Value}`,
+                Discount:    `${SpnDiscount.Value}`,
                 Tax:         CmbTax.Text,
                 Instalments: SpnInstalments.Value,
             });

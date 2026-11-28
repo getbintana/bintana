@@ -82,7 +82,7 @@ class PulseForm extends Form {
             this.rows++;
 
             LblBeat.Text = `beat ${beat.Beat} at ${beat.At}`;
-            LblRows.Text = `${this.rows} rows in ${this.Db.Path}`;
+            LblRows.Text = `${this.rows} rows in ${Db.Path}`;
 
             if (this.selfTest && this.rows >= 3) this.finish();
         }, (message) => {

@@ -37,8 +37,8 @@ const CUE = "https://lorem.video/bunny_novideo_10s.mp4";
 
 class VideoForm extends Form {
     Form_Open() {
-        for (const [label] of CLIPS) this.CmbClips.Add(label);
-        this.CmbClips.Index = 0;
+        for (const [label] of CLIPS) CmbClips.Add(label);
+        CmbClips.Index = 0;
 
         this._cue   = null;
         this._clock = Timer.Every(250, () => this.tick());

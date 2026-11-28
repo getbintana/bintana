@@ -267,7 +267,7 @@ class Form1 extends Form {
             Message.Info("Select a row first.");
             return;
         }
-        Files.SetCell(at, 0, `${this.Files.Cell(at, 0)} (renamed)`);
+        Files.SetCell(at, 0, `${Files.Cell(at, 0)} (renamed)`);
     }
 
     BtnClear_Click() {

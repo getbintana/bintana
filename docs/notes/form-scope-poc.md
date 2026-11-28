@@ -1,9 +1,9 @@
 # El ámbito de formulario, construido
 
-**Estado: prueba de concepto, 2026-11-26.** No es todavía el feature que el
-plan describe al final: es la pieza más chica de punta a punta que contesta sus
-preguntas con código y medidas. El diseño y las alternativas están en
-[`form-scope-plan.md`](../../form-scope-plan.md).
+**Estado: adoptado, 2026-11-26; segunda pasada 2026-11-28.** El feature está en
+el runtime, la guía lo enseña y el árbol usa los nombres desnudos. Este archivo
+conserva cómo se construyó, lo que se midió y las trampas que encontró; el
+diseño y las alternativas están en [`form-scope-plan.md`](../../form-scope-plan.md).
 
 ## Qué corre
 
@@ -148,7 +148,7 @@ llega al loader. El `check --strict` de Draw quedó limpio y el selfcheck pasó
 código de la app separa ahora dos cosas que antes se veían iguales: los nombres
 del `.form` van desnudos, el modelo y los métodos siguen con `this.`.
 
-## El estilo en el árbol (2026-11-26)
+## El estilo en el árbol (2026-11-26, segunda pasada 2026-11-28)
 
 La Etapa 4 del plan se hizo sobre el código de producción, no sobre los tests:
 
@@ -160,16 +160,31 @@ La Etapa 4 del plan se hizo sobre el código de producción, no sobre los tests:
 | `examples/` (57 formas) | 944 |
 | **total** | **1.837** |
 
+La segunda pasada usó el compilador en vez de un patrón: `Application.FormUses`
+dice en qué línea y columna un nombre desnudo es el control, y `CheckSource`
+dice cuál es una escritura. Movió **36 más** que la primera había dejado
+(IDE 23, `lib/` 2, `examples/` 11) y **1.813 en las aplicaciones fuera de este
+repositorio**: assistant, box, los cuatro gadgets, hours, md, project, zabbix,
+gastos, el ejemplo de taglib, los ejemplos de `bintana-llm` y los assets del
+Skill. `bintana-draw` ya estaba migrado.
+
 - **`tests/widgets/FormScope`** conserva las dos formas a propósito: su
   self-check prueba `this.Lbl` y `Lbl` juntos, y migrarlo borraría el caso.
-- **50 referencias `this.<control>` quedan**: 8 de `FormScope`, y el resto en
-  métodos que declaran un local o parámetro del mismo nombre (el compilador le
-  da el ámbito al local) o en una asignación/`delete` explícitos. El script de
-  la migración las dejó en paz en vez de adivinar.
-- Los tests (`tests/`) también conservan `this.`: ejercitan las dos formas.
+- **Quedan 6 referencias `this.<control>` en producción, todas en comentarios**
+  que explican el orden de carga (`this.TxtFind` todavía no existe cuando el
+  `.form` aplica `Text`): no son código y se leen mejor con el `this.` de la
+  oración. Los tests (`tests/`) también conservan `this.`: ejercitan las dos
+  formas.
+- **Tres controles chocaban con nombres reservados** y el loader los rechazaba:
+  `Grid` en Hours pasó a `Grid1`, `ListBox` en Project a `PnlList` y `Report`
+  en Zabbix a `Rpt`, con sus handlers y sus usos desde afuera.
 - `bintana check --strict` de cada proyecto, `tests/check.sh` (89) y
-  `tests/run.sh` (11996, con `FormScope` ya en la suite) quedaron verdes
-  después de cada etapa.
+  `tests/run.sh` quedaron verdes después de cada etapa. De las aplicaciones,
+  Hours pasó su check y su ventana (153 + 88), Draw su selfcheck (629),
+  Gastos su `--selftest` (29) y Project su arnés salvo una aserción de layout
+  que ya fallaba antes de la migración; el UI de Zabbix llega a 103
+  aserciones y se detiene en un `Popover` que el runtime ya no tiene, también
+  antes y después de la migración.
 
 ## Las trampas que encontró
 

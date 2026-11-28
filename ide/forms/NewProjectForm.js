@@ -102,9 +102,9 @@ export class NewProjectForm extends Form {
     }
 
     accept() {
-        const name = this.TxtName.Text.trim();
-        const base = this.TxtBase.Text.trim();
-        const id   = this.TxtId.Text.trim();
+        const name = TxtName.Text.trim();
+        const base = TxtBase.Text.trim();
+        const id   = TxtId.Text.trim();
 
         if (!name || !base) return;
         if (BAD_NAME.test(name)) {
@@ -130,8 +130,8 @@ export class NewProjectForm extends Form {
             return;
         }
 
-        const info = { name, base, id, description: this.TxtDesc.Text.trim(),
-                       console: this.CmbKind.Index === Kind.Function };
+        const info = { name, base, id, description: TxtDesc.Text.trim(),
+                       console: CmbKind.Index === Kind.Function };
         this.dismiss();
         if (this.onAccept) this.onAccept(info);
     }

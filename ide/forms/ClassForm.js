@@ -186,7 +186,7 @@ export class ClassForm extends Form {
     BtnColForeNone_Click() { ColFore.Value = ""; this.showSample(); }
 
     BtnSave_Click() {
-        const name = this.TxtName.Text.trim();
+        const name = TxtName.Text.trim();
 
         if (!Sheet.isName(name)) {
             Message.Error("{0} is not a class name: a letter first, then letters, digits, dashes or underscores.", name || "''");

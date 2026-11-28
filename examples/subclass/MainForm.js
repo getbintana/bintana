@@ -26,6 +26,6 @@ class MainForm extends Form {
 
     BtnRefill_Click() {
         Names.Refill(["Dani", "Eva", "Fer"]);
-        LblStatus.Text = `${this.Names.Count} names`;
+        LblStatus.Text = `${Names.Count} names`;
     }
 }

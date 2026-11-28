@@ -60,11 +60,11 @@ class MainForm extends Form {
             { Icon: "computer-symbolic",          Title: "Thunderbolt Dock",
               Detail: "USB Audio, ThinkPad" },
         ];
-        LblSelSaid.Text = `Chosen 0: ${this.Sel1.Text}`;
+        LblSelSaid.Text = `Chosen 0: ${Sel1.Text}`;
 
         /* And a set of words, which arrives as one array. */
         Tag1.Items = ["urgent", "home"];
-        LblTagSaid.Text = `Tags: ${this.Tag1.Items.join(", ")}`;
+        LblTagSaid.Text = `Tags: ${Tag1.Items.join(", ")}`;
     }
 
     /* What a `Suggest` raises: every text change, and a listed row taken. */
