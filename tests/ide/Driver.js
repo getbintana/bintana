@@ -12206,6 +12206,65 @@ function* p_strings(ide) {
      * and neither of these is in `sources`. */
     File.Delete(File.Join(TMP, "Strings.js"));
     File.Delete(File.Join(TMP, "Strings.form"));
+    ide.listFiles();
+
+    /* --- what Update translations answers ---------------------------------
+     *
+     * **A Toast when all it has to say is what it did, a Message when there is
+     * something to do.** It was always a window, and in English: "7 strings
+     * extracted. Updated: es.po." over an IDE running in Spanish, a modal box
+     * for a success. After `Strings.js` is gone on purpose: its lint warnings
+     * are an instruction ("listed under Problems"), which keeps the Message. */
+    const poDir  = File.Join(TMP, "po");
+    const parked = Directory.List(poDir, "*.po").map((name) =>
+        ({ name, text: File.Load(File.Join(poDir, name)) }));
+    const told   = [];
+    const realInfo = Message.Info;
+    Message.Info = (...args) => { told.push(Locale.Text(...args)); };
+    Toast.Dismiss(ide);
+    try {
+        for (const p of parked) File.Delete(File.Join(poDir, p.name));
+
+        ide.catalogues.update();
+        yield* until(() => told.length > 0 || Toast.Current(ide) !== null, 200);
+        check("with no catalogue, the next step is a Message",
+              told.length === 1 && told[0].includes("Project > New translation"),
+              JSON.stringify(told));
+        eq("and not a Toast", Toast.Current(ide), null);
+
+        /* A clean extraction: the suite's project has lint warnings of its own
+         * elsewhere, and a warning is an instruction -- the Message branch. */
+        told.length = 0;
+        File.Save(File.Join(poDir, "es.po"), 'msgid ""\nmsgstr ""\n');
+        const realCollect = ide.strings.collect;
+        ide.strings.collect = function () {
+            const found = realCollect.call(this);
+            this.warnings = [];
+            return found;
+        };
+        try {
+            ide.catalogues.update();
+        } finally {
+            ide.strings.collect = realCollect;
+        }
+        yield* until(() => told.length > 0 || Toast.Current(ide) !== null, 200);
+        if (Application.HasCommand("msgmerge")) {
+            const toast = Toast.Current(ide);
+            check("a catalogue brought up to date is a Toast over the window",
+                  !!toast && toast.Children[0].Text.includes("Updated: es.po."),
+                  toast ? toast.Children[0].Text : JSON.stringify(told));
+            eq("and no window to close", told.length, 0);
+        } else {
+            check("without msgmerge, the way round it is a Message",
+                  told.length === 1 && told[0].includes("msgmerge is not installed"),
+                  JSON.stringify(told));
+        }
+    } finally {
+        Message.Info = realInfo;
+        Toast.Dismiss(ide);
+        File.Delete(File.Join(poDir, "es.po"));
+        for (const p of parked) File.Save(File.Join(poDir, p.name), p.text);
+    }
 }
 
 function* p_settings(ide) {

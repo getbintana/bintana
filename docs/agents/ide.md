@@ -212,7 +212,9 @@ whole-project count in [`docs/testing.md`](../testing.md) moves with it.
 
 **A short success or a "nothing to do" answer is a Toast** over the window:
 export and package, the Windows installer, a commit, installing the user's menu
-entry, nothing to tidy or translate, a class with no body, a theme class that is
+entry, nothing to tidy or translate, a translation update with nothing to ask
+('N strings extracted. Updated: es.po.' -- a missing msgmerge, no catalogue yet
+or lint warnings make it a Message), a class with no body, a theme class that is
 not the project's. **An error or an instruction is a Message** -- the two
 windows are not interchangeable: a code path, a database list, "no application
 info", "no template" and every `Message.Error` are read, not glanced at.

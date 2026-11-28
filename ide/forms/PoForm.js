@@ -272,7 +272,8 @@ export class PoForm extends Form {
                 box.Visible     = on;
                 if (!on) continue;
 
-                caption.Text = wanted === 1 ? "Translation" : `Plural form ${i}`;
+                caption.Text = wanted === 1 ? Locale.Text("Translation")
+                                            : Locale.Text("Plural form {0}", i);
                 box.Text     = (entry.forms && entry.forms[i]) || "";
                 box.ReadOnly = false;
             }

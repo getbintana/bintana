@@ -398,30 +398,43 @@ export class Translations {
         next(0);
     }
 
+    /*
+     * **The answer is a Toast unless it carries an instruction** -- the rule
+     * for every short answer in the IDE (docs/agents/ide.md, "Messages").
+     * "7 strings extracted. Updated: es.po." is a success to glance at; a
+     * missing msgmerge, a project with no catalogue yet and warnings under
+     * Problems are each something to do, and keep their Message. Every line
+     * goes through the catalogue: this was a window in English in an IDE
+     * running in Spanish, the one answer of the command a learner runs first.
+     */
     report(found, merged, pot) {
-        const lines = [`${found.length} strings extracted.`];
+        const lines = [Locale.Plural("{0} string extracted.",
+                                     "{0} strings extracted.", found.length)];
 
-        if (merged.length) lines.push(`Updated: ${merged.join(", ")}.`);
-        else               lines.push(`Template written to ${File.Name(pot)}.`);
+        if (merged.length) lines.push(Locale.Text("Updated: {0}.", merged.join(", ")));
+        else               lines.push(Locale.Text("Template written to {0}.", File.Name(pot)));
+        const glance = lines.length;
 
         /* When msgmerge is missing there is nothing broken -- the template is
          * what a translation tool wants anyway -- so this is a note and not an
          * error. */
         if (!merged.length && Directory.List(this.dir, "*.po").length) {
-            lines.push("msgmerge is not installed, so no catalogue was updated;" +
-                       " a translation tool can update them from the template.");
+            lines.push(Locale.Text("msgmerge is not installed, so no catalogue was updated; a translation tool can update them from the template."));
         }
         /* With no catalogue at all, the next step is the one nothing says out
          * loud. */
         if (!Directory.List(this.dir, "*.po").length) {
-            lines.push("There is no catalogue yet: Project > New translation" +
-                       " starts one from this template.");
+            lines.push(Locale.Text("There is no catalogue yet: Project > New translation starts one from this template."));
         }
         const warnings = this.ide.strings.warnings;
         if (warnings.length) {
-            lines.push(`${warnings.length} warning(s), listed under Problems.`);
+            lines.push(Locale.Plural("{0} warning, listed under Problems.",
+                                     "{0} warnings, listed under Problems.",
+                                     warnings.length));
         }
-        Message.Info(lines.join("\n"));
+
+        if (lines.length === glance) Toast.New(lines.join("\n")).Show(this.ide);
+        else                         Message.Info("{0}", lines.join("\n"));
     }
 
     /*

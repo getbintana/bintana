@@ -193,6 +193,10 @@ three controls, a handler, a run -- and what got in the way.
   closed, the new method at the end of a long file opened below the fold.
 - **Undo and Redo follow the editor while typing.** Both stayed grey however
   much was typed, while Ctrl+Z worked.
+- **Update translations answers with a Toast, in the IDE's language.** "7
+  strings extracted. Updated: es.po." was a modal window in English; it is a
+  Toast unless there is something to do (no msgmerge, no catalogue, lint
+  warnings). The translation editor's *Translation* caption is translated too.
 
 ## 0.4.2 — 2026-11-25
 
