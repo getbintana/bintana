@@ -2862,10 +2862,10 @@ function* p_palette(ide) {
     const month = ide.designer.selected;
     eq("a calendar is placed", month.constructor.name, "Calendar");
     /*
-     * **No bigger, and not equality.**  `Bounds()` is the *drawn* box and a
-     * themed control's own border is not part of it, so the runner's Adwaita
-     * draws a calendar 220 high where this machine's draws 222 -- two pixels of
-     * theme, not two pixels of size.  The direction that matters is the other
+     * **No bigger, and not equality.**  `Bounds()` is the face, the month's
+     * one-pixel border included, and the runner's Adwaita draws a calendar two
+     * pixels shorter than this machine's -- two pixels of theme, not two pixels
+     * of size.  The direction that matters is the other
      * one: a `DEFAULT_SIZE` smaller than a month needs is a `.form` telling the
      * user 220 about something they see at 224, which is the lie the measured
      * number exists to prevent.
@@ -8592,21 +8592,20 @@ function* p_nested(ide) {
     yield* settled(ide);
 
     /*
-     * On the edges one can see, which is not the same as the same X.  A Frame
-     * draws its border inside its box and a Label does not, so lining the two up
-     * on screen takes requests that differ by exactly that inset -- and this
-     * used to assert the requests were equal, which only held while the layout
-     * had not been measured yet and every inset came back zero.
+     * On the edges one can see. This also asserted that the two *requests*
+     * differed -- "a Frame draws its border inside its box" -- which was
+     * `Bounds()` answering the content box: the Frame's edge measured one
+     * border-width in from the edge it draws. The face is its border box now,
+     * and that is where the frame really is.
      */
     eq("align left puts their drawn edges on one line",
        ide.designer.rectOf(mover).x, ide.designer.rectOf(anchor).x);
-    neq("which took different requests to achieve", mover.X, anchor.X);
 
     /*
-     * And aligned on the edges one can see.  A Button's face sits inside its box
-     * by whatever margin the theme gives it, a Label's does not, so aligning the
-     * declared X would leave the two visibly out of line -- 17 px apart on this
-     * desktop.  What has to match is what is drawn.
+     * And aligned on the edges one can see, across two kinds of control whose
+     * insets differ: a Button has a border and padding, a Label neither. What
+     * has to match is what is drawn -- the outline used to sit 17 px inside a
+     * Button's face, which made the two look aligned when they were not.
      */
     const alignBtn = new Button();
     const alignLbl = new Label();
@@ -9383,9 +9382,9 @@ function* p_projects(ide) {
     eq("and undo puts the theme's back", ide.Surface.Background, "");
 
     {
-        /* Bounds() is the content box, inside the border and the padding: both
-         * layers have to start at the same place or every outline is that many
-         * pixels off. */
+        /* Both layers have to start at the same place or every outline is the
+         * inset off: the outline is the control's face (`Bounds`) and the grips
+         * are the room inside the surface (`ClientBounds`) plus the inset. */
         yield; yield;
         const c = ide.Surface.Children[0];
         ide.designer.setSelection([c]);
@@ -9397,7 +9396,7 @@ function* p_projects(ide) {
          * border and padding inside it: the board is the form's size and the
          * grips sit on its border. */
         const corner = () => {
-            const sb = ide.Surface.Bounds(), se = ide.designer.chrome.formHandles.se.Bounds();
+            const sb = ide.Surface.ClientBounds(), se = ide.designer.chrome.formHandles.se.Bounds();
             return { gx: se.X + se.Width / 2, gy: se.Y + se.Height / 2,
                      x: sb.X + sb.Width + 55, y: sb.Y + sb.Height + 55 };
         };

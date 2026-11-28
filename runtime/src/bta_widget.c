@@ -2782,6 +2782,13 @@ static JSValue w_restack(JSContext *ctx, JSValueConst this_val,
  * X/Y are relative to the immediate parent, so a control nested two levels
  * down cannot be drawn on an overlay without asking the layout where it
  * actually ended up. Null when the two are not in the same window.
+ *
+ * **The corner of the border box, the same one `Bounds()` answers** -- the
+ * face's corner, which is also where `X`/`Y` put it in a `Fixed`.
+ * `compute_point(0,0)` is the content box's corner, inside the CSS border
+ * and padding: the designer took the grabbed corner from here and the
+ * other controls' edges from `Bounds()`, so a dragged Button snapped to
+ * guides 17 pixels off and was dropped into a container that far in.
  */
 static JSValue w_origin_in(JSContext *ctx, JSValueConst this_val,
                            int argc, JSValueConst *argv)
@@ -2794,14 +2801,13 @@ static JSValue w_origin_in(JSContext *ctx, JSValueConst this_val,
     if (!ref)
         return JS_ThrowTypeError(ctx, "OriginIn(container) expects a widget");
 
-    graphene_point_t out;
-    if (!gtk_widget_compute_point(w->gtk, ref->gtk,
-                                  &GRAPHENE_POINT_INIT(0.0f, 0.0f), &out))
+    graphene_rect_t r;
+    if (!gtk_widget_compute_bounds(w->gtk, ref->gtk, &r))
         return JS_NULL;
 
     JSValue arr = JS_NewArray(ctx);
-    JS_SetPropertyUint32(ctx, arr, 0, JS_NewInt32(ctx, (int)out.x));
-    JS_SetPropertyUint32(ctx, arr, 1, JS_NewInt32(ctx, (int)out.y));
+    JS_SetPropertyUint32(ctx, arr, 0, JS_NewInt32(ctx, (int)r.origin.x));
+    JS_SetPropertyUint32(ctx, arr, 1, JS_NewInt32(ctx, (int)r.origin.y));
     return arr;
 }
 
@@ -6247,17 +6253,42 @@ static JSValue w_event_doc_by_type(JSContext *ctx, JSValueConst this_val,
  */
 static JSValue widget_box(JSContext *ctx, BtaWidget *w, GtkWidget *ref)
 {
-    graphene_point_t out = GRAPHENE_POINT_INIT(0.0f, 0.0f);
-
-    /* Unrelated widgets have no common point; (0,0) is the honest answer, and
-     * the size below is still real. */
-    if (ref && !gtk_widget_compute_point(w->gtk, ref,
-                                         &GRAPHENE_POINT_INIT(0.0f, 0.0f), &out)) {
-        out.x = out.y = 0.0f;
+    /*
+     * **The border box: the face the control draws and the one a click
+     * lands on.** `gtk_widget_get_width` and `compute_point(0,0)` are the
+     * *content* box, inside the CSS border and padding -- a 110x34 Button
+     * answered 76x24, 17 pixels in from each side of the face it drew, and
+     * the designer's outline and grips sat that far inside every button.
+     * `gtk_widget_compute_bounds` is GTK's own border rectangle (what
+     * `gtk_widget_contains` picks by), in `ref`'s coordinates.
+     *
+     * **Except for a widget GTK has never allocated**, which answers 0x0 as
+     * it always did -- "has it a rectangle yet" is what a caller waits on
+     * (an anchor before the window is up, a control on a page never shown).
+     * The border box of one is its CSS border and padding around nothing:
+     * a Button there came out 34 wide.
+     */
+    graphene_rect_t r;
+    if (gtk_widget_get_width(w->gtk) <= 0 && gtk_widget_get_height(w->gtk) <= 0) {
+        graphene_point_t at = GRAPHENE_POINT_INIT(0.0f, 0.0f);
+        if (ref && !gtk_widget_compute_point(w->gtk, ref,
+                                             &GRAPHENE_POINT_INIT(0.0f, 0.0f), &at))
+            at.x = at.y = 0.0f;
+        graphene_rect_init(&r, at.x, at.y, 0.0f, 0.0f);
+    } else if (!ref || !gtk_widget_compute_bounds(w->gtk, ref, &r)) {
+        /* Unrelated widgets have no common point; (0,0) is the honest
+         * answer, and the size is still real. */
+        graphene_rect_t own;
+        if (!gtk_widget_compute_bounds(w->gtk, w->gtk, &own))
+            graphene_rect_init(&own, 0.0f, 0.0f,
+                               (float)gtk_widget_get_width(w->gtk),
+                               (float)gtk_widget_get_height(w->gtk));
+        graphene_rect_init(&r, 0.0f, 0.0f, own.size.width, own.size.height);
     }
 
-    int width  = gtk_widget_get_width(w->gtk);
-    int height = gtk_widget_get_height(w->gtk);
+    graphene_point_t out = GRAPHENE_POINT_INIT(r.origin.x, r.origin.y);
+    int width  = (int)r.size.width;
+    int height = (int)r.size.height;
 
     /*
      * A control that keeps room inside its own size is answered with it: what
@@ -6315,6 +6346,49 @@ static JSValue w_bounds(JSContext *ctx, JSValueConst this_val,
     }
 
     return widget_box(ctx, w, ref);
+}
+
+/*
+ * The room inside, as opposed to the face: the content box of the place a
+ * container's children go (`w->slot`, the control itself for a leaf), which is
+ * the space their `X`/`Y` are written in -- inside the CSS border and padding,
+ * and below a frame's label or a form's menu bar. `Bounds()` and this are
+ * WinForms' `Bounds` and `ClientRectangle`.
+ *
+ * It is what `Bounds()` used to answer by accident, and the designer needs
+ * both: the face to draw an outline on, and the room to keep a dragged
+ * control inside. Never allocated is 0x0, like `Bounds()`.
+ */
+static JSValue w_client_bounds(JSContext *ctx, JSValueConst this_val,
+                               int argc, JSValueConst *argv)
+{
+    BtaWidget *w = bta_this(ctx, this_val);
+    if (!w)
+        return JS_EXCEPTION;
+
+    GtkWidget *ref = NULL;
+    if (argc > 0 && !JS_IsUndefined(argv[0])) {
+        BtaWidget *r = bta_widget_of(argv[0]);
+        if (!r)
+            return JS_ThrowTypeError(ctx, "ClientBounds(container) expects a widget");
+        ref = r->gtk;
+    } else {
+        GtkRoot *root = gtk_widget_get_root(w->gtk);
+        ref = root ? GTK_WIDGET(root) : NULL;
+    }
+
+    GtkWidget       *room = w->slot ? w->slot : w->gtk;
+    graphene_point_t out  = GRAPHENE_POINT_INIT(0.0f, 0.0f);
+    if (ref && !gtk_widget_compute_point(room, ref,
+                                         &GRAPHENE_POINT_INIT(0.0f, 0.0f), &out))
+        out.x = out.y = 0.0f;
+
+    JSValue o = JS_NewObject(ctx);
+    JS_SetPropertyStr(ctx, o, "X",      JS_NewInt32(ctx, (int)out.x));
+    JS_SetPropertyStr(ctx, o, "Y",      JS_NewInt32(ctx, (int)out.y));
+    JS_SetPropertyStr(ctx, o, "Width",  JS_NewInt32(ctx, gtk_widget_get_width(room)));
+    JS_SetPropertyStr(ctx, o, "Height", JS_NewInt32(ctx, gtk_widget_get_height(room)));
+    return o;
 }
 
 /*
@@ -8846,10 +8920,19 @@ static const JSCFunctionListEntry widget_props[] = {
      */
     JS_CFUNC_DEF("OriginIn", 1, w_origin_in),
     /* Bounds([container]) -> { X, Y, Width, Height }
-     *   `{ X, Y, Width, Height }`: what GTK really allocated, in window
-     *   coordinates or in the coordinates of the container you pass
+     *   `{ X, Y, Width, Height }`: what GTK really allocated -- the face the
+     *   control draws, border and padding included -- in window coordinates or
+     *   in the coordinates of the container you pass. `{0, 0}` in size until
+     *   the control has been laid out
      */
     JS_CFUNC_DEF("Bounds",   1, w_bounds),
+    /* ClientBounds([container]) -> { X, Y, Width, Height }
+     *   `{ X, Y, Width, Height }`: the room inside -- where a container's
+     *   children go, inside its border and padding (and below a form's menu
+     *   bar), which is the space their `X`/`Y` are measured in. For a control
+     *   with no children, its face less border and padding
+     */
+    JS_CFUNC_DEF("ClientBounds", 1, w_client_bounds),
     /* PropertyOptions(name)
      *   the exact strings that property accepts, or an empty list. What fills
      *   a drop-down in the property grid, and the reason a list of values is

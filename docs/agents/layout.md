@@ -508,6 +508,32 @@ is drawn.
   offers, and the check is not reproduced on 4.22 here. Recorded so a run that
   greps stderr does not chase it: the 162/255 pair is a box surface whose
   height-for-width child makes its min width depend on the height offered.
+- **`gtk_widget_get_width` is the content box, and `Bounds()` measured with it
+  for a year.** In GTK4 a widget's own coordinates start at the corner of its
+  *content* box, inside the CSS border and padding: `compute_point(w, ref,
+  (0,0))` and `gtk_widget_get_width` both answer that box. A `Button` declared
+  110x34 on a `Fixed` answered `Bounds()` 76x24 at (311,93) instead of
+  (294,88) -- 17 px of Adwaita padding each side and 5 above and below -- while
+  a capture showed the face drawn edge to edge at 110. The comment in
+  `Designer.rectOf` blamed "a theme's margins", `testing.md` said the drawn box
+  and `ide.md` the border box; nobody had measured the drawn face against the
+  number. What it cost: the designer's outline and grips sat 17 px inside every
+  button on the canvas -- the first thing a learner sees after placing one --
+  and `OriginIn`, which fed the drag, gave the content corner too, so a dragged
+  button snapped its guides 17 px off and was dropped that far into a
+  container. **The face is `gtk_widget_compute_bounds`** (GTK's border box, the
+  one `gtk_widget_contains` picks by); `Bounds()` and `OriginIn()` answer it
+  since 2026-11-28. The content box is still a real question -- the room a
+  container's children are laid out in -- and the designer asks it to keep a
+  control inside its container and to place the form's grips: that is
+  **`ClientBounds()`**, the content box of `w->slot` (below a form's menu bar,
+  below a frame's label). Two traps in the switch: a widget **never allocated**
+  has a border box anyway (its border and padding around nothing: a `Button`
+  on an unshown page came out 34 wide), so it still answers 0x0, which is what
+  `until(Bounds().Width > 0)` and the anchor checks wait on; and a `Calendar`
+  measured 249x222 as content is 251x224 as a face, which is the palette's
+  `DEFAULT_SIZE` now. `tests/ide`'s `designer` and `align` phases and
+  `tests/widgets`' `ClientBounds` assert the two boxes.
 
 ## Laying out a form: which of the two models
 

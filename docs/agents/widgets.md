@@ -386,8 +386,8 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   `min-height: 24px` that applies to its **content**, so with a menu bar's 4px of
   padding above and below plus the border, the shortest button there is comes to
   34 -- against a real menu bar's 27. Measured, which is the only way this shows
-  up: `Bounds()` reports the content box, so the button *reads* as 24 tall while
-  taking 34. A row of `Label`s with the same padding is 27 exactly.
+  up: `Bounds()` reported the content box then, so the button *read* as 24 tall
+  while taking 34 (it answers the face, 34, since 2026-11-28). A row of `Label`s with the same padding is 27 exactly.
 - **A real menu bar can be measured from Bintana.** The IDE is a form with menus,
   so its window has one; `Bounds()` is in window coordinates and the surface
   starts below the bar, so the Y of the first control **is** the bar's height. 27

@@ -267,8 +267,11 @@ this.Btn.Bounds(this.Panel1)   // the same in that container's coordinates
 
 `Width`/`Height` report the **request**, which is a minimum — `Bounds()` is what
 tells you a label declared 120 wide is really 433 and has stretched its window.
-Note that `Bounds()` returns the drawn box, so a theme's margins make a `Button`
-smaller than the size it was given; a `Panel` matches exactly.
+Note that `Bounds()` returns the drawn box -- the face, border and padding
+included -- so it matches the size asked for unless the control could not fit in
+it; `ClientBounds()` is the room *inside* (where a container's children go).
+Until 2026-11-28 `Bounds()` was the content box and a 110x34 `Button` answered
+76x24 (see `layout.md`).
 
 **2. Ask the screenshot instead of reading it.** `tests/probe.sh` captures by
 window name and answers questions about the pixels:

@@ -732,7 +732,7 @@ const TESTS = [
      * the note below. */
     "DefaultButton", "ActivatesDefault", "Direction", "TabOrder", "Completion", "EventNames", "WindowState", "Frameless", "FormMargin", "HideOnClose", "Remember", "FormKeepalive", "PointerEvents", "On", "Field", "Separator",     "TableView", "TableBatch", "TableTree", "TableTreeColumn", "TableTreeMulti", "TableReorder", "TableOnDemand", "TableFilter", "TableSort", "TableHeaderMenu", "TableColumnVisible", "TableGeometry", "TableEditors", "TableCell", "TableCellHow", "TableIcon", "TableProse",
     "Arrangement", "Orientation", "Boxes", "Stacking", "Splits",
-    "Expand", "Spacing", "Designing", "CurrentPending", "IndexPending", "PageAt", "Scrolling", "FollowFocus", "FillScroll", "FileInfo", "FileWatch", "DesktopShortcut", "Bitmap", "Picture", "Media", "MediaAttach", "SmallOnes", "PropertyGrid", "Scrollbars", "Expander", "SourceEditor", "Format", "Diagnostics", "TextEditor", "EditorScroll", "CursorBounds", "PositionAt", "EditorMarks", "Allocated", "Search", "Tree", "TreeIcons", "TreeExpand",
+    "Expand", "Spacing", "Designing", "CurrentPending", "IndexPending", "PageAt", "Scrolling", "FollowFocus", "FillScroll", "FileInfo", "FileWatch", "DesktopShortcut", "Bitmap", "Picture", "Media", "MediaAttach", "SmallOnes", "PropertyGrid", "Scrollbars", "Expander", "SourceEditor", "Format", "Diagnostics", "TextEditor", "EditorScroll", "CursorBounds", "PositionAt", "EditorMarks", "Allocated", "ClientBounds", "Search", "Tree", "TreeIcons", "TreeExpand",
     "CloseVeto",
     "ContextMenu", "Combo", "Spin", "Focus", "Cursor", "Theme", "ThemeWindows", "ThemeForced", "LoadQuiet", "WindowEvents", "MouseCancel", "LongPress", "Gestures", "Record", "Nested", "Database", "DatabaseCursor", "DatabaseOdbc", "Action", "Groups",
     "Toggle", "Switch", "Progress", "Slider", "DecimalBox", "Date", "Calendar", "Drawing", "PrintPreview", "Pdf", "Metrics", "Library", "Plugin", "ListMulti", "MenuState", "MenuVisible", "HandlerRemakes",
@@ -851,6 +851,8 @@ const NEEDS = {
      * runs before it is presented, so asking for this alone has to bring the
      * tail that still runs when the allocation lands. */
     Allocated:      ["Exec"],
+    /* Two boxes measured on a laid-out window: a frame away, like Allocated. */
+    ClientBounds:   ["Exec"],
     /* Its last block measures a child shown and then hidden, a frame each. */
     DragDrop:       ["Exec"],
     /* Its second window has to be shown, closed and shown again. */
@@ -3453,6 +3455,53 @@ class Form1 extends Form {
                 named.Delete();
                 pages.Delete();
             });
+        });
+    }
+
+    /* --- Bounds and ClientBounds: the face and the room -------------------
+     *
+     * `Bounds()` is what the control draws, border and padding included, and
+     * `ClientBounds()` the room inside it where children's X/Y are measured.
+     * `Bounds()` used to be the content box: a 110x34 Button answered 76x24,
+     * 17 px in from each side of its face, and the designer drew every
+     * button's outline that far inside it.
+     */
+    testClientBounds() {
+        const box = new Panel();
+        box.Name = "RoomBox";
+        box.Move(20, 300);
+        box.Resize(200, 120);
+        box.Padding = "12";
+        box.Border  = "3px solid #ff0000";
+
+        const btn = new Button();
+        btn.Text = "face";
+        btn.Move(10, 8);
+        btn.Resize(110, 34);
+        box.Add(btn);
+        this.Fixed1.Add(box);
+
+        until("the face and the room are laid out",
+              () => btn.Bounds().Width > 0 && box.Bounds().Width > 0, () => {
+            const face = btn.Bounds(box);
+            eq("a button's face is the size it asked for",
+               `${face.Width}x${face.Height}`, "110x34");
+            eq("at the corner its X and Y put it, in its container's room",
+               `${face.X},${face.Y}`, "10,8");
+            eq("and OriginIn is that same corner",
+               JSON.stringify(btn.OriginIn(box)), "[10,8]");
+            const inner = btn.ClientBounds(box);
+            check("its own content is inside the face",
+                  inner.X > face.X && inner.Y > face.Y &&
+                  inner.Width < face.Width && inner.Height < face.Height,
+                  JSON.stringify([face, inner]));
+
+            const b = box.Bounds(), r = box.ClientBounds();
+            eq("a padded, bordered panel's face is the size it asked for",
+               `${b.Width}x${b.Height}`, "200x120");
+            eq("and its room is inside the border and the padding",
+               `${r.X - b.X},${r.Y - b.Y} ${r.Width}x${r.Height}`, "15,15 170x90");
+            box.Delete();
         });
     }
 

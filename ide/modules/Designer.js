@@ -555,9 +555,11 @@ export class Designer {
      * two layers are siblings in the same Overlay and share an origin.
      *
      * Bounds and not X/Width: those report what the control *asked for*, and a
-     * theme's margins make the face it draws smaller and offset from that -- 17
-     * pixels each side on a Button here.  Taking the origin from one and the size
-     * from the other is what made the outline sit visibly off its control.
+     * control can be drawn bigger than that (a Calendar, a label with too much
+     * text). Bounds is the face, border and padding included: until 2026-11-28
+     * it was the content box, 17 pixels inside each side of a Button, and the
+     * outline and its grips sat that far inside every button on the canvas.
+     * Where the *room inside* a container is the question, it is ClientBounds.
      */
     rectOf(control) {
         if (!control || typeof control.Bounds !== "function") return null;
@@ -1708,7 +1710,7 @@ export class Designer {
      * than the room stays at 0: the near edge wins, as it always did.
      */
     keepInside(parent, x, y, w, h) {
-        const room = parent ? parent.Bounds() : null;
+        const room = parent ? parent.ClientBounds() : null;
         const fx = room && room.Width  > 0 ? Math.min(x, room.Width  - w) : x;
         const fy = room && room.Height > 0 ? Math.min(y, room.Height - h) : y;
 
@@ -2308,8 +2310,8 @@ export class Designer {
         const parent = this.parentOf(control);
         if (!parent) return null;
 
-        const width  = parent.Width  > 0 ? parent.Width  : parent.Bounds().Width;
-        const height = parent.Height > 0 ? parent.Height : parent.Bounds().Height;
+        const width  = parent.Width  > 0 ? parent.Width  : parent.ClientBounds().Width;
+        const height = parent.Height > 0 ? parent.Height : parent.ClientBounds().Height;
         const x = horizontal ? Math.max(0, Math.round((width  - control.Width)  / 2)) : control.X;
         const y = vertical   ? Math.max(0, Math.round((height - control.Height) / 2)) : control.Y;
 
@@ -2730,8 +2732,9 @@ export class Designer {
 
         /* Across the whole board, so a guide is visibly about the line and not
          * about the two controls that happen to share it. */
-        const surface = this.rectOf(this.surface) ||
-                        { w: this.surface.Width, h: this.surface.Height };
+        const room    = this.surface.ClientBounds();
+        const surface = room.Width > 0 ? { w: room.Width, h: room.Height }
+                                       : { w: this.surface.Width, h: this.surface.Height };
 
         if (best.dx !== null) this.chrome.showGuide("v", best.gx, surface.h);
         else                  this.chrome.hideGuide("v");
@@ -2918,7 +2921,7 @@ export class Designer {
             ny = Math.max(0, ny);
 
             /* A handle on the far side stops at the content box's edge. */
-            const room = this.parentOf(s)?.Bounds();
+            const room = this.parentOf(s)?.ClientBounds();
             if (room && room.Width  > 0 && right)
                 nw = Math.max(MIN_SIZE, Math.min(nw, room.Width  - nx));
             if (room && room.Height > 0 && bottom)
@@ -3154,7 +3157,7 @@ export class Designer {
         /* Resizing from the keyboard goes to the primary only; moving, to all. */
         if (ctrl) {
             const s = this.selected;
-            const room = this.parentOf(s)?.Bounds();
+            const room = this.parentOf(s)?.ClientBounds();
             let nw = Math.max(MIN_SIZE, s.Width + by[0]);
             let nh = Math.max(MIN_SIZE, s.Height + by[1]);
 

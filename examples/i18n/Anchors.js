@@ -57,10 +57,10 @@ class Anchors extends Form {
          * about whatever the first frame happened to be.
          *
          * Compared between languages and **not** against the declared width:
-         * `Bounds()` is the box a control is *drawn* as, and a theme's margins
-         * make a Button smaller than the room it was given. Against the `.form`
-         * that difference is noise; between two runs of the same form it cancels,
-         * so what is left is the effect being looked for.
+         * `Bounds()` is the box a control is *drawn* as, and a theme can draw one
+         * bigger than it was asked for (a request is a minimum). Against the
+         * `.form` that difference is noise; between two runs of the same form it
+         * cancels, so what is left is the effect being looked for.
          */
         /* Every control, not a chosen few: the first version of this listed five
          * by name and none of them had grown, because the one that pushed the

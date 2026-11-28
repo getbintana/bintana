@@ -296,12 +296,12 @@ export const DEFAULT_SIZE = {
     Flow:     [220, 140],
     /* A month is as big as a month, and this is the measured size of one rather
      * than a round number: `Width` is a *minimum*, so a calendar asked for 160
-     * renders 249 anyway and the `.form` would be saying something untrue. Asking
-     * for 250 was untrue in the other direction -- one pixel of slack a fixed
-     * surface does not hand out, since it allocates the natural size. `tests/ide`
-     * asserts the placed control is drawn at exactly the size asked for, which is
-     * what keeps this number honest. */
-    Calendar: [249, 222],
+     * renders 251 anyway and the `.form` would be saying something untrue. It
+     * was 249x222 while `Bounds()` measured the content box, inside the month's
+     * one-pixel border; the face is 251x224 (2026-11-28). `tests/ide` asserts the
+     * placed control is drawn no bigger than the size asked for, which is what
+     * keeps this number honest. */
+    Calendar: [251, 224],
     TreeView: [180, 130],
     RowList:  [180, 130],
     /* All three start wide, because all three are read in lines: an editor

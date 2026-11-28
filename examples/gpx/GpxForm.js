@@ -874,7 +874,7 @@ class GpxForm extends Form {
         this.commitPinch();
 
         if (this.zoom < 0) {
-            const box = Area.Bounds();
+            const box = Area.ClientBounds();      /* inside the frame's border */
 
             this.fit  = this.fitZoom(box.Width > 1 ? box.Width : 876,
                                      box.Height > 1 ? box.Height : 440);

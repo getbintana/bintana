@@ -530,7 +530,8 @@ install are too short to be worth an interruption.
   **`Margin` and `Padding` are one padding here** (`formBox`), on the surface
   *and* on Glass: the runtime puts both inside the window, a real `Margin` on
   the surface left a ring of the board's colour that made the grips look off
-  the corner, and `Bounds()` is the content box, so a surface padded alone put
+  the corner, and the surface's room is its content box (`ClientBounds()`;
+  `Bounds()` answered it until 2026-11-28), so a surface padded alone put
   every selection outline padding-pixels off its control (558 against 598 with
   40). **`Border` insets too and its width is part of `formInset()`**: a CSS
   border shrinks the content box exactly like a padding, so the surface wears

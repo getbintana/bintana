@@ -348,7 +348,7 @@ export class Chrome {
          * keeps its grips on the corner that is drawn.  Declared size is only
          * the answer before there is an allocation. */
         const i    = this.designer.formInset();
-        const real = this.designer.surface.Bounds();
+        const real = this.designer.surface.ClientBounds();
         const rw   = real && real.Width  > 0 ? real.Width  + i.r : w - i.l;
         const rh   = real && real.Height > 0 ? real.Height + i.b : h - i.t;
         /* Middles of the window's edges, in Glass's coordinates: the window is

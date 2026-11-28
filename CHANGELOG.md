@@ -51,6 +51,17 @@ three controls, a handler, a run -- and what got in the way.
   `Message` now parents itself to the current form instead of whichever window
   happened to be active.
 
+- **`Bounds()` and `OriginIn()` answer the face a control draws, and
+  `ClientBounds()` the room inside it.** Both measured the *content* box,
+  inside the CSS border and padding: a `Button` declared 110x34 answered
+  76x24, 17 pixels in from each side of the face it drew. `Bounds()` is now
+  the border box -- what GTK allocated and picks a click by -- and still 0x0
+  for a control never laid out. **`ClientBounds([container])`** is new: the
+  content box of where a container's children go, the space their `X`/`Y`
+  are written in (below a form's menu bar, below a frame's label). Code that
+  used `Bounds()` as the room inside a bordered or padded container wants
+  `ClientBounds()` now; `examples/gpx` was the one in the tree.
+
 ### IDE
 
 - **The canvas no longer jumps sideways at the first click.** On a form wider
@@ -161,6 +172,11 @@ three controls, a handler, a run -- and what got in the way.
   `.form`; `examples/plan`, `viewer` and `uptime`'s settings and the IDE's
   Commands dialog had them, and now get smaller (`plan` from 876 to 368
   wide) with the same layout at their declared size.
+
+- **The designer's outline and grips sit on the control's face.** They were
+  17 pixels inside every `Button`, and a dragged button snapped its guides and
+  was dropped into a container that far off. A `Calendar` from the palette is
+  251x224, the size a month is drawn at.
 
 ## 0.4.2 — 2026-11-25
 
