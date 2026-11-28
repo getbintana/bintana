@@ -14,8 +14,8 @@
  * a comparison with no collator gets is that same code-unit order.  It reads like
  * the fix and changes nothing, which is worse than not having it.
  *
- * Bintana has [`Locale.Compare`](../../docs/runtime-api.md#locale), which is the
- * desktop's own order, and [`Locale.Matches`](../../docs/runtime-api.md#locale),
+ * Bintana has [`Locale.Compare`](https://github.com/getbintana/bintana-docs/blob/main/docs/runtime-api.md#locale), which is the
+ * desktop's own order, and [`Locale.Matches`](https://github.com/getbintana/bintana-docs/blob/main/docs/runtime-api.md#locale),
  * which is the desktop's own idea of what a search finds.  Between them the whole
  * of this file's logic is two lines:
  *

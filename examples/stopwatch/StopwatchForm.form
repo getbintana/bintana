@@ -27,10 +27,10 @@
       "properties": {
         "Focusable": false,
         "Height": 40,
-        "Shortcut": ["space"],
+        "Shortcut": ["s"],
         "Style": "suggested-action",
         "Text": "Start",
-        "Tooltip": "Space",
+        "Tooltip": "S",
         "Width": 110,
         "X": 12,
         "Y": 84

@@ -64,6 +64,8 @@ three controls, a handler, a run -- and what got in the way.
 - **`GotoLine` and `Select` reveal the line on an editor made in the same
   turn.** GTK dropped a scroll asked of a view with no size yet, so the view
   stayed at the top; the request is now made again on the view's first size.
+- **`Shortcut` says that `space` never fires**, like `Return`: the window
+  claims both, for the control with the focus and for its default button.
 - **`CanUndo` says it is stale inside `Change`**, where GTK has not closed
   the undo step yet, and how to read it.
 
@@ -201,6 +203,17 @@ three controls, a handler, a run -- and what got in the way.
   chosen before, made the first time. Every example opened was copied loose
   into home -- `~/notes`, `~/todo` -- and `~/notes` is `~/Notes`, that
   example's own data folder, where case is not told apart.
+
+### Examples
+
+- `calculator`: the separator key wears the desktop's separator (it said `,`
+  over a display reading `0.5`), the window title is English like the rest of
+  the tree, and the header no longer claims the keypad has no spacing.
+- `stopwatch`: start and stop are `S` -- a `space` shortcut never fired, so
+  the space bar did nothing -- and the display opens in the desktop's
+  separator.
+- The links in the examples' comments to pages that moved to `bintana-docs`
+  point there, absolute, so they work from a copy too.
 
 ## 0.4.2 — 2026-11-25
 

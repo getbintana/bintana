@@ -31,7 +31,7 @@
  * line matters more than how many points are in it.
  *
  * The chart set this surface was built for is a plan and not code yet:
- * `lib/charts` is where it lives, and `docs/llm/charts.md` documents it.
+ * `lib/charts` is where it lives, and `docs/llm/charts.md` in bintana-docs documents it.
  */
 "use strict";
 

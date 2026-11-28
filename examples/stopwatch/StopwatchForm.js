@@ -17,7 +17,7 @@
  * backwards makes it **negative** — a lap that took minus four seconds, on a
  * machine that did nothing but sit there.
  *
- * Bintana has [`Stopwatch`](../../docs/runtime-api.md#stopwatch), which reads
+ * Bintana has [`Stopwatch`](https://github.com/getbintana/bintana-docs/blob/main/docs/runtime-api.md#stopwatch), which reads
  * the clock that only goes forward — the one GLib already schedules every
  * `Timer` against:
  *
@@ -37,11 +37,16 @@
  *     runs, and a lap is the difference between two readings of it, so the laps
  *     always add up to the total exactly — for the same reason the quote's
  *     instalments do.  Two stopwatches would drift apart.
- *   - the buttons are `Focusable: false` and carry their keys as `Shortcut`, so
- *     there is no `Form_KeyPress` here.  Without that, space would both press
- *     the focused button and fire the shortcut, and the watch would start and
- *     stop on one keystroke — which is the same trap `examples/calculator`
- *     avoids with `=` and Enter.
+ *   - the buttons are `Focusable: false` and carry their keys as `Shortcut`
+ *     (`S`, `L`, `R`), so there is no `Form_KeyPress` here.  Without that, a
+ *     key would both press the focused button and fire the shortcut, and the
+ *     watch would start and stop on one keystroke — which is the same trap
+ *     `examples/calculator` avoids with `=` and Enter.
+ *   - **the start key is `S` and not the space bar**, which is every
+ *     stopwatch's key and cannot be a `Shortcut`: the window claims space for
+ *     the control with the focus, the way it claims Enter for its default
+ *     button, so a `Shortcut` of `"space"` never fires.  It was one here, and
+ *     the space bar did nothing at all.
  *   - the timer only runs while the watch does.  A window sitting stopped at
  *     `12:04,71` is not repainting twenty times a second to draw the same thing.
  *
@@ -73,6 +78,12 @@ class StopwatchForm extends Form {
 
     /* The reading at each lap, so a split is one subtraction. */
     laps = [];
+
+    /* The `.form` shows `0:00,00` to the designer; the window opens with the
+     * reading in this desktop's own separator, as every later one is. */
+    Form_Open() {
+        this.show();
+    }
 
     /* --- the buttons -------------------------------------------------------- */
 

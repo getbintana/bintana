@@ -3,7 +3,7 @@
  * value.
  *
  * **This is the first rung of three, and it is the one by hand.**
- * [`docs/plans/data-plan.md`](../../docs/plans/data-plan.md) designs a form
+ * [`docs/plans/data-plan.md`](https://github.com/getbintana/bintana/blob/main/docs/plans/data-plan.md) designs a form
  * that edits a record, and argues it on what two screens written by hand
  * measured: this one fills its controls from the record and reads them back
  * with a loop and two guards. [`examples/clients`](../clients) is the same by
@@ -21,7 +21,7 @@
  * `if (price < 0)` — those all live in the declaration, once, where a database
  * would put `NUMERIC(12,2) CHECK (price >= 0)`.
  *
- * And the arithmetic is [`Decimal`](../../docs/runtime-api.md#decimal) with the
+ * And the arithmetic is [`Decimal`](https://github.com/getbintana/bintana-docs/blob/main/docs/runtime-api.md#decimal) with the
  * ordinary operators, so the money is exact:
  *
  *     subtotal += line.Price * line.Quantity
@@ -91,7 +91,7 @@
  *     while the code says `Customer`.  How the file spells its keys is a rule
  *     about the file, not a decision per field — and it is a rule per *record*,
  *     so a nested `Line` spells its own keys by its own rule.
- *   - the date is a [`Day`](../../docs/runtime-api.md#day) and a `DatePicker`'s
+ *   - the date is a [`Day`](https://github.com/getbintana/bintana-docs/blob/main/docs/runtime-api.md#day) and a `DatePicker`'s
  *     `Value` is the same text a `Field.Date` holds, so it goes from the file to
  *     the widget and back with no conversion anywhere.
  *   - `Locale.Currency` puts the symbol where **this** desktop puts it, which is

@@ -7,7 +7,7 @@
  * can hold.  Every calculator written on top of one either shows that or hides
  * it by rounding, and the rounding is where the cent goes missing in a total.
  *
- * Bintana has [`Decimal`](../../docs/runtime-api.md#decimal): exact arithmetic
+ * Bintana has [`Decimal`](https://github.com/getbintana/bintana-docs/blob/main/docs/runtime-api.md#decimal): exact arithmetic
  * **with the ordinary operators**, so the whole of the arithmetic in this file
  * is four lines in `settle()`, and they read the way arithmetic reads.
  *
@@ -56,16 +56,20 @@
  *     latched its design size from the first allocation, which is what breaks a
  *     window that is first shown at a size other than the one it was drawn at.
  *
- * The grid asks for **no spacing of its own**, and that is deliberate: this
- * theme already gives a button a 17px margin, so a `ColumnSpacing` on top of it
- * spaces the keypad twice.  The room between keys is the desktop's answer and
- * not this file's.
+ * The room between keys is the grid's `ColumnSpacing` and `RowSpacing`, 6
+ * pixels each, and nothing else: a button has no margin of its own, so the
+ * keypad is spaced once, by the one number in the `.form` that says so.
  */
 "use strict";
 
 class Calculator extends Form {
 
     Form_Open() {
+        /* The key wears the separator the display writes -- a comma here, a
+         * period on an English desktop.  The `.form`'s is only what the
+         * designer shows; written there alone, the key said `,` over a display
+         * reading `0.5`. */
+        BtnPoint.Text = Locale.DecimalPoint;
         this.clear();
     }
 

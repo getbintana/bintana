@@ -17,7 +17,7 @@
  * machine of whoever wrote it if they live east of Greenwich, and off by one for
  * half the world.
  *
- * Bintana has [`Day`](../../docs/runtime-api.md#day), which is the calendar date
+ * Bintana has [`Day`](https://github.com/getbintana/bintana-docs/blob/main/docs/runtime-api.md#day), which is the calendar date
  * as the text everything here already holds -- `"YYYY-MM-DD"`, what a `DatePicker`
  * answers with and what a `Field.Date` keeps -- with the four operations that text
  * cannot do for itself:
@@ -34,7 +34,7 @@
  *
  * The entries carry a clock -- `"Time": "10:00"` -- and the ones that run for a
  * while carry an end: `"Ends": "11:00"`, the Tuesday planning meeting. That is
- * [`Time`](../../docs/runtime-api.md#time), the same argument one unit down: a
+ * [`Time`](https://github.com/getbintana/bintana-docs/blob/main/docs/runtime-api.md#time), the same argument one unit down: a
  * time of day is the text `"HH:MM"`, it is not an instant, and the three
  * operations text cannot do for itself are
  *

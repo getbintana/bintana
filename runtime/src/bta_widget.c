@@ -8743,8 +8743,8 @@ static const JSCFunctionListEntry widget_props[] = {
     JS_CGETSET_DEF("Padding", w_get_padding, w_set_padding),
     /* Shortcut
      *   the key that activates it: `"F5"`, `"<Control>s"`, or a list `["7",
-     *   "KP_7"]`. **`Return` never fires**, the window claiming it for its
-     *   default button
+     *   "KP_7"]`. **`Return` and `space` never fire**: the window claims them,
+     *   for its default button and for the control with the focus
      */
     JS_CGETSET_DEF("Shortcut", w_get_shortcut, w_set_shortcut),
     /* Shadow

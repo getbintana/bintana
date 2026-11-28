@@ -5,7 +5,7 @@
  * it looks like. It was written to find out what the drawing surface was missing
  * by writing the client it was built for -- the answer was one primitive,
  * `Painter.ArcNegative` -- and it is now the example of the library: what a chart
- * takes is in [docs/llm/charts.md](../../docs/llm/charts.md).
+ * takes is in [docs/llm/charts.md](https://github.com/getbintana/bintana-docs/blob/main/docs/llm/charts.md).
  *
  * **Five shapes, one property.** `Bar` grouped or stacked, `Line`, `Area`, `Pie`
  * and `Doughnut` -- one class and `Type` says which, the same answer

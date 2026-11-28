@@ -97,7 +97,7 @@
  * class this pane would want and the desktop's theme defines it.  Its rules are
  * written `.navigation-sidebar > row`, and `Style` on a `ListBox` lands on the
  * `scrolledwindow` — the rows are three nodes further down, so nothing would
- * match.  That is the table in [widgets.md](../../docs/widgets.md#what-node-a-control-is)
+ * match.  That is the table in [widgets.md](https://github.com/getbintana/bintana-docs/blob/main/docs/widgets.md#what-node-a-control-is)
  * doing its job: it is there to be read *before* wondering why a class did
  * nothing.
  *
@@ -452,7 +452,7 @@ class NotesForm extends Form {
      *
      * Reloading here calls `stopWatching`, which stops this watch **from inside
      * its own callback**. That is the ordinary thing to do and it used to take
-     * the process down; see `docs/runtime-api.md` under `File.Watch`.
+     * the process down; see `File.Watch` in bintana-docs' `docs/runtime-api.md`.
      */
     changed(event) {
         if (this.justSaved) return;

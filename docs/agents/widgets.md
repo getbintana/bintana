@@ -1002,6 +1002,16 @@ control; a program drawing for paper pins its ink, as `lib/report` does and
   it and the screen does not blend (that xfwm4 on llvmpipe, or GDK not taking an
   ARGB visual there). Settle it on a real compositing desktop before relying on it.
 
+- **A `Shortcut` of `space` never fires, the same as `Return`.** `GtkWindow`
+  binds space to `activate-focus` and Enter to `activate-default`, and its own
+  bindings take the key before the global shortcut controllers the window
+  collects from its controls. Measured 2026-11-28 with two non-focusable
+  buttons, `space` and `s`: `Form_KeyPress` heard both, `s` pressed its button
+  and `space` pressed nothing -- with no focused widget at all, so the binding
+  claims the key while doing nothing with it. `examples/stopwatch` had shipped
+  with `space` as Start and its space bar was dead; its key is `S` now and the
+  `Shortcut` description says so. Not worked around: catching space in the
+  capture phase would take it from a focused `TextBox` or list row too.
 
 ## Editors
 

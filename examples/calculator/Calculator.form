@@ -2,7 +2,7 @@
   "format": "bintana-form/1",
   "class": "Calculator",
   "properties": {
-    "Text": "Calculadora",
+    "Text": "Calculator",
     "Icon": "accessories-calculator",
     "Arrangement": "Vertical",
     "Spacing": 8,

@@ -6,7 +6,7 @@
  * has every band Crystal Reports has -- report header, page header, **two nested
  * group levels**, a detail band per order, and a page footer -- and the two
  * things a report is actually *for*: grouping and totals. What a report takes is
- * in [docs/llm/report.md](../../docs/llm/report.md); the rows are `Data.js`,
+ * in [docs/llm/report.md](https://github.com/getbintana/bintana-docs/blob/main/docs/llm/report.md); the rows are `Data.js`,
  * ordinary objects whose amounts are `Decimal`.
  *
  * **The division is the same one `Chart` argues for**, and it is the whole of

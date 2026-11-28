@@ -12,7 +12,7 @@
  * plainly why it has not been built: the value is hard to judge from the
  * design. This window is the same move `examples/quote` made for a JSON file,
  * one layer down, and **what it measured is written up where it is useful**, in
- * [data-plan.md](../../docs/plans/data-plan.md#what-a-screen-over-a-table-measured):
+ * [data-plan.md](https://github.com/getbintana/bintana/blob/main/docs/plans/data-plan.md#what-a-screen-over-a-table-measured):
  * thirteen findings, three of which changed that document.
  *
  * Run it with `./build/bintana examples/clients`. The database is created in
@@ -60,7 +60,7 @@
  * first — 27 controls, 117 numbers, 54 of them an X or a Y — and it broke on a
  * resize. As boxes it is 17 numbers and no coordinates. The rule that came out
  * of it is in
- * [widgets.md](../../docs/widgets.md#which-of-the-two-models-a-form-should-use).
+ * [widgets.md](https://github.com/getbintana/bintana-docs/blob/main/docs/widgets.md#which-of-the-two-models-a-form-should-use).
  */
 "use strict";
 
