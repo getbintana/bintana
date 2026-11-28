@@ -3541,26 +3541,26 @@ msgid ""
 "{0} moved into the form\n"
 msgstr ""
 
-#: modules/Designer.js:3638
+#: modules/Designer.js:3644
 msgid ""
 "Components are not copied yet.\n"
 msgstr ""
 
-#: modules/Designer.js:3671
+#: modules/Designer.js:3677
 msgid ""
 "Nothing to paste: the clipboard holds no controls.\n"
 msgstr ""
 
-#: modules/Designer.js:3887
+#: modules/Designer.js:3893
 msgid "the menu bar"
 msgstr ""
 
-#: modules/Designer.js:4047
+#: modules/Designer.js:4053
 msgid ""
 "Renamed {0} to {1} ({2} in the code)\n"
 msgstr ""
 
-#: modules/Designer.js:4048
+#: modules/Designer.js:4054
 #: modules/FormFiles.js:515
 #: modules/FormFiles.js:624
 msgid ""
@@ -3585,7 +3585,7 @@ msgid_plural "; {0} overlapping ones stay placed by coordinate in a panel of the
 msgstr[0] ""
 msgstr[1] ""
 
-#: modules/Designer.js:3829
+#: modules/Designer.js:3835
 msgid ""
 "{1} is still in {2}; that name will not be given to another control.\n"
 msgid_plural ""
@@ -3604,24 +3604,24 @@ msgid ""
 msgstr ""
 
 #: modules/Designer.js:1574
-#: modules/Designer.js:3709
+#: modules/Designer.js:3715
 msgid ""
 "A split holds exactly two children.\n"
 "Put a container in one of its halves to hold more."
 msgstr ""
 
-#: modules/Designer.js:3942
-#: modules/Designer.js:4025
+#: modules/Designer.js:3948
+#: modules/Designer.js:4031
 msgid ""
 "The code already has handlers for {0}: {1}.\n"
 "Rename or delete them first."
 msgstr ""
 
-#: modules/Designer.js:4006
+#: modules/Designer.js:4012
 msgid "\"{0}\" is not usable as a control name."
 msgstr ""
 
-#: modules/Designer.js:4012
+#: modules/Designer.js:4018
 msgid "There is already a control named {0}."
 msgstr ""
 
