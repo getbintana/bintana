@@ -166,7 +166,9 @@ dice cuál es una escritura. Movió **36 más** que la primera había dejado
 (IDE 23, `lib/` 2, `examples/` 11) y **1.813 en las aplicaciones fuera de este
 repositorio**: assistant, box, los cuatro gadgets, hours, md, project, zabbix,
 gastos, el ejemplo de taglib, los ejemplos de `bintana-llm` y los assets del
-Skill. `bintana-draw` ya estaba migrado.
+Skill. `bintana-draw` ya estaba migrado. El Skill `bintana-app` quedó con la
+regla en `SKILL.md`, en `language-and-data.md` y en `project-forms-events.md`,
+y sus assets, su walkthrough y sus ejemplos usan nombres desnudos.
 
 - **`tests/widgets/FormScope`** conserva las dos formas a propósito: su
   self-check prueba `this.Lbl` y `Lbl` juntos, y migrarlo borraría el caso.
