@@ -232,6 +232,8 @@ three controls, a handler, a run -- and what got in the way.
   draws in.
 - **Opening a project clears the last one's test results** from the Tests
   page.
+- **The report designer's band names are translated** and no longer drawn
+  over the band's content.
 
 ### Examples
 

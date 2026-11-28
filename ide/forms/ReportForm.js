@@ -160,15 +160,21 @@ export class ReportForm extends Form {
         return m ? Number(m[1]) : -1;
     }
 
+    /* What a band is called on screen, in the IDE's language: the list, the
+     * pane's title, the canvas's margin and the question before a removal. */
     bandPretty(name) {
-        if (name === "ReportHeader") return "Report header";
-        if (name === "PageHeader")   return "Page header";
-        if (name === "Detail")       return "Detail";
-        if (name === "ReportFooter") return "Report footer";
-        if (name === "PageFooter")   return "Page footer";
+        if (name === "ReportHeader") return Locale.Text("Report header");
+        if (name === "PageHeader")   return Locale.Text("Page header");
+        if (name === "Detail")       return Locale.Text("Detail");
+        if (name === "ReportFooter") return Locale.Text("Report footer");
+        if (name === "PageFooter")   return Locale.Text("Page footer");
 
         const m = /^Groups\[(\d+)\]\.(Header|Footer)$/.exec(name);
-        if (m) return `Group ${Number(m[1]) + 1} ${m[2].toLowerCase()}`;
+        if (m) {
+            const n = Number(m[1]) + 1;
+            return m[2] === "Header" ? Locale.Text("Group {0} header", n)
+                                     : Locale.Text("Group {0} footer", n);
+        }
         return name;
     }
 
@@ -271,11 +277,18 @@ export class ReportForm extends Form {
         }
         p.Pop();
 
-        /* The band's name, in the page's own left margin. */
+        /* The band's name, in the page's own left margin -- **and only there**:
+         * nothing held it to the margin, so "Report header" ran into the
+         * report's logo and "Group 1 header" over the heading it names, and a
+         * longer translation over more. Cut at the margin's edge instead. */
         p.Font  = "Sans 7";
         p.Color = "rgba(0,0,0,0.55)";
-        for (const b of layout.Bands)
+        for (const b of layout.Bands) {
+            p.Push();
+            p.ClipRectangle(layout.X, b.Y, Math.max(0, layout.Margins.Left * layout.Scale - 2), b.Height);
             p.Text(this.bandPretty(b.Name), layout.X + 2, b.Y + 9);
+            p.Pop();
+        }
     }
 
     /* The same scale `PaintDesign` uses, from the requested sheet size. */

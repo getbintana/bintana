@@ -33,7 +33,7 @@ msgstr ""
 #: forms/MenuForm.form: BtnDelete.Text
 #: forms/RecordForm.form: BtnRecDel.Text
 #: forms/ReportForm.form: BtnDelete.Text
-#: forms/MainForm.js:3584
+#: forms/MainForm.js:3585
 #: modules/FormFiles.js:726
 msgid "Delete"
 msgstr ""
@@ -485,7 +485,7 @@ msgstr ""
 #: forms/GitForm.form: GitForm.Text
 #: forms/MainForm.form: menu MnuGitChanges
 #: forms/MainForm.form: SideStack.Tabs
-#: forms/MainForm.js:3418
+#: forms/MainForm.js:3419
 #: modules/Changes.js:73
 #: modules/Data.js:889
 msgid "Changes"
@@ -642,8 +642,8 @@ msgstr ""
 
 #: forms/LaunchForm.form: BtnLcRemove.Text
 #: forms/MainForm.form: BtnBpRemove.Text
-#: forms/ReportForm.js:731
-#: forms/ReportForm.js:779
+#: forms/ReportForm.js:744
+#: forms/ReportForm.js:792
 msgid "Remove"
 msgstr ""
 
@@ -678,7 +678,7 @@ msgstr ""
 
 #: forms/LogForm.form: LogForm.Text
 #: forms/MainForm.form: menu MnuGitLog
-#: forms/MainForm.js:3592
+#: forms/MainForm.js:3593
 #: modules/Data.js:297
 #: modules/Data.js:298
 #: modules/Data.js:767
@@ -757,7 +757,7 @@ msgid "Autosave..."
 msgstr ""
 
 #: forms/MainForm.form: menu MnuQuit
-#: forms/MainForm.js:1208
+#: forms/MainForm.js:1209
 msgid "Quit"
 msgstr ""
 
@@ -1052,7 +1052,7 @@ msgid "_Help"
 msgstr ""
 
 #: forms/MainForm.form: menu MnuAbout
-#: forms/MainForm.js:3928
+#: forms/MainForm.js:3929
 msgid "About Bintana"
 msgstr ""
 
@@ -1334,7 +1334,7 @@ msgid "Stop (Shift+F9)"
 msgstr ""
 
 #: forms/MainForm.form: LblStatus.Text
-#: forms/MainForm.js:1649
+#: forms/MainForm.js:1650
 msgid "No project"
 msgstr ""
 
@@ -1414,7 +1414,7 @@ msgid "Commit what is staged, with the button below. Enter writes a line"
 msgstr ""
 
 #: forms/MainForm.form: BtnTakeDisk.Text
-#: forms/MainForm.js:2957
+#: forms/MainForm.js:2958
 msgid "Reload"
 msgstr ""
 
@@ -1520,7 +1520,7 @@ msgid "Problems"
 msgstr ""
 
 #: forms/MainForm.form: ConsoleBox.Tabs
-#: modules/Tests.js:258
+#: modules/Tests.js:271
 msgid "Tests"
 msgstr ""
 
@@ -1795,7 +1795,7 @@ msgid "Base folder:"
 msgstr ""
 
 #: forms/NewProjectForm.form: BtnCreate.Text
-#: forms/MainForm.js:3444
+#: forms/MainForm.js:3445
 msgid "Create"
 msgstr ""
 
@@ -2014,7 +2014,7 @@ msgid "Band to add"
 msgstr ""
 
 #: forms/ReportForm.form: BtnBandDel.Text
-#: forms/ReportForm.js:729
+#: forms/ReportForm.js:742
 msgid "Remove band"
 msgstr ""
 
@@ -2024,12 +2024,12 @@ msgid "Group by field"
 msgstr ""
 
 #: forms/ReportForm.form: BtnGroupDel.Text
-#: forms/ReportForm.js:777
+#: forms/ReportForm.js:790
 msgid "Remove group"
 msgstr ""
 
 #: forms/ReportForm.form: LblBandHint.Text
-#: forms/ReportForm.js:225
+#: forms/ReportForm.js:231
 msgid "Drag an element on the page. Drag a band's bottom edge to make it taller."
 msgstr ""
 
@@ -2164,8 +2164,8 @@ msgid "Update"
 msgstr ""
 
 #: forms/AppForm.js:102
-#: forms/ReportForm.js:612
-#: forms/ReportForm.js:800
+#: forms/ReportForm.js:625
+#: forms/ReportForm.js:813
 #: modules/ProjectTree.js:598
 msgid "Images"
 msgstr ""
@@ -2506,205 +2506,205 @@ msgid_plural "{0} files in this commit"
 msgstr[0] ""
 msgstr[1] ""
 
-#: forms/MainForm.js:525
+#: forms/MainForm.js:526
 msgid "Bintana IDE -- {0}"
 msgstr ""
 
-#: forms/MainForm.js:536
+#: forms/MainForm.js:537
 msgid ""
 "Project: {0}\n"
 msgstr ""
 
-#: forms/MainForm.js:605
+#: forms/MainForm.js:606
 msgid ""
 "Could not save the recent list.\n"
 msgstr ""
 
-#: forms/MainForm.js:638
+#: forms/MainForm.js:639
 msgid "(select a control)"
 msgstr ""
 
-#: forms/MainForm.js:653
-#: forms/MainForm.js:660
+#: forms/MainForm.js:654
+#: forms/MainForm.js:661
 msgid "(none yet)"
 msgstr ""
 
-#: forms/MainForm.js:880
+#: forms/MainForm.js:881
 msgid "Leave the project"
 msgstr ""
 
-#: forms/MainForm.js:881
+#: forms/MainForm.js:882
 msgid "Discard and continue"
 msgstr ""
 
-#: forms/MainForm.js:882
+#: forms/MainForm.js:883
 msgid "Save all and continue"
 msgstr ""
 
-#: forms/MainForm.js:1212
+#: forms/MainForm.js:1213
 msgid "Quit without saving"
 msgstr ""
 
-#: forms/MainForm.js:1214
+#: forms/MainForm.js:1215
 msgid "Save all and quit"
 msgstr ""
 
-#: forms/MainForm.js:1368
+#: forms/MainForm.js:1369
 msgid "Terminal"
 msgstr ""
 
-#: forms/MainForm.js:1411
+#: forms/MainForm.js:1412
 msgid "the shell ended"
 msgstr ""
 
-#: forms/MainForm.js:1654
+#: forms/MainForm.js:1655
 msgid "{0}   double click to edit"
 msgstr ""
 
-#: forms/MainForm.js:1656
+#: forms/MainForm.js:1657
 msgid "{0}   double click to edit its fields"
 msgstr ""
 
-#: forms/MainForm.js:1659
+#: forms/MainForm.js:1660
 msgid "{0}   double click to show its tables"
 msgstr ""
 
-#: forms/MainForm.js:1671
+#: forms/MainForm.js:1672
 msgid "   read-only: not UTF-8"
 msgstr ""
 
-#: forms/MainForm.js:1681
+#: forms/MainForm.js:1682
 msgid "   form {0}x{1}"
 msgstr ""
 
-#: forms/MainForm.js:1684
+#: forms/MainForm.js:1685
 msgid "   Ln {0}, Col {1}"
 msgstr ""
 
-#: forms/MainForm.js:2077
+#: forms/MainForm.js:2078
 msgid ""
 "Opened {0} outside the IDE\n"
 msgstr ""
 
-#: forms/MainForm.js:2106
+#: forms/MainForm.js:2107
 msgid ""
 "Edited {0}\n"
 msgstr ""
 
-#: forms/MainForm.js:2161
+#: forms/MainForm.js:2162
 msgid ""
 "Wrote {0}\n"
 msgstr ""
 
-#: forms/MainForm.js:2252
+#: forms/MainForm.js:2253
 msgid "Checking the project..."
 msgstr ""
 
-#: forms/MainForm.js:2933
+#: forms/MainForm.js:2934
 msgid "{0} is no longer on disk."
 msgstr ""
 
-#: forms/MainForm.js:2935
+#: forms/MainForm.js:2936
 msgid "{0} changed on disk, and there are unsaved changes here."
 msgstr ""
 
-#: forms/MainForm.js:2937
+#: forms/MainForm.js:2938
 msgid "{0} changed on disk."
 msgstr ""
 
-#: forms/MainForm.js:2958
+#: forms/MainForm.js:2959
 msgid "{0} changed on disk. Take the newer file and lose what is unsaved here?"
 msgstr ""
 
-#: forms/MainForm.js:2959
+#: forms/MainForm.js:2960
 msgid "Reload without saving"
 msgstr ""
 
-#: forms/MainForm.js:3289
-#: forms/MainForm.js:3311
+#: forms/MainForm.js:3290
+#: forms/MainForm.js:3312
 #: modules/Navigator.js:72
 msgid "Put the cursor on a name first."
 msgstr ""
 
-#: forms/MainForm.js:3316
+#: forms/MainForm.js:3317
 #: forms/RefsForm.js:105
 msgid "Rename symbol"
 msgstr ""
 
-#: forms/MainForm.js:3316
+#: forms/MainForm.js:3317
 #: forms/RefsForm.js:105
 msgid "New name:"
 msgstr ""
 
-#: forms/MainForm.js:3442
+#: forms/MainForm.js:3443
 msgid "Start a repository"
 msgstr ""
 
-#: forms/MainForm.js:3443
+#: forms/MainForm.js:3444
 msgid "Create a git repository in {0}?"
 msgstr ""
 
-#: forms/MainForm.js:3502
+#: forms/MainForm.js:3503
 msgid "(no branches yet)"
 msgstr ""
 
-#: forms/MainForm.js:3509
+#: forms/MainForm.js:3510
 msgid "(no other branch)"
 msgstr ""
 
-#: forms/MainForm.js:3543
+#: forms/MainForm.js:3544
 msgid "Switch branch"
 msgstr ""
 
-#: forms/MainForm.js:3547
+#: forms/MainForm.js:3548
 msgid "Switch"
 msgstr ""
 
-#: forms/MainForm.js:3562
+#: forms/MainForm.js:3563
 msgid "New branch"
 msgstr ""
 
-#: forms/MainForm.js:3562
+#: forms/MainForm.js:3563
 msgid "Called"
 msgstr ""
 
-#: forms/MainForm.js:3582
+#: forms/MainForm.js:3583
 msgid "Delete a branch"
 msgstr ""
 
-#: forms/MainForm.js:3583
+#: forms/MainForm.js:3584
 msgid "Delete {0}? Anything committed only there would be refused rather than lost."
 msgstr ""
 
-#: forms/MainForm.js:3681
+#: forms/MainForm.js:3682
 msgid "Clone a repository"
 msgstr ""
 
-#: forms/MainForm.js:3681
+#: forms/MainForm.js:3682
 msgid "From"
 msgstr ""
 
-#: forms/MainForm.js:3689
+#: forms/MainForm.js:3690
 msgid "Clone into"
 msgstr ""
 
-#: forms/MainForm.js:3931
+#: forms/MainForm.js:3932
 msgid "Version {0}, on Bintana {1}"
 msgstr ""
 
-#: forms/MainForm.js:3933
+#: forms/MainForm.js:3934
 msgid "On Bintana {0}"
 msgstr ""
 
-#: forms/MainForm.js:3935
+#: forms/MainForm.js:3936
 msgid "A RAD environment in the spirit of Visual Basic and Gambas: QuickJS embedded in a GTK4 runtime. The IDE is written in Bintana and runs on it with no privileges of its own."
 msgstr ""
 
-#: forms/MainForm.js:3936
+#: forms/MainForm.js:3937
 msgid "Copyright © 2026 Matias De lellis — MIT License"
 msgstr ""
 
-#: forms/MainForm.js:547
+#: forms/MainForm.js:548
 msgid ""
 "Reopened {0} file\n"
 msgid_plural ""
@@ -2712,7 +2712,7 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: forms/MainForm.js:1209
+#: forms/MainForm.js:1210
 #: modules/TabSet.js:882
 msgid "{1} has unsaved changes."
 msgid_plural ""
@@ -2721,14 +2721,14 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: forms/MainForm.js:1662
+#: forms/MainForm.js:1663
 #: forms/QuickForm.js:265
 msgid "{0} file"
 msgid_plural "{0} files"
 msgstr[0] ""
 msgstr[1] ""
 
-#: forms/MainForm.js:3328
+#: forms/MainForm.js:3329
 #: forms/RefsForm.js:116
 msgid ""
 "{1} -> {2}: {0} reference in {3} files\n"
@@ -2737,13 +2737,13 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: forms/MainForm.js:3544
+#: forms/MainForm.js:3545
 msgid "There is {0} change here. Switching keeps it, unless the two branches disagree about the same file."
 msgid_plural "There are {0} changes here. Switching keeps them, unless the two branches disagree about the same file."
 msgstr[0] ""
 msgstr[1] ""
 
-#: forms/MainForm.js:2212
+#: forms/MainForm.js:2213
 msgid "There is no template yet. Run Project > Update translations first: it gathers every string the project shows and writes the .pot a translation starts from."
 msgstr ""
 
@@ -2753,25 +2753,25 @@ msgid ""
 "It can still be edited, but it will not be able to run."
 msgstr ""
 
-#: forms/MainForm.js:1742
+#: forms/MainForm.js:1743
 msgid ""
 "{0}\n"
 "is not there any more."
 msgstr ""
 
-#: forms/MainForm.js:3829
+#: forms/MainForm.js:3830
 msgid "Open a form to preview it."
 msgstr ""
 
-#: forms/MainForm.js:3852
+#: forms/MainForm.js:3853
 msgid "Open a form's design to edit its menus."
 msgstr ""
 
-#: forms/MainForm.js:3871
+#: forms/MainForm.js:3872
 msgid "Open a form's design to edit its commands."
 msgstr ""
 
-#: forms/MainForm.js:3907
+#: forms/MainForm.js:3908
 msgid "Open a form's design to edit its tab order."
 msgstr ""
 
@@ -2781,62 +2781,62 @@ msgid ""
 "{0}"
 msgstr ""
 
-#: forms/MainForm.js:888
+#: forms/MainForm.js:889
 msgid "{0} already exists and is not a folder."
 msgstr ""
 
-#: forms/MainForm.js:899
+#: forms/MainForm.js:900
 msgid "{0} is already a project."
 msgstr ""
 
-#: forms/MainForm.js:2079
+#: forms/MainForm.js:2080
 msgid ""
 "Cannot open {0}:\n"
 "{1}"
 msgstr ""
 
-#: forms/MainForm.js:2099
-#: forms/MainForm.js:2130
+#: forms/MainForm.js:2100
+#: forms/MainForm.js:2131
 #: forms/MetainfoForm.js:58
 msgid ""
 "Cannot read {0}:\n"
 "{1}"
 msgstr ""
 
-#: forms/MainForm.js:2110
-#: forms/MainForm.js:2134
-#: forms/MainForm.js:2142
+#: forms/MainForm.js:2111
+#: forms/MainForm.js:2135
+#: forms/MainForm.js:2143
 msgid ""
 "Cannot edit {0}:\n"
 "{1}"
 msgstr ""
 
-#: forms/MainForm.js:2158
+#: forms/MainForm.js:2159
 msgid ""
 "Cannot write {0}:\n"
 "{1}"
 msgstr ""
 
-#: forms/MainForm.js:3706
+#: forms/MainForm.js:3707
 #: modules/FormFiles.js:429
 #: modules/FormFiles.js:610
-#: modules/Tests.js:83
+#: modules/Tests.js:96
 msgid "{0} already exists."
 msgstr ""
 
-#: forms/MainForm.js:1040
-#: forms/MainForm.js:1902
+#: forms/MainForm.js:1041
+#: forms/MainForm.js:1903
 #: modules/Exporter.js:42
 #: modules/Exporter.js:85
 #: modules/Installer.js:29
 msgid "Open a project first."
 msgstr ""
 
-#: forms/MainForm.js:1047
+#: forms/MainForm.js:1048
 msgid "Installed"
 msgstr ""
 
-#: forms/MainForm.js:1049
+#: forms/MainForm.js:1050
 msgid "Removed"
 msgstr ""
 
@@ -3054,36 +3054,64 @@ msgid_plural "{0} references"
 msgstr[0] ""
 msgstr[1] ""
 
-#: forms/ReportForm.js:611
-#: forms/ReportForm.js:799
+#: forms/ReportForm.js:166
+msgid "Report header"
+msgstr ""
+
+#: forms/ReportForm.js:167
+msgid "Page header"
+msgstr ""
+
+#: forms/ReportForm.js:168
+msgid "Detail"
+msgstr ""
+
+#: forms/ReportForm.js:169
+msgid "Report footer"
+msgstr ""
+
+#: forms/ReportForm.js:170
+msgid "Page footer"
+msgstr ""
+
+#: forms/ReportForm.js:175
+msgid "Group {0} header"
+msgstr ""
+
+#: forms/ReportForm.js:176
+msgid "Group {0} footer"
+msgstr ""
+
+#: forms/ReportForm.js:624
+#: forms/ReportForm.js:812
 msgid "Choose an image"
 msgstr ""
 
-#: forms/ReportForm.js:730
+#: forms/ReportForm.js:743
 msgid "Remove the {0} band and everything in it?"
 msgstr ""
 
-#: forms/ReportForm.js:744
+#: forms/ReportForm.js:757
 msgid "Group by needs a field name."
 msgstr ""
 
-#: forms/ReportForm.js:767
+#: forms/ReportForm.js:780
 msgid "Select a group band first."
 msgstr ""
 
-#: forms/ReportForm.js:778
+#: forms/ReportForm.js:791
 msgid "Remove group {0} and its header and footer?"
 msgstr ""
 
-#: forms/ReportForm.js:793
+#: forms/ReportForm.js:806
 msgid "Add a Detail band first."
 msgstr ""
 
-#: forms/ReportForm.js:877
+#: forms/ReportForm.js:890
 msgid "A report Image held as Bytes cannot be saved in a form. Choose a File for it instead."
 msgstr ""
 
-#: forms/ReportForm.js:889
+#: forms/ReportForm.js:902
 msgid "The report is not valid: {0}"
 msgstr ""
 
@@ -3440,7 +3468,7 @@ msgid "On pass"
 msgstr ""
 
 #: modules/Debugger.js:826
-#: modules/Tests.js:227
+#: modules/Tests.js:240
 msgid "Message"
 msgstr ""
 
@@ -3531,36 +3559,36 @@ msgid ""
 "Nothing to arrange: those controls overlap, so no row or column can be read from them.\n"
 msgstr ""
 
-#: modules/Designer.js:3158
+#: modules/Designer.js:3174
 msgid ""
 "{0} moved into {1}\n"
 msgstr ""
 
-#: modules/Designer.js:3159
+#: modules/Designer.js:3175
 msgid ""
 "{0} moved into the form\n"
 msgstr ""
 
-#: modules/Designer.js:3644
+#: modules/Designer.js:3660
 msgid ""
 "Components are not copied yet.\n"
 msgstr ""
 
-#: modules/Designer.js:3677
+#: modules/Designer.js:3693
 msgid ""
 "Nothing to paste: the clipboard holds no controls.\n"
 msgstr ""
 
-#: modules/Designer.js:3893
+#: modules/Designer.js:3909
 msgid "the menu bar"
 msgstr ""
 
-#: modules/Designer.js:4053
+#: modules/Designer.js:4069
 msgid ""
 "Renamed {0} to {1} ({2} in the code)\n"
 msgstr ""
 
-#: modules/Designer.js:4054
+#: modules/Designer.js:4070
 #: modules/FormFiles.js:515
 #: modules/FormFiles.js:624
 msgid ""
@@ -3585,7 +3613,7 @@ msgid_plural "; {0} overlapping ones stay placed by coordinate in a panel of the
 msgstr[0] ""
 msgstr[1] ""
 
-#: modules/Designer.js:3835
+#: modules/Designer.js:3851
 msgid ""
 "{1} is still in {2}; that name will not be given to another control.\n"
 msgid_plural ""
@@ -3604,24 +3632,24 @@ msgid ""
 msgstr ""
 
 #: modules/Designer.js:1574
-#: modules/Designer.js:3715
+#: modules/Designer.js:3731
 msgid ""
 "A split holds exactly two children.\n"
 "Put a container in one of its halves to hold more."
 msgstr ""
 
-#: modules/Designer.js:3948
-#: modules/Designer.js:4031
+#: modules/Designer.js:3964
+#: modules/Designer.js:4047
 msgid ""
 "The code already has handlers for {0}: {1}.\n"
 "Rename or delete them first."
 msgstr ""
 
-#: modules/Designer.js:4012
+#: modules/Designer.js:4028
 msgid "\"{0}\" is not usable as a control name."
 msgstr ""
 
-#: modules/Designer.js:4018
+#: modules/Designer.js:4034
 msgid "There is already a control named {0}."
 msgstr ""
 
@@ -3718,7 +3746,7 @@ msgid "New module"
 msgstr ""
 
 #: modules/FormFiles.js:274
-#: modules/Tests.js:103
+#: modules/Tests.js:116
 msgid ""
 "Created {0}\n"
 msgstr ""
@@ -3841,7 +3869,7 @@ msgstr ""
 #: modules/FormFiles.js:157
 #: modules/FormFiles.js:292
 #: modules/FormFiles.js:416
-#: modules/Tests.js:76
+#: modules/Tests.js:89
 msgid "\"{0}\" is not usable as a class name."
 msgstr ""
 
@@ -4392,47 +4420,47 @@ msgid ""
 "{1}"
 msgstr ""
 
-#: modules/Tests.js:65
+#: modules/Tests.js:78
 msgid "New test"
 msgstr ""
 
-#: modules/Tests.js:65
+#: modules/Tests.js:78
 msgid "What it tests (a class name):"
 msgstr ""
 
-#: modules/Tests.js:203
+#: modules/Tests.js:216
 msgid ""
 "[tests did not run: code {0}]\n"
 msgstr ""
 
-#: modules/Tests.js:205
+#: modules/Tests.js:218
 msgid ""
 "[tests: {0} passed, {1} failed]\n"
 msgstr ""
 
-#: modules/Tests.js:208
+#: modules/Tests.js:221
 msgid "Tests did not run: code {0}"
 msgstr ""
 
-#: modules/Tests.js:211
+#: modules/Tests.js:224
 msgid "Tests: {0} passed, {1} failed"
 msgstr ""
 
-#: modules/Tests.js:225
+#: modules/Tests.js:238
 msgid "Test"
 msgstr ""
 
-#: modules/Tests.js:226
+#: modules/Tests.js:239
 msgid "Time"
 msgstr ""
 
-#: modules/Tests.js:257
+#: modules/Tests.js:270
 msgid "{0} test failed"
 msgid_plural "{0} tests failed"
 msgstr[0] ""
 msgstr[1] ""
 
-#: modules/Tests.js:62
+#: modules/Tests.js:75
 msgid "Open a project before creating a test."
 msgstr ""
 

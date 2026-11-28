@@ -1781,6 +1781,10 @@ did wrong, each fixed and asserted in `tests/ide` (the runtime's half is in
   because the suite's `Report`s come out as stand-ins.
 - **Opening a project forgets the last one's test results** (`Tests.forget`):
   examples/plan, which has no tests, opened under examples/kanban's green rows.
+- **The report designer's band names are translated and stay in the margin**:
+  *Report header* and the rest were English, and drawn over the band's own
+  content (the logo, the *Category* heading) since nothing held them to the
+  page's margin.
 - **The palette goes into the selected container**, as VB's does into a
   selected frame -- so in `todo`, a `RowList` selected only to change its
   height took the new `Button` as a row. That is the decision and it stands;
