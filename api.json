@@ -2808,7 +2808,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "",
-          "Doc": "whether there is anything to go back to — what an *Undo* item's `Enabled` is read from",
+          "Doc": "whether there is anything to go back to — what an *Undo* item's `Enabled` is read from. **Not inside `Change`**: GTK closes the undo step after it announces the edit, so there it still answers the state before it (false on every keystroke). Read it on the next turn: `Timer.After(0, () => MnuUndo.Enabled = Ed.CanUndo)`",
           "Native": true
         },
         {
@@ -12410,7 +12410,16 @@
           "Params": 1,
           "Signature": "([container])",
           "Returns": "{ X, Y, Width, Height }",
-          "Doc": "`{ X, Y, Width, Height }`: what GTK really allocated, in window coordinates or in the coordinates of the container you pass",
+          "Doc": "`{ X, Y, Width, Height }`: what GTK really allocated -- the face the control draws, border and padding included -- in window coordinates or in the coordinates of the container you pass. `{0, 0}` in size until the control has been laid out",
+          "Native": true
+        },
+        {
+          "Name": "ClientBounds",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "([container])",
+          "Returns": "{ X, Y, Width, Height }",
+          "Doc": "`{ X, Y, Width, Height }`: the room inside -- where a container's children go, inside its border and padding (and below a form's menu bar), which is the space their `X`/`Y` are measured in. For a control with no children, its face less border and padding",
           "Native": true
         },
         {
@@ -12986,7 +12995,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "",
-          "Doc": "the key that activates it: `\"F5\"`, `\"<Control>s\"`, or a list `[\"7\", \"KP_7\"]`. **`Return` never fires**, the window claiming it for its default button",
+          "Doc": "the key that activates it: `\"F5\"`, `\"<Control>s\"`, or a list `[\"7\", \"KP_7\"]`. **`Return` and `space` never fire**: the window claims them, for its default button and for the control with the focus",
           "Native": true
         },
         {
