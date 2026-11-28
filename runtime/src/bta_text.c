@@ -494,6 +494,115 @@ static JSValue ed_position_at(JSContext *ctx, JSValueConst this_val,
     return out;
 }
 
+/*
+ * ------------------------------------------------------------ revealing
+ *
+ * **A reveal asked of a view GTK has not sized yet is said again once it has
+ * one.** `scroll_to_mark` is documented to keep the request until the view is
+ * laid out, and on a view created in the same turn it does not: measured on
+ * GTK 4.22, a `SourceEditor` built, filled and put on a new notebook page,
+ * then `GotoLine(65)` -- `ScrollY` stayed 0 for good, while the same call made
+ * once the view had a rectangle scrolled to the line. The IDE's double click
+ * on a control writes the handler at the end of the `.js` and opens it in a
+ * new tab exactly that way, and the new method was below the fold every time.
+ *
+ * The moment is the vertical adjustment's first page size (`changed`), which
+ * is the view's first allocation and costs nothing while the tab is never
+ * shown -- a tick callback would keep the frame clock running for it. The
+ * scroll itself is made from an idle that holds the view: from inside the
+ * allocation it would set an adjustment GTK is in the middle of configuring.
+ * The latest request wins, as GTK's own pending scroll does.
+ */
+#define REVEAL_KEY "bta-reveal"
+
+typedef struct {
+    gulong   changed;     /* on the adjustment, while waiting */
+    guint    idle;        /* the scroll, once there is a size */
+    gboolean bound;       /* the selection's far end, not the cursor */
+    gboolean use_align;
+    double   yalign;
+} BtaReveal;
+
+static void reveal_free(gpointer data)
+{
+    BtaReveal *r = data;
+    if (r->idle)
+        g_source_remove(r->idle);
+    g_free(r);
+}
+
+static gboolean reveal_now(gpointer data)
+{
+    GtkWidget *view = data;
+    BtaReveal *r    = g_object_get_data(G_OBJECT(view), REVEAL_KEY);
+    if (!r)
+        return G_SOURCE_REMOVE;
+
+    r->idle = 0;
+    GtkTextBuffer *buf  = gtk_text_view_get_buffer(GTK_TEXT_VIEW(view));
+    GtkTextMark   *mark = r->bound ? gtk_text_buffer_get_selection_bound(buf)
+                                   : gtk_text_buffer_get_insert(buf);
+    gboolean use_align = r->use_align;
+    double   yalign    = r->yalign;
+
+    g_object_set_data(G_OBJECT(view), REVEAL_KEY, NULL);     /* frees r */
+    gtk_text_view_scroll_to_mark(GTK_TEXT_VIEW(view), mark, 0.0,
+                                 use_align, 0.0, yalign);
+    return G_SOURCE_REMOVE;
+}
+
+static void reveal_on_size(GtkAdjustment *adj, gpointer data)
+{
+    GtkWidget *view = data;
+    BtaReveal *r    = g_object_get_data(G_OBJECT(view), REVEAL_KEY);
+    if (!r || gtk_adjustment_get_page_size(adj) <= 0.0)
+        return;
+
+    g_signal_handler_disconnect(adj, r->changed);
+    r->changed = 0;
+    if (!r->idle)
+        r->idle = g_idle_add_full(G_PRIORITY_DEFAULT_IDLE, reveal_now,
+                                  g_object_ref(view), g_object_unref);
+}
+
+/* Scroll the cursor (or the selection's far end) into view now, and again on
+ * the view's first size if it has none yet. */
+static void reveal_mark(BtaWidget *w, gboolean bound, gboolean use_align, double yalign)
+{
+    GtkTextView   *view = GTK_TEXT_VIEW(w->inner);
+    GtkTextBuffer *buf  = gtk_text_view_get_buffer(view);
+    GtkTextMark   *mark = bound ? gtk_text_buffer_get_selection_bound(buf)
+                                : gtk_text_buffer_get_insert(buf);
+
+    gtk_text_view_scroll_to_mark(view, mark, 0.0, use_align, 0.0, yalign);
+
+    GtkAdjustment *adj = gtk_scrollable_get_vadjustment(GTK_SCROLLABLE(view));
+    BtaReveal     *r   = g_object_get_data(G_OBJECT(view), REVEAL_KEY);
+
+    if (!adj || gtk_adjustment_get_page_size(adj) > 0.0) {
+        /* Sized: GTK carries it, and a reveal still waiting is superseded. */
+        if (r) {
+            if (r->changed && adj)
+                g_signal_handler_disconnect(adj, r->changed);
+            r->changed = 0;
+            g_object_set_data(G_OBJECT(view), REVEAL_KEY, NULL);
+        }
+        return;
+    }
+
+    if (!r) {
+        r = g_new0(BtaReveal, 1);
+        /* `_object`: disconnected with the view, which the adjustment may
+         * outlive. */
+        r->changed = g_signal_connect_object(adj, "changed",
+                                             G_CALLBACK(reveal_on_size), view, 0);
+        g_object_set_data_full(G_OBJECT(view), REVEAL_KEY, r, reveal_free);
+    }
+    r->bound     = bound;
+    r->use_align = use_align;
+    r->yalign    = yalign;
+}
+
 static JSValue ed_goto_line(JSContext *ctx, JSValueConst this_val,
                             int argc, JSValueConst *argv)
 {
@@ -531,9 +640,7 @@ static JSValue ed_goto_line(JSContext *ctx, JSValueConst this_val,
      * pushed the first line 30% down the view, and that looked like an empty
      * block between the tabs and the editor when the file was short.
      */
-    gtk_text_view_scroll_to_mark(GTK_TEXT_VIEW(w->inner),
-                                 gtk_text_buffer_get_insert(buf),
-                                 0.0, TRUE, 0.0, 0.0);
+    reveal_mark(w, FALSE, TRUE, 0.0);
     return JS_UNDEFINED;
 }
 
@@ -711,9 +818,7 @@ static JSValue ed_select(JSContext *ctx, JSValueConst this_val,
      * is one.  The mark is the selection's own far end from the cursor, so what
      * gets revealed is the start of the match rather than its tail.
      */
-    gtk_text_view_scroll_to_mark(GTK_TEXT_VIEW(w->inner),
-                                 gtk_text_buffer_get_selection_bound(buf),
-                                 0.0, FALSE, 0.0, 0.0);
+    reveal_mark(w, TRUE, FALSE, 0.0);
     return JS_UNDEFINED;
 }
 

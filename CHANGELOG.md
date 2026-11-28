@@ -61,6 +61,9 @@ three controls, a handler, a run -- and what got in the way.
   are written in (below a form's menu bar, below a frame's label). Code that
   used `Bounds()` as the room inside a bordered or padded container wants
   `ClientBounds()` now; `examples/gpx` was the one in the tree.
+- **`GotoLine` and `Select` reveal the line on an editor made in the same
+  turn.** GTK dropped a scroll asked of a view with no size yet, so the view
+  stayed at the top; the request is now made again on the view's first size.
 
 ### IDE
 
@@ -177,6 +180,8 @@ three controls, a handler, a run -- and what got in the way.
   17 pixels inside every `Button`, and a dragged button snapped its guides and
   was dropped into a container that far off. A `Calendar` from the palette is
   251x224, the size a month is drawn at.
+- **Double clicking a control shows the handler it wrote.** With the `.js`
+  closed, the new method at the end of a long file opened below the fold.
 
 ## 0.4.2 — 2026-11-25
 

@@ -1002,6 +1002,7 @@ control; a program drawing for paper pins its ink, as `lib/report` does and
   it and the screen does not blend (that xfwm4 on llvmpipe, or GDK not taking an
   ARGB visual there). Settle it on a real compositing desktop before relying on it.
 
+
 ## Editors
 
 - **`gtk_text_view_scroll_to_iter` on a view with no allocation does nothing, and
@@ -1193,6 +1194,18 @@ control; a program drawing for paper pins its ink, as `lib/report` does and
   character for a column at or past the end and the nearest character above
   for an empty line; `Diagnostics()` read back the asked range all along, so
   no test saw any of it.
+
+- **A scroll asked of an editor with no size is dropped, whatever
+  `scroll_to_mark` promises.** A `SourceEditor` built, filled and put on a new
+  notebook page, then `GotoLine(65)` in the same turn: `ScrollY` stayed 0 for
+  good (GTK 4.22); the same call once the view had a rectangle scrolled. The
+  IDE's double click on a control opens the `.js` exactly that way, so a new
+  handler at the end of a long file opened below the fold. `reveal_mark`
+  (`bta_text.c`) asks again on the vertical adjustment's first page size --
+  the first allocation, and no cost for a tab never shown, where a tick
+  callback would keep the frame clock running -- from an idle that holds the
+  view. `tests/widgets`' `EditorReveal` and `tests/ide`'s `handlers` are red
+  without it.
 
 ## Calendar, radios and pickers
 

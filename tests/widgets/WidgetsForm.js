@@ -732,7 +732,7 @@ const TESTS = [
      * the note below. */
     "DefaultButton", "ActivatesDefault", "Direction", "TabOrder", "Completion", "EventNames", "WindowState", "Frameless", "FormMargin", "HideOnClose", "Remember", "FormKeepalive", "PointerEvents", "On", "Field", "Separator",     "TableView", "TableBatch", "TableTree", "TableTreeColumn", "TableTreeMulti", "TableReorder", "TableOnDemand", "TableFilter", "TableSort", "TableHeaderMenu", "TableColumnVisible", "TableGeometry", "TableEditors", "TableCell", "TableCellHow", "TableIcon", "TableProse",
     "Arrangement", "Orientation", "Boxes", "Stacking", "Splits",
-    "Expand", "Spacing", "Designing", "CurrentPending", "IndexPending", "PageAt", "Scrolling", "FollowFocus", "FillScroll", "FileInfo", "FileWatch", "DesktopShortcut", "Bitmap", "Picture", "Media", "MediaAttach", "SmallOnes", "PropertyGrid", "Scrollbars", "Expander", "SourceEditor", "Format", "Diagnostics", "TextEditor", "EditorScroll", "CursorBounds", "PositionAt", "EditorMarks", "Allocated", "ClientBounds", "Search", "Tree", "TreeIcons", "TreeExpand",
+    "Expand", "Spacing", "Designing", "CurrentPending", "IndexPending", "PageAt", "Scrolling", "FollowFocus", "FillScroll", "FileInfo", "FileWatch", "DesktopShortcut", "Bitmap", "Picture", "Media", "MediaAttach", "SmallOnes", "PropertyGrid", "Scrollbars", "Expander", "SourceEditor", "Format", "Diagnostics", "TextEditor", "EditorScroll", "CursorBounds", "PositionAt", "EditorMarks", "Allocated", "ClientBounds", "EditorReveal", "Search", "Tree", "TreeIcons", "TreeExpand",
     "CloseVeto",
     "ContextMenu", "Combo", "Spin", "Focus", "Cursor", "Theme", "ThemeWindows", "ThemeForced", "LoadQuiet", "WindowEvents", "MouseCancel", "LongPress", "Gestures", "Record", "Nested", "Database", "DatabaseCursor", "DatabaseOdbc", "Action", "Groups",
     "Toggle", "Switch", "Progress", "Slider", "DecimalBox", "Date", "Calendar", "Drawing", "PrintPreview", "Pdf", "Metrics", "Library", "Plugin", "ListMulti", "MenuState", "MenuVisible", "HandlerRemakes",
@@ -853,6 +853,8 @@ const NEEDS = {
     Allocated:      ["Exec"],
     /* Two boxes measured on a laid-out window: a frame away, like Allocated. */
     ClientBounds:   ["Exec"],
+    /* Its claim is about the first frame the two editors are laid out in. */
+    EditorReveal:   ["Exec"],
     /* Its last block measures a child shown and then hidden, a frame each. */
     DragDrop:       ["Exec"],
     /* Its second window has to be shown, closed and shown again. */
@@ -3454,6 +3456,51 @@ class Form1 extends Form {
                 probe.Delete();
                 named.Delete();
                 pages.Delete();
+            });
+        });
+    }
+
+    /* --- a line revealed before the editor has a size ----------------------
+     *
+     * `GotoLine` and `Select` on an editor made in the same turn: GTK keeps
+     * a scroll asked of an unsized view only on paper, and the view stayed at
+     * the top -- the IDE's double click writes a handler at the end of the
+     * `.js` and opens the file that way, so the new method was out of sight.
+     * Both editors, because both kinds share the two verbs.
+     */
+    testEditorReveal() {
+        let text = "";
+        for (let i = 1; i <= 120; i++) text += `line ${i}\n`;
+
+        const src = new SourceEditor();
+        src.Name = "RevealSource";
+        src.Resize(240, 120);
+        src.Text = text;
+        this.Fixed1.Add(src);
+        src.GotoLine(110);
+
+        const plain = new TextEditor();
+        plain.Name = "RevealPlain";
+        plain.Move(260, 0);
+        plain.Resize(240, 120);
+        plain.Text = text;
+        this.Fixed1.Add(plain);
+        plain.Select(100, 3, 0);
+
+        const inView = (ed) => {
+            const box = ed.Bounds();
+            if (box.Height <= 0) return false;
+            const c = ed.CursorBounds();
+            return !!c && c.Y >= 0 && c.Y + c.Height <= box.Height;
+        };
+
+        until("GotoLine asked before the first frame is in view once there is one",
+              () => inView(src), () => {
+            eq("on the line it named", src.Line, 110);
+            until("and so is Select", () => inView(plain), () => {
+                eq("on the line it named", plain.Line, 100);
+                src.Delete();
+                plain.Delete();
             });
         });
     }

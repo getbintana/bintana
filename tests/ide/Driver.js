@@ -5349,11 +5349,27 @@ function* p_handlers(ide) {
 
     /* Through the gesture, not by writing the file: double clicking a control is
      * what puts a handler in the .js. */
+    /* In a file longer than the editor and with its tab closed, which is the
+     * common case: the method lands at the end of the class and the tab opens
+     * in the same turn -- and the view stayed at the top, the new method below
+     * the fold, because GTK dropped a scroll asked of an editor with no size. */
+    const padding = "/*\n" + " * a long file\n".repeat(80) + " */\n";
+    ide.closeTabByName("Child.js", true);
+    File.Save(jsPath, padding + File.Load(jsPath));
     check("writing its handler works", ide.formFiles.openHandler(doomed, "Click"));
     yield;
     eq("and the .js answers for it",
        JSON.stringify(FormFiles.handlersIn(File.Load(jsPath), doomed)),
        '["Click"]');
+    const inView = () => {
+        const box = ide.Editor.Bounds(), c = ide.Editor.CursorBounds();
+        return box.Height > 0 && !!c && c.Y >= 0 && c.Y + c.Height <= box.Height;
+    };
+    yield* until(inView, 200);
+    check("and the method it wrote is on screen, with the cursor in it", inView(),
+          `line ${ide.Editor.Line}, ScrollY ${ide.Editor.ScrollY}`);
+    ide.closeTabByName("Child.js", true);
+    File.Save(jsPath, File.Load(jsPath).replace(padding, ""));
 
     /* The code tab is open, as it is after the double click; a rename made from
      * the designer has to move the table the live pass reads, or the handler it
