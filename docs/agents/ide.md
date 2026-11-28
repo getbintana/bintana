@@ -1779,6 +1779,8 @@ did wrong, each fixed and asserted in `tests/ide` (the runtime's half is in
   `Component` and a click climbs to the outermost one. The `forms` phase puts
   two `Chart`s in a panel; with `Report` the test passed red and green alike,
   because the suite's `Report`s come out as stand-ins.
+- **Opening a project forgets the last one's test results** (`Tests.forget`):
+  examples/plan, which has no tests, opened under examples/kanban's green rows.
 - **The palette goes into the selected container**, as VB's does into a
   selected frame -- so in `todo`, a `RowList` selected only to change its
   height took the new `Button` as a row. That is the decision and it stands;

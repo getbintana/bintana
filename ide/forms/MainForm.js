@@ -518,6 +518,7 @@ export class MainForm extends Form {
         this.projectTree.filter = "";
         TxtFilter.Text     = "";
         this.git.forget();      /* another project is another repository */
+        this.tests.forget();    /* and its tests' results are not this one's */
         /* Without asking: every door that leads here asked first
          * (`leaveProject`), and asking here would be asking after `project`
          * had already moved. */

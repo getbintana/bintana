@@ -55,6 +55,19 @@ export class Tests {
         return file.split("/")[0] === TEST_DIR;
     }
 
+    /*
+     * Another project is open: the results on the page were the last one's.
+     * They stayed -- `examples/plan`, which has no tests, opened under the
+     * green rows of `examples/kanban`'s -- and a run still going is stopped,
+     * since its lines would arrive on the new project's page.
+     */
+    forget() {
+        this.stop();
+        this.rows = [];
+        this.passed = this.failed = 0;
+        this.show();
+    }
+
     /* --- writing one ------------------------------------------------------- */
 
     newTest() {

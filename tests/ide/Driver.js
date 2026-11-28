@@ -4045,6 +4045,19 @@ function* p_tests(ide) {
     eq("...and the button goes off with it", ide.ActStop.Enabled, false);
     File.Delete(File.Join(TMP, "tests", "SlowTest.js"));
 
+    /* **Opening a project leaves no results of the last one.** The page kept
+     * them: examples/plan, which has no tests, opened under the green rows of
+     * examples/kanban's. Reopening is opening: the same door. */
+    ide.listFiles();
+    ide.MnuRunTests_Click();
+    yield* until(() => ide.tests.job === null, 300);
+    check("a run leaves its rows on the page", ide.TestView.Count > 0,
+          String(ide.TestView.Count));
+    ide.openProject(ide.project);
+    yield* settled(ide);
+    eq("and opening a project empties it", ide.TestView.Count, 0);
+    eq("...the tab saying nothing failed", ide.tests.tab.Text, "Tests");
+
     ide.closeTabByName("tests/InvoiceTest.js", true);
     Directory.DeleteTree(dir);
     ide.listFiles();

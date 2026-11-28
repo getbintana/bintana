@@ -230,6 +230,8 @@ three controls, a handler, a run -- and what got in the way.
   'Canvas'": the control tree walked into each component's own controls. It no
   longer does, and a click on a component selects the component, not what it
   draws in.
+- **Opening a project clears the last one's test results** from the Tests
+  page.
 
 ### Examples
 
