@@ -586,6 +586,22 @@ install are too short to be worth an interruption.
   sixth hole. The align-to-anchor moves (`Designer.js` near `anchor.X + at.x`)
   still use only `Math.max(0, ...)`: they line a control up with another, so the
   far edge is the anchor's problem.
+- **The surface is a box when the form says `Vertical` or `Horizontal`, and
+  three roads treated it as `Fixed` regardless.** `examples/notify` (an
+  `Overlay` filling a `Vertical` form) could not be dragged below the 520x380
+  it opened at, though the running form goes down to 356x209. (1) Resizing the
+  form ran `adaptChildren` on the surface: a child with no alignment (`Auto`)
+  keeps its size there, and `Resize` turned the *allocated* 520x380 into a
+  request -- a minimum. (2) `snapshot()` and (3) `serializeForm()` passed
+  `nodeOf(c, true)`, and `parentIsFixed` makes `collectProperties` skip the
+  `SizeRequest()` check, so every top-level child of a box was written with the
+  size it was drawn at: an undo applied it, a save put it in the file. All
+  three ask `isFixed(this.surface)` now, as the nested case already did. A
+  `.form` saved before the fix still carries those numbers; the IDE cannot tell
+  them from declared ones. `tests/ide`'s `projects` phase (the `Elastic` form)
+  asserts the shrink, the undo and the save -- and that block used to edit
+  `Bar`'s `Width` while believing it edited the form's, because the outline
+  check before it left `Bar` selected.
 - **The IDE's menu entry is `<id>.devel.desktop`, because `<id>.desktop` is the
   Flatpak's.** A desktop file's name is its desktop-file id and a user-level one
   wins, so installing a project from the IDE under its bare id hid the packaged

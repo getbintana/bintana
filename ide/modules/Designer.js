@@ -584,8 +584,12 @@ export class Designer {
             actions: (this.root && this.root.actions) || [],
             components: this.parts.map((part) => part.Serialize()),
             /* `nodeOf` and not `Serialize`, or an undo turns every stand-in
-             * into the plain `Component` it is drawn with. */
-            children: this.surface.Children.map((c) => this.nodeOf(c, true)),
+             * into the plain `Component` it is drawn with.  And told what the
+             * surface really is: `true` on a box form wrote each child's
+             * *allocated* size as a `Width`/`Height`, and an undo applied it as
+             * a minimum the form could no longer be dragged under. */
+            children: this.surface.Children.map((c) =>
+                this.nodeOf(c, this.isFixed(this.surface))),
             selected: this.selection.map((c) => c.Name),
         });
     }
@@ -1790,7 +1794,12 @@ export class Designer {
         delete out.components;
         delete out.children;
         if (parts.length) out.components = parts;
-        out.children = this.surface.Children.map((c) => this.nodeOf(c, true));
+        /* As the runtime's own `serializeChildren` does: a child of a box has
+         * no coordinates and only the size it asked for. `true` here saved a
+         * `Vertical` form with every top-level child pinned to the size it was
+         * drawn at, so the running form could not get smaller either. */
+        const fixed = this.isFixed(this.surface);
+        out.children = this.surface.Children.map((c) => this.nodeOf(c, fixed));
         return out;
     }
 
@@ -4058,11 +4067,20 @@ export class Designer {
 
             /* Mid-drag the baseline is the one taken when the border was
              * grabbed; from the grid, one change is one step and what is on the
-             * surface now is the baseline. */
+             * surface now is the baseline.
+             *
+             * **Only on a surface of coordinates**, the rule `adaptChildren`
+             * already keeps for a nested container. In a box there are no
+             * anchors to follow: a child that says no alignment (`Auto`) kept
+             * the size it had been *allocated*, and `Resize` turned that into a
+             * request -- a minimum -- so a `Vertical` form could never be dragged
+             * smaller than it opened, and the child saved a `Width`/`Height` it
+             * had never declared (examples/notify, 2026-11-27). */
             const d = this.formDrag;
-            if (d) this.adaptChildren(this.surface, w - d.startW, h - d.startH, d.base);
-            else   this.adaptChildren(this.surface, w - was.w, h - was.h,
-                                      this.childGeometry());
+            if (!this.isFixed(this.surface)) { /* the box lays its children out */ }
+            else if (d) this.adaptChildren(this.surface, w - d.startW, h - d.startH, d.base);
+            else        this.adaptChildren(this.surface, w - was.w, h - was.h,
+                                           this.childGeometry());
         } else if (rebuilding) {
             this.select(null);
             this.buildSurface({ properties: this.root.properties, children: kids });

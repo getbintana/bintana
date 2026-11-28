@@ -9405,7 +9405,12 @@ function* p_projects(ide) {
         check("the grip sits on the window's corner under a margin, a border and a padding",
               k.gx === k.x && k.gy === k.y, JSON.stringify(k));
         /* Smaller than its contents: the window cannot be, and the grips stay on
-         * the corner that is drawn and not on the size that was asked for. */
+         * the corner that is drawn and not on the size that was asked for.
+         * **The form selected, not `Bar`**: with the outline's control still
+         * selected the grid's `Width` was Bar's, and these lines resized it. */
+        ide.designer.select(null);
+        yield* until(() => ide.designer.grid.propKeys.includes("Text"));
+        const big = ide.Surface.Bounds();
         editor(ide, "Width").Value = 60;
         editor(ide, "Height").Value = 60;
         yield; yield; yield;
@@ -9414,6 +9419,25 @@ function* p_projects(ide) {
         k = corner();
         check("and still when the form is dragged smaller than what is in it",
               k.gx === k.x && k.gy === k.y, JSON.stringify(k));
+        /* **But as small as what is in it allows.** The anchors' arithmetic is
+         * for a surface of coordinates; run on this box it gave `Bar` (no
+         * alignment) a `Resize` to the size it had been allocated, which is a
+         * minimum -- the board never shrank, and `Bar` saved a size it never
+         * declared. */
+        const small = ide.Surface.Bounds();
+        check("a box form shrinks to its contents' minimum, not to the size it opened at",
+              small.Width < big.Width && small.Height < big.Height,
+              JSON.stringify({ big, small }));
+        const bar = ide.designer.nodeOf(byName(ide, "Bar"), false).properties;
+        check("and resizing it writes no size on a child of the box",
+              bar.Width === undefined && bar.Height === undefined, JSON.stringify(bar));
+        /* Nor does the undo above, nor a save: both serialised the surface's
+         * children as if it were Fixed, which writes the *allocated* size --
+         * and an undo then applied it as a minimum. */
+        const saved = ide.designer.serializeForm().children[0].properties;
+        check("a box form saves its children without the size they were drawn at",
+              saved.Width === undefined && saved.Height === undefined &&
+              saved.X === undefined && saved.Y === undefined, JSON.stringify(saved));
         editor(ide, "Width").Value = 400;
         editor(ide, "Height").Value = 300;
         yield; yield;

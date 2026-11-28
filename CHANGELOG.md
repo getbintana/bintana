@@ -150,6 +150,13 @@ three controls, a handler, a run -- and what got in the way.
   the IDE is elsewhere, because its `Message` or Problems row is already the
   answer in front. Export, package, the Windows installer, tests and a run use
   it.
+- **A `Vertical` or `Horizontal` form can be dragged smaller in the designer.**
+  Resizing ran the anchors' arithmetic on the box's children, which pinned
+  each to the size it was drawn at, so the form never got smaller than it
+  opened; and undo and save wrote that drawn size into the `.form`, so the
+  running form could not shrink either. A form saved with the bug keeps those
+  `Width`/`Height` on its top-level children until they are taken out of the
+  `.form`.
 
 ## 0.4.2 — 2026-11-25
 
