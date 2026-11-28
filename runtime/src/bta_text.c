@@ -1564,7 +1564,10 @@ static const JSCFunctionListEntry editor_props[] = {
     JS_CGETSET_MAGIC_DEF("Wrap",     ed_get_flag, ed_set_flag, ED_WRAP),
     /* CanUndo
      *   whether there is anything to go back to — what an *Undo* item's
-     *   `Enabled` is read from
+     *   `Enabled` is read from. **Not inside `Change`**: GTK closes the undo
+     *   step after it announces the edit, so there it still answers the state
+     *   before it (false on every keystroke). Read it on the next turn:
+     *   `Timer.After(0, () => MnuUndo.Enabled = Ed.CanUndo)`
      */
     JS_CGETSET_MAGIC_DEF("CanUndo",  ed_get_flag, NULL,        ED_CANUNDO),
     /* CanRedo

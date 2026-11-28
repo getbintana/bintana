@@ -64,6 +64,8 @@ three controls, a handler, a run -- and what got in the way.
 - **`GotoLine` and `Select` reveal the line on an editor made in the same
   turn.** GTK dropped a scroll asked of a view with no size yet, so the view
   stayed at the top; the request is now made again on the view's first size.
+- **`CanUndo` says it is stale inside `Change`**, where GTK has not closed
+  the undo step yet, and how to read it.
 
 ### IDE
 
@@ -189,6 +191,8 @@ three controls, a handler, a run -- and what got in the way.
   added below that was selected out of sight.
 - **Double clicking a control shows the handler it wrote.** With the `.js`
   closed, the new method at the end of a long file opened below the fold.
+- **Undo and Redo follow the editor while typing.** Both stayed grey however
+  much was typed, while Ctrl+Z worked.
 
 ## 0.4.2 — 2026-11-25
 

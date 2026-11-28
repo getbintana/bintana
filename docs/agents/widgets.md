@@ -1206,6 +1206,17 @@ control; a program drawing for paper pins its ink, as `lib/report` does and
   callback would keep the frame clock running -- from an idle that holds the
   view. `tests/widgets`' `EditorReveal` and `tests/ide`'s `handlers` are red
   without it.
+- **`CanUndo` inside `Change` is the state before the edit.** A typed key is a
+  GTK user action, `changed` fires inside it, and the undo history answers
+  `can-undo` false while an action is open; it closes the step in
+  `gtk_text_buffer_end_user_action` *after* emitting `end-user-action`, so
+  not even an `_after` handler there sees it (measured: false inside the
+  `Change` of every keystroke, true on the next idle; undo and redo, which are
+  no user action, lag the same way). Deferring `Change` to the end of the
+  action was tried and is not enough; the description says to read it on the
+  next turn, which is what `MainForm.Editor_Change` does for the IDE's Undo
+  and Redo. Not covered by `tests/ide`: only a real keystroke shows it, and a
+  `Insert` from code is no user action.
 
 ## Calendar, radios and pickers
 

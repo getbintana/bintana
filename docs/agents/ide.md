@@ -1759,6 +1759,8 @@ did wrong, each fixed and asserted in `tests/ide` (the runtime's half is in
   selected frame -- so in `todo`, a `RowList` selected only to change its
   height took the new `Button` as a row. That is the decision and it stands;
   it reads as a trap the first time.
+- **Undo and Redo were grey while typing** (`widgets.md`, *Editors*):
+  `Editor_Change` reads them again on the next turn.
 - Seen and left: the designer does not wear the project's `app.css` (a CSS
   provider is display-wide and would restyle the IDE); the editor copies an
   indentation and never adds one after `{` (GtkSourceView 5 has no JavaScript

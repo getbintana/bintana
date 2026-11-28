@@ -2265,6 +2265,23 @@ export class MainForm extends Form {
             this.renderTabs();
         }
         this.refresh();
+
+        /*
+         * **And once more on the next turn, for Undo and Redo.** GTK closes the
+         * undo step after it announces the edit, so `CanUndo` read in here is
+         * the state before it -- false on every keystroke -- and the Undo item
+         * and button stayed grey however much was typed, while Ctrl+Z worked.
+         * One pending refresh, however fast the typing.
+         */
+        if (!this.undoStateQueued) {
+            this.undoStateQueued = true;
+            Timer.After(0, () => {
+                this.undoStateQueued = false;
+                if (this.designing || !this.Editor) return;
+                this.ActUndo.Enabled = this.Editor.CanUndo;
+                this.ActRedo.Enabled = this.Editor.CanRedo;
+            });
+        }
     }
 
     /*
