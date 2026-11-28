@@ -353,6 +353,22 @@ class ReportTest extends Form {
         check("the report footer is on the last page only",
               three.includes("end of the report") && !one.includes("end of the report"));
 
+        /* **The report header is the very top of page 1, above the page
+         * header**, as the band table says. It flowed like any band and came
+         * out under it: examples/report opened with its column titles over the
+         * masthead. On page 2 the page header is back at the margin. */
+        const yOf = (lines, text) => {
+            const l = lines.find((s) => s.startsWith(`Text "${text}" at (`));
+            return l ? Number(l.slice(l.lastIndexOf("(") + 1, l.lastIndexOf(")")).split(",")[1]) : NaN;
+        };
+        const p1 = this.page(1), p2 = this.page(2);
+        check("on page 1 the report header is above the page header",
+              yOf(p1, "top of the report") < yOf(p1, "every page"),
+              `${yOf(p1, "top of the report")} vs ${yOf(p1, "every page")}`);
+        check("and on page 2 the page header is where the report header was",
+              yOf(p2, "every page") === yOf(p1, "top of the report"),
+              `${yOf(p2, "every page")} vs ${yOf(p1, "top of the report")}`);
+
         /* A `PageHeader` belongs to the sheet, not to the data: it is handed the
          * page number and the count and no row, so a `Field` naming a data key
          * there is blank rather than the first row's. `G` is the one key no

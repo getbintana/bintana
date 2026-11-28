@@ -77,6 +77,9 @@ three controls, a handler, a run -- and what got in the way.
   their parenthesis -- when it is deeper than the depth. It used to bring each
   to the block's depth: over the IDE and the examples, 2374 lines rewritten
   before and 498 after.
+- **`lib/report` prints the report header above the page header** on the
+  first page, as its band table says ("once, at the very top"); it came out
+  under it, column titles over the masthead.
 
 ### IDE
 

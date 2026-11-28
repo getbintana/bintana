@@ -182,6 +182,16 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   read. Found by a new test for conditional row styling, which is the argument
   for writing the test before believing the comment: the old one named this
   exact case and called it "a drawing whose font an `app.css` has changed".
+- **`lib/report`'s report header is the top of page 1, above the page
+  header** -- what its own band table says and what Crystal does. It used to
+  flow like any band from below the page header, so examples/report opened
+  with its column titles over its masthead; nothing asserted the order. The
+  first page now carries the report header as a band at `m.Top`, records
+  `headerY` for its page header, and flows from under both; the drawing, the
+  form fields and the clip read `headerY`. `tests/report`'s `Bands` compares
+  the two headers' y on pages 1 and 2. Still open: a relative `Image.File` is
+  read against `Application.Directory`, which inside the IDE is the IDE's --
+  the designer drew examples/report's logo as an empty box.
 - **`Scale` before `Translate` scales the offset.** Cairo post-multiplies, so of
   two transforms the one written *last* is applied *first* to a point: `Scale(s)`
   then `Translate(o)` puts a point at `s * (p + o)` and not at `o + s * p`.
