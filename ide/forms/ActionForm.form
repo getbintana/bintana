@@ -15,11 +15,9 @@
         "Arrangement": "Vertical",
         "Expand": true,
         "HExpand": true,
-        "Height": 416,
         "Margin": 12,
         "Spacing": 12,
-        "VExpand": true,
-        "Width": 616
+        "VExpand": true
       },
       "children": [
         {

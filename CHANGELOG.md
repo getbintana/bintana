@@ -156,7 +156,9 @@ three controls, a handler, a run -- and what got in the way.
   opened; and undo and save wrote that drawn size into the `.form`, so the
   running form could not shrink either. A form saved with the bug keeps those
   `Width`/`Height` on its top-level children until they are taken out of the
-  `.form`.
+  `.form`; `examples/plan`, `viewer` and `uptime`'s settings and the IDE's
+  Commands dialog had them, and now get smaller (`plan` from 876 to 368
+  wide) with the same layout at their declared size.
 
 ## 0.4.2 — 2026-11-25
 

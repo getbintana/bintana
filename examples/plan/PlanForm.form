@@ -17,8 +17,7 @@
       "properties": {
         "Arrangement": "Horizontal",
         "Height": 34,
-        "Spacing": 8,
-        "Width": 876
+        "Spacing": 8
       },
       "children": [
         {
@@ -104,11 +103,9 @@
             "Editor": "Custom"
           }
         ],
-        "Height": 422,
         "Style": "frame",
         "VAlign": "Fill",
-        "VExpand": true,
-        "Width": 874
+        "VExpand": true
       }
     },
     {
@@ -116,9 +113,7 @@
       "name": "Status",
       "properties": {
         "Ellipsize": true,
-        "Height": 18,
-        "Text": "Click a cell, or press F2 on one, to edit it",
-        "Width": 876
+        "Text": "Click a cell, or press F2 on one, to edit it"
       }
     }
   ]

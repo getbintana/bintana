@@ -17,8 +17,7 @@
         "Columns": 2,
         "Height": 74,
         "RowSpacing": 6,
-        "Spacing": 6,
-        "Width": 428
+        "Spacing": 6
       },
       "children": [
         {
@@ -149,8 +148,7 @@
       "name": "BtnSave",
       "properties": {
         "Icon": "document-save-symbolic",
-        "Text": "Save",
-        "Width": 416
+        "Text": "Save"
       }
     }
   ]
