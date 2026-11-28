@@ -72,6 +72,11 @@ three controls, a handler, a run -- and what got in the way.
   read the spin's own double back on the first frame, and GTK had started
   that at the minimum: the field showed `-1000000000000000` a frame after
   `0`, in a running form and in the designer.
+- **`Format` keeps the indent of a line that continues a statement** -- the
+  body of a braceless `for`, an operand after `||`, arguments aligned under
+  their parenthesis -- when it is deeper than the depth. It used to bring each
+  to the block's depth: over the IDE and the examples, 2374 lines rewritten
+  before and 498 after.
 
 ### IDE
 

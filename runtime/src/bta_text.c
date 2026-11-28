@@ -871,6 +871,10 @@ typedef struct {
      * needs, and a ninth only loses the extra level, never the indentation. */
     IndentCase cases[8];
     int  case_count;
+    /* The last character of code seen, outside comments and strings -- a
+     * string's closing quote counts, a comment does not. `;`, `{` and `}`
+     * end a statement; anything else says the next line continues one. */
+    char last;
 } IndentState;
 
 static bool indent_word_start(char c)
@@ -1038,6 +1042,7 @@ static void indent_scan(const char *s, gsize len, IndentState *st)
             if (c == st->quote) {
                 st->quote = 0;
                 st->can_regex = false;
+                st->last = c;
             }
             i++;
             continue;
@@ -1076,6 +1081,7 @@ static void indent_scan(const char *s, gsize len, IndentState *st)
                 i++;
             }
             st->can_regex = false;
+            st->last = '/';
             continue;
         }
 
@@ -1101,6 +1107,7 @@ static void indent_scan(const char *s, gsize len, IndentState *st)
                 }
             }
             st->can_regex = true;
+            st->last = c;
             i++;
             continue;
         }
@@ -1115,11 +1122,13 @@ static void indent_scan(const char *s, gsize len, IndentState *st)
                 }
             }
             st->can_regex = false;
+            st->last = c;
             i++;
             continue;
         }
         if (strchr(",;:=!&|?+-*%^~<>", c)) {
             st->can_regex = true;
+            st->last = c;
             i++;
             continue;
         }
@@ -1127,6 +1136,7 @@ static void indent_scan(const char *s, gsize len, IndentState *st)
             gsize j = i + 1;
             while (j < len && indent_word(s[j])) j++;
             st->can_regex = indent_regex_word(s + i, j - i);
+            st->last = 'a';
             i = j;
             continue;
         }
@@ -1134,6 +1144,7 @@ static void indent_scan(const char *s, gsize len, IndentState *st)
             i++;
             while (i < len && (indent_word(s[i]) || s[i] == '.')) i++;
             st->can_regex = false;
+            st->last = '0';
             continue;
         }
         if (c == ' ' || c == '\t' || c == '\r') {
@@ -1141,6 +1152,7 @@ static void indent_scan(const char *s, gsize len, IndentState *st)
             continue;
         }
         st->can_regex = false;
+        st->last = c;
         i++;
     }
 
@@ -1226,15 +1238,38 @@ static gchar *indent_text(const char *text, gsize len, int width)
 
         int line = st.depth;
 
+        /*
+         * **A line that continues a statement keeps an indent deeper than the
+         * depth.** The depth is the delimiters open, and it knows nothing of a
+         * body with no braces (`for (...)` and its one line), an operator left
+         * at the end of a line (`a ||` and the `b` under it) or arguments
+         * aligned under their parenthesis -- it put each at the block's depth,
+         * and *Format code* on an example undid an indentation that was right.
+         * The previous line of code not ending in `;`, `{` or `}` is the sign;
+         * the indent is only kept, never added, so a line left too shallow is
+         * still brought in, and one that begins with a closer still aligns.
+         */
+        bool continues = st.last != 0 && !strchr(";{}", st.last);
+
         if (inside) {
             g_string_append_len(out, text + at, line_len);
         } else if (first == line_len) {
             /* A blank line stays blank: no trailing spaces. */
         } else {
             line = indent_for(text + at, line_len, first, &st);
-            for (int i = 0; i < line * width; i++)
-                g_string_append_c(out, ' ');
-            g_string_append_len(out, text + at + first, line_len - first);
+
+            int had = 0;
+            for (gsize k = 0; k < first; k++)
+                had += text[at + k] == '\t' ? width : 1;
+
+            if (continues && !indent_opener(text[at + first]) && had > line * width) {
+                g_string_append_len(out, text + at, line_len);
+                line = had / width;
+            } else {
+                for (int i = 0; i < line * width; i++)
+                    g_string_append_c(out, ' ');
+                g_string_append_len(out, text + at + first, line_len - first);
+            }
         }
 
         st.line_indent = line;
@@ -1627,7 +1662,10 @@ static const JSCFunctionListEntry editor_props[] = {
      *   re-indents the selected lines, or every line when nothing is selected,
      *   to the file's nesting depth — **leading whitespace only**: strings,
      *   comments, template literals and regular expressions are not braces,
-     *   and a line it cannot attribute keeps its indentation. `indent` is
+     *   a line it cannot attribute keeps its indentation, and so does one
+     *   that continues a statement (a body with no braces, an operator left at
+     *   the end of the line above, arguments aligned under their parenthesis)
+     *   when it is deeper than the depth. `indent` is
      *   spaces per level, 4 unless told (0 to 16). One undo step; no reflow
      *   and no wrapping. **O(n) and only when called**, so nothing is paid
      *   while typing

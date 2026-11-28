@@ -1089,6 +1089,19 @@ control; a program drawing for paper pins its ink, as `lib/report` does and
   a case line opened, so `case 1: {` is not indented twice and a `} else {`
   inside a case body stays with its `if`. A case line's colon has to be at the
   line's own level: `case "=":` is a label and `default = 1` is not.
+  **A line that continues a statement keeps an indent deeper than the
+  depth.** The depth is the delimiters open, and it knew nothing of a body
+  with no braces (`for (...)` and its one line), an operator left at the end
+  of a line or arguments aligned under their parenthesis: it put each at the
+  block's depth. Format on a copy of `examples/contacts` dedented the body of
+  a braceless `for` that was right. The sign is the last character of code on
+  the line above (`IndentState.last`, outside comments and strings): not `;`,
+  `{` or `}` means the statement goes on, and the line's own indent is kept
+  when deeper -- never added, so a line too shallow is still brought in.
+  Measured over `examples/` and `ide/` (2026-11-28): Format would rewrite 2374
+  lines in 137 files before, 498 in 60 after. What is left is mostly a line
+  that closes and opens delimiters at once (`}, (answer) => {`), which the
+  stack counts differently from how this tree indents it.
   **Selection or whole file, one undo and one `Change`.** The edits are
   leading-whitespace deletes and inserts, bottom-up, inside one user action;
   the buffer's `changed` signal is muted while they run and one `Change` is

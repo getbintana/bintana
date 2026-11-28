@@ -1855,6 +1855,28 @@ class WidgetsForm extends Form {
         ed.Format();
         eq("formatting a formatted file changes nothing", ed.Text, once);
 
+        /* A line that continues a statement keeps an indent deeper than the
+         * depth: a body with no braces, an operator at the end of a line,
+         * arguments aligned under their parenthesis. Format on
+         * examples/contacts brought all three to the block's depth. A line
+         * left too shallow is still brought in. */
+        const kept =
+            "function f() {\n" +
+            "    for (const c of list)\n" +
+            "        add(c);\n" +
+            "    return a ||\n" +
+            "           b;\n" +
+            "    t = text(\"x {0}\",\n" +
+            "             one, two);\n" +
+            "}\n";
+        ed.Text = kept;
+        ed.Format();
+        eq("a continued statement keeps its own indent", ed.Text, kept);
+        ed.Text = "function f() {\n    return a ||\nb;\n}\n";
+        ed.Format();
+        eq("and one too shallow is still brought in", ed.Text,
+           "function f() {\n    return a ||\n    b;\n}\n");
+
         ed.Text = "const x = 10\n/ foo({a: 1});\nif (x) {\ny();\n}\n";
         ed.Format();
         eq("a line that begins with a division is not a regex",
