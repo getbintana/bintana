@@ -13259,7 +13259,7 @@ function* p_records(ide) {
 
     dlg.TxtRecMax.Text = "999";
     dlg.TxtRecMax_Change();
-    eq("typing reaches the row", dlg.RecList.Cell(1, 2), "max 999 · 2 places");
+    eq("typing reaches the row", dlg.RecList.Cell(1, 2), "max 999 · decimals 2");
 
     /* A field that is not there yet, of a kind with options of its own. */
     dlg.BtnRecAdd_Click();

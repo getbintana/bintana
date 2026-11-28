@@ -216,6 +216,9 @@ three controls, a handler, a run -- and what got in the way.
   search jumped past the widest control of a column, and on a form with a
   wide field at the top it found nowhere and dropped the control on the first
   label.
+- **The record editor fits its Spanish**: *Como:*, *Por defecto:* and the
+  hint under the fields were cut or overlapped. Its rules column says
+  `decimals 2`, the file's own word, instead of `2 places`.
 
 ### Examples
 

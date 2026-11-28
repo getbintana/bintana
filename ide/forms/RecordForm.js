@@ -243,7 +243,7 @@ export class RecordForm extends Form {
         if (row.opts.as)       said.push(`as ${row.opts.as}`);
         if (row.opts.min)      said.push(`min ${row.opts.min}`);
         if (row.opts.max)      said.push(`max ${row.opts.max}`);
-        if (row.opts.decimals) said.push(`${row.opts.decimals} places`);
+        if (row.opts.decimals) said.push(`decimals ${row.opts.decimals}`);
         if (row.opts.values)   said.push(row.opts.values);
         if (row.opts.of)       said.push(`of ${row.opts.of}`);
         return said.join(" · ");

@@ -1763,6 +1763,12 @@ did wrong, each fixed and asserted in `tests/ide` (the runtime's half is in
   every hole beside a narrow one: on `examples/bound` the 440-wide Name field
   sent the search off the right edge and a TextBox landed on the Name label,
   with room beside the date picker. The `forms` phase has a crowded form.
+- **The record editor was laid out for English** (`RecordForm.form`): *As:*,
+  *Default:* and the three-line hint did not fit their Spanish (*Como:*,
+  *Por defecto:*), the colons hidden under the fields and the hint over the
+  *Holds* field. Not covered by `tests/ide`, which runs in English; seen in
+  Spanish and measured with `Bounds()`. Its rules column is the file's tokens
+  on purpose; `2 places` was not one and is `decimals 2` now.
 - **The palette goes into the selected container**, as VB's does into a
   selected frame -- so in `todo`, a `RowList` selected only to change its
   height took the new `Button` as a row. That is the decision and it stands;

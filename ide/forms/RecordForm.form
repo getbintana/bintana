@@ -4,7 +4,7 @@
   "properties": {
     "Text": "Record",
     "Width": 640,
-    "Height": 628,
+    "Height": 650,
     "Icon": "x-office-address-book-symbolic"
   },
   "children": [
@@ -144,7 +144,7 @@
       "properties": {
         "Height": 24,
         "Text": "Name:",
-        "Width": 60,
+        "Width": 84,
         "X": 12,
         "Y": 298,
         "For": "TxtRecName"
@@ -156,8 +156,8 @@
       "properties": {
         "ActivatesDefault": true,
         "Height": 34,
-        "Width": 200,
-        "X": 80,
+        "Width": 180,
+        "X": 100,
         "Y": 292
       }
     },
@@ -190,7 +190,7 @@
         "Height": 28,
         "Text": "Required",
         "Width": 130,
-        "X": 80,
+        "X": 100,
         "Y": 334
       }
     },
@@ -201,7 +201,7 @@
         "Height": 28,
         "Text": "Key",
         "Width": 90,
-        "X": 218,
+        "X": 238,
         "Y": 334
       }
     },
@@ -211,8 +211,8 @@
       "properties": {
         "Height": 24,
         "Text": "As:",
-        "Width": 32,
-        "X": 340,
+        "Width": 46,
+        "X": 336,
         "Y": 340,
         "For": "TxtRecAs"
       }
@@ -222,8 +222,8 @@
       "name": "TxtRecAs",
       "properties": {
         "Height": 34,
-        "Width": 168,
-        "X": 376,
+        "Width": 158,
+        "X": 386,
         "Y": 334
       }
     },
@@ -233,7 +233,7 @@
       "properties": {
         "Height": 24,
         "Text": "Default:",
-        "Width": 64,
+        "Width": 84,
         "X": 12,
         "Y": 378,
         "For": "TxtRecDef"
@@ -244,8 +244,8 @@
       "name": "TxtRecDef",
       "properties": {
         "Height": 34,
-        "Width": 200,
-        "X": 80,
+        "Width": 180,
+        "X": 100,
         "Y": 372
       }
     },
@@ -321,7 +321,7 @@
       "properties": {
         "Height": 24,
         "Text": "Values:",
-        "Width": 64,
+        "Width": 84,
         "X": 12,
         "Y": 466,
         "For": "TxtRecValues"
@@ -332,8 +332,8 @@
       "name": "TxtRecValues",
       "properties": {
         "Height": 34,
-        "Width": 526,
-        "X": 80,
+        "Width": 506,
+        "X": 100,
         "Y": 460
       }
     },
@@ -343,7 +343,7 @@
       "properties": {
         "Height": 24,
         "Text": "Holds:",
-        "Width": 64,
+        "Width": 84,
         "X": 12,
         "Y": 510,
         "For": "TxtRecOf"
@@ -354,8 +354,8 @@
       "name": "TxtRecOf",
       "properties": {
         "Height": 34,
-        "Width": 526,
-        "X": 80,
+        "Width": 506,
+        "X": 100,
         "Y": 504
       }
     },
@@ -364,14 +364,14 @@
       "name": "LblRecHint",
       "properties": {
         "HAlign": "Fill",
-        "Height": 36,
+        "Height": 54,
         "Style": "dim-label",
         "Text": "Options the kind does not take are shut; changing the kind drops them. An empty option keeps its default. Holds is a Record class's name, or { … } for entries of their own.",
         "VAlign": "End",
         "Width": 596,
         "Wrap": true,
         "X": 12,
-        "Y": 548
+        "Y": 546
       }
     },
     {
@@ -385,7 +385,7 @@
         "VAlign": "End",
         "Width": 90,
         "X": 440,
-        "Y": 584
+        "Y": 606
       }
     },
     {
@@ -400,7 +400,7 @@
         "VAlign": "End",
         "Width": 90,
         "X": 538,
-        "Y": 584
+        "Y": 606
       }
     }
   ]
