@@ -794,8 +794,32 @@ export class MainForm extends Form {
         }));
     }
 
+    /*
+     * **Where projects go when nothing says otherwise: `~/Bintana`, not home
+     * itself.** Home was the answer, and every example opened was copied loose
+     * into it -- `~/notes`, `~/todo`, `~/files` -- beside the person's own
+     * folders, and `~/notes` is `~/Notes`, the folder that very example keeps
+     * its notes in, on a desktop that does not tell case apart. A folder of
+     * its own keeps the copies and the first projects together and out of the
+     * way. It is made the first time it is used (`readyBase`), never just for
+     * being offered.
+     */
+    static defaultProjectsBase() {
+        return File.Join(Environment.HomeDirectory, "Bintana");
+    }
+
+    /* Whether `base` can take a project: a folder that exists, or the default
+     * one, made now. Any other missing folder is refused -- a mistyped path is
+     * not a place to create. */
+    static readyBase(base) {
+        if (File.IsDir(base)) return true;
+        if (base !== MainForm.defaultProjectsBase() || File.Exists(base)) return false;
+        Directory.Make(base);
+        return File.IsDir(base);
+    }
+
     /* Where a new project goes: beside the open one, or the last folder one
-     * was created in, or home. `avoid` is a folder that must not be the
+     * was created in, or `~/Bintana`. `avoid` is a folder that must not be the
      * answer -- the examples', which a project opened from there would
      * otherwise make the place its copies are written into. */
     projectsBase(avoid) {
@@ -805,7 +829,7 @@ export class MainForm extends Form {
             const saved = Settings.Get(NEW_BASE_KEY, "");
             base = typeof saved === "string" && saved && File.IsDir(saved) &&
                    !(avoid && File.Within(File.Absolute(saved), avoid))
-                 ? saved : Environment.HomeDirectory;
+                 ? saved : MainForm.defaultProjectsBase();
         }
         return base;
     }

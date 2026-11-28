@@ -1763,6 +1763,13 @@ did wrong, each fixed and asserted in `tests/ide` (the runtime's half is in
   it reads as a trap the first time.
 - **Undo and Redo were grey while typing** (`widgets.md`, *Editors*):
   `Editor_Change` reads them again on the next turn.
+- **Projects go in `~/Bintana` when nothing says otherwise**
+  (`MainForm.defaultProjectsBase`, made by `readyBase` the first time it is
+  used). Home was the fallback, and the examples landed loose in it; `notes`
+  copied to `~/notes` keeps its data in `~/Notes`, one folder on Windows and
+  macOS. A missing folder typed by hand is still refused. The suite runs in the
+  person's own home, so the `welcome` phase points the default at a scratch
+  folder instead of making the real one.
 - Seen and left: the designer does not wear the project's `app.css` (a CSS
   provider is display-wide and would restyle the IDE); the editor copies an
   indentation and never adds one after `{` (GtkSourceView 5 has no JavaScript

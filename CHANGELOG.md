@@ -197,6 +197,10 @@ three controls, a handler, a run -- and what got in the way.
   strings extracted. Updated: es.po." was a modal window in English; it is a
   Toast unless there is something to do (no msgmerge, no catalogue, lint
   warnings). The translation editor's *Translation* caption is translated too.
+- **New projects and example copies go in `~/Bintana`** when no folder was
+  chosen before, made the first time. Every example opened was copied loose
+  into home -- `~/notes`, `~/todo` -- and `~/notes` is `~/Notes`, that
+  example's own data folder, where case is not told apart.
 
 ## 0.4.2 — 2026-11-25
 

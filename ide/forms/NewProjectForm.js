@@ -57,11 +57,13 @@ export class NewProjectForm extends Form {
     static ask(baseDir, onAccept) {
         const dlg = new NewProjectForm();
 
-        /* Home and not `Application.Directory`: that is the IDE's own folder --
-         * the installed app's when it came from a package -- and a first
-         * project written there is one the user cannot create, or cannot find
-         * afterwards. `MainForm` passes the remembered folder when it has one. */
-        dlg.TxtBase.Text = baseDir || Environment.HomeDirectory;
+        /* `~/Bintana` and not `Application.Directory`: that is the IDE's own
+         * folder -- the installed app's when it came from a package -- and a
+         * first project written there is one the user cannot create, or cannot
+         * find afterwards. Nor home itself, loose among the person's folders
+         * (`MainForm.defaultProjectsBase`). `MainForm` passes the remembered
+         * folder when it has one. */
+        dlg.TxtBase.Text = baseDir || MainForm.defaultProjectsBase();
         dlg.CmbKind.Index = Kind.Form;      /* what most projects are */
         dlg.onAccept     = onAccept;
         dlg.Modal        = true;
@@ -123,7 +125,7 @@ export class NewProjectForm extends Form {
         }
         /* The beginning is the person's and the next project starts from it. */
         Settings.Set(ID_PREFIX_KEY, id.slice(0, id.lastIndexOf(".")));
-        if (!File.IsDir(base)) {
+        if (!MainForm.readyBase(base)) {
             Message.Error("The base folder does not exist:\n{0}", base);
             return;
         }

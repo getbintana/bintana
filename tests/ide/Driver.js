@@ -442,6 +442,47 @@ function* p_welcome(ide) {
         Directory.DeleteTree(exBase);
     }
 
+    /*
+     * **With nothing to go by, projects go in `~/Bintana`, not loose in home.**
+     * Every example opened was copied into home itself, and `~/notes` is
+     * `~/Notes` -- the folder that example keeps its notes in -- where case is
+     * not told apart. The folder is made the first time something goes in it;
+     * the suite runs in the person's own home, so the test points the default
+     * at a scratch folder rather than make the real one.
+     */
+    eq("the default base is a folder of its own in home",
+       MainForm.defaultProjectsBase(), File.Join(Environment.HomeDirectory, "Bintana"));
+    {
+        const hadProject = ide.project;
+        const hadBase    = Settings.Get("new.base", "");
+        try {
+            ide.project = null;
+            Settings.Set("new.base", "");
+            eq("...and the base with no project open and none remembered",
+               ide.projectsBase(), MainForm.defaultProjectsBase());
+        } finally {
+            ide.project = hadProject;
+            Settings.Set("new.base", hadBase);
+        }
+    }
+    const realDefault = MainForm.defaultProjectsBase;
+    const freshBase   = File.Join(TMP, "home-Bintana");
+    MainForm.defaultProjectsBase = () => freshBase;
+    try {
+        check("a missing folder that is not the default is still refused",
+              !MainForm.readyBase(File.Join(TMP, "no-such-folder")) &&
+              !File.Exists(File.Join(TMP, "no-such-folder")));
+        ide.BtnWelcomeExample.Click();
+        const firstDlg = ide.exampleDialog;
+        firstDlg.base = freshBase;
+        firstDlg.BtnExOpen.Click();
+        yield;
+        check("the default is made the first time a copy goes in it",
+              File.Exists(File.Join(freshBase, "hello", "project.btp")), freshBase);
+    } finally {
+        MainForm.defaultProjectsBase = realDefault;
+    }
+
     /* A relative path has to end up absolute: when running, the child starts
      * with the project as its cwd and the relative one would stop resolving.
      * (run.sh runs from the repo root.) */
@@ -9370,7 +9411,8 @@ function* p_projects(ide) {
 
     /*
      * The first project of a first run: with no folder named it starts at
-     * home, and never at `Application.Directory` -- the IDE's own folder, the
+     * `~/Bintana` -- not home itself, where projects landed loose among the
+     * person's folders -- and never at `Application.Directory` -- the IDE's own folder, the
      * installed one under a package, where a project cannot be written or is
      * not found again.  `MainForm` passes the remembered folder when it has
      * one, so this is the fallback under that.
@@ -9381,8 +9423,8 @@ function* p_projects(ide) {
      * time).  The whole sentence stays reachable as a tooltip.
      */
     const npHome = NewProjectForm.ask("", () => {});
-    eq("with no folder named it starts at home",
-       npHome.TxtBase.Text, Environment.HomeDirectory);
+    eq("with no folder named it starts at ~/Bintana",
+       npHome.TxtBase.Text, File.Join(Environment.HomeDirectory, "Bintana"));
     eq("and the hint is one line, so a path cannot widen the dialog",
        npHome.LblHint.Ellipsize, true);
     npHome.TxtName.Text = "AVeryLongProjectNameThatWouldOtherwiseStretchIt";

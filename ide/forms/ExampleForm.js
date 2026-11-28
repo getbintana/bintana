@@ -111,7 +111,7 @@ export class ExampleForm extends Form {
         const ex = this.chosen();
         if (!ex) return;
 
-        if (!File.IsDir(this.base)) {
+        if (!MainForm.readyBase(this.base)) {
             Message.Error("The base folder does not exist:\n{0}", this.base);
             return;
         }
