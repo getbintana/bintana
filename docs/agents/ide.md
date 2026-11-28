@@ -1733,6 +1733,37 @@ the program was closed by hand. Measured 2026-11-23, walking a new project.
   same callbacks: it throws on a timer and waits for a file the test writes,
   which is what makes *still running* a fact rather than a race.
 
+## The examples, walked as a learner
+
+Walked 2026-11-28 on a private Xvfb at the IDE's starting size (1100x720), in
+Spanish: `hello`, `calculator`, `todo`, `notes`, `stopwatch`, each opened as a
+copy, read, run and changed through the designer and the editor. What the IDE
+did wrong, each fixed and asserted in `tests/ide` (the runtime's half is in
+`layout.md` and `widgets.md`):
+
+- **A control added to a grid is sized like its neighbour** (`gridNeighbour`,
+  `takesCell`). The palette's size is a minimum; in the calculator's
+  homogeneous keypad one `Button` at 110x34 widened all four columns and the
+  window. When the control beside the new one declares no size it takes its
+  cell the same way. `SizeRequest()` and not `Width`, which reads the
+  allocation when nothing was declared -- every key on the canvas answered
+  86x78 and the rule never fired. The `forms` phase builds a keypad.
+- **The palette's new control and the tree's pick are scrolled into view**
+  (`Designer.scrollIntoView`). The canvas shows ~360 pixels of a form at the
+  starting size; a 520-high form put the palette's `Button` below the fold,
+  selected and invisible. **Not from `reveal`**, which every selection runs: a
+  press on the canvas is on something already in view, and scrolling under a
+  drag moves the control by the scroll. The `forms` phase scrolls a 1400-high
+  form both ways.
+- **The palette goes into the selected container**, as VB's does into a
+  selected frame -- so in `todo`, a `RowList` selected only to change its
+  height took the new `Button` as a row. That is the decision and it stands;
+  it reads as a trap the first time.
+- Seen and left: the designer does not wear the project's `app.css` (a CSS
+  provider is display-wide and would restyle the IDE); the editor copies an
+  indentation and never adds one after `{` (GtkSourceView 5 has no JavaScript
+  indenter; *Format code* fixes it); the examples list has no type-ahead.
+
 ## A whole application, built as a newcomer would
 
 Walked 2026-11-23 on Windows: an expense list (a search box, a `TableView`, a

@@ -7896,6 +7896,105 @@ function* p_forms(ide) {
     ide.listFiles();
     check("and the scan puts it back", palette(ide, "Marcador") !== undefined);
 
+    /*
+     * **A control added to a grid is sized like its neighbour.** A keypad of
+     * keys that declare no size and fill their cells, in a homogeneous grid:
+     * the palette's Button came with 110x34, and one cell's minimum is every
+     * column's -- the whole keypad, and the window, came out wider. Beside it,
+     * a grid of sized controls keeps the palette's size.
+     */
+    File.SaveJson(File.Join(TMP, "Keypad.form"), {
+        format: "bintana-form/1", class: "Keypad",
+        properties: { Text: "Keypad", Width: 240, Height: 200, Arrangement: "Vertical" },
+        children: [
+            { type: "Grid", name: "Keys",
+              properties: { Columns: 2, Homogeneous: true, Expand: true },
+              children: ["K1", "K2", "K3"].map((name) => ({
+                  type: "Button", name,
+                  properties: { Text: name, HAlign: "Fill", VAlign: "Fill", Expand: true },
+              })) },
+            { type: "Grid", name: "Sized", properties: { Columns: 2 },
+              children: [{ type: "Label", name: "L1",
+                           properties: { Text: "sized", Width: 60, Height: 24 } }] },
+        ],
+    });
+    File.Save(File.Join(TMP, "Keypad.js"), "class Keypad extends Form {\n}\n");
+    ide.listFiles();
+    ide.openNamed("Keypad.form");
+    yield* settled(ide);
+
+    const keys     = byName(ide, "Keys");
+    const keysWide = keys.Bounds().Width;
+    ide.designer.select(keys);
+    palette(ide, "Button").Click();
+    yield* settled(ide);
+    const key = ide.designer.selected;
+    check("a button added to a keypad lands in the grid",
+          !!key && keys.Children.includes(key), key ? key.Name : "nothing selected");
+    eq("with no size of its own, like the keys around it",
+       JSON.stringify(key.SizeRequest()), "[-1,-1]");
+    eq("filling its cell the way they do",
+       `${key.HAlign} ${key.VAlign} ${key.HExpand} ${key.VExpand}`, "Fill Fill true true");
+    eq("so the keypad keeps its width", keys.Bounds().Width, keysWide);
+
+    ide.designer.select(byName(ide, "Sized"));
+    palette(ide, "Button").Click();
+    yield* settled(ide);
+    eq("beside a sized control, the palette's size stands",
+       JSON.stringify(ide.designer.selected.SizeRequest()), "[110,34]");
+    ide.tabs.closeByName("Keypad.form", true);
+    File.Delete(File.Join(TMP, "Keypad.form"));
+    File.Delete(File.Join(TMP, "Keypad.js"));
+    ide.listFiles();
+
+    /*
+     * **What the tree picks and the palette adds is scrolled into view.** At
+     * the IDE's starting size the canvas shows about 360 pixels of a form, and
+     * both used to select a control out of sight: the grid filled for it and
+     * nothing on the canvas said where it was.
+     */
+    File.SaveJson(File.Join(TMP, "Tall.form"), {
+        format: "bintana-form/1", class: "Tall",
+        properties: { Text: "Tall", Width: 300, Height: 1400 },
+        children: [
+            { type: "Label", name: "Near",
+              properties: { Text: "near", X: 16, Y: 16, Width: 100, Height: 24 } },
+            { type: "Label", name: "Far",
+              properties: { Text: "far", X: 16, Y: 1300, Width: 100, Height: 24 } },
+        ],
+    });
+    File.Save(File.Join(TMP, "Tall.js"), "class Tall extends Form {\n}\n");
+    ide.listFiles();
+    ide.openNamed("Tall.form");
+    yield* settled(ide);
+
+    const board = ide.designer.view;
+    const shows = (c) => {
+        const r = c.Bounds(board), room = board.Bounds();
+        return r.Height > 0 && r.Y >= 0 && r.Y + r.Height <= room.Height;
+    };
+    const far = byName(ide, "Far");
+    check("a form taller than the canvas opens at its top", !shows(far),
+          `ScrollY ${board.ScrollY}`);
+
+    ide.WidgetTree.Key = "Far";                 /* fires WidgetTree_Select */
+    yield* until(() => shows(far), 100);
+    eq("picking a control in the tree selects it", ide.designer.selected, far);
+    check("and scrolls the canvas to it", shows(far),
+          `ScrollY ${board.ScrollY}, ${JSON.stringify(far.Bounds(board))}`);
+
+    board.ScrollY = board.ScrollMaxY;          /* scrolled down, the way one is */
+    yield* until(() => !shows(byName(ide, "Near")), 100);
+    palette(ide, "Button").Click();             /* the free spot is at the top */
+    const added = ide.designer.selected;
+    yield* until(() => shows(added), 100);
+    check("and the palette's new control, wherever it landed", shows(added),
+          `ScrollY ${board.ScrollY} for ${added.Name} at ${added.X},${added.Y}`);
+
+    ide.tabs.closeByName("Tall.form", true);
+    File.Delete(File.Join(TMP, "Tall.form"));
+    File.Delete(File.Join(TMP, "Tall.js"));
+    ide.listFiles();
 }
 
 function* p_nested(ide) {

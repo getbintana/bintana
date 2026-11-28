@@ -204,7 +204,10 @@ export class ControlTree {
         }
         const found = [...this.designer.allControls(), ...this.designer.allParts()]
                           .find((c) => c.Name === key);
-        if (found) this.designer.select(found);
+        if (found) {
+            this.designer.select(found);
+            this.designer.scrollIntoView(found);
+        }
     }
 
     /*

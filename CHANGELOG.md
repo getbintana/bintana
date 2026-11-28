@@ -180,6 +180,13 @@ three controls, a handler, a run -- and what got in the way.
   17 pixels inside every `Button`, and a dragged button snapped its guides and
   was dropped into a container that far off. A `Calendar` from the palette is
   251x224, the size a month is drawn at.
+- **A control added to a grid is sized like its neighbour.** Into a keypad
+  whose keys declare no size, the palette's `Button` came with 110x34 -- a
+  minimum, and in a homogeneous grid every column's -- and widened the keypad
+  and the window. It now takes its cell like the keys around it.
+- **What the palette adds and the control tree picks is scrolled into view.**
+  At 1100x720 the canvas shows about 360 pixels of a form, and a control
+  added below that was selected out of sight.
 - **Double clicking a control shows the handler it wrote.** With the `.js`
   closed, the new method at the end of a long file opened below the fold.
 

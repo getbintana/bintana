@@ -1437,6 +1437,43 @@ export class Designer {
         }
     }
 
+    /*
+     * **Scrolled into view, when the selection did not come from the pointer**
+     * -- the palette and the control tree call it; a press on the canvas is on
+     * something already in view, and scrolling under a drag would move the
+     * control by the scroll. The canvas is a `Scroller`, and at the IDE's
+     * starting size (1100x720) it shows about 360 pixels of a form: a Button
+     * the palette put below the fold of a 520-high form, or a control picked
+     * in the control tree, was selected out of sight -- the grid filled for it
+     * and nothing on the canvas said where it was. The least scroll that shows
+     * it, with a margin; one already in view does not move the board. A control
+     * the palette has just made has no rectangle yet, and is revealed when it
+     * gets one.
+     */
+    scrollIntoView(control) {
+        const view = this.view;
+        if (!view || typeof control.Bounds !== "function") return;
+
+        const r = control.Bounds(view);
+        if (r.Width <= 0 && r.Height <= 0) {
+            control.On("Allocated", () => {
+                if (this.selected === control) this.scrollIntoView(control);
+            });
+            return;
+        }
+
+        const MARGIN = 12;
+        const room   = view.Bounds();
+        const by = (at, size, span) =>
+              at < MARGIN               ? at - MARGIN
+            : at + size > span - MARGIN ? Math.min(at - MARGIN, at + size - (span - MARGIN))
+            : 0;
+        const dx = by(r.X, r.Width,  room.Width);
+        const dy = by(r.Y, r.Height, room.Height);
+        if (dx) view.ScrollX = view.ScrollX + dx;
+        if (dy) view.ScrollY = view.ScrollY + dy;
+    }
+
     /* The page container the design bar and the keys work on: the selection
      * itself, or the nearest one around it. */
     pageHost() {
@@ -1715,6 +1752,35 @@ export class Designer {
         const fy = room && room.Height > 0 ? Math.min(y, room.Height - h) : y;
 
         return [Math.max(0, fx), Math.max(0, fy)];
+    }
+
+    /*
+     * **A control added to a grid is sized like its neighbour.** The palette's
+     * starting size is a *minimum*, and in a homogeneous grid one cell's
+     * minimum is every column's: a Button added to the calculator's keypad
+     * came with 110x34 and widened all four columns and the window with them,
+     * while every key around it declared no size and filled its cell. So when
+     * the control before the new one (after it, at the front) declares no
+     * size, the new one takes its cell the same way -- its alignments and
+     * expansion copied, no Width/Height. A neighbour with a size of its own
+     * says the grid is laid out by sizes, and the palette's stands.
+     */
+    gridNeighbour(target, at) {
+        if (!(target instanceof Grid)) return null;
+        const kids = target.Children;
+        const i    = at === null || at === undefined || at > kids.length ? kids.length : at;
+        return kids[i - 1] || kids[i] || null;
+    }
+
+    takesCell(widget, like) {
+        if (!like) return false;
+        /* `SizeRequest` and not `Width`, which reads the allocation when nothing
+         * was declared: every key on the canvas answers its cell. */
+        const [rw, rh] = like.SizeRequest();
+        if (rw > 0 || rh > 0) return false;
+        for (const key of ["HAlign", "VAlign", "HExpand", "VExpand"])
+            widget[key] = like[key];
+        return true;
     }
 
     /* The size a control is placed with: what it asked for, else what it drew. */
@@ -3235,8 +3301,9 @@ export class Designer {
 
 
         this.pushUndo();
+        const like   = this.gridNeighbour(target, place);
         const widget = this.newControl(type, target);
-        widget.Resize(w, h);
+        if (!this.takesCell(widget, like)) widget.Resize(w, h);
 
         /* The gesture is finished here, before the container is asked for
          * anything else: from this point a refusal is a control in the wrong
@@ -3389,10 +3456,11 @@ export class Designer {
 
         this.pushUndo();
 
+        const like   = this.gridNeighbour(target, null);
         const widget = this.newControl(type, target);
 
         const [w, h] = this.sizeFor(type);
-        widget.Resize(w, h);
+        if (!this.takesCell(widget, like)) widget.Resize(w, h);
 
         if (this.pages(target)) {
             this.nameTab(target, widget);
@@ -3403,6 +3471,7 @@ export class Designer {
         if (this.isFixed(target)) this.placeFree(target, widget, w, h);
 
         this.select(widget);
+        this.scrollIntoView(widget);
         this.touch();
     }
 
