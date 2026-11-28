@@ -11939,6 +11939,28 @@ function* p_strings(ide) {
     check("no message in an example is two literals joined", exJoined.length === 0,
           exJoined.join("\n"));
 
+    /* **A shipped library with prose carries its own Spanish.** The runtime
+     * reads a library's `po/` before the project's, and `lib/check` was the
+     * only one with a catalogue: `lib/dialog`'s Cancel, OK and Delete came up
+     * in English in every application on a Spanish desktop (examples/plan's
+     * notes, examples/notes' delete), and so did `lib/pdfview`'s controls. */
+    const libRoot    = File.Join(Application.Directory, "..", "..", "lib");
+    const libMissing = [];
+    for (const name of Directory.List(libRoot)) {
+        const dir = File.Join(libRoot, name);
+        if (!File.IsDir(dir)) continue;
+        const lib = new Strings({ project: dir, classes: { componentTextProperties: () => null } });
+        const wanted = lib.collect().map((e) => e.msgid);
+        if (!wanted.length) continue;
+        const es = File.Join(dir, "po", "es.po");
+        if (!File.Exists(es)) { libMissing.push(`${name}: no po/es.po`); continue; }
+        const have = Locale.Read(es).filter((e) => e.msgid && e.forms && e.forms[0]);
+        for (const id of wanted)
+            if (!have.some((e) => e.msgid === id)) libMissing.push(`${name}: "${id}"`);
+    }
+    check("every library's prose is in its own Spanish catalogue", libMissing.length === 0,
+          libMissing.join("\n"));
+
     /* --- the template ---------------------------------------------------- */
     ide.catalogues.update();
     yield* until(() => File.Exists(File.Join(TMP, "po",

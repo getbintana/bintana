@@ -1,0 +1,39 @@
+# Spanish (Argentina) for lib/dialog.
+# The dialogs' buttons and the About box.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: dialog\n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: AboutBox.form: BtnClose.Text
+msgid "Close"
+msgstr "Cerrar"
+
+#: AskText.form: BtnCancel.Text Confirm.form:
+msgid "Cancel"
+msgstr "Cancelar"
+
+#: AskText.form: BtnOk.Text Confirm.js:87
+msgid "OK"
+msgstr "Aceptar"
+
+#: Confirm.form: BtnAccept.Text
+msgid "Delete"
+msgstr "Eliminar"
+
+#: AboutBox.js:81
+msgid "About {0}"
+msgstr "Acerca de {0}"
+
+#: AboutBox.js:85
+msgid "Version {0}, on Bintana {1}"
+msgstr "Versión {0}, sobre Bintana {1}"
+
+#: AboutBox.js:87
+msgid "On Bintana {0}"
+msgstr "Sobre Bintana {0}"

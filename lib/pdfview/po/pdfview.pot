@@ -1,0 +1,56 @@
+# Translation template for this project.
+# Written by the Bintana IDE: Project > Update translations.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: pdfview\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: PdfView.form: BtnPrevious.Tooltip
+#: PdfView.form: BtnPrevious.AccessibleName
+msgid "Previous page"
+msgstr ""
+
+#: PdfView.form: BtnNext.Tooltip
+#: PdfView.form: BtnNext.AccessibleName
+msgid "Next page"
+msgstr ""
+
+#: PdfView.form: CmbZoom.Items
+msgid "Fit page"
+msgstr ""
+
+#: PdfView.form: CmbZoom.Items
+msgid "Fit width"
+msgstr ""
+
+#: PdfView.form: CmbZoom.Items
+msgid "50%"
+msgstr ""
+
+#: PdfView.form: CmbZoom.Items
+msgid "75%"
+msgstr ""
+
+#: PdfView.form: CmbZoom.Items
+msgid "100%"
+msgstr ""
+
+#: PdfView.form: CmbZoom.Items
+msgid "150%"
+msgstr ""
+
+#: PdfView.form: CmbZoom.Items
+msgid "200%"
+msgstr ""
+
+#: PdfView.form: CmbZoom.AccessibleName
+msgid "Zoom"
+msgstr ""
+
+#: PdfView.js:196
+msgid "{0} of {1}"
+msgstr ""

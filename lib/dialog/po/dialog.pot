@@ -1,0 +1,40 @@
+# Translation template for this project.
+# Written by the Bintana IDE: Project > Update translations.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: dialog\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: AboutBox.form: BtnClose.Text
+msgid "Close"
+msgstr ""
+
+#: AskText.form: BtnCancel.Text
+#: Confirm.form: BtnCancel.Text
+msgid "Cancel"
+msgstr ""
+
+#: AskText.form: BtnOk.Text
+#: Confirm.js:87
+msgid "OK"
+msgstr ""
+
+#: Confirm.form: BtnAccept.Text
+msgid "Delete"
+msgstr ""
+
+#: AboutBox.js:81
+msgid "About {0}"
+msgstr ""
+
+#: AboutBox.js:85
+msgid "Version {0}, on Bintana {1}"
+msgstr ""
+
+#: AboutBox.js:87
+msgid "On Bintana {0}"
+msgstr ""

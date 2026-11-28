@@ -80,6 +80,9 @@ three controls, a handler, a run -- and what got in the way.
 - **`lib/report` prints the report header above the page header** on the
   first page, as its band table says ("once, at the very top"); it came out
   under it, column titles over the masthead.
+- **`lib/dialog`, `lib/pdfview` and `lib/propertygrid` carry a Spanish
+  catalogue.** Every application's Confirm and AskText said *Cancel*, *OK* and
+  *Delete* in English on a Spanish desktop.
 
 ### IDE
 

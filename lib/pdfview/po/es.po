@@ -1,0 +1,57 @@
+# Spanish (Argentina) for lib/pdfview.
+# The viewer's page and zoom controls.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: pdfview\n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: PdfView.form: BtnPrevious.Tooltip
+#: PdfView.form: BtnPrevious.AccessibleName
+msgid "Previous page"
+msgstr "Página anterior"
+
+#: PdfView.form: BtnNext.Tooltip
+#: PdfView.form: BtnNext.AccessibleName
+msgid "Next page"
+msgstr "Página siguiente"
+
+#: PdfView.form: CmbZoom.Items
+msgid "Fit page"
+msgstr "Página entera"
+
+#: PdfView.form: CmbZoom.Items
+msgid "Fit width"
+msgstr "Ajustar al ancho"
+
+#: PdfView.form: CmbZoom.Items
+msgid "50%"
+msgstr "50%"
+
+#: PdfView.form: CmbZoom.Items
+msgid "75%"
+msgstr "75%"
+
+#: PdfView.form: CmbZoom.Items
+msgid "100%"
+msgstr "100%"
+
+#: PdfView.form: CmbZoom.Items
+msgid "150%"
+msgstr "150%"
+
+#: PdfView.form: CmbZoom.Items
+msgid "200%"
+msgstr "200%"
+
+#: PdfView.form: CmbZoom.AccessibleName
+msgid "Zoom"
+msgstr "Zoom"
+
+#: PdfView.js:196
+msgid "{0} of {1}"
+msgstr "{0} de {1}"
