@@ -493,6 +493,17 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   refusal restores the text itself (`gtk_editable_set_text` on the entry) and
   answers `true`, which is what `DecimalBox` does; the double is only a view and
   the exact value lives in a note, so the handler always has the text it wants.
+- **A `DecimalBox` holds what it last committed, and a button beside it reads
+  the value before the commit.** `GtkSpinButton` parses its entry in `input` on
+  `activate` and on focus-out, not on every keystroke, so a person who types
+  `1234` and then clicks a button that does not take the focus still has
+  `0.00` in `Value`; `Text` renders that note too, not the entry buffer, and the
+  typed text is lost on the next render. `Change` is the commit, not the
+  keystroke. Seen on 2026-11-27 in an expenses application that is not in the
+  tree: a button's `Click` read `Value` and got `0.00` while the entry showed
+  `1234`. That application went to a `TextBox` read through `Money.Parse`; no
+  test holds the behaviour yet. A click on a button that leaves the focus where
+  it was is not a commit.
 - **A `Toast` lives in an overlay every window has, not in a `Popover`.**
   `build_form` makes the window's child a `GtkOverlay` (the stage) whose main
   child is the surface (`w->slot`) and whose one overlay is `w->toast_box`,
