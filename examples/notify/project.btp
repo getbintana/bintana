@@ -6,5 +6,5 @@
     "NotifyForm.js"
   ],
   "version": "1.0",
-  "description": "Overlay: a message over the content instead of in front of it, and a spinner over the work"
+  "description": "Toast and Overlay: a message over the window that goes by itself, and a spinner over the work"
 }

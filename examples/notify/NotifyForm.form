@@ -127,42 +127,6 @@
               }
             }
           ]
-        },
-        {
-          "type": "Panel",
-          "name": "Banner",
-          "properties": {
-            "Arrangement": "Horizontal",
-            "HAlign": "Center",
-            "Margin": 12,
-            "Padding": "8 8 8 14",
-            "Radius": 12,
-            "Shadow": "0 2 10 0 rgba(0,0,0,0.35)",
-            "Spacing": 12,
-            "Style": "osd",
-            "VAlign": "Start",
-            "Visible": false
-          },
-          "children": [
-            {
-              "type": "Label",
-              "name": "LblToast",
-              "properties": {
-                "VAlign": "Center"
-              }
-            },
-            {
-              "type": "Button",
-              "name": "BtnDismiss",
-              "properties": {
-                "Height": 28,
-                "Style": "flat",
-                "Text": "✕",
-                "Tooltip": "Dismiss",
-                "Width": 28
-              }
-            }
-          ]
         }
       ]
     }

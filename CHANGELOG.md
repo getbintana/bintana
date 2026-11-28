@@ -42,8 +42,10 @@ three controls, a handler, a run -- and what got in the way.
   itself.** `Toast.New("Saved").Show()`, with `Action`, `Duration`, `Error` and
   `Position` chainable; the newest replaces the previous and resets its timer
   (3 s, 6 after `Error`, `0` until closed). Five examples were writing this by
-  hand and four shared the bug of the first timer hiding the second message.
-  **The form is implicit**: `Show()` uses the form whose handler is running,
+  hand and four shared the bug of the first timer hiding the second message;
+  all five use the runtime now for the message, and `examples/notify` keeps its
+  `Overlay` for the spinner over the work. **The form is implicit**: `Show()`
+  uses the form whose handler is running,
   `Form_Open` included, and falls back to the active window for a timer. New
   `Application.CurrentForm()` and `ActiveForm()` say the same to any code, and
   `Message` now parents itself to the current form instead of whichever window

@@ -493,6 +493,22 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   refusal restores the text itself (`gtk_editable_set_text` on the entry) and
   answers `true`, which is what `DecimalBox` does; the double is only a view and
   the exact value lives in a note, so the handler always has the text it wants.
+- **A `Toast` lives in an overlay every window has, not in a `Popover`.**
+  `build_form` makes the window's child a `GtkOverlay` (the stage) whose main
+  child is the surface (`w->slot`) and whose one overlay is `w->toast_box`,
+  hidden while empty. A first version over `Popover` was written and taken out
+  before landing: a popover is a surface of its own whose point is taken once,
+  so it stays where it opened when the window is resized, and it wears the
+  popover's frame rather than a toast's. The price is that **the window's child
+  is no longer the surface**: a form with menus makes a column -- the bar, then
+  the surface -- the stage's main child, and the toast layer stays over both
+  (`bta_menus_build`). `DragToMove` is a gesture on the window and does not
+  care, though its comment and the first paragraph of `build_form`'s still say
+  "the window's child is the surface and nothing in between" -- written before
+  the stage. One toast per window, the newest replaces the words and the timer
+  (3 s, 6 after `Error`, `0` until closed), and the action runs on its button
+  only. `testToast` in `tests/widgets` holds the show, the replacement, the
+  action and the expiry.
 - **A `ColorButton`/`FontButton` reports its change on GTK's own time.** A
   flag raised around filling the property grid (`PropertyGrid.updating`) is back down by the
   time the signal arrives, so filling the grid arrived in `applyEditor` anyway --

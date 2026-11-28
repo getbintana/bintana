@@ -1,23 +1,17 @@
 /*
- * Inline notifications: the message appears *over* the content, where the eye
- * already is, instead of in front of it.
+ * A message over the window that asks nothing, and a spinner over the work.
  *
- * The whole of it is one `Overlay`: its **first child is the base layer** and
- * gets the whole of the stack, and the rest float on top. Here that is three
- * layers -- the form's content, a spinner while something is going, and the
- * notification itself -- and all three are declared in `NotifyForm.form`, drawn
- * where they go. Nothing here builds a widget.
+ * The message is the runtime's `Toast`: `Toast.New("...").Show()` uses the form
+ * whose handler is running, the newest replaces the one before it and owns its
+ * timer. Nothing here builds that panel.
  *
- * Why an overlay and not a dialog: a dialog takes the keyboard and waits for an
- * answer, and "saved" is not a question. And why not a label under the form: a
- * message that takes room makes the window jump every time it appears.
+ * The spinner is this form's `Overlay`: its **first child is the base layer**
+ * and gets the whole of the stack; `Busy` floats in the middle. Two things a
+ * stack is placed by, and they are the only two:
  *
- * Two things a stack is placed by, and they are the only two:
- *
- *   HAlign / VAlign   where a layer sits -- `Center`/`Start` is a banner at the
- *                     top, `Center`/`Center` is a spinner in the middle. A layer
- *                     that says nothing fills the whole stack, which is what the
- *                     base wants and no floater does.
+ *   HAlign / VAlign   where a layer sits -- `Center`/`Center` is a spinner in
+ *                     the middle. A layer that says nothing fills the whole
+ *                     stack, which is what the base wants and no floater does.
  *   the order         which layer is on top. `Children[0]` is the base;
  *                     `Raise()` and `Lower()` move one, and `Reorder(child, 0)`
  *                     makes a layer *become* the base.
@@ -27,49 +21,22 @@
  */
 class NotifyForm extends Form {
 
-    /* The timer that takes the message away, kept so a second message can stop
-     * the first one's -- otherwise the older timer hides the newer message. */
-    hider = null;
-
     Form_Open() {
-        this.notify("Loaded 214 contacts");
+        Toast.New("Loaded 214 contacts").Show();
     }
-
-    /*
-     * One message at a time, and the newest wins: a queue is the right answer
-     * when messages are worth reading in order, and for "saved" it is not.
-     */
-    notify(text, failed) {
-        LblToast.Text  = text;
-        /* The two state colours plain GTK has; `error` reads on a label. */
-        LblToast.Style = failed ? "error" : "";
-        Banner.Visible  = true;
-
-        if (this.hider) this.hider.Stop();
-        this.hider = Timer.After(failed ? 6000 : 2500, () => this.dismiss());
-    }
-
-    dismiss() {
-        if (this.hider) this.hider.Stop();
-        this.hider = null;
-        Banner.Visible = false;
-    }
-
-    BtnDismiss_Click() { this.dismiss(); }
 
     BtnSave_Click() {
-        this.notify(`Saved ${this.TxtName.Text}`);
+        Toast.New("Saved {0}", this.TxtName.Text).Show();
     }
 
     BtnDelete_Click() {
-        this.notify("Contact deleted");
+        Toast.New("Contact deleted").Show();
     }
 
     /*
-     * The other reason a stack is worth having: covering the content while
-     * something is going, without taking it off the screen. The spinner spins
-     * only while it shows -- `Active` is the property, and leaving it on behind
-     * a hidden layer is work nobody sees.
+     * The spinner spins only while it shows -- `Active` is the property, and
+     * leaving it on behind a hidden layer is work nobody sees. A timer is not
+     * a handler, so the error names the form it belongs to.
      */
     BtnSend_Click() {
         Busy.Visible = true;
@@ -78,7 +45,7 @@ class NotifyForm extends Form {
         Timer.After(1500, () => {
             Spn.Active   = false;
             Busy.Visible = false;
-            this.notify("The server did not answer", true);
+            Toast.New("The server did not answer").Error().Show(this);
         });
     }
 }
