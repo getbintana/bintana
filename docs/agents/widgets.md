@@ -1228,6 +1228,17 @@ control; a program drawing for paper pins its ink, as `lib/report` does and
   and Redo. Not covered by `tests/ide`: only a real keystroke shows it, and a
   `Insert` from code is no user action.
 
+- **`gtk_spin_button_new_with_range` starts at the minimum, and a
+  `DecimalBox` read that back as its value.** The box notes its own `Decimal`
+  (zero at birth) and renders it; GTK's double is only a carrier. But the
+  first `output` GTK sends once the field is shown is read as a step from GTK
+  (`decimal_read_back`), and the adjustment was still at `-1e15`, so every
+  DecimalBox nobody had given a value showed `-1000000000000000,00` a frame
+  after it said `0,00` -- in the designer too (`examples/bound`'s balance),
+  with no `Change`. `testDecimalBox` asked in the same turn and never saw it;
+  `DecimalBoxShown` waits for the field to be laid out. `SpinBox` had the
+  `set_value(0)` all along.
+
 ## Calendar, radios and pickers
 
 - **Re-grouping a check button that is already in the target's group closes the

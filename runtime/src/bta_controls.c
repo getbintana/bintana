@@ -6241,6 +6241,12 @@ static void build_decimalbox(BtaWidget *w)
      * step still lands: Min/Max say more and are kept as Decimals. */
     w->gtk = gtk_spin_button_new_with_range(-1000000000000000.0,
                                             1000000000000000.0, 1);
+    /* **At zero, like the value noted below.** `new_with_range` starts the
+     * adjustment at its *minimum*, and the first `output` GTK sends once the
+     * field is shown reads the double back as the truth: a DecimalBox nobody
+     * had given a value opened at -1000000000000000, a frame after it said
+     * 0. Before any handler is connected, so nothing hears it. */
+    gtk_spin_button_set_value(GTK_SPIN_BUTTON(w->gtk), 0);
     gtk_spin_button_set_digits(GTK_SPIN_BUTTON(w->gtk), 2);
     /* Off: the parsing is ours, and GTK's own numeric filter would refuse the
      * grouping and the affixes a person is allowed to type. */

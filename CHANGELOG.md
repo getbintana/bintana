@@ -68,6 +68,10 @@ three controls, a handler, a run -- and what got in the way.
   claims both, for the control with the focus and for its default button.
 - **`CanUndo` says it is stale inside `Change`**, where GTK has not closed
   the undo step yet, and how to read it.
+- **A `DecimalBox` nobody had given a value stays at zero once shown.** It
+  read the spin's own double back on the first frame, and GTK had started
+  that at the minimum: the field showed `-1000000000000000` a frame after
+  `0`, in a running form and in the designer.
 
 ### IDE
 

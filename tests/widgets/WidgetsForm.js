@@ -735,7 +735,7 @@ const TESTS = [
     "Expand", "Spacing", "Designing", "CurrentPending", "IndexPending", "PageAt", "Scrolling", "FollowFocus", "FillScroll", "FileInfo", "FileWatch", "DesktopShortcut", "Bitmap", "Picture", "Media", "MediaAttach", "SmallOnes", "PropertyGrid", "Scrollbars", "Expander", "SourceEditor", "Format", "Diagnostics", "TextEditor", "EditorScroll", "CursorBounds", "PositionAt", "EditorMarks", "Allocated", "ClientBounds", "EditorReveal", "Search", "Tree", "TreeIcons", "TreeExpand",
     "CloseVeto",
     "ContextMenu", "Combo", "Spin", "Focus", "Cursor", "Theme", "ThemeWindows", "ThemeForced", "LoadQuiet", "WindowEvents", "MouseCancel", "LongPress", "Gestures", "Record", "Nested", "Database", "DatabaseCursor", "DatabaseOdbc", "Action", "Groups",
-    "Toggle", "Switch", "Progress", "Slider", "DecimalBox", "Date", "Calendar", "Drawing", "PrintPreview", "Pdf", "Metrics", "Library", "Plugin", "ListMulti", "MenuState", "MenuVisible", "HandlerRemakes",
+    "Toggle", "Switch", "Progress", "Slider", "DecimalBox", "DecimalBoxShown", "Date", "Calendar", "Drawing", "PrintPreview", "Pdf", "Metrics", "Library", "Plugin", "ListMulti", "MenuState", "MenuVisible", "HandlerRemakes",
     "RowList", "RowFilter", "Reveal", "PropertyOptions", "CssNode", "TabAction", "Popover", "Image", "Switcher", "Reorder", "Aspect",
     "Removal", "AddMoves", "NumericSetters", "MissingArgs", "StrictArgs",
     "Caption", "LabelWrap", "LabelEllipsize", "ChildRefs", "DragDrop", "Errors", "Component", "Namespace", "FormScope",
@@ -853,6 +853,8 @@ const NEEDS = {
     Allocated:      ["Exec"],
     /* Two boxes measured on a laid-out window: a frame away, like Allocated. */
     ClientBounds:   ["Exec"],
+    /* What it asserts is the value after GTK has shown the field. */
+    DecimalBoxShown: ["Exec"],
     /* Its claim is about the first frame the two editors are laid out in. */
     EditorReveal:   ["Exec"],
     /* Its last block measures a child shown and then hidden, a frame each. */
@@ -15434,6 +15436,22 @@ class Form1 extends Form {
      * to hold in any locale -- the exact strings are the machine ones `Value`
      * answers, which are the same everywhere.
      */
+    /* A fresh box still holds zero **once it is on screen**. `testDecimalBox`
+     * asks in the same turn, before GTK has shown the field; the first
+     * `output` GTK sends then read the spin's own double back as the value, and
+     * `new_with_range` had left that at the minimum -- every DecimalBox nobody
+     * had given a value read -1000000000000000 a frame after it said 0. */
+    testDecimalBoxShown() {
+        const b = new DecimalBox();
+        this.Fixed1.Add(b);
+        b.Move(10, 420);
+        until("a fresh DecimalBox is laid out", () => b.Bounds().Width > 0, () => {
+            eq("and still holds zero", b.Value.toString(), "0.00");
+            eq("and says so", b.Text, Locale.Number(0, 2));
+            b.Delete();
+        });
+    }
+
     testDecimalBox() {
         const b = new DecimalBox();
         this.Fixed1.Add(b);
