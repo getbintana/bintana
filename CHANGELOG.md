@@ -225,6 +225,11 @@ three controls, a handler, a run -- and what got in the way.
 - **The record editor fits its Spanish**: *Como:*, *Por defecto:* and the
   hint under the fields were cut or overlapped. Its rules column says
   `decimals 2`, the file's own word, instead of `2 places`.
+- **A form with a library's components opens in the designer.** Two
+  `Chart`s on a panel (examples/charts has four) threw "the tree already has a
+  'Canvas'": the control tree walked into each component's own controls. It no
+  longer does, and a click on a component selects the component, not what it
+  draws in.
 
 ### Examples
 

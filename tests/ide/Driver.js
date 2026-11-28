@@ -8071,6 +8071,56 @@ function* p_forms(ide) {
     File.Delete(File.Join(TMP, "Crowded.form"));
     File.Delete(File.Join(TMP, "Crowded.js"));
     ide.listFiles();
+
+    /*
+     * **What a library's component holds is not this form's controls.** A
+     * `Chart` from `lib/charts`, inside a panel, is built for real on the
+     * canvas with a `DrawingArea` named `Canvas` inside it: two of them and
+     * opening the form threw "the tree already has a 'Canvas'" --
+     * examples/charts, with four charts, could not be opened in the designer.
+     */
+    const manifestPath = File.Join(TMP, "project.btp");
+    const manifestWas  = File.Load(manifestPath);
+    const withCharts   = JSON.parse(manifestWas);
+    withCharts.uses    = [...(withCharts.uses || []), "charts"];
+    File.Save(manifestPath, JSON.stringify(withCharts, null, 2));
+    File.SaveJson(File.Join(TMP, "TwoCharts.form"), {
+        format: "bintana-form/1", class: "TwoCharts",
+        properties: { Text: "Two charts", Width: 600, Height: 300 },
+        children: [{ type: "Panel", name: "ChartRow",
+                     properties: { X: 0, Y: 0, Width: 600, Height: 300 },
+                     children: [
+            { type: "Chart", name: "ChartOne", properties: { X: 12, Y: 12, Width: 280, Height: 270 } },
+            { type: "Chart", name: "ChartTwo", properties: { X: 304, Y: 12, Width: 280, Height: 270 } },
+        ] }],
+    });
+    File.Save(File.Join(TMP, "TwoCharts.js"), "class TwoCharts extends Form {\n}\n");
+    ide.listFiles();
+    let twoThrew = "";
+    try {
+        ide.openNamed("TwoCharts.form");
+        yield* settled(ide);
+    } catch (e) {
+        twoThrew = String(e.message || e);
+    }
+    eq("a form with two library components opens", twoThrew, "");
+    check("and the tree lists both", ide.WidgetTree.Exists("ChartOne") &&
+          ide.WidgetTree.Exists("ChartTwo"));
+    check("and nothing inside them", !ide.WidgetTree.Exists("Canvas"));
+    const chartOne = byName(ide, "ChartOne");
+    const chartAt  = chartOne && ide.designer.rectOf(chartOne);
+    if (chartAt) {
+        ide.Glass_MouseDown(chartAt.x + chartAt.w / 2, chartAt.y + chartAt.h / 2);
+        ide.Glass_MouseUp();
+        yield;
+    }
+    eq("a click on one selects the component, not what it draws in",
+       ide.designer.selected && ide.designer.selected.Name, "ChartOne");
+    ide.tabs.closeByName("TwoCharts.form", true);
+    File.Delete(File.Join(TMP, "TwoCharts.form"));
+    File.Delete(File.Join(TMP, "TwoCharts.js"));
+    File.Save(manifestPath, manifestWas);
+    ide.listFiles();
 }
 
 function* p_nested(ide) {

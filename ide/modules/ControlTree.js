@@ -123,7 +123,7 @@ export class ControlTree {
                 parts.push(`${depth}:${this.labelOf(c, container)}`);
                 /* Not into a list showing its design-time item: what is in it is a
                  * drawing of a component, not a control of this form. */
-                if ("Children" in c && !c.Item && !c.__node) walk(c, depth + 1);
+                if (this.designer.walksInto(c)) walk(c, depth + 1);
             }
         };
         walk(this.designer.surface, 0);
@@ -151,7 +151,7 @@ export class ControlTree {
                 if (!this.keeps(c, inMatch)) continue;
                 tree.Add(c.Name, this.labelOf(c, container), parentKey,
                          this.iconFor(c));
-                if ("Children" in c && !c.Item && !c.__node)
+                if (this.designer.walksInto(c))
                     walk(c, c.Name, inMatch || this.matches(c));
             }
         };

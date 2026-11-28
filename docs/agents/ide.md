@@ -1738,8 +1738,9 @@ the program was closed by hand. Measured 2026-11-23, walking a new project.
 ## The examples, walked as a learner
 
 Walked 2026-11-28 on a private Xvfb at the IDE's starting size (1100x720), in
-Spanish: `hello`, `calculator`, `todo`, `notes`, `stopwatch`, and in a second
-round `files`, `contacts`, `table`, `clients`, `bound` and `quote`, each opened as a
+Spanish: `hello`, `calculator`, `todo`, `notes`, `stopwatch`, in a second
+round `files`, `contacts`, `table`, `clients`, `bound` and `quote`, and in a third
+`kanban`, `plan`, `report`, `charts`, `sales` and `agenda`, each opened as a
 copy, read, run and changed through the designer and the editor. What the IDE
 did wrong, each fixed and asserted in `tests/ide` (the runtime's half is in
 `layout.md` and `widgets.md`):
@@ -1769,6 +1770,15 @@ did wrong, each fixed and asserted in `tests/ide` (the runtime's half is in
   *Holds* field. Not covered by `tests/ide`, which runs in English; seen in
   Spanish and measured with `Bounds()`. Its rules column is the file's tokens
   on purpose; `2 places` was not one and is `decimals 2` now.
+- **What a component holds is not this form's** (`Designer.walksInto`,
+  `owner`). A component from a shipped library the project uses is built for
+  real inside a panel, and `examples/charts`' four `Chart`s each have a
+  `DrawingArea` named `Canvas`: the control tree walked into them and opening
+  the form threw "the tree already has a 'Canvas'", and once that was fixed a
+  click on a chart selected its `Canvas`. Every walk now stops at a
+  `Component` and a click climbs to the outermost one. The `forms` phase puts
+  two `Chart`s in a panel; with `Report` the test passed red and green alike,
+  because the suite's `Report`s come out as stand-ins.
 - **The palette goes into the selected container**, as VB's does into a
   selected frame -- so in `todo`, a `RowList` selected only to change its
   height took the new `Button` as a row. That is the decision and it stands;

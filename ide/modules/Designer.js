@@ -2490,15 +2490,21 @@ export class Designer {
          * ancestor in the ordinary case instead is a control inside a `Panel`
          * selecting the panel, which is what the first version of this did.
          */
+        /* **And a component is what was hit, not what it is made of** -- the
+         * outermost one, since one can hold another. A click on a `Chart` from
+         * `lib/charts` selected the `DrawingArea` it draws in, with that
+         * control's grid and its handlers on offer, as if it were the form's. */
+        let hit = widget;
         for (let w = widget; w; ) {
             const parent = this.parentOf(w);
 
-            if (!parent || parent === this.surface) return widget;
+            if (!parent || parent === this.surface) return hit;
             if (parent.Item || parent.__node) return parent;
             if (this.isReportControl(parent)) return parent;
+            if (parent instanceof Component) hit = parent;
             w = parent;
         }
-        return widget;
+        return hit;
     }
 
     /* Every control of the form, at any depth.  Which is what `ControlTree`
@@ -2506,16 +2512,26 @@ export class Designer {
     allControls(container = this.surface, out = []) {
         for (const c of container.Children) {
             out.push(c);
-            /*
-             * A list showing its design-time item is not walked into: what is in
-             * it is a drawing of a component and not this form's controls, so
-             * the tree must not list it, a name must not collide with it, and
-             * aligning or deleting must not reach it. The list itself is a
-             * control like any other and is pushed above.
-             */
-            if ("Children" in c && !c.Item && !c.__node) this.allControls(c, out);
+            if (this.walksInto(c)) this.allControls(c, out);
         }
         return out;
+    }
+
+    /*
+     * Whether what is inside `c` is this form's controls.
+     *
+     * A list showing its design-time item is not walked into: what is in it is
+     * a drawing of a component and not this form's controls, so the tree must
+     * not list it, a name must not collide with it, and aligning or deleting
+     * must not reach it. **Nor is a component**, a project's stand-in (`__node`)
+     * or one of a library's built for real: what it holds belongs to its own
+     * form. `examples/charts` places four `Chart`s from `lib/charts`, each with
+     * a `DrawingArea` named `Canvas` inside, and opening the form threw
+     * "the tree already has a 'Canvas'" -- the control tree had walked into
+     * them. The container itself is a control like any other, listed above.
+     */
+    walksInto(c) {
+        return "Children" in c && !c.Item && !c.__node && !(c instanceof Component);
     }
 
     /* --- non-visual parts --------------------------------------------------
