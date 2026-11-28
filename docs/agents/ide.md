@@ -1738,7 +1738,8 @@ the program was closed by hand. Measured 2026-11-23, walking a new project.
 ## The examples, walked as a learner
 
 Walked 2026-11-28 on a private Xvfb at the IDE's starting size (1100x720), in
-Spanish: `hello`, `calculator`, `todo`, `notes`, `stopwatch`, each opened as a
+Spanish: `hello`, `calculator`, `todo`, `notes`, `stopwatch`, and in a second
+round `files`, `contacts`, `table`, `clients`, `bound` and `quote`, each opened as a
 copy, read, run and changed through the designer and the editor. What the IDE
 did wrong, each fixed and asserted in `tests/ide` (the runtime's half is in
 `layout.md` and `widgets.md`):
@@ -1757,6 +1758,11 @@ did wrong, each fixed and asserted in `tests/ide` (the runtime's half is in
   press on the canvas is on something already in view, and scrolling under a
   drag moves the control by the scroll. The `forms` phase scrolls a 1400-high
   form both ways.
+- **The free spot is searched every grid step, not past the widest control**
+  (`placeFree`). Jumping from a column to beyond its widest control missed
+  every hole beside a narrow one: on `examples/bound` the 440-wide Name field
+  sent the search off the right edge and a TextBox landed on the Name label,
+  with room beside the date picker. The `forms` phase has a crowded form.
 - **The palette goes into the selected container**, as VB's does into a
   selected frame -- so in `todo`, a `RowList` selected only to change its
   height took the new `Button` as a row. That is the decision and it stands;

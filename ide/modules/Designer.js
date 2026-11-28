@@ -3511,18 +3511,24 @@ export class Designer {
             x < r.x + r.w + GAP && r.x < x + w + GAP &&
             y < r.y + r.h + GAP && r.y < y + h + GAP);
 
-        for (let x = MARGIN; x + w <= roomW - MARGIN || x === MARGIN; ) {
-            let widest = w;
+        /*
+         * **The next column is the next grid step, not past the widest thing
+         * in this one.** Jumping past the widest control missed every hole
+         * beside a narrow one: on `examples/bound`, a field 440 wide in the
+         * first rows sent the search past the right edge, and a TextBox from
+         * the palette landed on top of the Name label with room free beside the
+         * date picker. A form is a few hundred pixels and a few dozen controls,
+         * so trying every step is nothing.
+         */
+        for (let x = MARGIN; x + w <= roomW - MARGIN || x === MARGIN; x = up(x + 1)) {
             for (let y = MARGIN; y + h <= roomH - MARGIN || y === MARGIN; ) {
                 const r = hits(x, y);
                 if (!r) {
                     widget.Move(x, y);
                     return;
                 }
-                widest = Math.max(widest, r.x + r.w - x);
                 y = up(r.y + r.h + GAP);
             }
-            x = up(x + widest + GAP);
         }
 
         widget.Move(MARGIN, MARGIN);

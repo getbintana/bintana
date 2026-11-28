@@ -8036,6 +8036,41 @@ function* p_forms(ide) {
     File.Delete(File.Join(TMP, "Tall.form"));
     File.Delete(File.Join(TMP, "Tall.js"));
     ide.listFiles();
+
+    /*
+     * **The palette finds the hole beside a narrow control.** The search used
+     * to jump from a column to past the widest control in it, so a field as
+     * wide as the form in the first row sent it off the right edge, and the
+     * new control fell back to the corner -- on top of a label, with room free
+     * beside the short one below. examples/bound, a TextBox for a new field.
+     */
+    File.SaveJson(File.Join(TMP, "Crowded.form"), {
+        format: "bintana-form/1", class: "Crowded",
+        properties: { Text: "Crowded", Width: 400, Height: 170 },
+        children: [
+            { type: "Label",   name: "CrLabel", properties: { Text: "Name", X: 12, Y: 18, Width: 60, Height: 20 } },
+            { type: "TextBox", name: "CrWide",  properties: { X: 80, Y: 12, Width: 308, Height: 34 } },
+            { type: "Button",  name: "CrShort", properties: { Text: "Short", X: 12, Y: 60, Width: 100, Height: 34 } },
+            { type: "Label",   name: "CrFoot",  properties: { Text: "foot", X: 12, Y: 104, Width: 376, Height: 34 } },
+        ],
+    });
+    File.Save(File.Join(TMP, "Crowded.js"), "class Crowded extends Form {\n}\n");
+    ide.listFiles();
+    ide.openNamed("Crowded.form");
+    yield* settled(ide);
+    ide.designer.select(null);
+    palette(ide, "TextBox").Click();
+    yield* settled(ide);
+    const landedIn = ide.designer.selected;
+    const crowds  = (a, b) => a.X < b.X + b.Width && b.X < a.X + a.Width &&
+                              a.Y < b.Y + b.Height && b.Y < a.Y + a.Height;
+    check("a control from the palette finds the room beside a narrow one",
+          !ide.Surface.Children.some((c) => c !== landedIn && crowds(landedIn, c)),
+          `${landedIn.Name}@${landedIn.X},${landedIn.Y} ${landedIn.Width}x${landedIn.Height}`);
+    ide.tabs.closeByName("Crowded.form", true);
+    File.Delete(File.Join(TMP, "Crowded.form"));
+    File.Delete(File.Join(TMP, "Crowded.js"));
+    ide.listFiles();
 }
 
 function* p_nested(ide) {

@@ -212,6 +212,10 @@ three controls, a handler, a run -- and what got in the way.
   chosen before, made the first time. Every example opened was copied loose
   into home -- `~/notes`, `~/todo` -- and `~/notes` is `~/Notes`, that
   example's own data folder, where case is not told apart.
+- **A control from the palette finds the room beside a narrow one.** The
+  search jumped past the widest control of a column, and on a form with a
+  wide field at the top it found nowhere and dropped the control on the first
+  label.
 
 ### Examples
 
