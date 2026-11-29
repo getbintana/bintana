@@ -1854,7 +1854,11 @@ did wrong, each fixed and asserted in `tests/ide` (the runtime's half is in
   that declares the function, else the first). `openExample` already put a
   form example's first form on screen for the reason it gives -- *Nothing
   open* asks the person to know which file to look at -- and examples/ledger
-  opened on exactly that, its tree collapsed. `welcome` opens the ledger copy.
+  opened on exactly that, its tree collapsed. **A manifest with no `sources`
+  loads every `.js`**, and the first version read `sources` alone, so
+  examples/webhook, http, serve and session still opened on *Nothing open*;
+  the scan's `.js` files stand in for them. `welcome` opens a ledger copy and
+  a webhook copy.
 - **A run that ends relists the project** (`listFiles` from
   `Runner.finished` and the debugger's end). `listFiles` is "everything that
   changes a file on disk ends here", and a run is one: examples/ledger's PDF

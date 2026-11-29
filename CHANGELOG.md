@@ -284,7 +284,9 @@ three controls, a handler, a run -- and what got in the way.
 - **A run ends in the IDE's language**: "[finished ok]" and "[finished with
   code N]" were the two lines of the Output the catalogue never saw.
 - **A console example opens on the file its `main` is declared in**, as a
-  form example opens on its first form; `ledger` opened on *Nothing open*.
+  form example opens on its first form; `ledger` opened on *Nothing open*, and
+  so did `webhook`, `http`, `serve` and `session`, whose manifests name no
+  `sources`.
 - **What a run wrote is in the tree when it ends**: `ledger` said "wrote
   expenses.pdf" beside a tree that went on showing three files.
 - **A run, a test run or an export that ends behind another application is a

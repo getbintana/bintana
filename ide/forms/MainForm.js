@@ -866,7 +866,7 @@ export class MainForm extends Form {
                 catch (e) { manifest = {}; }
                 const startup = typeof manifest.startup === "string" ? manifest.startup : "";
                 const form = startup ? this.classes.formOfClass(startup) : null;
-                const first = form || MainForm.mainFile(dir, manifest);
+                const first = form || MainForm.mainFile(dir, manifest, this.classes.files);
                 if (first) this.openInTab(first);
             });
             this.exampleDialog = dlg;
@@ -878,12 +878,16 @@ export class MainForm extends Form {
      * **The file a console project starts in**: the source that declares its
      * `main` function, else its first source; "" when it has neither. A project
      * with `main` has no form to put on screen, and examples/ledger opened on
-     * *Nothing open* with its one file behind a collapsed tree.
+     * *Nothing open* with its one file behind a collapsed tree. **A manifest
+     * with no `sources` loads every `.js` it has** -- examples/webhook, http,
+     * serve and session -- so those are the sources then; `files` is the
+     * project's scan.
      */
-    static mainFile(dir, manifest) {
+    static mainFile(dir, manifest, files = []) {
         const main = typeof manifest.main === "string" ? manifest.main : "";
         const sources = Array.isArray(manifest.sources)
-            ? manifest.sources.filter((s) => typeof s === "string") : [];
+            ? manifest.sources.filter((s) => typeof s === "string")
+            : files.filter((f) => File.IsExtension(f, "js")).sort();
         if (!main || !sources.length) return "";
         const declares = (s) => {
             try { return File.Load(File.Join(dir, s)).includes(`function ${main}(`); }

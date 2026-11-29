@@ -450,6 +450,20 @@ function* p_welcome(ide) {
             eq("...and a console example opens on the file its main is declared in",
                ide.activeFile, "Main.js");
         }
+        /* ...and so does one whose manifest names no `sources`, which loads
+         * every `.js` it has: examples/webhook opened on *Nothing open* after
+         * the first fix, which read `sources` alone. */
+        ide.BtnWelcomeExample.Click();
+        const bareDlg = ide.exampleDialog;
+        if (bareDlg) {
+            bareDlg.base = exBase;
+            bareDlg.LstExamples.Index = bareDlg.examples.findIndex((e) => e.name === "webhook");
+            bareDlg.BtnExOpen.Click();
+            yield* until(() => ide.project &&
+                File.Absolute(ide.project) === File.Absolute(File.Join(exBase, "webhook")));
+            eq("...also when its manifest names no sources",
+               ide.activeFile, "Main.js");
+        }
         /* Opened from the examples, a new project or the next copy does not
          * go in among them. */
         openFresh(ide, "examples/hello");
