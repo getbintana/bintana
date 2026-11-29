@@ -25,7 +25,25 @@ cd "$(dirname "$0")/.."
 BINTANA=${BINTANA:-./build/bintana}
 [[ -x $BINTANA ]] || { echo "try.sh: no build at $BINTANA -- cmake --build build" >&2; exit 1; }
 
+# **And a private display is not a private session.** A file chooser, a print
+# dialog, `OpenUri` and a notification go through the desktop portal, which is
+# a service of the session bus: on the user's bus it is the user's portal, on
+# their screen. So the program gets a bus of its own -- and the bus is started
+# *inside* `xvfb-run`, because a portal the bus activates inherits the bus's
+# environment: `dbus-run-session -- tests/try.sh` (the old advice) gave it the
+# caller's DISPLAY, and the file chooser of examples/sheets opened on the real
+# desktop while the document portal mounted itself over /run/user/<uid>/doc.
+# Hence the runtime directory of its own, and no WAYLAND_DISPLAY: GTK prefers
+# Wayland when it is set, which is the real screen again.
 if [[ -n ${HEADLESS-1} ]]; then
-    exec xvfb-run -a "$BINTANA" "$@"
+    command -v dbus-run-session >/dev/null ||
+        { echo "try.sh: dbus-run-session is missing (the dbus package)" >&2; exit 1; }
+    runtime=$(mktemp -d "${TMPDIR:-/tmp}/try-runtime.XXXXXX")
+    xvfb-run -a env -u WAYLAND_DISPLAY GDK_BACKEND=x11 \
+        XDG_RUNTIME_DIR="$runtime" \
+        dbus-run-session -- "$BINTANA" "$@"
+    status=$?
+    rm -rf --one-file-system "$runtime"
+    exit $status
 fi
 exec "$BINTANA" "$@"

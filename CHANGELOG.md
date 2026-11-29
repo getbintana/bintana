@@ -91,6 +91,9 @@ three controls, a handler, a run -- and what got in the way.
 - **A saved form says `Expand: true` once**, not beside the `HExpand` and
   `VExpand` it already means: every expanding control of a form saved from the
   designer grew two lines.
+- **`tests/try.sh` runs the program on a bus of its own, inside its virtual
+  display.** A file chooser, a print dialog or a notification went through the
+  desktop portal of the caller's session -- the real screen.
 
 ### IDE
 

@@ -240,11 +240,20 @@ portal is a service of the *real* session: `Printer.Send` run under
 `tests/try.sh` or an `Xvfb :97` of one's own put the dialog **on the user's
 screen**, and the program sat waiting for an answer from there -- four dialogs
 left behind, which the program's exit does not close, because they are the
-portal's. Anything that can reach a portal -- printing, a file chooser through
-the portal, `Desktop`/`OpenUri`, notifications -- runs only under a private
-bus as well: `dbus-run-session -- tests/try.sh <project>`, where no portal
-answers and GTK falls back to its own dialog inside the virtual display.
-Measured 2026-11-07, the hard way.
+portal's. Measured 2026-11-07, the hard way.
+
+**And a private bus is not private either unless it is started inside the
+display.** A private bus still activates the portals (their service files are
+the system's), and **an activated service inherits the bus daemon's
+environment**: `dbus-run-session -- tests/try.sh`, the advice that stood here,
+started the daemon with the caller's `DISPLAY` and `XDG_RUNTIME_DIR`, so
+`xdg-desktop-portal-gtk` drew on `:0` and `xdg-document-portal` mounted itself
+over `/run/user/<uid>/doc` -- examples/sheets' *Open...* went to the real
+desktop on 2026-11-28. `tests/try.sh` now does it in the right order by itself
+(`xvfb-run`, then `dbus-run-session` with a runtime directory of its own and no
+`WAYLAND_DISPLAY`); a hand-made `Xvfb` needs the same: export `DISPLAY`,
+`XDG_RUNTIME_DIR` and `HOME` first, then start the bus, and read
+`/proc/<dbus-daemon>/environ` once to be sure.
 
 
 Some things the suite cannot see: rendering, real key and pointer delivery,

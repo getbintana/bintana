@@ -1158,7 +1158,9 @@ check("nothing was pushed out of the panel", box.Dump().includes("hidden") === f
 ```
 
 **An ad-hoc probe is a project, and `tests/try.sh <dir>` runs one** without
-putting it on anybody's screen. It is `xvfb-run` around the binary, and it exists
+putting it on anybody's screen. It is `xvfb-run` around a session bus of its own
+around the binary -- that order, so a portal the bus starts for a file chooser or
+a print dialog draws on the virtual display too -- and it exists
 because `HEADLESS` is read by the runner and *not* by `bintana`: `HEADLESS=1
 ./build/bintana <dir>` looks like the safe thing right up until the window opens. Two
 files under a scratch directory and a `print` of what they measured is how most
