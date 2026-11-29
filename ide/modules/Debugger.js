@@ -640,6 +640,8 @@ export class Debugger {
                      : Locale.Text("\n[finished with code {0}]\n", code));
         this.fill();
         this.ide.refresh();
+        /* What the program wrote, as `Runner.finished` does. */
+        if (this.ide.project) this.ide.listFiles();
         if (code !== 0 && !asked) this.ide.runner.findErrorLine();
     }
 

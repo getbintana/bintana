@@ -328,6 +328,11 @@ export class Runner {
 
         ide.running = false;
         ide.refresh();
+        /* **What the run wrote is the project's too.** examples/ledger says
+         * "wrote expenses.pdf" and the tree went on showing three files: a
+         * run changes the disk like a save does, so it ends where a save
+         * does. */
+        if (ide.project) ide.listFiles();
 
         if (this.capture) this.captured(this.capture);
         this.capture = null;

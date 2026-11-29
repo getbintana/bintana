@@ -19568,6 +19568,7 @@ function* p_launch(ide) {
               '        print("hello from tabs");\n' +
               '        print("args: " + Application.Arguments.join(","));\n' +
               '        print("env: " + Environment.Get("BTA_DEMO", "none"));\n' +
+              '        File.Save("run-wrote-this.txt", "x");\n' +
               '        Application.Quit(0);\n' +
               '    }\n' +
               '    Ok_Click() {}\n' +
@@ -19630,6 +19631,12 @@ function* p_running(ide) {
                   JSON.stringify(out));
             eq("Run re-enables when the child exits", ide.BtnRun.Enabled, true);
             eq("Stop disables when the child exits", ide.BtnStop.Enabled, false);
+            /* **And what it wrote is in the tree** without anybody asking:
+             * examples/ledger said "wrote expenses.pdf" beside a tree that
+             * went on showing three files. */
+            check("a file the run wrote is in the tree",
+                  ide.FileTree.Exists("run-wrote-this.txt"),
+                  JSON.stringify(ide.classes.files));
             profiled();
         });
     };
@@ -19668,6 +19675,8 @@ function* p_running(ide) {
                 }
                 eq("Run with profiling re-enables when the child exits",
                    ide.MnuProfile.Enabled, true);
+                File.Delete(File.Join(ide.project, "run-wrote-this.txt"));
+                ide.listFiles();
                 report();
             });
         };

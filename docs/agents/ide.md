@@ -1861,6 +1861,11 @@ did wrong, each fixed and asserted in `tests/ide` (the runtime's half is in
   form example's first form on screen for the reason it gives -- *Nothing
   open* asks the person to know which file to look at -- and examples/ledger
   opened on exactly that, its tree collapsed. `welcome` opens the ledger copy.
+- **A run that ends relists the project** (`listFiles` from
+  `Runner.finished` and the debugger's end). `listFiles` is "everything that
+  changes a file on disk ends here", and a run is one: examples/ledger's PDF
+  was not in the tree until something else refreshed it. `running`'s child
+  writes a file and the tree is asked for it.
 - **The report designer's band names are translated and stay in the margin**:
   *Report header* and the rest were English, and drawn over the band's own
   content (the logo, the *Category* heading) since nothing held them to the
