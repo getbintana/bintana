@@ -314,6 +314,9 @@ three controls, a handler, a run -- and what got in the way.
   their forms declare -- `i18n` had *Anchors...* in English -- and
   `tests/ide` holds every example with a catalogue to it. `markdown` hands a
   web address to `Desktop.OpenUri` and its messages to the catalogue.
+- `pomodoro`: the notification and the paused tooltip are whole sentences for
+  the catalogue; "min" and the parentheses were built around the translated
+  part.
 - `invoices`: its self-test still read `Grid` after the control was renamed
   `Grid1` (a reserved name), so `tests/odbc.sh` failed on both databases.
 

@@ -108,7 +108,10 @@ class PomodoroForm extends Form {
         const text = phase === "Work"
             ? Locale.Text("Time to focus")
             : Locale.Text("Time to rest");
-        Notification.Send(Locale.Text("Pomodoro"), `${text}: ${minutes} min`);
+        /* One sentence for the catalogue, with the number as a placeholder:
+         * built with a template, "min" was the one word never translated. */
+        Notification.Send(Locale.Text("Pomodoro"),
+                          Locale.Text("{0}: {1} min", text, String(minutes)));
     }
 
     tick() {
@@ -141,7 +144,7 @@ class PomodoroForm extends Form {
         const ss = String(left % 60).padStart(2, "0");
         const text = `${this.phaseName()} ${mm}:${ss}`;
         LblStatus.Text = text;
-        this.tray.Tooltip = this.paused ? `${text} (${Locale.Text("paused")})` : text;
+        this.tray.Tooltip = this.paused ? Locale.Text("{0} (paused)", text) : text;
     }
 
     pause() {
