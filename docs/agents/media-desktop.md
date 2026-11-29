@@ -474,6 +474,19 @@ Three more, measured with it:
   second window brought forward mid-run, and the private bus above. The first draft
   asked for a `Form.Active` that does not exist; the lesson is the usual one, that
   the missing feature was a missing sentence, now in the member's own comment.
+  **And it was wrong for the window in front with nothing focused in it**
+  (2026-11-29). `contains_focus` turns `false` the moment the control that had
+  the focus is disabled, while the window is still active -- synchronous, with
+  or without a window manager -- and `examples/backup` disables Back up while
+  it runs, so its toast went to the person watching it. A form now answers
+  `gtk_window_is_active` first and `contains_focus` after (a bare Xvfb never
+  activates a window, so `contains_focus` is still what answers there).
+  `Application.ActiveForm()` is GTK's `get_active_window`: the last window
+  focused, which stays the same while **another application** is in front --
+  the IDE asked it alone and never sent a notification. Both are asserted in
+  `tests/windowing.sh`, the second against `tests/windowing/other`, a process
+  of its own (a second form of the same application would be what
+  `ActiveForm()` answers with).
   `examples/backup` and `examples/webhook` are the callers for `Gzip`/`Notification`
   and for `Random`/`Hmac`/`Verify`; the second is a test (`ExampleWebhook`), the first
   is by hand because a window does not end.

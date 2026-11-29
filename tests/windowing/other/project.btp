@@ -1,0 +1,6 @@
+{
+  "name": "windowing-other",
+  "id": "org.bintana.WindowingOther",
+  "startup": "Other",
+  "sources": ["Other.js"]
+}

@@ -94,6 +94,12 @@ three controls, a handler, a run -- and what got in the way.
 - **A saved `ComboBox` writes its `Items` and not the choice they make**: the
   `Index: 0` and the `Text` of the first row that assigning them picks came
   out beside them, two lines for one item added in the designer.
+- **A form is `Focused` while its window is the active one**, also with no
+  control focused in it: disabling the control that had the focus turned it
+  `false` for the window in front, and `examples/backup` sent its "done"
+  notification to the person looking at it. `Application.ActiveForm()` says
+  what it is: the last form focused, which stays so while another
+  application is in front (`tests/windowing.sh` asserts both).
 - **`tests/try.sh` runs the program on a bus of its own, inside its virtual
   display.** A file chooser, a print dialog or a notification went through the
   desktop portal of the caller's session -- the real screen.

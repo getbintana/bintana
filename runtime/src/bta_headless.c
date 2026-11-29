@@ -191,8 +191,11 @@ static void install_application(JSContext *ctx, JSValueConst global,
      *   the form of the application's active window, or `null` when that
      *   window is not one of the program's forms (a `Message`, a dialog of
      *   another kind). It is what a timer callback has when it wants the
-     *   window a person is looking at; a project with a `main` has no window,
-     *   so it is always `null`
+     *   window a person was last looking at: **the application's last
+     *   focused window, which stays so while another application is in
+     *   front** -- whether the person is looking at it now is that form's
+     *   `Focused`. A project with a `main` has no window, so it is always
+     *   `null`
      */
     JS_SetPropertyStr(ctx, application, "ActiveForm",
                       JS_NewCFunction(ctx, js_application_no_form, "ActiveForm", 0));

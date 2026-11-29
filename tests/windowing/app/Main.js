@@ -127,5 +127,51 @@ class Main extends Form {
         eq("and goes with the window's turn", viewable() - 2, 0);
         b.Close();
         yield* this.until(1, 0);
+
+        /* **A form is focused while its window is the active one**, whatever
+         * holds the focus inside it. Disabling the control that had the focus
+         * leaves the window with none, and `Focused` said `false` while the
+         * window was still the one in front: examples/backup disables Back up
+         * while it runs and asks `Focused` before its toast, so the toast went
+         * to a person looking at the window. */
+        const c = new Form();
+        c.Text = "windowing: C";
+        c.Resize(240, 120);
+        const go = new Button();
+        go.Name = "WinGo";
+        go.Text = "Go";
+        c.Add(go);
+        c.Show();
+        go.SetFocus();
+        for (let i = 0; i < 60 && !(c.Focused && go.Focused); i++) yield 100;
+        eq("a form just shown is the one focused", c.Focused, true);
+        go.Enabled = false;
+        yield 300;
+        eq("...and stays so with its focused control disabled", c.Focused, true);
+        c.Close();
+        yield* this.until(1, 0);
+
+        /* **Behind another application, a form is still the application's
+         * `ActiveForm()`**: it is the last one focused, not the one in front,
+         * and `Focused` is what says which. The IDE asked `ActiveForm()` alone
+         * whether to send a desktop notification, so it never sent one: the
+         * answer was its own window whatever the person was looking at. */
+        this.SetFocus();
+        for (let i = 0; i < 30 && !this.Focused; i++) yield 100;
+        let otherDone = false;
+        const otherDir = File.Join(Application.Directory, "..", "other");
+        Exec([Application.Executable, otherDir], {}, () => {}, () => { otherDone = true; });
+        let otherWin = "";
+        for (let i = 0; i < 60 && !otherWin; i++) {
+            otherWin = Exec.Wait(["xdotool", "search", "--onlyvisible", "--name", "^windowing: other$"])
+                           .Output.trim().split("\n")[0] || "";
+            if (!otherWin) yield 100;
+        }
+        check("another application's window comes up", otherWin !== "");
+        if (otherWin) Exec.Wait(["xdotool", "windowactivate", otherWin]);
+        for (let i = 0; i < 40 && this.Focused; i++) yield 100;
+        eq("behind it, this form is not focused", this.Focused, false);
+        eq("...and is still the application's ActiveForm", Application.ActiveForm() === this, true);
+        for (let i = 0; i < 100 && !otherDone; i++) yield 100;
     }
 }

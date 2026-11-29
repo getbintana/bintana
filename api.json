@@ -12617,7 +12617,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "",
-          "Doc": "whether the focus is **within** it, which is why a `TextBox` answers `true` while the focus really sits on the entry inside it. **On a `Form` it is also whether the window is the one the user is in**: it turns `false` when another window is activated and `true` again when this one is -- measured under a window manager -- which is what a program asks before deciding a notification is worth sending",
+          "Doc": "whether the focus is **within** it, which is why a `TextBox` answers `true` while the focus really sits on the entry inside it. **On a `Form` it is whether the window is the one the user is in**: it turns `false` when another window is activated and `true` again when this one is -- measured under a window manager -- and stays `true` while the window is in front with no control focused (the one that had the focus disabled), which is what a program asks before deciding a notification is worth sending",
           "Native": true
         },
         {
@@ -13332,7 +13332,7 @@
           "Params": 0,
           "Signature": "()",
           "Returns": "Form|null",
-          "Doc": "the form of the application's active window, or `null` when that window is not one of the program's forms (a `Message`, a dialog of another kind). It is what a timer callback has when it wants the window a person is looking at; a project with a `main` has no window, so it is always `null`",
+          "Doc": "the form of the application's active window, or `null` when that window is not one of the program's forms (a `Message`, a dialog of another kind). It is what a timer callback has when it wants the window a person was last looking at: **the application's last focused window, which stays so while another application is in front** -- whether the person is looking at it now is that form's `Focused`. A project with a `main` has no window, so it is always `null`",
           "Native": true
         },
         {

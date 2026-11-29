@@ -2645,6 +2645,15 @@ static JSValue w_get_focused(JSContext *ctx, JSValueConst this_val)
     if (!w)
         return JS_EXCEPTION;
 
+    /* A form is focused while its window is the active one, whatever holds the
+     * focus inside it. Disabling the control that had the focus leaves the
+     * window with none, and `contains_focus` then said `false` for the window
+     * in front: examples/backup disables Back up while it runs, and sent its
+     * "done" toast to the person looking at it. Asked first and not instead,
+     * because the active flag needs a window system that says so. */
+    if (GTK_IS_WINDOW(w->gtk) && gtk_window_is_active(GTK_WINDOW(w->gtk)))
+        return JS_TRUE;
+
     GtkEventControllerFocus *focus = g_object_get_data(G_OBJECT(w->gtk), FOCUS_KEY);
     return JS_NewBool(ctx, focus &&
                            gtk_event_controller_focus_contains_focus(focus));
@@ -8638,10 +8647,12 @@ static const JSCFunctionListEntry widget_props[] = {
     /* Focused
      *   whether the focus is **within** it, which is why a `TextBox` answers
      *   `true` while the focus really sits on the entry inside it. **On a
-     *   `Form` it is also whether the window is the one the user is in**: it
+     *   `Form` it is whether the window is the one the user is in**: it
      *   turns `false` when another window is activated and `true` again when
-     *   this one is -- measured under a window manager -- which is what a
-     *   program asks before deciding a notification is worth sending
+     *   this one is -- measured under a window manager -- and stays `true`
+     *   while the window is in front with no control focused (the one that
+     *   had the focus disabled), which is what a program asks before
+     *   deciding a notification is worth sending
      */
     JS_CGETSET_DEF("Focused", w_get_focused, NULL),
     /* Expand

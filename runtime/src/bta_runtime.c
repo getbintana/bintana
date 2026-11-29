@@ -1082,7 +1082,10 @@ static bool install_globals(BtaApp *app)
      *   the form of the application's active window, or `null` when that
      *   window is not one of the program's forms (a `Message`, a dialog of
      *   another kind). It is what a timer callback has when it wants the
-     *   window a person is looking at
+     *   window a person was last looking at: **the application's last
+     *   focused window, which stays so while another application is in
+     *   front** -- whether the person is looking at it now is that form's
+     *   `Focused`
      */
     JS_SetPropertyStr(ctx, application, "ActiveForm",
                       JS_NewCFunction(ctx, js_app_active_form, "ActiveForm", 0));
