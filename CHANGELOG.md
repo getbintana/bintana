@@ -341,6 +341,9 @@ three controls, a handler, a run -- and what got in the way.
   the catalogue; "min" and the parentheses were built around the translated
   part.
 - `usage`: a double click (or Enter) on a folder opens it, as Open does.
+- `gpx`: the map's `Draw` no longer shows the attribution or rewrites the
+  status line while GTK is drawing -- two "Trying to snapshot … without a
+  current allocation" warnings every run -- but after the frame.
 - `invoices`: the status line, where a database error is said, showed "…":
   it was `HAlign: Start` with `Ellipsize`, so it had no width to show
   anything in. Its `--selftest` measures it.

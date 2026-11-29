@@ -35,6 +35,16 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   handler is called with a 0x0 frame, and nothing is drawn. A test that asserts
   anything about a real frame has to size the surface first, and the palette gives
   a placed one 240x160.
+- **A `Draw` that shows, hides or relabels another control warns** (2026-11-29).
+  `Draw` runs inside GTK's snapshot of the window, and a control made visible or
+  given new text there is snapshotted before it has an allocation: `Trying to
+  snapshot BtaFixed without a current allocation`, and a `GtkLabel`'s for the
+  label. examples/gpx did both -- the map's attribution shown when a tile was
+  painted, the status line rewritten with the cache's counts -- and the two
+  warnings came every run from the IDE. Measured gone over three runs once both
+  moved to a `Timer.After(0)` after the frame. Nothing in the runtime refuses
+  it, since a setter cannot know it is inside a snapshot; the reference page
+  says it under *What goes wrong*.
 - **`Save()` is why the drawing tests are not screenshots.** It runs the same
   `Draw` against an image surface, synchronously, so `Dump()` can be asserted
   call by call with no waiting for GTK to paint; the on-screen path is a separate

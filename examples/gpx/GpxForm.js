@@ -195,12 +195,24 @@ class GpxForm extends Form {
         if (Credits.Visible !== (painted > 0))
             Credits.Visible = painted > 0;
         this.painted = painted;
+        this.afterFrame();
 
         /* The status counts what the cache did, and a cache hit happens in
          * here -- so this is where the line is brought up to date.  Only when
          * the text changes, so a frame does not relayout a label for saying
-         * the same thing. */
-        this.showStats();
+         * the same thing -- and after the frame, like the attribution. */
+    }
+
+    /* What a `Draw` owes the rest of the window, once the frame is over: one
+     * queued turn however many frames ask before it runs. */
+    afterFrame() {
+        if (this.frameOwed) return;
+        this.frameOwed = true;
+        Timer.After(0, () => {
+            this.frameOwed = false;
+            Credits.Visible = this.painted > 0;
+            this.showStats();
+        });
     }
 
     /* A point turned about the middle of the frame, `degrees` clockwise (the
