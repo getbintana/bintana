@@ -341,6 +341,9 @@ three controls, a handler, a run -- and what got in the way.
   the catalogue; "min" and the parentheses were built around the translated
   part.
 - `usage`: a double click (or Enter) on a folder opens it, as Open does.
+- `invoices`: the status line, where a database error is said, showed "…":
+  it was `HAlign: Start` with `Ellipsize`, so it had no width to show
+  anything in. Its `--selftest` measures it.
 - `invoices`: its self-test still read `Grid` after the control was renamed
   `Grid1` (a reserved name), so `tests/odbc.sh` failed on both databases.
 

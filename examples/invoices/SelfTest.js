@@ -48,6 +48,11 @@ export class SelfTest {
                             "the database it may use");
         if (f.LblStatus.Style === "error")
             throw new Error(f.LblStatus.Text);
+        /* The status line is where a database error is said, and it was
+         * `HAlign: Start` with `Ellipsize`: no width of its own, so every
+         * sentence came out as "…". */
+        expect("the status line has room to be read", f.LblStatus.Bounds().Width > 200,
+               f.LblStatus.Bounds().Width);
 
         f.Store.Execute("DELETE FROM lines");
         f.Store.Execute("DELETE FROM invoices");

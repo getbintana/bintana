@@ -637,7 +637,8 @@ check on a failure reads `Code`, the SQLSTATE, and never the text.
 
 **`examples/invoices` runs there too**: its `--selftest` -- two invoices typed
 into the bar (a price with a comma), a third refused in the middle of its
-lines, a delete -- once on sqliteodbc and once on PostgreSQL, on a virtual
+lines, a delete, and the status line wide enough to read -- once on
+sqliteodbc and once on PostgreSQL, on a virtual
 display through `tests/try.sh`, and the script compares the one line it
 prints. The self-test empties its tables, so it refuses to run unless
 `INVOICES_ODBC` names the database.
