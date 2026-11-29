@@ -1856,6 +1856,11 @@ did wrong, each fixed and asserted in `tests/ide` (the runtime's half is in
   is the Output -- ended in English. The `strings` phase now runs the IDE's
   extractor over `ide/` and holds `ide/po/es.po` to translating every msgid
   it finds, fuzzy counting as not translated; it found only these two.
+- **A console example opens on its `main`** (`MainForm.mainFile`: the source
+  that declares the function, else the first). `openExample` already put a
+  form example's first form on screen for the reason it gives -- *Nothing
+  open* asks the person to know which file to look at -- and examples/ledger
+  opened on exactly that, its tree collapsed. `welcome` opens the ledger copy.
 - **The report designer's band names are translated and stay in the margin**:
   *Report header* and the rest were English, and drawn over the band's own
   content (the logo, the *Category* heading) since nothing held them to the

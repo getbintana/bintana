@@ -283,6 +283,8 @@ three controls, a handler, a run -- and what got in the way.
   another, which had none.
 - **A run ends in the IDE's language**: "[finished ok]" and "[finished with
   code N]" were the two lines of the Output the catalogue never saw.
+- **A console example opens on the file its `main` is declared in**, as a
+  form example opens on its first form; `ledger` opened on *Nothing open*.
 - **A run, a test run or an export that ends behind another application is a
   desktop notification**, as it was meant to be: the IDE asked
   `Application.ActiveForm()` alone, which answers with its own window

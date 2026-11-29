@@ -433,6 +433,23 @@ function* p_welcome(ide) {
         eq("and the copy is the project open", ide.project && File.Absolute(ide.project),
            File.Absolute(exCopy));
         eq("...with its first form on screen", ide.activeFile, "Form1.form");
+
+        /* **A console example has no form, and opens on its `main`.**
+         * examples/ledger opened on *Nothing open*, its one file behind a
+         * collapsed tree; it opens on the file that declares `Main` now. */
+        ide.BtnWelcomeExample.Click();
+        const conDlg = ide.exampleDialog;
+        check("the list offers the console example",
+              !!conDlg && conDlg.examples.some((e) => e.name === "ledger"));
+        if (conDlg) {
+            conDlg.base = exBase;
+            conDlg.LstExamples.Index = conDlg.examples.findIndex((e) => e.name === "ledger");
+            conDlg.BtnExOpen.Click();
+            yield* until(() => ide.project &&
+                File.Absolute(ide.project) === File.Absolute(File.Join(exBase, "ledger")));
+            eq("...and a console example opens on the file its main is declared in",
+               ide.activeFile, "Main.js");
+        }
         /* Opened from the examples, a new project or the next copy does not
          * go in among them. */
         openFresh(ide, "examples/hello");

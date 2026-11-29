@@ -861,15 +861,35 @@ export class MainForm extends Form {
                 /* **Its first form on screen**, as a new project's is: an
                  * example opened on *Nothing open* asked the person to know
                  * which of its files is the one to look at. */
-                let startup = "";
-                try { startup = File.LoadJson(File.Join(dir, "project.btp")).startup || ""; }
-                catch (e) { startup = ""; }
+                let manifest = {};
+                try { manifest = File.LoadJson(File.Join(dir, "project.btp")) || {}; }
+                catch (e) { manifest = {}; }
+                const startup = typeof manifest.startup === "string" ? manifest.startup : "";
                 const form = startup ? this.classes.formOfClass(startup) : null;
-                if (form) this.openInTab(form);
+                const first = form || MainForm.mainFile(dir, manifest);
+                if (first) this.openInTab(first);
             });
             this.exampleDialog = dlg;
         });
         return dlg;
+    }
+
+    /*
+     * **The file a console project starts in**: the source that declares its
+     * `main` function, else its first source; "" when it has neither. A project
+     * with `main` has no form to put on screen, and examples/ledger opened on
+     * *Nothing open* with its one file behind a collapsed tree.
+     */
+    static mainFile(dir, manifest) {
+        const main = typeof manifest.main === "string" ? manifest.main : "";
+        const sources = Array.isArray(manifest.sources)
+            ? manifest.sources.filter((s) => typeof s === "string") : [];
+        if (!main || !sources.length) return "";
+        const declares = (s) => {
+            try { return File.Load(File.Join(dir, s)).includes(`function ${main}(`); }
+            catch (e) { return false; }
+        };
+        return sources.find(declares) || sources[0];
     }
 
     /*
