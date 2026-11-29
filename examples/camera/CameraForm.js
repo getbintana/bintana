@@ -385,12 +385,7 @@ class CameraForm extends Form {
 
     wrote(path) {
         this._last = path;
-        /* A button does not ellipsize, and in a window laid out by position
-         * its words are its width: "Photo 2026-11-29 08.56.46.png" made the
-         * window eleven pixels wider than the form. The start is what every
-         * name shares, so that is what goes; the whole path is the tooltip. */
-        const name = File.Name(path);
-        BtnLast.Text    = name.length > 24 ? `…${name.slice(-23)}` : name;
+        BtnLast.Text    = File.Name(path);
         BtnLast.Tooltip = path;
         this.showButtons();
     }

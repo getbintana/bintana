@@ -2486,6 +2486,11 @@ static JSValue w_set_shadow(JSContext *ctx, JSValueConst this_val, JSValueConst 
 
 enum { COLOR_BG, COLOR_FG };
 
+/* What was written, beside the parsed spelling the style sheet is made from:
+ * a getter answering `gdk_rgba_to_string`'s `rgb(224,27,36)` for a `#e01b24`
+ * made every saved form rewrite every colour it had (examples/i18n). */
+#define COLOR_WRITTEN_KEY(magic) ((magic) == COLOR_BG ? "bta-bg-written" : "bta-fg-written")
+
 static JSValue w_get_color(JSContext *ctx, JSValueConst this_val, int magic)
 {
     BtaWidget *w = bta_this(ctx, this_val);
@@ -2493,7 +2498,8 @@ static JSValue w_get_color(JSContext *ctx, JSValueConst this_val, int magic)
         return JS_EXCEPTION;
 
     const char *c = magic == COLOR_BG ? w->background : w->foreground;
-    return JS_NewString(ctx, c ? c : "");
+    const char *written = c ? g_object_get_data(G_OBJECT(w->gtk), COLOR_WRITTEN_KEY(magic)) : NULL;
+    return JS_NewString(ctx, written ? written : c ? c : "");
 }
 
 static JSValue w_set_color(JSContext *ctx, JSValueConst this_val,
@@ -2517,6 +2523,8 @@ static JSValue w_set_color(JSContext *ctx, JSValueConst this_val,
         }
         parsed = gdk_rgba_to_string(&rgba);
     }
+    g_object_set_data_full(G_OBJECT(w->gtk), COLOR_WRITTEN_KEY(magic),
+                           *s ? g_strdup(s) : NULL, g_free);
     JS_FreeCString(ctx, s);
 
     char **slot = magic == COLOR_BG ? &w->background : &w->foreground;
@@ -8730,7 +8738,8 @@ static const JSCFunctionListEntry widget_props[] = {
      *   theme paints a surface with a class, and a control that has to be on the
      *   same ground as another one wears the same class. `""` restores the
      *   theme's. The **exception** to `Style`, for when the colour is data — a
-     *   status, a category, a swatch
+     *   status, a category, a swatch. It reads back as it was written
+     *   (`"#e01b24"`, `"white"`), so a saved form keeps its spelling
      */
     JS_CGETSET_MAGIC_DEF("Background", w_get_color, w_set_color, COLOR_BG),
     /* Foreground

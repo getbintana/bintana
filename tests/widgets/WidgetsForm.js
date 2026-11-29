@@ -726,7 +726,7 @@ const TESTS = [
     "Modules", "FreeNames", "Imports", "Records", "DataBinding", "SettableCache",
     "Time", "Zone",
     "Stopwatch", "UndoStack", "TestEq", "Network", "Sockets", "SerialPort", "Udp", "WebSocket", "Inhibit",
-    "Shortcut", "Decimal", "FieldDecimal",
+    "Shortcut", "ButtonEllipsize", "Decimal", "FieldDecimal",
     /* Early on purpose: they show windows of their own, and the pushed-surface
      * assertions in the async tail measure a form on the frame it settles. See
      * the note below. */
@@ -21613,6 +21613,16 @@ class Form1 extends Form {
         eq("an opaque colour round-trips", p.Background, "rgb(32,64,96)");
         p.Foreground = "rgba(32,64,96,0.5)";
         eq("and one with alpha too", p.Foreground, "rgba(32,64,96,0.5)");
+        /* **And any other spelling comes back as it was written**: the getter
+         * answered GDK's `rgb(224,27,36)` for a `#e01b24`, and every form saved
+         * from the designer rewrote every colour it had (examples/i18n). */
+        p.Background = "#e01b24";
+        eq("a hex colour reads back as written", p.Background, "#e01b24");
+        eq("...and is saved as written", p.Serialize().properties.Background, "#e01b24");
+        p.Foreground = "white";
+        eq("so does a name", p.Foreground, "white");
+        p.Background = "";
+        eq("and the empty answer is the theme's again", p.Background, "");
         /* A ground is a value or it is nothing, and a **reference is neither**:
          * `gdk_rgba_parse` knows the spellings that carry a value, so a theme's
          * own name is refused here -- the word `transparent` with it. A control
@@ -27662,6 +27672,39 @@ export class UriChild extends Form {
                  waiting--;
              });
         waiting++;
+    }
+
+    /*
+     * **A button's caption can give up its tail instead of widening it.** Its
+     * natural width is its words, and placed by position nothing caps them:
+     * examples/camera's link to the last file, a timestamped name, made the
+     * window wider than the form. Asserted by what is drawn, both ways and
+     * with an icon beside the words.
+     */
+    testButtonEllipsize() {
+        const words = "Photo 2026-11-29 08.56.46.png, and a good deal more than that";
+        const b = new Button();
+        this.Fixed1.Add(b);
+        b.Text  = words;
+        b.Width = 120;
+
+        eq("a button does not ellipsize unless asked", b.Ellipsize, false);
+        check("and saves nothing about it", !("Ellipsize" in b.Serialize().properties));
+        until("a long caption makes it wider than it asked", () => b.Bounds().Width > 160, () => {
+            b.Ellipsize = true;
+            until("...and Ellipsize keeps it to its width", () => b.Bounds().Width <= 124, () => {
+                eq("Ellipsize reads back", b.Ellipsize, true);
+                eq("and is saved", b.Serialize().properties.Ellipsize, true);
+                eq("the caption is still all of it", b.Text, words);
+
+                b.Icon = "list-add-symbolic";
+                until("...with an icon beside the words too", () => b.Bounds().Width <= 124, () => {
+                    b.Ellipsize = false;
+                    until("and off, the words are its width again",
+                          () => b.Bounds().Width > 160, () => b.Delete());
+                });
+            });
+        });
     }
 
     /* --- Shortcut ------------------------------------------------------------

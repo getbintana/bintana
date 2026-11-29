@@ -2582,6 +2582,7 @@ static void build_button(BtaWidget *w)
  */
 #define BTN_TEXT_KEY "bta-button-text"
 #define BTN_ICON_KEY "bta-button-icon"
+#define BTN_ELLIPSIZE_KEY "bta-button-ellipsize"
 
 static const char *button_stored(BtaWidget *w, const char *key)
 {
@@ -2804,8 +2805,59 @@ static void button_rebuild(BtaWidget *w)
         gtk_button_set_label(GTK_BUTTON(w->gtk), text);
     }
 
+    /* Ellipsize reaches the caption wherever the face put it: the button's own
+     * label, or the one beside the icon. A rebuilt face is a new label, so it
+     * is applied on every rebuild and not once. */
+    {
+        bool       on    = g_object_get_data(G_OBJECT(w->gtk), BTN_ELLIPSIZE_KEY) != NULL;
+        GtkWidget *child = gtk_button_get_child(GTK_BUTTON(w->gtk));
+        GtkWidget *label = GTK_IS_LABEL(child) ? child : NULL;
+
+        if (!label && GTK_IS_BOX(child))
+            for (GtkWidget *c = gtk_widget_get_first_child(child); c;
+                 c = gtk_widget_get_next_sibling(c))
+                if (GTK_IS_LABEL(c)) label = c;
+        /* Both ways: `gtk_button_set_label` keeps the label it already has. */
+        if (label) {
+            gtk_label_set_ellipsize(GTK_LABEL(label),
+                                    on ? PANGO_ELLIPSIZE_END : PANGO_ELLIPSIZE_NONE);
+            gtk_label_set_max_width_chars(GTK_LABEL(label), on ? 1 : -1);
+        }
+    }
+
     /* The face decides whether the tooltip is what it is called by. */
     bta_a11y_refresh(w);
+}
+
+/*
+ * Ellipsize: the caption stays one line and gives up its tail.
+ *
+ * A button's natural width is its words, and where controls are placed by
+ * position nothing else caps it: examples/camera's link to the last file,
+ * "Photo 2026-11-29 08.56.46.png", made the window eleven pixels wider than
+ * the form. `Label` has had this; a button had to have its text cut in code.
+ */
+static JSValue button_get_ellipsize(JSContext *ctx, JSValueConst this_val)
+{
+    BtaWidget *w = bta_this(ctx, this_val);
+    if (!w)
+        return JS_EXCEPTION;
+    return JS_NewBool(ctx, g_object_get_data(G_OBJECT(w->gtk), BTN_ELLIPSIZE_KEY) != NULL);
+}
+
+static JSValue button_set_ellipsize(JSContext *ctx, JSValueConst this_val, JSValueConst val)
+{
+    BtaWidget *w = bta_this(ctx, this_val);
+    if (!w)
+        return JS_EXCEPTION;
+
+    int on = JS_ToBool(ctx, val);
+    if (on < 0)
+        return JS_EXCEPTION;
+
+    g_object_set_data(G_OBJECT(w->gtk), BTN_ELLIPSIZE_KEY, on ? GINT_TO_POINTER(1) : NULL);
+    button_rebuild(w);
+    return JS_UNDEFINED;
 }
 
 static JSValue button_store(JSContext *ctx, JSValueConst this_val,
@@ -2931,6 +2983,12 @@ static const JSCFunctionListEntry button_props[] = {
      *   icon
      */
     JS_CGETSET_DEF("Icon", button_get_icon, button_set_icon),
+    /* Ellipsize
+     *   one line, and a caption longer than the button ends in "…" instead
+     *   of widening it -- give the button a `Width`, since its words are
+     *   what it is otherwise as wide as
+     */
+    JS_CGETSET_DEF("Ellipsize", button_get_ellipsize, button_set_ellipsize),
     /* Default
      *   Enter on this form presses it. The keyboard only — `Style:
      *   "suggested-action"` is the looks
@@ -6398,6 +6456,12 @@ static const JSCFunctionListEntry togglebutton_props[] = {
      *   dropped in silence
      */
     JS_CGETSET_DEF("Icon",  button_get_icon, button_set_icon),
+    /* Ellipsize
+     *   one line, and a caption longer than the button ends in "…" instead
+     *   of widening it -- give the button a `Width`, since its words are
+     *   what it is otherwise as wide as
+     */
+    JS_CGETSET_DEF("Ellipsize", button_get_ellipsize, button_set_ellipsize),
     /* Active
      *   whether it is in. Assigning it **raises `Click`**
      */

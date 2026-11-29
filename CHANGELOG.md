@@ -91,6 +91,13 @@ three controls, a handler, a run -- and what got in the way.
 - **A saved form says `Expand: true` once**, not beside the `HExpand` and
   `VExpand` it already means: every expanding control of a form saved from the
   designer grew two lines.
+- **`Button.Ellipsize`** (and `ToggleButton`'s): a caption longer than the
+  button ends in "…" instead of widening it. Placed by position, a button's
+  words were its width, and `examples/camera`'s link to the last file made the
+  window wider than the form.
+- **`Background` and `Foreground` read back as they were written**: `#e01b24`
+  came back as `rgb(224,27,36)`, and every form saved from the designer
+  rewrote every colour it had.
 - **A saved `ComboBox` writes its `Items` and not the choice they make**: the
   `Index: 0` and the `Text` of the first row that assigning them picks came
   out beside them, two lines for one item added in the designer.

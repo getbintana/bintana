@@ -1020,6 +1020,20 @@ control; a program drawing for paper pins its ink, as `lib/report` does and
   window showed a black square: the window paints nothing, and something between
   it and the screen does not blend (that xfwm4 on llvmpipe, or GDK not taking an
   ARGB visual there). Settle it on a real compositing desktop before relying on it.
+- **And it reads back as it was written** (2026-11-29). The setter keeps
+  `gdk_rgba_to_string`'s spelling for the style sheet, and the getter answered
+  with it: `#e01b24` came back `rgb(224,27,36)`, `white` came back
+  `rgb(255,255,255)`, and every form the designer saved rewrote every colour it
+  had (examples/i18n). The written text is kept beside it on the widget
+  (`bta-bg-written`/`bta-fg-written`) and answered first; the parsed one still
+  makes the CSS.
+- **A `Button` ellipsizes on request** (`Ellipsize`, 2026-11-29). Its natural
+  width is its words, and in a `Fixed` that is the width it gets: a timestamped
+  file name in examples/camera's link widened the window eleven pixels past the
+  form. `button_rebuild` applies it to whichever label the face has -- the
+  button's own, or the one beside an icon -- both ways on every rebuild, since
+  `gtk_button_set_label` keeps the label it already has. `ToggleButton`, which
+  shares the functions but not the table, has the row too.
 
 - **A `Shortcut` of `space` never fires, the same as `Return`.** `GtkWindow`
   binds space to `activate-focus` and Enter to `activate-default`, and its own

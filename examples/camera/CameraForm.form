@@ -36,7 +36,6 @@
       "type": "Video",
       "name": "Preview",
       "properties": {
-        "Fit": "Contain",
         "HAlign": "Fill",
         "Height": 360,
         "VAlign": "Fill",
@@ -51,9 +50,7 @@
       "properties": {
         "Focusable": false,
         "Height": 40,
-        "Shortcut": [
-          "p"
-        ],
+        "Shortcut": "p",
         "Style": "suggested-action",
         "Text": "Photo",
         "Tooltip": "P",
@@ -69,9 +66,7 @@
       "properties": {
         "Focusable": false,
         "Height": 40,
-        "Shortcut": [
-          "r"
-        ],
+        "Shortcut": "r",
         "Text": "Record",
         "Tooltip": "R",
         "VAlign": "End",
@@ -98,12 +93,12 @@
       "name": "BtnLast",
       "properties": {
         "AccessibleName": "Open the last file",
+        "Ellipsize": true,
         "Enabled": false,
         "Focusable": false,
         "HAlign": "Fill",
         "Height": 40,
         "Style": "link",
-        "Text": "",
         "VAlign": "End",
         "Width": 218,
         "X": 450,
@@ -118,7 +113,6 @@
         "HAlign": "Fill",
         "Height": 24,
         "Style": "dim-label",
-        "Text": "",
         "VAlign": "End",
         "Width": 656,
         "X": 12,
