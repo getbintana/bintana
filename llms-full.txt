@@ -8912,8 +8912,10 @@ to `MainForm`, which shows the Toast there.
 panel's text where the old `Message.Info` was.
 
 **A task that can outlast the person's attention says so off the window.**
-`MainForm.notify` asks `Application.ActiveForm()`: a Toast in that form when any
-IDE window is active, `Notification.Send` otherwise -- another application in
+`MainForm.notify` asks `activeForm()` -- `Application.ActiveForm()` when that
+form is `Focused`, since `ActiveForm()` alone stays the IDE's last window while
+another application is in front: a Toast in that form when an IDE window is
+the one in front, `Notification.Send` otherwise -- another application in
 front, or the window minimized. `alert` is the same for a failure whose
 `Message`/Problems row is already the answer: it adds only the notification,
 never a second Toast. `Notification.OnActivate` brings the IDE forward. The
@@ -10421,8 +10423,9 @@ Walked 2026-11-28 on a private Xvfb at the IDE's starting size (1100x720), in
 Spanish: `hello`, `calculator`, `todo`, `notes`, `stopwatch`, in a second
 round `files`, `contacts`, `table`, `clients`, `bound` and `quote`, in a third
 `kanban`, `plan`, `report`, `charts`, `sales` and `agenda`, in a fourth
-`drawing`, `viewer`, `sheets`, `composites`, `i18n` and `markdown`, and in a
-fifth `tictactoe`, `flood`, `vector`, `subclass`, `pomodoro` and `clock`, each opened as a
+`drawing`, `viewer`, `sheets`, `composites`, `i18n` and `markdown`, in a
+fifth `tictactoe`, `flood`, `vector`, `subclass`, `pomodoro` and `clock`, and
+in a sixth `ledger`, `usage`, `backup`, `factory`, `downloads` and `qr`, each opened as a
 copy, read, run and changed through the designer and the editor. What the IDE
 did wrong, each fixed and asserted in `tests/ide` (the runtime's half is in
 `layout.md` and `widgets.md`):
@@ -10521,6 +10524,37 @@ did wrong, each fixed and asserted in `tests/ide` (the runtime's half is in
   `tests` phase activates the IDE-selected row; activating row 0 instead
   changed the selection, cleared it through `Select`, and passed without the
   fix.
+- **A run's last line goes through the catalogue** (`Runner.finished`,
+  `Debugger`): "[finished ok]" and "[finished with code N]" were literals
+  beside a translated "[stopped]", so examples/ledger -- whose whole result
+  is the Output -- ended in English. The `strings` phase now runs the IDE's
+  extractor over `ide/` and holds `ide/po/es.po` to translating every msgid
+  it finds, fuzzy counting as not translated; it found only these two.
+- **A console example opens on its `main`** (`MainForm.mainFile`: the source
+  that declares the function, else the first). `openExample` already put a
+  form example's first form on screen for the reason it gives -- *Nothing
+  open* asks the person to know which file to look at -- and examples/ledger
+  opened on exactly that, its tree collapsed. `welcome` opens the ledger copy.
+- **A run that ends relists the project** (`listFiles` from
+  `Runner.finished` and the debugger's end). `listFiles` is "everything that
+  changes a file on disk ends here", and a run is one: examples/ledger's PDF
+  was not in the tree until something else refreshed it. `running`'s child
+  writes a file and the tree is asked for it.
+- **The IDE is in front when its active form is `Focused`**
+  (`MainForm.activeForm`). `Application.ActiveForm()` is GTK's
+  `get_active_window`, the last window focused, and it stays the IDE's while
+  another application is in front -- measured, and now asserted in
+  `tests/windowing.sh`, since a bare Xvfb activates nothing. So `notify` and
+  `alert` never sent a desktop notification. `export` gives `ActiveForm` that
+  shape (a form that is not `Focused`) and expects the notification.
+- **Run configurations' hint wraps beside the buttons** (`LblLcDefaults`:
+  `Wrap`, 218 wide). It was one line 220 wide in a `Fixed` holding a sentence
+  of 355 in English, so it ran on under Cancel and Save. `launch` measures it
+  against Cancel's left edge.
+- **A written handler gets one blank line, not two** (`insertMethod`): it
+  put a newline before the method whatever the class ended with, and a body
+  that closed on a blank line (examples/usage) got a second. `handlers` makes
+  the class end that way before writing one.
 - **The report designer's band names are translated and stay in the margin**:
   *Report header* and the rest were English, and drawn over the band's own
   content (the logo, the *Category* heading) since nothing held them to the
@@ -12532,6 +12566,19 @@ Three more, measured with it:
   second window brought forward mid-run, and the private bus above. The first draft
   asked for a `Form.Active` that does not exist; the lesson is the usual one, that
   the missing feature was a missing sentence, now in the member's own comment.
+  **And it was wrong for the window in front with nothing focused in it**
+  (2026-11-29). `contains_focus` turns `false` the moment the control that had
+  the focus is disabled, while the window is still active -- synchronous, with
+  or without a window manager -- and `examples/backup` disables Back up while
+  it runs, so its toast went to the person watching it. A form now answers
+  `gtk_window_is_active` first and `contains_focus` after (a bare Xvfb never
+  activates a window, so `contains_focus` is still what answers there).
+  `Application.ActiveForm()` is GTK's `get_active_window`: the last window
+  focused, which stays the same while **another application** is in front --
+  the IDE asked it alone and never sent a notification. Both are asserted in
+  `tests/windowing.sh`, the second against `tests/windowing/other`, a process
+  of its own (a second form of the same application would be what
+  `ActiveForm()` answers with).
   `examples/backup` and `examples/webhook` are the callers for `Gzip`/`Notification`
   and for `Random`/`Hmac`/`Verify`; the second is a test (`ExampleWebhook`), the first
   is by hand because a window does not end.
@@ -16737,7 +16784,7 @@ and a TagLib wrapper worked through.
 # Testing
 
 ```sh
-./tests/run.sh                          # all seven projects, 12062 assertions
+./tests/run.sh                          # all seven projects, 12083 assertions
 ./tests/run.sh widgets                  # one project
 ./tests/run.sh widgets record           # one test of it
 ./tests/run.sh ide designer             # one project, stopping after a phase of it
@@ -16745,7 +16792,7 @@ and a TagLib wrapper worked through.
 ./tests/check.sh                        # every project's `bintana check`, no window
 ./tests/check-strict.sh                 # ...and the IDE and examples with warnings failing too
 ./tests/keyring.sh                      # the File provider: 0600 under 0700, no temporary
-./tests/windowing.sh                    # with a window manager (xfwm4 on Xvfb): popovers go with the window's turn
+./tests/windowing.sh                    # with a window manager (xfwm4 on Xvfb): popovers go with the window's turn, `Focused` and `ActiveForm()` behind another application
 ./tests/odbc.sh                         # Database.Odbc through real drivers: 187 checks, and examples/invoices on both engines
 ./tests/pack.sh                         # lib/package, the packaging step's output: 179 assertions
 ./tests/headless.sh                     # the metadata host: no toolkit in the link, the same Widget.* answers

@@ -1743,8 +1743,9 @@ Walked 2026-11-28 on a private Xvfb at the IDE's starting size (1100x720), in
 Spanish: `hello`, `calculator`, `todo`, `notes`, `stopwatch`, in a second
 round `files`, `contacts`, `table`, `clients`, `bound` and `quote`, in a third
 `kanban`, `plan`, `report`, `charts`, `sales` and `agenda`, in a fourth
-`drawing`, `viewer`, `sheets`, `composites`, `i18n` and `markdown`, and in a
-fifth `tictactoe`, `flood`, `vector`, `subclass`, `pomodoro` and `clock`, each opened as a
+`drawing`, `viewer`, `sheets`, `composites`, `i18n` and `markdown`, in a
+fifth `tictactoe`, `flood`, `vector`, `subclass`, `pomodoro` and `clock`, and
+in a sixth `ledger`, `usage`, `backup`, `factory`, `downloads` and `qr`, each opened as a
 copy, read, run and changed through the designer and the editor. What the IDE
 did wrong, each fixed and asserted in `tests/ide` (the runtime's half is in
 `layout.md` and `widgets.md`):
@@ -1843,13 +1844,6 @@ did wrong, each fixed and asserted in `tests/ide` (the runtime's half is in
   `tests` phase activates the IDE-selected row; activating row 0 instead
   changed the selection, cleared it through `Select`, and passed without the
   fix.
-- **The IDE is in front when its active form is `Focused`**
-  (`MainForm.activeForm`). `Application.ActiveForm()` is GTK's
-  `get_active_window`, the last window focused, and it stays the IDE's while
-  another application is in front -- measured, and now asserted in
-  `tests/windowing.sh`, since a bare Xvfb activates nothing. So `notify` and
-  `alert` never sent a desktop notification. `export` gives `ActiveForm` that
-  shape (a form that is not `Focused`) and expects the notification.
 - **A run's last line goes through the catalogue** (`Runner.finished`,
   `Debugger`): "[finished ok]" and "[finished with code N]" were literals
   beside a translated "[stopped]", so examples/ledger -- whose whole result
@@ -1866,6 +1860,13 @@ did wrong, each fixed and asserted in `tests/ide` (the runtime's half is in
   changes a file on disk ends here", and a run is one: examples/ledger's PDF
   was not in the tree until something else refreshed it. `running`'s child
   writes a file and the tree is asked for it.
+- **The IDE is in front when its active form is `Focused`**
+  (`MainForm.activeForm`). `Application.ActiveForm()` is GTK's
+  `get_active_window`, the last window focused, and it stays the IDE's while
+  another application is in front -- measured, and now asserted in
+  `tests/windowing.sh`, since a bare Xvfb activates nothing. So `notify` and
+  `alert` never sent a desktop notification. `export` gives `ActiveForm` that
+  shape (a form that is not `Focused`) and expects the notification.
 - **Run configurations' hint wraps beside the buttons** (`LblLcDefaults`:
   `Wrap`, 218 wide). It was one line 220 wide in a `Fixed` holding a sentence
   of 355 in English, so it ran on under Cancel and Save. `launch` measures it
