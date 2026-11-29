@@ -91,6 +91,9 @@ three controls, a handler, a run -- and what got in the way.
 - **A saved form says `Expand: true` once**, not beside the `HExpand` and
   `VExpand` it already means: every expanding control of a form saved from the
   designer grew two lines.
+- **A saved `ComboBox` writes its `Items` and not the choice they make**: the
+  `Index: 0` and the `Text` of the first row that assigning them picks came
+  out beside them, two lines for one item added in the designer.
 - **`tests/try.sh` runs the program on a bus of its own, inside its virtual
   display.** A file chooser, a print dialog or a notification went through the
   desktop portal of the caller's session -- the real screen.

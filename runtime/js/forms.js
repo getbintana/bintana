@@ -411,6 +411,21 @@ function collectProperties(widget, isRoot, parentIsFixed) {
         delete out.HExpand;
         delete out.VExpand;
     }
+
+    /*
+     * **What `Items` chooses is not a choice.** Assigning a drop-down's rows
+     * chooses the first one (unless `AllowEmpty`), so a `ComboBox` saved from
+     * the designer carried `Index: 0` and `Text` -- that first row's words --
+     * beside its `Items`: examples/flood gained both from one size added to
+     * the list. `Text` is the chosen row, which `Index` already says (and the
+     * loader applies `Index` after `Items`), so with `Items` written it never
+     * is; and an `Index` is written only when it is not the one `Items` picks.
+     */
+    if (widget instanceof ComboBox && Array.isArray(out.Items)) {
+        const picks = widget.AllowEmpty || out.Items.length === 0 ? -1 : 0;
+        if (out.Index === picks) delete out.Index;
+        delete out.Text;
+    }
     return out;
 }
 

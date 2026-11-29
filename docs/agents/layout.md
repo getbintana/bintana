@@ -34,6 +34,11 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   The halves go when `Expand: true` is written, the `Caption` reasoning one
   level up; a half on its own is still written. Loading is unchanged: old
   files with all three load the same. `tests/widgets`' `Serializer`.
+  **A `ComboBox` is the same shape**: assigning `Items` chooses the first row,
+  so `Index: 0` and `Text` (that row's words) differed from a fresh control and
+  were written beside the list -- examples/flood gained both from one size
+  added. With `Items` written, `Text` never is (the loader applies `Index`
+  after `Items`), and `Index` only when it is not the one `Items` picks.
 - **A `Scroller` follows the focus, and to the far edge of anything wider than
   it** (2026-11-25). The slot is not scrollable by itself, so
   `gtk_scrolled_window_set_child` puts a `GtkViewport` around it, and a viewport

@@ -1036,6 +1036,17 @@ class WidgetsForm extends Form {
         eq("...and one half on its own is written as that half",
            JSON.stringify(half.Serialize().properties), JSON.stringify({ VExpand: true }));
 
+        /* A drop-down's rows choose the first: written beside them, the
+         * `Index: 0` and the `Text` they made said it again (examples/flood). */
+        const sizes = new ComboBox();
+        sizes.Items = ["Small", "Large"];
+        eq("a drop-down's rows are written without the choice they make",
+           JSON.stringify(sizes.Serialize().properties), JSON.stringify({ Items: ["Small", "Large"] }));
+        sizes.Index = 1;
+        eq("...and a choice of its own is its index, not its words too",
+           JSON.stringify(sizes.Serialize().properties),
+           JSON.stringify({ Index: 1, Items: ["Small", "Large"] }));
+
         /* The real test: serialise, load, and serialise again. */
         const original = this.Serialize();
         eq("format tag", original.format, "bintana-form/1");
