@@ -10424,8 +10424,10 @@ Spanish: `hello`, `calculator`, `todo`, `notes`, `stopwatch`, in a second
 round `files`, `contacts`, `table`, `clients`, `bound` and `quote`, in a third
 `kanban`, `plan`, `report`, `charts`, `sales` and `agenda`, in a fourth
 `drawing`, `viewer`, `sheets`, `composites`, `i18n` and `markdown`, in a
-fifth `tictactoe`, `flood`, `vector`, `subclass`, `pomodoro` and `clock`, and
-in a sixth `ledger`, `usage`, `backup`, `factory`, `downloads` and `qr`, each opened as a
+fifth `tictactoe`, `flood`, `vector`, `subclass`, `pomodoro` and `clock`, in a
+sixth `ledger`, `usage`, `backup`, `factory`, `downloads` and `qr`, and in a
+seventh `webhook`, `serve`, `pulse`, `uptime` and `invoices` (on sqliteodbc, as
+`tests/odbc.sh` runs it), each opened as a
 copy, read, run and changed through the designer and the editor. What the IDE
 did wrong, each fixed and asserted in `tests/ide` (the runtime's half is in
 `layout.md` and `widgets.md`):
@@ -10534,7 +10536,11 @@ did wrong, each fixed and asserted in `tests/ide` (the runtime's half is in
   that declares the function, else the first). `openExample` already put a
   form example's first form on screen for the reason it gives -- *Nothing
   open* asks the person to know which file to look at -- and examples/ledger
-  opened on exactly that, its tree collapsed. `welcome` opens the ledger copy.
+  opened on exactly that, its tree collapsed. **A manifest with no `sources`
+  loads every `.js`**, and the first version read `sources` alone, so
+  examples/webhook, http, serve and session still opened on *Nothing open*;
+  the scan's `.js` files stand in for them. `welcome` opens a ledger copy and
+  a webhook copy.
 - **A run that ends relists the project** (`listFiles` from
   `Runner.finished` and the debugger's end). `listFiles` is "everything that
   changes a file on disk ends here", and a run is one: examples/ledger's PDF
@@ -10550,7 +10556,10 @@ did wrong, each fixed and asserted in `tests/ide` (the runtime's half is in
 - **Run configurations' hint wraps beside the buttons** (`LblLcDefaults`:
   `Wrap`, 218 wide). It was one line 220 wide in a `Fixed` holding a sentence
   of 355 in English, so it ran on under Cancel and Save. `launch` measures it
-  against Cancel's left edge.
+  against Cancel's left edge. **And in Spanish it is three lines**, the last
+  below the window's edge at 512 high: the form is 540 now, its bottom-anchored
+  controls moved with it, and `launch` measures the catalogue's sentence --
+  the suite runs in English, where two lines fit and the first fix looked done.
 - **A written handler gets one blank line, not two** (`insertMethod`): it
   put a newline before the method whatever the class ended with, and a body
   that closed on a blank line (examples/usage) got a second. `handlers` makes
@@ -16784,7 +16793,7 @@ and a TagLib wrapper worked through.
 # Testing
 
 ```sh
-./tests/run.sh                          # all seven projects, 12083 assertions
+./tests/run.sh                          # all seven projects, 12086 assertions
 ./tests/run.sh widgets                  # one project
 ./tests/run.sh widgets record           # one test of it
 ./tests/run.sh ide designer             # one project, stopping after a phase of it
@@ -17420,7 +17429,8 @@ check on a failure reads `Code`, the SQLSTATE, and never the text.
 
 **`examples/invoices` runs there too**: its `--selftest` -- two invoices typed
 into the bar (a price with a comma), a third refused in the middle of its
-lines, a delete -- once on sqliteodbc and once on PostgreSQL, on a virtual
+lines, a delete, and the status line wide enough to read -- once on
+sqliteodbc and once on PostgreSQL, on a virtual
 display through `tests/try.sh`, and the script compares the one line it
 prints. The self-test empties its tables, so it refuses to run unless
 `INVOICES_ODBC` names the database.

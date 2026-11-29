@@ -1744,8 +1744,10 @@ Spanish: `hello`, `calculator`, `todo`, `notes`, `stopwatch`, in a second
 round `files`, `contacts`, `table`, `clients`, `bound` and `quote`, in a third
 `kanban`, `plan`, `report`, `charts`, `sales` and `agenda`, in a fourth
 `drawing`, `viewer`, `sheets`, `composites`, `i18n` and `markdown`, in a
-fifth `tictactoe`, `flood`, `vector`, `subclass`, `pomodoro` and `clock`, and
-in a sixth `ledger`, `usage`, `backup`, `factory`, `downloads` and `qr`, each opened as a
+fifth `tictactoe`, `flood`, `vector`, `subclass`, `pomodoro` and `clock`, in a
+sixth `ledger`, `usage`, `backup`, `factory`, `downloads` and `qr`, and in a
+seventh `webhook`, `serve`, `pulse`, `uptime` and `invoices` (on sqliteodbc, as
+`tests/odbc.sh` runs it), each opened as a
 copy, read, run and changed through the designer and the editor. What the IDE
 did wrong, each fixed and asserted in `tests/ide` (the runtime's half is in
 `layout.md` and `widgets.md`):
