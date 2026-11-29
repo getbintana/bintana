@@ -41,6 +41,7 @@ class VideoForm extends Form {
         CmbClips.Index = 0;
 
         this._cue   = null;
+        this.loading = null;   /* the clip being loaded, until it plays */
         this._clock = Timer.Every(250, () => this.tick());
         this.playSelected();
     }
@@ -62,6 +63,7 @@ class VideoForm extends Form {
 
         Vid.Uri = CLIPS[i][1];
         LblStatus.Text = `Loading ${CLIPS[i][0]}…`;
+        this.loading = CLIPS[i][0];
         try {
             Vid.Play();
         } catch (e) {
@@ -74,6 +76,13 @@ class VideoForm extends Form {
         const dur = Vid.Duration;
 
         LblPos.Text = dur < 0 ? `${pos} / live` : `${pos} / ${dur.toFixed(1)}`;
+
+        /* Nothing says "loaded" either: the clip has arrived when the position
+         * moves, and "Loading…" stayed under a picture that was playing. */
+        if (this.loading && Vid.Position > 0) {
+            LblStatus.Text = `Playing ${this.loading}.`;
+            this.loading = null;
+        }
 
         /*
          * Buffering is polled like the position, and for the same reason: it
@@ -153,6 +162,7 @@ class VideoForm extends Form {
      * to ask for, `Unreachable` is a camera to retry -- while the message is
      * the sentence to show. Here the line shows both. */
     Vid_Error(msg, kind) {
+        this.loading = null;
         LblStatus.Text = `${kind}: ${msg}`;
     }
 }
