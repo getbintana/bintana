@@ -107,6 +107,7 @@ function wavSeconds(path) {
 class RecorderForm extends Form {
 
     _rec   = null;      /* the recording pipeline, or null */
+    _recPath = null;    /* the file it writes */
     _play  = null;      /* the playback pipeline, or null */
     _tick  = null;      /* the timer repainting while it records */
     _watch = null;      /* and the watch the seconds come from */
@@ -139,6 +140,7 @@ class RecorderForm extends Form {
         LblWhere.Text = this._dir
             ? Locale.Text("Saving to {0}", this._dir)
             : Locale.Text("No Music folder: Record will ask where to save.");
+        LblWhere.Tooltip = "";
     }
 
     /* The chooser, once for both roads into it: Record with nowhere to put
@@ -187,7 +189,9 @@ class RecorderForm extends Form {
         pipe.Bus.On("eos", () => this.finished(path));
         pipe.Bus.On("element", (name, fields) => this.level(name, fields));
 
-        this._rec   = pipe;
+        this._rec     = pipe;
+        this._recPath = path;
+        this.showWhere();          /* a failure before may have taken the line */
         this._watch = new Stopwatch().Start();
         this._tick  = Timer.Every(200, () => this.tick());
         this.showButtons();
@@ -256,7 +260,20 @@ class RecorderForm extends Form {
         this.stopClock();
         Meter.Value = 0;
         this.showButtons();
-        LblStatus.Text = message + (kind ? " (" + kind + ")" : "");
+
+        /* The file was opened when the pipeline started; one that failed
+         * before any sound reached it is an empty .wav, one per attempt. */
+        const info = this._recPath ? File.Info(this._recPath) : null;
+        if (info && info.Size === 0) File.Delete(this._recPath);
+
+        /* The heading is one line in a large face, and GStreamer's sentences
+         * are long: "autoaudiosrc0-actual-src-opena: it could not be opened
+         * for reading" ran off the window. The heading says what happened;
+         * the line under it says why, and its tooltip all of it. */
+        const said = message + (kind ? " (" + kind + ")" : "");
+        LblStatus.Text = Locale.Text("Could not record.");
+        LblWhere.Text    = said;
+        LblWhere.Tooltip = said;
     }
 
     /* The timer repaints, the watch is what is read: stopping either without

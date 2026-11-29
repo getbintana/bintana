@@ -346,6 +346,11 @@ three controls, a handler, a run -- and what got in the way.
   current allocation" warnings every run -- but after the frame.
 - `gpx`, `feeds`, `kanban`, `charts` and `clients`: a count that can be one is
   a `Locale.Plural` ("1 thing the shape does not model", not "1 things").
+- `camera` and `recorder`: a recording that fails before any frame or sound
+  reaches it leaves no empty file behind (one more per retry). `recorder` says
+  "Could not record." in its heading and the reason on the line under it,
+  where the heading had cut GStreamer's sentence off; `camera`'s link to the
+  last file no longer widens the window with a long name.
 - `invoices`: the status line, where a database error is said, showed "…":
   it was `HAlign: Start` with `Ellipsize`, so it had no width to show
   anything in. Its `--selftest` measures it.
