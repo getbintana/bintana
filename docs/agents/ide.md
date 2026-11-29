@@ -232,8 +232,10 @@ to `MainForm`, which shows the Toast there.
 panel's text where the old `Message.Info` was.
 
 **A task that can outlast the person's attention says so off the window.**
-`MainForm.notify` asks `Application.ActiveForm()`: a Toast in that form when any
-IDE window is active, `Notification.Send` otherwise -- another application in
+`MainForm.notify` asks `activeForm()` -- `Application.ActiveForm()` when that
+form is `Focused`, since `ActiveForm()` alone stays the IDE's last window while
+another application is in front: a Toast in that form when an IDE window is
+the one in front, `Notification.Send` otherwise -- another application in
 front, or the window minimized. `alert` is the same for a failure whose
 `Message`/Problems row is already the answer: it adds only the notification,
 never a second Toast. `Notification.OnActivate` brings the IDE forward. The
@@ -1841,6 +1843,13 @@ did wrong, each fixed and asserted in `tests/ide` (the runtime's half is in
   `tests` phase activates the IDE-selected row; activating row 0 instead
   changed the selection, cleared it through `Select`, and passed without the
   fix.
+- **The IDE is in front when its active form is `Focused`**
+  (`MainForm.activeForm`). `Application.ActiveForm()` is GTK's
+  `get_active_window`, the last window focused, and it stays the IDE's while
+  another application is in front -- measured, and now asserted in
+  `tests/windowing.sh`, since a bare Xvfb activates nothing. So `notify` and
+  `alert` never sent a desktop notification. `export` gives `ActiveForm` that
+  shape (a form that is not `Focused`) and expects the notification.
 - **The report designer's band names are translated and stay in the margin**:
   *Report header* and the rest were English, and drawn over the band's own
   content (the logo, the *Category* heading) since nothing held them to the

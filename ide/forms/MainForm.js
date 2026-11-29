@@ -1303,7 +1303,14 @@ export class MainForm extends Form {
         this.sendNotification(text, options);
     }
 
-    activeForm() { return Application.ActiveForm(); }
+    /* The IDE window the person is in, or null. `Application.ActiveForm()` is
+     * the last one focused, and stays so while another application is in front
+     * (tests/windowing): asked alone, the IDE never sent a notification at all.
+     * Being in front is that form's `Focused`. */
+    activeForm() {
+        const form = Application.ActiveForm();
+        return form && form.Focused ? form : null;
+    }
     notificationsAllowed() { return Environment.Get("BINTANA_TEST") === null; }
 
     sendNotification(text, options) {

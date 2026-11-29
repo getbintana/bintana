@@ -14357,6 +14357,24 @@ function* p_export(ide) {
               !!sent && sent.body.includes("tar failed") &&
               sent.opts.Urgency === "High",
               JSON.stringify(sent));
+
+        /* **Behind another application is the IDE's own window, unfocused.**
+         * `Application.ActiveForm()` stays the last form focused while another
+         * program is in front -- measured with a window manager in
+         * tests/windowing, which a bare Xvfb cannot show -- so the IDE that
+         * asked it alone never sent a notification. Its answer here is that
+         * shape: this window, not in front. */
+        ide.activeForm = realActive;
+        const realAppActive = Application.ActiveForm;
+        Application.ActiveForm = () => ({ Focused: false });
+        try {
+            sent = null;
+            ide.alert(Locale.Text("Run finished"));
+            check("the last IDE window focused, not in front, is behind another application",
+                  !!sent && sent.body === Locale.Text("Run finished"), JSON.stringify(sent));
+        } finally {
+            Application.ActiveForm = realAppActive;
+        }
     } finally {
         Notification.Send        = realSend;
         ide.activeForm           = realActive;
