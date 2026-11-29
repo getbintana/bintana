@@ -4276,7 +4276,10 @@ static void elem_signal_marshal(GClosure *closure, GValue *ret,
     bool      on_main;
 
     (void)ret; (void)hint; (void)md;
-    if (n_params < 2 || n_params > 9)   /* the emitter, plus up to eight */
+    /* The emitter, plus none to eight. **None is a signal too**: `decodebin`'s
+     * `no-more-pads` carries nothing but the emitter, and a floor of two
+     * dropped it silently -- subscribed, and never called. */
+    if (n_params < 1 || n_params > 9)
         return;
     /* `sub` is alive -- the closure holds a reference -- but it may be
      * detached by now: checked, and the delivery's own reference taken, in

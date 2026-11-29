@@ -407,10 +407,14 @@ function decodebin() {
     const conv = pipe.Add(Media.Element("audioconvert"));
     const sink = pipe.Add(Media.Element("fakesink"));
     let added  = false;
+    let more   = false;
 
     owed++;
     fs.Link(dec);
     conv.Link(sink);
+    /* A signal that carries nothing but its emitter: the floor used to be one
+     * argument, and this one was subscribed and never called. */
+    dec.On("no-more-pads", () => { more = true; });
     dec.On("pad-added", pad => {
         added = true;
         check("decodebin's pad-added carries a Pad",
@@ -422,6 +426,8 @@ function decodebin() {
         settle(m + " (" + k + ")");
     });
     pipe.Bus.On("eos", () => {
+        check("decodebin's no-more-pads, a signal with no arguments, is delivered",
+              more);
         if (!added)
             settle("the pad was never announced");
         else
