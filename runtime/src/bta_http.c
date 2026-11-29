@@ -199,6 +199,7 @@ struct HttpSave {
     goffset        received;  /* bytes written so far */
     goffset        total;     /* the declared length, or -1 */
     gint64         reported;  /* monotonic time of the last report */
+    goffset        said;      /* `received` as of the last report: the end says the rest */
     bool           orphan;
     HttpSaveTick   tick;      /* when a block arrives and after it is written, `report` at most ten a second; may be NULL */
     HttpSaveEnd    end;       /* once: NULL error is the file in place */
@@ -1331,6 +1332,24 @@ static char *http_error_text(const char *who, const char *url, const char *detai
     return g_strdup_printf("%s: cannot reach '%s': %s", who, url, detail);
 }
 
+/*
+ * ...and the one for a server that **did** answer and then stopped: a status
+ * arrived, and the body did not. "cannot reach" sent the reader to the
+ * network for a server that was there -- examples/uptime said it of a local
+ * server streaming slower than its Timeout. The record's `Status` carries the
+ * answer it gave.
+ */
+static char *http_failure_text(const char *who, const char *url, const char *detail,
+                               SoupMessage *msg)
+{
+    guint status = msg ? soup_message_get_status(msg) : 0;
+
+    if (status > 0)
+        return g_strdup_printf("%s: '%s' answered %u and then stopped: %s",
+                               who, url, status, detail);
+    return http_error_text(who, url, detail);
+}
+
 /* The record a callback is handed, from a sentence already made. */
 static JSValue http_error_record(JSContext *ctx, const char *msg, const char *kind,
                                  int status)
@@ -1359,26 +1378,6 @@ static JSValue http_throw_text(JSContext *ctx, const char *msg, const char *kind
     return JS_Throw(ctx, ex);
 }
 
-/* The blocking twin: a Wait throws where the callbacks would have been handed
- * the record, the File.Load mold. `Kind` and `Status` ride on what is thrown
- * for the same reason they ride on the record -- a caller that catches has to
- * be able to tell a timeout from a name that does not resolve without reading
- * the prose back. */
-static JSValue http_throw_error(JSContext *ctx, const char *who, const char *url,
-                                const char *kind, const char *detail, int status)
-{
-    char   *msg = http_error_text(who, url, detail);
-    JSValue ex;
-
-    JS_ThrowPlainError(ctx, "%s", msg);
-    g_free(msg);
-    ex = JS_GetException(ctx);
-    if (JS_IsObject(ex)) {
-        JS_SetPropertyStr(ctx, ex, "Kind", JS_NewString(ctx, kind));
-        JS_SetPropertyStr(ctx, ex, "Status", JS_NewInt32(ctx, status));
-    }
-    return JS_Throw(ctx, ex);
-}
 
 /* ------------------------------------------------------- saving to a file */
 
@@ -1645,8 +1644,10 @@ static void on_http_save_written(GObject *src, GAsyncResult *res, gpointer data)
     gint64 now    = g_get_monotonic_time();
     bool   report = now - s->reported >= HTTP_SAVE_REPORT_US;
 
-    if (report)
+    if (report) {
         s->reported = now;
+        s->said     = s->received;
+    }
     if (s->tick)
         s->tick(s, report, s->data);
     /* The tick runs the program's `Progress`, which may have stopped the
@@ -1840,9 +1841,10 @@ static void http_deliver_failure(HttpJob *job, const char *kind, const char *msg
 
 static void http_deliver_error(HttpJob *job, const char *kind, const char *detail)
 {
-    char *msg = http_error_text(job->who, job->url, detail);
+    char *msg    = http_failure_text(job->who, job->url, detail, job->msg);
+    int   status = job->msg ? (int)soup_message_get_status(job->msg) : 0;
 
-    http_deliver_failure(job, kind, msg, 0);
+    http_deliver_failure(job, kind, msg, status);
     g_free(msg);
 }
 
@@ -2261,6 +2263,32 @@ static void on_http_save_tick(HttpSave *s, bool report, gpointer data)
 static void on_http_save_end(HttpSave *s, GError *err, bool local, gpointer data)
 {
     HttpJob *job = data;
+
+    /* **What arrived since the last report is said before the end.** Reports
+     * are ten a second at most, so a burst that came in under that and was
+     * followed by nothing -- a stall, a deadline -- was never told: a stalled
+     * download in examples/downloads showed an empty bar over 200 kB that had
+     * arrived. Called here and not through `tick`, which also re-arms the
+     * guard of a flight that is over. */
+    if (s->received != s->said && JS_IsFunction(job->ctx, job->on_progress)) {
+        JSContext *ctx     = job->ctx;
+        JSValue    argv[3] = { JS_NewInt64(ctx, (int64_t)s->received),
+                               JS_NewInt64(ctx, (int64_t)s->total), job->handle };
+
+        s->said = s->received;
+        job->calling = true;
+        JSValue r = JS_Call(ctx, job->on_progress, JS_UNDEFINED, 3, (JSValueConst *)argv);
+        if (JS_IsException(r))
+            bta_dump_error(ctx);
+        JS_FreeValue(ctx, r);
+        bta_drain_jobs(JS_GetRuntime(ctx));
+        job->calling = false;
+        if (job->dead) {
+            job->save = NULL;
+            http_job_free(job);
+            return;
+        }
+    }
 
     job->save = NULL;                /* the chain frees itself */
     if (!err) {
@@ -3657,6 +3685,18 @@ static void on_http_wait_save_end(HttpSave *s, GError *err, bool local, gpointer
 {
     HttpWaitState *w = data;
 
+    /* What arrived since the last report, as `on_http_save_end` says it. */
+    if (s->received != s->said && JS_IsFunction(w->ctx, w->progress)) {
+        JSValue argv[2] = { JS_NewInt64(w->ctx, (int64_t)s->received),
+                            JS_NewInt64(w->ctx, (int64_t)s->total) };
+        JSValue r = JS_Call(w->ctx, w->progress, JS_UNDEFINED, 2, (JSValueConst *)argv);
+
+        s->said = s->received;
+        if (JS_IsException(r))
+            bta_dump_error(w->ctx);
+        JS_FreeValue(w->ctx, r);
+    }
+
     w->save_done  = true;
     w->saved_len  = s->received;
     w->save_local = local;
@@ -3857,10 +3897,14 @@ static JSValue http_wait(JSContext *ctx, HttpClientData *c, SoupSession *sess,
             ex = http_throw_text(ctx, msgtext, kind, 0);
             g_free(msgtext);
         } else {
-            char *detail = g_strdup(bta_gerror_text(w.err));
+            /* A deadline is a cancel underneath, and GLib's sentence for it is
+             * "the operation was cancelled": the callback spelling says
+             * "timeout", and so does this one. */
+            char *msgtext = http_failure_text(who, url,
+                                              late ? "timeout" : bta_gerror_text(w.err), msg);
 
-            ex = http_throw_error(ctx, who, url, kind, detail, 0);
-            g_free(detail);
+            ex = http_throw_text(ctx, msgtext, kind, (int)soup_message_get_status(msg));
+            g_free(msgtext);
         }
         g_clear_error(&w.err);
         if (w.bytes)

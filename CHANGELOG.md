@@ -103,6 +103,12 @@ three controls, a handler, a run -- and what got in the way.
   `ColumnSpacing`, and applied last on load it set the rows to the columns'
   gap -- `examples/qr`'s options came back 8 and 8 from 6 and 8. Equal, the
   two are written as `Spacing`; apart, as themselves.
+- **`Http` says what it knows**: a server that answered and then stopped is
+  "'…' answered 200 and then stopped: timeout", with that `Status`, not
+  "cannot reach"; a `Wait`'s deadline says "timeout" and not GLib's "the
+  operation was cancelled"; and what arrived since the last `Progress` (ten a
+  second at most) is reported before the end, so a stalled download's bar
+  shows what came.
 - **A saved `ComboBox` writes its `Items` and not the choice they make**: the
   `Index: 0` and the `Text` of the first row that assigning them picks came
   out beside them, two lines for one item added in the designer.

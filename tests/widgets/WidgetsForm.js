@@ -30649,6 +30649,23 @@ export class UriChild extends Form {
             "        pass",
             "HTTPServer((\"127.0.0.1\", 8472), H).serve_forever()",
         ].join("\n")]);
+        /* And one that answers -- a status, headers, ten bytes -- and then
+         * says nothing more. */
+        const stalls = Exec(["python3", "-c", [
+            "from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer",
+            "import time",
+            "class H(BaseHTTPRequestHandler):",
+            "    def do_GET(self):",
+            "        self.send_response(200)",
+            "        self.send_header('Content-Length', '1000000')",
+            "        self.end_headers()",
+            "        self.wfile.write(b'0123456789'); self.wfile.flush()",
+            "        self.wfile.write(b'x' * 300000); self.wfile.flush()",
+            "        time.sleep(30)",
+            "    def log_message(self, *a):",
+            "        pass",
+            "ThreadingHTTPServer((\"127.0.0.1\", 8473), H).serve_forever()",
+        ].join("\n")]);
 
         /* The servers take a moment, and a cold python takes longer: ask
          * until one answers or the budget is gone. Counting tries instead of
@@ -30667,6 +30684,7 @@ export class UriChild extends Form {
         if (!up) {
             fast.Stop();
             slow.Stop();
+            stalls.Stop();
             return;
         }
 
@@ -30902,8 +30920,44 @@ export class UriChild extends Form {
         check("...on the deadline, not after thirty seconds",
               Date.now() - started < 3000, Date.now() - started);
 
+        /* **A server that answered is not one that cannot be reached.** It
+         * sent its status and then stopped, and the sentence said "cannot
+         * reach" -- sending the reader to the network for a server that was
+         * there (examples/uptime, against a slow one of its own). */
+        let stalled = null;
+        for (let i = 0; i < 60 && !stalled; i++) {
+            try {
+                Http.GetWait("http://127.0.0.1:8473/", { Timeout: 400 });
+            } catch (e) {
+                if (e.Status === 200) stalled = e;
+                else if (!e.message.includes("refused")) stalled = e;
+            }
+        }
+        check("a server that answered and stopped says so",
+              !!stalled && stalled.message.includes("answered 200 and then stopped") &&
+              !stalled.message.includes("cannot reach"), stalled && stalled.message);
+        eq("...with the status it gave", stalled && stalled.Status, 200);
+        eq("...and still a Timeout", stalled && stalled.Kind, "Timeout");
+        check("...whose sentence says timeout, not cancelled",
+              !!stalled && stalled.message.endsWith(": timeout"), stalled && stalled.message);
+        check("and so does the one that never answered", complaint.endsWith(": timeout"), complaint);
+
+        /* **And what arrived before it stopped is reported.** `Progress` is
+         * ten a second at most; a burst inside that, then nothing, was never
+         * told -- a stalled download showed an empty bar over what had come. */
+        Directory.Make(SCRATCH);
+        const partTo = File.Join(SCRATCH, "stalled.bin");
+        let lastSeen = -1, why = "";
+        try {
+            Http.GetWait("http://127.0.0.1:8473/",
+                         { Timeout: 400, SaveTo: partTo, Progress: (got) => { lastSeen = got; } });
+        } catch (e) { why = e.message; }
+        check("the last Progress before a stall is all that arrived", lastSeen === 300010,
+              `${lastSeen} -- ${why}`);
+
         fast.Stop();
         slow.Stop();
+        stalls.Stop();
     }
 
     /* --- Http -----------------------------------------------------------

@@ -72,6 +72,14 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   a file that is not there is read through `hashOf`, which does not throw. The
   `HttpSave` test is red in 22 assertions with the C taken out, and clean under
   ASan.
+- **"cannot reach" is for a server that was not reached** (2026-11-29,
+  `http_failure_text`). A status that arrived before the failure makes the
+  sentence *'…' answered 200 and then stopped: …*, with `Status` set:
+  examples/uptime said *cannot reach* of a local server streaming slower than
+  its `Timeout`, which sends the reader to the network. And a `Wait`'s
+  deadline said GLib's *the operation was cancelled* where the callback
+  spelling said *timeout*; it says *timeout* now (`testHttpWait`, with a
+  python server that sends its headers and ten bytes and then sleeps).
 - **A guard that expires is confirmed before it cancels** (`on_http_guard`).
   The guard and the reads it measures are sources of one main loop: a loop the
   program holds past the `Timeout` comes back to an expired guard *and* a block
