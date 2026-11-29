@@ -1023,6 +1023,18 @@ jobs:
           # On Windows' own PATH: this shell's has `/ucrt64/bin`, where a DLL
           # or a helper the tree forgot would be found anyway.
           PATH=/c/Windows/System32:/c/Windows "stage/$name/bin/bintana.exe" --version
+          # **The runtime parts load in Windows' own environment.** A part is a
+          # DLL that imports the host's own symbols from the `.exe`, and the
+          # first thing to go wrong with that -- a symbol not exported, a DLL
+          # only the part needs and the tree forgot -- leaves the host running
+          # and the part refused. `--parts` names the file it opened, or the
+          # sentence; each line must be a path (`D:\...`), not a sentence.
+          parts=$(PATH=/c/Windows/System32:/c/Windows "stage/$name/bin/bintana.exe" --parts)
+          echo "$parts"
+          for part in drawing media; do
+              grep -qE "^$part +[A-Za-z]:" <<<"$parts" \
+                  || { echo "the core's $part part does not load from the tree" >&2; exit 1; }
+          done
           for helper in gspawn-win64-helper.exe gspawn-win64-helper-console.exe; do
               test -f "stage/$name/bin/$helper" \
                   || { echo "the tree has no bin/$helper: Exec with a pipe fails" >&2; exit 1; }
@@ -1056,7 +1068,9 @@ jobs:
               '    };' \
               '    File.Save(File.Join(Application.Directory, "answer.txt"),' \
               '              `Video=${Widget.Available("Video")}\n` +' \
-              '              `PdfRead=${PdfDocument.CanRead}\n`);' \
+              '              `PdfRead=${PdfDocument.CanRead}\n` +' \
+              '              Application.Parts().map((p) =>' \
+              '                  `Part ${p.Name}=${p.Ready ? "ready" : p.Error}\n`).join(""));' \
               '}' > "$probe/Main.js"
           if ! PATH=/c/Windows/System32:/c/Windows "stage/$name/bin/bintana-gui.exe" "$probe"; then
               cat "$probe/answer.txt" 2>/dev/null || true
@@ -1069,6 +1083,12 @@ jobs:
               || { echo "the staged tree cannot build a Video pipeline" >&2; exit 1; }
           grep -q '^PdfRead=true$' <<<"$out" \
               || { echo "the staged tree cannot read a PDF" >&2; exit 1; }
+          # The graphical host's own part (`bintana-gui-media.dll`, which
+          # imports from `bintana-gui.exe`), asked of the host itself: its
+          # `--parts` would print to a GUI executable's stdout, which this
+          # shell does not see.
+          grep -q '^Part media=ready$' <<<"$out" \
+              || { echo "the graphical host's media part does not load from the tree" >&2; exit 1; }
           rm -rf "$probe"
           BINTANA="$PWD/stage/$name/bin/bintana-gui.exe" ./tests/api.sh
           # The one a shortcut starts: the same runtime with a GUI header, so a

@@ -174,7 +174,13 @@ parts and the three GStreamer directories out of a project that plays nothing;
 `AudioPlayer` or `Media.` in a `.js`, with an option to force either way. One
 thing to measure first on Windows: on Fedora `libgtk-4.so.1` itself links
 `gstplay` and its base libraries, so if MSYS2's GTK does too, those few base DLLs
-stay; the plugins and the encoders do not.
+stay; the plugins and the encoders do not. **CI checks the parts load from the
+portable tree** (`The staged tree runs` in `.github/workflows/ci.yml`): `bintana.exe
+--parts` must print a path for `drawing` and `media` with only System32 on
+`PATH`, and the graphical host, asked through a probe project because a GUI
+executable's stdout is not the shell's, must answer `Part media=ready` -- the
+first Windows failure of a part (a symbol not exported, a DLL the tree forgot)
+is a red job there, not a report from a user.
 
 **The Start Menu shortcut starts in `$INSTDIR`** (`SetOutPath` comes before
 `CreateShortCut` in `Nsis.Script`), Run in the project folder, and a Linux
