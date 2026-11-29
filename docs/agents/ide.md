@@ -1866,6 +1866,10 @@ did wrong, each fixed and asserted in `tests/ide` (the runtime's half is in
   changes a file on disk ends here", and a run is one: examples/ledger's PDF
   was not in the tree until something else refreshed it. `running`'s child
   writes a file and the tree is asked for it.
+- **Run configurations' hint wraps beside the buttons** (`LblLcDefaults`:
+  `Wrap`, 218 wide). It was one line 220 wide in a `Fixed` holding a sentence
+  of 355 in English, so it ran on under Cancel and Save. `launch` measures it
+  against Cancel's left edge.
 - **The report designer's band names are translated and stay in the margin**:
   *Report header* and the rest were English, and drawn over the band's own
   content (the logo, the *Category* heading) since nothing held them to the

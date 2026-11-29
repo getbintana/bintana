@@ -291,6 +291,8 @@ three controls, a handler, a run -- and what got in the way.
   desktop notification**, as it was meant to be: the IDE asked
   `Application.ActiveForm()` alone, which answers with its own window
   whatever is in front, and never sent one.
+- **The hint in Run configurations wraps** beside Cancel and Save instead of
+  running on under them.
 
 ### Examples
 

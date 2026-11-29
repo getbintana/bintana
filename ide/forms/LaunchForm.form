@@ -180,10 +180,11 @@
       "type": "Label",
       "name": "LblLcDefaults",
       "properties": {
-        "Height": 20,
+        "Height": 36,
         "Style": "dim-label",
         "Text": "New configurations start with these two as they are now.",
-        "Width": 220,
+        "Width": 218,
+        "Wrap": true,
         "X": 222,
         "Y": 464
       }

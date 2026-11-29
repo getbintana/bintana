@@ -19524,6 +19524,18 @@ function* p_launch(ide) {
     eq("...the fields disabled", dlg.TxtLcName.Enabled, false);
     eq("...and the ticks showing the suggestion", dlg.ChkLcStrict.Active, true);
 
+    /* **And the hint under the ticks can be read.** It was one line 220
+     * pixels wide in a `Fixed`, holding a sentence twice that, so it ran on
+     * under Cancel and Save -- in English and further in Spanish. It wraps in
+     * the room left of the buttons now. */
+    const hintClear = () => {
+        const hint = dlg.LblLcDefaults.Bounds(), cancel = dlg.BtnLcCancel.Bounds();
+        return hint.Width > 1 && cancel.Width > 1 && hint.X + hint.Width <= cancel.X;
+    };
+    yield* until(hintClear);
+    check("the hint under the ticks ends before the buttons begin", hintClear(),
+          JSON.stringify([dlg.LblLcDefaults.Bounds(), dlg.BtnLcCancel.Bounds()]));
+
     dlg.BtnLcAdd_Click();
     eq("Add makes one", dlg.LstLcNames.Count, 1);
     eq("...selected", dlg.LstLcNames.Index, 0);
