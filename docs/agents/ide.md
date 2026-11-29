@@ -1787,6 +1787,18 @@ did wrong, each fixed and asserted in `tests/ide` (the runtime's half is in
   the rest -- took a new Button squarely over *Open...*. The places the search
   stops at are already weighed, so it keeps the one that covers the least of
   the others. The `forms` phase has a full form.
+- **Undoing back to the saved depth is clean** (`Designer.dirty` is an
+  accessor, `savedDepth`). Every undo marked the form dirty, so a control added
+  and undone left a star, an enabled Save and -- the IDE killed -- a *Recover*
+  offer. A save ends a gesture run (`undoMerge`, the grid's open edit), or an
+  undo after it would land on the saved depth with something else on screen;
+  `dirty = true` from outside (a recovered snapshot) means no depth is clean.
+  The `menus` phase used to `ActSave` after undo-redo back to its save and
+  hit a disabled command: it asserts the clean state now.
+- **A save rewrites the recovery snapshot** (`MainForm.afterSave` calls
+  `Recovery.snapshot`). It waited for the tick, so a save and a kill within
+  thirty seconds offered the pre-save form next time; `recovery` asserts it
+  with the tick held.
 - **The report designer's band names are translated and stay in the margin**:
   *Report header* and the rest were English, and drawn over the band's own
   content (the logo, the *Category* heading) since nothing held them to the

@@ -3378,6 +3378,36 @@ function* p_palette(ide) {
     eq("so is the resize", saved.children[0].properties.Width, 120);
     eq("untouched controls are unchanged", saved.children[1].properties.Text, "hi");
 
+    /* --- designer: undoing back to the file -----------------------------
+     *
+     * **An undo that lands on what was saved is not an edit.** Every undo
+     * used to mark the form dirty, so a control added and undone left the tab
+     * starred and, the IDE killed then, a Recover offer for nothing
+     * (examples/sheets). */
+    ide.designer.select(null);
+    palette(ide, "Button").Click();
+    yield* settled(ide);
+    eq("adding after the save is an edit", ide.designer.dirty, true);
+    ide.designer.undo();
+    eq("undoing it is back to the file, which is not an edit", ide.designer.dirty, false);
+    check("...and nothing is offered for recovery",
+          !ide.tabs.dirtyNames().includes("Child.form"), ide.tabs.dirtyNames().join(","));
+    ide.designer.redo();
+    eq("redoing it is the edit again", ide.designer.dirty, true);
+    ide.designer.undo();
+    ide.designer.select(null);
+    palette(ide, "Label").Click();
+    yield* settled(ide);
+    ide.designer.undo();
+    eq("and once a new edit has thrown the redo away, the file is still the bottom of it",
+       ide.designer.dirty, false);
+    ide.designer.dirty = true;     /* what a recovered snapshot does */
+    palette(ide, "Label").Click();
+    yield* settled(ide);
+    ide.designer.undo();
+    eq("but a form the history cannot vouch for stays dirty after any undo",
+       ide.designer.dirty, true);
+    ide.save();
 }
 
 /*
@@ -10983,7 +11013,10 @@ function* p_menus(ide) {
           JSON.stringify(bad.problems()));
     bad.BtnCancel_Click();
 
-    ide.ActSave.Execute();
+    /* Saved, undone and redone back to it, and three dialogs cancelled:
+     * nothing to save, and Save says so by being off. */
+    eq("redone back to what was saved, the form is not dirty", ide.designer.dirty, false);
+    eq("...so Save has nothing to do", ide.ActSave.Enabled, false);
 
     /* The RAD gesture, the same one the canvas has: double click an item and you
      * are writing what it does.  The edit is applied first, so the handler is
@@ -19650,6 +19683,21 @@ function* p_recovery(ide) {
     ide.recovery.snapshot();
     check("a clean session leaves no snapshot", !File.Exists(file));
     check("and has nothing to offer", ide.recovery.offer(ide.project) === null);
+
+    /* **A save is answered at once, not on the next tick.** The snapshot
+     * waited for the timer, so an IDE killed within thirty seconds of a save
+     * offered, next time, a form older than the file it had written
+     * (examples/sheets). The tick is held here, so only the save can do it. */
+    if (ide.recovery.timer) ide.recovery.timer.Stop();
+    ide.Editor.Text = `${SOURCE}/* saved before the crash */\n`;
+    yield* settled(ide);
+    check("the edit is written aside", ide.recovery.snapshot() && File.Exists(file), file);
+    ide.save();
+    yield* settled(ide);
+    check("and the save that leaves nothing dirty takes the snapshot with it",
+          !File.Exists(file), file);
+    File.Save(path, SOURCE);
+    ide.recovery.start();
 }
 
 /* --- unsaved: every road that used to drop it -----------------------------

@@ -3464,6 +3464,13 @@ export class MainForm extends Form {
      * and a save is not the place to spend four child processes.
      */
     afterSave() {
+        /* **The snapshot follows the save, not the next tick.** It was left
+         * to the autosave timer, so an IDE that died within its thirty
+         * seconds of a save offered, on the next open, to "recover" a form
+         * older than the file it had just written -- examples/sheets, saved
+         * and then killed. `snapshot` writes what is still dirty, or with
+         * nothing dirty takes the file away (an unanswered offer excepted). */
+        if (this.recovery) this.recovery.snapshot();
         if (!this.git.available || !this.project) return;
 
         this.git.refreshStatus();

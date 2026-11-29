@@ -242,10 +242,10 @@ export class Designer {
         this.drag     = null;
         this.tabPress = null;    // a press on a tab that may become a drag
         this.band     = null;
-        this.dirty    = false;
         this.version  = 0;       // moves on every touch(): see TabSet.contentOf
         this.undoStack = [];
         this.redoStack = [];
+        this.dirty    = false;
         /* The report designer, while it is up: a dialog of its own, and a
          * field so a test (and the next double click) can find it. */
         this.reportDialog = null;
@@ -606,6 +606,24 @@ export class Designer {
      * is in has to be somewhere.
      */
     static get undoSteps() { return 200; }
+
+    /*
+     * **Undoing back to what is on disk is not an edit.** `dirty` was set by
+     * every touch, undo and redo included, so a control added and undone left
+     * the tab starred, Save asking to write the file it already had, and --
+     * killed then -- a *Recover* offer for nothing (examples/sheets). So the
+     * history remembers how deep it was when the form matched the file, and
+     * an undo or a redo that lands there is clean again.
+     *
+     * Assigned from outside, `true` means the file and the surface differ in a
+     * way the history does not know (a recovered snapshot, a reload kept
+     * dirty), and no depth is clean; `false` means they agree now.
+     */
+    get dirty() { return this._dirty; }
+    set dirty(on) {
+        this._dirty     = !!on;
+        this.savedDepth = on ? -1 : this.undoStack.length;
+    }
     static get undoBytes() { return 16 * 1024 * 1024; }
 
     /*
@@ -637,9 +655,18 @@ export class Designer {
         if (merge !== undefined && merge === this.undoMerge) return;
         this.undoMerge = merge;
 
+        /* The saved state was ahead, in the redo stack this push throws away:
+         * no undo or redo reaches it any more. */
+        if (this.savedDepth > this.undoStack.length) this.savedDepth = -1;
         this.undoStack.push(before !== undefined ? before : this.snapshot());
+        const deep = this.undoStack.length;
         if (this.undoStack.length > Designer.undoSteps) this.undoStack.shift();
         Designer.trimHistory(this.undoStack);
+        /* ...and what was trimmed off the bottom moves the saved depth down. */
+        if (this.savedDepth >= 0) {
+            this.savedDepth -= deep - this.undoStack.length;
+            if (this.savedDepth < 0) this.savedDepth = -1;
+        }
         this.redoStack = [];
     }
 
@@ -687,7 +714,7 @@ export class Designer {
         this.redoStack.push(current);
         Designer.trimHistory(this.redoStack);
         this.undoMerge = undefined;   /* a nudge after this is a new edit */
-        this.touch();
+        this.touch(this.undoStack.length !== this.savedDepth);
     }
 
     redo() {
@@ -695,9 +722,14 @@ export class Designer {
         const current = this.snapshot();
         this.restore(this.redoStack.pop());
         this.undoStack.push(current);
+        const deep = this.undoStack.length;
         Designer.trimHistory(this.undoStack);
+        if (this.savedDepth >= 0) {
+            this.savedDepth -= deep - this.undoStack.length;
+            if (this.savedDepth < 0) this.savedDepth = -1;
+        }
         this.undoMerge = undefined;
-        this.touch();
+        this.touch(this.undoStack.length !== this.savedDepth);
     }
 
     /* --- abrir y guardar -------------------------------------------------- */
@@ -1811,6 +1843,7 @@ export class Designer {
         this.select(null);
         this.undoStack = [];
         this.redoStack = [];
+        this.savedDepth = this._dirty ? -1 : 0;
         this.buildSurface(this.root);
 
         this.syncSize();
@@ -1830,6 +1863,11 @@ export class Designer {
         if (this.ide.project && File.Within(this.path, this.ide.project))
             this.ide.tabs.wrote(File.Relative(this.path, this.ide.project));
         this.root  = this.serializeForm();
+        /* A run of one gesture (a nudge, a grid field being typed) ends here:
+         * what comes after the save is a step of its own, or undoing it would
+         * land on the saved depth with something else on screen. */
+        this.undoMerge = undefined;
+        this.grid.closeEdit();
         this.dirty = false;
         this.refresh();
         return true;
@@ -1871,8 +1909,8 @@ export class Designer {
         return out;
     }
 
-    touch() {
-        this.dirty = true;
+    touch(dirty = true) {
+        this._dirty = dirty;
         /* Every edit goes through here, which is what makes it the one place a
          * version can be kept: `TabSet.contentOf` serialises this form and
          * caches it by this number, and it is asked for on every caret move. */
@@ -4006,9 +4044,9 @@ export class Designer {
             for (const [from, name] of renames) {
                 moved += this.ide.renameHandlers(this.path, from, name, events) || 0;
             }
-            this.save();
             this.undoStack = [];
             this.redoStack = [];
+            this.save();
             this.ide.log(renames.map(([a, b]) => `Renamed ${a} to ${b}`).join(", ") +
                          (moved ? ` (${moved} in the code)\n` : "\n"));
         }
@@ -4080,9 +4118,9 @@ export class Designer {
          * was reported as one no control answers. `touch` first, so `save` is
          * still what clears `dirty`. */
         this.touch();
-        this.save();
         this.undoStack = [];
         this.redoStack = [];
+        this.save();
 
         this.grid.fill();
         this.refresh();

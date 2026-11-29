@@ -245,6 +245,12 @@ three controls, a handler, a run -- and what got in the way.
   page.
 - **The report designer's band names are translated** and no longer drawn
   over the band's content.
+- **Undoing back to what was saved leaves the form clean**: no star on the
+  tab, nothing for Save, and no *Recover* offer for a form that was never
+  changed.
+- **A save takes the recovery snapshot along at once**: an IDE that died
+  within thirty seconds of a save offered, next time, a form older than the
+  file.
 - **A control from the palette on a full form hides as little as it can.** It
   fell back to the corner: on examples/sheets a new Button landed squarely on
   *Open...*.
