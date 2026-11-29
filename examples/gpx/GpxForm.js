@@ -191,9 +191,13 @@ class GpxForm extends Form {
         this.drawHover(p);
 
         /* The attribution is on screen exactly when a tile is: the licence is
-         * for the map, and there is no map to credit without one. */
-        if (Credits.Visible !== (painted > 0))
-            Credits.Visible = painted > 0;
+         * for the map, and there is no map to credit without one.
+         *
+         * **Not from in here, though: after the frame.** This runs while GTK
+         * is drawing the window, and a control shown or relabelled in the
+         * middle of it is drawn before it has a size -- "Trying to snapshot
+         * BtaFixed without a current allocation", and a GtkLabel's after it
+         * for the status line below. */
         this.painted = painted;
         this.afterFrame();
 
@@ -842,8 +846,9 @@ class GpxForm extends Form {
 
         if (secs !== null) bits.push(this.clock(secs));
         if (this.problems.length)
-            bits.push(Locale.Text("{0} things the shape does not model",
-                                  this.problems.length));
+            bits.push(Locale.Plural("{0} thing the shape does not model",
+                                    "{0} things the shape does not model",
+                                    this.problems.length));
 
         this.put(LblStats, bits.join(" · "));
         LblStats.Tooltip = this.problems.slice(0, 20).join("\n");

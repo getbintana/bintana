@@ -123,7 +123,7 @@ class ChartsForm extends Form {
         CmbType.Items = ["Bar", "Line", "Area", "Pie", "Doughnut"];
         CmbType.Text = "Bar";
         this.ready = true;
-        this.say(Locale.Text("{0} readings in the bottom chart", String(n)));
+        this.say(Locale.Plural("{0} reading in the bottom chart", "{0} readings in the bottom chart", n));
     }
 
     /* What the chart says back. `Select` is a click, `Hover` is the pointer

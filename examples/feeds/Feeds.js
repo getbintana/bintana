@@ -94,8 +94,9 @@ class Feeds extends Form {
 
         if (this.problems.length)
             text += " · " +
-                Locale.Text("{0} things the shape does not model",
-                            this.problems.length);
+                Locale.Plural("{0} thing the shape does not model",
+                              "{0} things the shape does not model",
+                              this.problems.length);
 
         LblStatus.Text    = text;
         LblStatus.Tooltip = this.problems.slice(0, 20).join("\n");

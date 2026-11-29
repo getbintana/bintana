@@ -344,6 +344,8 @@ three controls, a handler, a run -- and what got in the way.
 - `gpx`: the map's `Draw` no longer shows the attribution or rewrites the
   status line while GTK is drawing -- two "Trying to snapshot … without a
   current allocation" warnings every run -- but after the frame.
+- `gpx`, `feeds`, `kanban`, `charts` and `clients`: a count that can be one is
+  a `Locale.Plural` ("1 thing the shape does not model", not "1 things").
 - `invoices`: the status line, where a database error is said, showed "…":
   it was `HAlign: Start` with `Ellipsize`, so it had no width to show
   anything in. Its `--selftest` measures it.

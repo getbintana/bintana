@@ -264,7 +264,8 @@ class ClientsForm extends Form {
                 wrong++;
 
         return wrong
-            ? Locale.Text("{0} balances disagree with their own orders", wrong)
+            ? Locale.Plural("{0} balance disagrees with its own orders",
+                            "{0} balances disagree with their own orders", wrong)
             : Locale.Text("every balance agrees with its own orders");
     }
 
@@ -323,8 +324,9 @@ class ClientsForm extends Form {
         for (const c of this.rows)
             for (const said of c.Problems.concat(c.Validate())) wrong.push(said);
         if (wrong.length)
-            this.say(Locale.Text("{0} rows could not be read as they are: {1}",
-                                 wrong.length, wrong.join("; ")));
+            this.say(Locale.Plural("{0} row could not be read as it is: {1}",
+                                   "{0} rows could not be read as they are: {1}",
+                                   wrong.length, wrong.join("; ")));
 
         Clients.Index = -1;
         this.pick();

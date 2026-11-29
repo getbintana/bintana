@@ -102,7 +102,8 @@ export class BoardData {
         }
 
         this.note = wrong.length
-            ? Locale.Text("{0} rows could not be read as they are.", wrong.length)
+            ? Locale.Plural("{0} row could not be read as it is.",
+                            "{0} rows could not be read as they are.", wrong.length)
             : "";
     }
 
