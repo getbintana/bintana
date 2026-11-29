@@ -98,6 +98,11 @@ three controls, a handler, a run -- and what got in the way.
 - **`Background` and `Foreground` read back as they were written**: `#e01b24`
   came back as `rgb(224,27,36)`, and every form saved from the designer
   rewrote every colour it had.
+- **A saved `Grid` or `Flow` keeps its two gaps**: `Spacing` (both at once,
+  reading back as the column's) was written beside `RowSpacing` and
+  `ColumnSpacing`, and applied last on load it set the rows to the columns'
+  gap -- `examples/qr`'s options came back 8 and 8 from 6 and 8. Equal, the
+  two are written as `Spacing`; apart, as themselves.
 - **A saved `ComboBox` writes its `Items` and not the choice they make**: the
   `Index: 0` and the `Text` of the first row that assigning them picks came
   out beside them, two lines for one item added in the designer.

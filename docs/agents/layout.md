@@ -39,6 +39,13 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   were written beside the list -- examples/flood gained both from one size
   added. With `Items` written, `Text` never is (the loader applies `Index`
   after `Items`), and `Index` only when it is not the one `Items` picks.
+  **And a `Grid`'s or a `Flow`'s `Spacing` was worse than a repetition**: it
+  is both gaps at once and reads back as the column's, so written beside
+  `RowSpacing` and `ColumnSpacing` and applied last (properties load in
+  alphabetical order) it set the rows to the columns' gap -- examples/qr's
+  options, 6 and 8, came back 8 and 8. Equal, the two are written as
+  `Spacing`; apart, as themselves and never with it. `testSerializer` builds
+  the node back and measures.
 - **A `Scroller` follows the focus, and to the far edge of anything wider than
   it** (2026-11-25). The slot is not scrollable by itself, so
   `gtk_scrolled_window_set_child` puts a `GtkViewport` around it, and a viewport

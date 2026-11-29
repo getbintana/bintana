@@ -413,6 +413,26 @@ function collectProperties(widget, isRoot, parentIsFixed) {
     }
 
     /*
+     * **On a `Grid` or a `Flow`, `Spacing` is both directions at once** -- and
+     * it reads back as the column's. Written beside `RowSpacing` and
+     * `ColumnSpacing` it was more than a repetition: the loader applies
+     * properties in alphabetical order, so `Spacing` came last and set the
+     * rows to the columns' gap. examples/qr's options, rows 6 apart and
+     * columns 8, came back 8 and 8 from one save in the designer. Equal, the
+     * two are `Spacing`; apart, they are themselves and `Spacing` is not
+     * written.
+     */
+    if ("RowSpacing" in widget && "ColumnSpacing" in widget) {
+        const row = widget.RowSpacing, col = widget.ColumnSpacing;
+        delete out.Spacing;
+        if (row === col && (hasOwn.call(out, "RowSpacing") || hasOwn.call(out, "ColumnSpacing"))) {
+            delete out.RowSpacing;
+            delete out.ColumnSpacing;
+            out.Spacing = row;
+        }
+    }
+
+    /*
      * **What `Items` chooses is not a choice.** Assigning a drop-down's rows
      * chooses the first one (unless `AllowEmpty`), so a `ComboBox` saved from
      * the designer carried `Index: 0` and `Text` -- that first row's words --

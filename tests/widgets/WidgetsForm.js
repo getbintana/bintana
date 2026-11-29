@@ -1036,6 +1036,27 @@ class WidgetsForm extends Form {
         eq("...and one half on its own is written as that half",
            JSON.stringify(half.Serialize().properties), JSON.stringify({ VExpand: true }));
 
+        /* **A grid's two gaps are themselves, or `Spacing` when they agree.**
+         * Written all three, the loader's alphabetical order applied `Spacing`
+         * last and set the rows to the columns' gap: examples/qr's options,
+         * 6 and 8, came back 8 and 8 from one save. The round trip is the
+         * assertion -- written, built back, and measured. */
+        const apart = new Grid();
+        apart.RowSpacing = 6;
+        apart.ColumnSpacing = 8;
+        const apartNode = apart.Serialize();
+        eq("two gaps that differ are written as themselves, with no Spacing",
+           JSON.stringify(apartNode.properties), JSON.stringify({ ColumnSpacing: 8, RowSpacing: 6 }));
+        const host = new Panel();
+        const back = host.AddNode(apartNode);
+        eq("...and come back as they were", `${back.RowSpacing} ${back.ColumnSpacing}`, "6 8");
+        const same = new Flow();
+        same.RowSpacing = 8;
+        same.ColumnSpacing = 8;
+        eq("two that agree are one Spacing",
+           JSON.stringify(same.Serialize().properties), JSON.stringify({ Spacing: 8 }));
+        host.Delete();
+
         /* A drop-down's rows choose the first: written beside them, the
          * `Index: 0` and the `Text` they made said it again (examples/flood). */
         const sizes = new ComboBox();
