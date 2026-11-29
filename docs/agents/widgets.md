@@ -1034,6 +1034,15 @@ control; a program drawing for paper pins its ink, as `lib/report` does and
   blocked -- a setter raises no `Select`. Found because the property grid's list
   editor assigns `Items`, so a list edited in the designer lost its declared
   `Index`.
+- **`gtk_icon_theme_add_search_path` only appends, but the list can be set
+  whole** (`Application.IconFolders`, 2026-11-29). The runtime adds the
+  project's and its libraries' `icons/` at start; a program that shows another
+  project's forms -- the IDE -- had no way to add that project's, and the walk
+  had concluded a folder could never be taken out again. GTK 4 has
+  `gtk_icon_theme_set_search_path`: the first assignment notes the search path
+  as it was (`icon_base`) and every assignment is that plus the new list, so the
+  order -- the desktop's, the project's, then these -- never lets a program
+  shadow the desktop's icons. `testIconFolders` adds an SVG and takes it out.
 - **A `Message` window is titled with `Application.Name` through the
   catalogue** (`bta_message_show`, 2026-11-29). The IDE's name is the msgid of
   its own window's `Text`, so the window said "IDE de Bintana" and its messages

@@ -13480,6 +13480,15 @@
           "Native": true
         },
         {
+          "Name": "IconFolders",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "folders of icons added to the theme after the project's own `icons/` and its libraries'. **Assigning replaces the list** — the folders assigned before are taken out — and a relative folder is the project's. What a program that shows another project's forms needs to draw that project's icons. Default `[]`",
+          "Native": true
+        },
+        {
           "Name": "Icons",
           "Kind": "Method",
           "Params": 1,

@@ -726,7 +726,7 @@ const TESTS = [
     "Modules", "FreeNames", "Imports", "Records", "DataBinding", "SettableCache",
     "Time", "Zone",
     "Stopwatch", "UndoStack", "TestEq", "Network", "Sockets", "SerialPort", "Udp", "WebSocket", "Inhibit",
-    "Shortcut", "ButtonEllipsize", "ListItemsKeepIndex", "Decimal", "FieldDecimal",
+    "Shortcut", "ButtonEllipsize", "ListItemsKeepIndex", "IconFolders", "Decimal", "FieldDecimal",
     /* Early on purpose: they show windows of their own, and the pushed-surface
      * assertions in the async tail measure a form on the frame it settles. See
      * the note below. */
@@ -14634,6 +14634,33 @@ class Form1 extends Form {
         lb.Items = ["solo"];
         eq("a list too short for it chooses nothing", lb.Index, -1);
         lb.Delete();
+    }
+
+    /*
+     * **A program can add folders of icons, and take them out again.** The IDE
+     * draws a designed project's forms with the IDE's icons, and the tools of
+     * examples/vector -- icons in that project's `icons/` -- came out blank on
+     * the canvas: nothing could add another project's folder, and GTK's
+     * `add_search_path` only appends. `IconFolders` is assigned whole.
+     */
+    testIconFolders() {
+        const dir = File.Join(SCRATCH, "icon-folders");
+        Directory.Make(dir);
+        File.Save(File.Join(dir, "bta-test-folder-symbolic.svg"),
+                  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16">' +
+                  '<rect width="16" height="16" fill="#000"/></svg>');
+        const name = "bta-test-folder-symbolic";
+
+        eq("a program adds no folder to begin with", JSON.stringify(Application.IconFolders), "[]");
+        check("an icon in a folder nobody added does not draw", !Application.HasIcon(name));
+        Application.IconFolders = [dir];
+        eq("the folder reads back", JSON.stringify(Application.IconFolders), JSON.stringify([dir]));
+        check("...and its icon draws", Application.HasIcon(name));
+        check("...without taking the desktop's away", Application.HasIcon("list-add-symbolic"));
+        Application.IconFolders = [];
+        check("assigning the list again takes the folder out", !Application.HasIcon(name));
+        throws("a folder is a path", () => { Application.IconFolders = [42]; });
+        throws("and the list is a list", () => { Application.IconFolders = dir; });
     }
 
     /* --- ListBox: more than one ----------------------------------------- */

@@ -927,6 +927,89 @@ static JSValue js_app_set_theme(JSContext *ctx, JSValueConst this_val, JSValueCo
     return JS_UNDEFINED;
 }
 
+/*
+ * IconFolders: folders of icons the program adds to the theme's search path,
+ * beside the `icons/` of the project and its libraries, which the runtime adds
+ * at start. **Assigning replaces the list** -- the folders a program added
+ * before are taken out -- which `gtk_icon_theme_set_search_path` makes
+ * possible where `add_search_path` alone only ever appends.
+ *
+ * It is how the IDE draws the project it designs with that project's icons:
+ * the IDE's own `icons/` is what the runtime added, and examples/vector's tool
+ * buttons came out blank on the canvas because nothing could add the designed
+ * project's. A public property and not a word between the IDE and the
+ * runtime: anything that shows another project's forms needs the same.
+ *
+ * `base` is the search path as it was before the first assignment, so every
+ * assignment is that plus the new list, and the order -- the desktop's, then
+ * the project's and its libraries', then these -- never lets a program shadow
+ * the desktop's own icons.
+ */
+static char **icon_base;      /* the theme's search path before any assignment */
+static char **icon_folders;   /* what the program added, as absolute paths */
+
+static JSValue js_app_get_icon_folders(JSContext *ctx, JSValueConst this_val)
+{
+    JSValue out = JS_NewArray(ctx);
+
+    for (guint i = 0; icon_folders && icon_folders[i]; i++)
+        JS_SetPropertyUint32(ctx, out, i, JS_NewString(ctx, icon_folders[i]));
+    return out;
+}
+
+static JSValue js_app_set_icon_folders(JSContext *ctx, JSValueConst this_val,
+                                       JSValueConst val)
+{
+    if (!JS_IsArray(val))
+        return JS_ThrowTypeError(ctx, "Application.IconFolders is a list of folders");
+
+    JSValue  lenv = JS_GetPropertyStr(ctx, val, "length");
+    uint32_t n    = 0;
+    JS_ToUint32(ctx, &n, lenv);
+    JS_FreeValue(ctx, lenv);
+
+    /* Every entry converted before the theme is touched: a refusal leaves the
+     * search path as it was. A relative folder is the project's. */
+    BtaApp    *app  = bta_current_app();
+    GPtrArray *want = g_ptr_array_new_with_free_func(g_free);
+
+    for (uint32_t i = 0; i < n; i++) {
+        JSValue     e = JS_GetPropertyUint32(ctx, val, i);
+        const char *p = bta_file_path(ctx, e, "Application.IconFolders");
+
+        JS_FreeValue(ctx, e);
+        if (!p) {
+            g_ptr_array_free(want, TRUE);
+            return JS_EXCEPTION;
+        }
+        g_ptr_array_add(want, g_path_is_absolute(p) || !app || !app->dir
+                                  ? g_strdup(p) : g_build_filename(app->dir, p, NULL));
+        JS_FreeCString(ctx, p);
+    }
+    g_ptr_array_add(want, NULL);
+
+    char **folders = (char **)g_ptr_array_free(want, FALSE);
+    GdkDisplay *display = gdk_display_get_default();
+
+    if (display) {
+        GtkIconTheme *theme = gtk_icon_theme_get_for_display(display);
+        GPtrArray    *path  = g_ptr_array_new();
+
+        if (!icon_base)
+            icon_base = gtk_icon_theme_get_search_path(theme);
+        for (guint i = 0; icon_base && icon_base[i]; i++)
+            g_ptr_array_add(path, icon_base[i]);
+        for (guint i = 0; folders[i]; i++)
+            g_ptr_array_add(path, folders[i]);
+        g_ptr_array_add(path, NULL);
+        gtk_icon_theme_set_search_path(theme, (const char * const *)path->pdata);
+        g_ptr_array_free(path, TRUE);
+    }
+    g_strfreev(icon_folders);
+    icon_folders = folders;
+    return JS_UNDEFINED;
+}
+
 static const JSCFunctionListEntry app_props[] = {
     /* Theme
      *   `"dark"` or `"light"` to draw the whole application in that variant of
@@ -940,6 +1023,14 @@ static const JSCFunctionListEntry app_props[] = {
      *   (Settings → Personalization → Colors), live, which GTK alone does not
      */
     JS_CGETSET_DEF("Theme", js_app_get_theme, js_app_set_theme),
+    /* IconFolders
+     *   folders of icons added to the theme after the project's own `icons/`
+     *   and its libraries'. **Assigning replaces the list** — the folders
+     *   assigned before are taken out — and a relative folder is the
+     *   project's. What a program that shows another project's forms needs to
+     *   draw that project's icons. Default `[]`
+     */
+    JS_CGETSET_DEF("IconFolders", js_app_get_icon_folders, js_app_set_icon_folders),
 };
 
 /*
