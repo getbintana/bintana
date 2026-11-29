@@ -4083,9 +4083,20 @@ function* p_tests(ide) {
     yield* until(() => ide.tests.job === null, 300);
     check("a run leaves its rows on the page", ide.TestView.Count > 0,
           String(ide.TestView.Count));
+    /* ...nor the row the last tree had picked: a catalogue selected in
+     * examples/flood was still "selected" in examples/vector, and the next
+     * double click in the tree opened a `po/es.po` that was not there. */
+    ide.selectedCatalogue = "po/es.po";
     ide.openProject(ide.project);
     yield* settled(ide);
     eq("and opening a project empties it", ide.TestView.Count, 0);
+    ide.openInTab("tests/InvoiceTest.js");   /* a row the IDE selects itself */
+    yield* settled(ide);
+    check("the tree has a row selected to double click", ide.FileTree.Activate());
+    yield* settled(ide);
+    eq("...and a double click in the new tree opens no catalogue of the last one's",
+       PoForm.openFiles.join(","), "");
+    for (const f of PoForm.openFiles) PoForm.edit(ide, f).Close();
     eq("...the tab saying nothing failed", ide.tests.tab.Text, "Tests");
 
     ide.closeTabByName("tests/InvoiceTest.js", true);

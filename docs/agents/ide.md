@@ -1833,6 +1833,13 @@ did wrong, each fixed and asserted in `tests/ide` (the runtime's half is in
   the IDE's own editor raised the modal at each save and each refocus, and
   the keys meant to repair it went to the dialog. `settings` reads it three
   times broken and expects one warning.
+- **Opening a project forgets the tree's selected row** (`selectedCatalogue`
+  and its four siblings). The new tree is built without a `Select`, and the
+  row the IDE selects itself (the opened form) raises none when clicked again,
+  so a double click in examples/vector opened examples/flood's `po/es.po`. The
+  `tests` phase activates the IDE-selected row; activating row 0 instead
+  changed the selection, cleared it through `Select`, and passed without the
+  fix.
 - **The report designer's band names are translated and stay in the margin**:
   *Report header* and the rest were English, and drawn over the band's own
   content (the logo, the *Category* heading) since nothing held them to the

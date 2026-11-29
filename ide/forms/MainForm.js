@@ -519,6 +519,16 @@ export class MainForm extends Form {
         TxtFilter.Text     = "";
         this.git.forget();      /* another project is another repository */
         this.tests.forget();    /* and its tests' results are not this one's */
+        /* **Nor is the row the last tree had selected.** The new tree is built
+         * without a `Select`, so a catalogue picked in examples/flood stayed
+         * picked in examples/vector, which has none: the next double click in
+         * the tree opened the translation editor on `po/es.po` and said it
+         * could not be read, and the status bar offered it until then. */
+        this.selectedCatalogue  = null;
+        this.selectedImage      = null;
+        this.selectedRecord     = null;
+        this.selectedConnection = null;
+        this.selectedOther      = null;
         /* Without asking: every door that leads here asked first
          * (`leaveProject`), and asking here would be asking after `project`
          * had already moved. */

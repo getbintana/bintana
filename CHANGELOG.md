@@ -272,6 +272,9 @@ three controls, a handler, a run -- and what got in the way.
 - **A broken `project.btp` is said once, not at every read.** Every refresh
   read it, so the warning came back at each save and took the keys meant to
   repair the file.
+- **Opening a project forgets the row the last tree had selected**: a
+  catalogue picked in one project was opened by the next double click in
+  another, which had none.
 
 ### Examples
 
