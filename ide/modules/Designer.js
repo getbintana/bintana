@@ -1065,6 +1065,7 @@ export class Designer {
         const size = this.isComponent(node.type) ? this.componentSize(node.type)
                                                  : [120, 30];
         standIn.Resize(props.Width || size[0], props.Height || size[1]);
+        standIn.__built = standIn.SizeRequest();
         if (this.isFixed(parent)) standIn.Move(props.X || 0, props.Y || 0);
 
         /*
@@ -1115,6 +1116,7 @@ export class Designer {
         const size = this.isComponent(node.type) ? this.componentSize(node.type)
                                                  : [300, 400];
         standIn.Resize(props.Width || size[0], props.Height || size[1]);
+        standIn.__built = standIn.SizeRequest();
         if (this.isFixed(parent)) standIn.Move(props.X || 0, props.Y || 0);
         if (props.Visible === false) standIn.Visible = false;
         return standIn;
@@ -1695,9 +1697,27 @@ export class Designer {
         const node  = control.__node;
         const props = { ...(node.properties || {}) };
 
-        props.Width  = control.Width;
-        props.Height = control.Height;
-        if (parentIsFixed) { props.X = control.X; props.Y = control.Y; }
+        /*
+         * **In a box a size is written only when somebody asked for one** --
+         * the runtime serialiser's rule (`SIZE` in forms.js), which a stand-in
+         * did not follow: it wrote the size it was drawn at, which is the
+         * component's own `.form` size, so examples/composites' `Suggest` in a
+         * vertical panel came out of its first save with `Width: 360`, a floor
+         * the form could no longer shrink under. Asked for means the node
+         * declared it, or the designer resized it since it was built.
+         */
+        if (parentIsFixed) {
+            props.Width  = control.Width;
+            props.Height = control.Height;
+            props.X = control.X;
+            props.Y = control.Y;
+        } else {
+            const own  = node.properties || {};
+            const req  = control.SizeRequest();
+            const was  = control.__built || req;
+            if (Dictionary.Has(own, "Width")  || req[0] !== was[0]) props.Width  = req[0];
+            if (Dictionary.Has(own, "Height") || req[1] !== was[1]) props.Height = req[1];
+        }
 
         /* The name is the one thing about a stand-in the designer does own:
          * it is what the form's handlers will be named after. */

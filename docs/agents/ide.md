@@ -1799,6 +1799,14 @@ did wrong, each fixed and asserted in `tests/ide` (the runtime's half is in
   `Recovery.snapshot`). It waited for the tick, so a save and a kill within
   thirty seconds offered the pre-save form next time; `recovery` asserts it
   with the tick held.
+- **A stand-in in a box writes no size it was not given** (`nodeOf`). It
+  wrote `control.Width/Height` always -- the component's own `.form` size --
+  so `examples/composites`' `Suggest` in a vertical panel saved `Width: 360`.
+  The rule is the runtime serialiser's, with `SizeRequest()` against the one
+  it was built with (`__built`) standing for "the designer resized it".
+- **The grid offers no `Designing` or `Modified`** (`NOT_DESIGNED` in
+  `PropertyGrid.js`): settable, so `PropertyNames` lists them, and in the
+  serialiser's `NOT_SAVED`. A component's root showed `Designing` first.
 - **The report designer's band names are translated and stay in the margin**:
   *Report header* and the rest were English, and drawn over the band's own
   content (the logo, the *Category* heading) since nothing held them to the

@@ -152,6 +152,14 @@ const FORM_HIDDEN = [
     "Visible", "Enabled", "Focusable",  // written to the .form they open it hidden or dead
 ];
 
+/*
+ * Settable, and not design: the runtime's own switches, which the serialiser
+ * never writes (`NOT_SAVED` in forms.js) -- so a row for one was an edit the
+ * next save threw away. `Designing` is the designer's own drawing switch, and
+ * it was the first row a component's root offered (examples/composites).
+ */
+const NOT_DESIGNED = ["Designing", "Modified"];
+
 /* --- how the rows are grouped --------------------------------------------
  *
  * Alphabetical was one list of forty names with `Name` somewhere in the middle,
@@ -598,6 +606,7 @@ export class PropertyGrid {
              * subclass adds.  A component is not, and keeps the short list. */
             if (base) {
                 const keys = this.target.PropertyNames().filter((key) => {
+                    if (NOT_DESIGNED.includes(key)) return false;
                     const value = this.target[key];
                     return typeof value !== "function" && value !== undefined;
                 });
@@ -616,6 +625,7 @@ export class PropertyGrid {
         if (this.target) {
             const report = this.designer.isReportControl(this.target);
             const keys = this.target.PropertyNames().filter((key) => {
+                if (NOT_DESIGNED.includes(key)) return false;
                 if (report && (key === "Sections" || key === "Data")) return false;
                 const value = this.target[key];
                 return typeof value !== "function" && value !== undefined;
@@ -720,7 +730,8 @@ export class PropertyGrid {
         const hide = (this.designer.root && this.designer.isComponent(this.designer.root.class))
             ? [...FORM_HIDDEN, "Text"] : FORM_HIDDEN;
 
-        return this.formProbe().PropertyNames().filter((key) => !hide.includes(key));
+        return this.formProbe().PropertyNames()
+            .filter((key) => !hide.includes(key) && !NOT_DESIGNED.includes(key));
     }
 
     /*

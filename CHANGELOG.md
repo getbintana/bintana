@@ -254,6 +254,12 @@ three controls, a handler, a run -- and what got in the way.
 - **A control from the palette on a full form hides as little as it can.** It
   fell back to the corner: on examples/sheets a new Button landed squarely on
   *Open...*.
+- **A component in a box is saved without a size nobody gave it.** The
+  designer wrote the size it was drawn at -- the component's own -- so
+  examples/composites' `Suggest` came out of its first save with a floor of
+  360.
+- **The property grid no longer offers `Designing` or `Modified`**, which the
+  file never keeps; `Designing` was the first row of a component's root.
 
 ### Examples
 

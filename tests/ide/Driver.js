@@ -10476,6 +10476,57 @@ function* p_projects(ide) {
     eq("with the ordinary control untouched", kept.children[1].type, "Label");
 
     /*
+     * **In a box, a stand-in's size is written only when it was asked for.**
+     * It wrote the size it was drawn at -- the component's own `.form` size --
+     * so examples/composites' `Suggest`, in a vertical panel with no size of
+     * its own, came out of its first save with a floor of 360.
+     */
+    File.Save(File.Join(TMP, "BoxComp.form"), JSON.stringify({
+        format: "bintana-form/1", class: "BoxComp",
+        properties: { Text: "BoxComp", Width: 400, Height: 300 },
+        children: [{ type: "Panel", name: "Column",
+                     properties: { Arrangement: "Vertical", X: 0, Y: 0, Width: 400, Height: 300 },
+                     children: [
+                         { type: "Stepper", name: "Loose", properties: { HAlign: "Fill" } },
+                         { type: "Stepper", name: "Sized", properties: { Width: 220 } },
+                     ] }],
+    }, null, 2));
+    File.Save(File.Join(TMP, "BoxComp.js"), "class BoxComp extends Form {\n}\n");
+    ide.listFiles();
+    ide.openNamed("BoxComp.form");
+    yield; yield;
+    byName(ide, "Sized").Resize(240, 34);
+    ide.designer.touch();
+    ide.ActSave.Execute();
+    const boxed = JSON.parse(File.Load(File.Join(TMP, "BoxComp.form"))).children[0].children;
+    check("a stand-in in a box is saved with no size nobody gave it",
+          !("Width" in boxed[0].properties) && !("Height" in boxed[0].properties),
+          JSON.stringify(boxed[0].properties));
+    eq("...while the one it was given moves with a resize", boxed[1].properties.Width, 240);
+
+    /* **The grid offers no switch the file never keeps.** `Designing` and
+     * `Modified` are settable, so `PropertyNames` lists them, and the
+     * serialiser never writes them: a component's root offered `Designing`
+     * as its first row (examples/composites). */
+    const switches = () => ide.designer.grid.allKeys()
+        .filter((k) => k === "Designing" || k === "Modified");
+    ide.designer.select(byName(ide, "Column"));
+    eq("a container's grid has no runtime switch in it", switches().join(","), "");
+    ide.openNamed("Stepper.form");
+    yield; yield;
+    ide.designer.select(null);
+    eq("...nor a component's own root", switches().join(","), "");
+    ide.tabs.closeByName("Stepper.form", true);
+    ide.tabs.switchTo("BoxComp.form");
+    yield;
+    ide.tabs.closeByName("BoxComp.form", true);
+    File.Delete(File.Join(TMP, "BoxComp.form"));
+    File.Delete(File.Join(TMP, "BoxComp.js"));
+    ide.listFiles();
+    ide.tabs.switchTo("WithComp.form");
+    yield;
+
+    /*
      * And the editor proposes it.  `Widget.New("Stepper")` throws in this
      * process and always will, so the completion answered nothing for every
      * control the project itself wrote -- the one kind of control whose events
