@@ -1747,7 +1747,10 @@ round `files`, `contacts`, `table`, `clients`, `bound` and `quote`, in a third
 fifth `tictactoe`, `flood`, `vector`, `subclass`, `pomodoro` and `clock`, in a
 sixth `ledger`, `usage`, `backup`, `factory`, `downloads` and `qr`, and in a
 seventh `webhook`, `serve`, `pulse`, `uptime` and `invoices` (on sqliteodbc, as
-`tests/odbc.sh` runs it), each opened as a
+`tests/odbc.sh` runs it), and in an eighth `http`, `jokes`, `session`,
+`video`, `gpx`, `feeds`, `sysnote` (up to the permission, which is the
+person's), `camera`, `recorder` (no audio server in the private session) and
+`notify`, each opened as a
 copy, read, run and changed through the designer and the editor. What the IDE
 did wrong, each fixed and asserted in `tests/ide` (the runtime's half is in
 `layout.md` and `widgets.md`):
