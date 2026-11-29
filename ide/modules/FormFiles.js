@@ -78,7 +78,12 @@ function insertMethod(source, className, method) {
     const close = endOfBlock(source, open);
     const at    = close >= 0 ? close : open + 1;
 
-    const snippet = `\n    ${method}() {\n        \n    }\n`;
+    /* One blank line before the method, whatever the class ended with: a body
+     * that already closed on a blank line (examples/usage's) got two. */
+    let end = at;
+    while (end > 0 && (source[end - 1] === " " || source[end - 1] === "\t")) end--;
+    const gap     = source.slice(0, end).endsWith("\n\n") ? "" : "\n";
+    const snippet = `${gap}    ${method}() {\n        \n    }\n`;
     const out     = source.slice(0, at) + snippet + source.slice(at);
 
     /* The cursor goes to the blank line of the body, the one after the signature.

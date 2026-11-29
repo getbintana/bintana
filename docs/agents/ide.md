@@ -1870,6 +1870,10 @@ did wrong, each fixed and asserted in `tests/ide` (the runtime's half is in
   `Wrap`, 218 wide). It was one line 220 wide in a `Fixed` holding a sentence
   of 355 in English, so it ran on under Cancel and Save. `launch` measures it
   against Cancel's left edge.
+- **A written handler gets one blank line, not two** (`insertMethod`): it
+  put a newline before the method whatever the class ended with, and a body
+  that closed on a blank line (examples/usage) got a second. `handlers` makes
+  the class end that way before writing one.
 - **The report designer's band names are translated and stay in the margin**:
   *Report header* and the rest were English, and drawn over the band's own
   content (the logo, the *Category* heading) since nothing held them to the

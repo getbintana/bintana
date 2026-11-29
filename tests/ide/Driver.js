@@ -5467,9 +5467,17 @@ function* p_handlers(ide) {
      * the fold, because GTK dropped a scroll asked of an editor with no size. */
     const padding = "/*\n" + " * a long file\n".repeat(80) + " */\n";
     ide.closeTabByName("Child.js", true);
-    File.Save(jsPath, padding + File.Load(jsPath));
+    /* The class closes on a blank line here, as examples/usage's does: the
+     * method went in after it with one more of its own, and the file got two. */
+    let longer = padding + File.Load(jsPath);
+    const close = longer.lastIndexOf("\n}");
+    if (!longer.slice(0, close).endsWith("\n")) longer = `${longer.slice(0, close)}\n${longer.slice(close)}`;
+    File.Save(jsPath, longer);
     check("writing its handler works", ide.formFiles.openHandler(doomed, "Click"));
     yield;
+    check("...one blank line before it, not two",
+          !File.Load(jsPath).includes(`\n\n\n    ${doomed}_Click`),
+          JSON.stringify(File.Load(jsPath).slice(-200)));
     eq("and the .js answers for it",
        JSON.stringify(FormFiles.handlersIn(File.Load(jsPath), doomed)),
        '["Click"]');

@@ -293,6 +293,8 @@ three controls, a handler, a run -- and what got in the way.
   whatever is in front, and never sent one.
 - **The hint in Run configurations wraps** beside Cancel and Save instead of
   running on under them.
+- **A handler written from the designer has one blank line before it**, not
+  two, when the class already ended on one.
 
 ### Examples
 
