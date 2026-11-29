@@ -1781,6 +1781,12 @@ did wrong, each fixed and asserted in `tests/ide` (the runtime's half is in
   because the suite's `Report`s come out as stand-ins.
 - **Opening a project forgets the last one's test results** (`Tests.forget`):
   examples/plan, which has no tests, opened under examples/kanban's green rows.
+- **A full form gets the place that hides least** (`placeFree`). With no hole
+  anywhere it fell back to (16,16) and moved on only from a control at exactly
+  those coordinates: `examples/sheets` -- *Open...* at (12,12), a table filling
+  the rest -- took a new Button squarely over *Open...*. The places the search
+  stops at are already weighed, so it keeps the one that covers the least of
+  the others. The `forms` phase has a full form.
 - **The report designer's band names are translated and stay in the margin**:
   *Report header* and the rest were English, and drawn over the band's own
   content (the logo, the *Category* heading) since nothing held them to the

@@ -245,6 +245,9 @@ three controls, a handler, a run -- and what got in the way.
   page.
 - **The report designer's band names are translated** and no longer drawn
   over the band's content.
+- **A control from the palette on a full form hides as little as it can.** It
+  fell back to the corner: on examples/sheets a new Button landed squarely on
+  *Open...*.
 
 ### Examples
 

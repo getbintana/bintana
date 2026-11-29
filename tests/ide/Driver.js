@@ -8086,6 +8086,43 @@ function* p_forms(ide) {
     ide.listFiles();
 
     /*
+     * **And with no hole at all, it hides as little as it can.** The fallback
+     * was the corner, so on a form shaped like examples/sheets -- a button at
+     * (12,12), a table filling the middle -- a Button from the palette landed
+     * squarely over the first one.
+     */
+    File.SaveJson(File.Join(TMP, "Full.form"), {
+        format: "bintana-form/1", class: "Full",
+        properties: { Text: "Full", Width: 400, Height: 200 },
+        children: [
+            { type: "Button",   name: "FuOpen",   properties: { Text: "Open", X: 12, Y: 12, Width: 100, Height: 34 } },
+            { type: "Label",    name: "FuPath",   properties: { Text: "path", X: 124, Y: 19, Width: 264, Height: 20 } },
+            { type: "TextArea", name: "FuGrid",   properties: { X: 12, Y: 58, Width: 376, Height: 100 } },
+            { type: "Label",    name: "FuStatus", properties: { Text: "status", X: 12, Y: 170, Width: 376, Height: 20 } },
+        ],
+    });
+    File.Save(File.Join(TMP, "Full.js"), "class Full extends Form {\n}\n");
+    ide.listFiles();
+    ide.openNamed("Full.form");
+    yield* settled(ide);
+    ide.designer.select(null);
+    palette(ide, "Button").Click();
+    yield* settled(ide);
+    const squeezed = ide.designer.selected;
+    const hidden = (c) => {
+        const across = Math.min(squeezed.X + squeezed.Width, c.X + c.Width) - Math.max(squeezed.X, c.X);
+        const down   = Math.min(squeezed.Y + squeezed.Height, c.Y + c.Height) - Math.max(squeezed.Y, c.Y);
+        return Math.max(0, across) * Math.max(0, down) > c.Width * c.Height / 2;
+    };
+    check("on a full form a control from the palette hides no other",
+          !ide.Surface.Children.some((c) => c !== squeezed && hidden(c)),
+          `${squeezed.Name}@${squeezed.X},${squeezed.Y} ${squeezed.Width}x${squeezed.Height}`);
+    ide.tabs.closeByName("Full.form", true);
+    File.Delete(File.Join(TMP, "Full.form"));
+    File.Delete(File.Join(TMP, "Full.js"));
+    ide.listFiles();
+
+    /*
      * **What a library's component holds is not this form's controls.** A
      * `Chart` from `lib/charts`, inside a panel, is built for real on the
      * canvas with a `DrawingArea` named `Canvas` inside it: two of them and

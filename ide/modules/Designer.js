@@ -3536,6 +3536,20 @@ export class Designer {
          * date picker. A form is a few hundred pixels and a few dozen controls,
          * so trying every step is nothing.
          */
+        /*
+         * **And a full form gets the place that hides least.** With no hole
+         * anywhere the control used to fall back to the corner, moving on only
+         * from a control at exactly the same coordinates: examples/sheets, its
+         * toolbar at (12,12) and a table filling the rest, took a new Button
+         * at (16,16), squarely over *Open...*. Every place the search stops
+         * at is one it already weighed, so it keeps the one that covers the
+         * least of the others.
+         */
+        const covered = (x, y) => others.reduce((sum, r) =>
+            sum + Math.max(0, Math.min(x + w, r.x + r.w) - Math.max(x, r.x)) *
+                  Math.max(0, Math.min(y + h, r.y + r.h) - Math.max(y, r.y)), 0);
+        let least = null;
+
         for (let x = MARGIN; x + w <= roomW - MARGIN || x === MARGIN; x = up(x + 1)) {
             for (let y = MARGIN; y + h <= roomH - MARGIN || y === MARGIN; ) {
                 const r = hits(x, y);
@@ -3543,10 +3557,16 @@ export class Designer {
                     widget.Move(x, y);
                     return;
                 }
+                const cost = covered(x, y);
+                if (!least || cost < least.cost) least = { x, y, cost };
                 y = up(r.y + r.h + GAP);
             }
         }
 
+        if (least) {
+            widget.Move(least.x, least.y);
+            return;
+        }
         widget.Move(MARGIN, MARGIN);
         while (this.overlapsAny(container, widget))
             widget.Move(widget.X + PASTE_STEP, widget.Y + PASTE_STEP);
