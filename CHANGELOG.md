@@ -25,6 +25,13 @@ three controls, a handler, a run -- and what got in the way.
   and its plugins (the packaging step does not do that yet). One loader,
   `BtaPart`, serves drawing and media, and is how the next optional engine
   moves out of the hosts (`docs/extending.md`).
+- **`Probe.Media(path)`: what an audio or video file is, with nothing
+  decoded.** Its length, whether it seeks, its bitrate and container, its
+  title, artist and album, one row per sound stream (`Codec`, `Channels`,
+  `Rate`) and per picture stream (`Codec`, `Width`, `Height`, `Rate`), and
+  every tag. Tens of milliseconds for a local file; `null` for a file that is
+  not there or not media, as `Probe.Image` answers. In a window and in a
+  `main`; without the media part it says so.
 - **`lib/media`: `Transcode.Start(input, output, options)`.** One media file
   into another audio format -- `.mp3`, `.ogg`, `.opus`, `.flac`, `.wav`,
   `.m4a` -- in a window or a `main`, with `Bitrate`, `Overwrite`,

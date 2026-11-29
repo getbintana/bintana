@@ -1063,6 +1063,13 @@ static int run_project(int argc, char **argv, bool testing, bool json,
 
         bta_part_lazy(ctx, NULL, "media", bta_media_builtin(), media_names,
                       (int)G_N_ELEMENTS(media_names));
+
+        /* ...and `Probe.Media`, the part's verb on the `Probe` this host
+         * otherwise has only as the check's stand-in. */
+        static const char *const probe_names[] = { "Media" };
+
+        bta_part_lazy(ctx, "Probe", "media", bta_media_builtin(), probe_names,
+                      (int)G_N_ELEMENTS(probe_names));
     }
 
     /* A library's native half loads before `rad.js` and before the project's

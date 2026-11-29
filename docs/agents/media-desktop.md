@@ -83,6 +83,13 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   without complaint and never ran. Found writing `examples/convert`, whose
   "this file has no sound" check waited on it and hung; `tests/media`'s
   `decodebin` scenario asserts it now, red with the old floor.
+- **`Probe.Media` is a synchronous graph, and four things about one bit while
+  it was written**: a `fakesink` per stream needs a `queue` before it or a
+  two-stream file never prerolls; a `typefind` ahead of `parsebin` is pulled
+  through and answers nothing; GStreamer's `container-format` and codec tags
+  are translated prose (an MP3 was "Etiqueta ID3"), so a program gets this
+  runtime's names instead; and a track's name is not the file's title. The
+  evidence and the numbers are in [`docs/notes/probe.md`](../notes/probe.md).
 - **An optional dependency may not break the *designer*.** Without GStreamer
   every `Video` getter threw, which sounds like the sqlite mold and is not:
   the property grid reads every value of the selected control and the

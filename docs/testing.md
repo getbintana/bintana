@@ -613,17 +613,20 @@ for ever). `tests/media.sh` sets `MALLOC_PERTURB_=165`, without which
 **Both hosts run it**: `bintana-gui` (the default) through `bintana-gui-media`,
 and the core -- `BINTANA=./build/bintana tests/media.sh` -- through
 `bintana-media`, which a `main` opens on its first touch of `Media`. CI runs it
-both ways, 78 checks each, `decodebin`'s `no-more-pads` among them -- a signal
-with no arguments, which the marshaller used to drop -- and
+both ways, 90 checks each, `decodebin`'s `no-more-pads` among them -- a signal
+with no arguments, which the marshaller used to drop --
 `Application.Parts()`, whose `media` row must be ready exactly when `Media` is
-available, with a file when it is and a reason when not (6 checks in a build
-with no GStreamer or no part installed). It also runs in CI with
+available, with a file when it is and a reason when not, and `Probe.Media` on the
+suite's WAV, on an Ogg it writes with tags, on a missing file and a text file
+(7 checks in a build with no GStreamer or no part installed, where
+`Probe.Media` must refuse rather than answer `null`). It also runs in CI with
 the hidden-GStreamer build beside it: `no-gst` builds with a `pkg-config` that
 answers no for `gstreamer-1.0` and runs `tests/media.sh` against *both of that
 build's hosts*, which is the only build that proves the refusal half compiles
 and runs (`Media.Available` false, `Media.Element` naming the package).
 `tests/headless.sh` runs `examples/convert` -- `lib/media`'s `Transcode` -- in the core: `win.wav` to Ogg
 Vorbis, then the same again refused for an output that is already there -- and
+`Probe.Media` as the first touch of the media part in the core, and
 `--parts` in both hosts, in the build tree and copied to a directory with no
 part beside them, where each says `not installed` and the places it looked.
 

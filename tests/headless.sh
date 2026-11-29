@@ -385,6 +385,25 @@ else
     echo "no media part beside $BINTANA_CORE: the convert example is not run"
 fi
 
+# `Probe.Media` as the first thing a `main` touches of the media part: in the
+# core `Probe` is the check's stand-in, and its `Media` is what opens the part
+# -- `tests/media` touches `Media` first, so it never takes this road.
+probe="$tmp/probemedia"
+mkdir -p "$probe"
+printf '%s\n' '{"name":"probemedia","id":"io.github.getbintana.test.ProbeMedia","main":"Main"}' \
+    > "$probe/project.btp"
+printf '%s\n' 'function Main() {' \
+    '    const r = Probe.Media(Application.Arguments[0]);' \
+    '    print(r ? `${r.Container} ${r.Audio[0].Codec}` : `Media.Available ${Media.Available}`);' \
+    '}' > "$probe/Main.js"
+answer=$("$BINTANA_CORE" "$probe" examples/tictactoe/win.wav 2>&1)
+if [[ $answer == "WAV PCM" || $answer == "Media.Available false" ]]; then
+    echo "Probe.Media opens the media part on its own touch: $answer"
+else
+    echo "Probe.Media as the first touch of the media part answered: $answer" >&2
+    fail=1
+fi
+
 # `--parts` says which parts each host has, from the binary alone: in the build
 # tree the core names drawing and media and the graphical host media, each
 # with the file beside it (or the build's reason); copied where no part is,

@@ -45,6 +45,7 @@
 
 #ifdef BTA_HAVE_GST
 #include <gst/gst.h>
+#include <glib/gstdio.h>   /* g_stat: Probe.Media's bitrate from the size */
 #endif
 #ifdef BTA_PART_MODULE
 #include <gmodule.h>
@@ -327,6 +328,8 @@ static JSValue device_get_modes(JSContext *ctx, JSValueConst this_val);
 static JSValue device_get_properties(JSContext *ctx, JSValueConst this_val);
 static JSValue device_element(JSContext *ctx, JSValueConst this_val, int argc,
                               JSValueConst *argv);
+static JSValue probe_media(JSContext *ctx, JSValueConst this_val, int argc,
+                           JSValueConst *argv);
 
 #ifdef BTA_HAVE_GST
 static BtaElem *elem_this(JSContext *ctx, JSValueConst this_val)
@@ -1998,6 +2001,45 @@ static const JSCFunctionListEntry media_global_props[] = {
     JS_CFUNC_DEF("Devices", 1, media_devices),
 };
 
+/* `Probe.Media`: the media part's verb on the runtime's `Probe`, which
+ * bta_probe.c owns -- added to the object that is there, or to one made here
+ * that bta_probe.c then adds to, since the host decides which runs first. In
+ * the core `Probe` is the check's stand-in, and the touch of `Probe.Media` is
+ * what installs this part (bta_headless.c). */
+static const JSCFunctionListEntry probe_media_props[] = {
+    /* Media(path) -> { Duration, Seekable, Bitrate, Container, Title, Artist, Album, Audio, Video, Tags }
+     *   what an audio or video file is, without playing it: `Duration` in
+     *   seconds (`-1` when it cannot say), `Seekable`, `Bitrate` in bits per
+     *   second (the file's declared one, else its size over its length),
+     *   `Container` (`"Ogg"`, `"Matroska"`, `"MP4"`, `null` for a bare
+     *   stream such as FLAC or MP3), and `Title`, `Artist`, `Album` (`""`
+     *   when it has none). `Audio` is one `{ Codec, Channels, Rate, Caps }`
+     *   per sound stream, `Video` one `{ Codec, Width, Height, Rate, Caps }`
+     *   per picture stream -- `Codec` a name (`"FLAC"`, `"MP3"`, `"H.264"`),
+     *   `Caps` GStreamer's whole description -- and `Tags` every tag the file
+     *   carries, by GStreamer's name (`"track-number"`, `"genre"`), a cover
+     *   picture left out. `null` when `path` is not there or not a file this
+     *   machine's GStreamer can read. Nothing is decoded: the streams are
+     *   parsed up to their first frame, tens of milliseconds for a local
+     *   file. Both hosts, a `main` included; where the media part is not
+     *   installed it says so
+     */
+    JS_CFUNC_DEF("Media", 1, probe_media),
+};
+
+static void media_probe_install(JSContext *ctx, JSValue global)
+{
+    JSValue probe = JS_GetPropertyStr(ctx, global, "Probe");
+
+    if (!JS_IsObject(probe)) {
+        JS_FreeValue(ctx, probe);
+        probe = JS_NewObject(ctx);
+    }
+    JS_SetPropertyFunctionList(ctx, probe, probe_media_props,
+                               G_N_ELEMENTS(probe_media_props));
+    JS_SetPropertyStr(ctx, global, "Probe", probe);
+}
+
 static bool media_init(JSContext *ctx, JSValue global)
 {
 #ifdef BTA_HAVE_GST
@@ -2072,6 +2114,7 @@ static bool media_init(JSContext *ctx, JSValue global)
     JS_SetPropertyStr(ctx, media, "Available", JS_NewBool(ctx, false));
 #endif
     JS_SetPropertyStr(ctx, global, "Media", media);
+    media_probe_install(ctx, global);
     return true;
 }
 
@@ -5231,6 +5274,518 @@ static JSValue device_element(JSContext *ctx, JSValueConst this_val, int argc,
     return elem_wrap_owned(ctx, gst_object_ref_sink(el));
 }
 
+/* ================================================================ Probe.Media
+ *
+ * What a file is, the way `ffprobe` answers it, out of GStreamer core alone:
+ * `filesrc ! parsebin`, a `queue ! fakesink` on every stream it
+ * exposes, and PAUSED. `parsebin` (plugins-base, 1.10) stops at the parsers,
+ * so each pad's caps name the codec and carry the channels, the rate and the
+ * picture size, without one frame decoded. The tags arrive on the bus before
+ * the preroll completes; the length and seekability are queries after it.
+ *
+ * **Not GstDiscoverer**, which answers the same and more, because it lives in
+ * `gstreamer-pbutils`: this file builds against gstreamer-1.0 and nothing
+ * else (the head of the file says why), and the codec's name is a short table
+ * here instead of `gst_pb_utils_get_codec_description`. A caps this table does
+ * not name answers its caps name, and `Caps` is always there.
+ *
+ * It blocks the calling thread for as long as the preroll takes -- tens of
+ * milliseconds for a local file -- with a ceiling, like `Exec.Wait`: a verb
+ * that answers a value has no other shape, and the streaming threads do the
+ * work while this one waits on the bus.
+ */
+#define PROBE_TIMEOUT_S 10
+
+typedef struct {
+    GMutex      lock;
+    GstElement *pipe;
+    GPtrArray  *pads;   /* GstPad*, one per exposed stream, referenced */
+} ProbeRun;
+
+/* What the file is wrapped in: the caps of the `typefind` inside `parsebin`,
+ * after the preroll, or NULL. **Not a `typefind` of our own before it**,
+ * which was tried and never answers: `parsebin` pulls through it to its own,
+ * and an element pulled through is a proxy that never looks at the data --
+ * no `have-type`, no `caps`, for every file. */
+static GstCaps *probe_found_type(GstElement *pipe)
+{
+    GstIterator *it    = gst_bin_iterate_recurse(GST_BIN(pipe));
+    GValue       item  = G_VALUE_INIT;
+    GstCaps     *found = NULL;
+    bool         done  = false;
+
+    while (!done && !found) {
+        switch (gst_iterator_next(it, &item)) {
+        case GST_ITERATOR_OK: {
+            GstElement        *e = g_value_get_object(&item);
+            GstElementFactory *f = gst_element_get_factory(e);
+
+            if (f && !strcmp(GST_OBJECT_NAME(f), "typefind"))
+                g_object_get(e, "caps", &found, NULL);
+            g_value_reset(&item);
+            break;
+        }
+        case GST_ITERATOR_RESYNC:
+            gst_iterator_resync(it);
+            break;
+        default:
+            done = true;
+            break;
+        }
+    }
+    g_value_unset(&item);
+    gst_iterator_free(it);
+    return found;
+}
+
+/* From a streaming thread: no JS here, only the graph and the list. Each
+ * stream gets a `queue` before its `fakesink`, **or a file with two streams
+ * never prerolls**: a demuxer pushes on one thread, the first sink to get a
+ * buffer holds it in PAUSED, and the push blocks there while the other sink
+ * waits for one -- measured, a WebM with sound and picture timed out at 10 s
+ * every time, and a file with one stream never did. The pad is kept rather
+ * than its caps: at this moment they are not negotiated yet (an MP3's said
+ * `layer=[1,3]` and no channels), and after the preroll they are. */
+static void probe_pad_added(GstElement *bin, GstPad *pad, gpointer data)
+{
+    ProbeRun   *run   = data;
+    GstElement *queue = gst_element_factory_make("queue", NULL);
+    GstElement *sink  = gst_element_factory_make("fakesink", NULL);
+    GstPad     *in;
+
+    (void)bin;
+    if (!queue || !sink) {
+        if (queue)
+            gst_object_unref(queue);
+        if (sink)
+            gst_object_unref(sink);
+        return;
+    }
+    gst_bin_add_many(GST_BIN(run->pipe), queue, sink, NULL);
+    gst_element_link(queue, sink);
+    gst_element_sync_state_with_parent(sink);
+    gst_element_sync_state_with_parent(queue);
+    in = gst_element_get_static_pad(queue, "sink");
+    gst_pad_link(pad, in);
+    gst_object_unref(in);
+
+    g_mutex_lock(&run->lock);
+    g_ptr_array_add(run->pads, gst_object_ref(pad));
+    g_mutex_unlock(&run->lock);
+}
+
+/* What the file is wrapped in, from what typefind found: the format's own
+ * name and not GStreamer's `container-format` tag, which is a translated
+ * description -- "Etiqueta ID3" under a Spanish desktop -- and so nothing a
+ * program can compare. A bare stream (FLAC, an MP3 behind its ID3 tag) is
+ * `null`, and a type this table does not name answers the type. */
+static const char *probe_container(const GstCaps *caps)
+{
+    static const struct { const char *caps, *name; } names[] = {
+        { "application/ogg",   "Ogg" },      { "audio/ogg",        "Ogg" },
+        { "video/ogg",         "Ogg" },      { "video/x-matroska", "Matroska" },
+        { "video/webm",        "WebM" },     { "audio/webm",       "WebM" },
+        { "video/quicktime",   "MP4" },      { "audio/x-m4a",      "MP4" },
+        { "video/x-msvideo",   "AVI" },      { "audio/x-wav",      "WAV" },
+        { "audio/x-aiff",      "AIFF" },     { "video/x-ms-asf",   "ASF" },
+        { "video/mpegts",      "MPEG-TS" },  { "video/x-flv",      "FLV" },
+        { "audio/x-flac",      NULL },       { "audio/mpeg",       NULL },
+        { "application/x-id3", NULL },       { "application/x-apetag", NULL },
+        { "audio/x-ac3",       NULL },       { "audio/x-dts",      NULL },
+    };
+    const char *name;
+
+    if (!caps || gst_caps_is_empty(caps) || gst_caps_is_any(caps))
+        return NULL;
+    name = gst_structure_get_name(gst_caps_get_structure(caps, 0));
+    if (!strcmp(name, "video/mpeg")) {
+        gboolean system = FALSE;
+
+        gst_structure_get_boolean(gst_caps_get_structure(caps, 0), "systemstream", &system);
+        return system ? "MPEG-PS" : NULL;
+    }
+    for (size_t i = 0; i < G_N_ELEMENTS(names); i++)
+        if (!strcmp(name, names[i].caps))
+            return names[i].name;
+    return name;
+}
+
+/* The codec's everyday name, for the caps a parser leaves. */
+static const char *probe_codec(const GstStructure *s)
+{
+    static const struct { const char *caps, *name; } names[] = {
+        { "audio/x-flac",   "FLAC" },     { "audio/x-vorbis", "Vorbis" },
+        { "audio/x-opus",   "Opus" },     { "audio/x-raw",    "PCM" },
+        { "audio/x-alac",   "ALAC" },     { "audio/x-ac3",    "AC-3" },
+        { "audio/x-eac3",   "E-AC-3" },   { "audio/x-dts",    "DTS" },
+        { "audio/x-wma",    "WMA" },      { "audio/x-speex",  "Speex" },
+        { "audio/x-wavpack","WavPack" },  { "audio/x-true-hd","TrueHD" },
+        { "video/x-h264",   "H.264" },    { "video/x-h265",   "H.265" },
+        { "video/x-vp8",    "VP8" },      { "video/x-vp9",    "VP9" },
+        { "video/x-av1",    "AV1" },      { "video/x-theora", "Theora" },
+        { "video/x-raw",    "raw video" },{ "video/x-wmv",    "WMV" },
+        { "video/x-divx",   "DivX" },     { "image/jpeg",     "Motion JPEG" },
+    };
+    const char *name = gst_structure_get_name(s);
+    int         version = 0, layer = 0;
+
+    if (!strcmp(name, "audio/mpeg")) {
+        gst_structure_get_int(s, "mpegversion", &version);
+        gst_structure_get_int(s, "layer", &layer);
+        if (version == 1)
+            return layer == 3 ? "MP3" : layer == 2 ? "MP2" : "MPEG audio";
+        return "AAC";
+    }
+    if (!strcmp(name, "video/mpeg")) {
+        gst_structure_get_int(s, "mpegversion", &version);
+        return version == 4 ? "MPEG-4 Part 2" : version == 2 ? "MPEG-2" : "MPEG-1";
+    }
+    for (size_t i = 0; i < G_N_ELEMENTS(names); i++)
+        if (!strcmp(name, names[i].caps))
+            return names[i].name;
+    return name;
+}
+
+/* A tag's first value, as JS: text and numbers as they are, a date as ISO
+ * text, a picture (`image`, `preview-image`) left out -- `JS_UNDEFINED` is
+ * "skip it". */
+static JSValue probe_tag_value(JSContext *ctx, const GValue *v)
+{
+    GType t = G_VALUE_TYPE(v);
+
+    if (t == G_TYPE_STRING)
+        return JS_NewString(ctx, g_value_get_string(v) ?: "");
+    if (t == G_TYPE_BOOLEAN)
+        return JS_NewBool(ctx, g_value_get_boolean(v));
+    if (t == G_TYPE_INT)
+        return JS_NewInt32(ctx, g_value_get_int(v));
+    if (t == G_TYPE_UINT)
+        return JS_NewUint32(ctx, g_value_get_uint(v));
+    if (t == G_TYPE_INT64)
+        return JS_NewFloat64(ctx, (double)g_value_get_int64(v));
+    if (t == G_TYPE_UINT64)
+        return JS_NewFloat64(ctx, (double)g_value_get_uint64(v));
+    if (t == G_TYPE_DOUBLE)
+        return JS_NewFloat64(ctx, g_value_get_double(v));
+    if (t == G_TYPE_FLOAT)
+        return JS_NewFloat64(ctx, g_value_get_float(v));
+    if (t == GST_TYPE_DATE_TIME) {
+        GstDateTime *dt  = g_value_get_boxed(v);
+        char        *iso = dt ? gst_date_time_to_iso8601_string(dt) : NULL;
+        JSValue      out = iso ? JS_NewString(ctx, iso) : JS_UNDEFINED;
+
+        g_free(iso);
+        return out;
+    }
+    if (t == G_TYPE_DATE) {
+        GDate *d = g_value_get_boxed(v);
+        char   buf[16];
+
+        if (!d || !g_date_valid(d))
+            return JS_UNDEFINED;
+        g_snprintf(buf, sizeof buf, "%04u-%02u-%02u", g_date_get_year(d),
+                   g_date_get_month(d), g_date_get_day(d));
+        return JS_NewString(ctx, buf);
+    }
+    if (t == GST_TYPE_SAMPLE || t == GST_TYPE_BUFFER)
+        return JS_UNDEFINED;
+    if (g_value_type_transformable(t, G_TYPE_STRING)) {
+        GValue  s   = G_VALUE_INIT;
+        JSValue out;
+
+        g_value_init(&s, G_TYPE_STRING);
+        g_value_transform(v, &s);
+        out = JS_NewString(ctx, g_value_get_string(&s) ?: "");
+        g_value_unset(&s);
+        return out;
+    }
+    return JS_UNDEFINED;
+}
+
+typedef struct {
+    JSContext *ctx;
+    JSValue    obj;
+} ProbeTags;
+
+/* **Not the descriptions GStreamer writes itself**: `container-format` and
+ * the codec tags are pbutils' prose, translated into the desktop's language
+ * ("Etiqueta ID3", "Audio PCM sin comprimir de 16 bits"), which no program
+ * can compare. What they describe is `Container` and each stream's `Codec`. */
+static void probe_tag_each(const GstTagList *list, const char *tag, gpointer data)
+{
+    static const char *const described[] = {
+        GST_TAG_CONTAINER_FORMAT, GST_TAG_AUDIO_CODEC, GST_TAG_VIDEO_CODEC,
+        GST_TAG_SUBTITLE_CODEC, GST_TAG_CODEC,
+    };
+    ProbeTags    *pt = data;
+    const GValue *v;
+    JSValue       js;
+
+    for (size_t i = 0; i < G_N_ELEMENTS(described); i++)
+        if (!strcmp(tag, described[i]))
+            return;
+    v  = gst_tag_list_get_value_index(list, tag, 0);
+    js = v ? probe_tag_value(pt->ctx, v) : JS_UNDEFINED;
+    if (!JS_IsUndefined(js))
+        JS_SetPropertyStr(pt->ctx, pt->obj, tag, js);
+}
+
+static JSValue probe_tag_text(JSContext *ctx, const GstTagList *tags, const char *tag)
+{
+    char   *s   = NULL;
+    JSValue out;
+
+    gst_tag_list_get_string(tags, tag, &s);
+    out = JS_NewString(ctx, s ? s : "");
+    g_free(s);
+    return out;
+}
+
+/* Every tag message on the bus, into the file's list or the streams', by the
+ * scope the list declares: **a track's name is not the file's title** -- a
+ * WebM's sound track is called "Audio", and promoted to the file it made every
+ * video's `Title` "Audio". The first value of a tag wins. */
+static void probe_take_tags(GstMessage *msg, GstTagList *global, GstTagList *stream)
+{
+    GstTagList *t = NULL;
+
+    gst_message_parse_tag(msg, &t);
+    gst_tag_list_insert(gst_tag_list_get_scope(t) == GST_TAG_SCOPE_GLOBAL
+                        ? global : stream, t, GST_TAG_MERGE_KEEP);
+    gst_tag_list_unref(t);
+}
+
+/* One stream's row, out of the caps its pad carries after the preroll; NULL
+ * for a stream that is neither sound nor picture (subtitles, data). */
+static JSValue probe_stream(JSContext *ctx, GstCaps *caps, bool *audio)
+{
+    const GstStructure *s    = gst_caps_get_structure(caps, 0);
+    const char         *name = gst_structure_get_name(s);
+    char               *text;
+    JSValue             row;
+    int                 a = 0, b = 0, n = 0, d = 1;
+
+    *audio = g_str_has_prefix(name, "audio/");
+    if (!*audio && !g_str_has_prefix(name, "video/") && !g_str_has_prefix(name, "image/"))
+        return JS_NULL;
+
+    text = gst_caps_to_string(caps);
+    row  = JS_NewObject(ctx);
+    JS_SetPropertyStr(ctx, row, "Codec", JS_NewString(ctx, probe_codec(s)));
+    JS_SetPropertyStr(ctx, row, "Caps", JS_NewString(ctx, text));
+    g_free(text);
+    if (*audio) {
+        gst_structure_get_int(s, "channels", &a);
+        gst_structure_get_int(s, "rate", &b);
+        JS_SetPropertyStr(ctx, row, "Channels", JS_NewInt32(ctx, a));
+        JS_SetPropertyStr(ctx, row, "Rate", JS_NewInt32(ctx, b));
+    } else {
+        gst_structure_get_int(s, "width", &a);
+        gst_structure_get_int(s, "height", &b);
+        if (!gst_structure_get_fraction(s, "framerate", &n, &d) || d == 0) {
+            n = 0;
+            d = 1;
+        }
+        JS_SetPropertyStr(ctx, row, "Width", JS_NewInt32(ctx, a));
+        JS_SetPropertyStr(ctx, row, "Height", JS_NewInt32(ctx, b));
+        JS_SetPropertyStr(ctx, row, "Rate", JS_NewFloat64(ctx, (double)n / d));
+    }
+    return row;
+}
+
+/* The answer, once the preroll is done: everything is read off the stopped
+ * graph, none of it from JS. `tags` is the file's, with a lone stream's
+ * merged in by the caller. */
+static JSValue probe_answer(JSContext *ctx, ProbeRun *run, GstTagList *tags,
+                            const char *path)
+{
+    gint64      ns = -1;
+    double      duration;
+    gboolean    seekable = FALSE;
+    guint       bitrate = 0;
+    GstQuery   *q = gst_query_new_seeking(GST_FORMAT_TIME);
+    GstCaps    *found;
+    const char *container;
+    JSValue     out, audio, video, all;
+    uint32_t    na = 0, nv = 0;
+    GStatBuf    st;
+    bool        sized = g_stat(path, &st) == 0;
+
+    if (!gst_element_query_duration(run->pipe, GST_FORMAT_TIME, &ns) || ns < 0)
+        ns = -1;
+    duration = ns < 0 ? -1 : (double)ns / GST_SECOND;
+    if (gst_element_query(run->pipe, q))
+        gst_query_parse_seeking(q, NULL, &seekable, NULL, NULL);
+    gst_query_unref(q);
+
+    if (!gst_tag_list_get_uint(tags, GST_TAG_BITRATE, &bitrate))
+        gst_tag_list_get_uint(tags, GST_TAG_NOMINAL_BITRATE, &bitrate);
+    if (!bitrate && duration > 0 && sized)
+        bitrate = (guint)((double)st.st_size * 8 / duration);
+    /* **An MP3 with no Xing header has no length until it is read through**:
+     * the parser estimates one only after many frames, and the preroll is
+     * one. Its size over its bitrate is the estimate `ffprobe` gives too --
+     * exact for a constant bitrate, close for a variable one. */
+    if (duration < 0 && bitrate && sized)
+        duration = (double)st.st_size * 8 / bitrate;
+
+    found     = probe_found_type(run->pipe);
+    container = probe_container(found);
+
+    out   = JS_NewObject(ctx);
+    audio = JS_NewArray(ctx);
+    video = JS_NewArray(ctx);
+    JS_SetPropertyStr(ctx, out, "Duration", JS_NewFloat64(ctx, duration));
+    JS_SetPropertyStr(ctx, out, "Seekable", JS_NewBool(ctx, seekable));
+    JS_SetPropertyStr(ctx, out, "Bitrate", JS_NewUint32(ctx, bitrate));
+    /* `container` may be the type's own name, which `found` holds: copied
+     * into a JS string before it is let go. */
+    JS_SetPropertyStr(ctx, out, "Container",
+                      container ? JS_NewString(ctx, container) : JS_NULL);
+    if (found)
+        gst_caps_unref(found);
+    JS_SetPropertyStr(ctx, out, "Title",  probe_tag_text(ctx, tags, GST_TAG_TITLE));
+    JS_SetPropertyStr(ctx, out, "Artist", probe_tag_text(ctx, tags, GST_TAG_ARTIST));
+    JS_SetPropertyStr(ctx, out, "Album",  probe_tag_text(ctx, tags, GST_TAG_ALBUM));
+
+    g_mutex_lock(&run->lock);
+    for (guint i = 0; i < run->pads->len; i++) {
+        GstCaps *caps = gst_pad_get_current_caps(run->pads->pdata[i]);
+        bool     is_audio;
+        JSValue  row;
+
+        if (!caps)
+            continue;   /* a stream that never carried anything */
+        row = gst_caps_is_empty(caps) || gst_caps_is_any(caps)
+            ? JS_NULL : probe_stream(ctx, caps, &is_audio);
+        gst_caps_unref(caps);
+        if (JS_IsNull(row))
+            continue;
+        if (is_audio)
+            JS_SetPropertyUint32(ctx, audio, na++, row);
+        else
+            JS_SetPropertyUint32(ctx, video, nv++, row);
+    }
+    g_mutex_unlock(&run->lock);
+    JS_SetPropertyStr(ctx, out, "Audio", audio);
+    JS_SetPropertyStr(ctx, out, "Video", video);
+
+    all = JS_NewObject(ctx);
+    {
+        ProbeTags pt = { ctx, all };
+
+        gst_tag_list_foreach(tags, probe_tag_each, &pt);
+    }
+    JS_SetPropertyStr(ctx, out, "Tags", all);
+    return out;
+}
+
+static JSValue probe_media(JSContext *ctx, JSValueConst this_val, int argc,
+                           JSValueConst *argv)
+{
+    const char *path;
+    ProbeRun    run = { 0 };
+    GstElement *src, *parse;
+    GstBus     *bus;
+    GstTagList *tags, *stream;
+    bool        ready = false, failed = false;
+    gint64      deadline;
+    JSValue     out = JS_NULL;
+
+    (void)this_val;
+    if (argc < 1)
+        return JS_ThrowTypeError(ctx, "Probe.Media expects (path)");
+    path = bta_file_path(ctx, argv[0], "Probe.Media");
+    if (!path)
+        return JS_EXCEPTION;
+    if (!g_file_test(path, G_FILE_TEST_IS_REGULAR)) {
+        JS_FreeCString(ctx, path);
+        return JS_NULL;
+    }
+
+    if (!gst_is_initialized())
+        gst_init(NULL, NULL);
+
+    src   = gst_element_factory_make("filesrc", NULL);
+    parse = gst_element_factory_make("parsebin", NULL);
+    if (!src || !parse) {
+        if (src)
+            gst_object_unref(src);
+        if (parse)
+            gst_object_unref(parse);
+        JS_FreeCString(ctx, path);
+        return JS_ThrowPlainError(ctx,
+            "Probe.Media: no parsebin element -- GStreamer's base plugins "
+            "(1.10 or newer) are not installed");
+    }
+    run.pipe = gst_pipeline_new(NULL);
+    g_mutex_init(&run.lock);
+    run.pads = g_ptr_array_new_with_free_func(gst_object_unref);
+    g_object_set(src, "location", path, NULL);
+    gst_bin_add_many(GST_BIN(run.pipe), src, parse, NULL);
+    gst_element_link(src, parse);
+    g_signal_connect(parse, "pad-added", G_CALLBACK(probe_pad_added), &run);
+
+    tags   = gst_tag_list_new_empty();
+    stream = gst_tag_list_new_empty();
+    bus    = gst_element_get_bus(run.pipe);
+    gst_element_set_state(run.pipe, GST_STATE_PAUSED);
+
+    /* The tags come before the preroll does; the pipeline's own ASYNC_DONE
+     * is the preroll, an error is "not a file this machine reads", and an
+     * end of stream before either is a file with nothing in it. */
+    deadline = g_get_monotonic_time() + PROBE_TIMEOUT_S * G_USEC_PER_SEC;
+    while (!ready && !failed) {
+        gint64      left = deadline - g_get_monotonic_time();
+        GstMessage *msg;
+
+        if (left <= 0)
+            break;
+        msg = gst_bus_timed_pop_filtered(bus, (GstClockTime)left * GST_USECOND,
+                  GST_MESSAGE_ASYNC_DONE | GST_MESSAGE_ERROR |
+                  GST_MESSAGE_TAG | GST_MESSAGE_EOS);
+        if (!msg)
+            break;
+        if (GST_MESSAGE_TYPE(msg) == GST_MESSAGE_TAG)
+            probe_take_tags(msg, tags, stream);
+        else if (GST_MESSAGE_TYPE(msg) == GST_MESSAGE_ASYNC_DONE)
+            ready = GST_MESSAGE_SRC(msg) == GST_OBJECT(run.pipe);
+        else if (GST_MESSAGE_TYPE(msg) == GST_MESSAGE_EOS)
+            ready = true;
+        else
+            failed = true;
+        gst_message_unref(msg);
+    }
+    /* Whatever tags were already posted, after the preroll. */
+    for (GstMessage *msg; (msg = gst_bus_pop_filtered(bus, GST_MESSAGE_TAG)); ) {
+        probe_take_tags(msg, tags, stream);
+        gst_message_unref(msg);
+    }
+
+    if (ready && !failed) {
+        /* A file with one stream is that stream: an Ogg Vorbis or a FLAC
+         * keeps its title in the stream's comments, and it is the file's. */
+        g_mutex_lock(&run.lock);
+        bool lone = run.pads->len <= 1;
+        g_mutex_unlock(&run.lock);
+        if (lone)
+            gst_tag_list_insert(tags, stream, GST_TAG_MERGE_KEEP);
+        out = probe_answer(ctx, &run, tags, path);
+    }
+
+    /* NULL before letting go: the streaming threads stop here, and the pad
+     * callback is not called again on the run that is about to go. */
+    gst_element_set_state(run.pipe, GST_STATE_NULL);
+    gst_object_unref(bus);
+    gst_object_unref(run.pipe);
+    gst_tag_list_unref(tags);
+    gst_tag_list_unref(stream);
+    g_ptr_array_unref(run.pads);
+    g_mutex_clear(&run.lock);
+    JS_FreeCString(ctx, path);
+    return out;
+}
+
 #ifdef MEDIA_VIDEO
 /* ================================================================= Attach
  *
@@ -5438,6 +5993,16 @@ static JSValue bus_on(JSContext *ctx, JSValueConst this_val, int argc,
 
 static JSValue media_devices(JSContext *ctx, JSValueConst this_val, int argc,
                              JSValueConst *argv)
+{
+    (void)this_val; (void)argc; (void)argv;
+    return media_refuse(ctx);
+}
+
+/* What a file is needs the engine that reads it: refused like the rest, so a
+ * program that asks learns why rather than getting `null`, which would mean
+ * "not a media file". */
+static JSValue probe_media(JSContext *ctx, JSValueConst this_val, int argc,
+                           JSValueConst *argv)
 {
     (void)this_val; (void)argc; (void)argv;
     return media_refuse(ctx);

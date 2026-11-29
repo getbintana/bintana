@@ -774,6 +774,8 @@ function Main() {
         check("Media.Available is false", Media.Available === false);
         refused("Element refuses with no engine", () => Media.Element("fakesink"));
         refused("Devices refuses with no engine", () => Media.Devices());
+        refused("Probe.Media refuses with no engine, rather than answer null",
+                () => Probe.Media("examples/tictactoe/win.wav"));
         print("");
         print("media: " + checks + " checks, " + fails + " failed");
         Application.Quit(fails ? 1 : 0);
@@ -788,7 +790,82 @@ function Main() {
     subscriptionsGo(rest);
 }
 
+/* `Probe.Media` on what the suite already has: a WAV is a container, one PCM
+ * stream, its rate and channels from the parser, a length off the header;
+ * what is not there and what is not media are `null`, as `Probe.Image`'s
+ * are; a path that is not text is refused. */
+function probeFiles() {
+    const wav = Probe.Media("examples/tictactoe/win.wav");
+
+    check("Probe.Media reads a WAV", wav !== null);
+    if (wav) {
+        check("...its container", wav.Container === "WAV", String(wav.Container));
+        check("...one PCM stream, mono at 22050 Hz",
+              wav.Audio.length === 1 && wav.Audio[0].Codec === "PCM" &&
+              wav.Audio[0].Channels === 1 && wav.Audio[0].Rate === 22050,
+              JSON.stringify(wav.Audio));
+        check("...no picture", wav.Video.length === 0);
+        check("...half a second long", Math.abs(wav.Duration - 0.51) < 0.01, String(wav.Duration));
+        check("...no title is an empty one", wav.Title === "" && wav.Artist === "");
+    }
+    check("Probe.Media of a file that is not there is null",
+          Probe.Media("/no/such/file-anywhere.ogg") === null);
+    check("Probe.Media of a file that is not media is null",
+          Probe.Media("tests/media/project.btp") === null);
+    refused("Probe.Media of no path", () => Probe.Media(undefined));
+}
+
+/* A file the suite writes with tags in it, then probes: the title and the
+ * artist come out of the stream's comments (a lone stream's tags are the
+ * file's), the container and the codec by their own names -- never the
+ * translated descriptions GStreamer writes, which `Tags` leaves out. */
+function probeTagged() {
+    const path   = "/tmp/bintana-media-probe.ogg";
+    const settle = once((why) => {
+        if (why)
+            fail("Probe.Media reads the tags of an Ogg it was written", why);
+        done();
+    });
+    const pipe = Media.Element("pipeline");
+    const src  = pipe.Add(Media.Element("audiotestsrc", { "num-buffers": 40 }));
+    const tag  = pipe.Add(Media.Element("taginject",
+                     { tags: "title=\"Probe\",artist=\"Bintana\"" }));
+    const conv = pipe.Add(Media.Element("audioconvert"));
+    const enc  = pipe.Add(Media.Element("vorbisenc"));
+    const mux  = pipe.Add(Media.Element("oggmux"));
+    const out  = pipe.Add(Media.Element("filesink", { location: path }));
+
+    owed++;
+    src.Link(tag).Link(conv).Link(enc).Link(mux).Link(out);
+    pipe.Bus.On("error", (m, k) => {
+        pipe.State = "Null";
+        settle(m + " (" + k + ")");
+    });
+    pipe.Bus.On("eos", () => {
+        pipe.State = "Null";
+        const r = Probe.Media(path);
+
+        if (!r) {
+            settle("it answered null");
+            return;
+        }
+        check("Probe.Media reads the tags of an Ogg it was written",
+              r.Title === "Probe" && r.Artist === "Bintana",
+              `"${r.Title}" by "${r.Artist}"`);
+        check("...its container and codec by name",
+              r.Container === "Ogg" && r.Audio.length === 1 && r.Audio[0].Codec === "Vorbis",
+              `${r.Container} ${JSON.stringify(r.Audio)}`);
+        check("...and no translated description in Tags",
+              r.Tags["container-format"] === undefined && r.Tags["audio-codec"] === undefined,
+              Dictionary.Keys(r.Tags).join(","));
+        settle();
+    });
+    pipe.State = "Playing";
+}
+
 function rest() {
+    probeFiles();
+    probeTagged();
     silent();
     busDrop();
     restart();

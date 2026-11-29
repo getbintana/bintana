@@ -60,3 +60,50 @@ installs it too**, since it is a header read and a dictionary: a report sizing a
 logo on a thread is the caller a widget could not have served anyway. A new global
 is five places -- the `.c`, its `CMakeLists.txt` line, its init in `bta.h`, and
 the two `install` roads, `bta_runtime.c` **and** `bta_task.c`.
+
+## `Probe.Media`: one verb for audio and video (2026-11-29)
+
+The namespace was to grow by kind -- `Probe.Audio`, `Probe.Video` -- and the
+first media verb is **one** `Probe.Media`, because audio and video are not
+kinds of *file*: a WebM is both, an MP4 may be either, and `ffprobe` answers a
+file with its streams rather than a probe per stream type. So the answer is
+`{ Duration, Seekable, Bitrate, Container, Title, Artist, Album, Audio,
+Video, Tags }`, with one row per stream in `Audio` and `Video`.
+
+**It lives in the media part, not in `bta_probe.c`.** GStreamer is linked by
+the parts alone (`docs/architecture.md`, *Runtime parts*), so the verb is
+`bta_media.c`'s, added to the `Probe` object the host already has -- or made
+first, with `bta_probe_init` adding to it, since the graphical host installs
+the parts before `Probe`. In the core `Probe` is the check's stand-in and its
+`Media` a lazy name: the first `Probe.Media` opens the part. Without the part
+it **throws** saying so: `null` already means "not a media file", and a probe
+that answered it for every file on a machine without GStreamer would be lying.
+
+What was measured on the way (`bta_media.c`, *Probe.Media*, has the code):
+- **GstDiscoverer was not used**: it is `gstreamer-pbutils`, and the media
+  file builds against `gstreamer-1.0` alone. `filesrc ! parsebin` and a
+  `queue ! fakesink` per stream, to PAUSED, gives the same facts: the parsed
+  caps carry the codec, channels, rate and picture size; tags come on the bus.
+- **A `fakesink` per stream with no `queue` never prerolls a file with two
+  streams**: the demuxer's one thread blocks in the first sink's preroll and
+  the second never gets a buffer. A WebM with sound and picture timed out at
+  10 s every time; one stream never did.
+- **A `typefind` before `parsebin` answers nothing**: `parsebin` pulls through
+  it to its own, and a pulled-through typefind is a proxy -- no `have-type`,
+  empty `caps`, for every file. The container is read off `parsebin`'s own
+  `typefind` after the preroll, and named by a table (`Ogg`, `MP4`, `WebM`...).
+- **GStreamer's `container-format` and `*-codec` tags are translated**: an MP3
+  answered "Etiqueta ID3" on a Spanish desktop. They are left out of `Tags`;
+  `Container` and `Codec` are this runtime's names.
+- **A stream's tags are not the file's**: a WebM's sound track is named
+  "Audio", and merged with the file's tags it became every video's `Title`.
+  Tags are kept by scope, and a stream's count as the file's only when it is
+  the only stream (an Ogg Vorbis, a FLAC keep their title there).
+- **The caps on `pad-added` are not negotiated yet** (an MP3's said
+  `layer=[1,3]`, no channels): the pads are kept and their caps read after the
+  preroll. An MP3 with no Xing header has no duration then either -- the
+  parser estimates after many frames -- so its size over its bitrate is the
+  length, as `ffprobe` estimates it (30.26 s against ffprobe's 30.22).
+
+Eleven files -- FLAC, MP3, Ogg Vorbis and Opus, M4A, WAV, two WebMs, two
+non-media -- probe in 72 ms together in the core.

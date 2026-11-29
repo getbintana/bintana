@@ -217,10 +217,17 @@ static const JSCFunctionListEntry probe_props[] = {
     JS_CFUNC_DEF("Pdf",   1, probe_pdf),
 };
 
+/* Onto the `Probe` that is there, if one is: the media part adds `Media` to
+ * the same object (bta_media.c), and which of the two runs first is the
+ * host's order, not something either may assume. */
 void bta_probe_init(JSContext *ctx, JSValue global)
 {
-    JSValue probe = JS_NewObject(ctx);
+    JSValue probe = JS_GetPropertyStr(ctx, global, "Probe");
 
+    if (!JS_IsObject(probe)) {
+        JS_FreeValue(ctx, probe);
+        probe = JS_NewObject(ctx);
+    }
     JS_SetPropertyFunctionList(ctx, probe, probe_props, G_N_ELEMENTS(probe_props));
     JS_SetPropertyStr(ctx, global, "Probe", probe);
 }
