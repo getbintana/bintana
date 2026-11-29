@@ -12621,6 +12621,32 @@ function* p_settings(ide) {
      */
     const manifestPath = File.Join(TMP, "project.btp");
 
+    /* **A broken manifest is said once, not at every read.** Every refresh
+     * reads it, so a `project.btp` typed broken in the editor raised the
+     * modal again at each save, and the keys meant to repair it went to the
+     * dialog (examples/flood). */
+    {
+        const good   = File.Load(manifestPath);
+        const warned = [];
+        const realWarning = Message.Warning;
+        Message.Warning = (...args) => { warned.push(Locale.Text(...args)); };
+        try {
+            File.Save(manifestPath, "{,\n" + good.slice(1));
+            ide.manifest.read();
+            ide.manifest.read();
+            ide.manifest.read();
+            eq("a broken project.btp is said once however often it is read", warned.length, 1);
+            File.Save(manifestPath, good);
+            check("once it reads again", ide.manifest.read() !== null);
+            File.Save(manifestPath, "{,\n" + good.slice(1));
+            ide.manifest.read();
+            eq("...the next breakage is said again", warned.length, 2);
+        } finally {
+            Message.Warning = realWarning;
+            File.Save(manifestPath, good);
+        }
+    }
+
     /* A key from a version this IDE does not know about.  Saving the file must
      * not be how a project loses it. */
     const manifest = File.LoadJson(manifestPath);

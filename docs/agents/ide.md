@@ -1827,6 +1827,12 @@ did wrong, each fixed and asserted in `tests/ide` (the runtime's half is in
   used `TextArea`, which is no class: the multi-line one is `TextEditor`, and
   `Editor` is abstract. The `forms` phase's full form had the same
   `TextArea`, drawn as a stand-in without anyone noticing.)
+- **A broken `project.btp` is said once per breakage** (`Manifest.update`,
+  `broken` keyed by path and message). The class scan reads the manifest on
+  every refresh and every save refreshes, so a `project.btp` typed broken in
+  the IDE's own editor raised the modal at each save and each refocus, and
+  the keys meant to repair it went to the dialog. `settings` reads it three
+  times broken and expects one warning.
 - **The report designer's band names are translated and stay in the margin**:
   *Report header* and the rest were English, and drawn over the band's own
   content (the logo, the *Category* heading) since nothing held them to the

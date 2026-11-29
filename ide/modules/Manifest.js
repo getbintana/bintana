@@ -46,9 +46,24 @@ export class Manifest {
         try {
             config = ProjectFile.Load(File.LoadJson(this.path));
         } catch (e) {
-            Message.Warning("project.btp could not be read:\n{0}", e.message);
+            /*
+             * **Said once per breakage, not once per read.** The class scan
+             * reads the manifest on every refresh, and every save refreshes:
+             * a `project.btp` typed broken in the IDE's own editor raised this
+             * modal again at each save and each refocus, so the keys meant to
+             * repair the file went to a dialog (examples/flood, a line typed
+             * into the wrong file). The same message stays quiet until the
+             * file reads again or breaks differently -- per path, so another
+             * project broken the same way is still told.
+             */
+            const said = `${this.path}\n${e.message}`;
+            if (this.broken !== said) {
+                this.broken = said;
+                Message.Warning("project.btp could not be read:\n{0}", e.message);
+            }
             return null;
         }
+        this.broken = null;
 
         try {
             if (mutate(config) === false) return config;   // unchanged

@@ -269,6 +269,9 @@ three controls, a handler, a run -- and what got in the way.
   like carry a button in their field that opens the list in a dialog; the
   field held one line of JSON, and adding an item meant typing quotes and
   brackets without a mistake.
+- **A broken `project.btp` is said once, not at every read.** Every refresh
+  read it, so the warning came back at each save and took the keys meant to
+  repair the file.
 
 ### Examples
 
