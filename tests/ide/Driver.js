@@ -14399,7 +14399,7 @@ function* p_export(ide) {
     try {
         ide.notify(Locale.Text("Exported to {0}", "/tmp/behind.tar"));
         check("behind another application, a finished task is a notification",
-              !!sent && sent.title === Application.Name &&
+              !!sent && sent.title === Locale.Text(Application.Name) &&
               sent.body.includes("Exported to") &&
               sent.opts.Urgency === "Normal",
               JSON.stringify(sent));

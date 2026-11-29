@@ -5735,7 +5735,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "",
-          "Doc": "the whole list, as an array of strings. Assigning replaces every row at once; reading gives the rows as they are now. **Translated** — a list declared in a `.form` goes through the catalogue",
+          "Doc": "the whole list, as an array of strings. Assigning replaces every row at once, keeping the chosen row's `Index` while the new list has one there; reading gives the rows as they are now. **Translated** — a list declared in a `.form` goes through the catalogue",
           "Native": true
         },
         {
@@ -16166,7 +16166,7 @@
           "Params": 1,
           "Signature": "(text, ...args, [done])",
           "Returns": "",
-          "Doc": "something happened. **It shows and returns**: it does not block and there is no answer -- a question is a form, `Confirm` and `AskText` in `lib/dialog`. **`done`, a function last, runs once it has been closed**, by its button, Enter, Escape or the window's own close, so `Message.Error(\"Cannot open {0}\", path, () => Application.Quit())` quits after the person has read it. The text goes through the catalogue with `{0}` holes filled from the arguments -- never a template literal. The window is titled with `Application.Name`, carries the icon of its kind, and its text can be selected and copied. With no display it prints to stderr and `done` runs at once",
+          "Doc": "something happened. **It shows and returns**: it does not block and there is no answer -- a question is a form, `Confirm` and `AskText` in `lib/dialog`. **`done`, a function last, runs once it has been closed**, by its button, Enter, Escape or the window's own close, so `Message.Error(\"Cannot open {0}\", path, () => Application.Quit())` quits after the person has read it. The text goes through the catalogue with `{0}` holes filled from the arguments -- never a template literal. The window is titled with `Application.Name`, through the catalogue too when it has an entry for it, carries the icon of its kind, and its text can be selected and copied. With no display it prints to stderr and `done` runs at once",
           "Native": true
         },
         {

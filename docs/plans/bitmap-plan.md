@@ -1,6 +1,9 @@
 # A bitmap a program owns: pixels, and the editor that needs them
 
-**Not started for the bitmap; the vector half is built.** This is the plan for
+**Not started for the bitmap's pixels; the vector half is built, and so is
+`Bitmap` as a value** (load, scale, crop, rotate, flip -- each answering a new
+one -- shown by `Picture.Source`, drawn by `Painter.Image`). What is still missing is
+the mutable half: reading and writing a pixel, and drawing *into* one. This is the plan for
 the smallest runtime object that makes a bitmap editor expressible: an image in
 process memory whose pixels a program can read and write, and a way to draw into
 it with the `Painter` that already exists. It was asked for by the drawing
@@ -15,11 +18,11 @@ and keep, and no way to read or write a pixel anywhere in the runtime:
 
 | The editor needs | Bintana has |
 |---|---|
-| an image in process memory | **Nothing.** `Image` and `Picture` are controls; a decoded picture lives in the widget's qdata and is never handed out |
-| read/write one pixel | **Nothing.** `Probe.Image` reads a header; `Bytes.At` reads a byte of a file |
+| an image in process memory | **`Bitmap`, as a value** (`bta_bitmap.c`, a `GdkPixbuf`): loaded, scaled, cropped, turned and flipped, each answering a new one. It cannot be changed in place, which is the half an editor needs |
+| read/write one pixel | **Nothing.** `Bitmap` has `Width` and `Height` and no pixel access; `Probe.Image` reads a header |
 | draw into it with a painter | `Drawing.ToPng`/`Save` run a draw against a *throwaway* surface — the closest thing there is, and the mechanism this plan reuses |
 | composite with alpha, erase | `Painter.Image` paints with cairo's default operator only; there is no `Operator` |
-| show it | `Painter.Image` takes a path or `Bytes`; a bitmap would be the third source |
+| show it | Done for the value: `Painter.Image` takes a path, `Bytes` or a `Bitmap`, and `Picture.Source` shows one |
 | load/save it | Both halves exist for files (`gdk_texture_new_from_filename`, the PNG writer behind `DrawingArea.Save`) |
 | undo | Nothing needed: a bitmap editor's undo is a copy of the bitmap, which is `Copy()` |
 

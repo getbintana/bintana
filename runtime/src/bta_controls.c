@@ -4310,6 +4310,8 @@ static JSValue listbox_get_items(JSContext *ctx, JSValueConst this_val)
     return arr;
 }
 
+static GtkListBoxRow *listbox_first_selected(BtaWidget *w);
+
 static JSValue listbox_set_items(JSContext *ctx, JSValueConst this_val, JSValueConst val)
 {
     BtaWidget *w = bta_this(ctx, this_val);
@@ -4341,10 +4343,28 @@ static JSValue listbox_set_items(JSContext *ctx, JSValueConst this_val, JSValueC
         JS_FreeValue(ctx, e);
     }
 
+    /* **The row that was chosen stays chosen, while there still is one.** A
+     * `ComboBox` keeps its `Index` through new `Items` and a `ListBox` dropped
+     * it to -1, so a list's rows edited in the designer (the property grid's
+     * list editor) lost the `Index` the form declared. Put back quietly: the
+     * setter raises nothing, and the chosen row is where it was. */
+    GtkListBoxRow *had = listbox_first_selected(w);
+    int            was = had ? gtk_list_box_row_get_index(had) : -1;
+
     listbox_clear(w);
     for (guint i = 0; i < keep->len; i++)
         listbox_append(w, g_ptr_array_index(keep, i), NULL);
     g_ptr_array_free(keep, TRUE);
+
+    GtkListBoxRow *again = was >= 0
+        ? gtk_list_box_get_row_at_index(GTK_LIST_BOX(w->inner), was) : NULL;
+    if (again) {
+        g_signal_handlers_block_by_func(w->inner, on_row_selected, w);
+        g_signal_handlers_block_by_func(w->inner, on_rows_changed, w);
+        gtk_list_box_select_row(GTK_LIST_BOX(w->inner), again);
+        g_signal_handlers_unblock_by_func(w->inner, on_rows_changed, w);
+        g_signal_handlers_unblock_by_func(w->inner, on_row_selected, w);
+    }
     return JS_UNDEFINED;
 }
 
@@ -4782,7 +4802,8 @@ static JSValue listbox_activate(JSContext *ctx, JSValueConst this_val,
 static const JSCFunctionListEntry listbox_props[] = {
     /* Items
      *   the whole list, as an array of strings. Assigning replaces every row
-     *   at once; reading gives the rows as they are now. **Translated** — a
+     *   at once, keeping the chosen row's `Index` while the new list has one
+     *   there; reading gives the rows as they are now. **Translated** — a
      *   list declared in a `.form` goes through the catalogue
      */
     JS_CGETSET_DEF("Items", listbox_get_items, listbox_set_items),

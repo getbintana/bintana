@@ -99,6 +99,7 @@ void bta_message_init(JSContext *ctx, JSValueConst global)
      *   quits after the person has read it. The text goes through the
      *   catalogue with `{0}` holes filled from the arguments -- never a
      *   template literal. The window is titled with `Application.Name`,
+     *   through the catalogue too when it has an entry for it,
      *   carries the icon of its kind, and its text can be selected and
      *   copied. With no display it prints to stderr and `done` runs at once
      */

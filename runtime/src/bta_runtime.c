@@ -426,7 +426,13 @@ bool bta_message_show(int kind, const char *text, JSContext *ctx,
                              ? GTK_WINDOW(current->gtk)
                              : gtk_application_get_active_window(app->gapp);
 
-    gtk_window_set_title(GTK_WINDOW(win), app->name ? app->name : "");
+    /* The name through the catalogue, as the message is: the IDE's window says
+     * "IDE de Bintana" in Spanish because its form's `Text` is a msgid, and
+     * its messages said "Bintana IDE" -- the project's `name`, never looked
+     * up. A name nobody translated is itself. */
+    const char *name  = app->name ? app->name : "";
+    const char *title = *name ? bta_locale_lookup(NULL, name) : NULL;
+    gtk_window_set_title(GTK_WINDOW(win), title ? title : name);
     gtk_window_set_modal(GTK_WINDOW(win), TRUE);
     gtk_window_set_resizable(GTK_WINDOW(win), FALSE);
     if (parent) {

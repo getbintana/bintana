@@ -7409,6 +7409,18 @@ control; a program drawing for paper pins its ink, as `lib/report` does and
   had (examples/i18n). The written text is kept beside it on the widget
   (`bta-bg-written`/`bta-fg-written`) and answered first; the parsed one still
   makes the CSS.
+- **A `ListBox` kept nothing chosen through new `Items`** (2026-11-29), where a
+  `ComboBox` kept its `Index`: `listbox_set_items` clears and refills, and the
+  selection went with the rows. It now notes the chosen row's index and selects
+  that row again when the new list has one, with the two selection handlers
+  blocked -- a setter raises no `Select`. Found because the property grid's list
+  editor assigns `Items`, so a list edited in the designer lost its declared
+  `Index`.
+- **A `Message` window is titled with `Application.Name` through the
+  catalogue** (`bta_message_show`, 2026-11-29). The IDE's name is the msgid of
+  its own window's `Text`, so the window said "IDE de Bintana" and its messages
+  "Bintana IDE"; a name nobody translated is itself. `testMessageWindow` finds
+  the window by the translated title.
 - **A `Button` ellipsizes on request** (`Ellipsize`, 2026-11-29). Its natural
   width is its words, and in a `Fixed` that is the width it gets: a timestamped
   file name in examples/camera's link widened the window eleven pixels past the
@@ -12780,6 +12792,14 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   a file that is not there is read through `hashOf`, which does not throw. The
   `HttpSave` test is red in 22 assertions with the C taken out, and clean under
   ASan.
+- **"cannot reach" is for a server that was not reached** (2026-11-29,
+  `http_failure_text`). A status that arrived before the failure makes the
+  sentence *'…' answered 200 and then stopped: …*, with `Status` set:
+  examples/uptime said *cannot reach* of a local server streaming slower than
+  its `Timeout`, which sends the reader to the network. And a `Wait`'s
+  deadline said GLib's *the operation was cancelled* where the callback
+  spelling said *timeout*; it says *timeout* now (`testHttpWait`, with a
+  python server that sends its headers and ten bytes and then sleeps).
 - **A guard that expires is confirmed before it cancels** (`on_http_guard`).
   The guard and the reads it measures are sources of one main loop: a loop the
   program holds past the `Timeout` comes back to an expired guard *and* a block
@@ -16835,7 +16855,7 @@ and a TagLib wrapper worked through.
 # Testing
 
 ```sh
-./tests/run.sh                          # all seven projects, 12102 assertions
+./tests/run.sh                          # all seven projects, 12113 assertions
 ./tests/run.sh widgets                  # one project
 ./tests/run.sh widgets record           # one test of it
 ./tests/run.sh ide designer             # one project, stopping after a phase of it

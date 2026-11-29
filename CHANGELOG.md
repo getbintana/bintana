@@ -103,12 +103,16 @@ three controls, a handler, a run -- and what got in the way.
   `ColumnSpacing`, and applied last on load it set the rows to the columns'
   gap -- `examples/qr`'s options came back 8 and 8 from 6 and 8. Equal, the
   two are written as `Spacing`; apart, as themselves.
+- **A `Message` is titled with the application's name through the catalogue**:
+  the IDE's said "Bintana IDE" over a window that said "IDE de Bintana".
 - **`Http` says what it knows**: a server that answered and then stopped is
   "'…' answered 200 and then stopped: timeout", with that `Status`, not
   "cannot reach"; a `Wait`'s deadline says "timeout" and not GLib's "the
   operation was cancelled"; and what arrived since the last `Progress` (ten a
   second at most) is reported before the end, so a stalled download's bar
   shows what came.
+- **A `ListBox` keeps its chosen row through new `Items`**, while there still
+  is one, as a `ComboBox` did; a list edited in the designer lost its `Index`.
 - **A saved `ComboBox` writes its `Items` and not the choice they make**: the
   `Index: 0` and the `Text` of the first row that assigning them picks came
   out beside them, two lines for one item added in the designer.
@@ -316,6 +320,7 @@ three controls, a handler, a run -- and what got in the way.
   Spanish.
 - **A handler written from the designer has one blank line before it**, not
   two, when the class already ended on one.
+- **The IDE's desktop notifications say its name in the IDE's language.**
 - **The outline lists top-level functions too**, and so does *Go to symbol*
   (`Ctrl+Shift+O`): a console project's `Main.js` -- `function Main()`, no
   class -- had an empty panel beside it. A nested function is not listed, and

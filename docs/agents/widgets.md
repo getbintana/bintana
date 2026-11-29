@@ -1027,6 +1027,18 @@ control; a program drawing for paper pins its ink, as `lib/report` does and
   had (examples/i18n). The written text is kept beside it on the widget
   (`bta-bg-written`/`bta-fg-written`) and answered first; the parsed one still
   makes the CSS.
+- **A `ListBox` kept nothing chosen through new `Items`** (2026-11-29), where a
+  `ComboBox` kept its `Index`: `listbox_set_items` clears and refills, and the
+  selection went with the rows. It now notes the chosen row's index and selects
+  that row again when the new list has one, with the two selection handlers
+  blocked -- a setter raises no `Select`. Found because the property grid's list
+  editor assigns `Items`, so a list edited in the designer lost its declared
+  `Index`.
+- **A `Message` window is titled with `Application.Name` through the
+  catalogue** (`bta_message_show`, 2026-11-29). The IDE's name is the msgid of
+  its own window's `Text`, so the window said "IDE de Bintana" and its messages
+  "Bintana IDE"; a name nobody translated is itself. `testMessageWindow` finds
+  the window by the translated title.
 - **A `Button` ellipsizes on request** (`Ellipsize`, 2026-11-29). Its natural
   width is its words, and in a `Fixed` that is the width it gets: a timestamped
   file name in examples/camera's link widened the window eleven pixels past the

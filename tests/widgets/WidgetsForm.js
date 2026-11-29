@@ -726,7 +726,7 @@ const TESTS = [
     "Modules", "FreeNames", "Imports", "Records", "DataBinding", "SettableCache",
     "Time", "Zone",
     "Stopwatch", "UndoStack", "TestEq", "Network", "Sockets", "SerialPort", "Udp", "WebSocket", "Inhibit",
-    "Shortcut", "ButtonEllipsize", "Decimal", "FieldDecimal",
+    "Shortcut", "ButtonEllipsize", "ListItemsKeepIndex", "Decimal", "FieldDecimal",
     /* Early on purpose: they show windows of their own, and the pushed-surface
      * assertions in the async tail measure a form on the frame it settles. See
      * the note below. */
@@ -2508,6 +2508,13 @@ class WidgetsForm extends Form {
                   "class Form1 extends Form {\n" +
                   "    Form_Open() {\n" +
                   "        const dir = Application.Directory;\n" +
+                  "        if (Application.Arguments[0] === 'es') {\n" +
+                  "            Timer.After(300, () => {\n" +
+                  "                Message.Info('open', () => Application.Quit(0));\n" +
+                  "                File.Save(dir + '/ready-es', '1');\n" +
+                  "            });\n" +
+                  "            return;\n" +
+                  "        }\n" +
                   "        if (Application.Arguments[0] === 'quit') {\n" +
                   "            Timer.After(300, () => Message.Info('open', () => File.Save(dir + '/late', '1')));\n" +
                   "            Timer.After(900, () => Application.Quit(3));\n" +
@@ -2522,6 +2529,14 @@ class WidgetsForm extends Form {
                   "        });\n" +
                   "    }\n" +
                   "}\n");
+
+        /* Its name has a Spanish entry: the IDE's own did, and its messages
+         * still said the untranslated `name` over a window that said the
+         * translated one. */
+        Directory.Make(File.Join(proj, "po"));
+        File.Save(File.Join(proj, "po", "es.po"),
+                  'msgid ""\nmsgstr ""\n"Content-Type: text/plain; charset=UTF-8\\n"\n\n' +
+                  'msgid "MsgWindowTest"\nmsgstr "VentanaDePrueba"\n');
 
         /* The console host first: no window, nothing to wait for. */
         const con = File.Join(SCRATCH, "message-console");
@@ -2544,7 +2559,7 @@ class WidgetsForm extends Form {
             print("  (skipping the message window: it needs xdotool)");
             return;
         }
-        for (const gone of ["ready", "out", "late"])
+        for (const gone of ["ready", "out", "late", "ready-es"])
             if (File.Exists(File.Join(proj, gone))) File.Delete(File.Join(proj, gone));
 
         const script = File.Join(proj, "run.sh");
@@ -2561,7 +2576,15 @@ class WidgetsForm extends Form {
                   "xdotool mousemove --window \"$wid\" 20 20; sleep 0.3\n" +
                   "xdotool key Escape\n" +
                   "wait $child; echo \"child=$?\"\n" +
-                  "\"$bin\" \"$dir\" quit; echo \"quit=$?\"\n");
+                  "\"$bin\" \"$dir\" quit; echo \"quit=$?\"\n" +
+                  "LANGUAGE=es \"$bin\" \"$dir\" es &\n" +
+                  "child=$!\n" +
+                  "i=0; while [ ! -f \"$dir/ready-es\" ] && [ $i -lt 100 ]; do sleep 0.1; i=$((i+1)); done\n" +
+                  "sleep 0.5\n" +
+                  "wid=$(xdotool search --name '^VentanaDePrueba$' | tail -1)\n" +
+                  "echo \"found_es=$wid\"\n" +
+                  "[ -n \"$wid\" ] && { xdotool mousemove --window \"$wid\" 20 20; sleep 0.3; xdotool key Escape; }\n" +
+                  "sleep 1; kill $child 2>/dev/null; wait $child\n");
 
         const ran = Exec.Wait(["/bin/sh", script, Application.Executable, proj],
                               { Timeout: 60000 });
@@ -2578,6 +2601,8 @@ class WidgetsForm extends Form {
               out.includes("quit=3"), out);
         check("...and the done of a message nobody closed is not called",
               !File.Exists(File.Join(proj, "late")), out);
+        check("a message is titled with the name's translation when there is one",
+              /found_es=\d+/.test(out), out);
     }
 
     testEditorKeyPreview() {
@@ -14587,6 +14612,28 @@ class Form1 extends Form {
         eq("and none of the three is the value", c.Value, "2026-03-08");
 
         c.Delete();
+    }
+
+    /*
+     * **New `Items` keep the chosen row, while there still is one** -- as a
+     * `ComboBox` always did. A `ListBox` dropped to -1, so a list whose rows
+     * were edited in the designer lost the `Index` its form declared. Put back
+     * without a `Select`: a setter raises nothing.
+     */
+    testListItemsKeepIndex() {
+        const lb = new ListBox();
+        this.Fixed1.Add(lb);
+        lb.Name = "LB2";
+        lb.Items = ["uno", "dos", "tres"];
+        lb.Index = 2;
+        this.multiSaid = 0;
+        lb.Items = ["uno", "dos", "tres", "cuatro"];
+        eq("a longer list keeps the chosen row", lb.Index, 2);
+        eq("...and its words are the new row's", lb.Text, "tres");
+        eq("...with no Select raised by the setter", this.multiSaid, 0);
+        lb.Items = ["solo"];
+        eq("a list too short for it chooses nothing", lb.Index, -1);
+        lb.Delete();
     }
 
     /* --- ListBox: more than one ----------------------------------------- */

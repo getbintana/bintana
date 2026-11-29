@@ -1344,7 +1344,11 @@ export class MainForm extends Form {
             opts.Icon = this.Icon;
 
         try {
-            Notification.Send(Application.Name, text, opts);
+            /* The name the window wears: its form's `Text` is the msgid
+             * "Bintana IDE", and `Application.Name` alone was never looked up,
+             * so a Spanish desktop got "Bintana IDE" over a window that said
+             * "IDE de Bintana" -- the same mismatch `Message` had. */
+            Notification.Send(Locale.Text(Application.Name), text, opts);
         } catch (e) {
             /* No notification service, or no id to send under: the Toast is
              * the only place left, and the Output has the result either way. */
