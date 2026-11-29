@@ -258,8 +258,12 @@ loader, `bta_part.c`, serves both hosts.
 - **When it loads is the part's shape.** One that brings only globals waits for
   the first touch (`bta_part_lazy`: getters that open and install the part,
   then answer the real value) -- `Media` and `AudioPlayer` in the core, and
-  drawing, whose own loader also handles `Text`'s members and a worker's
-  `Bitmap`. One that brings a widget row is opened while the graphical host's
+  drawing's `Painter`, `Drawing`, `Bitmap` and the measurements on `Text`
+  (stand-ins may sit on a global object's members; the first touch of any
+  takes every one of that part away). `bta_part_install` is the same at once
+  -- `uses: ["drawing"]`, and before a `Task` starts, so a class is numbered by
+  the main runtime first -- and a worker gets each installed part's
+  `worker_init` (`bta_parts_worker_init`). One that brings a widget row is opened while the graphical host's
   class table is assembled (`bta_media_part` in `bta_class_table`), since the
   table is an array the runtime holds pointers into and cannot grow later.
 - **A missing part is the optional-dependency bargain, not a failure.** Where

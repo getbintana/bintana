@@ -1069,16 +1069,27 @@ bool  bta_parts_init(JSContext *ctx, JSValue global);
 void  bta_parts_cleanup(void);
 guint bta_parts_pending(void);
 
-/* Names a part brings, installed as getters on `holder` that open and
- * install the part on the first touch, then answer the real value -- a
- * program that never touches them never maps the part. A part that is not to
- * be had installs `fallback` instead, its built-in refusing half, so the names
- * still answer (`Media.Available` is false) and the verbs say why; with no
- * fallback each touch throws the `bta_part_error`. The core's road for
- * `Media` and `AudioPlayer`. */
-void  bta_part_lazy(JSContext *ctx, JSValueConst holder, const char *part,
+/* Names a part brings, installed as getters that open and install the part
+ * on the first touch of any of them, then answer the real value -- a program
+ * that never touches them never maps the part. `within` is NULL for the
+ * global object, or the name of a global object whose members these are
+ * (drawing's measurements on `Text`). A part that is not to be had installs
+ * `fallback` instead, its built-in refusing half, so the names still answer
+ * (`Media.Available` is false) and the verbs say why; with no fallback each
+ * touch throws the `bta_part_error`. The core's road for `Media` and
+ * `AudioPlayer`, and for drawing. */
+void  bta_part_lazy(JSContext *ctx, const char *within, const char *part,
                     const BtaPart *fallback,
                     const char *const *names, int count);
+/* Install it now, as a first touch would -- `uses: ["drawing"]`, and before
+ * a `Task` starts. False when neither the part nor a fallback is to be had,
+ * or its `init` refused; `bta_part_error` says the first. */
+bool  bta_part_install(JSContext *ctx, const char *part);
+/* Whether a part by that name is installed in this process. Any thread. */
+bool  bta_part_installed(const char *part);
+/* A `Task` worker's share of every installed part (`worker_init`), from the
+ * worker's own thread. */
+void  bta_parts_worker_init(JSContext *ctx, JSValue global);
 
 /* What this host's parts are, each opened (not installed) to say so: a line
  * per part for `--parts`, owned by the caller, and `Application.Parts()`. */

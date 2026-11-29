@@ -168,9 +168,12 @@ const char *bta_part_error(const char *name)
 
 /* ------------------------------------------------------------ the parts used
  *
- * Main thread only: the class table is assembled there, the context is
- * initialised and torn down there, and the loop that asks `pending` is the
- * main one. */
+ * Changed on the main thread only -- the class table is assembled there, the
+ * context is initialised and torn down there, and the loop that asks
+ * `pending` is the main one -- and read from a `Task` worker too, which asks
+ * what it gets (`bta_parts_worker_init`). So every touch of the list is under
+ * `parts_lock`, and no hook runs with it held: a hook runs JavaScript, and
+ * the list is read again from inside some of them. */
 
 typedef struct {
     const BtaPart *part;
@@ -178,128 +181,241 @@ typedef struct {
     bool           installed;
 } PartUse;
 
+static GMutex  parts_lock;
 static GArray *parts_used;   /* PartUse */
 
 void bta_parts_use(const BtaPart *part)
 {
     if (!part)
         return;
+    g_mutex_lock(&parts_lock);
     if (!parts_used)
         parts_used = g_array_new(FALSE, TRUE, sizeof(PartUse));
-    for (guint i = 0; i < parts_used->len; i++)
-        if (g_array_index(parts_used, PartUse, i).part == part)
-            return;
 
-    PartUse use = { part, false, false };
-    g_array_append_val(parts_used, use);
+    bool known = false;
+    for (guint i = 0; i < parts_used->len && !known; i++)
+        known = g_array_index(parts_used, PartUse, i).part == part;
+    if (!known) {
+        PartUse use = { part, false, false };
+        g_array_append_val(parts_used, use);
+    }
+    g_mutex_unlock(&parts_lock);
+}
+
+/* The parts that are (or are not) installed, and whether each is now marked
+ * so: a copy, taken under the lock, for the caller to walk without it. */
+static GPtrArray *parts_take(bool installed, bool mark_installed, bool mark_registered)
+{
+    GPtrArray *out = g_ptr_array_new();
+
+    g_mutex_lock(&parts_lock);
+    for (guint i = 0; parts_used && i < parts_used->len; i++) {
+        PartUse *u = &g_array_index(parts_used, PartUse, i);
+
+        if (mark_registered) {
+            if (!u->registered)
+                g_ptr_array_add(out, (gpointer)u->part);
+            u->registered = true;
+        } else if (u->installed == installed) {
+            g_ptr_array_add(out, (gpointer)u->part);
+            if (mark_installed)
+                u->installed = true;
+        }
+    }
+    g_mutex_unlock(&parts_lock);
+    return out;
 }
 
 void bta_parts_register(void)
 {
-    for (guint i = 0; parts_used && i < parts_used->len; i++) {
-        PartUse *u = &g_array_index(parts_used, PartUse, i);
+    GPtrArray *todo = parts_take(false, false, true);
 
-        if (!u->registered && u->part->register_classes)
-            u->part->register_classes();
-        u->registered = true;
+    for (guint i = 0; i < todo->len; i++) {
+        const BtaPart *p = todo->pdata[i];
+
+        if (p->register_classes)
+            p->register_classes();
     }
+    g_ptr_array_unref(todo);
 }
 
 bool bta_parts_init(JSContext *ctx, JSValue global)
 {
-    bool ok = true;
+    GPtrArray *todo = parts_take(false, true, false);
+    bool       ok   = true;
 
-    for (guint i = 0; parts_used && i < parts_used->len; i++) {
-        PartUse *u = &g_array_index(parts_used, PartUse, i);
+    for (guint i = 0; i < todo->len; i++) {
+        const BtaPart *p = todo->pdata[i];
 
-        if (u->installed)
-            continue;
-        u->installed = true;
-        if (u->part->init && !u->part->init(ctx, global))
+        if (p->init && !p->init(ctx, global))
             ok = false;
     }
+    g_ptr_array_unref(todo);
     return ok;
 }
 
 void bta_parts_cleanup(void)
 {
-    for (guint i = 0; parts_used && i < parts_used->len; i++) {
-        PartUse *u = &g_array_index(parts_used, PartUse, i);
+    GPtrArray *done = parts_take(true, false, false);
 
-        if (u->installed && u->part->cleanup)
-            u->part->cleanup();
+    for (guint i = 0; i < done->len; i++) {
+        const BtaPart *p = done->pdata[i];
+
+        if (p->cleanup)
+            p->cleanup();
     }
+    g_ptr_array_unref(done);
 }
 
 guint bta_parts_pending(void)
 {
-    guint n = 0;
+    GPtrArray *done = parts_take(true, false, false);
+    guint      n    = 0;
 
-    for (guint i = 0; parts_used && i < parts_used->len; i++) {
+    for (guint i = 0; i < done->len; i++) {
+        const BtaPart *p = done->pdata[i];
+
+        if (p->pending)
+            n += p->pending();
+    }
+    g_ptr_array_unref(done);
+    return n;
+}
+
+bool bta_part_installed(const char *name)
+{
+    bool yes = false;
+
+    g_mutex_lock(&parts_lock);
+    for (guint i = 0; parts_used && i < parts_used->len && !yes; i++) {
         PartUse *u = &g_array_index(parts_used, PartUse, i);
 
-        if (u->installed && u->part->pending)
-            n += u->part->pending();
+        yes = u->installed && !strcmp(u->part->name, name);
     }
-    return n;
+    g_mutex_unlock(&parts_lock);
+    return yes;
+}
+
+/* A `Task` worker's share of each installed part, from the worker's thread:
+ * the parts were settled on the main thread before it started
+ * (`bta_task_starting`). */
+void bta_parts_worker_init(JSContext *ctx, JSValue global)
+{
+    GPtrArray *done = parts_take(true, false, false);
+
+    for (guint i = 0; i < done->len; i++) {
+        const BtaPart *p = done->pdata[i];
+
+        if (p->worker_init)
+            p->worker_init(ctx, global);
+    }
+    g_ptr_array_unref(done);
 }
 
 /* ------------------------------------------------------------ on first touch
  *
- * The drawing module's road, for any part whose surface is a few globals: a
- * getter (and a setter, so an assignment before any read works too) stands in
- * for each name. The first touch opens the part, takes every stand-in of that
- * part away, installs the part into this context and answers the real value.
- * The magic of each getter is the index of its row in `lazy_rows`, which holds
- * the part's name and the holder's names; rows live for the process.
+ * For a part whose surface is a few names: a getter (and a setter, so an
+ * assignment before any read works too) stands in for each, on the global
+ * object or on a global object's members (`Text`'s measurements, which are
+ * drawing's). The first touch of any of them installs the part: every
+ * stand-in of that part goes, wherever it is, the part's `init` runs, and the
+ * touched name answers its real value. The magic of each getter is the index
+ * of its row in `lazy_rows`; rows live for the process and hold names, never a
+ * JSValue, so nothing of them outlives the context. Main thread only.
  */
 typedef struct {
     char          *part;
     const BtaPart *fallback;  /* the built-in half, or NULL */
-    char         **names;     /* NULL-terminated, the part's names on this holder */
+    char          *within;    /* NULL: the global object; else a global object's name */
+    char         **names;     /* NULL-terminated */
 } LazyRow;
 
-static GPtrArray *lazy_rows;   /* LazyRow*, main thread only */
+static GPtrArray *lazy_rows;   /* LazyRow* */
 
-static void lazy_forget(JSContext *ctx, JSValueConst holder, LazyRow *row)
+static JSValue lazy_holder(JSContext *ctx, const char *within)
 {
-    for (char **n = row->names; *n; n++) {
-        JSAtom a = JS_NewAtom(ctx, *n);
-        JS_DeleteProperty(ctx, holder, a, 0);
-        JS_FreeAtom(ctx, a);
+    JSValue global = JS_GetGlobalObject(ctx);
+
+    if (!within)
+        return global;
+
+    JSValue holder = JS_GetPropertyStr(ctx, global, within);
+    JS_FreeValue(ctx, global);
+    return holder;
+}
+
+/* Every stand-in of the part, on every holder. */
+static void lazy_forget(JSContext *ctx, const char *part)
+{
+    for (guint r = 0; lazy_rows && r < lazy_rows->len; r++) {
+        LazyRow *row = lazy_rows->pdata[r];
+
+        if (strcmp(row->part, part))
+            continue;
+
+        JSValue holder = lazy_holder(ctx, row->within);
+
+        if (JS_IsObject(holder))
+            for (char **n = row->names; *n; n++) {
+                JSAtom a = JS_NewAtom(ctx, *n);
+                JS_DeleteProperty(ctx, holder, a, 0);
+                JS_FreeAtom(ctx, a);
+            }
+        JS_FreeValue(ctx, holder);
     }
 }
 
-static JSValue lazy_touch(JSContext *ctx, JSValueConst this_val, int magic,
-                          JSValueConst *value, const char *name)
+static const BtaPart *lazy_fallback(const char *part)
 {
-    LazyRow       *row  = lazy_rows->pdata[magic];
-    const BtaPart *part = bta_part_open(row->part);
+    for (guint r = 0; lazy_rows && r < lazy_rows->len; r++) {
+        LazyRow *row = lazy_rows->pdata[r];
+
+        if (!strcmp(row->part, part) && row->fallback)
+            return row->fallback;
+    }
+    return NULL;
+}
+
+bool bta_part_install(JSContext *ctx, const char *name)
+{
+    if (bta_part_installed(name))
+        return true;
 
     /* Not to be had: the built-in half stands in, and its verbs say why --
      * the graphical host's bargain, so a program asks `Media.Available` the
      * same way in both. */
+    const BtaPart *part = bta_part_open(name);
     if (!part)
-        part = row->fallback;
-    if (!part) {
-        const char *why = bta_part_error(row->part);
-        return bta_throw_text(ctx, "%s: %s", name,
-                              why ? why : "the part is not to be had");
-    }
+        part = lazy_fallback(name);
+    if (!part)
+        return false;
 
     /* The stand-ins go first: the part's own `init` defines the same names,
-     * and a getter left in place would shadow what it installs. */
-    lazy_forget(ctx, this_val, row);
+     * and a getter left in place would shadow what it installs -- or, for a
+     * plain assignment, be called by it. */
+    lazy_forget(ctx, name);
     bta_parts_use(part);
 
     JSValue global = JS_GetGlobalObject(ctx);
     bool    ok     = bta_parts_init(ctx, global);
 
     JS_FreeValue(ctx, global);
-    if (!ok)
-        return JS_HasException(ctx) ? JS_EXCEPTION
-             : bta_throw_text(ctx, "%s: the %s part refused to install itself",
-                              name, row->part);
+    return ok;
+}
+
+static JSValue lazy_touch(JSContext *ctx, JSValueConst this_val, int magic,
+                          JSValueConst *value, const char *name)
+{
+    LazyRow *row = lazy_rows->pdata[magic];
+
+    if (!bta_part_install(ctx, row->part)) {
+        if (JS_HasException(ctx))
+            return JS_EXCEPTION;
+
+        const char *why = bta_part_error(row->part);
+        return bta_throw_text(ctx, "%s: %s", name,
+                              why ? why : "the part refused to install itself");
+    }
 
     if (value)
         return JS_SetPropertyStr(ctx, this_val, name, JS_DupValue(ctx, *value)) < 0
@@ -338,15 +454,24 @@ static JSValue lazy_set(JSContext *ctx, JSValueConst this_val, int argc,
                       lazy_name(ctx, func_data[0], buf, sizeof buf));
 }
 
-void bta_part_lazy(JSContext *ctx, JSValueConst holder, const char *part,
+void bta_part_lazy(JSContext *ctx, const char *within, const char *part,
                    const BtaPart *fallback,
                    const char *const *names, int count)
 {
+    JSValue holder = lazy_holder(ctx, within);
+
+    if (!JS_IsObject(holder)) {
+        JS_FreeValue(ctx, holder);
+        g_warning("bta_part_lazy: there is no global object named '%s'", within);
+        return;
+    }
+
     LazyRow *row = g_new0(LazyRow, 1);
 
     row->part     = g_strdup(part);
     row->fallback = fallback;
-    row->names = g_new0(char *, count + 1);
+    row->within   = g_strdup(within);
+    row->names    = g_new0(char *, count + 1);
     for (int i = 0; i < count; i++)
         row->names[i] = g_strdup(names[i]);
     if (!lazy_rows)
@@ -368,6 +493,7 @@ void bta_part_lazy(JSContext *ctx, JSValueConst holder, const char *part,
                                 JS_PROP_CONFIGURABLE | JS_PROP_ENUMERABLE);
         JS_FreeAtom(ctx, a);
     }
+    JS_FreeValue(ctx, holder);
 }
 
 /* -------------------------------------------------------------- what there is

@@ -653,58 +653,26 @@ static int run_check(int argc, char **argv)
     return ok ? core_status() : 1;
 }
 
-/* --------------------------------------------------------- drawing module */
+/* ----------------------------------------------------------- drawing part */
 
 /*
- * The drawing part (`bintana-drawing`, bta_part.c), which carries cairo,
- * Pango and GdkPixbuf, **loaded when a program first touches what it
- * brings**: `Painter`, `Drawing`, `Bitmap` and `Text`'s measurements. A `main`
- * that never draws never maps it; one that does gets it the moment it asks, so
- * a program is the same program under `bintana` and `bintana-gui`, where the
+ * The drawing part (`bintana-drawing`), which carries cairo, Pango and
+ * GdkPixbuf, **loaded when a program first touches what it brings**:
+ * `Painter`, `Drawing`, `Bitmap` and `Text`'s measurements. A `main` that
+ * never draws never maps it; one that does gets it the moment it asks, so a
+ * program is the same program under `bintana` and `bintana-gui`, where the
  * drawing half is always there. It used to load only for a project whose
  * `uses` named `drawing`, and every other `main` that drew was told to add the
  * line. `uses: ["drawing"]` still loads it at the start.
  *
- * Finding and opening it is `bta_part_open`'s, once per process and under its
- * lock. Installing is per context, and drawing's own rather than
- * `bta_part_lazy`'s, because it has two shapes the generic road does not: the
- * measurements are members of `Text`, which exists before the part, and a
- * `Task` worker gets `Bitmap` alone (the part's `worker_init`), which a worker
- * may be the first to ask for. A part that is not to be had is remembered with
- * the sentence that says so, and every later ask answers it.
+ * It goes the media part's road, `bta_part_lazy` (bta_part.c): stand-ins on
+ * the global object and on `Text`, every one of them gone at the first touch
+ * of any. What is drawing's own is below -- a `Task` worker's `Bitmap` when
+ * the part is not to be had.
  */
-typedef bool (*drawing_init_fn)(JSContext *, JSValue);
 
-static GMutex           drawing_lock;
-static bool             drawing_tried;
-static char            *drawing_error;
-static drawing_init_fn  drawing_init;
-static drawing_init_fn  drawing_worker_init;
-
-static bool drawing_open(void)
-{
-    g_mutex_lock(&drawing_lock);
-    if (!drawing_tried) {
-        const BtaPart *part = bta_part_open("drawing");
-
-        drawing_tried = true;
-        if (part && part->init) {
-            drawing_init        = part->init;
-            drawing_worker_init = part->worker_init;
-        } else {
-            const char *why = bta_part_error("drawing");
-
-            drawing_error = g_strdup(why ? why : "the drawing part installs nothing");
-        }
-    }
-
-    bool ok = drawing_init != NULL;
-    g_mutex_unlock(&drawing_lock);
-    return ok;
-}
-
-/* The names the module brings, which stand in as getters until it loads. The
- * list is held to the module by tests/headless.sh, which compares `Text`'s
+/* The names the part brings, which stand in as getters until it loads. The
+ * list is held to the part by tests/headless.sh, which compares `Text`'s
  * members and the globals with the graphical host's. */
 static const char *const DRAWING_GLOBALS[] = { "Painter", "Drawing", "Bitmap" };
 static const char *const TEXT_MEASURES[]   = {
@@ -712,171 +680,65 @@ static const char *const TEXT_MEASURES[]   = {
     "OffsetAt", "Font",
 };
 
-static void drawing_forget_getters(JSContext *ctx, JSValueConst global)
-{
-    for (size_t i = 0; i < G_N_ELEMENTS(DRAWING_GLOBALS); i++) {
-        JSAtom a = JS_NewAtom(ctx, DRAWING_GLOBALS[i]);
-        JS_DeleteProperty(ctx, global, a, 0);
-        JS_FreeAtom(ctx, a);
-    }
-    JSValue text = JS_GetPropertyStr(ctx, global, "Text");
-    if (JS_IsObject(text))
-        for (size_t i = 0; i < G_N_ELEMENTS(TEXT_MEASURES); i++) {
-            JSAtom a = JS_NewAtom(ctx, TEXT_MEASURES[i]);
-            JS_DeleteProperty(ctx, text, a, 0);
-            JS_FreeAtom(ctx, a);
-        }
-    JS_FreeValue(ctx, text);
-}
-
-/* Load and install into this, the main, context. With `uses: ["drawing"]`
- * at the start; otherwise from a getter, the first time a name is touched. */
-static bool drawing_in_main;   /* installed into the main context */
-
-static bool drawing_load(JSContext *ctx, JSValueConst global)
-{
-    if (drawing_in_main)
-        return true;
-    if (!drawing_open())
-        return false;
-    drawing_forget_getters(ctx, global);
-    if (!drawing_init(ctx, (JSValue)global)) {
-        g_mutex_lock(&drawing_lock);
-        if (!drawing_error)
-            drawing_error = g_strdup("the drawing module refused to install itself");
-        g_mutex_unlock(&drawing_lock);
-        return false;
-    }
-    drawing_in_main = true;
-    return true;
-}
-
-/* magic: 0..2 a global, 16.. a `Text` member, 32 the worker's `Bitmap`. */
-enum { DRAWING_TEXT = 16, DRAWING_WORKER_BITMAP = 32 };
-
-static const char *drawing_name(int magic)
-{
-    if (magic == DRAWING_WORKER_BITMAP)
-        return "Bitmap";
-    return magic >= DRAWING_TEXT ? TEXT_MEASURES[magic - DRAWING_TEXT]
-                                 : DRAWING_GLOBALS[magic];
-}
-
-/* Load, then hand back what the name means now. A setter is the same and
- * then assigns, so `Text.Font = ...` before any measurement works too. */
-static JSValue drawing_touch(JSContext *ctx, JSValueConst this_val, int magic,
-                             JSValueConst *value)
-{
-    JSValue global = JS_GetGlobalObject(ctx);
-    bool    ok;
-
-    /* A worker never loads the module itself: `bta_task_starting` loaded it
-     * on the main thread before the worker existed, so reaching here from a
-     * worker means it is not to be had, and the sentence says why. */
-    ok = magic != DRAWING_WORKER_BITMAP && drawing_load(ctx, global);
-
-    if (!ok) {
-        JS_FreeValue(ctx, global);
-        g_mutex_lock(&drawing_lock);
-        JSValue e = bta_throw_text(ctx, "%s", drawing_error
-                                   ? drawing_error
-                                   : "the drawing module is not loaded");
-        g_mutex_unlock(&drawing_lock);
-        return e;
-    }
-
-    const char *name   = drawing_name(magic);
-    JSValue     holder = magic >= DRAWING_TEXT && magic != DRAWING_WORKER_BITMAP
-                       ? JS_DupValue(ctx, this_val) : JS_DupValue(ctx, global);
-    JSValue     out;
-
-    if (value) {
-        out = JS_SetPropertyStr(ctx, holder, name, JS_DupValue(ctx, *value)) < 0
-            ? JS_EXCEPTION : JS_UNDEFINED;
-    } else {
-        out = JS_GetPropertyStr(ctx, holder, name);
-    }
-    JS_FreeValue(ctx, holder);
-    JS_FreeValue(ctx, global);
-    return out;
-}
-
-static JSValue drawing_get(JSContext *ctx, JSValueConst this_val, int magic)
-{
-    return drawing_touch(ctx, this_val, magic, NULL);
-}
-
-static JSValue drawing_set(JSContext *ctx, JSValueConst this_val, JSValueConst v,
-                           int magic)
-{
-    return drawing_touch(ctx, this_val, magic, &v);
-}
-
-static void drawing_getter(JSContext *ctx, JSValueConst obj, const char *name,
-                           int magic)
-{
-    JSAtom a = JS_NewAtom(ctx, name);
-
-    JS_DefinePropertyGetSet(ctx, obj, a,
-        JS_NewCFunction2(ctx, (JSCFunction *)(void *)drawing_get, name, 0,
-                         JS_CFUNC_getter_magic, magic),
-        JS_NewCFunction2(ctx, (JSCFunction *)(void *)drawing_set, name, 1,
-                         JS_CFUNC_setter_magic, magic),
-        JS_PROP_CONFIGURABLE | JS_PROP_ENUMERABLE);
-    JS_FreeAtom(ctx, a);
-}
-
 /* The main context's stand-ins: the three globals in place of the check's
  * empty objects, and `Text`'s measurements beside its `LineOf`. */
-static void drawing_install_getters(JSContext *ctx, JSValueConst global)
+static void drawing_install_getters(JSContext *ctx)
 {
-    for (size_t i = 0; i < G_N_ELEMENTS(DRAWING_GLOBALS); i++) {
-        JSAtom a = JS_NewAtom(ctx, DRAWING_GLOBALS[i]);
-        JS_DeleteProperty(ctx, global, a, 0);
-        JS_FreeAtom(ctx, a);
-        drawing_getter(ctx, global, DRAWING_GLOBALS[i], (int)i);
-    }
-    JSValue text = JS_GetPropertyStr(ctx, global, "Text");
-    if (JS_IsObject(text))
-        for (size_t i = 0; i < G_N_ELEMENTS(TEXT_MEASURES); i++)
-            drawing_getter(ctx, text, TEXT_MEASURES[i], DRAWING_TEXT + (int)i);
-    JS_FreeValue(ctx, text);
+    bta_part_lazy(ctx, NULL, "drawing", NULL, DRAWING_GLOBALS,
+                  (int)G_N_ELEMENTS(DRAWING_GLOBALS));
+    bta_part_lazy(ctx, "Text", "drawing", NULL, TEXT_MEASURES,
+                  (int)G_N_ELEMENTS(TEXT_MEASURES));
+}
+
+/* The sentence a missing part leaves behind, for whoever asks next. */
+static const char *drawing_why(void)
+{
+    const char *why = bta_part_error("drawing");
+    return why ? why : "the drawing part refused to install itself";
 }
 
 /*
- * Before a `Task` starts, on the main thread: load the module here if it is to
- * be had, so `Bitmap`'s class is numbered by the main runtime before a worker
- * registers it. QuickJS-ng numbers a class by the runtime that asks first and
- * keeps the number in one process-wide variable; a worker that asked first
- * took a low number the main runtime had already given another class, and
- * the main thread's later registration overwrote it -- a GC assertion, found
- * by `tests/headless/projects/lazydraw`. A program that starts a task maps
- * cairo whether or not it draws, which is what the graphical host always does.
+ * Before a `Task` starts, on the main thread: install the part here if it is
+ * to be had, so `Bitmap`'s class is numbered by the main runtime before a
+ * worker registers it. QuickJS-ng numbers a class by the runtime that asks
+ * first and keeps the number in one process-wide variable; a worker that asked
+ * first took a low number the main runtime had already given another class,
+ * and the main thread's later registration overwrote it -- a GC assertion,
+ * found by `tests/headless/projects/lazydraw`. A program that starts a task
+ * maps cairo whether or not it draws, which is what the graphical host always
+ * does.
  */
 void bta_task_starting(JSContext *ctx)
 {
-    if (drawing_in_main)
-        return;
-
-    JSValue global = JS_GetGlobalObject(ctx);
-    drawing_load(ctx, global);       /* not to be had: a worker says so */
-    JS_FreeValue(ctx, global);
+    bta_part_install(ctx, "drawing");   /* not to be had: a worker says so */
 }
 
-/* A `Task` worker's share of the module: `Bitmap`, as a worker in the
- * graphical host gets it -- or, when the module is not to be had, a getter
- * that says why. Read from the worker's thread after `bta_task_starting`
- * settled it on the main one. */
+/* A worker's `Bitmap` when the part is not to be had: a worker never installs
+ * a part itself -- the main thread settled it before the worker existed -- so
+ * the touch only says why. */
+static JSValue drawing_worker_missing(JSContext *ctx, JSValueConst this_val)
+{
+    (void)this_val;
+    return bta_throw_text(ctx, "Bitmap: %s", drawing_why());
+}
+
+/* A `Task` worker's share of the parts: `Bitmap`, as a worker in the
+ * graphical host gets it -- or, when drawing is not to be had, a getter that
+ * says why. Read from the worker's thread after `bta_task_starting` settled
+ * it on the main one. */
 void bta_task_worker_host(JSContext *ctx, JSValueConst global)
 {
-    g_mutex_lock(&drawing_lock);
-    drawing_init_fn worker = drawing_init ? drawing_worker_init : NULL;
-    g_mutex_unlock(&drawing_lock);
+    if (bta_part_installed("drawing")) {
+        bta_parts_worker_init(ctx, (JSValue)global);
+        return;
+    }
 
-    if (worker && drawing_in_main)
-        worker(ctx, (JSValue)global);
-    else
-        drawing_getter(ctx, global, "Bitmap", DRAWING_WORKER_BITMAP);
+    JSAtom a = JS_NewAtom(ctx, "Bitmap");
+    JS_DefinePropertyGetSet(ctx, global, a,
+        JS_NewCFunction2(ctx, (JSCFunction *)(void *)drawing_worker_missing,
+                         "Bitmap", 0, JS_CFUNC_getter, 0),
+        JS_UNDEFINED, JS_PROP_CONFIGURABLE | JS_PROP_ENUMERABLE);
+    JS_FreeAtom(ctx, a);
 }
 
 /* What is still owed an answer: the same sum `run_console` adds up in the
@@ -1170,10 +1032,12 @@ static int run_project(int argc, char **argv, bool testing, bool json,
     }
     install_core(ctx, global, dir, libs);
 
-    /* The drawing module: at the start when the resolved `uses` names
-     * `drawing` -- directly or through a library's own -- and otherwise on
-     * the first touch of what it brings. A `main` that never draws never maps
-     * cairo, Pango or GdkPixbuf. */
+    /* The drawing part: on the first touch of what it brings, or at the start
+     * when the resolved `uses` names `drawing` -- directly or through a
+     * library's own. A `main` that never draws never maps cairo, Pango or
+     * GdkPixbuf. The stand-ins go in either way; installing takes them out. */
+    drawing_install_getters(ctx);
+
     bool needs_drawing = false;
     for (guint i = 0; i < libs->len && !needs_drawing; i++) {
         char *leaf = g_path_get_basename(libs->pdata[i]);
@@ -1181,14 +1045,12 @@ static int run_project(int argc, char **argv, bool testing, bool json,
         needs_drawing = !strcmp(leaf, "drawing");
         g_free(leaf);
     }
-    if (needs_drawing && !drawing_load(ctx, global)) {
+    if (needs_drawing && !bta_part_install(ctx, "drawing")) {
         fprintf(stderr, "bintana: this project uses \"drawing\": %s\n",
-                drawing_error);
+                drawing_why());
         status = 2;
         goto out;
     }
-    if (!needs_drawing)
-        drawing_install_getters(ctx, global);
 
     /* The media part (`bintana-media`): `Media`, its elements and devices,
      * and `AudioPlayer` -- the graphical host's engine without its `Video` --
@@ -1199,7 +1061,7 @@ static int run_project(int argc, char **argv, bool testing, bool json,
     {
         static const char *const media_names[] = { "Media", "AudioPlayer" };
 
-        bta_part_lazy(ctx, global, "media", bta_media_builtin(), media_names,
+        bta_part_lazy(ctx, NULL, "media", bta_media_builtin(), media_names,
                       (int)G_N_ELEMENTS(media_names));
     }
 

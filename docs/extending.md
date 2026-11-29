@@ -279,9 +279,11 @@ says what a part is); the next one is the same five steps.
    `tools/windows-portable.sh`'s `copy_deps`, which is where its DLLs now come
    from.
 4. **The host decides when to open it.** A widget row: in `bta_class_table`,
-   through `bta_parts_use` before the table is assembled. Globals only: in the
-   core, `bta_part_lazy` with the built-in half as the fallback, so the names
-   answer the same in both hosts with or without the file.
+   through `bta_parts_use` before the table is assembled. Globals only, or
+   members of a global object: in the core, `bta_part_lazy` (with `within` for
+   the members), with the built-in half as the fallback, so the names answer
+   the same in both hosts with or without the file. A share for `Task`
+   workers is the table's `worker_init`.
 5. **Prove the three cases**: with the part (the suite), without it (copy a
    host to a scratch directory: the part is then in none of the places looked
    at, and the refusal names them), and with no library at build time (the
