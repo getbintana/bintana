@@ -23,10 +23,10 @@
  * (`AcceptFiles` in the `.form`, `Form_FileDrop` below), and it shows that one.
  *
  * **Links browse.** A `.md` beside the one that is open replaces it, anything
- * else that is a real file goes to the desktop, and a `#anchor` needs no handler
- * at all -- the component scrolls to it when nobody claims it. A web address is
- * the one thing this cannot do anything with: `File.Open` is for files, and
- * handing a URI to the desktop is a `LinkButton`'s job.
+ * else that is a real file goes to the desktop with `File.Open`, a web address
+ * goes to it with `Desktop.OpenUri` -- the browser, or the mail program for a
+ * `mailto:` -- and a `#anchor` needs no handler at all: the component scrolls
+ * to it when nobody claims it.
  */
 "use strict";
 
@@ -73,10 +73,15 @@ class Reader extends Form {
             return true;
         }
 
-        /* A web address has no verb here: `File.Open` is for files, and handing
-         * a URI to the desktop is a `LinkButton`'s job. Saying so beats a click
-         * that looks broken. */
-        LblWhere.Text = `${text} -> ${href}`;
+        /* An address with a scheme -- `https:`, `mailto:` -- is the desktop's:
+         * `Desktop.OpenUri` hands it over and answers before the browser is up.
+         * Two letters at least, so a Windows drive (`C:`) is not one. */
+        if (/^[a-z][a-z0-9+.-]+:/i.test(href)) {
+            Desktop.OpenUri(href);
+            return true;
+        }
+
+        LblWhere.Text = Locale.Text("{0} is not a file beside this one", href);
         return true;
     }
 
@@ -87,8 +92,9 @@ class Reader extends Form {
      * enabled once per selection, and `Copy()` is the same verb Ctrl+C runs. */
     Doc_Select(text) {
         BtnCopy.Enabled = !!text;
-        LblWhere.Text   = text ? `${text.length} characters selected`
-                                    : Doc.Path;
+        LblWhere.Text   = text ? Locale.Plural("{0} character selected",
+                                               "{0} characters selected", text.length)
+                               : Doc.Path;
     }
 
     BtnCopy_Click() { Doc.Copy(); }
@@ -99,8 +105,8 @@ class Reader extends Form {
     }
 
     BtnOpen_Click() {
-        Dialog.OpenFile("Open a document",
-                        { Filters: [["Markdown", "*.md"], ["Every file", "*"]] },
+        Dialog.OpenFile(Locale.Text("Open a document"),
+                        { Filters: [["Markdown", "*.md"], [Locale.Text("Every file"), "*"]] },
                         /* Not called when the user cancels, which is why there
                          * is nothing to test for here. */
                         (path) => this.show(path));
@@ -109,10 +115,11 @@ class Reader extends Form {
     /* The document as a document. `SavePdf` answers how many pages it wrote,
      * which is the only interesting thing to say about it afterwards. */
     BtnPdf_Click() {
-        Dialog.SaveFile("Export as PDF", { Name: `${File.BaseName(Doc.Path)}.pdf` },
+        Dialog.SaveFile(Locale.Text("Export as PDF"), { Name: `${File.BaseName(Doc.Path)}.pdf` },
             (path) => {
                 const pages = Doc.SavePdf(path);
-                LblWhere.Text = `${pages} page${pages === 1 ? "" : "s"} to ${path}`;
+                LblWhere.Text = Locale.Plural("{0} page to {1}", "{0} pages to {1}",
+                                              pages, path);
             });
     }
 

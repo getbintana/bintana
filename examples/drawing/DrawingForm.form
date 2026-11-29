@@ -139,7 +139,8 @@
         "Text": "",
         "Height": 20,
         "Style": "dim-label",
-        "Alignment": "Left"
+        "Alignment": "Left",
+        "Ellipsize": true
       }
     }
   ]

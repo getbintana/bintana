@@ -288,6 +288,21 @@ three controls, a handler, a run -- and what got in the way.
   selection's blue, unreadable; it takes the selection's ink while selected.
 - `sales`: the filter folds accents (`Locale.Matches`), so *azucar* finds
   *Azúcar*, as `contacts` and `files` already taught.
+- `drawing` and `markdown`: a long path in the status line no longer widens
+  the window (780 to 1109, 980 to 1275); `drawing`'s pie has colours enough
+  for a sixth slice, and its header no longer calls `lib/charts` a plan.
+- `viewer`: the picture is centred, *Fit*'s other modes work (`Cover` was a
+  32-pixel square in the corner), zooming in from a fit starts from what is
+  on screen instead of 5%, and the sample image no longer carries an old name.
+- `composites`: the editable combo's list shows its rows again (one, with a
+  scrollbar, since the popover change), the rich select's rows are not cut,
+  and the placeholder is in the `.form`, where the translator sees it.
+- `i18n`, `agenda` and `flood`: their Spanish catalogues translate everything
+  their forms declare -- `i18n` had *Anchors...* in English -- and
+  `tests/ide` holds every example with a catalogue to it. `markdown` hands a
+  web address to `Desktop.OpenUri` and its messages to the catalogue.
+- `invoices`: its self-test still read `Grid` after the control was renamed
+  `Grid1` (a reserved name), so `tests/odbc.sh` failed on both databases.
 
 ## 0.4.2 — 2026-11-25
 

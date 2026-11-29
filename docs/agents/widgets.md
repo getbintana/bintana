@@ -862,6 +862,13 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   `Fixed` slot a picture sits at the top left at its minimum, and with the zoom
   off that minimum is nothing -- `Cover` drew a 32-pixel square. Measured by
   eye on Xvfb; the suite asserts the `Fit` half (`Picture`).
+- **A `RowList` is its own scrolled window, and in a popover it asks for one
+  row.** `build_rowlist` wraps the list box in a `GtkScrolledWindow` without
+  propagated natural height, so with no `Height` its natural height is its
+  minimum: `examples/composites`' suggestion list showed one row and a
+  scrollbar from the day the popover became a verb and its `Height: 200` was
+  left behind. And a `Width` on a `Fill` axis is no floor (`layout.md`), so
+  `ChoiceList`'s 360 did nothing beside `HAlign: "Fill"` -- `MinWidth` is.
 - **Clearing `Image.Icon` has to clear `IMG_NAME_KEY` too**, which it did not:
   `bta_image_set_icon` leaves the name on the widget and hooks the icon theme so
   the icon survives a change of theme or scale, and that name outlived the

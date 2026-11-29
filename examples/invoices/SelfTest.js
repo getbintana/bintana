@@ -61,7 +61,7 @@ export class SelfTest {
         type(f, "Yerba 1 kg", "3", "19,90");
         type(f, "Aceite 5 l", "2", "1000.05");
         f.BtnIssue.Emit("Click");
-        expect("the first invoice is in the list", f.Grid.Count === 1, f.Grid.Count);
+        expect("the first invoice is in the list", f.Grid1.Count === 1, f.Grid1.Count);
         const first = f.cursor.Row(0);
         expect("its total is exact", `${first.total}` === "2059.80", first.total);
 
@@ -69,7 +69,7 @@ export class SelfTest {
         type(f, "Sal fina", "1", "0.10");
         type(f, "Pimienta", "2", "0.20");
         f.BtnIssue.Emit("Click");
-        expect("a second invoice", f.Grid.Count === 2, f.Grid.Count);
+        expect("a second invoice", f.Grid1.Count === 2, f.Grid1.Count);
         expect("0.10 + 2 × 0.20 is 0.50, not 0.5000000001",
                `${f.cursor.Row(0).total}` === "0.50", f.cursor.Row(0).total);
 
@@ -88,19 +88,19 @@ export class SelfTest {
         }
         expect("an invoice with a bad line is refused", refused);
         f.refresh();
-        expect("...and left no header", f.Grid.Count === 2, f.Grid.Count);
+        expect("...and left no header", f.Grid1.Count === 2, f.Grid1.Count);
         expect("...and no line", lines() === before, `${lines()} lines, ${before} before`);
 
         /* Selecting shows its lines; deleting takes them along. */
-        f.Grid.Index = 0;
-        f.Grid.Emit("Select");
+        f.Grid1.Index = 0;
+        f.Grid1.Emit("Select");
         expect("the selected invoice shows its two lines", f.LinesView.Count === 2,
                f.LinesView.Count);
         f.BtnDelete.Emit("Click");
-        expect("deleting leaves one invoice", f.Grid.Count === 1, f.Grid.Count);
+        expect("deleting leaves one invoice", f.Grid1.Count === 1, f.Grid1.Count);
         expect("...and its lines went with it", lines() === 2, lines());
 
-        print(`invoices: ${f.Store.Db.Dbms}, 2 issued, 1 refused, ${f.Grid.Count} left, ` +
+        print(`invoices: ${f.Store.Db.Dbms}, 2 issued, 1 refused, ${f.Grid1.Count} left, ` +
               `total ${f.cursor.Row(0).total}`);
     }
 }

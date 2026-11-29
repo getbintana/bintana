@@ -126,6 +126,7 @@
           "name": "LblAbout",
           "properties": {
             "Alignment": "Right",
+            "Ellipsize": true,
             "HAlign": "Fill",
             "HExpand": true,
             "Style": "dim-label"
@@ -157,6 +158,7 @@
           "type": "Scroller",
           "name": "View",
           "properties": {
+            "Arrangement": "Vertical",
             "HAlign": "Fill",
             "Style": "osd",
             "VAlign": "Fill"
@@ -166,7 +168,8 @@
               "type": "Picture",
               "name": "Shown",
               "properties": {
-                "AccessibleName": "Preview"
+                "AccessibleName": "Preview",
+                "Expand": true
               }
             }
           ]

@@ -58,7 +58,8 @@
               "type": "Suggest",
               "name": "Sug1",
               "properties": {
-                "HAlign": "Fill"
+                "HAlign": "Fill",
+                "Placeholder": "A country, or anything else"
               }
             },
             {

@@ -10,7 +10,8 @@
       "name": "Lst",
       "properties": {
         "ActivateOnSingleClick": true,
-        "HAlign": "Fill"
+        "HAlign": "Fill",
+        "Height": 200
       }
     }
   ]

@@ -31,7 +31,10 @@
  * a person reads.
  *
  * The other half of that decision is `Placeholder`, which *is* declared prose
- * -- one word a translator should see.  Which properties hold prose is a
+ * -- words a translator should see -- and so it is in the `.form`, where the
+ * extractor finds it and the loader sends it through the catalogue. Assigned
+ * here, as it once was, it was a bare literal no catalogue ever saw: what code
+ * assigns is the code's to translate. Which properties hold prose is a
  * declaration per class and never a guess from the name.
  */
 "use strict";
@@ -48,7 +51,6 @@ class MainForm extends Form {
             "Cuba", "Ecuador", "El Salvador", "Guatemala", "Honduras", "México",
             "Nicaragua", "Panamá", "Paraguay", "Perú", "Uruguay", "Venezuela",
         ];
-        Sug1.Placeholder = "A country, or anything else";
 
         /* The rich select: the state is `Index`, and assigning it is the same
          * road a click takes -- the row is ticked and the face follows. */

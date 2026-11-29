@@ -14,7 +14,8 @@
  *     not in points.
  *
  * **That last one has to be hunted for, and the numbers say where.** Measured in
- * this form's own sparkline box (402x159 here), redrawing as fast as GTK will:
+ * this form's own sparkline box when it was 402x159 (it is 534x159 now),
+ * redrawing as fast as GTK will:
  *
  *      points   shape    antialias on   off
  *         120   either       60          60
@@ -30,14 +31,21 @@
  * the cliff: a chart of a thousand points costs nothing, and the shape of the
  * line matters more than how many points are in it.
  *
- * The chart set this surface was built for is a plan and not code yet:
- * `lib/charts` is where it lives, and `docs/llm/charts.md` in bintana-docs documents it.
+ * The chart set this surface was built for is `lib/charts` -- examples/charts
+ * uses it, and `docs/llm/charts.md` in bintana-docs documents it.
+ *
+ * `"uses": ["drawing"]` in project.btp is what brings `Painter` in: the
+ * drawing classes are a module of the runtime's, loaded only by a project
+ * that names it (or names `charts` or `report`, which do).
  */
 "use strict";
 
 /* The series colours. Not the theme's -- a chart's own -- and picked to hold up
- * against a light ground and a dark one, which is what `Painter.Dark` is for. */
-const SERIES = ["#3584e4", "#2ec27e", "#e5a50a", "#c061cb", "#e01b24"];
+ * against a light ground and a dark one, which is what `Painter.Dark` is for.
+ * The pie wraps round them, so a slice past the last one takes the first
+ * one's colour, right beside it: one more slice wants one more colour. */
+const SERIES = ["#3584e4", "#2ec27e", "#e5a50a", "#c061cb", "#e01b24",
+                "#ff7800", "#986a44"];
 
 class DrawingForm extends Form {
 

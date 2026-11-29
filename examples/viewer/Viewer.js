@@ -12,6 +12,14 @@
  * widget has: it is a zoom this works out from the room, which is what every
  * image viewer does and the reason `Picture` publishes `SourceWidth`.
  *
+ * **The view is arranged, and the picture expands in it.** A `Scroller` with
+ * no `Arrangement` lays its child out by coordinates, at the child's own
+ * minimum: the picture sat at the top left, and with the zoom off (`Fit`)
+ * there was no room for it to fit into. Arranged `Vertical`, the picture is
+ * given the whole view -- which `Fit` fills, cropping or letterboxing -- and
+ * a zoomed one is drawn at its zoom in the middle of it, or scrolls once it is
+ * bigger.
+ *
  * Run it with no arguments and it shows the folder it ships with; pass a folder
  * on the command line, press the button, or **drop a file or a folder on the
  * window** (`AcceptFiles` in the `.form`, `Form_FileDrop` below), and it shows
@@ -163,20 +171,43 @@ class Viewer extends Form {
         this.retitle();
     }
 
+    /* The zoom, or with none the `Fit` that sizes it: "0%" said nothing. */
     retitle() {
         if (!Shown.SourceWidth) return;
 
-        LblAbout.Text = Locale.Text("{0}  ·  {1} x {2}  ·  {3}%",
+        LblAbout.Text = Locale.Text("{0}  ·  {1} x {2}  ·  {3}",
                                          this.files[this.at] || "",
                                          Shown.SourceWidth,
                                          Shown.SourceHeight,
-                                         Math.round(Shown.Zoom * 100));
+                                         Shown.Zoom ? `${Math.round(Shown.Zoom * 100)}%`
+                                                    : Shown.Fit);
+    }
+
+    /*
+     * The scale the picture is drawn at: its zoom, or with none the one its
+     * `Fit` gives it in the room there is. Zooming in from a fit starts from
+     * what is on the screen -- from `Zoom` alone, which is `0` then, it jumped
+     * to the smallest zoom there is.
+     */
+    scale() {
+        if (Shown.Zoom) return Shown.Zoom;
+
+        const room = View.Bounds();
+        const w = Shown.SourceWidth, h = Shown.SourceHeight;
+        if (!w || !h) return 1;
+
+        const across = room.Width / w, down = room.Height / h;
+        switch (Shown.Fit) {
+        case "Cover":     return Math.max(across, down);
+        case "ScaleDown": return Math.min(1, across, down);
+        default:          return Math.min(across, down);
+        }
     }
 
     BtnFit_Click() { this.fit(); }
     BtnOne_Click() { this.zoomTo(1); }
-    BtnIn_Click()  { this.zoomTo(Shown.Zoom * ZOOM_STEP); }
-    BtnOut_Click() { this.zoomTo(Shown.Zoom / ZOOM_STEP); }
+    BtnIn_Click()  { this.zoomTo(this.scale() * ZOOM_STEP); }
+    BtnOut_Click() { this.zoomTo(this.scale() / ZOOM_STEP); }
 
     /*
      * `Fit` matters only while there is no zoom -- with one, the picture is the

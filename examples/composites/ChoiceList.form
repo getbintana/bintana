@@ -12,8 +12,8 @@
         "ActivateOnSingleClick": true,
         "HAlign": "Fill",
         "Height": 220,
-        "Padding": "8",
-        "Width": 360
+        "MinWidth": 360,
+        "Padding": "8"
       },
       "item": {
         "of": "Choice",

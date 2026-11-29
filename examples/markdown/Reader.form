@@ -30,7 +30,7 @@
         {
           "type": "Label",
           "name": "LblWhere",
-          "properties": { "Text": "", "Style": "dim-label", "Alignment": "Start", "Expand": true }
+          "properties": { "Text": "", "Style": "dim-label", "Alignment": "Left", "Ellipsize": true, "Expand": true }
         }
       ]
     },
