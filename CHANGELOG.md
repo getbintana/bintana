@@ -107,6 +107,9 @@ three controls, a handler, a run -- and what got in the way.
   after its project's `icons/` and its libraries', assigned whole -- the ones
   assigned before are taken out. What a program that shows another project's
   forms needs; the IDE drew examples/vector's tools as blank buttons.
+- **`ReportDocument.Directory`**: the folder a report's relative `Image` files
+  are read from, `Application.Directory` by default. Static, so no `.form`
+  writes it; the IDE drew examples/report without its logo.
 - **A `Message` is titled with the application's name through the catalogue**:
   the IDE's said "Bintana IDE" over a window that said "IDE de Bintana".
 - **`Http` says what it knows**: a server that answered and then stopped is
@@ -324,6 +327,9 @@ three controls, a handler, a run -- and what got in the way.
   Spanish.
 - **A handler written from the designer has one blank line before it**, not
   two, when the class already ended on one.
+- **A project's own icons and its reports' pictures draw in the designer**:
+  opening a project sets `Application.IconFolders` to its `icons/` and
+  `ReportDocument.Directory` to its folder.
 - **The IDE's desktop notifications say its name in the IDE's language.**
 - **The outline lists top-level functions too**, and so does *Go to symbol*
   (`Ctrl+Shift+O`): a console project's `Main.js` -- `function Main()`, no

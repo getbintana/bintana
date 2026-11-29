@@ -529,6 +529,16 @@ export class MainForm extends Form {
         this.selectedRecord     = null;
         this.selectedConnection = null;
         this.selectedOther      = null;
+        /* **The project's own icons draw on its canvas.** The runtime adds the
+         * IDE's `icons/` and its libraries' at start, and a designed form
+         * naming an icon of its project's -- examples/vector's tools -- drew a
+         * blank button. Assigned whole, so the last project's folder goes. */
+        const icons = File.Join(dir, "icons");
+        Application.IconFolders = File.IsDir(icons) ? [icons] : [];
+        /* And its reports read their pictures from it: a relative `File` in an
+         * Image element was looked for in the IDE's folder, so examples/report's
+         * logo was missing from the canvas and the report designer alike. */
+        ReportDocument.Directory = dir;
         /* Without asking: every door that leads here asked first
          * (`leaveProject`), and asking here would be asking after `project`
          * had already moved. */

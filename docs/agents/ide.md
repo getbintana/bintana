@@ -1883,6 +1883,14 @@ did wrong, each fixed and asserted in `tests/ide` (the runtime's half is in
   below the window's edge at 512 high: the form is 540 now, its bottom-anchored
   controls moved with it, and `launch` measures the catalogue's sentence --
   the suite runs in English, where two lines fit and the first fix looked done.
+- **The designed project's icons and report pictures draw** (`openProject`).
+  examples/vector's tool buttons were blank on the canvas -- the icons are in
+  its `icons/`, and the IDE's search path had the IDE's -- and examples/report's
+  logo was looked for in the IDE's folder, because `ReportDocument` read a
+  relative `File` from `Application.Directory`. Both are public now
+  (`Application.IconFolders`, `ReportDocument.Directory`) and set when a
+  project opens; `welcome` opens examples/vector and examples/hello and asks
+  `HasIcon` both times.
 - **The outline lists top-level functions** (`Navigator.symbols`, and
   `Ctrl+Shift+O` with it). The written decision was methods alone, set when the
   regular expressions became the parser so as not to change two answers in one

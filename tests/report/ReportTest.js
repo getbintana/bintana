@@ -704,6 +704,25 @@ class ReportTest extends Form {
         eq("and one side given scales the other", drawn[1],
            `Image "${mark}" at (40,40) 60x40`);
 
+        /* **And `Directory` is where a relative File is read from** when the
+         * program is not the report's own: the IDE drew examples/report's
+         * `logo.png` from the IDE's folder, so its canvas and its report
+         * designer had no logo. Static, so no `.form` writes it. */
+        const elsewhere = File.Join(SCRATCH, "elsewhere");
+        Directory.Make(elsewhere);
+        File.Copy(mark, File.Join(elsewhere, "mark.png"));
+        ReportDocument.Directory = elsewhere;
+        try {
+            this.Rep.Data = rows(1, 1);
+            const moved = this.page(1).filter((l) => l.startsWith("Image"));
+            eq("Directory is where a relative File is read from", moved[0],
+               `Image "${File.Join(elsewhere, "mark.png")}" at (40,40) 120x80`);
+        } finally {
+            ReportDocument.Directory = "";
+        }
+        eq("...and empty is the project again", ReportDocument.Directory, "");
+        throws("a Directory is a folder, as a string", () => { ReportDocument.Directory = 42; });
+
         /* The bytes themselves: the chart a report drew a moment ago, with no
          * file in between. The dump names their size, because there is no path
          * to name. */

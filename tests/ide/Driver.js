@@ -524,6 +524,22 @@ function* p_welcome(ide) {
     check("and still points at the same project",
           endsWithPath(ide.project, "examples/hello"), ide.project);
 
+    /* **A project's own icons draw while it is the one open.** examples/vector
+     * names its tools' icons from its `icons/`, and the canvas drew blank
+     * buttons: the IDE's search path had the IDE's folders and nothing else.
+     * Opened and not edited, as `hello` is above. */
+    check("an example's own icon is not the IDE's", !Application.HasIcon("vector-pencil-symbolic"));
+    openFresh(ide, "examples/vector");
+    check("opening the project adds its icons", Application.HasIcon("vector-pencil-symbolic"),
+          JSON.stringify(Application.IconFolders));
+    openFresh(ide, "examples/hello");
+    check("...and opening another takes them out", !Application.HasIcon("vector-pencil-symbolic"),
+          JSON.stringify(Application.IconFolders));
+    /* And a report it draws reads its pictures from it: examples/report's
+     * `logo.png` was looked for in the IDE's folder. */
+    eq("a project's reports read their relative files from it",
+       ReportDocument.Directory, ide.project);
+
     makeChildProject();
     openFresh(ide, TMP);
 

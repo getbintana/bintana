@@ -23698,6 +23698,15 @@
               "Native": false
             },
             {
+              "Name": "Directory",
+              "Kind": "Static",
+              "Params": -1,
+              "Signature": "",
+              "Returns": "",
+              "Doc": "the folder an `Image` element's relative `File` is read from, for every report; `\"\"` (the default) is `Application.Directory`. What a program that shows another project's reports sets to that project's folder",
+              "Native": false
+            },
+            {
               "Name": "Margins",
               "Kind": "Property",
               "Params": -1,
