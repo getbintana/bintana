@@ -12,12 +12,12 @@
       "type": "Label",
       "name": "LblCustomer",
       "properties": {
+        "For": "TxtCustomer",
         "Height": 20,
         "Text": "Customer",
         "Width": 70,
         "X": 12,
-        "Y": 19,
-        "For": "TxtCustomer"
+        "Y": 19
       }
     },
     {
@@ -36,13 +36,13 @@
       "type": "Label",
       "name": "LblDate",
       "properties": {
+        "For": "PckDate",
         "HAlign": "End",
         "Height": 20,
         "Text": "Date",
         "Width": 40,
         "X": 488,
-        "Y": 19,
-        "For": "PckDate"
+        "Y": 19
       }
     },
     {
@@ -75,20 +75,21 @@
       "type": "TextBox",
       "name": "TxtWhat",
       "properties": {
+        "AccessibleName": "What",
         "HAlign": "Fill",
         "Height": 34,
         "Placeholder": "What",
         "VAlign": "End",
         "Width": 330,
         "X": 12,
-        "Y": 310,
-        "AccessibleName": "What"
+        "Y": 310
       }
     },
     {
       "type": "TextBox",
       "name": "TxtQuantity",
       "properties": {
+        "AccessibleName": "Quantity",
         "Alignment": "Right",
         "HAlign": "End",
         "Height": 34,
@@ -97,14 +98,14 @@
         "VAlign": "End",
         "Width": 72,
         "X": 352,
-        "Y": 310,
-        "AccessibleName": "Quantity"
+        "Y": 310
       }
     },
     {
       "type": "TextBox",
       "name": "TxtPrice",
       "properties": {
+        "AccessibleName": "Unit price",
         "Alignment": "Right",
         "HAlign": "End",
         "Height": 34,
@@ -113,8 +114,7 @@
         "VAlign": "End",
         "Width": 92,
         "X": 432,
-        "Y": 310,
-        "AccessibleName": "Unit price"
+        "Y": 310
       }
     },
     {
@@ -148,13 +148,13 @@
       "type": "Label",
       "name": "LblInstalments",
       "properties": {
+        "For": "SpnInstalments",
         "Height": 20,
         "Text": "Instalments",
         "VAlign": "End",
         "Width": 84,
         "X": 12,
-        "Y": 361,
-        "For": "SpnInstalments"
+        "Y": 361
       }
     },
     {
@@ -228,14 +228,14 @@
       "name": "LblDiscountCaption",
       "properties": {
         "Alignment": "Right",
+        "For": "SpnDiscount",
         "HAlign": "End",
         "Height": 22,
         "Text": "Discount %",
         "VAlign": "End",
         "Width": 128,
         "X": 340,
-        "Y": 394,
-        "For": "SpnDiscount"
+        "Y": 394
       }
     },
     {
@@ -273,14 +273,14 @@
       "name": "LblTaxCaption",
       "properties": {
         "Alignment": "Right",
+        "For": "CmbTax",
         "HAlign": "End",
         "Height": 22,
         "Text": "VAT %",
         "VAlign": "End",
         "Width": 128,
         "X": 340,
-        "Y": 430,
-        "For": "CmbTax"
+        "Y": 430
       }
     },
     {

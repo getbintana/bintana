@@ -50,9 +50,7 @@
               "type": "Button",
               "name": "BtnNew",
               "properties": {
-                "Shortcut": [
-                  "<Control>n"
-                ],
+                "Shortcut": "<Control>n",
                 "Style": "suggested-action",
                 "Text": "New note",
                 "Tooltip": "Ctrl+N"
@@ -112,9 +110,9 @@
           "type": "TextEditor",
           "name": "Ed",
           "properties": {
+            "AccessibleName": "Note",
             "Enabled": false,
-            "MinWidth": 240,
-            "AccessibleName": "Note"
+            "MinWidth": 240
           }
         }
       ]

@@ -12,7 +12,6 @@
       "type": "Label",
       "name": "LblWhat",
       "properties": {
-        "Alignment": "Left",
         "HAlign": "Fill",
         "Text": "Drawn at 460 wide. Resize the window and press Measure.",
         "Width": 428,
@@ -60,12 +59,12 @@
       "type": "TextBox",
       "name": "TxtFill",
       "properties": {
+        "AccessibleName": "Fill",
         "HAlign": "Fill",
         "Height": 32,
         "Width": 428,
         "X": 12,
-        "Y": 92,
-        "AccessibleName": "Fill"
+        "Y": 92
       }
     },
     {
@@ -96,15 +95,15 @@
       "type": "TextEditor",
       "name": "Report",
       "properties": {
+        "AccessibleName": "Report",
         "HAlign": "Fill",
         "Height": 84,
         "ReadOnly": true,
-        "Wrap": false,
         "VAlign": "Fill",
         "Width": 428,
+        "Wrap": false,
         "X": 12,
-        "Y": 200,
-        "AccessibleName": "Report"
+        "Y": 200
       }
     },
     {

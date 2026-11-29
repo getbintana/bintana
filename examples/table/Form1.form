@@ -32,8 +32,8 @@
           "type": "Panel",
           "name": "BigPage",
           "properties": {
-            "Width": 574,
-            "Height": 342
+            "Height": 342,
+            "Width": 574
           },
           "children": [
             {
@@ -280,7 +280,6 @@
                 "HAlign": "Fill",
                 "Height": 40,
                 "Style": "dim-label",
-                "Text": "",
                 "VAlign": "End",
                 "Width": 520,
                 "Wrap": true,

@@ -69,18 +69,18 @@
           "type": "TextBox",
           "name": "TxtProduct",
           "properties": {
-            "Placeholder": "Product",
             "AccessibleName": "Product",
+            "HAlign": "Fill",
             "HExpand": true,
-            "HAlign": "Fill"
+            "Placeholder": "Product"
           }
         },
         {
           "type": "TextBox",
           "name": "TxtQty",
           "properties": {
-            "Placeholder": "Qty",
             "AccessibleName": "Quantity",
+            "Placeholder": "Qty",
             "Width": 70
           }
         },
@@ -88,8 +88,8 @@
           "type": "TextBox",
           "name": "TxtPrice",
           "properties": {
-            "Placeholder": "Price",
             "AccessibleName": "Price",
+            "Placeholder": "Price",
             "Width": 100
           }
         },
@@ -97,28 +97,28 @@
           "type": "Button",
           "name": "BtnAdd",
           "properties": {
-            "Text": "Add line",
-            "Icon": "list-add-symbolic"
+            "Icon": "list-add-symbolic",
+            "Text": "Add line"
           }
         },
         {
           "type": "Button",
           "name": "BtnIssue",
           "properties": {
-            "Text": "Issue",
+            "Enabled": false,
             "Icon": "document-save-symbolic",
             "Style": "suggested-action",
-            "Tooltip": "Write the invoice and its lines, all of it or nothing",
-            "Enabled": false
+            "Text": "Issue",
+            "Tooltip": "Write the invoice and its lines, all of it or nothing"
           }
         },
         {
           "type": "Button",
           "name": "BtnDelete",
           "properties": {
-            "Text": "Delete",
+            "Enabled": false,
             "Icon": "user-trash-symbolic",
-            "Enabled": false
+            "Text": "Delete"
           }
         }
       ]
@@ -127,10 +127,9 @@
       "type": "Split",
       "name": "Body",
       "properties": {
-        "Arrangement": "Horizontal",
-        "Position": 480,
+        "Expand": true,
         "Grows": "End",
-        "Expand": true
+        "Position": 480
       },
       "children": [
         {
@@ -138,10 +137,24 @@
           "name": "Grid1",
           "properties": {
             "Columns": [
-              { "Text": "Number", "Width": 70, "Alignment": "Right" },
-              { "Text": "Day", "Width": 100 },
-              { "Text": "Customer", "Width": 180 },
-              { "Text": "Total", "Width": 0, "Alignment": "Right" }
+              {
+                "Text": "Number",
+                "Width": 70,
+                "Alignment": "Right"
+              },
+              {
+                "Text": "Day",
+                "Width": 100
+              },
+              {
+                "Text": "Customer",
+                "Width": 180
+              },
+              {
+                "Text": "Total",
+                "Width": 0,
+                "Alignment": "Right"
+              }
             ]
           }
         },
@@ -150,10 +163,25 @@
           "name": "LinesView",
           "properties": {
             "Columns": [
-              { "Text": "Product", "Width": 180 },
-              { "Text": "Qty", "Width": 50, "Alignment": "Right" },
-              { "Text": "Price", "Width": 90, "Alignment": "Right" },
-              { "Text": "Amount", "Width": 0, "Alignment": "Right" }
+              {
+                "Text": "Product",
+                "Width": 180
+              },
+              {
+                "Text": "Qty",
+                "Width": 50,
+                "Alignment": "Right"
+              },
+              {
+                "Text": "Price",
+                "Width": 90,
+                "Alignment": "Right"
+              },
+              {
+                "Text": "Amount",
+                "Width": 0,
+                "Alignment": "Right"
+              }
             ]
           }
         }
@@ -163,8 +191,8 @@
       "type": "Label",
       "name": "LblStatus",
       "properties": {
-        "Style": "dim-label",
-        "Ellipsize": "End"
+        "Ellipsize": true,
+        "Style": "dim-label"
       }
     }
   ]

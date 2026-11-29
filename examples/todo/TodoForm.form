@@ -11,14 +11,14 @@
       "type": "TextBox",
       "name": "TxtNew",
       "properties": {
+        "AccessibleName": "New task",
         "HAlign": "Fill",
         "Height": 40,
         "Icon": "list-add-symbolic",
         "Placeholder": "What needs doing?",
         "Width": 396,
         "X": 12,
-        "Y": 12,
-        "AccessibleName": "New task"
+        "Y": 12
       }
     },
     {

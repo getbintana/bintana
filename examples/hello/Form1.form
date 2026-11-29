@@ -11,13 +11,13 @@
       "type": "Label",
       "name": "Label1",
       "properties": {
+        "For": "TextBox1",
         "Height": 24,
         "Style": "field-label",
         "Text": "Your name:",
         "Width": 100,
         "X": 12,
-        "Y": 12,
-        "For": "TextBox1"
+        "Y": 12
       }
     },
     {

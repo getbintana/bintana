@@ -15,8 +15,8 @@
       "name": "TextPage",
       "properties": {
         "Arrangement": "Horizontal",
-        "Spacing": 16,
-        "Expand": true
+        "Expand": true,
+        "Spacing": 16
       },
       "children": [
         {
@@ -32,9 +32,8 @@
               "type": "Label",
               "name": "LblInput",
               "properties": {
-                "Text": "Text to encode",
-                "Alignment": "Start",
-                "For": "Input"
+                "For": "Input",
+                "Text": "Text to encode"
               }
             },
             {
@@ -49,7 +48,6 @@
               "type": "Grid",
               "name": "Options",
               "properties": {
-                "Columns": 2,
                 "ColumnSpacing": 8,
                 "RowSpacing": 6
               },
@@ -58,9 +56,8 @@
                   "type": "Label",
                   "name": "LblEcc",
                   "properties": {
-                    "Text": "Error correction",
-                    "Alignment": "Start",
-                    "For": "Ecc"
+                    "For": "Ecc",
+                    "Text": "Error correction"
                   }
                 },
                 {
@@ -74,19 +71,18 @@
                   "type": "Label",
                   "name": "LblQuiet",
                   "properties": {
-                    "Text": "Quiet zone",
-                    "Alignment": "Start",
-                    "For": "Quiet"
+                    "For": "Quiet",
+                    "Text": "Quiet zone"
                   }
                 },
                 {
                   "type": "SpinBox",
                   "name": "Quiet",
                   "properties": {
-                    "Min": 0,
+                    "HExpand": true,
                     "Max": 16,
-                    "Value": 4,
-                    "HExpand": true
+                    "Min": 0,
+                    "Value": 4
                   }
                 }
               ]
@@ -95,9 +91,7 @@
               "type": "Label",
               "name": "LblInfo",
               "properties": {
-                "Text": "",
                 "Style": "dim-label",
-                "Alignment": "Start",
                 "Wrap": true
               }
             },

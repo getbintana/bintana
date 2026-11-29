@@ -14,9 +14,9 @@
       "type": "Panel",
       "name": "Bar",
       "properties": {
-        "Style": "vector-bar",
         "Arrangement": "Vertical",
-        "Spacing": 6
+        "Spacing": 6,
+        "Style": "vector-bar"
       },
       "children": [
         {
@@ -24,8 +24,8 @@
           "name": "Tools",
           "properties": {
             "Arrangement": "Horizontal",
-            "Spacing": 6,
-            "Height": 34
+            "Height": 34,
+            "Spacing": 6
           },
           "children": [
             {
@@ -64,9 +64,9 @@
               "type": "ToggleButton",
               "name": "BtnPoly",
               "properties": {
+                "AccessibleName": "Polyline",
                 "Icon": "vector-polyline-symbolic",
-                "Tooltip": "Polyline — click each point; click the first to close it, Return or double click to end (5)",
-                "AccessibleName": "Polyline"
+                "Tooltip": "Polyline — click each point; click the first to close it, Return or double click to end (5)"
               }
             },
             {
@@ -108,8 +108,8 @@
           "name": "Colours",
           "properties": {
             "Arrangement": "Horizontal",
-            "Spacing": 8,
-            "Height": 34
+            "Height": 34,
+            "Spacing": 8
           },
           "children": [
             {
@@ -151,37 +151,35 @@
               "type": "Label",
               "name": "LblOpacity",
               "properties": {
-                "Text": "Opacity",
-                "For": "Alpha"
+                "For": "Alpha",
+                "Text": "Opacity"
               }
             },
             {
               "type": "Slider",
               "name": "Alpha",
               "properties": {
-                "Min": 0,
-                "Max": 100,
-                "Value": 100,
                 "ShowValue": true,
+                "Tooltip": "How transparent the colours are",
+                "Value": 100,
                 "ValuePosition": "Right",
-                "Width": 130,
-                "Tooltip": "How transparent the colours are"
+                "Width": 130
               }
             },
             {
               "type": "Label",
               "name": "LblBrush",
               "properties": {
-                "Text": "Width",
-                "For": "Brush"
+                "For": "Brush",
+                "Text": "Width"
               }
             },
             {
               "type": "SpinBox",
               "name": "Brush",
               "properties": {
-                "Min": 1,
                 "Max": 40,
+                "Min": 1,
                 "Value": 3,
                 "Width": 80
               }
@@ -193,31 +191,31 @@
           "name": "Commands",
           "properties": {
             "Arrangement": "Horizontal",
-            "Spacing": 8,
-            "Height": 34
+            "Height": 34,
+            "Spacing": 8
           },
           "children": [
             {
               "type": "Button",
               "name": "BtnUndo",
               "properties": {
+                "Shortcut": "<Control>z",
                 "Text": "Undo",
                 "Tooltip": "Undo the last step (Ctrl+Z)",
-                "Width": 90,
-                "Shortcut": "<Control>z"
+                "Width": 90
               }
             },
             {
               "type": "Button",
               "name": "BtnRedo",
               "properties": {
-                "Text": "Redo",
-                "Tooltip": "Redo what Undo took (Ctrl+Y)",
-                "Width": 90,
                 "Shortcut": [
                   "<Control>y",
                   "<Control><Shift>z"
-                ]
+                ],
+                "Text": "Redo",
+                "Tooltip": "Redo what Undo took (Ctrl+Y)",
+                "Width": 90
               }
             },
             {
@@ -233,30 +231,30 @@
               "type": "Button",
               "name": "BtnPhoto",
               "properties": {
+                "Shortcut": "<Control>o",
                 "Text": "Photo…",
                 "Tooltip": "Place a picture under the drawing (Ctrl+O)",
-                "Width": 100,
-                "Shortcut": "<Control>o"
+                "Width": 100
               }
             },
             {
               "type": "Button",
               "name": "BtnCopy",
               "properties": {
+                "Shortcut": "<Control>c",
                 "Text": "Copy",
                 "Tooltip": "Copy the selection to the clipboard (Ctrl+C)",
-                "Width": 90,
-                "Shortcut": "<Control>c"
+                "Width": 90
               }
             },
             {
               "type": "Button",
               "name": "BtnPaste",
               "properties": {
+                "Shortcut": "<Control>v",
                 "Text": "Paste",
                 "Tooltip": "Paste an image from the clipboard (Ctrl+V)",
-                "Width": 90,
-                "Shortcut": "<Control>v"
+                "Width": 90
               }
             },
             {
@@ -279,11 +277,11 @@
               "type": "Button",
               "name": "BtnSave",
               "properties": {
+                "Shortcut": "<Control>s",
+                "Style": "suggested-action",
                 "Text": "Save PNG…",
                 "Tooltip": "Write the drawing as a PNG (Ctrl+S)",
-                "Style": "suggested-action",
-                "Width": 130,
-                "Shortcut": "<Control>s"
+                "Width": 130
               }
             }
           ]
@@ -295,9 +293,9 @@
       "name": "Page",
       "properties": {
         "Arrangement": "Vertical",
-        "Spacing": 6,
+        "Expand": true,
         "Margin": 12,
-        "Expand": true
+        "Spacing": 6
       },
       "children": [
         {
@@ -305,7 +303,6 @@
           "name": "View",
           "properties": {
             "Expand": true,
-            "Scrollbars": "Both",
             "Style": "vector-view"
           },
           "children": [
@@ -313,11 +310,11 @@
               "type": "DrawingArea",
               "name": "Canvas",
               "properties": {
-                "Width": 800,
-                "Height": 600,
                 "Cursor": "Crosshair",
+                "Height": 600,
+                "Style": "vector-paper",
                 "Tooltip": "Drag to draw · Edit drags the points · the corner resizes the page",
-                "Style": "vector-paper"
+                "Width": 800
               }
             }
           ]
@@ -326,9 +323,8 @@
           "type": "Label",
           "name": "LblHint",
           "properties": {
-            "Text": "Page 800 x 600 · 1–9 pick a tool · the corner resizes the page",
             "Style": "dim-label",
-            "Alignment": "Left"
+            "Text": "Page 800 x 600 · 1–9 pick a tool · the corner resizes the page"
           }
         }
       ]

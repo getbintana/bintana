@@ -10,12 +10,10 @@
       "type": "Button",
       "name": "Face",
       "properties": {
+        "AccessibleName": "Choose",
         "HAlign": "Fill",
         "Height": 40,
-        "Width": 360,
-        "X": 0,
-        "Y": 0,
-        "AccessibleName": "Choose"
+        "Width": 360
       }
     }
   ]

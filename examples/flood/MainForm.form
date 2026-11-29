@@ -15,31 +15,31 @@
       "name": "Top",
       "properties": {
         "Arrangement": "Horizontal",
-        "Spacing": 8,
-        "Height": 34
+        "Height": 34,
+        "Spacing": 8
       },
       "children": [
         {
           "type": "Label",
           "name": "LblStatus",
           "properties": {
-            "Text": "Moves left: {0}",
-            "Expand": true
+            "Expand": true,
+            "Text": "Moves left: {0}"
           }
         },
         {
           "type": "ComboBox",
           "name": "CmbSize",
           "properties": {
-            "Width": 170,
+            "AccessibleName": "Size",
             "Height": 34,
-            "Tooltip": "How big the board is, and how many moves come with it",
             "Items": [
               "Small (10×10)",
               "Medium (14×14)",
               "Large (18×18)"
             ],
-            "AccessibleName": "Size"
+            "Tooltip": "How big the board is, and how many moves come with it",
+            "Width": 170
           }
         },
         {
@@ -62,8 +62,8 @@
       "type": "DrawingArea",
       "name": "Palette",
       "properties": {
-        "Height": 72,
         "Cursor": "Hand",
+        "Height": 72,
         "Tooltip": "1–6 pick a colour"
       }
     }

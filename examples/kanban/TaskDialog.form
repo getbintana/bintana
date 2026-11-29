@@ -12,12 +12,12 @@
       "type": "Label",
       "name": "LblTitle",
       "properties": {
+        "For": "TxtTitle",
         "Height": 20,
         "Text": "Title",
         "Width": 408,
         "X": 12,
-        "Y": 12,
-        "For": "TxtTitle"
+        "Y": 12
       }
     },
     {
@@ -35,12 +35,12 @@
       "type": "Label",
       "name": "LblNotes",
       "properties": {
+        "For": "EdNotes",
         "Height": 20,
         "Text": "Notes",
         "Width": 408,
         "X": 12,
-        "Y": 78,
-        "For": "EdNotes"
+        "Y": 78
       }
     },
     {
@@ -58,12 +58,12 @@
       "type": "Label",
       "name": "LblPri",
       "properties": {
+        "For": "CmbPriority",
         "Height": 20,
         "Text": "Priority",
         "Width": 190,
         "X": 12,
-        "Y": 220,
-        "For": "CmbPriority"
+        "Y": 220
       }
     },
     {
@@ -80,12 +80,12 @@
       "type": "Label",
       "name": "LblCol",
       "properties": {
+        "For": "CmbColumn",
         "Height": 20,
         "Text": "Column",
         "Width": 190,
         "X": 214,
-        "Y": 220,
-        "For": "CmbColumn"
+        "Y": 220
       }
     },
     {
@@ -102,12 +102,12 @@
       "type": "Label",
       "name": "LblDue",
       "properties": {
+        "For": "PckDue",
         "Height": 20,
         "Text": "Due date",
         "Width": 190,
         "X": 12,
-        "Y": 286,
-        "For": "PckDue"
+        "Y": 286
       }
     },
     {

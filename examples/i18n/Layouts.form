@@ -13,7 +13,6 @@
       "type": "Label",
       "name": "LblIntro",
       "properties": {
-        "Alignment": "Left",
         "Margin": 12,
         "Text": "The same three buttons, laid out four ways. The blue line marks where each row's room ends.",
         "Wrap": true
@@ -23,7 +22,6 @@
       "type": "Frame",
       "name": "FrmFixed",
       "properties": {
-        "Arrangement": "Fixed",
         "Height": 76,
         "Margin": 12,
         "Text": "1. Coordinates, no slack"
@@ -79,7 +77,6 @@
       "type": "Frame",
       "name": "FrmSlack",
       "properties": {
-        "Arrangement": "Fixed",
         "Height": 76,
         "Margin": 12,
         "Text": "2. Coordinates, with room to grow into"
@@ -243,7 +240,6 @@
           "type": "Label",
           "name": "LblLang",
           "properties": {
-            "Alignment": "Left",
             "HExpand": true
           }
         },
@@ -271,11 +267,11 @@
       "type": "TextEditor",
       "name": "Report",
       "properties": {
+        "AccessibleName": "Report",
         "Expand": true,
         "Margin": 12,
         "ReadOnly": true,
-        "Wrap": false,
-        "AccessibleName": "Report"
+        "Wrap": false
       }
     }
   ]

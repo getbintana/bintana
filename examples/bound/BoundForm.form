@@ -13,186 +13,185 @@
       "type": "Label",
       "name": "LblName",
       "properties": {
-        "X": 14,
-        "Y": 20,
-        "Width": 80,
+        "For": "TxtName",
         "Height": 20,
         "Text": "Name",
-        "For": "TxtName"
+        "Width": 80,
+        "X": 14,
+        "Y": 20
       }
     },
     {
       "type": "TextBox",
       "name": "TxtName",
       "properties": {
-        "X": 100,
-        "Y": 14,
-        "Width": 440,
-        "Height": 34,
-        "HAlign": "Fill",
         "DataField": "Name",
-        "Placeholder": "Who this is"
+        "HAlign": "Fill",
+        "Height": 34,
+        "Placeholder": "Who this is",
+        "Width": 440,
+        "X": 100,
+        "Y": 14
       }
     },
     {
       "type": "Label",
       "name": "LblEmail",
       "properties": {
-        "X": 14,
-        "Y": 64,
-        "Width": 80,
+        "For": "TxtEmail",
         "Height": 20,
         "Text": "Email",
-        "For": "TxtEmail"
+        "Width": 80,
+        "X": 14,
+        "Y": 64
       }
     },
     {
       "type": "TextBox",
       "name": "TxtEmail",
       "properties": {
-        "X": 100,
-        "Y": 58,
-        "Width": 440,
-        "Height": 34,
+        "DataField": "Email",
         "HAlign": "Fill",
-        "DataField": "Email"
+        "Height": 34,
+        "Width": 440,
+        "X": 100,
+        "Y": 58
       }
     },
     {
       "type": "Label",
       "name": "LblBalance",
       "properties": {
-        "X": 14,
-        "Y": 108,
-        "Width": 80,
+        "For": "DcmBalance",
         "Height": 20,
         "Text": "Balance",
-        "For": "DcmBalance"
+        "Width": 80,
+        "X": 14,
+        "Y": 108
       }
     },
     {
       "type": "DecimalBox",
       "name": "DcmBalance",
       "properties": {
-        "X": 100,
-        "Y": 102,
-        "Width": 180,
+        "DataField": "Balance",
         "Height": 34,
-        "Decimals": 2,
-        "DataField": "Balance"
+        "Width": 180,
+        "X": 100,
+        "Y": 102
       }
     },
     {
       "type": "Label",
       "name": "LblSince",
       "properties": {
-        "X": 14,
-        "Y": 152,
-        "Width": 80,
+        "For": "PckSince",
         "Height": 20,
         "Text": "Since",
-        "For": "PckSince"
+        "Width": 80,
+        "X": 14,
+        "Y": 152
       }
     },
     {
       "type": "DatePicker",
       "name": "PckSince",
       "properties": {
-        "X": 100,
-        "Y": 146,
-        "Width": 160,
+        "DataField": "Since",
         "Height": 34,
-        "DataField": "Since"
+        "Width": 160,
+        "X": 100,
+        "Y": 146
       }
     },
     {
       "type": "CheckButton",
       "name": "ChkActive",
       "properties": {
-        "X": 100,
-        "Y": 190,
-        "Width": 200,
+        "DataField": "Active",
         "Height": 30,
         "Text": "Active",
-        "DataField": "Active"
+        "Width": 200,
+        "X": 100,
+        "Y": 190
       }
     },
     {
       "type": "Label",
       "name": "LblStatus",
       "properties": {
-        "X": 14,
-        "Y": 232,
-        "Width": 526,
+        "Ellipsize": true,
         "Height": 20,
-        "Ellipsize": true
+        "Width": 526,
+        "X": 14,
+        "Y": 232
       }
     },
     {
       "type": "Button",
       "name": "BtnPrev",
       "properties": {
-        "X": 14,
-        "Y": 270,
-        "Width": 100,
         "Height": 34,
-        "Text": "Previous"
+        "Text": "Previous",
+        "Width": 100,
+        "X": 14,
+        "Y": 270
       }
     },
     {
       "type": "Button",
       "name": "BtnNext",
       "properties": {
-        "X": 122,
-        "Y": 270,
-        "Width": 100,
         "Height": 34,
-        "Text": "Next"
+        "Text": "Next",
+        "Width": 100,
+        "X": 122,
+        "Y": 270
       }
     },
     {
       "type": "Button",
       "name": "BtnNew",
       "properties": {
-        "X": 230,
-        "Y": 270,
-        "Width": 100,
         "Height": 34,
-        "Text": "New"
+        "Text": "New",
+        "Width": 100,
+        "X": 230,
+        "Y": 270
       }
     },
     {
       "type": "Button",
       "name": "BtnSave",
       "properties": {
-        "X": 338,
-        "Y": 270,
-        "Width": 100,
         "Height": 34,
-        "Text": "Save"
+        "Text": "Save",
+        "Width": 100,
+        "X": 338,
+        "Y": 270
       }
     },
     {
       "type": "Label",
       "name": "LblKind",
       "properties": {
-        "X": 292,
-        "Y": 108,
-        "Width": 52,
+        "For": "CmbKind",
         "Height": 20,
         "Text": "Kind",
-        "For": "CmbKind"
+        "Width": 52,
+        "X": 292,
+        "Y": 108
       }
     },
     {
       "type": "ComboBox",
       "name": "CmbKind",
       "properties": {
-        "X": 350,
-        "Y": 102,
-        "Width": 190,
+        "DataField": "Kind",
         "Height": 34,
-        "DataField": "Kind"
+        "Width": 190,
+        "X": 350,
+        "Y": 102
       }
     }
   ]

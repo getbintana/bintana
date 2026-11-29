@@ -94,31 +94,31 @@
           "type": "Button",
           "name": "BtnOut",
           "properties": {
+            "AccessibleName": "Zoom out",
             "Height": 32,
             "Icon": "zoom-out-symbolic",
             "Style": "flat",
-            "Width": 34,
-            "AccessibleName": "Zoom out"
+            "Width": 34
           }
         },
         {
           "type": "Button",
           "name": "BtnIn",
           "properties": {
+            "AccessibleName": "Zoom in",
             "Height": 32,
             "Icon": "zoom-in-symbolic",
             "Style": "flat",
-            "Width": 34,
-            "AccessibleName": "Zoom in"
+            "Width": 34
           }
         },
         {
           "type": "ComboBox",
           "name": "CmbFit",
           "properties": {
+            "AccessibleName": "Fit",
             "Tooltip": "How it fills the frame when it is not zoomed",
-            "Width": 130,
-            "AccessibleName": "Fit"
+            "Width": 130
           }
         },
         {
@@ -141,10 +141,8 @@
         "Expand": true,
         "Grows": "End",
         "HAlign": "Fill",
-        "HExpand": true,
         "Position": 190,
-        "VAlign": "Fill",
-        "VExpand": true
+        "VAlign": "Fill"
       },
       "children": [
         {

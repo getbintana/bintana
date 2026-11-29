@@ -46,7 +46,6 @@
       "name": "LblStatus",
       "properties": {
         "Height": 24,
-        "Text": "",
         "Width": 228,
         "X": 204,
         "Y": 92

@@ -13,9 +13,7 @@
       "name": "BtnOpen",
       "properties": {
         "Height": 34,
-        "Shortcut": [
-          "<Control>o"
-        ],
+        "Shortcut": "<Control>o",
         "Text": "Open…",
         "Tooltip": "Ctrl+O. A file can also be dropped on the window",
         "Width": 100,
@@ -27,13 +25,13 @@
       "type": "ComboBox",
       "name": "Cmb",
       "properties": {
+        "AccessibleName": "Sheet",
         "Enabled": false,
         "Height": 34,
         "Tooltip": "Which sheet of the workbook",
         "Width": 200,
         "X": 124,
-        "Y": 12,
-        "AccessibleName": "Sheet"
+        "Y": 12
       }
     },
     {

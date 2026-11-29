@@ -10,12 +10,12 @@
       "type": "Image",
       "name": "Logo",
       "properties": {
+        "AccessibleHidden": true,
         "Height": 24,
         "Icon": "applications-development",
         "Width": 24,
         "X": 12,
-        "Y": 12,
-        "AccessibleHidden": true
+        "Y": 12
       }
     },
     {

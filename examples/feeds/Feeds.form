@@ -95,16 +95,15 @@
       "type": "TextEditor",
       "name": "Summary",
       "properties": {
+        "AccessibleName": "Summary",
         "HAlign": "Fill",
         "Height": 400,
         "MinHeight": 120,
         "ReadOnly": true,
         "VAlign": "Fill",
         "Width": 384,
-        "Wrap": true,
         "X": 384,
-        "Y": 88,
-        "AccessibleName": "Summary"
+        "Y": 88
       }
     },
     {

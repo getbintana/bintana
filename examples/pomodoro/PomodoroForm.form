@@ -14,7 +14,6 @@
       "type": "Label",
       "name": "LblTitle",
       "properties": {
-        "Alignment": "Start",
         "HAlign": "Fill",
         "Style": "title-2",
         "Text": "Pomodoro"
@@ -24,7 +23,6 @@
       "type": "Label",
       "name": "LblWork",
       "properties": {
-        "Alignment": "Start",
         "For": "SpnWork",
         "HAlign": "Fill",
         "Text": "Work, minutes"
@@ -45,7 +43,6 @@
       "type": "Label",
       "name": "LblBreak",
       "properties": {
-        "Alignment": "Start",
         "For": "SpnBreak",
         "HAlign": "Fill",
         "Text": "Short break, minutes"
@@ -66,7 +63,6 @@
       "type": "Label",
       "name": "LblLong",
       "properties": {
-        "Alignment": "Start",
         "For": "SpnLong",
         "HAlign": "Fill",
         "Text": "Long break, minutes (after every 4th work)"
@@ -87,7 +83,6 @@
       "type": "Label",
       "name": "LblStatus",
       "properties": {
-        "Alignment": "Start",
         "HAlign": "Fill",
         "Style": "dim-label",
         "Text": "Stopped.",

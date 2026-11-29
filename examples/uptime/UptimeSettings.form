@@ -13,10 +13,7 @@
       "type": "Grid",
       "name": "Grid1",
       "properties": {
-        "ColumnSpacing": 6,
-        "Columns": 2,
         "Height": 74,
-        "RowSpacing": 6,
         "Spacing": 6
       },
       "children": [
@@ -36,11 +33,10 @@
           "properties": {
             "Decimals": 0,
             "HExpand": true,
-            "Max": 3600,
-            "Min": 1,
-            "Step": 1,
+            "Max": "3600",
+            "Min": "1",
             "Suffix": " s",
-            "Value": 30,
+            "Value": "30",
             "Width": 260
           }
         },
@@ -60,11 +56,11 @@
           "properties": {
             "Decimals": 0,
             "HExpand": true,
-            "Max": 60000,
-            "Min": 100,
-            "Step": 100,
+            "Max": "60000",
+            "Min": "100",
+            "Step": "100",
             "Suffix": " ms",
-            "Value": 5000,
+            "Value": "5000",
             "Width": 260
           }
         }
@@ -74,8 +70,8 @@
       "type": "Label",
       "name": "LblSites",
       "properties": {
-        "Text": "Sites",
-        "Style": "dim-label"
+        "Style": "dim-label",
+        "Text": "Sites"
       }
     },
     {
@@ -83,8 +79,14 @@
       "name": "TblSites",
       "properties": {
         "Columns": [
-          { "Text": "Name", "Width": 120 },
-          { "Text": "URL", "Width": 0 }
+          {
+            "Text": "Name",
+            "Width": 120
+          },
+          {
+            "Text": "URL",
+            "Width": 0
+          }
         ],
         "HAlign": "Fill",
         "Height": 110,
@@ -97,24 +99,36 @@
       "name": "AddSite",
       "properties": {
         "Arrangement": "Horizontal",
-        "Spacing": 6,
-        "HAlign": "Fill"
+        "HAlign": "Fill",
+        "Spacing": 6
       },
       "children": [
         {
           "type": "TextBox",
           "name": "TxtName",
-          "properties": { "AccessibleName": "Name", "Placeholder": "Name", "Width": 90 }
+          "properties": {
+            "AccessibleName": "Name",
+            "Placeholder": "Name",
+            "Width": 90
+          }
         },
         {
           "type": "TextBox",
           "name": "TxtUrl",
-          "properties": { "AccessibleName": "URL", "Placeholder": "https://…", "Width": 160 }
+          "properties": {
+            "AccessibleName": "URL",
+            "Placeholder": "https://…",
+            "Width": 160
+          }
         },
         {
           "type": "Button",
           "name": "BtnAdd",
-          "properties": { "Text": "Add", "Icon": "list-add-symbolic", "Width": 80 }
+          "properties": {
+            "Icon": "list-add-symbolic",
+            "Text": "Add",
+            "Width": 80
+          }
         }
       ]
     },
@@ -123,23 +137,25 @@
       "name": "SiteButtons",
       "properties": {
         "Arrangement": "Horizontal",
-        "Spacing": 6,
-        "HAlign": "Fill"
+        "HAlign": "Fill",
+        "Spacing": 6
       },
       "children": [
         {
           "type": "Button",
           "name": "BtnRemove",
           "properties": {
-            "Text": "Remove",
             "Icon": "list-remove-symbolic",
+            "Text": "Remove",
             "Width": 120
           }
         },
         {
           "type": "Panel",
           "name": "Spacer",
-          "properties": { "HExpand": true }
+          "properties": {
+            "HExpand": true
+          }
         }
       ]
     },

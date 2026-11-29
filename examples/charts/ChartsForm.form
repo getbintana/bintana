@@ -15,25 +15,63 @@
       "name": "Row",
       "properties": {
         "Arrangement": "Horizontal",
-        "Spacing": 8,
+        "Expand": true,
         "Height": 240,
-        "Expand": true
+        "Spacing": 8
       },
       "children": [
         {
           "type": "Chart",
           "name": "Sales",
           "properties": {
-            "Type": "Bar",
-            "Title": "Sales, and margin on the right",
+            "Expand": true,
             "Labels": [
               "Q1",
               "Q2",
               "Q3",
               "Q4"
             ],
-            "Legend": "Bottom",
-            "Expand": true
+            "Series": [
+              {
+                "Name": "2025",
+                "Values": [
+                  12,
+                  19,
+                  7,
+                  15
+                ],
+                "Color": "",
+                "Colors": [],
+                "Axis": "Left",
+                "Type": "",
+                "X": [],
+                "Sizes": [],
+                "Format": "",
+                "Unit": "",
+                "Mirror": false,
+                "Hidden": false
+              },
+              {
+                "Name": "2026",
+                "Values": [
+                  15,
+                  12,
+                  21,
+                  18
+                ],
+                "Color": "",
+                "Colors": [],
+                "Axis": "Left",
+                "Type": "",
+                "X": [],
+                "Sizes": [],
+                "Format": "",
+                "Unit": "",
+                "Mirror": false,
+                "Hidden": false
+              }
+            ],
+            "Title": "Sales, and margin on the right"
           },
           "design": {
             "Series": [
@@ -62,19 +100,16 @@
           "type": "Chart",
           "name": "Share",
           "properties": {
-            "Type": "Area",
-            "Title": "Share, monthly",
-            "Legend": "None",
             "Decimals": 1,
-            "Width": 320
+            "Legend": "None",
+            "Title": "Share, monthly",
+            "Type": "Area"
           }
         },
         {
           "type": "Chart",
           "name": "Mix",
           "properties": {
-            "Type": "Doughnut",
-            "Title": "Where it went",
             "Labels": [
               "Rent",
               "Wages",
@@ -82,8 +117,9 @@
               "Tax",
               "Other"
             ],
-            "Legend": "Bottom",
             "ShowValues": true,
+            "Title": "Where it went",
+            "Type": "Doughnut",
             "Width": 260
           }
         }
@@ -93,10 +129,9 @@
       "type": "Chart",
       "name": "Load",
       "properties": {
-        "Type": "Line",
-        "Title": "Six hours of readings — wheel to zoom, drag to pan, double click to reset",
-        "Legend": "Bottom",
         "Expand": true,
+        "Title": "Six hours of readings — wheel to zoom, drag to pan, double click to reset",
+        "Type": "Line",
         "Zoomable": true
       }
     },
@@ -105,24 +140,24 @@
       "name": "Bar",
       "properties": {
         "Arrangement": "Horizontal",
-        "Spacing": 8,
-        "Height": 34
+        "Height": 34,
+        "Spacing": 8
       },
       "children": [
         {
           "type": "ComboBox",
           "name": "CmbType",
           "properties": {
-            "Width": 110,
-            "AccessibleName": "Chart type"
+            "AccessibleName": "Chart type",
+            "Width": 110
           }
         },
         {
           "type": "CheckButton",
           "name": "ChkGrid",
           "properties": {
-            "Text": "Grid",
             "Active": true,
+            "Text": "Grid",
             "Width": 80
           }
         },
@@ -146,8 +181,8 @@
           "type": "CheckButton",
           "name": "ChkReduce",
           "properties": {
-            "Text": "Decimate",
             "Active": true,
+            "Text": "Decimate",
             "Width": 110
           }
         },
@@ -173,10 +208,8 @@
       "type": "Label",
       "name": "LblSaid",
       "properties": {
-        "Text": "",
         "Height": 20,
-        "Style": "dim-label",
-        "Alignment": "Left"
+        "Style": "dim-label"
       }
     }
   ]

@@ -23,19 +23,19 @@
           "type": "TextBox",
           "name": "TxtFilter",
           "properties": {
-            "Placeholder": "Filter by name",
-            "Icon": "edit-find-symbolic",
-            "HExpand": true,
+            "AccessibleName": "Filter by name",
             "HAlign": "Fill",
-            "AccessibleName": "Filter by name"
+            "HExpand": true,
+            "Icon": "edit-find-symbolic",
+            "Placeholder": "Filter by name"
           }
         },
         {
           "type": "Button",
           "name": "BtnNew",
           "properties": {
-            "Text": "New",
             "Icon": "list-add-symbolic",
+            "Text": "New",
             "Width": 104
           }
         },
@@ -43,9 +43,9 @@
           "type": "Button",
           "name": "BtnDelete",
           "properties": {
-            "Text": "Delete",
-            "Icon": "user-trash-symbolic",
             "Enabled": false,
+            "Icon": "user-trash-symbolic",
+            "Text": "Delete",
             "Width": 104
           }
         },
@@ -53,8 +53,8 @@
           "type": "Button",
           "name": "BtnExport",
           "properties": {
-            "Text": "Export",
             "Icon": "document-save-symbolic",
+            "Text": "Export",
             "Tooltip": "The clients listed, and their orders, as an Excel workbook",
             "Width": 104
           }
@@ -65,10 +65,9 @@
       "type": "Split",
       "name": "Body",
       "properties": {
-        "Arrangement": "Horizontal",
-        "Position": 400,
+        "Expand": true,
         "Grows": "End",
-        "Expand": true
+        "Position": 400
       },
       "children": [
         {
@@ -90,8 +89,8 @@
                 "Width": 0
               }
             ],
-            "MinWidth": 280,
-            "HAlign": "Fill"
+            "HAlign": "Fill",
+            "MinWidth": 280
           }
         },
         {
@@ -99,10 +98,10 @@
           "name": "Detail",
           "properties": {
             "Arrangement": "Vertical",
-            "Spacing": 10,
-            "Padding": "0 0 0 12",
+            "HAlign": "Fill",
             "MinWidth": 400,
-            "HAlign": "Fill"
+            "Padding": "0 0 0 12",
+            "Spacing": 10
           },
           "children": [
             {
@@ -110,17 +109,16 @@
               "name": "Fields",
               "properties": {
                 "Columns": 4,
-                "RowSpacing": 8,
-                "ColumnSpacing": 8
+                "Spacing": 8
               },
               "children": [
                 {
                   "type": "Label",
                   "name": "LblName",
                   "properties": {
-                    "Text": "Name",
+                    "For": "TxtName",
                     "HAlign": "End",
-                    "For": "TxtName"
+                    "Text": "Name"
                   }
                 },
                 {
@@ -128,17 +126,17 @@
                   "name": "TxtName",
                   "properties": {
                     "ColumnSpan": 3,
-                    "HExpand": true,
-                    "HAlign": "Fill"
+                    "HAlign": "Fill",
+                    "HExpand": true
                   }
                 },
                 {
                   "type": "Label",
                   "name": "LblCategory",
                   "properties": {
-                    "Text": "Category",
+                    "For": "CmbCategory",
                     "HAlign": "End",
-                    "For": "CmbCategory"
+                    "Text": "Category"
                   }
                 },
                 {
@@ -152,18 +150,18 @@
                   "type": "CheckButton",
                   "name": "ChkActive",
                   "properties": {
-                    "Text": "Active",
                     "ColumnSpan": 2,
-                    "HAlign": "Start"
+                    "HAlign": "Start",
+                    "Text": "Active"
                   }
                 },
                 {
                   "type": "Label",
                   "name": "LblSince",
                   "properties": {
-                    "Text": "Since",
+                    "For": "PckSince",
                     "HAlign": "End",
-                    "For": "PckSince"
+                    "Text": "Since"
                   }
                 },
                 {
@@ -177,9 +175,9 @@
                   "type": "Label",
                   "name": "LblPostal",
                   "properties": {
-                    "Text": "Postal code",
+                    "For": "TxtPostal",
                     "HAlign": "End",
-                    "For": "TxtPostal"
+                    "Text": "Postal code"
                   }
                 },
                 {
@@ -193,9 +191,9 @@
                   "type": "Label",
                   "name": "LblBalance",
                   "properties": {
-                    "Text": "Balance",
+                    "For": "TxtBalance",
                     "HAlign": "End",
-                    "For": "TxtBalance"
+                    "Text": "Balance"
                   }
                 },
                 {
@@ -203,10 +201,10 @@
                   "name": "TxtBalance",
                   "properties": {
                     "Alignment": "Right",
-                    "Purpose": "Number",
-                    "Placeholder": "0.00",
                     "ColumnSpan": 3,
                     "HAlign": "Start",
+                    "Placeholder": "0.00",
+                    "Purpose": "Number",
                     "Width": 140
                   }
                 }
@@ -229,19 +227,19 @@
                   "type": "Label",
                   "name": "LblOrders",
                   "properties": {
-                    "Text": "Orders",
-                    "Style": "heading"
+                    "Style": "heading",
+                    "Text": "Orders"
                   }
                 },
                 {
                   "type": "Label",
                   "name": "LblTotal",
                   "properties": {
-                    "Style": "heading",
                     "Alignment": "Right",
                     "Ellipsize": true,
+                    "HAlign": "Fill",
                     "HExpand": true,
-                    "HAlign": "Fill"
+                    "Style": "heading"
                   }
                 }
               ]
@@ -285,31 +283,31 @@
                   "type": "DatePicker",
                   "name": "PckPlaced",
                   "properties": {
-                    "Enabled": false,
-                    "AccessibleName": "Placed on"
+                    "AccessibleName": "Placed on",
+                    "Enabled": false
                   }
                 },
                 {
                   "type": "TextBox",
                   "name": "TxtWhat",
                   "properties": {
+                    "AccessibleName": "What was ordered",
                     "Enabled": false,
-                    "Placeholder": "What was ordered",
-                    "HExpand": true,
                     "HAlign": "Fill",
-                    "AccessibleName": "What was ordered"
+                    "HExpand": true,
+                    "Placeholder": "What was ordered"
                   }
                 },
                 {
                   "type": "TextBox",
                   "name": "TxtAmount",
                   "properties": {
-                    "Enabled": false,
+                    "AccessibleName": "Amount",
                     "Alignment": "Right",
-                    "Purpose": "Number",
+                    "Enabled": false,
                     "Placeholder": "0.00",
-                    "Width": 130,
-                    "AccessibleName": "Amount"
+                    "Purpose": "Number",
+                    "Width": 130
                   }
                 }
               ]
@@ -326,8 +324,8 @@
                   "type": "Button",
                   "name": "BtnAddOrder",
                   "properties": {
-                    "Text": "Add order",
                     "Enabled": false,
+                    "Text": "Add order",
                     "Width": 112
                   }
                 },
@@ -335,9 +333,9 @@
                   "type": "Button",
                   "name": "BtnExecute",
                   "properties": {
-                    "Text": "Execute",
-                    "Style": "suggested-action",
                     "Enabled": false,
+                    "Style": "suggested-action",
+                    "Text": "Execute",
                     "Width": 104
                   }
                 },
@@ -345,8 +343,8 @@
                   "type": "Button",
                   "name": "BtnRemoveOrder",
                   "properties": {
-                    "Text": "Remove",
                     "Enabled": false,
+                    "Text": "Remove",
                     "Width": 96
                   }
                 },
@@ -361,8 +359,8 @@
                   "type": "Button",
                   "name": "BtnSave",
                   "properties": {
-                    "Text": "Save",
                     "Enabled": false,
+                    "Text": "Save",
                     "Width": 104
                   }
                 }
@@ -376,9 +374,9 @@
       "type": "Label",
       "name": "LblStatus",
       "properties": {
-        "Wrap": true,
+        "HAlign": "Fill",
         "Lines": 2,
-        "HAlign": "Fill"
+        "Wrap": true
       }
     }
   ]

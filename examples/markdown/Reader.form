@@ -16,41 +16,81 @@
       "name": "Bar",
       "properties": {
         "Arrangement": "Horizontal",
-        "Spacing": 8,
-        "Height": 34
+        "Height": 34,
+        "Spacing": 8
       },
       "children": [
-        { "type": "Button", "name": "BtnOpen", "properties": { "Text": "Open", "Width": 90 } },
-        { "type": "Button", "name": "BtnPdf", "properties": { "Text": "Export PDF", "Width": 110 } },
+        {
+          "type": "Button",
+          "name": "BtnOpen",
+          "properties": {
+            "Text": "Open",
+            "Width": 90
+          }
+        },
+        {
+          "type": "Button",
+          "name": "BtnPdf",
+          "properties": {
+            "Text": "Export PDF",
+            "Width": 110
+          }
+        },
         {
           "type": "Button",
           "name": "BtnCopy",
-          "properties": { "Text": "Copy", "Width": 90, "Enabled": false }
+          "properties": {
+            "Enabled": false,
+            "Text": "Copy",
+            "Width": 90
+          }
         },
         {
           "type": "Label",
           "name": "LblWhere",
-          "properties": { "Text": "", "Style": "dim-label", "Alignment": "Left", "Ellipsize": true, "Expand": true }
+          "properties": {
+            "Ellipsize": true,
+            "Expand": true,
+            "Style": "dim-label"
+          }
         }
       ]
     },
     {
       "type": "Split",
       "name": "Halves",
-      "properties": { "Arrangement": "Horizontal", "Position": 230, "Grows": "End", "Expand": true },
+      "properties": {
+        "Expand": true,
+        "Grows": "End",
+        "Position": 230
+      },
       "children": [
         {
           "type": "Frame",
           "name": "FrmContents",
-          "properties": { "Text": "Contents", "Arrangement": "Vertical" },
+          "properties": {
+            "Arrangement": "Vertical",
+            "Text": "Contents"
+          },
           "children": [
-            { "type": "ListBox", "name": "Contents", "properties": { "Expand": true, "ActivateOnSingleClick": true } }
+            {
+              "type": "ListBox",
+              "name": "Contents",
+              "properties": {
+                "ActivateOnSingleClick": true,
+                "Expand": true
+              }
+            }
           ]
         },
         {
           "type": "Markdown",
           "name": "Doc",
-          "properties": { "Expand": true, "MaxWidth": 720, "Margins": 28 }
+          "properties": {
+            "Expand": true,
+            "Margins": 28,
+            "MaxWidth": 720
+          }
         }
       ]
     }

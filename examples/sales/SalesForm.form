@@ -13,37 +13,39 @@
       "name": "Bar",
       "properties": {
         "Arrangement": "Horizontal",
-        "Spacing": 6,
+        "HAlign": "Fill",
         "Margin": 6,
-        "HAlign": "Fill"
+        "Spacing": 6
       },
       "children": [
         {
           "type": "TextBox",
           "name": "TxtFilter",
           "properties": {
-            "Width": 240,
+            "AccessibleName": "Filter",
             "Placeholder": "Filter by client or product",
-            "AccessibleName": "Filter"
+            "Width": 240
           }
         },
         {
           "type": "ComboBox",
           "name": "CmbGroup",
           "properties": {
-            "Items": ["No groups", "By client", "By region"],
-            "Index": 0,
-            "AccessibleName": "Group"
+            "AccessibleName": "Group",
+            "Items": [
+              "No groups",
+              "By client",
+              "By region"
+            ]
           }
         },
         {
           "type": "Label",
           "name": "LblCount",
           "properties": {
-            "HExpand": true,
             "HAlign": "Start",
-            "Style": "dim-label",
-            "Text": ""
+            "HExpand": true,
+            "Style": "dim-label"
           }
         },
         {

@@ -3,9 +3,9 @@
   "class": "NotifyForm",
   "properties": {
     "Arrangement": "Vertical",
-    "Height": 380,
+    "Height": 144,
     "Text": "Inline notifications",
-    "Width": 520
+    "Width": 480
   },
   "children": [
     {
@@ -20,7 +20,7 @@
           "name": "Content",
           "properties": {
             "Arrangement": "Vertical",
-            "Padding": 20,
+            "Padding": "20",
             "Spacing": 12
           },
           "children": [
@@ -28,7 +28,6 @@
               "type": "Label",
               "name": "LblTitle",
               "properties": {
-                "Alignment": "Start",
                 "HAlign": "Fill",
                 "Style": "title-2",
                 "Text": "Contact"
@@ -38,7 +37,6 @@
               "type": "Label",
               "name": "LblHelp",
               "properties": {
-                "Alignment": "Start",
                 "HAlign": "Fill",
                 "Style": "dim-label",
                 "Text": "Every button answers where you are looking, and nothing takes the keyboard away.",
@@ -49,10 +47,10 @@
               "type": "TextBox",
               "name": "TxtName",
               "properties": {
+                "AccessibleName": "Name",
                 "HAlign": "Fill",
                 "Height": 34,
-                "Text": "Ana Ñanculeo",
-                "AccessibleName": "Name"
+                "Text": "Ana Ñanculeo"
               }
             },
             {
@@ -103,7 +101,7 @@
             "Arrangement": "Horizontal",
             "HAlign": "Center",
             "Padding": "14 18",
-            "Radius": 12,
+            "Radius": "12",
             "Shadow": "0 2 10 0 rgba(0,0,0,0.35)",
             "Spacing": 12,
             "Style": "osd",

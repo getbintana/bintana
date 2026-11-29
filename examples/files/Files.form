@@ -58,6 +58,7 @@
       "type": "TextBox",
       "name": "TxtFind",
       "properties": {
+        "AccessibleName": "Filter by name",
         "HAlign": "Fill",
         "Height": 34,
         "Icon": "edit-clear-symbolic",
@@ -65,17 +66,16 @@
         "Tooltip": "Anywhere in the name, accents folded. The rows are not rebuilt to filter",
         "Width": 300,
         "X": 13,
-        "Y": 56,
-        "AccessibleName": "Filter by name"
+        "Y": 56
       }
     },
     {
       "type": "ComboBox",
       "name": "CmbKind",
       "properties": {
+        "AccessibleName": "File kind",
         "HAlign": "End",
         "Height": 34,
-        "Index": 0,
         "Items": [
           "Everything",
           "Folders",
@@ -83,11 +83,9 @@
           "Images",
           "Other"
         ],
-        "Text": "Everything",
         "Width": 150,
         "X": 321,
-        "Y": 56,
-        "AccessibleName": "File kind"
+        "Y": 56
       }
     },
     {

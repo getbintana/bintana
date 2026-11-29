@@ -12,12 +12,12 @@
       "type": "Label",
       "name": "LblPrompt",
       "properties": {
+        "For": "TxtName",
         "HAlign": "Fill",
         "Height": 20,
         "Width": 348,
         "X": 12,
-        "Y": 12,
-        "For": "TxtName"
+        "Y": 12
       }
     },
     {

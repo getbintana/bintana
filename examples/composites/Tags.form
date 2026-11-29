@@ -12,28 +12,23 @@
       "type": "Flow",
       "name": "Chips",
       "properties": {
-        "ColumnSpacing": 6,
         "HAlign": "Fill",
         "Height": 64,
         "MinHeight": 40,
-        "RowSpacing": 6,
         "Width": 360,
-        "X": 0,
-        "Y": 0
+        "Spacing": 6
       }
     },
     {
       "type": "TextBox",
       "name": "TxtAdd",
       "properties": {
+        "AccessibleName": "Add a tag",
         "HAlign": "Fill",
         "Height": 36,
         "Icon": "list-add-symbolic",
         "Placeholder": "Add a tag and press Enter",
-        "Width": 360,
-        "X": 0,
-        "Y": 72,
-        "AccessibleName": "Add a tag"
+        "Width": 360
       }
     }
   ]

@@ -10,13 +10,11 @@
       "type": "TextBox",
       "name": "Txt",
       "properties": {
+        "AccessibleName": "Text",
         "HAlign": "Fill",
         "Height": 40,
         "Placeholder": "Type…",
-        "Width": 360,
-        "X": 0,
-        "Y": 0,
-        "AccessibleName": "Text"
+        "Width": 360
       }
     }
   ]

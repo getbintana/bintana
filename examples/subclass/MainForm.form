@@ -13,7 +13,11 @@
       "properties": {
         "Height": 160,
         "Index": 1,
-        "Items": ["Ana", "Beto", "Carla"],
+        "Items": [
+          "Ana",
+          "Beto",
+          "Carla"
+        ],
         "Width": 380,
         "X": 20,
         "Y": 20

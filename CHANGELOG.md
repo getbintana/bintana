@@ -353,6 +353,11 @@ three controls, a handler, a run -- and what got in the way.
   the catalogue; "min" and the parentheses were built around the translated
   part.
 - `usage`: a double click (or Enter) on a folder opens it, as Open does.
+- **Every example's form is what the designer writes**, so a learner who
+  changes one property and saves sees one line move: they were written by
+  hand, and one value changed in `qr` was thirty lines of diff, in `pulse`
+  sixty. `tests/ide`'s `exampleforms` phase opens each one in the designer and
+  holds it to that.
 - `video`: "Loading…" is replaced once the clip moves; it stayed under a
   picture that was playing.
 - `gpx`: the map's `Draw` no longer shows the attribution or rewrites the

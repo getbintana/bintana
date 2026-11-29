@@ -11,12 +11,12 @@
       "type": "Label",
       "name": "LblSource",
       "properties": {
+        "For": "TxtSource",
         "Height": 20,
         "Text": "Folder to back up",
         "Width": 300,
         "X": 12,
-        "Y": 12,
-        "For": "TxtSource"
+        "Y": 12
       }
     },
     {
@@ -46,12 +46,12 @@
       "type": "Label",
       "name": "LblTarget",
       "properties": {
+        "For": "TxtTarget",
         "Height": 20,
         "Text": "Save the compressed copies in",
         "Width": 300,
         "X": 12,
-        "Y": 80,
-        "For": "TxtTarget"
+        "Y": 80
       }
     },
     {
@@ -96,9 +96,7 @@
       "properties": {
         "Enabled": false,
         "Height": 34,
-        "Shortcut": [
-          "Escape"
-        ],
+        "Shortcut": "Escape",
         "Text": "Stop",
         "Tooltip": "Escape",
         "Width": 90,

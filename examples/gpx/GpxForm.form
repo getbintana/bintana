@@ -44,14 +44,14 @@
       "type": "TextBox",
       "name": "TxtName",
       "properties": {
+        "AccessibleName": "Track name",
         "Height": 34,
         "Placeholder": "Track name",
         "Tooltip": "Edit it and Save: only the fields this shape models are written, and the watch's extensions stay",
         "VAlign": "Start",
         "Width": 400,
         "X": 12,
-        "Y": 56,
-        "AccessibleName": "Track name"
+        "Y": 56
       }
     },
     {
@@ -73,14 +73,14 @@
       "type": "Button",
       "name": "BtnZoomOut",
       "properties": {
+        "AccessibleName": "Zoom out",
         "Height": 34,
         "Icon": "zoom-out-symbolic",
         "Tooltip": "One zoom level out — only the tiles the new view needs are asked for",
         "VAlign": "Start",
         "Width": 40,
         "X": 800,
-        "Y": 56,
-        "AccessibleName": "Zoom out"
+        "Y": 56
       }
     },
     {
@@ -117,10 +117,8 @@
             "Expand": true,
             "Gestures": true,
             "HAlign": "Fill",
-            "HExpand": true,
             "Style": "frame",
-            "VAlign": "Fill",
-            "VExpand": true
+            "VAlign": "Fill"
           }
         },
         {

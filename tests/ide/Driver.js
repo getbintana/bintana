@@ -20949,6 +20949,69 @@ function* p_binding(ide) {
  * click, and what it must leave behind is the `.form` the running report reads:
  * the page that prints is the page that was drawn.
  */
+/*
+ * **Every example's form is what the designer would save.** A learner who
+ * opens an example, changes one property and saves should see one line move
+ * in the diff. The examples were written by hand -- other key orders, values
+ * that are the default, `HExpand` and `VExpand` where the designer says
+ * `Expand`, `["Escape"]` where it says `"Escape"` -- so one change in
+ * examples/qr was thirty lines and one in examples/pulse sixty, and behind the
+ * noise sat the real thing: a grid's `Spacing` written beside its two gaps,
+ * which set the rows to the columns' gap on the next load.
+ *
+ * Each example is copied (an example is never the project opened), opened,
+ * and each of its forms put in the designer and serialised the way Save
+ * writes it. One that differs is left in `<TMP>-exforms/canonical`, which is
+ * what to put in `examples/` once the diff has been read.
+ */
+function* p_exampleforms(ide) {
+    const exRoot = File.Join(Application.Directory, "..", "..", "examples");
+    const base   = `${TMP}-exforms`;
+    const out    = File.Join(base, "canonical");
+    if (File.Exists(base)) Directory.DeleteTree(base);
+    Directory.Make(out);
+
+    const differ = [];
+    let forms = 0;
+    for (const name of Directory.List(exRoot)) {
+        const dir = File.Join(exRoot, name);
+        if (!File.Exists(File.Join(dir, "project.btp"))) continue;
+        const rels = Directory.Files(dir, { Recursive: true })
+            .filter((p) => File.IsExtension(p, "form"))
+            .map((p) => File.Relative(p, dir));
+        if (!rels.length) continue;
+
+        const copy = File.Join(base, name);
+        Directory.Copy(dir, copy);
+        openFresh(ide, copy);
+        yield;
+        for (const rel of rels) {
+            ide.openInTab(rel);
+            yield* until(() => ide.designing && ide.activeFile === rel);
+            if (!ide.designing || ide.activeFile !== rel) {
+                differ.push(`${name}/${rel}: did not open in the designer`);
+                continue;
+            }
+            forms++;
+            const text = `${JSON.stringify(ide.designer.serializeForm(), null, 2)}\n`;
+            if (text !== File.Load(File.Join(dir, rel))) {
+                differ.push(`${name}/${rel}`);
+                const to = File.Join(out, name, rel);
+                Directory.Make(File.Directory(to));
+                File.Save(to, text);
+            }
+        }
+        ide.tabs.discardAll();
+    }
+    check("the examples have forms to hold to this", forms > 40, String(forms));
+    check("every example's form is what the designer would save", differ.length === 0,
+          `${differ.length} differ; the designer's text is in ${out}:\n  ${differ.join("\n  ")}`);
+
+    /* Back to the project the rest of the narrative runs on. */
+    openFresh(ide, TMP);
+    yield* settled(ide);
+}
+
 function* p_report(ide) {
     const DIR = File.Join(TEMP, `bta-test-ide-report${TAG}`);
 
@@ -21217,6 +21280,7 @@ const PHASES = [
     { name: "debug", run: p_debug },
     { name: "launch", run: p_launch },
     { name: "report", run: p_report },
+    { name: "exampleforms", run: p_exampleforms },
     { name: "running", run: p_running },
 ];
 

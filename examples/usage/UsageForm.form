@@ -24,7 +24,7 @@
           "name": "BtnUp",
           "properties": {
             "Height": 34,
-            "Shortcut": ["<Alt>Up"],
+            "Shortcut": "<Alt>Up",
             "Text": "Up",
             "Tooltip": "The folder above this one",
             "Width": 56
@@ -62,7 +62,7 @@
         "Enabled": false,
         "HAlign": "End",
         "Height": 34,
-        "Shortcut": ["Escape"],
+        "Shortcut": "Escape",
         "Text": "Stop",
         "Tooltip": "Escape",
         "Width": 90,
