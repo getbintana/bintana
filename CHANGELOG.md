@@ -310,6 +310,10 @@ three controls, a handler, a run -- and what got in the way.
   Spanish.
 - **A handler written from the designer has one blank line before it**, not
   two, when the class already ended on one.
+- **The outline lists top-level functions too**, and so does *Go to symbol*
+  (`Ctrl+Shift+O`): a console project's `Main.js` -- `function Main()`, no
+  class -- had an empty panel beside it. A nested function is not listed, and
+  an exported one is its `export` row, once.
 
 ### Examples
 

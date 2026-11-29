@@ -16148,6 +16148,32 @@ function* p_outline(ide) {
     ide.outline.follow();
     eq("above the first declaration nothing is marked", ide.OutlineList.Index, -1);
 
+    /* --- and a file of functions is not an empty panel ----------------------- *
+     *
+     * A console project's `Main.js` declares `function Main()` and no class,
+     * and the outline listed methods alone: examples/ledger, webhook, serve,
+     * http and session all showed an empty panel. Top-level functions are
+     * rows now; one declared inside another is not a place in the file to go
+     * to, and an exported one is its `export` row, once. */
+    editor.Text = `function Main() {\n` +                 /* 1 */
+                  `    read();\n` +                       /* 2 */
+                  `}\n` +                                 /* 3 */
+                  `\n` +                                  /* 4 */
+                  `function read() {\n` +                 /* 5 */
+                  `    function inner() { }\n` +          /* 6 */
+                  `}\n` +                                 /* 7 */
+                  `\n` +                                  /* 8 */
+                  `export function shared() { }\n`;       /* 9 */
+    ide.outline.refresh();
+    eq("a file of functions lists them, an exported one once and nested ones not",
+       ide.OutlineList.Items.join(","), "Main,read,export shared");
+    ide.OutlineList.Index = 1;
+    eq("...and a function's row is a place too", editor.Line, 5);
+
+    editor.Text = `class Main extends Form {\n    Form_Open() {\n        this.uno();\n    }\n\n` +
+                  `    uno() { }\n\n    dos() { }\n}\n`;
+    ide.outline.refresh();
+
     /* --- a pass that found the same thing leaves the list alone -------------- */
 
     ide.OutlineList.Index = 1;
@@ -16228,9 +16254,11 @@ function* p_modules(ide) {
     ide.openInTab("ModPrices.js");
     yield* settled(ide);
     ide.outline.refresh();
-    eq("the outline lists a module's export, at its declaration",
-       ide.OutlineList.Items.join(","), "export modWithIva");
-    ide.OutlineList.Index = 0;
+    /* Its private function is a row too, unmarked -- it is a place in the file
+     * -- and the exported one is its `export` row, once. */
+    eq("the outline lists a module's export, at its declaration, beside its own functions",
+       ide.OutlineList.Items.join(","), "modRound,export modWithIva");
+    ide.OutlineList.Index = 1;
     eq("...and choosing it goes there", ide.Editor.Line, 5);
 
     /* --- the file itself still completes its own private names --------------- */

@@ -1,6 +1,7 @@
 /*
- * The methods of the file on screen, listed beside it -- and, in a module, what
- * it exports, each as `export <name>` at its declaration.
+ * The methods and top-level functions of the file on screen, listed beside it
+ * -- and, in a module, what it exports, each as `export <name>` at its
+ * declaration.
  *
  * The side panel speaks about the *selection* -- properties, events, the control
  * tree -- so it was hidden whenever a form was not being designed, which is to
@@ -103,9 +104,14 @@ export class Outline {
         /* A module's exports are rows too, marked as what other files see; in
          * line order with the methods, since `follow` reads the rows as lines
          * that only go down. */
-        const text  = ide.Editor.Text;
+        const text    = ide.Editor.Text;
+        const exports = ide.navigator.exportsOf(text);
+        /* An exported function is its `export` row, at the same line: listed
+         * twice it would be two rows for one place. */
         const found = ide.navigator.symbols(text)
-                         .concat(ide.navigator.exportsOf(text))
+                         .filter((s) => !exports.some((e) => e.line === s.line &&
+                                                             e.name === `export ${s.name}`))
+                         .concat(exports)
                          .sort((a, b) => a.line - b.line);
         const signature = found.map((s) => `${s.line}:${s.name}`).join("\n");
         if (signature === this.drawn) return;

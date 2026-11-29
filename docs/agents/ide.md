@@ -1883,6 +1883,14 @@ did wrong, each fixed and asserted in `tests/ide` (the runtime's half is in
   below the window's edge at 512 high: the form is 540 now, its bottom-anchored
   controls moved with it, and `launch` measures the catalogue's sentence --
   the suite runs in English, where two lines fit and the first fix looked done.
+- **The outline lists top-level functions** (`Navigator.symbols`, and
+  `Ctrl+Shift+O` with it). The written decision was methods alone, set when the
+  regular expressions became the parser so as not to change two answers in one
+  step; every console example then opened beside an empty panel. `Kind:
+  "Function"` is a top-level declaration only (a nested one is a `Scope`), and
+  `Outline.refresh` drops a function row whose `export` row is at the same line.
+  `methodsOf` stays methods: a handler is a method. The `outline` phase asserts
+  it.
 - **A written handler gets one blank line, not two** (`insertMethod`): it
   put a newline before the method whatever the class ended with, and a body
   that closed on a blank line (examples/usage) got a second. `handlers` makes

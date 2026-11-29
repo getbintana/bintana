@@ -37,10 +37,14 @@
  * measured on this IDE's own `MainForm.js`, 110 KB, the parse is 3.4 ms against
  * 5.1 ms for `handlersIn`'s pattern and 6.9 ms for the symbol one.
  *
- * Only the methods are taken here. A top-level `function` is a declaration too
- * and the runtime reports it as `Function`, but what these two answer is
- * *methods* -- that is what the outline lists and what the go-to-symbol dialog
- * counts, and widening it would change what those two say.
+ * `methodsOf` is the methods alone, for the questions that are about a
+ * method (where a handler is). **What a file declares -- the outline and the
+ * go-to-symbol list -- is its methods and its top-level functions**: a
+ * console project's `Main.js` has `function Main()` and no class, and the
+ * outline that listed methods alone was an empty panel beside examples/ledger,
+ * webhook, serve, http and session. `Function` is the parser's answer for a
+ * top-level declaration only; one inside another is a `Scope` and not a place
+ * in the file anybody goes to by name.
  */
 
 /* The methods of a source, in the order they are written. */
@@ -237,10 +241,12 @@ export class Navigator {
         return found ? found.Line : 0;
     }
 
-    /* Every method a `.js` declares, in the order they are written: what the
-     * go-to-symbol list is made of. */
+    /* Every method and top-level function a `.js` declares, in the order they
+     * are written: what the outline and the go-to-symbol list are made of. */
     symbols(source) {
-        return methodsOf(source).map((s) => ({ name: s.Name, line: s.Line }));
+        return Application.Symbols(source)
+            .filter((s) => s.Kind === "Method" || s.Kind === "Function")
+            .map((s) => ({ name: s.Name, line: s.Line }));
     }
 
     /*
