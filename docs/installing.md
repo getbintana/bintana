@@ -120,7 +120,9 @@ PKG_CONFIG_PATH=<bintana>/build/pkgconfig cmake -S some-plugin -B some-plugin/bu
 | `<prefix>/bin/bintana` | the core runtime: `--version`, `check`, a project's `main` and tests, and dispatch of `startup` |
 | `<prefix>/bin/bintana-gui` | the graphical host: windows, widgets, `forms.js` |
 | `<prefix>/bin/bintana-ide` | a one-line launcher for the IDE, under a name a menu entry can carry |
-| `<prefix>/<libdir>/bintana/bintana-drawing.so` | the drawing half the core loads for a project whose `uses` reaches `drawing`; `<libdir>` is `CMAKE_INSTALL_LIBDIR` (`lib64`, `lib/x86_64-linux-gnu`, ...), and the core looks there and nowhere else, by the hop from `bin` CMake works out |
+| `<prefix>/<libdir>/bintana/bintana-drawing.so` | the core's drawing part (cairo, Pango, GdkPixbuf), loaded the first time a `main` draws; `<libdir>` is `CMAKE_INSTALL_LIBDIR` (`lib64`, `lib/x86_64-linux-gnu`, ...), and both hosts look for their parts there and nowhere else, by the hop from `bin` CMake works out |
+| `<prefix>/<libdir>/bintana/bintana-media.so` | the core's media part: GStreamer, for `Media` and `AudioPlayer` in a `main`, loaded on the first touch of either. Built only when CMake found GStreamer |
+| `<prefix>/<libdir>/bintana/bintana-gui-media.so` | the graphical host's media part: the same with `Video`, loaded at start when it is there. **Neither host links GStreamer**: without the two parts `Video`, `AudioPlayer` and `Media` still exist, `Available` is false and playing says the part is not installed -- so a packager may put both in a package of their own, and an application that plays nothing can be shipped without them, GStreamer and its plugins |
 | `<prefix>/share/bintana/ide/` | the IDE as the project directory it is |
 | `<prefix>/share/bintana/examples/` | the examples, to open and copy |
 | `<prefix>/share/bintana/lib/` | the shipped libraries, `check` among them |
@@ -173,8 +175,11 @@ window. `bintana-ide` starts the graphical host on the IDE project. **The
 optional libraries a console program uses -- sqlite, unixODBC, libsoup, GnuTLS,
 libsecret -- are linked by both binaries when CMake finds them**, so a `main`
 that calls `Http` or `Database.Sqlite` answers the same under either; a missing
-one is the same sentence in both, naming the package. GTK, GtkSourceView, VTE,
-GStreamer and poppler stay the graphical host's.
+one is the same sentence in both, naming the package. GTK, GtkSourceView, VTE
+and poppler stay the graphical host's. **GStreamer is neither binary's**: it is
+linked by the media parts, `bintana-media` for the core and `bintana-gui-media`
+for the graphical host, so a `main` decodes and converts as a window plays, and
+an installation without the parts still runs.
 
 `bintana check` is the same project pass the IDE runs, from a shell: it reads
 the project and opens no window, so a CI job or a git hook can ask it. The exit

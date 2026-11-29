@@ -27,6 +27,17 @@
  * Only gstreamer-1.0 itself is needed to build: the sink is made by factory
  * name and a plain path becomes a URI with GLib, so neither the video nor the
  * pbutils headers are required.
+ *
+ * **Three builds of this one file** (bta.h, "runtime parts"):
+ *   - `bintana-gui-media`: BTA_HAVE_GST, BTA_PART_MODULE -- the engine, for
+ *     the graphical host, Video included;
+ *   - `bintana-media`: the same with BTA_HEADLESS -- the engine for the core:
+ *     `Media`, its elements and devices, and `AudioPlayer`, with no toolkit
+ *     and no `Video`, so a console program can decode, convert and play;
+ *   - linked into `bintana-gui` with neither: the refusing half that stands
+ *     in when the part is not installed, so a .form naming a Video loads
+ *     anyway (and `bintana-meta`'s rows, under BTA_META_ONLY).
+ * GStreamer is linked by the two parts and by nothing else.
  */
 #include "bta.h"
 
@@ -34,6 +45,15 @@
 
 #ifdef BTA_HAVE_GST
 #include <gst/gst.h>
+#endif
+#ifdef BTA_PART_MODULE
+#include <gmodule.h>
+#endif
+
+/* The Video control is the graphical host's: the core's part has the player,
+ * the elements and the devices, and no toolkit at all. */
+#ifndef BTA_HEADLESS
+#define MEDIA_VIDEO 1
 #endif
 
 #define MEDIA_KEY "bta-media"
@@ -46,13 +66,33 @@
     "play. Install GStreamer's development package and build again -- "     \
     "CMake finds it with pkg-config and prints what it found"
 
+#ifndef BTA_HAVE_GST
+/* The refusal of the half with no engine. A build that made the part
+ * (BTA_MEDIA_PART) says why the part is not here -- not installed, from
+ * another build -- which is what an application's setup that left it out
+ * looks like; a build with no GStreamer at all says that. */
+static JSValue media_refuse(JSContext *ctx)
+{
+#if defined(BTA_MEDIA_PART) && !defined(BTA_META_ONLY)
+    const char *why = bta_part_error("media");
+
+    return bta_throw_text(ctx, "this runtime has no media engine -- %s",
+                          why ? why : "the media part is not loaded");
+#else
+    return JS_ThrowPlainError(ctx, "%s", MEDIA_NO_GST);
+#endif
+}
+#endif
+
 static JSClassID audioplayer_class_id;
 static JSClassID element_class_id;
 static JSClassID pad_class_id;
 static JSClassID bus_class_id;
 static JSClassID device_class_id;
 
+#ifdef MEDIA_VIDEO
 static const char *const MEDIA_FIT[] = { "Fill", "Contain", "Cover", "ScaleDown" };
+#endif
 #ifdef BTA_HAVE_GST
 /* Indexed by `GstState` itself: VOID_PENDING is 0 and NULL is 1, which is the
  * off-by-one that makes an array of the four names wrong. */
@@ -242,7 +282,7 @@ static GList *buses_live;
 static GList *media_calls;      /* deliveries on their way (ElemCall) */
 static GMutex media_sig_mutex;
 #ifdef BTA_HAVE_GST
-static GThread *media_main_thread;   /* who bta_media_init ran on */
+static GThread *media_main_thread;   /* who media_init ran on */
 #endif
 
 /* The per-half half: what a build without GStreamer compiles as refusals, or
@@ -539,6 +579,7 @@ static JSValue media_pause(JSContext *ctx, JSValueConst this_val, int argc, JSVa
 static JSValue media_stop(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv);
 static JSValue media_seek(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv);
 
+#ifdef MEDIA_VIDEO
 /* The five that need the widget rather than the player. */
 static JSValue video_get_fit(JSContext *ctx, JSValueConst this_val);
 static JSValue video_set_fit(JSContext *ctx, JSValueConst this_val, JSValueConst val);
@@ -671,6 +712,7 @@ static const JSCFunctionListEntry video_props[] = {
      */
     JS_CFUNC_DEF("Attach", 1, video_attach),
 };
+#endif /* MEDIA_VIDEO */
 
 static JSValue audio_get_onended(JSContext *ctx, JSValueConst this_val);
 static JSValue audio_set_onended(JSContext *ctx, JSValueConst this_val, JSValueConst val);
@@ -821,6 +863,7 @@ static void media_free(BtaMedia *m)
 /* The qdata destroy: no JS here -- GTK finalises on its own time, possibly
  * while the context is already gone. teardown stops the engine; the struct
  * (which holds no JSValue for a Video) is simply freed. */
+#ifdef MEDIA_VIDEO
 static void media_qdata_free(gpointer data)
 {
     BtaMedia *m = data;
@@ -828,6 +871,7 @@ static void media_qdata_free(gpointer data)
     media_teardown(m);
     media_free(m);
 }
+#endif
 
 /*
  * A playing AudioPlayer holds a reference to its own JS object.
@@ -879,6 +923,7 @@ static BtaMedia *media_this(JSContext *ctx, JSValueConst this_val)
     BtaMedia *m = JS_GetOpaque(this_val, audioplayer_class_id);
 
     if (!m) {
+#ifdef MEDIA_VIDEO
         BtaWidget *w = bta_this(ctx, this_val);
 
         if (!w)
@@ -888,6 +933,10 @@ static BtaMedia *media_this(JSContext *ctx, JSValueConst this_val)
             JS_ThrowPlainError(ctx, "Video: no player behind this control");
             return NULL;
         }
+#else
+        JS_ThrowTypeError(ctx, "not an AudioPlayer");
+        return NULL;
+#endif
     }
     if (m->dead) {
         JS_ThrowPlainError(ctx, "%s: torn down", media_who(m));
@@ -1246,6 +1295,7 @@ static JSValue media_seek(JSContext *ctx, JSValueConst this_val, int argc, JSVal
     return JS_UNDEFINED;
 }
 
+#ifdef MEDIA_VIDEO
 /* ------------------------------------------------------- the widget's own */
 
 static JSValue video_get_fit(JSContext *ctx, JSValueConst this_val)
@@ -1487,7 +1537,7 @@ static bool video_available(void)
 }
 #endif
 
-void bta_media_register(void)
+static void media_register(void)
 {
     const BtaClass rows[] = {
         /* Ended()
@@ -1506,6 +1556,7 @@ void bta_media_register(void)
     };
     bta_register_classes(rows, (int)G_N_ELEMENTS(rows));
 }
+#endif /* MEDIA_VIDEO */
 
 /* ------------------------------------------------------------ AudioPlayer */
 
@@ -1626,7 +1677,7 @@ static JSValue audioplayer_construct(JSContext *ctx, JSValueConst new_target,
 #ifndef BTA_HAVE_GST
     /* Nothing declarative depends on this one -- no .form builds a player --
      * so the refusal lands at the constructor, where sqlite's does. */
-    return JS_ThrowPlainError(ctx, MEDIA_NO_GST);
+    return media_refuse(ctx);
 #endif
     proto = JS_GetClassProto(ctx, audioplayer_class_id);
     obj = JS_NewObjectProtoClass(ctx, proto, audioplayer_class_id);
@@ -1947,7 +1998,7 @@ static const JSCFunctionListEntry media_global_props[] = {
     JS_CFUNC_DEF("Devices", 1, media_devices),
 };
 
-void bta_media_init(JSContext *ctx, JSValue global)
+static bool media_init(JSContext *ctx, JSValue global)
 {
 #ifdef BTA_HAVE_GST
     media_main_thread = g_thread_self();
@@ -2021,9 +2072,10 @@ void bta_media_init(JSContext *ctx, JSValue global)
     JS_SetPropertyStr(ctx, media, "Available", JS_NewBool(ctx, false));
 #endif
     JS_SetPropertyStr(ctx, global, "Media", media);
+    return true;
 }
 
-guint bta_media_pending(void)
+static guint media_pending(void)
 {
     guint n = 0;
 
@@ -2069,7 +2121,7 @@ guint bta_media_pending(void)
  * the JS finalizer), which is the Http mold: cleanup cancels what is
  * external, finalizers free what is held.
  */
-void bta_media_cleanup(void)
+static void media_cleanup(void)
 {
     struct Held { JSContext *ctx; JSValue value; };
     GArray *held = g_array_new(FALSE, FALSE, sizeof(struct Held));
@@ -2155,6 +2207,59 @@ void bta_media_cleanup(void)
     g_array_free(held, TRUE);
 }
 
+/* ================================================================== the part
+ *
+ * What this build of the file is to the host that has it (see the head of
+ * the file). The core's part has no widget row: its `Video` is the core's
+ * stand-in, which a console program cannot build anyway.
+ */
+static const BtaPart media_part = {
+    .abi              = BTA_PART_ABI,
+    .name             = "media",
+#ifdef BTA_HEADLESS
+    .host             = "core",
+#else
+    .host             = "gui",
+#endif
+    .version          = BTA_VERSION_STRING,
+#ifdef MEDIA_VIDEO
+    .register_classes = media_register,
+#endif
+    .init             = media_init,
+    .cleanup          = media_cleanup,
+    .pending          = media_pending,
+};
+
+#ifdef BTA_PART_MODULE
+G_MODULE_EXPORT const BtaPart *bta_part_entry(void);
+
+G_MODULE_EXPORT const BtaPart *bta_part_entry(void)
+{
+    return &media_part;
+}
+#else
+const BtaPart *bta_media_builtin(void)
+{
+    return &media_part;
+}
+
+/* The graphical host's choice, made once while its class table is assembled:
+ * the part when this build made one and it opens, else this file's own
+ * refusing half -- the classes exist either way, which is the designer's
+ * rule (a .form naming a Video loads where nothing can play it). The metadata
+ * host never opens anything: its rows are the same in both. */
+const BtaPart *bta_media_part(void)
+{
+#if defined(BTA_MEDIA_PART) && !defined(BTA_META_ONLY)
+    const BtaPart *part = bta_part_open("media");
+
+    if (part)
+        return part;
+#endif
+    return &media_part;
+}
+#endif
+
 #ifdef BTA_HAVE_GST
 
 /* ================================================================= engine
@@ -2195,6 +2300,7 @@ static void media_source_setup(GstElement *playbin, GstElement *src, gpointer da
         g_object_set(src, "latency", (guint)MAX(m->latency, 0), NULL);
 }
 
+#ifdef MEDIA_VIDEO
 static BtaWidget *media_widget(BtaMedia *m)
 {
     /* Resolved now and not kept: the wrapper may be gone while its Gtk still
@@ -2205,6 +2311,7 @@ static BtaWidget *media_widget(BtaMedia *m)
         return NULL;
     return g_object_get_data(G_OBJECT(m->picture), BTA_WIDGET_QUARK);
 }
+#endif
 
 /* A handler runs with the player's own reference held (media_hold_self), so
  * nothing it does can free the struct underneath -- but the context is read
@@ -2232,17 +2339,19 @@ static void media_call(BtaMedia *m, JSValue fn, int argc, JSValueConst *argv)
 /* Ended and Error are emitted with their names spelled out, in both
  * spellings, so tests/api/Check.js can see them: an event dispatched through
  * a variable is an event whose arity nothing checks -- and this one grew an
- * argument. */
+ * argument. A Video exists only where there is a toolkit (MEDIA_VIDEO). */
 static void media_fire_ended(BtaMedia *m)
 {
+#ifdef MEDIA_VIDEO
     if (m->is_video) {
         BtaWidget *w = media_widget(m);
 
         if (w)
             bta_emit(w, "Ended", 0, NULL);
-    } else {
-        media_call(m, m->on_ended, 0, NULL);
+        return;
     }
+#endif
+    media_call(m, m->on_ended, 0, NULL);
 }
 
 static void media_fire_error(BtaMedia *m, const char *message, const char *kind)
@@ -2254,12 +2363,15 @@ static void media_fire_error(BtaMedia *m, const char *message, const char *kind)
 
     JSValue args[2] = { JS_NewString(ctx, message), JS_NewString(ctx, kind) };
 
+#ifdef MEDIA_VIDEO
     if (m->is_video) {
         BtaWidget *w = media_widget(m);
 
         if (w)
             bta_emit(w, "Error", 2, (JSValueConst *)args);
-    } else {
+    } else
+#endif
+    {
         media_call(m, m->on_error, 2, (JSValueConst *)args);
     }
     JS_FreeValue(ctx, args[0]);
@@ -2541,9 +2653,11 @@ static gboolean media_bus_cb(GstBus *bus, GstMessage *msg, gpointer data)
 
 /* After `Attach` the picture shows the program's sink, so a `Play` from the
  * Video's own `Uri` puts its own sink's paintable back first -- the picture
- * is the one place both write, and only one of them may own it. */
+ * is the one place both write, and only one of them may own it. The core's
+ * part has no picture, and nothing to reclaim. */
 static void video_reclaim(BtaMedia *m)
 {
+#ifdef MEDIA_VIDEO
     GstElement   *sink = NULL;
     GdkPaintable *p    = NULL;
 
@@ -2558,13 +2672,16 @@ static void video_reclaim(BtaMedia *m)
     if (p)
         g_object_unref(p);
     m->attached = false;
+#else
+    (void)m;
+#endif
 }
 
 /* The pipeline is built on first use, so constructing a Video never fails for
  * lack of a plugin: Widget.New("Video") and CssNode() work regardless, and
  * the refusal lands where playback was asked for, naming the element.
  *
- * gst_init is here and not in bta_media_init for the same reason: it reads
+ * gst_init is here and not in media_init for the same reason: it reads
  * the plugin registry, which costs 6 ms with the cache warm and 573 ms
  * without it (measured) -- a bill every program in the tree used to pay, the
  * IDE included, for a feature most of them never touch. */
@@ -2593,6 +2710,7 @@ static bool engine_ensure(JSContext *ctx, BtaMedia *m)
         return false;
     }
 
+#ifdef MEDIA_VIDEO
     if (m->is_video) {
         GstElement   *sink = gst_element_factory_make("gtk4paintablesink", NULL);
         GdkPaintable *paintable = NULL;
@@ -2622,7 +2740,9 @@ static bool engine_ensure(JSContext *ctx, BtaMedia *m)
         gtk_picture_set_paintable(GTK_PICTURE(m->picture), paintable);
         g_object_unref(paintable);
         m->attached = false;
-    } else {
+    } else
+#endif
+    {
         /* Audio only, twice over: the flag keeps the video branch from ever
          * being decoded (0x1 is VIDEO in the playbin flags, kept in step with
          * the playbin documentation), and the fakesink catches whatever asks
@@ -5111,6 +5231,7 @@ static JSValue device_element(JSContext *ctx, JSValueConst this_val, int argc,
     return elem_wrap_owned(ctx, gst_object_ref_sink(el));
 }
 
+#ifdef MEDIA_VIDEO
 /* ================================================================= Attach
  *
  * A Video showing a sink the program built. Everything is checked before the
@@ -5175,6 +5296,7 @@ static JSValue video_attach(JSContext *ctx, JSValueConst this_val, int argc,
     m->attached = true;
     return JS_UNDEFINED;
 }
+#endif /* MEDIA_VIDEO */
 
 #else /* no GStreamer at build time */
 
@@ -5189,14 +5311,14 @@ static JSValue video_attach(JSContext *ctx, JSValueConst this_val, int argc,
 static bool engine_start(JSContext *ctx, BtaMedia *m)
 {
     (void)m;
-    JS_ThrowPlainError(ctx, MEDIA_NO_GST);
+    media_refuse(ctx);
     return false;
 }
 
 static bool engine_seek(JSContext *ctx, BtaMedia *m, double seconds)
 {
     (void)m; (void)seconds;
-    JS_ThrowPlainError(ctx, MEDIA_NO_GST);
+    media_refuse(ctx);
     return false;
 }
 
@@ -5217,141 +5339,142 @@ static JSValue media_element(JSContext *ctx, JSValueConst this_val, int argc,
                              JSValueConst *argv)
 {
     (void)this_val; (void)argc; (void)argv;
-    return JS_ThrowPlainError(ctx, MEDIA_NO_GST);
+    return media_refuse(ctx);
 }
 
 static JSValue elem_add(JSContext *ctx, JSValueConst this_val, int argc,
                         JSValueConst *argv)
 {
     (void)this_val; (void)argc; (void)argv;
-    return JS_ThrowPlainError(ctx, MEDIA_NO_GST);
+    return media_refuse(ctx);
 }
 
 static JSValue elem_link(JSContext *ctx, JSValueConst this_val, int argc,
                          JSValueConst *argv)
 {
     (void)this_val; (void)argc; (void)argv;
-    return JS_ThrowPlainError(ctx, MEDIA_NO_GST);
+    return media_refuse(ctx);
 }
 
 static JSValue elem_pad(JSContext *ctx, JSValueConst this_val, int argc,
                         JSValueConst *argv)
 {
     (void)this_val; (void)argc; (void)argv;
-    return JS_ThrowPlainError(ctx, MEDIA_NO_GST);
+    return media_refuse(ctx);
 }
 
 static JSValue elem_set(JSContext *ctx, JSValueConst this_val, int argc,
                         JSValueConst *argv)
 {
     (void)this_val; (void)argc; (void)argv;
-    return JS_ThrowPlainError(ctx, MEDIA_NO_GST);
+    return media_refuse(ctx);
 }
 
 static JSValue elem_get(JSContext *ctx, JSValueConst this_val, int argc,
                         JSValueConst *argv)
 {
     (void)this_val; (void)argc; (void)argv;
-    return JS_ThrowPlainError(ctx, MEDIA_NO_GST);
+    return media_refuse(ctx);
 }
 
 static JSValue elem_eos(JSContext *ctx, JSValueConst this_val, int argc,
                         JSValueConst *argv)
 {
     (void)this_val; (void)argc; (void)argv;
-    return JS_ThrowPlainError(ctx, MEDIA_NO_GST);
+    return media_refuse(ctx);
 }
 
 static JSValue elem_on(JSContext *ctx, JSValueConst this_val, int argc,
                        JSValueConst *argv)
 {
     (void)this_val; (void)argc; (void)argv;
-    return JS_ThrowPlainError(ctx, MEDIA_NO_GST);
+    return media_refuse(ctx);
 }
 
 static JSValue elem_get_bus(JSContext *ctx, JSValueConst this_val)
 {
     (void)this_val;
-    return JS_ThrowPlainError(ctx, MEDIA_NO_GST);
+    return media_refuse(ctx);
 }
 
 static JSValue elem_get_state(JSContext *ctx, JSValueConst this_val)
 {
     (void)this_val;
-    return JS_ThrowPlainError(ctx, MEDIA_NO_GST);
+    return media_refuse(ctx);
 }
 
 static JSValue elem_set_state(JSContext *ctx, JSValueConst this_val,
                               JSValueConst val)
 {
     (void)this_val; (void)val;
-    return JS_ThrowPlainError(ctx, MEDIA_NO_GST);
+    return media_refuse(ctx);
 }
 
 static JSValue pad_get_name(JSContext *ctx, JSValueConst this_val)
 {
     (void)this_val;
-    return JS_ThrowPlainError(ctx, MEDIA_NO_GST);
+    return media_refuse(ctx);
 }
 
 static JSValue pad_get_caps(JSContext *ctx, JSValueConst this_val)
 {
     (void)this_val;
-    return JS_ThrowPlainError(ctx, MEDIA_NO_GST);
+    return media_refuse(ctx);
 }
 
 static JSValue pad_link(JSContext *ctx, JSValueConst this_val, int argc,
                         JSValueConst *argv)
 {
     (void)this_val; (void)argc; (void)argv;
-    return JS_ThrowPlainError(ctx, MEDIA_NO_GST);
+    return media_refuse(ctx);
 }
 
 static JSValue bus_on(JSContext *ctx, JSValueConst this_val, int argc,
                       JSValueConst *argv)
 {
     (void)this_val; (void)argc; (void)argv;
-    return JS_ThrowPlainError(ctx, MEDIA_NO_GST);
+    return media_refuse(ctx);
 }
 
 static JSValue media_devices(JSContext *ctx, JSValueConst this_val, int argc,
                              JSValueConst *argv)
 {
     (void)this_val; (void)argc; (void)argv;
-    return JS_ThrowPlainError(ctx, MEDIA_NO_GST);
+    return media_refuse(ctx);
 }
 
 static JSValue device_get_name(JSContext *ctx, JSValueConst this_val)
 {
     (void)this_val;
-    return JS_ThrowPlainError(ctx, MEDIA_NO_GST);
+    return media_refuse(ctx);
 }
 
 static JSValue device_get_class(JSContext *ctx, JSValueConst this_val)
 {
     (void)this_val;
-    return JS_ThrowPlainError(ctx, MEDIA_NO_GST);
+    return media_refuse(ctx);
 }
 
 static JSValue device_get_modes(JSContext *ctx, JSValueConst this_val)
 {
     (void)this_val;
-    return JS_ThrowPlainError(ctx, MEDIA_NO_GST);
+    return media_refuse(ctx);
 }
 
 static JSValue device_get_properties(JSContext *ctx, JSValueConst this_val)
 {
     (void)this_val;
-    return JS_ThrowPlainError(ctx, MEDIA_NO_GST);
+    return media_refuse(ctx);
 }
 
 static JSValue device_element(JSContext *ctx, JSValueConst this_val, int argc,
                               JSValueConst *argv)
 {
     (void)this_val; (void)argc; (void)argv;
-    return JS_ThrowPlainError(ctx, MEDIA_NO_GST);
+    return media_refuse(ctx);
 }
 
+#ifdef MEDIA_VIDEO
 /* Letting go of nothing is answered; anything else could only have come from
  * `Media.Element`, which refuses first -- so this refusal is the same one. */
 static JSValue video_attach(JSContext *ctx, JSValueConst this_val, int argc,
@@ -5363,8 +5486,9 @@ static JSValue video_attach(JSContext *ctx, JSValueConst this_val, int argc,
         return JS_ThrowTypeError(ctx, "Attach expects (sink), or null to let go");
     if (JS_IsNull(argv[0]) || JS_IsUndefined(argv[0]))
         return JS_UNDEFINED;
-    return JS_ThrowPlainError(ctx, MEDIA_NO_GST);
+    return media_refuse(ctx);
 }
+#endif /* MEDIA_VIDEO */
 
 static void elem_teardown(BtaElem *e) { elem_signals_destroy(e); }
 static void pad_teardown(BtaPad *p)   { (void)p; }

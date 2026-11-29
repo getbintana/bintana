@@ -87,6 +87,11 @@ copy_deps() {
 copy_deps "$dest/bin/bintana.exe"
 copy_deps "$dest/bin/bintana-gui.exe"
 copy_deps "$dest/bin/bintana-drawing.dll"
+# The media parts are what link GStreamer now -- neither host does -- so its
+# DLLs arrive through them. A build without GStreamer has neither part.
+for part in bintana-media.dll bintana-gui-media.dll; do
+    [ -f "$dest/bin/$part" ] && copy_deps "$dest/bin/$part"
+done
 
 # Vulkan, which `libgtk-4-1.dll` imports at load time -- GTK's Vulkan renderer
 # is built in -- and Windows does not carry: the loader is the GPU driver's,
@@ -166,7 +171,7 @@ fi
 
 # GStreamer's plugins, and the scanner that reads them.
 #
-# `bintana-gui.exe` links gstreamer-1.0, so `ldd` already brought it; the
+# The media parts link gstreamer-1.0, so `ldd` on them already brought it; the
 # plugins are opened by name later, like the pixbuf loaders, and without them
 # `Video` builds a pipeline that has no sink. `libgstgtk4.dll` is
 # `gtk4paintablesink`, from gst-plugins-rs -- the difference between

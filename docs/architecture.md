@@ -25,8 +25,9 @@ bta_util.c        bta_to_number and bta_to_int, needed by every host and by
                   alone, and the stable sentence for a GError or an errno
 bta_headless.c    the core host (`bintana`): version, check, a project's
                   `main` with the console globals the graphical host links,
-                  the exec of a `startup` as `bintana-gui`, and the
-                  `bintana-drawing.so` load when a project runs
+                  the exec of a `startup` as `bintana-gui`, the drawing
+                  part on a first draw and the media part on a first
+                  touch of `Media` or `AudioPlayer`
 bta_widget.c      the base Widget: geometry, Style and colours, events, drag and
                   drop, the class table machinery, lifetimes
 bta_controls.c    Form, Container, Panel, Label, Button, Image, TextBox,
@@ -39,7 +40,11 @@ bta_switcher.c    Switcher (GtkStackSwitcher over a GtkStack)
 bta_paint.c       DrawingArea (GtkDrawingArea, GUI only) and Painter, Text's measurements
                   and Drawing (cairo + Pango, in bintana-gui and the module)
 bta_bitmap.c      Bitmap: scale, crop, rotate and flip, on GdkPixbuf alone
-bta_drawing_module.c  the loadable drawing half's entry, ABI and init
+bta_drawing_module.c  the drawing part's entry: the BtaPart table the core opens
+bta_part.c        runtime parts: finding, opening and checking `bintana[-gui]-<part>`,
+                  the parts a process uses, and names loaded on first touch
+bta_media.c       Video, AudioPlayer and Media over GStreamer, built three ways:
+                  the two media parts, and the refusing half both hosts link
 bta_text.c        Editor (abstract) and TextEditor (GtkTextView)
 bta_editor.c      SourceEditor (GtkSourceView), on top of Editor
 bta_terminal.c    Terminal (VTE on Linux, ConPTY + libvterm on Windows;
@@ -227,6 +232,43 @@ Class declarations at the top level of a `.js` file land in the **global lexical
 scope**, not on `globalThis`, so a plain property read misses them.
 `bta_lookup_global()` falls back to evaluating the bare identifier, which is what
 makes "every class is visible everywhere, with no import" work.
+
+## Runtime parts: halves of the runtime in files of their own
+
+A **part** is a half of the runtime built as a loadable object, so a program that
+never touches it never maps what it links, and an installation that leaves the
+file out is smaller and still runs. The contract is `BtaPart` in `bta.h`; one
+loader, `bta_part.c`, serves both hosts.
+
+| part | file | brings | links |
+|---|---|---|---|
+| drawing | `bintana-drawing` (core) | `Painter`, `Drawing`, `Bitmap`, `Text`'s measurements | cairo, Pango, GdkPixbuf |
+| media | `bintana-media` (core) | `Media` and its elements and devices, `AudioPlayer` | GStreamer |
+| media | `bintana-gui-media` (graphical) | the same, and the `Video` control | GStreamer, GTK |
+
+- **A part is built for one host and named after it** (`bintana-<part>`,
+  `bintana-gui-<part>`), because it resolves the runtime's symbols -- QuickJS
+  included -- from the executable that loads it: `-rdynamic` on Linux, and on
+  Windows every symbol exported plus an import library the part links, which
+  names the `.exe` itself. It is the runtime's own source compiled again, not a
+  plugin of `bta_plugin.h`, and it is rebuilt with the runtime: the loader
+  refuses a part of another ABI, version or host with a sentence.
+- **It is found beside the executable or in `<libdir>/bintana`**, the hop from
+  `bin` CMake computes (`BTA_BIN_TO_MODULES`), and nowhere else.
+- **When it loads is the part's shape.** One that brings only globals waits for
+  the first touch (`bta_part_lazy`: getters that open and install the part,
+  then answer the real value) -- `Media` and `AudioPlayer` in the core, and
+  drawing, whose own loader also handles `Text`'s members and a worker's
+  `Bitmap`. One that brings a widget row is opened while the graphical host's
+  class table is assembled (`bta_media_part` in `bta_class_table`), since the
+  table is an array the runtime holds pointers into and cannot grow later.
+- **A missing part is the optional-dependency bargain, not a failure.** Where
+  the source has a refusing half -- media does, the `#ifndef BTA_HAVE_GST`
+  engine -- the host links it, and it stands in: the classes exist, a `.form`
+  naming a `Video` loads, `Available` is false, and the verbs say which file is
+  missing and where it was looked for. `bta_parts_init`, `bta_parts_cleanup`
+  and `bta_parts_pending` walk the parts in use, so a playing pipeline keeps a
+  console program alive in either host.
 
 ## One JSClassID, a prototype chain
 

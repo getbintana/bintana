@@ -616,8 +616,9 @@ Both binaries are installed; `bintana-meta` is the generator and is not.
 - **The drawing module is loaded when a project's resolved `uses` names
   `drawing`, not for `--version` or `check`.** `run_project` opens
   `bintana-drawing.so` (beside the binary in the build tree, under
-  `lib*/bintana` installed) and calls `bta_drawing_module_init`; the module's
-  ABI is checked and a mismatch is a sentence. `lib/drawing` is the library
+  `lib*/bintana` installed) through `bta_part_open` and calls the `init` of its
+  `BtaPart` table; the ABI, the version and the host are checked and a
+  mismatch is a sentence. `lib/drawing` is the library
   directory that makes the name resolvable, and `lib/report`/`lib/charts`
   declare it so a project that uses `report` gets it without knowing. The module resolves the runtime's symbols from the executable, so
   the core link keeps `--export-dynamic`; it is not the public `bta_plugin.h`
@@ -752,8 +753,18 @@ Both binaries are installed; `bintana-meta` is the generator and is not.
   `lib/x86_64-linux-gnu`, and every `main` that drew stopped with "not
   installed" -- reproduced with `-DCMAKE_INSTALL_LIBDIR=lib/x86_64-linux-gnu`
   and an install to a scratch prefix. `tests/install` now runs the installed
-  core on the installed ledger. The ABI version is one constant in `bta.h`;
-  the loader had a literal `1`.
+  core on the installed ledger. The ABI version is one constant in `bta.h`
+  (`BTA_PART_ABI`); the loader had a literal `1`.
+- **The graphical host exports its symbols too, for its own parts**
+  (`ENABLE_EXPORTS`; on Windows `--export-all-symbols` and
+  `libbintana-gui.dll.a`, the core's arrangement). On Linux it already did,
+  by accident: `gmodule-2.0`'s pkg-config adds `-Wl,--export-dynamic`, and
+  `nm -D --defined-only bintana-gui` listed 356 `bta_` symbols before anything
+  asked for them. A part is checked with `nm -D --undefined-only` against the
+  host's `--defined-only`: every `bta_` and `JS_` it needs must be there, and
+  the core's part must need nothing of GTK. **Not `add_dependencies` from the
+  host to its part on Windows**: the part links the host's import library, so
+  the dependency already runs the other way and the reverse is a cycle.
 - **The core calls `setlocale(LC_ALL, "")` first, as `main.c` does.** It did
   not, so every `main` ran in the C locale -- `Locale.Number` without the
   desktop's separators, English month names, `Locale.Compare` by byte -- and

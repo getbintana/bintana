@@ -373,6 +373,7 @@ set(BTA_GUI_TARGET bintana-gui)
 
 add_executable(${BTA_GUI_TARGET}
     runtime/src/main.c
+    runtime/src/bta_part.c
     runtime/src/bta_runtime.c
     runtime/src/bta_language.c
     runtime/src/bta_source.c
@@ -607,10 +608,68 @@ else()
     message(STATUS "no gnutls: Cipher and Key exist and refuse")
 endif()
 
+# **The runtime parts the graphical host can open** (bta.h, "runtime parts";
+# bta_part.c finds them). The host is told its own name, which is the prefix
+# of its parts' files, and exports its symbols for them to resolve against:
+# on Linux `-rdynamic`, on Windows every symbol plus an import library the
+# parts link -- the core's arrangement for its drawing part.
+target_compile_definitions(${BTA_GUI_TARGET} PRIVATE BTA_PART_HOST="gui")
+set_target_properties(${BTA_GUI_TARGET} PROPERTIES ENABLE_EXPORTS TRUE)
+if(WIN32)
+    target_link_options(${BTA_GUI_TARGET} PRIVATE
+        -Wl,--export-all-symbols
+        -Wl,--out-implib,${CMAKE_BINARY_DIR}/libbintana-gui.dll.a)
+endif()
+
+# **GStreamer is a part, not a link.** Video, AudioPlayer and Media's engine
+# are `bta_media.c` built with BTA_HAVE_GST twice -- `bintana-gui-media` for
+# this host, Video included, and `bintana-media` for the core, without a
+# toolkit, so a console program can decode and convert too. `bintana-gui`
+# links the same file without it: the half that refuses, saying the part is
+# not installed (BTA_MEDIA_PART) or that the build had no GStreamer. An
+# application that plays nothing ships neither part, nor GStreamer, nor its
+# plugins (docs/agents/packaging.md).
+function(bta_media_part target host)
+    add_library(${target} MODULE runtime/src/bta_media.c)
+    set_target_properties(${target} PROPERTIES
+        PREFIX ""
+        OUTPUT_NAME ${target}
+        LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}
+        C_VISIBILITY_PRESET hidden)
+    target_include_directories(${target} PRIVATE
+        ${CMAKE_SOURCE_DIR}/runtime/include
+        ${CMAKE_BINARY_DIR}/generated
+        ${GTK4_INCLUDE_DIRS}
+        ${CMAKE_SOURCE_DIR}/vendor/quickjs)
+    target_compile_definitions(${target} PRIVATE
+        BTA_HAVE_GST=1 BTA_PART_MODULE
+        BTA_VERSION_STRING="${PROJECT_VERSION}")
+    target_link_libraries(${target} PRIVATE PkgConfig::GSTREAMER PkgConfig::GMODULE)
+    target_compile_options(${target} PRIVATE
+        -Wall -Wextra -Wno-unused-parameter -Wno-unused-function -Wshadow)
+    if(NOT WIN32)
+        target_compile_options(${target} PRIVATE -fPIC)
+    endif()
+    bta_add_version_resource(${target} "Bintana media part (${host})" "${target}.dll")
+endfunction()
+
 if(GSTREAMER_FOUND)
-    target_link_libraries(${BTA_GUI_TARGET} PRIVATE PkgConfig::GSTREAMER)
-    target_compile_definitions(${BTA_GUI_TARGET} PRIVATE BTA_HAVE_GST=1)
-    message(STATUS "gstreamer ${GSTREAMER_VERSION}: Video and AudioPlayer are available")
+    target_compile_definitions(${BTA_GUI_TARGET} PRIVATE BTA_MEDIA_PART=1)
+
+    bta_media_part(bintana-gui-media gui)
+    target_link_libraries(bintana-gui-media PRIVATE PkgConfig::GTK4)
+    if(WIN32)
+        target_link_libraries(bintana-gui-media PRIVATE ${BTA_GUI_TARGET})
+    endif()
+    # Built with the host, so `cmake --build build --target bintana-gui` is a
+    # host that can play. Not on Windows, where the part links the host's
+    # import library and the dependency already runs the other way.
+    if(NOT WIN32)
+        add_dependencies(${BTA_GUI_TARGET} bintana-gui-media)
+    endif()
+    message(STATUS "gstreamer ${GSTREAMER_VERSION}: Video, AudioPlayer and Media "
+                   "are the media parts (bintana-gui-media, bintana-media)")
 else()
     message(STATUS "no gstreamer: Video and AudioPlayer will say so when called")
 endif()
@@ -716,7 +775,6 @@ target_include_directories(bintana-meta PRIVATE
     ${GTK4_INCLUDE_DIRS}
     ${GTKSOURCE_INCLUDE_DIRS}
     ${VTE_INCLUDE_DIRS}
-    ${GSTREAMER_INCLUDE_DIRS}
 )
 target_compile_definitions(bintana-meta PRIVATE
     BTA_META_ONLY
@@ -724,9 +782,6 @@ target_compile_definitions(bintana-meta PRIVATE
 )
 if(VTE_FOUND)
     target_compile_definitions(bintana-meta PRIVATE BTA_HAVE_VTE=1)
-endif()
-if(GSTREAMER_FOUND)
-    target_compile_definitions(bintana-meta PRIVATE BTA_HAVE_GST=1)
 endif()
 target_link_libraries(bintana-meta PRIVATE quickjs PkgConfig::GLIBCORE)
 if(WIN32)
@@ -738,9 +793,6 @@ if(WIN32)
     # reads, and the shipped hosts are unaffected.
     target_link_libraries(bintana-meta PRIVATE
         PkgConfig::GTK4 PkgConfig::GTKSOURCE)
-    if(GSTREAMER_FOUND)
-        target_link_libraries(bintana-meta PRIVATE PkgConfig::GSTREAMER)
-    endif()
 endif()
 target_compile_options(bintana-meta PRIVATE
     # `-O2` merges the GObject class structs G_DEFINE_TYPE builds into one
@@ -767,6 +819,10 @@ endif()
 # `bta_headless.c` supplies the few symbols that live in `bta_runtime.c`.
 set(BTA_HEADLESS_SOURCES
         runtime/src/bta_headless.c
+        runtime/src/bta_part.c
+        # The refusing half of the media part, for when `bintana-media` is not
+        # installed (bta_media.c says which build is which).
+        runtime/src/bta_media.c
         runtime/src/bta_language.c
         runtime/src/bta_source.c
         runtime/src/bta_message.c
@@ -848,18 +904,15 @@ set(BTA_HEADLESS_SOURCES
         ${GTK4_INCLUDE_DIRS}
         ${GTKSOURCE_INCLUDE_DIRS}
         ${VTE_INCLUDE_DIRS}
-        ${GSTREAMER_INCLUDE_DIRS}
         ${LIBXML_INCLUDE_DIRS}
     )
     target_compile_definitions(bintana PRIVATE
         BTA_HEADLESS
+        BTA_PART_HOST="core"
         BTA_VERSION_STRING="${PROJECT_VERSION}"
     )
     if(VTE_FOUND)
         target_compile_definitions(bintana PRIVATE BTA_HAVE_VTE=1)
-    endif()
-    if(GSTREAMER_FOUND)
-        target_compile_definitions(bintana PRIVATE BTA_HAVE_GST=1)
     endif()
     if(LIBXML_FOUND)
         target_compile_definitions(bintana PRIVATE BTA_HAVE_LIBXML=1)
@@ -948,6 +1001,21 @@ set(BTA_HEADLESS_SOURCES
             -fPIC -Wall -Wextra -Wno-unused-parameter -Wno-unused-function -Wshadow)
     endif()
 
+    # The media part for the core: `Media`, its elements and devices, and
+    # `AudioPlayer`, with BTA_HEADLESS -- no toolkit and no `Video` -- so a
+    # `main` decodes, converts and plays through the same engine. Opened on
+    # the first touch of `Media` or `AudioPlayer` (bta_headless.c).
+    if(GSTREAMER_FOUND)
+        target_compile_definitions(bintana PRIVATE BTA_MEDIA_PART=1)
+        bta_media_part(bintana-media core)
+        target_compile_definitions(bintana-media PRIVATE BTA_HEADLESS)
+        if(WIN32)
+            target_link_libraries(bintana-media PRIVATE bintana)
+        else()
+            add_dependencies(bintana bintana-media)
+        endif()
+    endif()
+
 # ----------------------------------------------------------- test plugins ---
 # The shared objects the suite loads, built here so `cmake --build build` is the
 # whole of what testing them takes.  They are **not installed**: what this tree
@@ -1033,10 +1101,16 @@ file(RELATIVE_PATH BTA_BIN_TO_IDE
 set(BTA_IDE_EXE bintana-gui)
 configure_file(tools/bintana-ide.in ${CMAKE_BINARY_DIR}/bintana-ide @ONLY)
 
+# The media parts travel with the hosts; a packager may split them into a
+# package of their own, since an installation without them still runs.
+set(BTA_MEDIA_PARTS)
+if(GSTREAMER_FOUND)
+    set(BTA_MEDIA_PARTS bintana-gui-media bintana-media)
+endif()
 install(TARGETS ${BTA_GUI_TARGET} RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(TARGETS bintana RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 if(NOT WIN32)
-    # Where the core finds the drawing module once installed: the same hop
+    # Where both hosts find their runtime parts once installed: the same hop
     # from bindir the launcher walks to the IDE, so it survives `--prefix` and
     # DESTDIR, and it is **the libdir this build was configured with** --
     # `lib64` on Fedora, `lib/x86_64-linux-gnu` on Debian and Ubuntu. The
@@ -1046,14 +1120,16 @@ if(NOT WIN32)
          ${CMAKE_INSTALL_FULL_BINDIR} ${CMAKE_INSTALL_FULL_LIBDIR}/bintana)
     target_compile_definitions(bintana PRIVATE
         BTA_BIN_TO_MODULES="${BTA_BIN_TO_MODULES}")
-    install(TARGETS bintana-drawing
+    target_compile_definitions(${BTA_GUI_TARGET} PRIVATE
+        BTA_BIN_TO_MODULES="${BTA_BIN_TO_MODULES}")
+    install(TARGETS bintana-drawing ${BTA_MEDIA_PARTS}
             LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}/bintana)
 else()
     # Beside the core: Windows already searches the executable's directory for
     # a DLL, and nothing has to be put on PATH for a `main` that draws.  A
     # `MODULE` is a DLL, and CMake calls that a LIBRARY destination on some
     # generators and a RUNTIME on others; both are the one directory here.
-    install(TARGETS bintana-drawing
+    install(TARGETS bintana-drawing ${BTA_MEDIA_PARTS}
             RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
             LIBRARY DESTINATION ${CMAKE_INSTALL_BINDIR})
     # The program `Exec` starts its child through; see bta_exec_win32.c.

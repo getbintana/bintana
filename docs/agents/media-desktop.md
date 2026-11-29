@@ -57,15 +57,32 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   once not at all in 40 s. `Playing` is now what `Play` asked for, cleared by
   `Pause`, `Stop`, the end and an error -- one flag, and the same answer for
   JS and for the loop.
-- **`tests/media.sh` names the graphical host; the core cannot run it.**
-  `bintana` does not link `bta_media.c`: it installs `Media` as an empty
-  object (in `GUI_GLOBALS`, so `Application.Globals()` stays honest) and execs
-  `bintana-gui` only for a project that opens a window. `tests/media` is a
-  `main`, so `BINTANA=./build/bintana ./tests/media.sh` stays in the core and
-  reports `Media.Available` undefined and `Media.Element is not a function` --
-  which is what the `no-gst` job did after the two hosts were split (measured
-  2026-11-15: `FAIL Media.Available is false`). Point it at `bintana-gui`:
-  the `#else` half that job exists to prove is compiled into that host.
+- **GStreamer is a runtime part, and neither host links it** (2026-11-29).
+  `bta_media.c` builds three ways: `bintana-gui-media` (the engine with
+  `Video`), `bintana-media` (the engine with `BTA_HEADLESS`: `Media`,
+  elements, devices and `AudioPlayer`, no toolkit -- `MEDIA_VIDEO` guards the
+  rest), and, linked into both hosts, the refusing half with no flag. The
+  graphical host opens its part while the class table is assembled; the core
+  opens its part on the first touch of `Media` or `AudioPlayer`
+  (`bta_part_lazy`), with the refusing half as the fallback, so
+  `Media.Available` answers false in both rather than throwing in one. Before
+  this the core stubbed `Media` as an empty object and `tests/media.sh` could
+  only name `bintana-gui`; now **both hosts pass all its checks**, and
+  `examples/convert` is a `main` that converts audio like `ffmpeg -i`.
+  Measured: `tests/media.sh` 75 checks in each host; with the parts absent (a
+  host copied to a scratch directory) both say `media is not installed:
+  bintana[-gui]-media.so is in none of:` and the two paths. On Fedora
+  `ldd bintana-gui` still lists libgstreamer -- through `libgtk-4.so.1`, whose
+  own media backend links `gstplay`; `readelf -d` shows no GStreamer in the
+  host's own `NEEDED`. Whether MSYS2's GTK does the same decides whether a
+  Windows application without media still needs GStreamer's base DLLs; the
+  plugins and the encoders they pull in are the parts' alone either way.
+- **A signal with no arguments was dropped.** `elem_signal_marshal` returned
+  for fewer than two parameter values -- the emitter plus one -- so
+  `decodebin`'s `no-more-pads`, which carries only the emitter, subscribed
+  without complaint and never ran. Found writing `examples/convert`, whose
+  "this file has no sound" check waited on it and hung; `tests/media`'s
+  `decodebin` scenario asserts it now, red with the old floor.
 - **An optional dependency may not break the *designer*.** Without GStreamer
   every `Video` getter threw, which sounds like the sqlite mold and is not:
   the property grid reads every value of the selected control and the

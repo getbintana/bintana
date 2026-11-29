@@ -102,9 +102,13 @@ jobs:
       # What the elements API answers, against a real GStreamer: conversions,
       # refusals, the graph rules, the bus, signals, and the accounting that
       # ends a console program. Console, headless, and its own timeout -- the
-      # one assertion a hang cannot make.
+      # one assertion a hang cannot make. Twice: through the graphical host's
+      # part (`bintana-gui-media`) and through the core's (`bintana-media`),
+      # which a `main` opens on its first touch of `Media`.
       - name: The elements API
-        run: ./tests/media.sh
+        run: |
+          ./tests/media.sh
+          BINTANA=./build/bintana ./tests/media.sh
 
       # The serial port over a pseudo-terminal: the termios configuration,
       # line and byte modes, writes and refusals, with a real tty on the
@@ -558,15 +562,13 @@ jobs:
             || { echo "this runner has GStreamer: the job would prove nothing"; exit 1; }
           cmake --build build-nogst -j"$(nproc)"
 
+      # **Both hosts**: each links the refusing half of bta_media.c, and with
+      # no GStreamer there is no media part to open -- `Media.Available` is
+      # false and the verbs name the package, in a `main` as in a window.
       - name: Test
-        env:
-          # **The graphical host, because the core does not link `Media`** --
-          # `bintana` stubs it as an empty object (`GUI_GLOBALS`) and execs
-          # `bintana-gui` only for a project that opens a window. `tests/media`
-          # is a `main`, so it runs in whichever host is named here, and the
-          # refusal half above exists in `bintana-gui`'s `#else`.
-          BINTANA: ./build-nogst/bintana-gui
-        run: ./tests/media.sh
+        run: |
+          BINTANA=./build-nogst/bintana-gui ./tests/media.sh
+          BINTANA=./build-nogst/bintana ./tests/media.sh
 
   # A seventh job, and the fifth optional half: the profiler without
   # sysprof-capture. `--profile` refuses naming the package, `Profile` is still

@@ -1,25 +1,22 @@
 /*
- * The drawing module's entry: the document half of `bta_paint.c` and
+ * The drawing part's entry: the document half of `bta_paint.c` and
  * `bta_bitmap.c`, built as a loadable object so the core can leave cairo,
  * Pango and GdkPixbuf out of its link.
  *
- * This is **not** the public plugin ABI in `bta_plugin.h`: that contract hands
- * a plugin values and functions and nothing else, which is right for TagLib and
- * wrong for `Painter`, whose methods, properties and class identity are the
- * runtime's own. A module shares the runtime's headers and resolves its
- * symbols from the executable (`--export-dynamic`); it is rebuilt with the
- * runtime, and the version below is what refuses a mismatch.
+ * A runtime part (bta.h, "runtime parts"), not a plugin: it shares the
+ * runtime's headers and resolves its symbols from the core (`--export-dynamic`,
+ * and the core's import library on Windows); it is rebuilt with the runtime,
+ * and the table below is what the loader checks.
  *
- * The core loads it when it boots a project, not for `--version` or `check`.
+ * The core loads it when a program first touches what it brings, or at the
+ * start for a project whose `uses` names `drawing` -- never for `--version`
+ * or `check`. The graphical host links these files and has no use for it.
  */
 #include "bta.h"
 
-int bta_drawing_module_abi(void)
-{
-    return BTA_DRAWING_MODULE_ABI;
-}
+#include <gmodule.h>
 
-bool bta_drawing_module_init(JSContext *ctx, JSValue global)
+static bool drawing_init(JSContext *ctx, JSValue global)
 {
     bta_bitmap_init(ctx, global);
     bta_painter_init(ctx, global);
@@ -29,12 +26,26 @@ bool bta_drawing_module_init(JSContext *ctx, JSValue global)
 }
 
 /* A `Task` worker's share: `Bitmap` alone, as a worker in the graphical host
- * gets it. `Painter`, `Text`'s measurements and `Drawing` stay off worker threads in both
- * hosts (docs/notes/task-threads.md). Optional for the loader, so a module
- * built before it existed still loads; the core then gives workers no
- * `Bitmap`. */
-bool bta_drawing_module_worker_init(JSContext *ctx, JSValue global)
+ * gets it. `Painter`, `Text`'s measurements and `Drawing` stay off worker
+ * threads in both hosts (docs/notes/task-threads.md). */
+static bool drawing_worker_init(JSContext *ctx, JSValue global)
 {
     bta_bitmap_init(ctx, global);
     return true;
+}
+
+static const BtaPart drawing_part = {
+    .abi         = BTA_PART_ABI,
+    .name        = "drawing",
+    .host        = "core",
+    .version     = BTA_VERSION_STRING,
+    .init        = drawing_init,
+    .worker_init = drawing_worker_init,
+};
+
+G_MODULE_EXPORT const BtaPart *bta_part_entry(void);
+
+G_MODULE_EXPORT const BtaPart *bta_part_entry(void)
+{
+    return &drawing_part;
 }

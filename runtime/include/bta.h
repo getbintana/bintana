@@ -1013,11 +1013,73 @@ void    bta_task_worker_host(JSContext *ctx, JSValueConst global);
  * to do. */
 void    bta_task_starting(JSContext *ctx);
 
-/* The drawing module's version (bta_drawing_module.c answers it, the core's
- * loader compares it). One constant, so moving it cannot leave the two
- * disagreeing: the loader had its own literal `1`. Move it when the surface
- * between the core and the module changes incompatibly. */
-#define BTA_DRAWING_MODULE_ABI 1
+/* --- runtime parts (bta_part.c) -------------------------------------------
+ *
+ * A **part** is a half of the runtime that lives in a file of its own, so a
+ * program that never touches it never maps what it links, and an installation
+ * that leaves the file out is smaller: `drawing` (cairo, Pango, GdkPixbuf) for
+ * the core, `media` (GStreamer) for both hosts.
+ *
+ * This is **not** the plugin ABI of `bta_plugin.h`: a part is the runtime's
+ * own source built separately, shares its headers and resolves its symbols
+ * from the executable that loads it -- so a part is built for one host and
+ * named after it (`bintana-<part>` is the core's, `bintana-gui-<part>` the
+ * graphical host's), and it is rebuilt with the runtime. The loader refuses a
+ * part of another ABI, another version or another host, with a sentence.
+ *
+ * A part answers one symbol, `bta_part_entry`, with the table below. Every
+ * hook is optional. `abi` comes first so a part of any ABI can be asked.
+ */
+#define BTA_PART_ABI 2   /* 1 was the drawing module's own three symbols */
+
+typedef struct BtaPart {
+    int          abi;        /* BTA_PART_ABI */
+    const char  *name;       /* "media" */
+    const char  *host;       /* "core" or "gui": which executable it resolves against */
+    const char  *version;    /* BTA_VERSION_STRING of the build that made it */
+    /* Widget class rows, into the class table while it is assembled -- so a
+     * part with widget classes is opened before the graphical host's table
+     * exists, never later. */
+    void       (*register_classes)(void);
+    /* The globals, into the main context. */
+    bool       (*init)(JSContext *ctx, JSValue global);
+    /* A `Task` worker's share, if any. */
+    bool       (*worker_init)(JSContext *ctx, JSValue global);
+    /* At teardown, while the context is still alive. */
+    void       (*cleanup)(void);
+    /* What is owed an answer: the loop does not end while this is non-zero. */
+    guint      (*pending)(void);
+} BtaPart;
+
+/* The entry every part file exports. */
+typedef const BtaPart *(*BtaPartEntry)(void);
+
+/* Open `bintana[-gui]-<name>` from beside the executable or the installed
+ * libdir, once per process and under a lock. NULL when it is not to be had;
+ * `bta_part_error` then says why (missing, did not load, another ABI...). */
+const BtaPart *bta_part_open(const char *name);
+const char    *bta_part_error(const char *name);
+
+/* The parts this process uses, in the order they were added: opened ones and
+ * the built-in halves that stand in for a missing one. `register`, `init`,
+ * `cleanup` and `pending` walk them; `init` installs each part once. */
+void  bta_parts_use(const BtaPart *part);
+void  bta_parts_register(void);
+bool  bta_parts_init(JSContext *ctx, JSValue global);
+void  bta_parts_cleanup(void);
+guint bta_parts_pending(void);
+
+/* Names a part brings, installed as getters on `holder` that open and
+ * install the part on the first touch, then answer the real value -- a
+ * program that never touches them never maps the part. A part that is not to
+ * be had installs `fallback` instead, its built-in refusing half, so the names
+ * still answer (`Media.Available` is false) and the verbs say why; with no
+ * fallback each touch throws the `bta_part_error`. The core's road for
+ * `Media` and `AudioPlayer`. */
+void  bta_part_lazy(JSContext *ctx, JSValueConst holder, const char *part,
+                    const BtaPart *fallback,
+                    const char *const *names, int count);
+
 void    bta_drain_jobs(JSRuntime *rt);   /* run pending promise callbacks */
 
 /* A Debug line from C, where there is no argv to join: threshold, Handler,
@@ -1449,14 +1511,21 @@ guint bta_http_pending(void);   /* requests owed an answer */
  * Playback over GStreamer, one playbin3 per player. The Video widget shows
  * its frames through the gtk4paintablesink in a GtkPicture; an AudioPlayer
  * is the same pipeline with the video branch switched off and no window.
- * Optional at build time (BTA_HAVE_GST); without it both exist and say which
- * package is missing when asked to play -- the bta_sqlite.c mold.
+ * **A runtime part** (see BtaPart): the engine is `bintana-gui-media` for the
+ * graphical host and `bintana-media` for the core, both built from
+ * bta_media.c with BTA_HAVE_GST. The graphical host also links the same file
+ * *without* it, the half that refuses: Video, AudioPlayer and Media exist,
+ * a .form naming a Video loads, and playing says what is missing -- the
+ * bta_sqlite.c mold, with "not installed" beside "built without".
+ *
+ * `bta_media_part` is the graphical host's choice: the part when it opens,
+ * else the built-in refusing half.
  */
-void  bta_media_register(void); /* the Video widget row */
-void  bta_media_init(JSContext *ctx, JSValue global);
-void  bta_media_cleanup(void);  /* stops players still going */
+const BtaPart *bta_media_part(void);
+/* The refusing half itself, for a host that opens the part later: the core's
+ * fallback when `bintana-media` is not to be had. */
+const BtaPart *bta_media_builtin(void);
 void  bta_printer_cleanup(void); /* cancels print dialogs still waiting */
-guint bta_media_pending(void);  /* players owed an answer (console loop) */
 
 /* --- Keyring -------------------------------------------------------------
  *

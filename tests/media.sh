@@ -5,9 +5,10 @@
 #   BINTANA=/other/bintana tests/media.sh   another build, to compare
 #   TIMEOUT=300 tests/media.sh        a slower machine
 #
-# **Name a host that installs `Media`** -- `bintana-gui`, the default. The
-# core (`bintana`) does not link the media module and stubs the global, so
-# `BINTANA=./build/bintana` fails the first check instead of testing a build:
+# **Either host runs it**: `bintana-gui`, the default, through
+# `bintana-gui-media`, and the core (`BINTANA=./build/bintana`) through
+# `bintana-media`, opened on the first touch of `Media`. A build with no
+# GStreamer runs it too, and the first check says `Media.Available` is false:
 # see docs/agents/media-desktop.md.
 #
 # The tool is `tests/media`, a Bintana console project -- no display. This is

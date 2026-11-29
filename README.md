@@ -31,6 +31,7 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo && cmake --build build -j
 ./build/bintana ide examples/hello    # the IDE, opening an example project
 ./build/bintana check examples/hello  # what is wrong with a project, no window
 ./build/bintana examples/ledger /tmp/expenses.pdf   # CSV to a chart and a PDF, no display
+./build/bintana examples/convert in.flac out.mp3     # ffmpeg -i in.flac out.mp3, no display
 ./tests/run.sh                        # the suite, on a virtual display
 ```
 

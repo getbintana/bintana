@@ -366,8 +366,10 @@ function warnIfStale() {
      * and said "rebuild first" after a rebuild that had nothing left to do.
      * One `cmake --build build` relinks all three: a source older than the
      * newest is one an earlier build of this tree included. */
-    const binaries = [BINTANA, BINTANA_GUI, File.Join(File.Directory(BINTANA),
-        Environment.OS === "Windows" ? "bintana-drawing.dll" : "bintana-drawing.so")]
+    const ext = Environment.OS === "Windows" ? "dll" : "so";
+    const binaries = [BINTANA, BINTANA_GUI,
+        ...["bintana-drawing", "bintana-media", "bintana-gui-media"]
+            .map((part) => File.Join(File.Directory(BINTANA), `${part}.${ext}`))]
         .filter((path, i, all) => File.Exists(path) && all.indexOf(path) === i);
 
     /* Everything a binary is made of: the C, the headers, and rad.js, which is

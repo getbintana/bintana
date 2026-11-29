@@ -610,11 +610,17 @@ with the file descriptors counted: a subscription lives with its pipeline, not
 for ever). `tests/media.sh` sets `MALLOC_PERTURB_=165`, without which
 `busDrop`'s use-after-free read stale memory and passed.
 
-It runs in CI with the hidden-GStreamer build beside it: `no-gst` builds with a
-`pkg-config` that answers no for `gstreamer-1.0` and runs `tests/media.sh`
-against *that build's graphical host* (`bintana-gui`; the core installs no
-`Media`), which is the only build that proves the refusal half compiles
+**Both hosts run it**: `bintana-gui` (the default) through `bintana-gui-media`,
+and the core -- `BINTANA=./build/bintana tests/media.sh` -- through
+`bintana-media`, which a `main` opens on its first touch of `Media`. CI runs it
+both ways, 75 checks each, `decodebin`'s `no-more-pads` among them: a signal
+with no arguments, which the marshaller used to drop. It also runs in CI with
+the hidden-GStreamer build beside it: `no-gst` builds with a `pkg-config` that
+answers no for `gstreamer-1.0` and runs `tests/media.sh` against *both of that
+build's hosts*, which is the only build that proves the refusal half compiles
 and runs (`Media.Available` false, `Media.Element` naming the package).
+`tests/headless.sh` runs `examples/convert` in the core -- `win.wav` to Ogg
+Vorbis, then the same again refused for an output that is already there.
 
 ## ODBC, which needs a driver
 
@@ -1002,7 +1008,9 @@ and library one hop from the binary, fails a broken project with 1, answers the
 same findings as JSON, and leaves a clean one at 0 with no output; that the
 installed core loads the installed drawing module and writes the installed
 ledger example's PDF, which is what proves the module is where this build's
-libdir put it -- and then
+libdir put it; that both media parts were installed and each installed host
+opens its own (a `main` that builds an element and prints `Media.Available`) --
+and then
 **starts the installed IDE through the installed launcher** and asks the display
 what appeared.
 

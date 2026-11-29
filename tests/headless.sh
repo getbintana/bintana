@@ -361,6 +361,30 @@ else
     fail=1
 fi
 
+# The media part in the core: `examples/convert`, the `ffmpeg -i in out` shape,
+# turns the suite's WAV into Ogg Vorbis -- decodebin, a `pad-added` link,
+# `no-more-pads`, an encoder and a muxer, and `eos` -- with no display. Ogg and
+# not MP3 because vorbisenc is plugins-base, which every runner has. A build
+# with no GStreamer has no part, and the core then says `Media.Available` is
+# false, which is that build's answer and not this check's.
+core_dir=$(dirname "$BINTANA_CORE")
+if [[ -f $core_dir/bintana-media.so || -f $core_dir/bintana-media.dll ]]; then
+    ogg="$tmp/win.ogg"
+    if "$BINTANA_CORE" examples/convert examples/tictactoe/win.wav "$ogg" \
+            >"$tmp/convert.out" 2>"$tmp/convert.err" &&
+       [[ $(head -c 4 "$ogg") == "OggS" ]] &&
+       ! "$BINTANA_CORE" examples/convert examples/tictactoe/win.wav "$ogg" \
+            >/dev/null 2>&1; then
+        echo "the core converts a WAV to Ogg through its media part, and keeps a file it was not told to overwrite"
+    else
+        echo "the convert example did not write an Ogg file:" >&2
+        cat "$tmp/convert.out" "$tmp/convert.err" >&2
+        fail=1
+    fi
+else
+    echo "no media part beside $BINTANA_CORE: the convert example is not run"
+fi
+
 # `Drawing` is the document half of `DrawingArea`: a PNG and a PDF with no
 # control and no display, through Painter, Metrics and Bitmap. Both hosts draw
 # the same document; the fixture prints only what is stable across them.

@@ -249,6 +249,45 @@ the ordinary one. Everything the library's headers bring goes inside the guard, 
 `sys/wait.h` included: they do not exist on Windows either, which is the reason
 VTE became optional at all.
 
+## Moving an optional engine into a runtime part
+
+An optional dependency written in the mold above -- a refusing half under
+`#ifndef BTA_HAVE_X` -- is most of the way to being a **part**: a file of its
+own that neither host links, so an application that does not use it ships
+without it and its libraries. `bta_media.c` is the worked example
+([architecture.md](architecture.md#runtime-parts-halves-of-the-runtime-in-files-of-their-own)
+says what a part is); the next one is the same five steps.
+
+1. **The file's entry points become one `BtaPart` table** (`bta.h`): its rows in
+   `register_classes`, its globals in `init`, and `cleanup` and `pending` if it
+   holds anything across the loop. They are `static`; the table is the only
+   way in. Under `BTA_PART_MODULE` the file exports it as `bta_part_entry`
+   (`G_MODULE_EXPORT`); otherwise it is the host's built-in refusing half, and
+   a function like `bta_media_part()` answers the part when it opens and the
+   built-in half when it does not.
+2. **Whatever needs the toolkit goes under a guard of its own**
+   (`MEDIA_VIDEO`, defined when `BTA_HEADLESS` is not) if the core is to have
+   the part too: the core's build of the file has no widget symbols to
+   resolve, and a GTK call outside the guard is a load failure at `dlopen`,
+   not a link error.
+3. **CMake builds the part per host** (`bta_media_part()` in `CMakeLists.txt`):
+   `MODULE`, `BTA_PART_MODULE` plus the library's own `BTA_HAVE_*`, hidden
+   visibility, and on Windows a link to the host's import library. The hosts
+   stop linking the library; they keep the file without its flag, plus
+   `BTA_<X>_PART` so the refusal can say *not installed* instead of *built
+   without*. Install the part beside `bintana-drawing`, and add it to
+   `tools/windows-portable.sh`'s `copy_deps`, which is where its DLLs now come
+   from.
+4. **The host decides when to open it.** A widget row: in `bta_class_table`,
+   through `bta_parts_use` before the table is assembled. Globals only: in the
+   core, `bta_part_lazy` with the built-in half as the fallback, so the names
+   answer the same in both hosts with or without the file.
+5. **Prove the three cases**: with the part (the suite), without it (copy a
+   host to a scratch directory: the part is then in none of the places looked
+   at, and the refusal names them), and with no library at build time (the
+   `no-<x>` CI job, through both hosts). `nm -D --undefined-only` on the core's
+   part should name nothing of GTK.
+
 ## Adding an event
 
 Connect a GTK signal and emit by name:

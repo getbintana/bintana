@@ -161,6 +161,21 @@ so a new project has a `Publisher`. **461 MB installed**, 269 MB of it
 `SvtAv1Enc`) -- and 141 MB `lib/gstreamer-1.0`, for an application that uses
 neither `Video` nor audio.
 
+**Since 2026-11-29 that weight can be left out, and `Nsis.Stage` does not do it
+yet.** Neither host links GStreamer any more: it is linked by the media parts
+(`bin/bintana-media.dll`, `bin/bintana-gui-media.dll`), and an installation
+without them runs, with `Video`, `AudioPlayer` and `Media` present and
+refusing ([architecture.md](../architecture.md#runtime-parts-halves-of-the-runtime-in-files-of-their-own)).
+What is still to do: (1) `tools/windows-portable.sh` writes down which DLLs in
+`bin` only the parts' closure brought (the closure of the two parts and the
+plugins, minus that of everything else); (2) `Nsis.Stage` leaves those, the two
+parts and the three GStreamer directories out of a project that plays nothing;
+(3) deciding "plays nothing" -- `Video`/`AudioPlayer` in a `.form`, `Video`,
+`AudioPlayer` or `Media.` in a `.js`, with an option to force either way. One
+thing to measure first on Windows: on Fedora `libgtk-4.so.1` itself links
+`gstplay` and its base libraries, so if MSYS2's GTK does too, those few base DLLs
+stay; the plugins and the encoders do not.
+
 **The Start Menu shortcut starts in `$INSTDIR`** (`SetOutPath` comes before
 `CreateShortCut` in `Nsis.Script`), Run in the project folder, and a Linux
 menu entry has no `Path=`, so a relative path means three places.

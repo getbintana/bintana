@@ -1261,8 +1261,9 @@ Both binaries are installed; `bintana-meta` is the generator and is not.
 - **The drawing module is loaded when a project's resolved `uses` names
   `drawing`, not for `--version` or `check`.** `run_project` opens
   `bintana-drawing.so` (beside the binary in the build tree, under
-  `lib*/bintana` installed) and calls `bta_drawing_module_init`; the module's
-  ABI is checked and a mismatch is a sentence. `lib/drawing` is the library
+  `lib*/bintana` installed) through `bta_part_open` and calls the `init` of its
+  `BtaPart` table; the ABI, the version and the host are checked and a
+  mismatch is a sentence. `lib/drawing` is the library
   directory that makes the name resolvable, and `lib/report`/`lib/charts`
   declare it so a project that uses `report` gets it without knowing. The module resolves the runtime's symbols from the executable, so
   the core link keeps `--export-dynamic`; it is not the public `bta_plugin.h`
@@ -1397,8 +1398,18 @@ Both binaries are installed; `bintana-meta` is the generator and is not.
   `lib/x86_64-linux-gnu`, and every `main` that drew stopped with "not
   installed" -- reproduced with `-DCMAKE_INSTALL_LIBDIR=lib/x86_64-linux-gnu`
   and an install to a scratch prefix. `tests/install` now runs the installed
-  core on the installed ledger. The ABI version is one constant in `bta.h`;
-  the loader had a literal `1`.
+  core on the installed ledger. The ABI version is one constant in `bta.h`
+  (`BTA_PART_ABI`); the loader had a literal `1`.
+- **The graphical host exports its symbols too, for its own parts**
+  (`ENABLE_EXPORTS`; on Windows `--export-all-symbols` and
+  `libbintana-gui.dll.a`, the core's arrangement). On Linux it already did,
+  by accident: `gmodule-2.0`'s pkg-config adds `-Wl,--export-dynamic`, and
+  `nm -D --defined-only bintana-gui` listed 356 `bta_` symbols before anything
+  asked for them. A part is checked with `nm -D --undefined-only` against the
+  host's `--defined-only`: every `bta_` and `JS_` it needs must be there, and
+  the core's part must need nothing of GTK. **Not `add_dependencies` from the
+  host to its part on Windows**: the part links the host's import library, so
+  the dependency already runs the other way and the reverse is a cycle.
 - **The core calls `setlocale(LC_ALL, "")` first, as `main.c` does.** It did
   not, so every `main` ran in the C locale -- `Locale.Number` without the
   desktop's separators, English month names, `Locale.Compare` by byte -- and
@@ -12237,15 +12248,32 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   once not at all in 40 s. `Playing` is now what `Play` asked for, cleared by
   `Pause`, `Stop`, the end and an error -- one flag, and the same answer for
   JS and for the loop.
-- **`tests/media.sh` names the graphical host; the core cannot run it.**
-  `bintana` does not link `bta_media.c`: it installs `Media` as an empty
-  object (in `GUI_GLOBALS`, so `Application.Globals()` stays honest) and execs
-  `bintana-gui` only for a project that opens a window. `tests/media` is a
-  `main`, so `BINTANA=./build/bintana ./tests/media.sh` stays in the core and
-  reports `Media.Available` undefined and `Media.Element is not a function` --
-  which is what the `no-gst` job did after the two hosts were split (measured
-  2026-11-15: `FAIL Media.Available is false`). Point it at `bintana-gui`:
-  the `#else` half that job exists to prove is compiled into that host.
+- **GStreamer is a runtime part, and neither host links it** (2026-11-29).
+  `bta_media.c` builds three ways: `bintana-gui-media` (the engine with
+  `Video`), `bintana-media` (the engine with `BTA_HEADLESS`: `Media`,
+  elements, devices and `AudioPlayer`, no toolkit -- `MEDIA_VIDEO` guards the
+  rest), and, linked into both hosts, the refusing half with no flag. The
+  graphical host opens its part while the class table is assembled; the core
+  opens its part on the first touch of `Media` or `AudioPlayer`
+  (`bta_part_lazy`), with the refusing half as the fallback, so
+  `Media.Available` answers false in both rather than throwing in one. Before
+  this the core stubbed `Media` as an empty object and `tests/media.sh` could
+  only name `bintana-gui`; now **both hosts pass all its checks**, and
+  `examples/convert` is a `main` that converts audio like `ffmpeg -i`.
+  Measured: `tests/media.sh` 75 checks in each host; with the parts absent (a
+  host copied to a scratch directory) both say `media is not installed:
+  bintana[-gui]-media.so is in none of:` and the two paths. On Fedora
+  `ldd bintana-gui` still lists libgstreamer -- through `libgtk-4.so.1`, whose
+  own media backend links `gstplay`; `readelf -d` shows no GStreamer in the
+  host's own `NEEDED`. Whether MSYS2's GTK does the same decides whether a
+  Windows application without media still needs GStreamer's base DLLs; the
+  plugins and the encoders they pull in are the parts' alone either way.
+- **A signal with no arguments was dropped.** `elem_signal_marshal` returned
+  for fewer than two parameter values -- the emitter plus one -- so
+  `decodebin`'s `no-more-pads`, which carries only the emitter, subscribed
+  without complaint and never ran. Found writing `examples/convert`, whose
+  "this file has no sound" check waited on it and hung; `tests/media`'s
+  `decodebin` scenario asserts it now, red with the old floor.
 - **An optional dependency may not break the *designer*.** Without GStreamer
   every `Video` getter threw, which sounds like the sqlite mold and is not:
   the property grid reads every value of the selected control and the
@@ -13750,6 +13778,21 @@ so a new project has a `Publisher`. **461 MB installed**, 269 MB of it
 `SvtAv1Enc`) -- and 141 MB `lib/gstreamer-1.0`, for an application that uses
 neither `Video` nor audio.
 
+**Since 2026-11-29 that weight can be left out, and `Nsis.Stage` does not do it
+yet.** Neither host links GStreamer any more: it is linked by the media parts
+(`bin/bintana-media.dll`, `bin/bintana-gui-media.dll`), and an installation
+without them runs, with `Video`, `AudioPlayer` and `Media` present and
+refusing ([architecture.md](../architecture.md#runtime-parts-halves-of-the-runtime-in-files-of-their-own)).
+What is still to do: (1) `tools/windows-portable.sh` writes down which DLLs in
+`bin` only the parts' closure brought (the closure of the two parts and the
+plugins, minus that of everything else); (2) `Nsis.Stage` leaves those, the two
+parts and the three GStreamer directories out of a project that plays nothing;
+(3) deciding "plays nothing" -- `Video`/`AudioPlayer` in a `.form`, `Video`,
+`AudioPlayer` or `Media.` in a `.js`, with an option to force either way. One
+thing to measure first on Windows: on Fedora `libgtk-4.so.1` itself links
+`gstplay` and its base libraries, so if MSYS2's GTK does too, those few base DLLs
+stay; the plugins and the encoders do not.
+
 **The Start Menu shortcut starts in `$INSTDIR`** (`SetOutPath` comes before
 `CreateShortCut` in `Nsis.Script`), Run in the project folder, and a Linux
 menu entry has no `Path=`, so a relative path means three places.
@@ -14831,8 +14874,9 @@ bta_util.c        bta_to_number and bta_to_int, needed by every host and by
                   alone, and the stable sentence for a GError or an errno
 bta_headless.c    the core host (`bintana`): version, check, a project's
                   `main` with the console globals the graphical host links,
-                  the exec of a `startup` as `bintana-gui`, and the
-                  `bintana-drawing.so` load when a project runs
+                  the exec of a `startup` as `bintana-gui`, the drawing
+                  part on a first draw and the media part on a first
+                  touch of `Media` or `AudioPlayer`
 bta_widget.c      the base Widget: geometry, Style and colours, events, drag and
                   drop, the class table machinery, lifetimes
 bta_controls.c    Form, Container, Panel, Label, Button, Image, TextBox,
@@ -14845,7 +14889,11 @@ bta_switcher.c    Switcher (GtkStackSwitcher over a GtkStack)
 bta_paint.c       DrawingArea (GtkDrawingArea, GUI only) and Painter, Text's measurements
                   and Drawing (cairo + Pango, in bintana-gui and the module)
 bta_bitmap.c      Bitmap: scale, crop, rotate and flip, on GdkPixbuf alone
-bta_drawing_module.c  the loadable drawing half's entry, ABI and init
+bta_drawing_module.c  the drawing part's entry: the BtaPart table the core opens
+bta_part.c        runtime parts: finding, opening and checking `bintana[-gui]-<part>`,
+                  the parts a process uses, and names loaded on first touch
+bta_media.c       Video, AudioPlayer and Media over GStreamer, built three ways:
+                  the two media parts, and the refusing half both hosts link
 bta_text.c        Editor (abstract) and TextEditor (GtkTextView)
 bta_editor.c      SourceEditor (GtkSourceView), on top of Editor
 bta_terminal.c    Terminal (VTE on Linux, ConPTY + libvterm on Windows;
@@ -15033,6 +15081,43 @@ Class declarations at the top level of a `.js` file land in the **global lexical
 scope**, not on `globalThis`, so a plain property read misses them.
 `bta_lookup_global()` falls back to evaluating the bare identifier, which is what
 makes "every class is visible everywhere, with no import" work.
+
+## Runtime parts: halves of the runtime in files of their own
+
+A **part** is a half of the runtime built as a loadable object, so a program that
+never touches it never maps what it links, and an installation that leaves the
+file out is smaller and still runs. The contract is `BtaPart` in `bta.h`; one
+loader, `bta_part.c`, serves both hosts.
+
+| part | file | brings | links |
+|---|---|---|---|
+| drawing | `bintana-drawing` (core) | `Painter`, `Drawing`, `Bitmap`, `Text`'s measurements | cairo, Pango, GdkPixbuf |
+| media | `bintana-media` (core) | `Media` and its elements and devices, `AudioPlayer` | GStreamer |
+| media | `bintana-gui-media` (graphical) | the same, and the `Video` control | GStreamer, GTK |
+
+- **A part is built for one host and named after it** (`bintana-<part>`,
+  `bintana-gui-<part>`), because it resolves the runtime's symbols -- QuickJS
+  included -- from the executable that loads it: `-rdynamic` on Linux, and on
+  Windows every symbol exported plus an import library the part links, which
+  names the `.exe` itself. It is the runtime's own source compiled again, not a
+  plugin of `bta_plugin.h`, and it is rebuilt with the runtime: the loader
+  refuses a part of another ABI, version or host with a sentence.
+- **It is found beside the executable or in `<libdir>/bintana`**, the hop from
+  `bin` CMake computes (`BTA_BIN_TO_MODULES`), and nowhere else.
+- **When it loads is the part's shape.** One that brings only globals waits for
+  the first touch (`bta_part_lazy`: getters that open and install the part,
+  then answer the real value) -- `Media` and `AudioPlayer` in the core, and
+  drawing, whose own loader also handles `Text`'s members and a worker's
+  `Bitmap`. One that brings a widget row is opened while the graphical host's
+  class table is assembled (`bta_media_part` in `bta_class_table`), since the
+  table is an array the runtime holds pointers into and cannot grow later.
+- **A missing part is the optional-dependency bargain, not a failure.** Where
+  the source has a refusing half -- media does, the `#ifndef BTA_HAVE_GST`
+  engine -- the host links it, and it stands in: the classes exist, a `.form`
+  naming a `Video` loads, `Available` is false, and the verbs say which file is
+  missing and where it was looked for. `bta_parts_init`, `bta_parts_cleanup`
+  and `bta_parts_pending` walk the parts in use, so a playing pipeline keeps a
+  console program alive in either host.
 
 ## One JSClassID, a prototype chain
 
@@ -15700,6 +15785,45 @@ that a runner which quietly grew the library cannot turn the job into a copy of
 the ordinary one. Everything the library's headers bring goes inside the guard, `signal.h` and
 `sys/wait.h` included: they do not exist on Windows either, which is the reason
 VTE became optional at all.
+
+## Moving an optional engine into a runtime part
+
+An optional dependency written in the mold above -- a refusing half under
+`#ifndef BTA_HAVE_X` -- is most of the way to being a **part**: a file of its
+own that neither host links, so an application that does not use it ships
+without it and its libraries. `bta_media.c` is the worked example
+([architecture.md](architecture.md#runtime-parts-halves-of-the-runtime-in-files-of-their-own)
+says what a part is); the next one is the same five steps.
+
+1. **The file's entry points become one `BtaPart` table** (`bta.h`): its rows in
+   `register_classes`, its globals in `init`, and `cleanup` and `pending` if it
+   holds anything across the loop. They are `static`; the table is the only
+   way in. Under `BTA_PART_MODULE` the file exports it as `bta_part_entry`
+   (`G_MODULE_EXPORT`); otherwise it is the host's built-in refusing half, and
+   a function like `bta_media_part()` answers the part when it opens and the
+   built-in half when it does not.
+2. **Whatever needs the toolkit goes under a guard of its own**
+   (`MEDIA_VIDEO`, defined when `BTA_HEADLESS` is not) if the core is to have
+   the part too: the core's build of the file has no widget symbols to
+   resolve, and a GTK call outside the guard is a load failure at `dlopen`,
+   not a link error.
+3. **CMake builds the part per host** (`bta_media_part()` in `CMakeLists.txt`):
+   `MODULE`, `BTA_PART_MODULE` plus the library's own `BTA_HAVE_*`, hidden
+   visibility, and on Windows a link to the host's import library. The hosts
+   stop linking the library; they keep the file without its flag, plus
+   `BTA_<X>_PART` so the refusal can say *not installed* instead of *built
+   without*. Install the part beside `bintana-drawing`, and add it to
+   `tools/windows-portable.sh`'s `copy_deps`, which is where its DLLs now come
+   from.
+4. **The host decides when to open it.** A widget row: in `bta_class_table`,
+   through `bta_parts_use` before the table is assembled. Globals only: in the
+   core, `bta_part_lazy` with the built-in half as the fallback, so the names
+   answer the same in both hosts with or without the file.
+5. **Prove the three cases**: with the part (the suite), without it (copy a
+   host to a scratch directory: the part is then in none of the places looked
+   at, and the refusal names them), and with no library at build time (the
+   `no-<x>` CI job, through both hosts). `nm -D --undefined-only` on the core's
+   part should name nothing of GTK.
 
 ## Adding an event
 
@@ -16426,7 +16550,9 @@ PKG_CONFIG_PATH=<bintana>/build/pkgconfig cmake -S some-plugin -B some-plugin/bu
 | `<prefix>/bin/bintana` | the core runtime: `--version`, `check`, a project's `main` and tests, and dispatch of `startup` |
 | `<prefix>/bin/bintana-gui` | the graphical host: windows, widgets, `forms.js` |
 | `<prefix>/bin/bintana-ide` | a one-line launcher for the IDE, under a name a menu entry can carry |
-| `<prefix>/<libdir>/bintana/bintana-drawing.so` | the drawing half the core loads for a project whose `uses` reaches `drawing`; `<libdir>` is `CMAKE_INSTALL_LIBDIR` (`lib64`, `lib/x86_64-linux-gnu`, ...), and the core looks there and nowhere else, by the hop from `bin` CMake works out |
+| `<prefix>/<libdir>/bintana/bintana-drawing.so` | the core's drawing part (cairo, Pango, GdkPixbuf), loaded the first time a `main` draws; `<libdir>` is `CMAKE_INSTALL_LIBDIR` (`lib64`, `lib/x86_64-linux-gnu`, ...), and both hosts look for their parts there and nowhere else, by the hop from `bin` CMake works out |
+| `<prefix>/<libdir>/bintana/bintana-media.so` | the core's media part: GStreamer, for `Media` and `AudioPlayer` in a `main`, loaded on the first touch of either. Built only when CMake found GStreamer |
+| `<prefix>/<libdir>/bintana/bintana-gui-media.so` | the graphical host's media part: the same with `Video`, loaded at start when it is there. **Neither host links GStreamer**: without the two parts `Video`, `AudioPlayer` and `Media` still exist, `Available` is false and playing says the part is not installed -- so a packager may put both in a package of their own, and an application that plays nothing can be shipped without them, GStreamer and its plugins |
 | `<prefix>/share/bintana/ide/` | the IDE as the project directory it is |
 | `<prefix>/share/bintana/examples/` | the examples, to open and copy |
 | `<prefix>/share/bintana/lib/` | the shipped libraries, `check` among them |
@@ -16479,8 +16605,11 @@ window. `bintana-ide` starts the graphical host on the IDE project. **The
 optional libraries a console program uses -- sqlite, unixODBC, libsoup, GnuTLS,
 libsecret -- are linked by both binaries when CMake finds them**, so a `main`
 that calls `Http` or `Database.Sqlite` answers the same under either; a missing
-one is the same sentence in both, naming the package. GTK, GtkSourceView, VTE,
-GStreamer and poppler stay the graphical host's.
+one is the same sentence in both, naming the package. GTK, GtkSourceView, VTE
+and poppler stay the graphical host's. **GStreamer is neither binary's**: it is
+linked by the media parts, `bintana-media` for the core and `bintana-gui-media`
+for the graphical host, so a `main` decodes and converts as a window plays, and
+an installation without the parts still runs.
 
 `bintana check` is the same project pass the IDE runs, from a shell: it reads
 the project and opens no window, so a CI job or a git hook can ask it. The exit
@@ -17488,11 +17617,17 @@ with the file descriptors counted: a subscription lives with its pipeline, not
 for ever). `tests/media.sh` sets `MALLOC_PERTURB_=165`, without which
 `busDrop`'s use-after-free read stale memory and passed.
 
-It runs in CI with the hidden-GStreamer build beside it: `no-gst` builds with a
-`pkg-config` that answers no for `gstreamer-1.0` and runs `tests/media.sh`
-against *that build's graphical host* (`bintana-gui`; the core installs no
-`Media`), which is the only build that proves the refusal half compiles
+**Both hosts run it**: `bintana-gui` (the default) through `bintana-gui-media`,
+and the core -- `BINTANA=./build/bintana tests/media.sh` -- through
+`bintana-media`, which a `main` opens on its first touch of `Media`. CI runs it
+both ways, 75 checks each, `decodebin`'s `no-more-pads` among them: a signal
+with no arguments, which the marshaller used to drop. It also runs in CI with
+the hidden-GStreamer build beside it: `no-gst` builds with a `pkg-config` that
+answers no for `gstreamer-1.0` and runs `tests/media.sh` against *both of that
+build's hosts*, which is the only build that proves the refusal half compiles
 and runs (`Media.Available` false, `Media.Element` naming the package).
+`tests/headless.sh` runs `examples/convert` in the core -- `win.wav` to Ogg
+Vorbis, then the same again refused for an output that is already there.
 
 ## ODBC, which needs a driver
 
@@ -17880,7 +18015,9 @@ and library one hop from the binary, fails a broken project with 1, answers the
 same findings as JSON, and leaves a clean one at 0 with no output; that the
 installed core loads the installed drawing module and writes the installed
 ledger example's PDF, which is what proves the module is where this build's
-libdir put it -- and then
+libdir put it; that both media parts were installed and each installed host
+opens its own (a `main` that builds an element and prints `Media.Available`) --
+and then
 **starts the installed IDE through the installed launcher** and asks the display
 what appeared.
 

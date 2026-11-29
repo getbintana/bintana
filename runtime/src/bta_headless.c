@@ -654,25 +654,23 @@ static int run_check(int argc, char **argv)
 /* --------------------------------------------------------- drawing module */
 
 /*
- * The `.so` that carries cairo, Pango and GdkPixbuf, **loaded when a program
- * first touches what it brings**: `Painter`, `Drawing`, `Bitmap` and `Text`'s
- * measurements. A `main` that never draws never maps it; one that does gets it
- * the moment it asks, so a program is the same program under `bintana` and
- * `bintana-gui`, where the drawing half is always there. It used to load only
- * for a project whose `uses` named `drawing`, and every other `main` that drew
- * was told to add the line. `uses: ["drawing"]` still loads it at the start.
+ * The drawing part (`bintana-drawing`, bta_part.c), which carries cairo,
+ * Pango and GdkPixbuf, **loaded when a program first touches what it
+ * brings**: `Painter`, `Drawing`, `Bitmap` and `Text`'s measurements. A `main`
+ * that never draws never maps it; one that does gets it the moment it asks, so
+ * a program is the same program under `bintana` and `bintana-gui`, where the
+ * drawing half is always there. It used to load only for a project whose
+ * `uses` named `drawing`, and every other `main` that drew was told to add the
+ * line. `uses: ["drawing"]` still loads it at the start.
  *
- * It is found in two places and no others: beside the binary (the build tree),
- * and where this build installs it -- `BTA_BIN_TO_MODULES`, the hop from
- * bindir to the configured libdir, which CMake works out.
- *
- * **Opening is once per process, under a lock**, and installing is per
- * context: the main thread's gets the four, and a `Task` worker gets `Bitmap`
- * alone (`bta_drawing_module_worker_init`), which a worker may be the first to
- * ask for. A module that is missing, will not load, or speaks another ABI is
- * remembered with the sentence that says so, and every later ask answers it.
+ * Finding and opening it is `bta_part_open`'s, once per process and under its
+ * lock. Installing is per context, and drawing's own rather than
+ * `bta_part_lazy`'s, because it has two shapes the generic road does not: the
+ * measurements are members of `Text`, which exists before the part, and a
+ * `Task` worker gets `Bitmap` alone (the part's `worker_init`), which a worker
+ * may be the first to ask for. A part that is not to be had is remembered with
+ * the sentence that says so, and every later ask answers it.
  */
-typedef int  (*drawing_abi_fn)(void);
 typedef bool (*drawing_init_fn)(JSContext *, JSValue);
 
 static GMutex           drawing_lock;
@@ -684,74 +682,19 @@ static drawing_init_fn  drawing_worker_init;
 static bool drawing_open(void)
 {
     g_mutex_lock(&drawing_lock);
-    if (drawing_tried) {
-        bool ok = drawing_init != NULL;
-        g_mutex_unlock(&drawing_lock);
-        return ok;
+    if (!drawing_tried) {
+        const BtaPart *part = bta_part_open("drawing");
+
+        drawing_tried = true;
+        if (part && part->init) {
+            drawing_init        = part->init;
+            drawing_worker_init = part->worker_init;
+        } else {
+            const char *why = bta_part_error("drawing");
+
+            drawing_error = g_strdup(why ? why : "the drawing part installs nothing");
+        }
     }
-    drawing_tried = true;
-
-    GPtrArray *tried = g_ptr_array_new_with_free_func(g_free);
-    char      *exe   = bta_exe_path();
-
-    if (exe) {
-        char *bin = g_path_get_dirname(exe);
-
-        g_ptr_array_add(tried, g_build_filename(bin, "bintana-drawing." G_MODULE_SUFFIX, NULL));
-#ifdef BTA_BIN_TO_MODULES
-        char *dir = g_build_filename(bin, BTA_BIN_TO_MODULES, NULL);
-
-        g_ptr_array_add(tried, g_canonicalize_filename(
-            "bintana-drawing." G_MODULE_SUFFIX, dir));
-        g_free(dir);
-#endif
-        g_free(bin);
-        g_free(exe);
-    }
-
-    char *path = NULL;
-    for (guint i = 0; i < tried->len && !path; i++)
-        if (g_file_test(tried->pdata[i], G_FILE_TEST_IS_REGULAR))
-            path = g_strdup(tried->pdata[i]);
-
-    if (!path) {
-        GString *s = g_string_new(NULL);
-
-        g_string_printf(s, "drawing needs bintana-drawing.%s, which is not in "
-                           "any of:", G_MODULE_SUFFIX);
-        for (guint i = 0; i < tried->len; i++)
-            g_string_append_printf(s, "\n  %s", (char *)tried->pdata[i]);
-        drawing_error = g_string_free(s, FALSE);
-        g_ptr_array_unref(tried);
-        g_mutex_unlock(&drawing_lock);
-        return false;
-    }
-    g_ptr_array_unref(tried);
-
-    GModule *m = g_module_open(path, G_MODULE_BIND_LOCAL);
-    gpointer abi_sym = NULL, init_sym = NULL, worker_sym = NULL;
-
-    if (!m) {
-        drawing_error = g_strdup_printf("the drawing module %s did not load: %s",
-                                        path, g_module_error() ?: "unknown");
-    } else if (!g_module_symbol(m, "bta_drawing_module_abi", &abi_sym) ||
-               !g_module_symbol(m, "bta_drawing_module_init", &init_sym) ||
-               !abi_sym || !init_sym) {
-        drawing_error = g_strdup_printf("%s is not a drawing module", path);
-    } else if (((drawing_abi_fn)abi_sym)() != BTA_DRAWING_MODULE_ABI) {
-        drawing_error = g_strdup_printf("%s speaks drawing ABI %d, this runtime "
-                                        "%d -- rebuild it with this runtime",
-                                        path, ((drawing_abi_fn)abi_sym)(),
-                                        BTA_DRAWING_MODULE_ABI);
-    } else {
-        /* Never closed: the classes it registers live as long as the process. */
-        drawing_init = (drawing_init_fn)init_sym;
-        if (g_module_symbol(m, "bta_drawing_module_worker_init", &worker_sym))
-            drawing_worker_init = (drawing_init_fn)worker_sym;
-    }
-    if (!drawing_init && m)
-        g_module_close(m);
-    g_free(path);
 
     bool ok = drawing_init != NULL;
     g_mutex_unlock(&drawing_lock);
@@ -935,14 +878,14 @@ void bta_task_worker_host(JSContext *ctx, JSValueConst global)
 }
 
 /* What is still owed an answer: the same sum `run_console` adds up in the
- * graphical host, minus `Media`, which this host does not link. A `main` that
- * starts an `Http` request, a `Task` or a `Network.Reach` must not exit before
- * the answer arrives and its callback runs. */
+ * graphical host. A `main` that starts an `Http` request, a `Task`, a
+ * `Network.Reach` or a pipeline must not exit before the answer arrives and
+ * its callback runs; the media part, when it is loaded, says what it owes. */
 static int core_pending(void)
 {
     return bta_sys_pending() + bta_http_pending() + bta_socket_pending() +
            bta_serial_pending() + bta_task_pending() + bta_keyring_pending() +
-           bta_network_pending();
+           bta_network_pending() + (int)bta_parts_pending();
 }
 
 /* The services this host links, let go before the context, in the graphical
@@ -952,6 +895,7 @@ static void core_cleanup(void)
 {
     bta_task_cleanup();
     bta_sys_cleanup();
+    bta_parts_cleanup();
     bta_http_cleanup();
     bta_keyring_cleanup();
     bta_network_cleanup();
@@ -1243,6 +1187,19 @@ static int run_project(int argc, char **argv, bool testing, bool json,
     }
     if (!needs_drawing)
         drawing_install_getters(ctx, global);
+
+    /* The media part (`bintana-media`): `Media`, its elements and devices,
+     * and `AudioPlayer` -- the graphical host's engine without its `Video` --
+     * opened on the first touch of either name, so a `main` can decode,
+     * convert and play, and one that never does never maps GStreamer. Not
+     * installed, the refusing half of the same file stands in, as in the
+     * graphical host: `Media.Available` is false and the verbs say why. */
+    {
+        static const char *const media_names[] = { "Media", "AudioPlayer" };
+
+        bta_part_lazy(ctx, global, "media", bta_media_builtin(), media_names,
+                      (int)G_N_ELEMENTS(media_names));
+    }
 
     /* A library's native half loads before `rad.js` and before the project's
      * own sources, which is the contract `bta_plugin.h` states: `init` sees

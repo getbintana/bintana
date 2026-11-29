@@ -1556,7 +1556,15 @@ static bool install_globals(BtaApp *app)
     bta_http_init(ctx, global);
     bta_socket_init(ctx, global);
     bta_serial_init(ctx, global);
-    bta_media_init(ctx, global);
+    /* The runtime parts (`media`): which ones this host uses is settled when
+     * the class table is assembled, since a part may bring a widget row -- so
+     * the table is asked for first, and each part installs its globals. */
+    {
+        int n;
+
+        (void)bta_class_table(&n);
+    }
+    bta_parts_init(ctx, global);
 
     /*
      * A library the project named may carry native code -- `<name>/<name>.so`
@@ -1856,7 +1864,7 @@ void bta_app_free(BtaApp *app)
     bta_sys_cleanup();
     message_cleanup();
     bta_http_cleanup();
-    bta_media_cleanup();
+    bta_parts_cleanup();
     bta_printer_cleanup();
     bta_keyring_cleanup();
     bta_network_cleanup();
@@ -2046,7 +2054,7 @@ static gboolean console_idle(gpointer user_data)
     BtaApp *app = user_data;
 
     if (bta_sys_pending() + bta_http_pending() + bta_socket_pending() +
-        bta_serial_pending() + bta_media_pending() + bta_task_pending() +
+        bta_serial_pending() + bta_parts_pending() + bta_task_pending() +
         bta_keyring_pending() + bta_network_pending() > 0)
         return G_SOURCE_CONTINUE;
 
@@ -2218,7 +2226,7 @@ wait:
      * early -- while a callback runs, the loop is not dispatching this.
      */
     if (!app->quitting && bta_sys_pending() + bta_http_pending() +
-        bta_socket_pending() + bta_serial_pending() + bta_media_pending() +
+        bta_socket_pending() + bta_serial_pending() + bta_parts_pending() +
         bta_task_pending() + bta_keyring_pending() +
         bta_network_pending() > 0) {
         app->loop  = g_main_loop_new(NULL, FALSE);

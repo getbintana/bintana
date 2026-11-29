@@ -10059,7 +10059,21 @@ BtaClass *bta_class_table(int *count)
         bta_terminal_register();
         bta_tree_register();
         bta_table_register();
-        bta_media_register();
+        /* The runtime parts with widget classes -- `Video`, from the media
+         * part or the refusing half that stands in for it. Chosen here, while
+         * the table is assembled, because a row cannot be added later: the
+         * table is an array the rest of the runtime holds pointers into. */
+#ifdef BTA_META_ONLY
+        {
+            const BtaPart *media = bta_media_part();
+
+            if (media->register_classes)
+                media->register_classes();
+        }
+#else
+        bta_parts_use(bta_media_part());
+        bta_parts_register();
+#endif
     }
     *count = (int)class_rows->len;
     return (BtaClass *)class_rows->data;

@@ -11,6 +11,23 @@ three controls, a handler, a run -- and what got in the way.
 
 ### Runtime and libraries
 
+- **GStreamer is a runtime part, and a console program has `Media`.** Neither
+  `bintana` nor `bintana-gui` links GStreamer any more: `bintana-media` and
+  `bintana-gui-media` do, installed beside `bintana-drawing`. A `main` now has
+  `Media.Element`, `Media.Devices` and `AudioPlayer` -- it used to get an empty
+  object -- loaded the first time it touches them, so one that never does never
+  maps GStreamer. **`examples/convert`** is the shape of `ffmpeg -i in.flac
+  out.mp3`: anything GStreamer reads in, `.mp3`, `.ogg`, `.opus`, `.flac`,
+  `.wav` or `.m4a` out, tags kept. An installation without the parts still
+  runs: `Video`, `AudioPlayer` and `Media` exist, a form with a `Video` loads,
+  `Available` is false and playing says the part is not installed -- which is
+  what lets an application that plays nothing be packaged without GStreamer
+  and its plugins (the packaging step does not do that yet). One loader,
+  `BtaPart`, serves drawing and media, and is how the next optional engine
+  moves out of the hosts (`docs/extending.md`).
+- **A GStreamer signal with no arguments reaches its handler.**
+  `Element.On("no-more-pads", …)` subscribed and was never called: the
+  delivery dropped any signal that carried only its emitter.
 - **`Message` is a window of the runtime's own, and can be waited for.** It
   was GTK's alert: under Xfce a 131x97 box with no title, no icon and no
   margin, headed *Warning* or *Error* in English whatever the language. Now it

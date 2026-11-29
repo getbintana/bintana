@@ -35,10 +35,14 @@ echo "== building $BUILD"
 # the no-GTK link fails. The sanitizer suite does not run `tests/headless.sh`,
 # but `tests/smoke` still runs `bintana check`, which needs the metadata
 # document: an ordinary `build-meta` makes it below. Everything the suite
-# starts is built here: the core, the GUI it dispatches to, the drawing module,
-# and the plugins.
+# starts is built here: the core, the GUI it dispatches to, the runtime parts
+# (drawing, and media when this machine has GStreamer), and the plugins.
+parts=bintana-drawing
+if cmake --build "$BUILD" --target help 2>/dev/null | grep -q "bintana-gui-media"; then
+    parts="$parts bintana-media bintana-gui-media"
+fi
 cmake --build "$BUILD" -j"$(nproc)" \
-      --target bintana bintana-gui bintana-drawing \
+      --target bintana bintana-gui $parts \
                testplug testplug-bare testplug-old testplug-abi1 >/dev/null || exit 2
 
 # **`bintana check` still needs its metadata.** It is a document loaded by the

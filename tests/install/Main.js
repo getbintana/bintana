@@ -117,6 +117,7 @@ function Main() {
     contents(prefix);
     checkTool(prefix, work);
     drawsInstalled(prefix, work);
+    playsInstalled(prefix, work);
     pluginDev(prefix, work);
     launcher(prefix);
     entry(prefix);
@@ -292,6 +293,40 @@ function drawsInstalled(prefix, work) {
     check("...and the ledger it draws is a PDF",
           File.Exists(pdf) && File.LoadBytes(pdf).Slice(0, 4).ToText() === "%PDF",
           File.Exists(pdf) ? "not a PDF" : "no file");
+}
+
+/* --------------------------------------------------------------- media
+ *
+ * The media parts, by the same rule as drawing: each host finds its own part
+ * where this build installed it, which a listing of the tree does not prove.
+ * Both hosts run one `main` that builds an element -- the core through
+ * `bintana-media`, the graphical host through `bintana-gui-media` -- and a
+ * build with no GStreamer made neither, so there is nothing to ask.
+ */
+function playsInstalled(prefix, work) {
+    const ext = Environment.OS === "Windows" ? "dll" : "so";
+
+    if (!File.Exists(File.Join(BUILD, `bintana-media.${ext}`)))
+        return;
+
+    const parts = Directory.Files(prefix, { Pattern: "bintana-*media.*", Recursive: true });
+    check("installed both media parts", parts.length === 2, parts.join(", "));
+
+    const project = File.Join(work, "plays");
+    Directory.Make(project);
+    File.Save(File.Join(project, "project.btp"),
+              JSON.stringify({ name: "plays", id: "org.example.Plays", main: "Main",
+                               sources: ["Main.js"] }));
+    File.Save(File.Join(project, "Main.js"),
+              "function Main() { Media.Element(\"fakesink\"); print(Media.Available); }\n");
+
+    for (const host of ["bintana", "bintana-gui"]) {
+        const r = Exec.Wait([File.Join(prefix, "bin", host), project],
+                            { Timeout: 60000, Stderr: "separate" });
+
+        check(`the installed ${host} loads its installed media part`,
+              r.ExitCode === 0 && r.Output.trim() === "true", r.Errors || r.Output);
+    }
 }
 
 /* -------------------------------------------------------------- plugins
