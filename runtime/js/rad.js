@@ -866,7 +866,7 @@ GLOBAL.Toast = class Toast {
         return this;
     }
 
-    /** an error: red words and six seconds instead of three; answers the toast */
+    /** an error: an error icon before the words, and six seconds instead of three; answers the toast */
     Error() {
         this.error = true;
         return this;
@@ -907,10 +907,24 @@ GLOBAL.Toast = class Toast {
         panel.Radius      = 12;
         panel.Shadow      = "0 2 10 0 rgba(0,0,0,0.35)";
 
+        /* **An error is said with an icon, and the words keep the toast's own
+         * colour.** The panel is the theme's `osd` -- Adwaita's dark, see-
+         * through ground -- and the words used to wear `error`, a red made for
+         * a light page: on that ground "The server did not answer" could not
+         * be read (examples/notify), less still with the buttons under it
+         * showing through. The theme answers for the contrast of its own
+         * `osd` text; the icon says which kind of message it is. */
+        if (this.error) {
+            const icon = new Image();
+            icon.Icon   = "dialog-error-symbolic";
+            icon.VAlign = "Center";
+            icon.AccessibleName = Locale.Text("Error");
+            panel.Add(icon);
+        }
+
         const label = new Label();
         label.Text   = this.text;
         label.VAlign = "Center";
-        label.Style  = this.error ? "error" : "";
         panel.Add(label);
 
         if (this.action) {

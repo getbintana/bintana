@@ -14077,6 +14077,20 @@ class Form1 extends Form {
         eq("a second toast replaces the first", Toast.Current(this), second);
         eq("with its own words", second.Children[0].Text, "Replaced");
 
+        /* **An error says so with an icon; its words keep the toast's colour.**
+         * They wore `error`, a red made for a light page, on the theme's dark
+         * `osd` ground, and examples/notify's "The server did not answer"
+         * could not be read. */
+        const failed = Toast.New("Failed").Error().Duration(0).Show();
+        eq("an error toast opens with the error icon",
+           failed.Children[0].Icon, "dialog-error-symbolic");
+        eq("...the words after it", failed.Children[1].Text, "Failed");
+        check("...in the toast's own colour, not the error red",
+              !failed.Children[1].Style.split(" ").includes("error"), failed.Children[1].Style);
+        eq("and a plain toast has no icon", second.Children[0].Text, "Replaced");
+        const again = Toast.New("Replaced").Duration(0).Show();
+        eq("(the plain one back on top)", Toast.Current(this), again);
+
         let undone = false;
         const third = Toast.New("Deleted")
                            .Duration(0)

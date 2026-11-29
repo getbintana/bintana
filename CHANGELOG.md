@@ -103,6 +103,9 @@ three controls, a handler, a run -- and what got in the way.
   `ColumnSpacing`, and applied last on load it set the rows to the columns'
   gap -- `examples/qr`'s options came back 8 and 8 from 6 and 8. Equal, the
   two are written as `Spacing`; apart, as themselves.
+- **An error `Toast` says so with an icon, and its words keep the toast's
+  colour**: they wore the theme's error red on its dark `osd` ground, and
+  `examples/notify`'s "The server did not answer" could not be read.
 - **`Application.IconFolders`**: folders of icons a program adds to the theme
   after its project's `icons/` and its libraries', assigned whole -- the ones
   assigned before are taken out. What a program that shows another project's

@@ -18585,7 +18585,7 @@
           "Params": 0,
           "Signature": "()",
           "Returns": "",
-          "Doc": "an error: red words and six seconds instead of three; answers the toast",
+          "Doc": "an error: an error icon before the words, and six seconds instead of three; answers the toast",
           "Native": false
         },
         {

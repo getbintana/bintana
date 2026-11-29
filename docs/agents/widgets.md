@@ -1034,6 +1034,13 @@ control; a program drawing for paper pins its ink, as `lib/report` does and
   blocked -- a setter raises no `Select`. Found because the property grid's list
   editor assigns `Items`, so a list edited in the designer lost its declared
   `Index`.
+- **A `Toast`'s ground is the theme's `osd`, and red is not for it**
+  (2026-11-29). The panel wears `osd` -- Adwaita's dark, translucent grey, which
+  is the theme's and stays -- and `.Error()` gave the label `error`, a red made
+  for a light page: examples/notify's error toast could not be read, the
+  buttons under it showing through the letters. An error is now
+  `dialog-error-symbolic` before the words, which keep the `osd` colour the
+  theme answers for. `testToast` asserts the icon and the label's style.
 - **`gtk_icon_theme_add_search_path` only appends, but the list can be set
   whole** (`Application.IconFolders`, 2026-11-29). The runtime adds the
   project's and its libraries' `icons/` at start; a program that shows another
