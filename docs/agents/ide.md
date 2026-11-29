@@ -1740,8 +1740,9 @@ the program was closed by hand. Measured 2026-11-23, walking a new project.
 Walked 2026-11-28 on a private Xvfb at the IDE's starting size (1100x720), in
 Spanish: `hello`, `calculator`, `todo`, `notes`, `stopwatch`, in a second
 round `files`, `contacts`, `table`, `clients`, `bound` and `quote`, in a third
-`kanban`, `plan`, `report`, `charts`, `sales` and `agenda`, and in a fourth
-`drawing`, `viewer`, `sheets`, `composites`, `i18n` and `markdown`, each opened as a
+`kanban`, `plan`, `report`, `charts`, `sales` and `agenda`, in a fourth
+`drawing`, `viewer`, `sheets`, `composites`, `i18n` and `markdown`, and in a
+fifth `tictactoe`, `flood`, `vector`, `subclass`, `pomodoro` and `clock`, each opened as a
 copy, read, run and changed through the designer and the editor. What the IDE
 did wrong, each fixed and asserted in `tests/ide` (the runtime's half is in
 `layout.md` and `widgets.md`):
