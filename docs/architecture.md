@@ -269,6 +269,11 @@ loader, `bta_part.c`, serves both hosts.
   missing and where it was looked for. `bta_parts_init`, `bta_parts_cleanup`
   and `bta_parts_pending` walk the parts in use, so a playing pipeline keeps a
   console program alive in either host.
+- **Each host says what it has.** `bintana --parts` and `bintana-gui --parts`
+  print a line per part this host can have -- the file it opened, or the
+  sentence that says why not, a build without the library included -- and
+  `Application.Parts()` answers the same as `{ Name, File, Ready, Error }`.
+  Asking opens each part and installs none.
 
 ## One JSClassID, a prototype chain
 

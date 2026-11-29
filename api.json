@@ -13561,6 +13561,15 @@
           "Native": true
         },
         {
+          "Name": "Parts",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "{ Name, File, Ready, Error }[]",
+          "Doc": "the runtime's own parts this host can have -- `media` (GStreamer: `Video`, `AudioPlayer`, `Media`), and in a `main` also `drawing` -- **whether each is here**: `File` where it was found (or `null`), `Ready` whether it opened, `Error` why not, as a sentence: not installed (naming every place looked at), from another build, or a runtime built without the library. Asking opens each part and installs none. A packaged application may leave a part out; this is how it tells which, and `bintana --parts` is the same from a shell",
+          "Native": true
+        },
+        {
           "Name": "ProtectPrototype",
           "Kind": "Method",
           "Params": 0,

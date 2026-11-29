@@ -1080,6 +1080,12 @@ void  bta_part_lazy(JSContext *ctx, JSValueConst holder, const char *part,
                     const BtaPart *fallback,
                     const char *const *names, int count);
 
+/* What this host's parts are, each opened (not installed) to say so: a line
+ * per part for `--parts`, owned by the caller, and `Application.Parts()`. */
+char   *bta_parts_text(void);
+JSValue bta_application_parts(JSContext *ctx, JSValueConst this_val,
+                              int argc, JSValueConst *argv);
+
 void    bta_drain_jobs(JSRuntime *rt);   /* run pending promise callbacks */
 
 /* A Debug line from C, where there is no argv to join: threshold, Handler,

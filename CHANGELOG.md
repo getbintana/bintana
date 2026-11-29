@@ -25,6 +25,11 @@ three controls, a handler, a run -- and what got in the way.
   and its plugins (the packaging step does not do that yet). One loader,
   `BtaPart`, serves drawing and media, and is how the next optional engine
   moves out of the hosts (`docs/extending.md`).
+- **`bintana --parts` and `Application.Parts()` say which parts are here.**
+  One line per part the host can have -- the file it opened, or why not:
+  not installed (naming every place looked at), from another build, or a
+  runtime built without the library. A program that plays nothing on a
+  machine where a `Video` should play is one command away from the reason.
 - **A GStreamer signal with no arguments reaches its handler.**
   `Element.On("no-more-pads", …)` subscribed and was never called: the
   delivery dropped any signal that carried only its emitter.

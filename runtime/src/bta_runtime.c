@@ -1470,6 +1470,18 @@ static bool install_globals(BtaApp *app)
      */
     JS_SetPropertyStr(ctx, application, "Globals",
                       JS_NewCFunction(ctx, bta_application_globals, "Globals", 0));
+    /* Parts() -> { Name, File, Ready, Error }[]
+     *   the runtime's own parts this host can have -- `media` (GStreamer:
+     *   `Video`, `AudioPlayer`, `Media`), and in a `main` also `drawing` --
+     *   **whether each is here**: `File` where it was found (or `null`),
+     *   `Ready` whether it opened, `Error` why not, as a sentence: not
+     *   installed (naming every place looked at), from another build, or a
+     *   runtime built without the library. Asking opens each part and
+     *   installs none. A packaged application may leave a part out; this is
+     *   how it tells which, and `bintana --parts` is the same from a shell
+     */
+    JS_SetPropertyStr(ctx, application, "Parts",
+                      JS_NewCFunction(ctx, bta_application_parts, "Parts", 0));
     /* ProtectPrototype()
      *   refuse every new name on `Object.prototype`, so code loaded later
      *   cannot change every `for...in` in the program. Existing members can

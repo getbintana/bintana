@@ -12260,7 +12260,7 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   this the core stubbed `Media` as an empty object and `tests/media.sh` could
   only name `bintana-gui`; now **both hosts pass all its checks**, and
   `examples/convert` is a `main` that converts audio like `ffmpeg -i`.
-  Measured: `tests/media.sh` 75 checks in each host; with the parts absent (a
+  Measured: `tests/media.sh` 75 checks in each host (78 with `Parts`); with the parts absent (a
   host copied to a scratch directory) both say `media is not installed:
   bintana[-gui]-media.so is in none of:` and the two paths. On Fedora
   `ldd bintana-gui` still lists libgstreamer -- through `libgtk-4.so.1`, whose
@@ -15118,6 +15118,11 @@ loader, `bta_part.c`, serves both hosts.
   missing and where it was looked for. `bta_parts_init`, `bta_parts_cleanup`
   and `bta_parts_pending` walk the parts in use, so a playing pipeline keeps a
   console program alive in either host.
+- **Each host says what it has.** `bintana --parts` and `bintana-gui --parts`
+  print a line per part this host can have -- the file it opened, or the
+  sentence that says why not, a build without the library included -- and
+  `Application.Parts()` answers the same as `{ Name, File, Ready, Error }`.
+  Asking opens each part and installs none.
 
 ## One JSClassID, a prototype chain
 
@@ -16586,6 +16591,7 @@ bintana check ~/my-project                # what the IDE's Project -> Check find
 bintana check --strict ~/my-project       # ...with warnings failing the run too
 bintana check --fix ~/my-project          # apply the unambiguous Label.For fixes
 bintana --version                        # the runtime's own release
+bintana --parts                          # which parts (drawing, media) are installed, or why not
 ```
 
 A `project.btp` has its own type, declared by `share/mime/packages/bintana.xml`
@@ -17620,14 +17626,19 @@ for ever). `tests/media.sh` sets `MALLOC_PERTURB_=165`, without which
 **Both hosts run it**: `bintana-gui` (the default) through `bintana-gui-media`,
 and the core -- `BINTANA=./build/bintana tests/media.sh` -- through
 `bintana-media`, which a `main` opens on its first touch of `Media`. CI runs it
-both ways, 75 checks each, `decodebin`'s `no-more-pads` among them: a signal
-with no arguments, which the marshaller used to drop. It also runs in CI with
+both ways, 78 checks each, `decodebin`'s `no-more-pads` among them -- a signal
+with no arguments, which the marshaller used to drop -- and
+`Application.Parts()`, whose `media` row must be ready exactly when `Media` is
+available, with a file when it is and a reason when not (6 checks in a build
+with no GStreamer or no part installed). It also runs in CI with
 the hidden-GStreamer build beside it: `no-gst` builds with a `pkg-config` that
 answers no for `gstreamer-1.0` and runs `tests/media.sh` against *both of that
 build's hosts*, which is the only build that proves the refusal half compiles
 and runs (`Media.Available` false, `Media.Element` naming the package).
 `tests/headless.sh` runs `examples/convert` in the core -- `win.wav` to Ogg
-Vorbis, then the same again refused for an output that is already there.
+Vorbis, then the same again refused for an output that is already there -- and
+`--parts` in both hosts, in the build tree and copied to a directory with no
+part beside them, where each says `not installed` and the places it looked.
 
 ## ODBC, which needs a driver
 

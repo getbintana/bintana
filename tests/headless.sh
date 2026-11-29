@@ -385,6 +385,28 @@ else
     echo "no media part beside $BINTANA_CORE: the convert example is not run"
 fi
 
+# `--parts` says which parts each host has, from the binary alone: in the build
+# tree the core names drawing and media and the graphical host media, each
+# with the file beside it (or the build's reason); copied where no part is,
+# each says "not installed" and names the places it looked.
+gui="$(dirname "$BINTANA_CORE")/bintana-gui"
+lonely="$tmp/lonely/bin"
+mkdir -p "$lonely"
+cp "$BINTANA_CORE" "$gui" "$lonely/"
+if "$BINTANA_CORE" --parts | grep -q '^drawing  /' &&
+   "$BINTANA_CORE" --parts | grep -q '^media    ' &&
+   "$gui" --parts | grep -q '^media    ' &&
+   "$lonely/bintana" --parts | grep -q '^drawing  drawing is not installed: ' &&
+   "$lonely/bintana-gui" --parts | grep -q '^media    \(media is not installed\|this runtime was built without\)'; then
+    echo "--parts says where each part is, and why one is not"
+else
+    echo "--parts did not say which parts there are:" >&2
+    "$BINTANA_CORE" --parts >&2
+    "$lonely/bintana" --parts >&2
+    "$lonely/bintana-gui" --parts >&2
+    fail=1
+fi
+
 # `Drawing` is the document half of `DrawingArea`: a PNG and a PDF with no
 # control and no display, through Painter, Metrics and Bitmap. Both hosts draw
 # the same document; the fixture prints only what is stable across them.

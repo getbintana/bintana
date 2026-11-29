@@ -78,6 +78,8 @@ static void usage(bool error)
         "  --version print the runtime's own release and exit.  An\n"
         "            application's version is Application.Version, and the\n"
         "            protocol a plugin speaks is BTA_PLUGIN_ABI.\n"
+        "  --parts   say which of the runtime's parts (media) are installed\n"
+        "            beside it, where, or why not, and exit.\n"
         "  --debug   stop and wait for a debugger before the project runs.\n"
         "            Events go out on descriptor 3 and commands come in on\n"
         "            stdin; the IDE is what speaks it.\n"
@@ -431,6 +433,16 @@ int main(int argc, char **argv)
          */
         if (!dir && !strcmp(argv[i], "--version")) {
             char *text = g_strdup_printf("bintana %s\n", BTA_VERSION_STRING);
+
+            say_text(text, false);
+            g_free(text);
+            g_ptr_array_unref(rest);
+            return 0;
+        }
+        /* Which of the runtime's parts this host has, where, or why not --
+         * the question a packaged application that plays nothing raises. */
+        if (!dir && !strcmp(argv[i], "--parts")) {
+            char *text = bta_parts_text();
 
             say_text(text, false);
             g_free(text);

@@ -69,7 +69,7 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   this the core stubbed `Media` as an empty object and `tests/media.sh` could
   only name `bintana-gui`; now **both hosts pass all its checks**, and
   `examples/convert` is a `main` that converts audio like `ffmpeg -i`.
-  Measured: `tests/media.sh` 75 checks in each host; with the parts absent (a
+  Measured: `tests/media.sh` 75 checks in each host (78 with `Parts`); with the parts absent (a
   host copied to a scratch directory) both say `media is not installed:
   bintana[-gui]-media.so is in none of:` and the two paths. On Fedora
   `ldd bintana-gui` still lists libgstreamer -- through `libgtk-4.so.1`, whose

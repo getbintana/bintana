@@ -156,6 +156,7 @@ bintana check ~/my-project                # what the IDE's Project -> Check find
 bintana check --strict ~/my-project       # ...with warnings failing the run too
 bintana check --fix ~/my-project          # apply the unambiguous Label.For fixes
 bintana --version                        # the runtime's own release
+bintana --parts                          # which parts (drawing, media) are installed, or why not
 ```
 
 A `project.btp` has its own type, declared by `share/mime/packages/bintana.xml`

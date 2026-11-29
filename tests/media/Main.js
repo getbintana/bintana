@@ -754,6 +754,20 @@ function data_chunk(bytes) {
 }
 
 function Main() {
+    /* The runtime says whether its media part is here, and that agrees with
+     * what `Media` answers: ready where the part opened, and otherwise a
+     * sentence -- not installed, or built without GStreamer. */
+    const part = Application.Parts().find((p) => p.Name === "media");
+    check("Application.Parts() names the media part", part !== undefined);
+    if (part) {
+        check("...ready exactly when Media is available", part.Ready === Media.Available,
+              `Ready ${part.Ready}, Available ${Media.Available}`);
+        check("...with a file when ready and a reason when not",
+              part.Ready ? typeof part.File === "string" && part.Error === null
+                         : typeof part.Error === "string" && part.Error.length > 0,
+              JSON.stringify(part));
+    }
+
     if (!Media.Available) {
         /* A runtime built without GStreamer: the global is there, `Available`
          * is false, and the verbs refuse with the one sentence. */

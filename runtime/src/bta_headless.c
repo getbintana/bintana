@@ -243,6 +243,8 @@ static void install_application(JSContext *ctx, JSValueConst global,
                                       "FreeNames", 1));
     JS_SetPropertyStr(ctx, application, "Globals",
                       JS_NewCFunction(ctx, bta_application_globals, "Globals", 0));
+    JS_SetPropertyStr(ctx, application, "Parts",
+                      JS_NewCFunction(ctx, bta_application_parts, "Parts", 0));
     JS_SetPropertyStr(ctx, application, "LibraryPath",
                       JS_NewCFunction(ctx, bta_application_library_path,
                                       "LibraryPath", 2));
@@ -1583,6 +1585,7 @@ static void usage_to(FILE *to)
           "       bintana check [--json] [--strict] [--components <file>] [--fix] <project-dir|project.btp>\n"
           "       bintana apps [list] [--json] | files <id> | remove <id>...\n"
           "       bintana --version\n"
+          "       bintana --parts\n"
           "\n"
           "This is the console core.  It runs a project's \"main\" with no\n"
           "display, and hands a project that declares \"startup\" to\n"
@@ -1592,6 +1595,8 @@ static void usage_to(FILE *to)
           "\n"
           "  --version print the runtime's own release and exit.  An\n"
           "            application's version is Application.Version.\n"
+          "  --parts   say which of the runtime's parts (drawing, media)\n"
+          "            are installed beside it, where, or why not, and exit.\n"
           "  --debug   stop and wait for a debugger before the project runs.\n"
           "            Events go out on descriptor 3 and commands come in on\n"
           "            stdin; the IDE is what speaks it.\n"
@@ -1702,6 +1707,13 @@ int main(int argc, char **argv)
 
     if (argc >= 2 && (!strcmp(argv[1], "--version") || !strcmp(argv[1], "-v"))) {
         printf("bintana %s\n", BTA_VERSION_STRING);
+        return 0;
+    }
+    if (argc >= 2 && !strcmp(argv[1], "--parts")) {
+        char *text = bta_parts_text();
+
+        fputs(text, stdout);
+        g_free(text);
         return 0;
     }
     if (argc >= 2 && (!strcmp(argv[1], "-h") || !strcmp(argv[1], "--help"))) {

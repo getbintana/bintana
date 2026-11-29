@@ -36,6 +36,7 @@
 
 typedef struct {
     const BtaPart *part;    /* NULL when not to be had */
+    char          *path;    /* the file found, even one refused; NULL when none */
     char          *error;   /* why not, when not */
 } PartSlot;
 
@@ -128,7 +129,7 @@ static void part_load(const char *name, PartSlot *slot)
     }
     if (!slot->part && m)
         g_module_close(m);
-    g_free(path);
+    slot->path = path;
 }
 
 static PartSlot *part_slot(const char *name)
@@ -367,4 +368,97 @@ void bta_part_lazy(JSContext *ctx, JSValueConst holder, const char *part,
                                 JS_PROP_CONFIGURABLE | JS_PROP_ENUMERABLE);
         JS_FreeAtom(ctx, a);
     }
+}
+
+/* -------------------------------------------------------------- what there is
+ *
+ * The parts this host can have, and for one this build did not make, why --
+ * so "why is there no video" has an answer from the binary itself:
+ * `bintana --parts`, `bintana-gui --parts` and `Application.Parts()`. Asking
+ * opens each part (and maps what it links) but installs none.
+ */
+typedef struct {
+    const char *name;
+    const char *unbuilt;   /* NULL when this build made the part */
+} KnownPart;
+
+static const KnownPart known_parts[] = {
+#ifdef BTA_HEADLESS
+    { "drawing", NULL },
+#endif
+#ifdef BTA_MEDIA_PART
+    { "media", NULL },
+#else
+    { "media", "this runtime was built without GStreamer, so there is no media part" },
+#endif
+};
+
+typedef struct {
+    const char *name;
+    char       *file;     /* owned; NULL when none was found */
+    bool        ready;
+    char       *error;    /* owned; NULL when ready */
+} PartState;
+
+static void part_state(const KnownPart *k, PartState *out)
+{
+    out->name  = k->name;
+    out->file  = NULL;
+    out->ready = false;
+    out->error = NULL;
+    if (k->unbuilt) {
+        out->error = g_strdup(k->unbuilt);
+        return;
+    }
+    out->ready = bta_part_open(k->name) != NULL;
+
+    g_mutex_lock(&part_lock);
+    PartSlot *slot = g_hash_table_lookup(part_slots, k->name);
+    out->file  = g_strdup(slot->path);
+    out->error = out->ready ? NULL : g_strdup(slot->error);
+    g_mutex_unlock(&part_lock);
+}
+
+static void part_state_clear(PartState *s)
+{
+    g_free(s->file);
+    g_free(s->error);
+}
+
+char *bta_parts_text(void)
+{
+    GString *s = g_string_new(NULL);
+
+    for (size_t i = 0; i < G_N_ELEMENTS(known_parts); i++) {
+        PartState st;
+
+        part_state(&known_parts[i], &st);
+        g_string_append_printf(s, "%-8s %s\n", st.name,
+                               st.ready ? st.file : st.error);
+        part_state_clear(&st);
+    }
+    return g_string_free(s, FALSE);
+}
+
+JSValue bta_application_parts(JSContext *ctx, JSValueConst this_val,
+                              int argc, JSValueConst *argv)
+{
+    JSValue list = JS_NewArray(ctx);
+
+    (void)this_val; (void)argc; (void)argv;
+    for (size_t i = 0; i < G_N_ELEMENTS(known_parts); i++) {
+        PartState st;
+        JSValue   row = JS_NewObject(ctx);
+
+        part_state(&known_parts[i], &st);
+        JS_SetPropertyStr(ctx, row, "Name", JS_NewString(ctx, st.name));
+        JS_SetPropertyStr(ctx, row, "File",
+                          st.file ? JS_NewString(ctx, st.file) : JS_NULL);
+        JS_SetPropertyStr(ctx, row, "Ready", JS_NewBool(ctx, st.ready));
+        JS_SetPropertyStr(ctx, row, "Error",
+                          st.error ? JS_NewString(ctx, st.error) : JS_NULL);
+        JS_SetPropertyUint32(ctx, list, (uint32_t)i, row);
+        part_state_clear(&st);
+    }
+    return list;
 }
