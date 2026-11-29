@@ -84,3 +84,12 @@ msgstr "El día siguiente"
 
 msgid "Any day at all"
 msgstr "Cualquier día"
+
+msgid "Date"
+msgstr "Fecha"
+
+msgid "Cannot read {0}: {1}"
+msgstr "No se puede leer {0}: {1}"
+
+msgid "{0}"
+msgstr "{0}"

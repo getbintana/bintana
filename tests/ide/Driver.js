@@ -12145,6 +12145,23 @@ function* p_strings(ide) {
     check("every library's prose is in its own Spanish catalogue", libMissing.length === 0,
           libMissing.join("\n"));
 
+    /* **And an example that ships Spanish ships all of it.** examples/i18n --
+     * the example *about* translation -- had its *Anchors...* button and two
+     * accessible names in English in the middle of its Spanish window: the
+     * catalogue was written by hand and the form had grown since. */
+    const exMissing = [];
+    for (const name of Directory.List(exRoot)) {
+        const es = File.Join(exRoot, name, "po", "es.po");
+        if (!File.Exists(es)) continue;
+        const ex = new Strings({ project: File.Join(exRoot, name),
+                                 classes: { componentTextProperties: () => null } });
+        const have = Locale.Read(es).filter((e) => e.msgid && e.forms && e.forms[0]);
+        for (const id of ex.collect().map((e) => e.msgid))
+            if (!have.some((e) => e.msgid === id)) exMissing.push(`${name}: "${id}"`);
+    }
+    check("every example with a Spanish catalogue translates all its prose",
+          exMissing.length === 0, exMissing.join("\n"));
+
     /* --- the template ---------------------------------------------------- */
     ide.catalogues.update();
     yield* until(() => File.Exists(File.Join(TMP, "po",
@@ -12544,16 +12561,42 @@ function* p_strings(ide) {
         };
         try {
             ide.catalogues.update();
+            yield* until(() => told.length > 0 || Toast.Current(ide) !== null, 200);
+            if (Application.HasCommand("msgmerge")) {
+                /* **What the merge left untranslated is the next step**, so it
+                 * is said: every string came into this empty catalogue with no
+                 * msgstr, and the answer used to be the same Toast as a
+                 * catalogue with nothing to do (examples/i18n). */
+                check("a catalogue left with strings to translate says how many, in a Message",
+                      told.length === 1 && /es\.po: \d+ strings to translate/.test(told[0]),
+                      JSON.stringify(told));
+                eq("...and not a Toast", Toast.Current(ide), null);
+
+                /* And a catalogue with nothing left is the Toast. Written by
+                 * hand and handed to the report: a second msgmerge brings its
+                 * own fuzzy guesses, which are honestly left to do. */
+                const esPath = File.Join(poDir, "es.po");
+                File.Save(esPath, 'msgid ""\nmsgstr ""\n\nmsgid "Hello"\nmsgstr "Hola"\n');
+                told.length = 0;
+                const realWarnings = ide.strings.warnings;
+                ide.strings.warnings = [];
+                try {
+                    ide.catalogues.report([{}], ["es.po"], File.Join(poDir, "x.pot"));
+                } finally {
+                    ide.strings.warnings = realWarnings;
+                }
+                yield* until(() => told.length > 0 || Toast.Current(ide) !== null, 200);
+                const toast = Toast.Current(ide);
+                check("a catalogue brought up to date is a Toast over the window",
+                      !!toast && toast.Children[0].Text.includes("Updated: es.po."),
+                      toast ? toast.Children[0].Text : JSON.stringify(told));
+                eq("and no window to close", told.length, 0);
+            }
         } finally {
             ide.strings.collect = realCollect;
         }
-        yield* until(() => told.length > 0 || Toast.Current(ide) !== null, 200);
         if (Application.HasCommand("msgmerge")) {
-            const toast = Toast.Current(ide);
-            check("a catalogue brought up to date is a Toast over the window",
-                  !!toast && toast.Children[0].Text.includes("Updated: es.po."),
-                  toast ? toast.Children[0].Text : JSON.stringify(told));
-            eq("and no window to close", told.length, 0);
+            /* asserted above */
         } else {
             check("without msgmerge, the way round it is a Message",
                   told.length === 1 && told[0].includes("msgmerge is not installed"),

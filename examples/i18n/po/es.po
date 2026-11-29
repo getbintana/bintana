@@ -14,7 +14,7 @@ msgstr ""
 msgid "Layout under translation"
 msgstr "El layout bajo traducción"
 
-msgid "The same three buttons, laid out four ways. The dashed line is where the box above them ends."
+msgid "The same three buttons, laid out four ways. The blue line marks where each row's room ends."
 msgstr "Los mismos tres botones, dispuestos de cuatro maneras. La línea azul marca dónde termina el espacio de cada fila."
 
 msgid "1. Coordinates, no slack"
@@ -51,7 +51,7 @@ msgid "Anchors under translation"
 msgstr "Las anclas bajo traducción"
 
 msgid "Drawn at 460 wide. Resize the window and press Measure."
-msgstr "Dibujado a 460 de ancho. Cambiá el tamaño de la ventana y apretá Medir."
+msgstr "Dibujado a 460 de ancho. Agrandá la ventana y apretá Medir de nuevo."
 
 msgid "Start"
 msgstr "Principio"
@@ -64,3 +64,12 @@ msgstr "Final"
 
 msgid "Save"
 msgstr "Guardar los cambios"
+
+msgid "Anchors..."
+msgstr "Anclas..."
+
+msgid "Fill"
+msgstr "Relleno"
+
+msgid "Report"
+msgstr "Informe"

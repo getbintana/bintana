@@ -407,6 +407,21 @@ export class Translations {
      * goes through the catalogue: this was a window in English in an IDE
      * running in Spanish, the one answer of the command a learner runs first.
      */
+    /** how many entries of a catalogue are empty or fuzzy -- what is left to do */
+    static pending(path) {
+        let n = 0;
+        try {
+            for (const entry of Locale.Read(path)) {
+                if (!entry.msgid) continue;
+                if ((entry.flags || []).includes("fuzzy") ||
+                    !(entry.forms || []).some((f) => f !== "")) n++;
+            }
+        } catch (e) {
+            return 0;     /* unreadable: msgmerge has said so already */
+        }
+        return n;
+    }
+
     report(found, merged, pot) {
         const lines = [Locale.Plural("{0} string extracted.",
                                      "{0} strings extracted.", found.length)];
@@ -425,6 +440,20 @@ export class Translations {
          * loud. */
         if (!Directory.List(this.dir, "*.po").length) {
             lines.push(Locale.Text("There is no catalogue yet: Project > New translation starts one from this template."));
+        }
+        /*
+         * **What is left to translate is the next step, so it is said.** The
+         * merge adds every new string untranslated, and the answer was "Updated:
+         * es.po." and nothing else: examples/i18n came out of it with three
+         * strings English in its Spanish window and a Toast that read as done.
+         * Counted the way the catalogue editor marks them -- empty or fuzzy.
+         */
+        for (const name of merged) {
+            const todo = Translations.pending(File.Join(this.dir, name));
+            if (todo) lines.push(Locale.Plural(
+                "{1}: {0} string to translate (double-click it among the project's files).",
+                "{1}: {0} strings to translate (double-click it among the project's files).",
+                todo, name));
         }
         const warnings = this.ide.strings.warnings;
         if (warnings.length) {

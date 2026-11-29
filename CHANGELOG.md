@@ -260,6 +260,8 @@ three controls, a handler, a run -- and what got in the way.
   360.
 - **The property grid no longer offers `Designing` or `Modified`**, which the
   file never keeps; `Designing` was the first row of a component's root.
+- **Update translations says how many strings each catalogue has left**, in a
+  Message, instead of the Toast that read as done.
 
 ### Examples
 

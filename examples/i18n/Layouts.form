@@ -15,7 +15,7 @@
       "properties": {
         "Alignment": "Left",
         "Margin": 12,
-        "Text": "The same three buttons, laid out four ways. The dashed line is where the box above them ends.",
+        "Text": "The same three buttons, laid out four ways. The blue line marks where each row's room ends.",
         "Wrap": true
       }
     },

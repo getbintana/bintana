@@ -1807,6 +1807,14 @@ did wrong, each fixed and asserted in `tests/ide` (the runtime's half is in
 - **The grid offers no `Designing` or `Modified`** (`NOT_DESIGNED` in
   `PropertyGrid.js`): settable, so `PropertyNames` lists them, and in the
   serialiser's `NOT_SAVED`. A component's root showed `Designing` first.
+- **Update translations counts what each catalogue has left**
+  (`Translations.pending`, the catalogue editor's rule: empty or fuzzy) and
+  says it in a Message. `examples/i18n` came out of it with three strings in
+  English and a Toast. The `strings` phase also holds every example that ships
+  `po/es.po` to translating all its prose -- `i18n`, `agenda` and `flood` did
+  not. A second `msgmerge` over a catalogue filled by its own msgids marked
+  one entry fuzzy (msgmerge's guess, honestly left to do), so the Toast case
+  is asserted through `report` with a catalogue written by hand.
 - **The report designer's band names are translated and stay in the margin**:
   *Report header* and the rest were English, and drawn over the band's own
   content (the logo, the *Category* heading) since nothing held them to the

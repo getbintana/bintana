@@ -69,3 +69,7 @@ msgstr "En {0} de {1} jugadas"
 #: MainForm.js:180
 msgid "{0} of {1} cells flooded"
 msgstr "{0} de {1} celdas inundadas"
+
+#: MainForm.form: CmbSize.AccessibleName
+msgid "Size"
+msgstr "Tamaño"

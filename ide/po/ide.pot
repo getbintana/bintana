@@ -33,7 +33,7 @@ msgstr ""
 #: forms/MenuForm.form: BtnDelete.Text
 #: forms/RecordForm.form: BtnRecDel.Text
 #: forms/ReportForm.form: BtnDelete.Text
-#: forms/MainForm.js:3585
+#: forms/MainForm.js:3592
 #: modules/FormFiles.js:726
 msgid "Delete"
 msgstr ""
@@ -590,7 +590,7 @@ msgstr ""
 
 #: forms/IconForm.form: IconForm.Text
 #: forms/AppForm.js:100
-#: modules/PropertyGrid.js:1085
+#: modules/PropertyGrid.js:1096
 msgid "Choose an icon"
 msgstr ""
 
@@ -678,7 +678,7 @@ msgstr ""
 
 #: forms/LogForm.form: LogForm.Text
 #: forms/MainForm.form: menu MnuGitLog
-#: forms/MainForm.js:3593
+#: forms/MainForm.js:3600
 #: modules/Data.js:297
 #: modules/Data.js:298
 #: modules/Data.js:767
@@ -1052,7 +1052,7 @@ msgid "_Help"
 msgstr ""
 
 #: forms/MainForm.form: menu MnuAbout
-#: forms/MainForm.js:3929
+#: forms/MainForm.js:3936
 msgid "About Bintana"
 msgstr ""
 
@@ -2190,7 +2190,7 @@ msgstr ""
 #: modules/Exporter.js:124
 #: modules/Recovery.js:356
 #: modules/TabSet.js:1422
-#: modules/Translations.js:437
+#: modules/Translations.js:466
 msgid "{0}"
 msgstr ""
 
@@ -2644,63 +2644,63 @@ msgstr ""
 msgid "Create a git repository in {0}?"
 msgstr ""
 
-#: forms/MainForm.js:3503
+#: forms/MainForm.js:3510
 msgid "(no branches yet)"
 msgstr ""
 
-#: forms/MainForm.js:3510
+#: forms/MainForm.js:3517
 msgid "(no other branch)"
 msgstr ""
 
-#: forms/MainForm.js:3544
+#: forms/MainForm.js:3551
 msgid "Switch branch"
 msgstr ""
 
-#: forms/MainForm.js:3548
+#: forms/MainForm.js:3555
 msgid "Switch"
 msgstr ""
 
-#: forms/MainForm.js:3563
+#: forms/MainForm.js:3570
 msgid "New branch"
 msgstr ""
 
-#: forms/MainForm.js:3563
+#: forms/MainForm.js:3570
 msgid "Called"
 msgstr ""
 
-#: forms/MainForm.js:3583
+#: forms/MainForm.js:3590
 msgid "Delete a branch"
 msgstr ""
 
-#: forms/MainForm.js:3584
+#: forms/MainForm.js:3591
 msgid "Delete {0}? Anything committed only there would be refused rather than lost."
 msgstr ""
 
-#: forms/MainForm.js:3682
+#: forms/MainForm.js:3689
 msgid "Clone a repository"
 msgstr ""
 
-#: forms/MainForm.js:3682
+#: forms/MainForm.js:3689
 msgid "From"
 msgstr ""
 
-#: forms/MainForm.js:3690
+#: forms/MainForm.js:3697
 msgid "Clone into"
 msgstr ""
 
-#: forms/MainForm.js:3932
+#: forms/MainForm.js:3939
 msgid "Version {0}, on Bintana {1}"
 msgstr ""
 
-#: forms/MainForm.js:3934
+#: forms/MainForm.js:3941
 msgid "On Bintana {0}"
 msgstr ""
 
-#: forms/MainForm.js:3936
+#: forms/MainForm.js:3943
 msgid "A RAD environment in the spirit of Visual Basic and Gambas: QuickJS embedded in a GTK4 runtime. The IDE is written in Bintana and runs on it with no privileges of its own."
 msgstr ""
 
-#: forms/MainForm.js:3937
+#: forms/MainForm.js:3944
 msgid "Copyright © 2026 Matias De lellis — MIT License"
 msgstr ""
 
@@ -2737,7 +2737,7 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: forms/MainForm.js:3545
+#: forms/MainForm.js:3552
 msgid "There is {0} change here. Switching keeps it, unless the two branches disagree about the same file."
 msgid_plural "There are {0} changes here. Switching keeps them, unless the two branches disagree about the same file."
 msgstr[0] ""
@@ -2759,19 +2759,19 @@ msgid ""
 "is not there any more."
 msgstr ""
 
-#: forms/MainForm.js:3830
+#: forms/MainForm.js:3837
 msgid "Open a form to preview it."
 msgstr ""
 
-#: forms/MainForm.js:3853
+#: forms/MainForm.js:3860
 msgid "Open a form's design to edit its menus."
 msgstr ""
 
-#: forms/MainForm.js:3872
+#: forms/MainForm.js:3879
 msgid "Open a form's design to edit its commands."
 msgstr ""
 
-#: forms/MainForm.js:3908
+#: forms/MainForm.js:3915
 msgid "Open a form's design to edit its tab order."
 msgstr ""
 
@@ -2817,7 +2817,7 @@ msgid ""
 "{1}"
 msgstr ""
 
-#: forms/MainForm.js:3707
+#: forms/MainForm.js:3714
 #: modules/FormFiles.js:429
 #: modules/FormFiles.js:610
 #: modules/Tests.js:96
@@ -3299,7 +3299,7 @@ msgstr ""
 #: modules/Data.js:132
 #: modules/Data.js:257
 #: modules/Data.js:343
-#: modules/PropertyGrid.js:762
+#: modules/PropertyGrid.js:773
 msgid "Data"
 msgstr ""
 
@@ -3546,74 +3546,74 @@ msgid_plural "{1}: {0} changes are not taken while it runs (see Problems)."
 msgstr[0] ""
 msgstr[1] ""
 
-#: modules/Designer.js:1120
+#: modules/Designer.js:1154
 msgid "Hidden when the program runs: it prints and saves all the same."
 msgstr ""
 
-#: modules/Designer.js:1121
+#: modules/Designer.js:1155
 msgid "Shown when the program runs. Visible = false keeps it off the window; it still prints and saves."
 msgstr ""
 
-#: modules/Designer.js:2184
+#: modules/Designer.js:2242
 msgid ""
 "Nothing to arrange: those controls overlap, so no row or column can be read from them.\n"
 msgstr ""
 
-#: modules/Designer.js:3174
+#: modules/Designer.js:3232
 msgid ""
 "{0} moved into {1}\n"
 msgstr ""
 
-#: modules/Designer.js:3175
+#: modules/Designer.js:3233
 msgid ""
 "{0} moved into the form\n"
 msgstr ""
 
-#: modules/Designer.js:3660
+#: modules/Designer.js:3738
 msgid ""
 "Components are not copied yet.\n"
 msgstr ""
 
-#: modules/Designer.js:3693
+#: modules/Designer.js:3771
 msgid ""
 "Nothing to paste: the clipboard holds no controls.\n"
 msgstr ""
 
-#: modules/Designer.js:3909
+#: modules/Designer.js:3987
 msgid "the menu bar"
 msgstr ""
 
-#: modules/Designer.js:4069
+#: modules/Designer.js:4147
 msgid ""
 "Renamed {0} to {1} ({2} in the code)\n"
 msgstr ""
 
-#: modules/Designer.js:4070
+#: modules/Designer.js:4148
 #: modules/FormFiles.js:515
 #: modules/FormFiles.js:624
 msgid ""
 "Renamed {0} to {1}\n"
 msgstr ""
 
-#: modules/Designer.js:2264
+#: modules/Designer.js:2322
 msgid "Arranged {0} control into {1}"
 msgid_plural "Arranged {0} controls into {1}"
 msgstr[0] ""
 msgstr[1] ""
 
-#: modules/Designer.js:2266
+#: modules/Designer.js:2324
 msgid "Arranged {0} control on the form"
 msgid_plural "Arranged {0} controls on the form"
 msgstr[0] ""
 msgstr[1] ""
 
-#: modules/Designer.js:2268
+#: modules/Designer.js:2326
 msgid "; {0} overlapping one stays placed by coordinate in a panel of its own"
 msgid_plural "; {0} overlapping ones stay placed by coordinate in a panel of their own"
 msgstr[0] ""
 msgstr[1] ""
 
-#: modules/Designer.js:3851
+#: modules/Designer.js:3929
 msgid ""
 "{1} is still in {2}; that name will not be given to another control.\n"
 msgid_plural ""
@@ -3621,35 +3621,35 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: modules/Designer.js:1290
+#: modules/Designer.js:1324
 msgid "{0} holds controls of its own, so there is nothing to draw an item in."
 msgstr ""
 
-#: modules/Designer.js:1567
+#: modules/Designer.js:1601
 msgid ""
 "An aspect frame holds one child.\n"
 "Put a container in it to hold more."
 msgstr ""
 
-#: modules/Designer.js:1574
-#: modules/Designer.js:3731
+#: modules/Designer.js:1608
+#: modules/Designer.js:3809
 msgid ""
 "A split holds exactly two children.\n"
 "Put a container in one of its halves to hold more."
 msgstr ""
 
-#: modules/Designer.js:3964
-#: modules/Designer.js:4047
+#: modules/Designer.js:4042
+#: modules/Designer.js:4125
 msgid ""
 "The code already has handlers for {0}: {1}.\n"
 "Rename or delete them first."
 msgstr ""
 
-#: modules/Designer.js:4028
+#: modules/Designer.js:4106
 msgid "\"{0}\" is not usable as a control name."
 msgstr ""
 
-#: modules/Designer.js:4034
+#: modules/Designer.js:4112
 msgid "There is already a control named {0}."
 msgstr ""
 
@@ -4196,97 +4196,97 @@ msgstr ""
 msgid "Connections"
 msgstr ""
 
-#: modules/PropertyGrid.js:569
+#: modules/PropertyGrid.js:577
 #: modules/Workspace.js:429
 msgid "Inspector"
 msgstr ""
 
-#: modules/PropertyGrid.js:760
+#: modules/PropertyGrid.js:771
 msgid "Essential"
 msgstr ""
 
-#: modules/PropertyGrid.js:764
+#: modules/PropertyGrid.js:775
 msgid "Appearance"
 msgstr ""
 
-#: modules/PropertyGrid.js:765
+#: modules/PropertyGrid.js:776
 msgid "Layout"
 msgstr ""
 
-#: modules/PropertyGrid.js:766
+#: modules/PropertyGrid.js:777
 msgid "Behaviour"
 msgstr ""
 
-#: modules/PropertyGrid.js:900
+#: modules/PropertyGrid.js:911
 msgid "Back to the theme's"
 msgstr ""
 
-#: modules/PropertyGrid.js:966
+#: modules/PropertyGrid.js:977
 msgid "Fill with a sample"
 msgstr ""
 
-#: modules/PropertyGrid.js:968
+#: modules/PropertyGrid.js:979
 msgid "How many the designer shows; the application decides the real number"
 msgstr ""
 
-#: modules/PropertyGrid.js:978
+#: modules/PropertyGrid.js:989
 msgid "The page the application opens on. Which page the designer shows is only where you are looking, and is not saved as this."
 msgstr ""
 
-#: modules/PropertyGrid.js:1041
+#: modules/PropertyGrid.js:1052
 msgid "Add a class"
 msgstr ""
 
-#: modules/PropertyGrid.js:1092
+#: modules/PropertyGrid.js:1103
 msgid "Edit the columns"
 msgstr ""
 
-#: modules/PropertyGrid.js:1380
+#: modules/PropertyGrid.js:1391
 msgid "The field of the record this form edits"
 msgstr ""
 
-#: modules/PropertyGrid.js:1384
-#: modules/PropertyGrid.js:1387
+#: modules/PropertyGrid.js:1395
+#: modules/PropertyGrid.js:1398
 msgid "The field of {0} this form edits"
 msgstr ""
 
-#: modules/PropertyGrid.js:1388
+#: modules/PropertyGrid.js:1399
 msgid "{0} is not a field of {1}"
 msgstr ""
 
-#: modules/PropertyGrid.js:1685
+#: modules/PropertyGrid.js:1696
 msgid "Taken from the command {0}. Type a value to use this control's own."
 msgstr ""
 
-#: modules/PropertyGrid.js:1695
+#: modules/PropertyGrid.js:1706
 msgid "The class goes on this control's {0} node. One written for another node is saved and does nothing."
 msgstr ""
 
-#: modules/PropertyGrid.js:1733
+#: modules/PropertyGrid.js:1744
 msgid "An overlay stacks its children: HAlign and VAlign place this one."
 msgstr ""
 
-#: modules/PropertyGrid.js:1735
+#: modules/PropertyGrid.js:1746
 msgid "This container gives its one child the whole of its room."
 msgstr ""
 
-#: modules/PropertyGrid.js:1737
+#: modules/PropertyGrid.js:1748
 msgid "The box this control is in decides where it goes."
 msgstr ""
 
-#: modules/PropertyGrid.js:1739
+#: modules/PropertyGrid.js:1750
 msgid "Nothing hands out spare room on a fixed surface: HAlign and VAlign anchor a control instead."
 msgstr ""
 
-#: modules/PropertyGrid.js:1745
+#: modules/PropertyGrid.js:1756
 msgid "Does nothing while {0} is off."
 msgstr ""
 
-#: modules/PropertyGrid.js:1865
+#: modules/PropertyGrid.js:1876
 msgid "{0}: {1} is not a valid size."
 msgstr ""
 
-#: modules/PropertyGrid.js:1940
+#: modules/PropertyGrid.js:1951
 msgid "{0}: {1} is not a number of rows."
 msgstr ""
 
@@ -4480,29 +4480,35 @@ msgstr ""
 msgid "Command to open a .po with. {0}"
 msgstr ""
 
-#: modules/Translations.js:414
+#: modules/Translations.js:429
 msgid "Updated: {0}."
 msgstr ""
 
-#: modules/Translations.js:415
+#: modules/Translations.js:430
 msgid "Template written to {0}."
 msgstr ""
 
-#: modules/Translations.js:422
+#: modules/Translations.js:437
 msgid "msgmerge is not installed, so no catalogue was updated; a translation tool can update them from the template."
 msgstr ""
 
-#: modules/Translations.js:427
+#: modules/Translations.js:442
 msgid "There is no catalogue yet: Project > New translation starts one from this template."
 msgstr ""
 
-#: modules/Translations.js:411
+#: modules/Translations.js:426
 msgid "{0} string extracted."
 msgid_plural "{0} strings extracted."
 msgstr[0] ""
 msgstr[1] ""
 
-#: modules/Translations.js:431
+#: modules/Translations.js:453
+msgid "{1}: {0} string to translate (double-click it among the project's files)."
+msgid_plural "{1}: {0} strings to translate (double-click it among the project's files)."
+msgstr[0] ""
+msgstr[1] ""
+
+#: modules/Translations.js:460
 msgid "{0} warning, listed under Problems."
 msgid_plural "{0} warnings, listed under Problems."
 msgstr[0] ""
