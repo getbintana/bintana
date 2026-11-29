@@ -281,6 +281,8 @@ three controls, a handler, a run -- and what got in the way.
 - **Opening a project forgets the row the last tree had selected**: a
   catalogue picked in one project was opened by the next double click in
   another, which had none.
+- **A run ends in the IDE's language**: "[finished ok]" and "[finished with
+  code N]" were the two lines of the Output the catalogue never saw.
 - **A run, a test run or an export that ends behind another application is a
   desktop notification**, as it was meant to be: the IDE asked
   `Application.ActiveForm()` alone, which answers with its own window

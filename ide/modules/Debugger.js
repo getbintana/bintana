@@ -636,8 +636,8 @@ export class Debugger {
             return;
         }
         this.ide.log(asked ? Locale.Text("\n[stopped]\n")
-                     : code === 0 ? "\n[finished ok]\n"
-                     : `\n[finished with code ${code}]\n`);
+                     : code === 0 ? Locale.Text("\n[finished ok]\n")
+                     : Locale.Text("\n[finished with code {0}]\n", code));
         this.fill();
         this.ide.refresh();
         if (code !== 0 && !asked) this.ide.runner.findErrorLine();

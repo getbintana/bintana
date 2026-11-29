@@ -27,7 +27,7 @@ msgstr "Agregar"
 #: forms/ActionForm.form: BtnDelete.Text forms/ColumnForm.form: BtnColDel.Text
 #: forms/ConfirmForm.form: BtnYes.Text forms/MenuForm.form:
 #: forms/RecordForm.form: BtnRecDel.Text forms/ReportForm.form:
-#: forms/MainForm.js:3602 modules/FormFiles.js:726
+#: forms/MainForm.js:3629 modules/FormFiles.js:731
 msgid "Delete"
 msgstr "Eliminar"
 
@@ -157,7 +157,7 @@ msgstr "Desinstalar…"
 #: forms/AppsForm.form: BtnAppsClose.Text forms/GitForm.form: BtnClose.Text
 #: forms/ImageForm.form: forms/LogForm.form: forms/PoForm.form:
 #: forms/RefsForm.form: forms/SearchForm.form: forms/PoForm.js:409
-#: modules/Debugger.js:1181
+#: modules/Debugger.js:1183
 msgid "Close"
 msgstr "Cerrar"
 
@@ -472,7 +472,7 @@ msgid "Open a copy"
 msgstr "Abrir una copia"
 
 #: forms/GitForm.form: GitForm.Text forms/MainForm.form: menu MnuGitChanges
-#: SideStack.Tabs forms/MainForm.js:3429 modules/Changes.js:73
+#: SideStack.Tabs forms/MainForm.js:3456 modules/Changes.js:73
 #: modules/Data.js:889
 msgid "Changes"
 msgstr "Cambios"
@@ -650,7 +650,7 @@ msgid "Items"
 msgstr "Elementos"
 
 #: forms/LogForm.form: LogForm.Text forms/MainForm.form: menu MnuGitLog
-#: forms/MainForm.js:3610 modules/Data.js:297 modules/Data.js:298
+#: forms/MainForm.js:3637 modules/Data.js:297 modules/Data.js:298
 #: modules/Data.js:767 modules/History.js:36 modules/History.js:101
 msgid "History"
 msgstr "Historia"
@@ -717,7 +717,7 @@ msgstr "Eliminar del proyecto..."
 msgid "Autosave..."
 msgstr "Autoguardado..."
 
-#: forms/MainForm.form: menu MnuQuit forms/MainForm.js:1219
+#: forms/MainForm.form: menu MnuQuit forms/MainForm.js:1239
 msgid "Quit"
 msgstr "Salir"
 
@@ -1009,7 +1009,7 @@ msgstr "Escribir un manejador"
 msgid "_Help"
 msgstr "Ay_uda"
 
-#: forms/MainForm.form: menu MnuAbout forms/MainForm.js:3946
+#: forms/MainForm.form: menu MnuAbout forms/MainForm.js:3973
 msgid "About Bintana"
 msgstr "Acerca de Bintana"
 
@@ -1260,7 +1260,7 @@ msgstr "Depurar (Ctrl+F9)"
 msgid "Stop (Shift+F9)"
 msgstr "Detener (Mayús+F9)"
 
-#: forms/MainForm.form: LblStatus.Text forms/MainForm.js:1660
+#: forms/MainForm.form: LblStatus.Text forms/MainForm.js:1687
 msgid "No project"
 msgstr "Sin proyecto"
 
@@ -1342,7 +1342,7 @@ msgstr ""
 "Commitear lo que está en el próximo commit con el botón de abajo. Enter "
 "escribe una línea"
 
-#: forms/MainForm.form: BtnTakeDisk.Text forms/MainForm.js:2968
+#: forms/MainForm.form: BtnTakeDisk.Text forms/MainForm.js:2995
 msgid "Reload"
 msgstr "Recargar"
 
@@ -1474,7 +1474,7 @@ msgstr "Salir (Ctrl+Mayús+F8)"
 msgid "Run to cursor (Ctrl+F10)"
 msgstr "Ejecutar hasta el cursor (Ctrl+F10)"
 
-#: forms/MainForm.form: LblStack.Text modules/Debugger.js:1001
+#: forms/MainForm.form: LblStack.Text modules/Debugger.js:1003
 msgid "Call stack"
 msgstr "Pila de llamadas"
 
@@ -1533,7 +1533,7 @@ msgstr ""
 msgid "Take the chosen breakpoint away"
 msgstr "Quitar el punto de corte elegido"
 
-#: forms/MainForm.form: BtnBpToggleAll.Text modules/Debugger.js:840
+#: forms/MainForm.form: BtnBpToggleAll.Text modules/Debugger.js:842
 msgid "Disable all"
 msgstr "Desactivar todos"
 
@@ -1761,7 +1761,7 @@ msgstr ""
 msgid "Base folder:"
 msgstr "Carpeta base:"
 
-#: forms/NewProjectForm.form: BtnCreate.Text forms/MainForm.js:3455
+#: forms/NewProjectForm.form: BtnCreate.Text forms/MainForm.js:3482
 msgid "Create"
 msgstr "Crear"
 
@@ -2540,170 +2540,170 @@ msgstr "(elegí un control)"
 msgid "(none yet)"
 msgstr "(todavía ninguno)"
 
-#: forms/MainForm.js:891
+#: forms/MainForm.js:911
 msgid "Leave the project"
 msgstr "Dejar el proyecto"
 
-#: forms/MainForm.js:892
+#: forms/MainForm.js:912
 msgid "Discard and continue"
 msgstr "Descartar y seguir"
 
-#: forms/MainForm.js:893
+#: forms/MainForm.js:913
 msgid "Save all and continue"
 msgstr "Guardar todo y seguir"
 
-#: forms/MainForm.js:1223
+#: forms/MainForm.js:1243
 msgid "Quit without saving"
 msgstr "Salir sin guardar"
 
-#: forms/MainForm.js:1225
+#: forms/MainForm.js:1245
 msgid "Save all and quit"
 msgstr "Guardar todo y salir"
 
-#: forms/MainForm.js:1379
+#: forms/MainForm.js:1406
 msgid "Terminal"
 msgstr "Terminal"
 
-#: forms/MainForm.js:1422
+#: forms/MainForm.js:1449
 msgid "the shell ended"
 msgstr "el shell terminó"
 
-#: forms/MainForm.js:1665
+#: forms/MainForm.js:1692
 msgid "{0}   double click to edit"
 msgstr "{0}   doble clic para editar"
 
-#: forms/MainForm.js:1667
+#: forms/MainForm.js:1694
 msgid "{0}   double click to edit its fields"
 msgstr "{0}   doble clic para editar sus campos"
 
-#: forms/MainForm.js:1670
+#: forms/MainForm.js:1697
 msgid "{0}   double click to show its tables"
 msgstr "{0}   doble clic para ver sus tablas"
 
-#: forms/MainForm.js:1682
+#: forms/MainForm.js:1709
 msgid "   read-only: not UTF-8"
 msgstr "   solo lectura: no es UTF-8"
 
-#: forms/MainForm.js:1692
+#: forms/MainForm.js:1719
 msgid "   form {0}x{1}"
 msgstr "   formulario {0}x{1}"
 
-#: forms/MainForm.js:1695
+#: forms/MainForm.js:1722
 msgid "   Ln {0}, Col {1}"
 msgstr "   Lín {0}, Col {1}"
 
-#: forms/MainForm.js:2088
+#: forms/MainForm.js:2115
 msgid "Opened {0} outside the IDE\n"
 msgstr "Abierto {0} fuera del IDE\n"
 
-#: forms/MainForm.js:2117
+#: forms/MainForm.js:2144
 msgid "Edited {0}\n"
 msgstr "Editado {0}\n"
 
-#: forms/MainForm.js:2172
+#: forms/MainForm.js:2199
 msgid "Wrote {0}\n"
 msgstr "Escrito {0}\n"
 
-#: forms/MainForm.js:2263
+#: forms/MainForm.js:2290
 msgid "Checking the project..."
 msgstr "Comprobando el proyecto..."
 
-#: forms/MainForm.js:2944
+#: forms/MainForm.js:2971
 msgid "{0} is no longer on disk."
 msgstr "{0} ya no está en el disco."
 
-#: forms/MainForm.js:2946
+#: forms/MainForm.js:2973
 msgid "{0} changed on disk, and there are unsaved changes here."
 msgstr "{0} cambió en el disco, y acá hay cambios sin guardar."
 
-#: forms/MainForm.js:2948
+#: forms/MainForm.js:2975
 msgid "{0} changed on disk."
 msgstr "{0} cambió en el disco."
 
-#: forms/MainForm.js:2969
+#: forms/MainForm.js:2996
 msgid "{0} changed on disk. Take the newer file and lose what is unsaved here?"
 msgstr ""
 "{0} cambió en el disco. ¿Tomar el archivo nuevo y perder lo que no está "
 "guardado acá?"
 
-#: forms/MainForm.js:2970
+#: forms/MainForm.js:2997
 msgid "Reload without saving"
 msgstr "Recargar sin guardar"
 
-#: forms/MainForm.js:3300 forms/MainForm.js:3322 modules/Navigator.js:72
+#: forms/MainForm.js:3327 forms/MainForm.js:3349 modules/Navigator.js:72
 msgid "Put the cursor on a name first."
 msgstr "Poné el cursor sobre un nombre primero."
 
-#: forms/MainForm.js:3327 forms/RefsForm.js:105
+#: forms/MainForm.js:3354 forms/RefsForm.js:105
 msgid "Rename symbol"
 msgstr "Renombrar símbolo"
 
-#: forms/MainForm.js:3327 forms/RefsForm.js:105
+#: forms/MainForm.js:3354 forms/RefsForm.js:105
 msgid "New name:"
 msgstr "Nombre nuevo:"
 
-#: forms/MainForm.js:3453
+#: forms/MainForm.js:3480
 msgid "Start a repository"
 msgstr "Empezar un repositorio"
 
-#: forms/MainForm.js:3454
+#: forms/MainForm.js:3481
 msgid "Create a git repository in {0}?"
 msgstr "¿Crear un repositorio git en {0}?"
 
-#: forms/MainForm.js:3520
+#: forms/MainForm.js:3547
 msgid "(no branches yet)"
 msgstr "(todavía no hay ramas)"
 
-#: forms/MainForm.js:3527
+#: forms/MainForm.js:3554
 msgid "(no other branch)"
 msgstr "(no hay otra rama)"
 
-#: forms/MainForm.js:3561
+#: forms/MainForm.js:3588
 msgid "Switch branch"
 msgstr "Cambiar de rama"
 
-#: forms/MainForm.js:3565
+#: forms/MainForm.js:3592
 msgid "Switch"
 msgstr "Cambiar"
 
-#: forms/MainForm.js:3580
+#: forms/MainForm.js:3607
 msgid "New branch"
 msgstr "Rama nueva"
 
-#: forms/MainForm.js:3580
+#: forms/MainForm.js:3607
 msgid "Called"
 msgstr "Se llama"
 
-#: forms/MainForm.js:3600
+#: forms/MainForm.js:3627
 msgid "Delete a branch"
 msgstr "Borrar una rama"
 
-#: forms/MainForm.js:3601
+#: forms/MainForm.js:3628
 msgid ""
 "Delete {0}? Anything committed only there would be refused rather than lost."
 msgstr "¿Borrar {0}? Lo que esté commiteado sólo ahí se rechaza, no se pierde."
 
-#: forms/MainForm.js:3699
+#: forms/MainForm.js:3726
 msgid "Clone a repository"
 msgstr "Clonar un repositorio"
 
-#: forms/MainForm.js:3699
+#: forms/MainForm.js:3726
 msgid "From"
 msgstr "Desde"
 
-#: forms/MainForm.js:3707
+#: forms/MainForm.js:3734
 msgid "Clone into"
 msgstr "Dónde clonarlo"
 
-#: forms/MainForm.js:3949
+#: forms/MainForm.js:3976
 msgid "Version {0}, on Bintana {1}"
 msgstr "Versión {0}, sobre Bintana {1}"
 
-#: forms/MainForm.js:3951
+#: forms/MainForm.js:3978
 msgid "On Bintana {0}"
 msgstr "Sobre Bintana {0}"
 
-#: forms/MainForm.js:3953
+#: forms/MainForm.js:3980
 msgid ""
 "A RAD environment in the spirit of Visual Basic and Gambas: QuickJS embedded "
 "in a GTK4 runtime. The IDE is written in Bintana and runs on it with no "
@@ -2713,7 +2713,7 @@ msgstr ""
 "runtime GTK4. El IDE está escrito en Bintana y corre sobre él sin "
 "privilegios propios."
 
-#: forms/MainForm.js:3954
+#: forms/MainForm.js:3981
 msgid "Copyright © 2026 Matias De lellis — MIT License"
 msgstr "Copyright © 2026 Matias De lellis — Licencia MIT"
 
@@ -2723,7 +2723,7 @@ msgid_plural "Reopened {0} files\n"
 msgstr[0] "Reabierto {0} archivo\n"
 msgstr[1] "Reabiertos {0} archivos\n"
 
-#: forms/MainForm.js:1220 modules/TabSet.js:882
+#: forms/MainForm.js:1240 modules/TabSet.js:882
 msgid "{1} has unsaved changes."
 msgid_plural ""
 "{0} files have unsaved changes:\n"
@@ -2733,19 +2733,19 @@ msgstr[1] ""
 "{0} archivos tienen cambios sin guardar:\n"
 "{1}"
 
-#: forms/MainForm.js:1673 forms/QuickForm.js:265
+#: forms/MainForm.js:1700 forms/QuickForm.js:265
 msgid "{0} file"
 msgid_plural "{0} files"
 msgstr[0] "{0} archivo"
 msgstr[1] "{0} archivos"
 
-#: forms/MainForm.js:3339 forms/RefsForm.js:116
+#: forms/MainForm.js:3366 forms/RefsForm.js:116
 msgid "{1} -> {2}: {0} reference in {3} files\n"
 msgid_plural "{1} -> {2}: {0} references in {3} files\n"
 msgstr[0] "{1} -> {2}: {0} referencia en {3} archivos\n"
 msgstr[1] "{1} -> {2}: {0} referencias en {3} archivos\n"
 
-#: forms/MainForm.js:3562
+#: forms/MainForm.js:3589
 msgid ""
 "There is {0} change here. Switching keeps it, unless the two branches "
 "disagree about the same file."
@@ -2759,7 +2759,7 @@ msgstr[1] ""
 "Hay {0} cambios acá. Cambiar de rama los conserva, salvo que las dos ramas "
 "no coincidan en el mismo archivo."
 
-#: forms/MainForm.js:2223
+#: forms/MainForm.js:2250
 msgid ""
 "There is no template yet. Run Project > Update translations first: it "
 "gathers every string the project shows and writes the .pot a translation "
@@ -2777,7 +2777,7 @@ msgstr ""
 "{0} no tiene project.btp.\n"
 "Se puede editar igual, pero no va a poder ejecutarse."
 
-#: forms/MainForm.js:1753
+#: forms/MainForm.js:1780
 msgid ""
 "{0}\n"
 "is not there any more."
@@ -2785,19 +2785,19 @@ msgstr ""
 "{0}\n"
 "ya no está."
 
-#: forms/MainForm.js:3847
+#: forms/MainForm.js:3874
 msgid "Open a form to preview it."
 msgstr "Abrí un formulario para verlo en vista previa."
 
-#: forms/MainForm.js:3870
+#: forms/MainForm.js:3897
 msgid "Open a form's design to edit its menus."
 msgstr "Abrí el diseño de un formulario para editar sus menús."
 
-#: forms/MainForm.js:3889
+#: forms/MainForm.js:3916
 msgid "Open a form's design to edit its commands."
 msgstr "Abrí el diseño de un formulario para editar sus comandos."
 
-#: forms/MainForm.js:3925
+#: forms/MainForm.js:3952
 msgid "Open a form's design to edit its tab order."
 msgstr "Abrí el diseño de un formulario para editar su orden de tabulación."
 
@@ -2809,15 +2809,15 @@ msgstr ""
 "No existe el directorio:\n"
 "{0}"
 
-#: forms/MainForm.js:899
+#: forms/MainForm.js:919
 msgid "{0} already exists and is not a folder."
 msgstr "{0} ya existe y no es una carpeta."
 
-#: forms/MainForm.js:910
+#: forms/MainForm.js:930
 msgid "{0} is already a project."
 msgstr "{0} ya es un proyecto."
 
-#: forms/MainForm.js:2090
+#: forms/MainForm.js:2117
 msgid ""
 "Cannot open {0}:\n"
 "{1}"
@@ -2825,7 +2825,7 @@ msgstr ""
 "No se pudo abrir {0}:\n"
 "{1}"
 
-#: forms/MainForm.js:2110 forms/MainForm.js:2141 forms/MetainfoForm.js:58
+#: forms/MainForm.js:2137 forms/MainForm.js:2168 forms/MetainfoForm.js:58
 msgid ""
 "Cannot read {0}:\n"
 "{1}"
@@ -2833,7 +2833,7 @@ msgstr ""
 "No se pudo leer {0}:\n"
 "{1}"
 
-#: forms/MainForm.js:2121 forms/MainForm.js:2145 forms/MainForm.js:2153
+#: forms/MainForm.js:2148 forms/MainForm.js:2172 forms/MainForm.js:2180
 msgid ""
 "Cannot edit {0}:\n"
 "{1}"
@@ -2841,7 +2841,7 @@ msgstr ""
 "No se pudo editar {0}:\n"
 "{1}"
 
-#: forms/MainForm.js:2169
+#: forms/MainForm.js:2196
 msgid ""
 "Cannot write {0}:\n"
 "{1}"
@@ -2849,21 +2849,21 @@ msgstr ""
 "No se pudo escribir {0}:\n"
 "{1}"
 
-#: forms/MainForm.js:3724 modules/FormFiles.js:429 modules/FormFiles.js:610
+#: forms/MainForm.js:3751 modules/FormFiles.js:434 modules/FormFiles.js:615
 #: modules/Tests.js:96
 msgid "{0} already exists."
 msgstr "{0} ya existe."
 
-#: forms/MainForm.js:1051 forms/MainForm.js:1913 modules/Exporter.js:42
+#: forms/MainForm.js:1071 forms/MainForm.js:1940 modules/Exporter.js:42
 #: modules/Exporter.js:85 modules/Installer.js:29
 msgid "Open a project first."
 msgstr "Abrí un proyecto primero."
 
-#: forms/MainForm.js:1058
+#: forms/MainForm.js:1078
 msgid "Installed"
 msgstr "Instalado"
 
-#: forms/MainForm.js:1060
+#: forms/MainForm.js:1080
 msgid "Removed"
 msgstr "Quitado"
 
@@ -3509,15 +3509,31 @@ msgstr ""
 "\n"
 "[detenido]\n"
 
-#: modules/Debugger.js:751
+#: modules/Debugger.js:639 modules/Runner.js:318
+msgid ""
+"\n"
+"[finished ok]\n"
+msgstr ""
+"\n"
+"[terminó bien]\n"
+
+#: modules/Debugger.js:640 modules/Runner.js:319
+msgid ""
+"\n"
+"[finished with code {0}]\n"
+msgstr ""
+"\n"
+"[terminó con código {0}]\n"
+
+#: modules/Debugger.js:753
 msgid "{0} (taken off)"
 msgstr "{0} (quitado)"
 
-#: modules/Debugger.js:768
+#: modules/Debugger.js:770
 msgid "{0}: the running program takes {1}."
 msgstr "{0}: el programa en marcha toma {1}."
 
-#: modules/Debugger.js:789
+#: modules/Debugger.js:791
 msgid ""
 "This call of {0} finishes with the code it started with; the next one runs "
 "the new."
@@ -3525,91 +3541,91 @@ msgstr ""
 "Esta llamada de {0} termina con el código con que empezó; la próxima usa el "
 "nuevo."
 
-#: modules/Debugger.js:823 modules/Problems.js:204
+#: modules/Debugger.js:825 modules/Problems.js:204
 msgid "Place"
 msgstr "Lugar"
 
-#: modules/Debugger.js:824
+#: modules/Debugger.js:826
 msgid "Only when"
 msgstr "Solo cuando"
 
-#: modules/Debugger.js:825
+#: modules/Debugger.js:827
 msgid "On pass"
 msgstr "En la pasada"
 
-#: modules/Debugger.js:826 modules/Tests.js:240
+#: modules/Debugger.js:828 modules/Tests.js:240
 msgid "Message"
 msgstr "Mensaje"
 
-#: modules/Debugger.js:827
+#: modules/Debugger.js:829
 msgid "Passes"
 msgstr "Pasadas"
 
-#: modules/Debugger.js:840
+#: modules/Debugger.js:842
 msgid "Enable all"
 msgstr "Activar todos"
 
-#: modules/Debugger.js:925
+#: modules/Debugger.js:927
 msgid "{0}:{1} cannot stop; the breakpoint moved to line {2}."
 msgstr "{0}:{1} no puede parar; el punto de corte se movió a la línea {2}."
 
-#: modules/Debugger.js:951
+#: modules/Debugger.js:953
 msgid "{0}:{1} cannot stop: {2}"
 msgstr "{0}:{1} no se puede detener: {2}"
 
-#: modules/Debugger.js:953
+#: modules/Debugger.js:955
 msgid "{0}:{1} cannot stop: nothing runs there or after it."
 msgstr "{0}:{1} no puede parar: ahí o después no corre nada."
 
-#: modules/Debugger.js:962
+#: modules/Debugger.js:964
 msgid "{0} changed: {1} -> {2}"
 msgstr "{0} cambió: {1} -> {2}"
 
-#: modules/Debugger.js:970
+#: modules/Debugger.js:972
 msgid "Stopped on pass {0}."
 msgstr "Detenido en la pasada {0}."
 
-#: modules/Debugger.js:980
+#: modules/Debugger.js:982
 msgid "Stopped in task {0}."
 msgstr "Detenido en la tarea {0}."
 
-#: modules/Debugger.js:1000
+#: modules/Debugger.js:1002
 msgid "Call stack: task {0}"
 msgstr "Pila de llamadas: tarea {0}"
 
-#: modules/Debugger.js:1105
+#: modules/Debugger.js:1107
 msgid "Stops when {0} changes."
 msgstr "Se detiene cuando {0} cambie."
 
-#: modules/Debugger.js:1110
+#: modules/Debugger.js:1112
 msgid "{0} cannot be watched: {1}"
 msgstr "No se puede vigilar {0}: {1}"
 
-#: modules/Debugger.js:1181
+#: modules/Debugger.js:1183
 msgid "Open"
 msgstr "Abrir"
 
-#: modules/Debugger.js:1239
+#: modules/Debugger.js:1241
 msgid "… {0} more"
 msgstr "… {0} más"
 
-#: modules/Debugger.js:1266
+#: modules/Debugger.js:1268
 msgid "Change a value"
 msgstr "Cambiar un valor"
 
-#: modules/Debugger.js:1267
+#: modules/Debugger.js:1269
 msgid "{0} is"
 msgstr "{0} es"
 
-#: modules/Debugger.js:1281
+#: modules/Debugger.js:1283
 msgid "Stopped here"
 msgstr "Detenido acá"
 
-#: modules/Debugger.js:1416
+#: modules/Debugger.js:1418
 msgid "Run to cursor needs a program being debugged."
 msgstr "Ejecutar hasta el cursor necesita un programa en depuración."
 
-#: modules/Debugger.js:770
+#: modules/Debugger.js:772
 msgid "{1}: {0} change is not taken while it runs (see Problems)."
 msgid_plural "{1}: {0} changes are not taken while it runs (see Problems)."
 msgstr[0] "{1}: {0} cambio no se toma mientras corre (ver Problemas)."
@@ -3659,7 +3675,7 @@ msgstr "la barra de menús"
 msgid "Renamed {0} to {1} ({2} in the code)\n"
 msgstr "Renombrado {0} a {1} ({2} en el código)\n"
 
-#: modules/Designer.js:4148 modules/FormFiles.js:515 modules/FormFiles.js:624
+#: modules/Designer.js:4148 modules/FormFiles.js:520 modules/FormFiles.js:629
 msgid "Renamed {0} to {1}\n"
 msgstr "Renombrado {0} a {1}\n"
 
@@ -3810,59 +3826,59 @@ msgstr "ninguna"
 msgid "{0} replaced in {1}\n"
 msgstr "{0} reemplazos en {1}\n"
 
-#: modules/FormFiles.js:142 modules/Strings.js:320
+#: modules/FormFiles.js:147 modules/Strings.js:320
 msgid "New form"
 msgstr "Formulario nuevo"
 
-#: modules/FormFiles.js:143 modules/FormFiles.js:263 modules/FormFiles.js:349
+#: modules/FormFiles.js:148 modules/FormFiles.js:268 modules/FormFiles.js:354
 msgid "Class name (a folder is allowed):"
 msgstr "Nombre de la clase (se permite una carpeta):"
 
-#: modules/FormFiles.js:262
+#: modules/FormFiles.js:267
 msgid "New module"
 msgstr "Módulo nuevo"
 
-#: modules/FormFiles.js:274 modules/Tests.js:116
+#: modules/FormFiles.js:279 modules/Tests.js:116
 msgid "Created {0}\n"
 msgstr "Creado {0}\n"
 
-#: modules/FormFiles.js:334
+#: modules/FormFiles.js:339
 msgid "Created {0} and {1}\n"
 msgstr "Creados {0} y {1}\n"
 
-#: modules/FormFiles.js:348
+#: modules/FormFiles.js:353
 msgid "New component"
 msgstr "Componente nuevo"
 
-#: modules/FormFiles.js:380
+#: modules/FormFiles.js:385
 msgid "Rename form"
 msgstr "Renombrar el formulario"
 
-#: modules/FormFiles.js:381
+#: modules/FormFiles.js:386
 msgid "New class name (a folder moves it):"
 msgstr "Nombre nuevo de la clase (una carpeta la mueve):"
 
-#: modules/FormFiles.js:386
+#: modules/FormFiles.js:391
 msgid "Rename file"
 msgstr "Renombrar el archivo"
 
-#: modules/FormFiles.js:387
+#: modules/FormFiles.js:392
 msgid "New name (a folder moves it):"
 msgstr "Nombre nuevo (una carpeta lo mueve):"
 
-#: modules/FormFiles.js:498
+#: modules/FormFiles.js:503
 msgid "Renamed {0} to {1} in {2}\n"
 msgstr "Renombrado {0} a {1} en {2}\n"
 
-#: modules/FormFiles.js:591
+#: modules/FormFiles.js:596
 msgid "Careful: {0} still name {1}\n"
 msgstr "Ojo: {0} todavía nombran a {1}\n"
 
-#: modules/FormFiles.js:690
+#: modules/FormFiles.js:695
 msgid "Tidy files into folders"
 msgstr "Ordenar los archivos en carpetas"
 
-#: modules/FormFiles.js:691
+#: modules/FormFiles.js:696
 msgid ""
 "{0} of them will move:\n"
 "\n"
@@ -3872,19 +3888,19 @@ msgstr ""
 "\n"
 "{1}"
 
-#: modules/FormFiles.js:693
+#: modules/FormFiles.js:698
 msgid "Tidy"
 msgstr "Ordenar"
 
-#: modules/FormFiles.js:713
+#: modules/FormFiles.js:718
 msgid "Tidied {0} of {1} into folders\n"
 msgstr "Ordenados {0} de {1} en carpetas\n"
 
-#: modules/FormFiles.js:723
+#: modules/FormFiles.js:728
 msgid "Delete from project"
 msgstr "Eliminar del proyecto"
 
-#: modules/FormFiles.js:724
+#: modules/FormFiles.js:729
 msgid ""
 "These will be deleted from disk:\n"
 "\n"
@@ -3894,11 +3910,11 @@ msgstr ""
 "\n"
 "{0}"
 
-#: modules/FormFiles.js:771 modules/FormFiles.js:774
+#: modules/FormFiles.js:776 modules/FormFiles.js:779
 msgid "Delete permanently"
 msgstr "Borrar definitivamente"
 
-#: modules/FormFiles.js:772
+#: modules/FormFiles.js:777
 msgid ""
 "There is no trash here, so these cannot be recovered once deleted:\n"
 "\n"
@@ -3909,27 +3925,27 @@ msgstr ""
 "\n"
 "{0}"
 
-#: modules/FormFiles.js:1068
+#: modules/FormFiles.js:1073
 msgid "Added {0}() to {1}\n"
 msgstr "Agregado {0}() a {1}\n"
 
-#: modules/FormFiles.js:138
+#: modules/FormFiles.js:143
 msgid "Open a project before creating a form."
 msgstr "Abrí un proyecto antes de crear un formulario."
 
-#: modules/FormFiles.js:258
+#: modules/FormFiles.js:263
 msgid "Open a project before creating a module."
 msgstr "Abrí un proyecto antes de crear un módulo."
 
-#: modules/FormFiles.js:344
+#: modules/FormFiles.js:349
 msgid "Open a project before creating a component."
 msgstr "Abrí un proyecto antes de crear un componente."
 
-#: modules/FormFiles.js:370
+#: modules/FormFiles.js:375
 msgid "Save the changes before renaming."
 msgstr "Guardá los cambios antes de renombrar."
 
-#: modules/FormFiles.js:592
+#: modules/FormFiles.js:597
 msgid ""
 "These files still name {0}:\n"
 "{1}\n"
@@ -3941,37 +3957,37 @@ msgstr ""
 "\n"
 "Hay que actualizarlos a mano."
 
-#: modules/FormFiles.js:673
+#: modules/FormFiles.js:678
 msgid "Open a project before tidying it."
 msgstr "Abrí un proyecto antes de ordenarlo."
 
-#: modules/FormFiles.js:679
+#: modules/FormFiles.js:684
 msgid "Save the changes before tidying the project."
 msgstr "Guardá los cambios antes de ordenar el proyecto."
 
-#: modules/FormFiles.js:157 modules/FormFiles.js:292 modules/FormFiles.js:416
+#: modules/FormFiles.js:162 modules/FormFiles.js:297 modules/FormFiles.js:421
 #: modules/Tests.js:89
 msgid "\"{0}\" is not usable as a class name."
 msgstr "\"{0}\" no sirve como nombre de clase."
 
-#: modules/FormFiles.js:161 modules/FormFiles.js:296 modules/FormFiles.js:420
+#: modules/FormFiles.js:166 modules/FormFiles.js:301 modules/FormFiles.js:425
 msgid "\"{0}\" is not usable as a folder."
 msgstr "\"{0}\" no sirve como carpeta."
 
-#: modules/FormFiles.js:188 modules/FormFiles.js:198 modules/FormFiles.js:307
-#: modules/FormFiles.js:315 modules/FormFiles.js:458
+#: modules/FormFiles.js:193 modules/FormFiles.js:203 modules/FormFiles.js:312
+#: modules/FormFiles.js:320 modules/FormFiles.js:463
 msgid "The project already has a {0}."
 msgstr "El proyecto ya tiene un {0}."
 
-#: modules/FormFiles.js:401
+#: modules/FormFiles.js:406
 msgid "The project has no single class called {0}."
 msgstr "El proyecto no tiene una sola clase llamada {0}."
 
-#: modules/FormFiles.js:605
+#: modules/FormFiles.js:610
 msgid "\"{0}\" is not usable as a file name."
 msgstr "\"{0}\" no sirve como nombre de archivo."
 
-#: modules/FormFiles.js:793
+#: modules/FormFiles.js:798
 msgid ""
 "Could not delete:\n"
 "\n"
@@ -3981,15 +3997,15 @@ msgstr ""
 "\n"
 "{0}"
 
-#: modules/FormFiles.js:993
+#: modules/FormFiles.js:998
 msgid "{0} does not exist, there is nowhere to write the handler."
 msgstr "{0} no existe, no hay dónde escribir el handler."
 
-#: modules/FormFiles.js:1031
+#: modules/FormFiles.js:1036
 msgid "Class {0} not found in {1}."
 msgstr "No se encontró la clase {0} en {1}."
 
-#: modules/FormFiles.js:1050
+#: modules/FormFiles.js:1055
 msgid ""
 "Adding {0}() to {1} would break it:\n"
 "{2}:{3}: {4}"
@@ -3997,7 +4013,7 @@ msgstr ""
 "Agregar {0}() a {1} lo rompería:\n"
 "{2}:{3}: {4}"
 
-#: modules/FormFiles.js:685
+#: modules/FormFiles.js:690
 msgid "Nothing to tidy: every class is already in a folder."
 msgstr "No hay nada que ordenar: cada clase ya está en una carpeta."
 
@@ -4467,15 +4483,15 @@ msgstr "Ejecución terminada"
 msgid "Run ended with code {0}"
 msgstr "La ejecución terminó con código {0}"
 
-#: modules/Runner.js:351
+#: modules/Runner.js:356
 msgid "Profile written to {0}"
 msgstr "Perfil escrito en {0}"
 
-#: modules/Runner.js:354
+#: modules/Runner.js:359
 msgid "Open it in Sysprof to read it."
 msgstr "Abrilo en Sysprof para leerlo."
 
-#: modules/Runner.js:543 modules/Runner.js:547
+#: modules/Runner.js:548 modules/Runner.js:552
 msgid "the run ended badly"
 msgstr "la ejecución terminó mal"
 

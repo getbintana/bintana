@@ -1850,6 +1850,12 @@ did wrong, each fixed and asserted in `tests/ide` (the runtime's half is in
   `tests/windowing.sh`, since a bare Xvfb activates nothing. So `notify` and
   `alert` never sent a desktop notification. `export` gives `ActiveForm` that
   shape (a form that is not `Focused`) and expects the notification.
+- **A run's last line goes through the catalogue** (`Runner.finished`,
+  `Debugger`): "[finished ok]" and "[finished with code N]" were literals
+  beside a translated "[stopped]", so examples/ledger -- whose whole result
+  is the Output -- ended in English. The `strings` phase now runs the IDE's
+  extractor over `ide/` and holds `ide/po/es.po` to translating every msgid
+  it finds, fuzzy counting as not translated; it found only these two.
 - **The report designer's band names are translated and stay in the margin**:
   *Report header* and the rest were English, and drawn over the band's own
   content (the logo, the *Category* heading) since nothing held them to the

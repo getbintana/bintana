@@ -12173,6 +12173,27 @@ function* p_strings(ide) {
     check("every example with a Spanish catalogue translates all its prose",
           exMissing.length === 0, exMissing.join("\n"));
 
+    /* **And the IDE says all of it in Spanish too.** A run's last line in the
+     * Output, "[finished ok]" or "[finished with code N]", was a bare literal
+     * in Runner and Debugger while "[stopped]" beside it went through the
+     * catalogue: the IDE in Spanish ended every run in English (examples/
+     * ledger, whose whole result is that pane). Asked of the extractor, which
+     * is what decides whether a translator ever sees a sentence, and then of
+     * the catalogue, which is what decides whether the person does. */
+    const ideIds = new Strings({ project: ideDir,
+                                 classes: { componentTextProperties: () => null } })
+                       .collect().map((e) => e.msgid);
+    check("the IDE's extractor sees how a run ends",
+          ideIds.includes("\n[finished ok]\n") &&
+          ideIds.includes("\n[finished with code {0}]\n"),
+          JSON.stringify(ideIds.filter((id) => id.includes("[")).slice(0, 20)));
+    const ideEs = Locale.Read(File.Join(ideDir, "po", "es.po"))
+                        .filter((e) => e.msgid && e.forms && e.forms[0] &&
+                                       !(e.flags || []).includes("fuzzy"));
+    const ideMissing = ideIds.filter((id) => !ideEs.some((e) => e.msgid === id));
+    check("the IDE's Spanish catalogue translates all its prose",
+          ideMissing.length === 0, JSON.stringify(ideMissing.slice(0, 20)));
+
     /* --- the template ---------------------------------------------------- */
     ide.catalogues.update();
     yield* until(() => File.Exists(File.Join(TMP, "po",
