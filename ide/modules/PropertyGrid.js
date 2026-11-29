@@ -39,6 +39,10 @@
 const COLUMN_PICK = ["view-table-symbolic", "view-grid-symbolic",
                      "document-edit-symbolic", "bta-table-symbolic"];
 
+/* The button on a list of strings: what opens `ListForm`. */
+const LIST_PICK = ["view-list-symbolic", "format-justify-left-symbolic",
+                   "document-edit-symbolic", "bta-listbox-symbolic"];
+
 const ICON_PICK  = ["edit-find-symbolic", "system-search-symbolic", "edit-find"];
 
 /* The button that empties a chooser row -- a colour or a font back to the
@@ -1101,6 +1105,14 @@ export class PropertyGrid {
              * typing `[{"Text":"Name","Width":200}]` is not editing. */
             box.Icon    = COLUMN_PICK.find((n) => Application.HasIcon(n)) || "";
             box.Tooltip = Locale.Text("Edit the columns");
+        } else if (PropertyGrid.isTextList(value)) {
+            /* `Items`, `Tabs`, a `Shortcut` list: the JSON is the value and stays
+             * editable, and the button is the list one item per line -- adding
+             * a size to examples/flood's combo was typing `,"Huge (22×22)"`
+             * between brackets in a one-line field. */
+            box.Icon    = LIST_PICK.find((n) => Application.HasIcon(n)) || "";
+            box.Tooltip = Locale.Text("Edit the list, one item per line");
+            box.__list  = true;
         }
         return box;
     }
@@ -1156,6 +1168,7 @@ export class PropertyGrid {
              * click, and `On` refuses an event it cannot raise. */
             if (key === "Icon")         editor.On("IconClick", () => this.pickIcon(key));
             else if (key === "Columns") editor.On("IconClick", () => this.editColumns(key));
+            else if (editor.__list)     editor.On("IconClick", () => this.editList(key));
             else if (key === "Style")   editor.On("IconClick", () => this.pickStyle(key));
         }
     }
@@ -1508,6 +1521,23 @@ export class PropertyGrid {
         this.ide.columnEditor = ColumnForm.edit(Array.isArray(now) ? now : [],
             (cols) => {
                 this.editors[key].Text = JSON.stringify(cols);
+                this.applyEditor(key);
+            });
+    }
+
+    /** whether a value is a list of strings -- what `ListForm` edits */
+    static isTextList(value) {
+        return Array.isArray(value) && value.every((v) => typeof v === "string");
+    }
+
+    /* A list of strings, one per line, applied the way `editColumns` applies
+     * its answer: written into the field and entered. */
+    editList(key) {
+        const now = this.propertyValue(key);
+
+        this.ide.listEditor = ListForm.edit(key, Array.isArray(now) ? now : [],
+            (items) => {
+                this.editors[key].Text = JSON.stringify(items);
                 this.applyEditor(key);
             });
     }

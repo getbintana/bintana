@@ -1,0 +1,61 @@
+{
+  "format": "bintana-form/1",
+  "class": "ListForm",
+  "properties": {
+    "Text": "Bintana",
+    "Width": 360,
+    "Height": 320,
+    "Arrangement": "Vertical",
+    "Margin": 12,
+    "Spacing": 8
+  },
+  "children": [
+    {
+      "type": "Label",
+      "name": "LblHint",
+      "properties": {
+        "Text": "One item per line. Blank lines are left out.",
+        "Style": "dim-label",
+        "Wrap": true,
+        "For": "TxtItems"
+      }
+    },
+    {
+      "type": "TextEditor",
+      "name": "TxtItems",
+      "properties": {
+        "Expand": true,
+        "AccessibleName": "Items"
+      }
+    },
+    {
+      "type": "Panel",
+      "name": "Buttons",
+      "properties": {
+        "Arrangement": "Horizontal",
+        "Spacing": 8,
+        "HAlign": "End"
+      },
+      "children": [
+        {
+          "type": "Button",
+          "name": "BtnCancel",
+          "properties": {
+            "Text": "Cancel",
+            "Width": 90,
+            "Cancel": true
+          }
+        },
+        {
+          "type": "Button",
+          "name": "BtnOk",
+          "properties": {
+            "Text": "OK",
+            "Width": 90,
+            "Style": "suggested-action"
+          }
+        }
+      ]
+    }
+  ]
+}

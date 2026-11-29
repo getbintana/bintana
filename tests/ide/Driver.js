@@ -8127,7 +8127,7 @@ function* p_forms(ide) {
         children: [
             { type: "Button",   name: "FuOpen",   properties: { Text: "Open", X: 12, Y: 12, Width: 100, Height: 34 } },
             { type: "Label",    name: "FuPath",   properties: { Text: "path", X: 124, Y: 19, Width: 264, Height: 20 } },
-            { type: "TextArea", name: "FuGrid",   properties: { X: 12, Y: 58, Width: 376, Height: 100 } },
+            { type: "TextEditor", name: "FuGrid",   properties: { X: 12, Y: 58, Width: 376, Height: 100 } },
             { type: "Label",    name: "FuStatus", properties: { Text: "status", X: 12, Y: 170, Width: 376, Height: 20 } },
         ],
     });
@@ -13276,6 +13276,40 @@ function* p_settings(ide) {
 function* p_columns(ide) {
     ide.openNamed("Refactor.form");
     yield* settled(ide);
+
+    /*
+     * **A list of strings is edited one item per line.** The grid showed
+     * `Items` as one line of JSON, so a size added to examples/flood's combo
+     * was `,"Huge (22×22)"` typed between brackets, and a missing quote
+     * answered "Unexpected end of JSON input". The field's button opens
+     * `ListForm`, and its answer is applied as if typed: one undo entry.
+     */
+    const combo = ide.designer.surface.AddNode({
+        type: "ComboBox", name: "CmbSizes",
+        properties: { X: 20, Y: 160, Width: 200, Height: 34, Items: ["Small", "Medium"] },
+    }, true);
+    ide.designer.select(combo);
+    yield* settled(ide);
+    const itemsBox = ide.designer.grid.editors.Items;
+    check("a list of strings has the button in its field",
+          !!itemsBox && itemsBox.Icon !== "", itemsBox ? itemsBox.Icon : "no editor");
+    const listsAt = ide.designer.undoStack.length;
+    itemsBox.Emit("IconClick");
+    yield;
+    const lister = ide.listEditor;
+    check("the button opens the list editor", !!lister && lister.Visible);
+    eq("one item per line", lister.TxtItems.Text, "Small\nMedium");
+    lister.TxtItems.Text = "Small\nMedium\n\nHuge (22×22)\n";
+    lister.BtnOk_Click();
+    yield* settled(ide);
+    eq("what comes back is the list, blank lines left out",
+       JSON.stringify(combo.Items), JSON.stringify(["Small", "Medium", "Huge (22×22)"]));
+    eq("...as one edit", ide.designer.undoStack.length, listsAt + 1);
+    ide.designer.undo();
+    eq("which undo takes back", JSON.stringify(ide.designer.selected.Items),
+       JSON.stringify(["Small", "Medium"]));
+    ide.designer.selected.Delete();
+    ide.designer.select(null);
 
     /* A table to configure, added the way the palette adds one. */
     const tab = ide.designer.surface.AddNode({

@@ -1816,6 +1816,17 @@ did wrong, each fixed and asserted in `tests/ide` (the runtime's half is in
   not. A second `msgmerge` over a catalogue filled by its own msgids marked
   one entry fuzzy (msgmerge's guess, honestly left to do), so the Toast case
   is asserted through `report` with a catalogue written by hand.
+- **A list of strings is edited one item per line** (`ListForm`, opened from
+  the button `PropertyGrid.isTextList` puts in the field). `Items` was one
+  line of JSON: a size added to examples/flood's combo was `,"Huge (22×22)"`
+  typed between brackets, and a missing quote answered "Unexpected end of JSON
+  input". The answer is written into the field and applied, so it is one undo
+  entry like a typed value. `ListForm` is a form like the others: its `.form`
+  is a symlink in `tests/ide` and its `.js` is in both `project.btp`s. The
+  `columns` phase drives it through the field's `IconClick`. (Its first draft
+  used `TextArea`, which is no class: the multi-line one is `TextEditor`, and
+  `Editor` is abstract. The `forms` phase's full form had the same
+  `TextArea`, drawn as a stand-in without anyone noticing.)
 - **The report designer's band names are translated and stay in the margin**:
   *Report header* and the rest were English, and drawn over the band's own
   content (the logo, the *Category* heading) since nothing held them to the

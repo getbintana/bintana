@@ -265,6 +265,10 @@ three controls, a handler, a run -- and what got in the way.
   file never keeps; `Designing` was the first row of a component's root.
 - **Update translations says how many strings each catalogue has left**, in a
   Message, instead of the Toast that read as done.
+- **A list of strings is edited one item per line.** `Items`, `Tabs` and the
+  like carry a button in their field that opens the list in a dialog; the
+  field held one line of JSON, and adding an item meant typing quotes and
+  brackets without a mistake.
 
 ### Examples
 
