@@ -337,6 +337,7 @@ three controls, a handler, a run -- and what got in the way.
 - `pomodoro`: the notification and the paused tooltip are whole sentences for
   the catalogue; "min" and the parentheses were built around the translated
   part.
+- `usage`: a double click (or Enter) on a folder opens it, as Open does.
 - `invoices`: its self-test still read `Grid` after the control was renamed
   `Grid1` (a reserved name), so `tests/odbc.sh` failed on both databases.
 

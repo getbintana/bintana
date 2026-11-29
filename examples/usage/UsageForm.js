@@ -328,4 +328,10 @@ class UsageForm extends Form {
         if (one) this.open(one.path);
     }
 
+    /* A double click (or Enter) on a row is the same as Open: it is the first
+     * thing anybody tries on a list of folders. */
+    List_Activate() {
+        this.BtnOpen_Click();
+    }
+
 }
