@@ -2,7 +2,8 @@
   "id": "io.github.getbintana.Convert",
   "name": "convert",
   "main": "Main",
+  "uses": ["media"],
   "sources": ["Main.js"],
   "version": "1.0",
-  "description": "A media file into another audio format from the command line -- ffmpeg -i in.flac out.mp3 -- with the elements API and no display"
+  "description": "A media file into another audio format from the command line -- ffmpeg -i in.flac out.mp3 -- through lib/media, with no display"
 }

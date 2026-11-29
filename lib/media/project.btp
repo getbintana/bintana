@@ -1,0 +1,4 @@
+{
+  "name": "media",
+  "description": "Media in a few lines: Transcode turns one media file into another audio format over the runtime's Media elements, in a window or in a main"
+}

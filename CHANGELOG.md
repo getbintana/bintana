@@ -25,6 +25,14 @@ three controls, a handler, a run -- and what got in the way.
   and its plugins (the packaging step does not do that yet). One loader,
   `BtaPart`, serves drawing and media, and is how the next optional engine
   moves out of the hosts (`docs/extending.md`).
+- **`lib/media`: `Transcode.Start(input, output, options)`.** One media file
+  into another audio format -- `.mp3`, `.ogg`, `.opus`, `.flac`, `.wav`,
+  `.m4a` -- in a window or a `main`, with `Bitrate`, `Overwrite`,
+  `OnProgress`, `OnDone` and `OnError`. What is wrong before anything is read
+  (the extension, the bitrate, the files, a missing encoder) is thrown at
+  once; what only reading shows arrives at `OnError`, and a half-written
+  output never stays behind. `examples/convert` is now the command line around
+  it.
 - **`bintana --parts` and `Application.Parts()` say which parts are here.**
   One line per part the host can have -- the file it opened, or why not:
   not installed (naming every place looked at), from another build, or a

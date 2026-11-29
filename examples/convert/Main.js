@@ -17,49 +17,22 @@
  *     `bintana`, with no window and no toolkit. `Media` is the core's media
  *     part (`bintana-media`), opened the first time the program touches it --
  *     a `main` that never does never loads GStreamer.
- *   - **The graph is the one gst-launch would build**, one element per name:
- *
- *         filesrc ! decodebin ! audioconvert ! audioresample
- *                 ! progressreport ! <encoder> [! <muxer>] ! filesink
- *
- *     `decodebin` finds the demuxer and the decoder by itself, which is what
- *     makes "anything goes in" true. `audioconvert` and `audioresample` turn
- *     its samples into what the encoder takes: Opus wants 48 kHz, an MP3
- *     encoder will not take 24-bit FLAC as it comes.
- *   - **`decodebin` has no source pad until it has read the file.** Its pads
- *     arrive through `pad-added`, one per stream, and the first audio one is
- *     linked to the chain. The others -- a video's picture, a second
- *     soundtrack -- go to a `fakesink` each, since a stream nobody takes would
- *     stop the whole graph.
- *   - **The tags travel by themselves.** Title, artist and album are events in
- *     the stream, and every element passes them on; the muxer or tagger at
- *     the end (`id3v2mux` for an MP3, `oggmux`, `mp4mux`, `flacenc` itself)
- *     writes them into the new file.
- *   - **`eos` on the bus is the end, and the file is only complete then.** A
- *     muxer writes its index last -- `mp4mux` its `moov`, `wavenc` its sizes
- *     -- so the program reports the result there and not before. A playing
- *     pipeline is something the console program is owed an answer by, so it
- *     does not end while the conversion runs.
- *   - `progressreport` passes the audio through untouched and posts a
- *     `progress` message once a second, which `Bus.On("element", ...)`
- *     receives as `(name, fields)`: `current` and `total` are seconds.
+ *   - **The conversion is a library call**, `Transcode.Start` from
+ *     `lib/media` (named in `uses`), and what is left here is the command
+ *     line. `lib/media/Transcode.js` is where the graph is built -- `filesrc !
+ *     decodebin ! audioconvert ! audioresample ! <encoder> [! <muxer>] !
+ *     filesink` -- and is the file to read for how `decodebin`'s late pads,
+ *     the tags and the end of stream work.
+ *   - **Three kinds of failure, three roads.** A command line of the wrong
+ *     shape is answered with the usage line; a file that cannot be had -- not
+ *     there, already written, of a kind nothing encodes here -- is what
+ *     `Start` throws; and what only reading the file shows -- not media at
+ *     all, no sound in it -- arrives at `OnError`, after which the half
+ *     written output is already gone.
+ *   - **The program does not wait.** `Main` returns as soon as the conversion
+ *     has started; a playing pipeline is something the console program is
+ *     owed an answer by, so it does not end until `OnDone` or `OnError`.
  */
-
-/* What each output extension is made of: the encoders to try, in order --
- * the first one this machine has wins -- the property the bitrate goes in and
- * the unit it counts in, what `Set` configures on the encoder, and what goes
- * after it. A format with no `rate` is lossless and `-b` is refused there. */
-const FORMATS = {
-    mp3:  { encoders: ["lamemp3enc"], set: { target: "bitrate", cbr: true },
-            rate: ["bitrate", 1], after: ["id3v2mux"] },
-    ogg:  { encoders: ["vorbisenc"], rate: ["bitrate", 1000], after: ["oggmux"] },
-    opus: { encoders: ["opusenc"],   rate: ["bitrate", 1000], after: ["oggmux"] },
-    flac: { encoders: ["flacenc"] },
-    wav:  { encoders: ["wavenc"] },
-    m4a:  { encoders: ["fdkaacenc", "avenc_aac"], rate: ["bitrate", 1000],
-            after: ["mp4mux"] },
-};
-
 function Main() {
     let options;
     try {
@@ -72,12 +45,35 @@ function Main() {
         return;
     }
 
+    const { input, output, kbps, overwrite } = options;
+
+    /* `Start` would refuse it too, in the library's words (`Overwrite`); a
+     * person at a shell typed `-y`. */
+    if (File.Exists(output) && !overwrite) {
+        Logger.Error(`${output} is already there -- -y writes over it`);
+        Application.Quit(1);
+        return;
+    }
     try {
-        convert(options);
+        Transcode.Start(input, output, {
+            Bitrate:    kbps || undefined,
+            Overwrite:  overwrite,
+            OnProgress: (at, total) =>
+                print(`  ${clock(at)} of ${clock(total)}  (${Math.round(100 * at / total)}%)`),
+            OnDone: (r) =>
+                print(`${r.Output}: ${(r.Bytes / 1048576).toFixed(1)} MB in ` +
+                      `${r.Seconds.toFixed(1)} s`),
+            OnError: (message) => {
+                Logger.Error(message);
+                Application.Quit(1);
+            },
+        });
     } catch (e) {
         Logger.Error(e.message);
         Application.Quit(1);
+        return;
     }
+    print(`${input} -> ${output}`);
 }
 
 /* A command line of the wrong shape, as against one naming the wrong file:
@@ -111,113 +107,7 @@ function parse(args) {
     if (files.length !== 2)
         throw new UsageError("give one file to read and one to write");
 
-    const [input, output] = files;
-    const ext    = extension(output);
-    const format = FORMATS[ext];
-
-    if (!format)
-        throw new Error(`${output}: cannot tell what to write from ".${ext}" -- ` +
-                        `name it ${Dictionary.Keys(FORMATS).map((e) => "." + e).join(", ")}`);
-    if (kbps && !format.rate)
-        throw new Error(`.${ext} is lossless: there is no bitrate to choose`);
-    if (!File.Exists(input))
-        throw new Error(`${input}: no such file`);
-    if (File.Absolute(input) === File.Absolute(output))
-        throw new Error("the input and the output are the same file");
-    if (File.Exists(output) && !overwrite)
-        throw new Error(`${output} is already there -- -y writes over it`);
-
-    return { input, output, format, kbps };
-}
-
-function extension(path) {
-    const name = File.Name(path);
-    const dot  = name.lastIndexOf(".");
-    return dot < 0 ? "" : name.slice(dot + 1).toLowerCase();
-}
-
-/* The first of `names` this machine has, or the sentence that says none. */
-function element(names, what) {
-    for (const name of names) {
-        try {
-            return Media.Element(name);
-        } catch (e) {
-            /* not installed here: try the next */
-        }
-    }
-    throw new Error(`no ${what} on this machine: GStreamer has none of ${names.join(", ")}`);
-}
-
-function convert({ input, output, format, kbps }) {
-    if (!Media.Available)
-        throw new Error("this runtime has no media engine (Media.Available is false)");
-
-    const pipe     = Media.Element("pipeline");
-    const source   = pipe.Add(Media.Element("filesrc", { location: input }));
-    const decoder  = pipe.Add(Media.Element("decodebin"));
-    const convert  = pipe.Add(Media.Element("audioconvert"));
-    const resample = pipe.Add(Media.Element("audioresample"));
-    const progress = pipe.Add(Media.Element("progressreport",
-                                            { silent: true, "update-freq": 1 }));
-    const encoder  = pipe.Add(element(format.encoders, `.${extension(output)} encoder`));
-    const tail     = (format.after || []).map((name) => pipe.Add(element([name], name)));
-    const sink     = pipe.Add(Media.Element("filesink", { location: output }));
-
-    for (const name of Dictionary.Keys(format.set || {}))
-        encoder.Set(name, format.set[name]);
-    if (kbps)
-        encoder.Set(format.rate[0], kbps * format.rate[1]);
-
-    source.Link(decoder);
-    convert.Link(resample).Link(progress).Link(encoder);
-    let last = encoder;
-    for (const next of tail)
-        last = last.Link(next);
-    last.Link(sink);
-
-    const watch = new Stopwatch();
-    let linked  = false;
-
-    /* One pad per stream, once the file has been read: the first sound is
-     * the one converted, and every other stream is taken and dropped. */
-    decoder.On("pad-added", (pad) => {
-        if (!linked && pad.Caps.startsWith("audio/")) {
-            pad.Link(convert.Pad("sink"));
-            linked = true;
-        } else {
-            pad.Link(pipe.Add(Media.Element("fakesink", { sync: false })).Pad("sink"));
-        }
-    });
-    decoder.On("no-more-pads", () => {
-        if (!linked)
-            fail(`${input} has no sound in it`);
-    });
-
-    pipe.Bus.On("element", (name, fields) => {
-        if (name === "progress" && fields.total > 0)
-            print(`  ${clock(fields.current)} of ${clock(fields.total)}  (${fields.percent}%)`);
-    });
-    pipe.Bus.On("error", (message) => fail(`${input}: ${message}`));
-    pipe.Bus.On("eos", () => {
-        pipe.State = "Null";
-        const size = File.Info(output).Size;
-        print(`${output}: ${(size / 1048576).toFixed(1)} MB in ` +
-              `${(watch.Elapsed / 1000).toFixed(1)} s`);
-    });
-
-    function fail(message) {
-        pipe.State = "Null";
-        /* What a half-written file would be is a file that lies about being
-         * done: it goes. */
-        if (File.Exists(output))
-            File.Delete(output);
-        Logger.Error(message);
-        Application.Quit(1);
-    }
-
-    print(`${input} -> ${output}`);
-    watch.Start();
-    pipe.State = "Playing";
+    return { input: files[0], output: files[1], kbps, overwrite };
 }
 
 function clock(seconds) {

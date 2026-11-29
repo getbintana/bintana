@@ -15107,8 +15107,12 @@ loader, `bta_part.c`, serves both hosts.
 - **When it loads is the part's shape.** One that brings only globals waits for
   the first touch (`bta_part_lazy`: getters that open and install the part,
   then answer the real value) -- `Media` and `AudioPlayer` in the core, and
-  drawing, whose own loader also handles `Text`'s members and a worker's
-  `Bitmap`. One that brings a widget row is opened while the graphical host's
+  drawing's `Painter`, `Drawing`, `Bitmap` and the measurements on `Text`
+  (stand-ins may sit on a global object's members; the first touch of any
+  takes every one of that part away). `bta_part_install` is the same at once
+  -- `uses: ["drawing"]`, and before a `Task` starts, so a class is numbered by
+  the main runtime first -- and a worker gets each installed part's
+  `worker_init` (`bta_parts_worker_init`). One that brings a widget row is opened while the graphical host's
   class table is assembled (`bta_media_part` in `bta_class_table`), since the
   table is an array the runtime holds pointers into and cannot grow later.
 - **A missing part is the optional-dependency bargain, not a failure.** Where
@@ -15821,9 +15825,11 @@ says what a part is); the next one is the same five steps.
    `tools/windows-portable.sh`'s `copy_deps`, which is where its DLLs now come
    from.
 4. **The host decides when to open it.** A widget row: in `bta_class_table`,
-   through `bta_parts_use` before the table is assembled. Globals only: in the
-   core, `bta_part_lazy` with the built-in half as the fallback, so the names
-   answer the same in both hosts with or without the file.
+   through `bta_parts_use` before the table is assembled. Globals only, or
+   members of a global object: in the core, `bta_part_lazy` (with `within` for
+   the members), with the built-in half as the fallback, so the names answer
+   the same in both hosts with or without the file. A share for `Task`
+   workers is the table's `worker_init`.
 5. **Prove the three cases**: with the part (the suite), without it (copy a
    host to a scratch directory: the part is then in none of the places looked
    at, and the refusal names them), and with no library at build time (the
@@ -16500,7 +16506,7 @@ LANGUAGE=es ./build/bintana ide examples/hello   # the IDE in Spanish
 ```
 
 `./build/bintana` finds the shipped libraries (`lib/charts`, `lib/check`,
-`lib/dialog`, `lib/markdown`, `lib/package`, `lib/qr`, `lib/report`,
+`lib/dialog`, `lib/markdown`, `lib/media`, `lib/package`, `lib/qr`, `lib/report`,
 `lib/xlsx`) one hop from its own binary, so nothing has to be installed to run
 an example or the IDE from the source tree.
 
@@ -17635,7 +17641,7 @@ the hidden-GStreamer build beside it: `no-gst` builds with a `pkg-config` that
 answers no for `gstreamer-1.0` and runs `tests/media.sh` against *both of that
 build's hosts*, which is the only build that proves the refusal half compiles
 and runs (`Media.Available` false, `Media.Element` naming the package).
-`tests/headless.sh` runs `examples/convert` in the core -- `win.wav` to Ogg
+`tests/headless.sh` runs `examples/convert` -- `lib/media`'s `Transcode` -- in the core: `win.wav` to Ogg
 Vorbis, then the same again refused for an output that is already there -- and
 `--parts` in both hosts, in the build tree and copied to a directory with no
 part beside them, where each says `not installed` and the places it looked.

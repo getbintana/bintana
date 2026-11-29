@@ -23080,6 +23080,72 @@
       ]
     },
     {
+      "Name": "media",
+      "Classes": [
+        {
+          "Name": "Transcode",
+          "Parent": "",
+          "Members": [
+            {
+              "Name": "Encoder",
+              "Kind": "Static",
+              "Params": 1,
+              "Signature": "(extension)",
+              "Returns": "",
+              "Doc": "the GStreamer encoder this machine would use for an extension (`\"lamemp3enc\"` for `\"mp3\"`), or `null` when it has none of the ones that format takes, or the extension is not one of `Formats()`. A leading dot is accepted",
+              "Native": false
+            },
+            {
+              "Name": "Formats",
+              "Kind": "Static",
+              "Params": 0,
+              "Signature": "()",
+              "Returns": "",
+              "Doc": "the extensions an output may have -- `[\"mp3\", \"ogg\", \"opus\", \"flac\", \"wav\", \"m4a\"]` -- whether or not this machine has their encoders; ask `Encoder` for that",
+              "Native": false
+            },
+            {
+              "Name": "Output",
+              "Kind": "ReadOnly",
+              "Params": -1,
+              "Signature": "",
+              "Returns": "",
+              "Doc": "the file being written. Read-only",
+              "Native": false
+            },
+            {
+              "Name": "Running",
+              "Kind": "ReadOnly",
+              "Params": -1,
+              "Signature": "",
+              "Returns": "",
+              "Doc": "whether it is still converting: from `Start` until `OnDone`, `OnError` or `Stop`. Read-only",
+              "Native": false
+            },
+            {
+              "Name": "Start",
+              "Kind": "Static",
+              "Params": 3,
+              "Signature": "(input, output, options)",
+              "Returns": "",
+              "Doc": "starts turning `input` into `output`, whose extension says the format, and answers the running `Transcode`. `options`: `Bitrate` (kbit/s, a lossy format only), `Overwrite` (write over an output that is there), `OnProgress(seconds, total)` about once a second, `OnDone({ Output, Bytes, Seconds })` once the file is complete, `OnError(message)` when it failed -- the half-written output is deleted then. **What is wrong before anything is read is thrown here**: an extension it does not write, a bitrate for a lossless one, an input that is not there, an output that is (without `Overwrite`), an encoder this machine lacks, a runtime without its media part. A playing conversion keeps a `main` running until it ends",
+              "Native": false
+            },
+            {
+              "Name": "Stop",
+              "Kind": "Method",
+              "Params": 0,
+              "Signature": "()",
+              "Returns": "",
+              "Doc": "gives up: the conversion stops, the half-written output is deleted, and neither `OnDone` nor `OnError` is called. Nothing when it is not running",
+              "Native": false
+            }
+          ],
+          "Events": []
+        }
+      ]
+    },
+    {
       "Name": "package",
       "Classes": [
         {

@@ -622,7 +622,7 @@ the hidden-GStreamer build beside it: `no-gst` builds with a `pkg-config` that
 answers no for `gstreamer-1.0` and runs `tests/media.sh` against *both of that
 build's hosts*, which is the only build that proves the refusal half compiles
 and runs (`Media.Available` false, `Media.Element` naming the package).
-`tests/headless.sh` runs `examples/convert` in the core -- `win.wav` to Ogg
+`tests/headless.sh` runs `examples/convert` -- `lib/media`'s `Transcode` -- in the core: `win.wav` to Ogg
 Vorbis, then the same again refused for an output that is already there -- and
 `--parts` in both hosts, in the build tree and copied to a directory with no
 part beside them, where each says `not installed` and the places it looked.

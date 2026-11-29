@@ -65,7 +65,7 @@ LANGUAGE=es ./build/bintana ide examples/hello   # the IDE in Spanish
 ```
 
 `./build/bintana` finds the shipped libraries (`lib/charts`, `lib/check`,
-`lib/dialog`, `lib/markdown`, `lib/package`, `lib/qr`, `lib/report`,
+`lib/dialog`, `lib/markdown`, `lib/media`, `lib/package`, `lib/qr`, `lib/report`,
 `lib/xlsx`) one hop from its own binary, so nothing has to be installed to run
 an example or the IDE from the source tree.
 
