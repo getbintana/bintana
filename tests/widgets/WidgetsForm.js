@@ -5531,6 +5531,13 @@ class Form1 extends Form {
 
                 zoomed.Zoom = 0;
                 eq("and zero puts it back under Fit's control", zoomed.Zoom, 0);
+                /* ...under the Fit it had. A zoom used to write `Fill` into
+                 * it, so examples/viewer back on *fit to window* stretched
+                 * every picture, and a saved form said `"Fit": "Fill"`. */
+                eq("...the Fit it had before the zoom", zoomed.Fit, "Contain");
+                check("...and nothing the zoom left behind is saved",
+                      !("Fit" in zoomed.Serialize().properties),
+                      JSON.stringify(zoomed.Serialize().properties));
                 scroller.Delete();
             });
         });

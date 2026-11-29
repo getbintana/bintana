@@ -83,6 +83,11 @@ three controls, a handler, a run -- and what got in the way.
 - **`lib/dialog`, `lib/pdfview` and `lib/propertygrid` carry a Spanish
   catalogue.** Every application's Confirm and AskText said *Cancel*, *OK* and
   *Delete* in English on a Spanish desktop.
+- **`Picture.Fit` survives a `Zoom`.** A zoom wrote `Fill` into it, so
+  `Zoom = 0` stretched the picture and a saved form said `"Fit": "Fill"`. And
+  a zoomed picture given more room than its zoom needs is drawn at its zoom in
+  the middle of it, so an `Expand`ing picture in an arranged `Scroller` sits
+  centred and still has the whole view for `Fit` when the zoom is off.
 
 ### IDE
 

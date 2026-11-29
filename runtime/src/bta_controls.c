@@ -6647,6 +6647,20 @@ static void build_picture(BtaWidget *w)
  */
 #define PIC_TEXTURE_KEY "bta-picture-texture"
 #define PIC_BITMAP_KEY  "bta-picture-bitmap"
+#define PIC_FIT_KEY     "bta-picture-fit"
+
+/*
+ * The `Fit` that was asked for, kept apart from GTK's `content-fit` -- which a
+ * zoom borrows. It used to be read back off the widget, so `Zoom = 2` turned
+ * `Fit` into `"Fill"` and `Zoom = 0` left it there: a viewer going back to
+ * *fit to window* stretched every picture after the first zoom.
+ */
+static GtkContentFit picture_fit(BtaWidget *w)
+{
+    gpointer kept = g_object_get_data(G_OBJECT(w->gtk), PIC_FIT_KEY);
+    return kept ? (GtkContentFit)(GPOINTER_TO_INT(kept) - 1)
+                : GTK_CONTENT_FIT_CONTAIN;
+}
 
 static void picture_apply_zoom(BtaWidget *w)
 {
@@ -6663,6 +6677,7 @@ static void picture_apply_zoom(BtaWidget *w)
         /* The room's business again: the texture at its own intrinsic size,
          * shrinkable, and `Fit` deciding what to do with the space. */
         gtk_picture_set_can_shrink(GTK_PICTURE(w->gtk), TRUE);
+        gtk_picture_set_content_fit(GTK_PICTURE(w->gtk), picture_fit(w));
         gtk_picture_set_paintable(GTK_PICTURE(w->gtk), GDK_PAINTABLE(texture));
         return;
     }
@@ -6672,11 +6687,17 @@ static void picture_apply_zoom(BtaWidget *w)
     zoomed->zoom   = zoom;
 
     /*
-     * Filled and not shrinkable: at a size one asked for, letterboxing would be
-     * the picture refusing it -- and a `Scroller` hands its child the *minimum*,
-     * so a shrinkable one there is drawn at nothing at all.
+     * Not shrinkable: a `Scroller` hands its child the *minimum*, so a
+     * shrinkable one there is drawn at nothing at all. And scaled down rather
+     * than filled, which never scales at all here -- the allocation is never
+     * below the zoomed size -- but given **more** room than that, it draws the
+     * picture at its zoom in the middle of it instead of stretching it to the
+     * room. That is what lets a viewer's picture fill its view (so `Fit` has
+     * the room when the zoom is taken off) and still sit centred, the size the
+     * zoom says, while it is on: examples/viewer drew a tall picture at the
+     * view's left edge.
      */
-    gtk_picture_set_content_fit(GTK_PICTURE(w->gtk), GTK_CONTENT_FIT_FILL);
+    gtk_picture_set_content_fit(GTK_PICTURE(w->gtk), GTK_CONTENT_FIT_SCALE_DOWN);
     gtk_picture_set_can_shrink(GTK_PICTURE(w->gtk), FALSE);
     gtk_picture_set_paintable(GTK_PICTURE(w->gtk), GDK_PAINTABLE(zoomed));
     g_object_unref(zoomed);
@@ -6832,8 +6853,7 @@ static JSValue picture_get_fit(JSContext *ctx, JSValueConst this_val)
     if (!w)
         return JS_EXCEPTION;
 
-    GtkContentFit fit = gtk_picture_get_content_fit(GTK_PICTURE(w->gtk));
-    return JS_NewString(ctx, PIC_FIT[fit]);
+    return JS_NewString(ctx, PIC_FIT[picture_fit(w)]);
 }
 
 static JSValue picture_set_fit(JSContext *ctx, JSValueConst this_val,
@@ -6860,7 +6880,8 @@ static JSValue picture_set_fit(JSContext *ctx, JSValueConst this_val,
     }
     JS_FreeCString(ctx, name);
 
-    gtk_picture_set_content_fit(GTK_PICTURE(w->gtk), (GtkContentFit)which);
+    g_object_set_data(G_OBJECT(w->gtk), PIC_FIT_KEY, GINT_TO_POINTER(which + 1));
+    picture_apply_zoom(w);
     return JS_UNDEFINED;
 }
 
@@ -6955,12 +6976,15 @@ static const JSCFunctionListEntry picture_props[] = {
     /* Fit
      *   what to do with the room there is: `Contain` (the whole picture,
      *   letterboxed), `Cover` (fill the room, cropping), `Fill` (stretch,
-     *   distorting) or `ScaleDown` (never enlarge). Default `"Contain"`
+     *   distorting) or `ScaleDown` (never enlarge). Default `"Contain"`.
+     *   Kept while a `Zoom` is on, and in force again when it is taken off
      */
     JS_CGETSET_DEF("Fit",  picture_get_fit,  picture_set_fit),
     /* Zoom
      *   how big to be, whatever the room is: a factor, where `1` is one image
-     *   pixel to one screen pixel. `0` means *let `Fit` decide*
+     *   pixel to one screen pixel. `0` means *let `Fit` decide*. Given more
+     *   room than the zoom needs -- an `Expand`ing picture in an arranged
+     *   `Scroller` -- it is drawn at its zoom in the middle of it
      */
     JS_CGETSET_DEF("Zoom", picture_get_zoom, picture_set_zoom),
     /* SourceWidth

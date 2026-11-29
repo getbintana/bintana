@@ -850,6 +850,18 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   freed buffer's address can be handed out again, so a cache keyed on bytes
   would eventually paint the wrong picture. Measured cost of that choice: 2.7 ms
   a call against 0.045 ms cached, for a 640x480 PNG.
+- **`Picture.Fit` is kept apart from GTK's `content-fit`, which a zoom
+  borrows** (`PIC_FIT_KEY`, `picture_fit`). The getter read the widget, and
+  `picture_apply_zoom` set `FILL` there: after `Zoom = 2; Zoom = 0` the picture
+  was stretched and `Fit` said `"Fill"`, which the serialiser then wrote.
+  While zoomed the fit is `SCALE_DOWN`, not `FILL`: the picture cannot shrink,
+  so its allocation is never under the zoomed size and nothing scales -- but
+  given *more* room it is drawn at its zoom in the middle instead of stretched.
+  That is what lets `examples/viewer`'s picture `Expand` in a `Vertical`
+  `Scroller` (the whole view for `Fit`, centred while zoomed); in the default
+  `Fixed` slot a picture sits at the top left at its minimum, and with the zoom
+  off that minimum is nothing -- `Cover` drew a 32-pixel square. Measured by
+  eye on Xvfb; the suite asserts the `Fit` half (`Picture`).
 - **Clearing `Image.Icon` has to clear `IMG_NAME_KEY` too**, which it did not:
   `bta_image_set_icon` leaves the name on the widget and hooks the icon theme so
   the icon survives a change of theme or scale, and that name outlived the
