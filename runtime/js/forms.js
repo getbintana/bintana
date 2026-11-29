@@ -398,6 +398,19 @@ function collectProperties(widget, isRoot, parentIsFixed) {
 
         out[key] = value;
     }
+
+    /*
+     * `Expand` is both halves at once, so beside it `HExpand` and `VExpand`
+     * say the same thing again -- the `Caption` case, one level up. Written
+     * all three, every expanding control of a saved form grew two lines, and a
+     * learner who changed one property in the designer saw ten more move in
+     * the diff (examples/drawing). A half on its own is still written: that is
+     * the case the halves exist for.
+     */
+    if (out.Expand === true) {
+        delete out.HExpand;
+        delete out.VExpand;
+    }
     return out;
 }
 

@@ -1025,6 +1025,17 @@ class WidgetsForm extends Form {
               JSON.stringify(lbNode.properties));
         check("Caption is not written next to Text", !("Caption" in lbNode.properties));
 
+        /* `Expand` is both halves: written beside them, a saved form said it
+         * three times per control (examples/drawing, saved once). */
+        const both = new Panel();
+        both.Expand = true;
+        eq("Expand is written without the halves it already says",
+           JSON.stringify(both.Serialize().properties), JSON.stringify({ Expand: true }));
+        const half = new Panel();
+        half.VExpand = true;
+        eq("...and one half on its own is written as that half",
+           JSON.stringify(half.Serialize().properties), JSON.stringify({ VExpand: true }));
+
         /* The real test: serialise, load, and serialise again. */
         const original = this.Serialize();
         eq("format tag", original.format, "bintana-form/1");

@@ -26,6 +26,14 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   alignments; `tests/ide`'s `palette` phase asserts both halves. **A reason
   written for a set of properties has to be true of each member**: the measurement
   covered `Expand`, and the list grew `HAlign` beside it.
+- **`Expand: true` is saved alone** (`collectProperties` in forms.js). The
+  serialiser writes what differs from a fresh control, and with `Expand` on
+  both halves differ too, so every expanding control of a saved form carried
+  `HExpand` and `VExpand` beside it -- the IDE's own `GitForm` nine times, and
+  `examples/drawing` gained ten lines from one property changed in the grid.
+  The halves go when `Expand: true` is written, the `Caption` reasoning one
+  level up; a half on its own is still written. Loading is unchanged: old
+  files with all three load the same. `tests/widgets`' `Serializer`.
 - **A `Scroller` follows the focus, and to the far edge of anything wider than
   it** (2026-11-25). The slot is not scrollable by itself, so
   `gtk_scrolled_window_set_child` puts a `GtkViewport` around it, and a viewport

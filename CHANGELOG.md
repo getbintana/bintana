@@ -88,6 +88,9 @@ three controls, a handler, a run -- and what got in the way.
   a zoomed picture given more room than its zoom needs is drawn at its zoom in
   the middle of it, so an `Expand`ing picture in an arranged `Scroller` sits
   centred and still has the whole view for `Fit` when the zoom is off.
+- **A saved form says `Expand: true` once**, not beside the `HExpand` and
+  `VExpand` it already means: every expanding control of a form saved from the
+  designer grew two lines.
 
 ### IDE
 
