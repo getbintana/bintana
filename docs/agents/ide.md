@@ -1874,7 +1874,10 @@ did wrong, each fixed and asserted in `tests/ide` (the runtime's half is in
 - **Run configurations' hint wraps beside the buttons** (`LblLcDefaults`:
   `Wrap`, 218 wide). It was one line 220 wide in a `Fixed` holding a sentence
   of 355 in English, so it ran on under Cancel and Save. `launch` measures it
-  against Cancel's left edge.
+  against Cancel's left edge. **And in Spanish it is three lines**, the last
+  below the window's edge at 512 high: the form is 540 now, its bottom-anchored
+  controls moved with it, and `launch` measures the catalogue's sentence --
+  the suite runs in English, where two lines fit and the first fix looked done.
 - **A written handler gets one blank line, not two** (`insertMethod`): it
   put a newline before the method whatever the class ended with, and a body
   that closed on a blank line (examples/usage) got a second. `handlers` makes

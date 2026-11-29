@@ -19558,6 +19558,22 @@ function* p_launch(ide) {
     check("the hint under the ticks ends before the buttons begin", hintClear(),
           JSON.stringify([dlg.LblLcDefaults.Bounds(), dlg.BtnLcCancel.Bounds()]));
 
+    /* **...and in Spanish, where it is three lines**: wrapped in 218 pixels
+     * the last one, "están ahora.", fell below the window's edge. Asked with
+     * the catalogue's own sentence, since the suite runs in English. */
+    const esHint = Locale.Read(File.Join(Application.Directory, "..", "..", "ide", "po", "es.po"))
+        .find((e) => e.msgid === "New configurations start with these two as they are now.");
+    check("the hint has a Spanish sentence to be measured with",
+          !!esHint && !!esHint.forms[0]);
+    if (esHint) dlg.LblLcDefaults.Text = esHint.forms[0];
+    const hintInside = () => {
+        const hint = dlg.LblLcDefaults.Bounds();
+        return hint.Height > 40 && hint.Y + hint.Height <= dlg.Height && hintClear();
+    };
+    yield* until(hintInside);
+    check("...and the Spanish one, three lines, ends inside the window", hintInside(),
+          JSON.stringify([dlg.LblLcDefaults.Bounds(), dlg.Height]));
+
     dlg.BtnLcAdd_Click();
     eq("Add makes one", dlg.LstLcNames.Count, 1);
     eq("...selected", dlg.LstLcNames.Index, 0);

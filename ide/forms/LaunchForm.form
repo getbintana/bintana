@@ -2,7 +2,7 @@
   "format": "bintana-form/1",
   "class": "LaunchForm",
   "properties": {
-    "Height": 512,
+    "Height": 540,
     "Icon": "system-run-symbolic",
     "Text": "Run configurations",
     "Width": 652
@@ -24,7 +24,7 @@
       "type": "ListBox",
       "name": "LstLcNames",
       "properties": {
-        "Height": 376,
+        "Height": 404,
         "MinHeight": 120,
         "MinWidth": 150,
         "Style": "frame",
@@ -44,7 +44,7 @@
         "VAlign": "End",
         "Width": 92,
         "X": 12,
-        "Y": 418
+        "Y": 446
       }
     },
     {
@@ -56,7 +56,7 @@
         "VAlign": "End",
         "Width": 92,
         "X": 110,
-        "Y": 418
+        "Y": 446
       }
     },
     {
@@ -180,7 +180,7 @@
       "type": "Label",
       "name": "LblLcDefaults",
       "properties": {
-        "Height": 36,
+        "Height": 54,
         "Style": "dim-label",
         "Text": "New configurations start with these two as they are now.",
         "Width": 218,
@@ -200,7 +200,7 @@
         "VAlign": "End",
         "Width": 92,
         "X": 448,
-        "Y": 468
+        "Y": 496
       }
     },
     {
@@ -215,7 +215,7 @@
         "VAlign": "End",
         "Width": 92,
         "X": 548,
-        "Y": 468
+        "Y": 496
       }
     }
   ]
