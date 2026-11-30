@@ -25,6 +25,17 @@ three controls, a handler, a run -- and what got in the way.
   and its plugins (the packaging step does not do that yet). One loader,
   `BtaPart`, serves drawing and media, and is how the next optional engine
   moves out of the hosts (`docs/extending.md`).
+- **`Transcode` writes video and thumbnails.** `.webm` (VP8 and Opus),
+  `.mkv` and `.mp4` (H.264, where the machine has an encoder) besides the
+  sound formats, and `.png` or `.jpg` -- one picture, the frame at `At`
+  seconds, exactly. `Width` scales with the shape kept, `VideoBitrate` sets
+  the picture's. `examples/convert` takes `-ss`, `-w` and `-b:v`, as ffmpeg
+  does.
+- **`Element.Seek(seconds)`**, exact and flushing, for a pipeline that is
+  Paused or Playing -- what a thumbnail is made with. **A pipeline asked to be
+  Paused keeps a `main` running until it has prerolled** (its `async-done`):
+  a console program that paused to seek used to end right there, leaving an
+  empty file.
 - **`Probe.Media(path)`: what an audio or video file is, with nothing
   decoded.** Its length, whether it seeks, its bitrate and container, its
   title, artist and album, one row per sound stream (`Codec`, `Channels`,

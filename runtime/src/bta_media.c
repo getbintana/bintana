@@ -229,6 +229,7 @@ struct BtaElem {
     int         state;      /* index into MEDIA_STATES: what was asked */
     bool        asked;      /* a state outside Null was asked (teardown) */
     bool        hold_play;  /* Playing asked and no EOS/error answered yet */
+    bool        hold_preroll; /* ...or Paused asked, its async-done owed (see elem_set_state) */
     bool        hold_subs;  /* a signal is subscribed (On), see below */
     JSValue     self;       /* the play keepalive (see elem_hold_self) */
     MediaClaim *sub_claim;  /* the subscriptions' claim on this wrapper */
@@ -308,6 +309,8 @@ static JSValue elem_get(JSContext *ctx, JSValueConst this_val, int argc,
                         JSValueConst *argv);
 static JSValue elem_eos(JSContext *ctx, JSValueConst this_val, int argc,
                         JSValueConst *argv);
+static JSValue elem_seek(JSContext *ctx, JSValueConst this_val, int argc,
+                         JSValueConst *argv);
 static JSValue elem_on(JSContext *ctx, JSValueConst this_val, int argc,
                        JSValueConst *argv);
 static JSValue elem_get_bus(JSContext *ctx, JSValueConst this_val);
@@ -1749,6 +1752,21 @@ static const JSCFunctionListEntry element_props[] = {
      *   it a muxer's header keeps its placeholder sizes (measured on wavenc)
      */
     JS_CFUNC_DEF("Eos", 0, elem_eos),
+    /* Seek(seconds)
+     *   moves the graph to that time, **exactly**: what was on its way is
+     *   flushed, and the next buffer every sink gets is the one at
+     *   `seconds`, not the keyframe before it -- which costs decoding from
+     *   that keyframe, and is what a thumbnail at 10 s needs. Asked of the
+     *   pipeline once it is `"Paused"` or `"Playing"` (the bus's
+     *   `async-done` says a paused one is ready); a paused pipeline
+     *   prerolls again at the new time and answers another `async-done`.
+     *   Refused for a time that is negative, for a graph this element was
+     *   not asked to make Paused or Playing, and for one that cannot seek --
+     *   a live source, or a muxer between the source and the sinks, which
+     *   has written its header by then: a seek is for a graph that ends in
+     *   what it shows, a thumbnail or a player of its own
+     */
+    JS_CFUNC_DEF("Seek", 1, elem_seek),
     /* On(signal, handler) -> Element
      *   subscribes to a GObject signal, named as `gst-inspect-1.0` prints it
      *   (`pad-added`, `source-setup`); the handler is called with the
@@ -3099,13 +3117,22 @@ static gboolean media_watch_cb(GstBus *gstbus, GstMessage *msg, gpointer data)
     (void)gstbus;
     w->dispatch++;
 
-    if (w->elems && (type == GST_MESSAGE_EOS || type == GST_MESSAGE_ERROR)) {
+    if (w->elems && (type == GST_MESSAGE_EOS || type == GST_MESSAGE_ERROR ||
+                     type == GST_MESSAGE_ASYNC_DONE)) {
         for (GList *l = w->elems; l; l = l->next) {
             BtaElem *e = l->data;
 
             if (e->dead || !e->hold_play)
                 continue;
-            e->hold_play = false;
+            /* `async-done` answers only a preroll this element asked for,
+             * and only its own: a playing graph posts one too, and a child's
+             * is not the pipeline's. */
+            if (type == GST_MESSAGE_ASYNC_DONE &&
+                (!e->hold_preroll || !e->element ||
+                 GST_MESSAGE_SRC(msg) != GST_OBJECT(e->element)))
+                continue;
+            e->hold_play    = false;
+            e->hold_preroll = false;
             if (type == GST_MESSAGE_ERROR && e->element) {
                 media_no_inline++;
                 gst_element_set_state(e->element, GST_STATE_NULL);
@@ -4065,6 +4092,63 @@ static JSValue elem_eos(JSContext *ctx, JSValueConst this_val, int argc,
     return JS_UNDEFINED;
 }
 
+/* Flushing and accurate: a seek to the keyframe would hand a thumbnail at
+ * 10 s the picture at 7.5 s. The answer of `seek_simple` is whether the graph
+ * took it -- a live source, or a graph still in Null or Ready, does not. */
+static JSValue elem_seek(JSContext *ctx, JSValueConst this_val, int argc,
+                         JSValueConst *argv)
+{
+    BtaElem *e = elem_this(ctx, this_val);
+    double   seconds;
+    char     when[G_ASCII_DTOSTR_BUF_SIZE];
+
+    if (!e)
+        return JS_EXCEPTION;
+    if (argc < 1)
+        return JS_ThrowTypeError(ctx, "Seek expects (seconds)");
+    if (!bta_to_number(ctx, argv[0], "Seek's seconds", &seconds))
+        return JS_EXCEPTION;
+    /* `%g` is the locale's ("2,5" on a Spanish desktop): the sentence's
+     * numbers go through g_ascii_formatd. */
+    g_ascii_formatd(when, sizeof when, "%g", seconds);
+    if (!(seconds >= 0) || seconds > 1e9)
+        return JS_ThrowRangeError(ctx, "Seek: %s is not a time", when);
+    /* Asked here and not left to GStreamer, which **accepts** a seek on a
+     * graph in Null -- an empty pipeline answered true -- and keeps it for a
+     * preroll that may never come: a seek that did nothing and said so would
+     * be the one nobody can debug. */
+    if (e->state != GST_STATE_PAUSED && e->state != GST_STATE_PLAYING)
+        return JS_ThrowPlainError(ctx,
+            "Seek: '%s' is %s -- a graph seeks once it is Paused or Playing "
+            "(the bus's async-done says a paused one is ready)",
+            GST_OBJECT_NAME(e->element), MEDIA_STATES[e->state]);
+    if (!gst_element_seek_simple(e->element, GST_FORMAT_TIME,
+                                 GST_SEEK_FLAG_FLUSH | GST_SEEK_FLAG_ACCURATE,
+                                 (gint64)(seconds * GST_SECOND)))
+        return JS_ThrowPlainError(ctx,
+            "Seek: '%s' cannot go to %s s -- a live source, or a graph with "
+            "something in it that cannot seek (a muxer)",
+            GST_OBJECT_NAME(e->element), when);
+
+    /* A paused graph prerolls again at the new time and owes another
+     * `async-done`: the claim of elem_set_state, taken again. Usually from
+     * the handler of the first one, after media_watch_cb let that claim go
+     * and before it decides whether to leave the watch -- which it then
+     * does not. */
+    if (e->state == GST_STATE_PAUSED) {
+        GstBus *bus = elem_find_bus(e);
+
+        if (bus) {
+            gst_object_unref(bus);
+            elem_watch_join(e);
+            e->hold_play    = true;
+            e->hold_preroll = true;
+            elem_hold_self(ctx, e, this_val);
+        }
+    }
+    return JS_UNDEFINED;
+}
+
 static JSValue elem_get_state(JSContext *ctx, JSValueConst this_val)
 {
     BtaElem *e = elem_this(ctx, this_val);
@@ -4089,28 +4173,37 @@ static JSValue elem_set_state(JSContext *ctx, JSValueConst this_val,
     if (!state_index(ctx, val, &idx))
         return JS_EXCEPTION;
 
-    gst_element_set_state(e->element, (GstState)idx);
+    GstStateChangeReturn change = gst_element_set_state(e->element, (GstState)idx);
+
     e->state = idx;
     if (idx != GST_STATE_NULL)
         e->asked = true;
 
     /* Playing is a claim on the program's life -- the players' `wants`.
-     * Everything else is a deliberate hold. An element in no pipeline has
-     * no bus and holds nothing: there is no answer it could be owed. */
-    if (idx == GST_STATE_PLAYING) {
+     * **So is Paused while it prerolls**: the graph is still working, and
+     * owes the program its `async-done` -- a `main` that paused to seek
+     * (`Transcode`'s thumbnail) ended there, before the answer, leaving an
+     * empty file. The claim ends at that `async-done` (media_watch_cb); a
+     * paused graph that has prerolled is a deliberate hold, like any other
+     * state. An element in no pipeline has no bus and holds nothing: there
+     * is no answer it could be owed. */
+    if (idx == GST_STATE_PLAYING ||
+        (idx == GST_STATE_PAUSED && change == GST_STATE_CHANGE_ASYNC)) {
         GstBus *bus = elem_find_bus(e);
 
         if (bus) {
             gst_object_unref(bus);
             elem_watch_join(e);
-            e->hold_play = true;
+            e->hold_play    = true;
+            e->hold_preroll = idx == GST_STATE_PAUSED;
             elem_hold_self(ctx, e, this_val);
             return JS_UNDEFINED;
         }
     } else if (e->hold_play) {
         elem_watch_leave(e);
     }
-    e->hold_play = false;
+    e->hold_play    = false;
+    e->hold_preroll = false;
     elem_release_if_idle(e);   /* the last line: it may finalise e */
     return JS_UNDEFINED;
 }
@@ -5998,6 +6091,13 @@ static JSValue elem_get(JSContext *ctx, JSValueConst this_val, int argc,
 
 static JSValue elem_eos(JSContext *ctx, JSValueConst this_val, int argc,
                         JSValueConst *argv)
+{
+    (void)this_val; (void)argc; (void)argv;
+    return media_refuse(ctx);
+}
+
+static JSValue elem_seek(JSContext *ctx, JSValueConst this_val, int argc,
+                         JSValueConst *argv)
 {
     (void)this_val; (void)argc; (void)argv;
     return media_refuse(ctx);

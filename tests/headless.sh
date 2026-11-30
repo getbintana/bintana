@@ -381,6 +381,32 @@ if [[ -f $core_dir/bintana-media.so || -f $core_dir/bintana-media.dll ]]; then
         cat "$tmp/convert.out" "$tmp/convert.err" >&2
         fail=1
     fi
+    # A thumbnail and a video, in the core. The thumbnail is a pipeline that
+    # pauses, seeks and plays, and a `main` used to end at the pause -- a
+    # paused graph owed nothing -- leaving an empty file: the frame must be a
+    # PNG, and not the first one. The video is VP8 and Vorbis in WebM, which
+    # plugins-good and -base have on every runner.
+    thumb0="$tmp/frame0.png" thumb5="$tmp/frame5.png" clip="$tmp/clip.webm"
+    if "$BINTANA_CORE" examples/convert tests/media/clip.webm "$thumb0" >/dev/null 2>&1 &&
+       "$BINTANA_CORE" examples/convert tests/media/clip.webm "$thumb5" -ss 0.5 -w 80 \
+            >/dev/null 2>"$tmp/thumb.err" &&
+       [[ $(head -c 4 "$thumb5" | tail -c 3) == "PNG" ]] &&
+       ! cmp -s "$thumb0" "$thumb5"; then
+        echo "the core writes the frame at 0.5 s of a video as a PNG"
+    else
+        echo "the convert example did not write the frame at 0.5 s:" >&2
+        cat "$tmp/thumb.err" >&2
+        fail=1
+    fi
+    if "$BINTANA_CORE" examples/convert tests/media/clip.webm "$clip" -w 80 \
+            >/dev/null 2>"$tmp/clip.err" &&
+       [[ $(head -c 4 "$clip" | od -An -tx1 | tr -d ' \n') == "1a45dfa3" ]]; then
+        echo "the core converts a video to WebM"
+    else
+        echo "the convert example did not write a WebM:" >&2
+        cat "$tmp/clip.err" >&2
+        fail=1
+    fi
     # A file that is not media is refused by `Transcode.Start` itself, which
     # reads the input with `Probe.Media` first: an error naming it, and no
     # output created -- it used to be found by the graph, after the file was.

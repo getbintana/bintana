@@ -1,15 +1,19 @@
 "use strict";
 
 /*
- * A media file into another audio format, from the command line:
+ * A media file into another, from the command line:
  *
  *     bintana examples/convert [-i] in.flac out.mp3 [-b 192k] [-y]
+ *     bintana examples/convert clip.mp4 clip.webm -w 640 -b:v 1500k
+ *     bintana examples/convert clip.mp4 thumb.png -ss 12.5 -w 320
  *
  * the shape of `ffmpeg -i in.flac out.mp3`. Anything GStreamer can read goes
- * in -- FLAC, MP3, Ogg, WAV, the sound of an MP4 or a WebM -- and the
- * extension of the output says what comes out: `.mp3`, `.ogg`, `.opus`,
- * `.flac`, `.wav` or `.m4a`. `-b` is the bitrate of a lossy one, `-y`
- * overwrites a file that is already there.
+ * in, and the extension of the output says what comes out: sound (`.mp3`,
+ * `.ogg`, `.opus`, `.flac`, `.wav`, `.m4a`), a video (`.webm`, `.mkv`,
+ * `.mp4`), or one picture (`.png`, `.jpg`) -- the frame at `-ss` seconds.
+ * `-w` scales the picture to that width keeping its shape,
+ * `-b` (or `-b:a`) and `-b:v` are the sound's and the picture's bitrates, and
+ * `-y` overwrites a file that is already there.
  *
  * ## What to read it for
  *
@@ -41,12 +45,13 @@ function Main() {
     } catch (e) {
         Logger.Error(e.message);
         if (e instanceof UsageError)
-            Logger.Error("usage: bintana examples/convert [-i] in.flac out.mp3 [-b 192k] [-y]");
+            Logger.Error("usage: bintana examples/convert [-i] in out [-ss 12.5] [-w 640] " +
+                         "[-b 192k] [-b:v 2000k] [-y]");
         Application.Quit(2);
         return;
     }
 
-    const { input, output, kbps, overwrite } = options;
+    const { input, output, kbps, videoKbps, at, width, overwrite } = options;
 
     /* `Start` would refuse it too, in the library's words (`Overwrite`); a
      * person at a shell typed `-y`. */
@@ -57,8 +62,11 @@ function Main() {
     }
     try {
         Transcode.Start(input, output, {
-            Bitrate:    kbps || undefined,
-            Overwrite:  overwrite,
+            Bitrate:      kbps || undefined,
+            VideoBitrate: videoKbps || undefined,
+            At:           at || undefined,
+            Width:        width || undefined,
+            Overwrite:    overwrite,
             OnProgress: (at, total) =>
                 print(`  ${clock(at)} of ${clock(total)}  (${Math.round(100 * at / total)}%)`),
             OnDone: (r) =>
@@ -85,7 +93,17 @@ class UsageError extends Error {}
  * input if you like, `-b <kbit/s>` and `-y` anywhere. */
 function parse(args) {
     const files = [];
-    let kbps = 0, overwrite = false;
+    let kbps = 0, videoKbps = 0, at = 0, width = 0, overwrite = false;
+
+    /* The number after an option, positive (or 0 where `zero` says so); a
+     * bitrate may end in `k`, as ffmpeg's do. */
+    const number = (i, option, unit, zero) => {
+        const text  = (args[i] || "").toLowerCase();
+        const value = Number(text.endsWith("k") ? text.slice(0, -1) : text);
+        if (text === "" || !(zero ? value >= 0 : value > 0))
+            throw new UsageError(`${option} takes ${unit} -- not "${args[i] || ""}"`);
+        return value;
+    };
 
     for (let i = 0; i < args.length; i++) {
         const a = args[i];
@@ -94,11 +112,14 @@ function parse(args) {
             continue;
         } else if (a === "-y") {
             overwrite = true;
-        } else if (a === "-b") {
-            const text = (args[++i] || "").toLowerCase();
-            kbps = Number(text.endsWith("k") ? text.slice(0, -1) : text);
-            if (!(kbps > 0))
-                throw new UsageError(`-b takes a bitrate in kbit/s, like 192k -- not "${args[i] || ""}"`);
+        } else if (a === "-b" || a === "-b:a") {
+            kbps = number(++i, a, "a bitrate in kbit/s, like 192k");
+        } else if (a === "-b:v") {
+            videoKbps = number(++i, a, "a bitrate in kbit/s, like 2000k");
+        } else if (a === "-ss") {
+            at = number(++i, a, "seconds into the input, like 12.5", true);
+        } else if (a === "-w") {
+            width = number(++i, a, "a width in pixels, like 640");
         } else if (a.startsWith("-")) {
             throw new UsageError(`unknown option ${a}`);
         } else {
@@ -108,7 +129,7 @@ function parse(args) {
     if (files.length !== 2)
         throw new UsageError("give one file to read and one to write");
 
-    return { input: files[0], output: files[1], kbps, overwrite };
+    return { input: files[0], output: files[1], kbps, videoKbps, at, width, overwrite };
 }
 
 function clock(seconds) {

@@ -834,6 +834,87 @@ function probeFiles() {
  * artist come out of the stream's comments (a lone stream's tags are the
  * file's), the container and the codec by their own names -- never the
  * translated descriptions GStreamer writes, which `Tags` leaves out. */
+/* `Seek` is a thumbnail's road, the one `lib/media` takes: Paused, its
+ * `async-done`, `Seek`, the next `async-done`, Playing, and `pngenc` in
+ * snapshot mode ends the stream after one frame. The fixture is a second of a
+ * moving ball, so the frame at 0.5 s is not the one at 0 -- the seek happened,
+ * and it was exact enough to move. Refusals: a time that is not one, and a
+ * graph that is not Paused or Playing. */
+function seekFrame() {
+    const first = "/tmp/bintana-media-frame0.png";
+    const later = "/tmp/bintana-media-frame5.png";
+    const settle = once((why) => {
+        if (why)
+            fail("Seek moves a paused graph to the frame asked for", why);
+        done();
+    });
+    let shots = 0;
+
+    refused("Seek of a time that is not one",
+            () => Media.Element("pipeline").Seek(-1));
+    refused("Seek of a graph that is not Paused or Playing",
+            () => Media.Element("pipeline").Seek(0.5));
+
+    function shoot(path, at, then) {
+        const pipe = Media.Element("pipeline");
+        const src  = pipe.Add(Media.Element("filesrc", { location: "tests/media/clip.webm" }));
+        const dec  = pipe.Add(Media.Element("decodebin"));
+        const q    = pipe.Add(Media.Element("queue"));
+        const conv = pipe.Add(Media.Element("videoconvert"));
+        const enc  = pipe.Add(Media.Element("pngenc", { snapshot: true }));
+        const sink = pipe.Add(Media.Element("filesink", { location: path }));
+        let sought = !at;
+
+        src.Link(dec);
+        q.Link(conv).Link(enc).Link(sink);
+        dec.On("pad-added", (pad) => {
+            if (pad.Caps.startsWith("video/"))
+                pad.Link(q.Pad("sink"));
+            else
+                pad.Link(pipe.Add(Media.Element("fakesink",
+                                  { sync: false, async: false })).Pad("sink"));
+        });
+        pipe.Bus.On("error", (m, k) => {
+            pipe.State = "Null";
+            settle(m + " (" + k + ")");
+        });
+        pipe.Bus.On("async-done", () => {
+            if (pipe.State === "Playing")
+                return;
+            if (!sought) {
+                sought = true;
+                pipe.Seek(at);
+                return;
+            }
+            pipe.State = "Playing";
+        });
+        pipe.Bus.On("eos", () => {
+            pipe.State = "Null";
+            then();
+        });
+        pipe.State = "Paused";
+    }
+
+    owed++;
+    for (const p of [first, later]) {
+        try {
+            File.Delete(p);
+        } catch (e) {
+            /* there was nothing to delete */
+        }
+    }
+    shoot(first, 0, () => shoot(later, 0.5, () => {
+        const a = File.Exists(first) ? File.LoadBytes(first) : null;
+        const b = File.Exists(later) ? File.LoadBytes(later) : null;
+
+        check("Seek moves a paused graph to the frame asked for",
+              a !== null && b !== null && a.Length > 8 && b.Length > 8 &&
+              b.Slice(1, 3).ToText() === "PNG" && a.ToHex() !== b.ToHex(),
+              `${a ? a.Length : "no"} and ${b ? b.Length : "no"} bytes`);
+        settle();
+    }));
+}
+
 function probeTagged() {
     const path   = "/tmp/bintana-media-probe.ogg";
     const settle = once((why) => {
@@ -881,6 +962,7 @@ function probeTagged() {
 function rest() {
     probeFiles();
     probeTagged();
+    seekFrame();
     silent();
     busDrop();
     restart();

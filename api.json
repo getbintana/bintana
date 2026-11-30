@@ -19748,6 +19748,15 @@
           "Native": true
         },
         {
+          "Name": "Seek",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(seconds)",
+          "Returns": "",
+          "Doc": "moves the graph to that time, **exactly**: what was on its way is flushed, and the next buffer every sink gets is the one at `seconds`, not the keyframe before it -- which costs decoding from that keyframe, and is what a thumbnail at 10 s needs. Asked of the pipeline once it is `\"Paused\"` or `\"Playing\"` (the bus's `async-done` says a paused one is ready); a paused pipeline prerolls again at the new time and answers another `async-done`. Refused for a time that is negative, for a graph this element was not asked to make Paused or Playing, and for one that cannot seek -- a live source, or a muxer between the source and the sinks, which has written its header by then: a seek is for a graph that ends in what it shows, a thumbnail or a player of its own",
+          "Native": true
+        },
+        {
           "Name": "Set",
           "Kind": "Method",
           "Params": 2,
@@ -23101,7 +23110,7 @@
               "Params": 1,
               "Signature": "(extension)",
               "Returns": "",
-              "Doc": "the GStreamer encoder this machine would use for an extension (`\"lamemp3enc\"` for `\"mp3\"`), or `null` when it has none of the ones that format takes, or the extension is not one of `Formats()`. A leading dot is accepted",
+              "Doc": "the GStreamer encoder this machine would use for an extension -- the picture's for a video or a picture (`\"vp8enc\"` for `\"webm\"`), the sound's for a sound file (`\"lamemp3enc\"` for `\"mp3\"`) -- or `null` when it has none of the ones that format takes, or the extension is not one of `Formats()`. A leading dot is accepted",
               "Native": false
             },
             {
@@ -23110,7 +23119,7 @@
               "Params": 0,
               "Signature": "()",
               "Returns": "",
-              "Doc": "the extensions an output may have -- `[\"mp3\", \"ogg\", \"opus\", \"flac\", \"wav\", \"m4a\"]` -- whether or not this machine has their encoders; ask `Encoder` for that",
+              "Doc": "the extensions an output may have -- sound (`mp3`, `ogg`, `opus`, `flac`, `wav`, `m4a`), video (`webm`, `mkv`, `mp4`) and one picture (`png`, `jpg`) -- whether or not this machine has their encoders; ask `Encoder` for that",
               "Native": false
             },
             {
@@ -23146,7 +23155,7 @@
               "Params": 3,
               "Signature": "(input, output, options)",
               "Returns": "",
-              "Doc": "starts turning `input` into `output`, whose extension says the format, and answers the running `Transcode`. `options`: `Bitrate` (kbit/s, a lossy format only), `Overwrite` (write over an output that is there), `OnProgress(seconds, total)` about once a second, `OnDone({ Output, Bytes, Seconds })` once the file is complete, `OnError(message)` when it failed -- the half-written output is deleted then. **What is wrong before converting is thrown here**, before any file is touched: an extension it does not write, a bitrate for a lossless one, an input that is not there, not media or has no sound (`Probe.Media` reads it first), an output that is there (without `Overwrite`), an encoder this machine lacks, a runtime without its media part. A playing conversion keeps a `main` running until it ends",
+              "Doc": "starts turning `input` into `output`, whose extension says what it is, and answers the running `Transcode`. `options`: `Bitrate` (the sound's, kbit/s, a lossy format only), `VideoBitrate` (kbit/s), `Width` (pixels across, the picture's shape kept), `At` (for a `.png` or `.jpg`, the second the frame is taken at; refused for anything else), `Overwrite` (write over an output that is there), `OnProgress(seconds, total)` about once a second, `OnDone({ Output, Bytes, Seconds })` once the file is complete, `OnError(message)` when it failed -- the half-written output is deleted then. **What is wrong before converting is thrown here**, before any file is touched: an extension it does not write, a bitrate for a lossless one, an input that is not there, not media, with no sound for a sound file or no picture for a picture, shorter than `At`, an output that is there (without `Overwrite`), an encoder this machine lacks, a runtime without its media part. A running conversion keeps a `main` going until it ends",
               "Native": false
             },
             {

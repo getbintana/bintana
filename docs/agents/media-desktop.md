@@ -90,6 +90,30 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   are translated prose (an MP3 was "Etiqueta ID3"), so a program gets this
   runtime's names instead; and a track's name is not the file's title. The
   evidence and the numbers are in [`docs/notes/probe.md`](../notes/probe.md).
+- **A thumbnail is JavaScript over `Element.Seek`, not a C verb** (2026-11-30).
+  A synchronous `Media.Frame` was written first and taken out before it was
+  committed: the rule is a general piece the runtime lacks, and the piece was
+  `Seek`. `lib/media`'s `Transcode` pauses, waits for the pipeline's
+  `async-done`, seeks (flushing, **accurate** -- the keyframe before 10 s is
+  not the frame at 10 s), waits again and plays; `pngenc snapshot=true` ends
+  the stream after one frame, and it does so again after the flush (frames at
+  0, 0.5 and 0.9 s of `tests/media/clip.webm` all differ). Three things it
+  cost:
+  - **A paused pipeline owed a `main` nothing**, so the program ended at the
+    pause and the PNG was empty. `elem_set_state` now holds a pipeline asked
+    `Paused` whose change is `ASYNC` until its own `async-done`
+    (`hold_preroll`, released in `media_watch_cb` before the handlers, as an
+    `eos` is), and `Seek` on a paused one holds it again. `tests/headless.sh`'s
+    thumbnail goes red without it.
+  - **A seek through a muxer breaks the file.** After the preroll a muxer has
+    written its header, and a flushing seek -- sent from the top of a branch,
+    since the pipeline's own is refused by the muxer -- throws it away: every
+    WebM, MKV, MP4, Ogg and M4A came out unreadable, and only MP3, WAV and
+    Opus (no muxer) whole. So `At` is a picture's and nothing else's, refused
+    with a sentence for a sound or video output.
+  - **GStreamer accepts a seek on a pipeline in Null** -- an empty one answered
+    true -- and keeps it for a preroll that may never come. `Seek` refuses
+    unless the wrapper was asked Paused or Playing.
 - **An optional dependency may not break the *designer*.** Without GStreamer
   every `Video` getter threw, which sounds like the sqlite mold and is not:
   the property grid reads every value of the selected control and the
