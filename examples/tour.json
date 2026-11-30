@@ -88,12 +88,13 @@
     {
       "title": { "en": "Time, threads and the desktop", "es": "Tiempo, hilos y escritorio" },
       "about": {
-        "en": "Dates and timers, the tray and notifications, work done on threads of its own with a Stop that means it, and a helper run with an administrator's permission.",
-        "es": "Fechas y temporizadores, la bandeja y las notificaciones, trabajo hecho en hilos propios con un Detener que detiene de verdad, y un ayudante corrido con permiso de administrador."
+        "en": "Dates and timers, the tray and notifications, secrets kept encrypted with their key in the desktop's keyring, work done on threads of its own with a Stop that means it, and a helper run with an administrator's permission.",
+        "es": "Fechas y temporizadores, la bandeja y las notificaciones, secretos guardados cifrados con su clave en el llavero del escritorio, trabajo hecho en hilos propios con un Detener que detiene de verdad, y un ayudante corrido con permiso de administrador."
       },
       "examples": [
         { "name": "agenda", "level": "intermediate" },
         { "name": "pomodoro", "level": "intermediate" },
+        { "name": "vault", "level": "intermediate" },
         { "name": "backup", "level": "intermediate" },
         { "name": "usage", "level": "advanced" },
         { "name": "downloads", "level": "advanced" },

@@ -710,6 +710,9 @@ const TESTS = [
     /* The editor, driven by its own --selftest: menus, commands, a save, a
      * search, and the question on closing a changed document. */
     "ExampleEditor",
+    /* The vault's sealed file, with a key of its own: the real keyring is
+     * the person's and is never asked. */
+    "ExampleVault",
     /* A project class that extends a control, run as a child. */
     "ExampleSubclass",
     /* And the sheet reader, a Task, in a child project of its own. */
@@ -30098,6 +30101,28 @@ export class UriChild extends Form {
         const ran = Exec.Wait([Application.Executable, dir, "--selftest"], { Timeout: 30000 });
         eq("the editor drives itself and exits 0", ran.ExitCode, 0);
         check("with nothing wrong", ran.Output.includes("editor: ok"), ran.Output);
+    }
+
+    /*
+     * `examples/vault --selftest`: entries sealed with `Cipher` under a key
+     * made for the run, the file opened again, refused under another key and
+     * with one byte changed, the search, and a copy to the clipboard. The
+     * keyring is not asked: on a Linux desktop it is the person's own.
+     */
+    testExampleVault() {
+        const dir = File.Join(File.Directory(Application.Directory), "..", "examples", "vault");
+
+        if (!File.IsDir(dir)) {
+            print("ExampleVault: examples/vault is not beside this suite; skipped");
+            return;
+        }
+        if (!Cipher.Available) {
+            print("ExampleVault: this build has no cipher; skipped");
+            return;
+        }
+        const ran = Exec.Wait([Application.Executable, dir, "--selftest"], { Timeout: 30000 });
+        eq("the vault drives itself and exits 0", ran.ExitCode, 0);
+        check("with nothing wrong", ran.Output.includes("vault: ok"), ran.Output);
     }
 
     /* A project class that extends a control: the runtime builds the real

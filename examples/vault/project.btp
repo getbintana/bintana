@@ -1,0 +1,12 @@
+{
+  "id": "io.github.getbintana.Vault",
+  "name": "vault",
+  "startup": "VaultForm",
+  "uses": ["dialog"],
+  "version": "1.0",
+  "description": "Passwords kept encrypted: Cipher seals the file, Random makes the key and the passwords, Keyring keeps the key, and a copied password leaves the clipboard by itself",
+  "sources": [
+    "Sealed.js",
+    "VaultForm.js"
+  ]
+}

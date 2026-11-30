@@ -469,6 +469,16 @@ What bit and what to know:
   first as well. A Windows build that found the port imported the Secret
   Service calls while `Keyring.Provider` said `"CredentialManager"`, and every
   store answered false -- the second Windows pass found it.
+- **A private session bus starts a keyring of its own, and it asks.** Under
+  `dbus-run-session` (what `tests/try.sh` uses) the first `Keyring` call
+  activates a fresh `gnome-keyring-daemon` with its files under the session's
+  `HOME`, and its first `Store` opens *Choose password for new keyring* on the
+  private display -- several seconds after the call, while `Lookup`'s callback
+  waits. `examples/vault` measured it (2026-11-30): the window stays disabled
+  on *Asking SecretService for the key…* until the prompt is answered. A second
+  try in the same scratch tree failed earlier, with *couldn't bind to control
+  socket* under an `XDG_RUNTIME_DIR` some 100 characters long -- a Unix socket
+  path has a ceiling of 108 bytes -- and then nothing answered at all.
 - **The suite writes only to vaults that need no service.** `testKeyring`
   forks on `Provider`: with `"File"` it does the whole round trip and checks
   the file, and with `"CredentialManager"` it stores, reads and deletes a

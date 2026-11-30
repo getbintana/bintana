@@ -430,6 +430,11 @@ three controls, a handler, a run -- and what got in the way.
 
 ### Examples
 
+- **`vault`**: passwords kept encrypted -- `Cipher` seals the file, `Random`
+  makes the key and the passwords, `Keyring` keeps the key so nobody types
+  one, and a copied password leaves the clipboard after 20 seconds if it is
+  still there. Its `--selftest` uses a key of its own and never asks the
+  real keyring.
 - **`editor`**: a text editor the classic way -- a menu bar, commands shared
   by the menu, the toolbar and the keys (`actions`), check and radio items,
   recent files, find and replace on a `SourceEditor`, a file dropped on the

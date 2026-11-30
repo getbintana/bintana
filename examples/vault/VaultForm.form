@@ -1,0 +1,235 @@
+{
+  "format": "bintana-form/1",
+  "class": "VaultForm",
+  "properties": {
+    "Arrangement": "Vertical",
+    "Height": 480,
+    "Icon": "dialog-password-symbolic",
+    "Remember": true,
+    "Text": "Vault",
+    "Width": 760
+  },
+  "children": [
+    {
+      "type": "Panel",
+      "name": "PnlBar",
+      "properties": {
+        "Arrangement": "Horizontal",
+        "Margin": 8,
+        "Spacing": 6,
+        "Enabled": false
+      },
+      "children": [
+        {
+          "type": "TextBox",
+          "name": "TxtFilter",
+          "properties": {
+            "AccessibleName": "Search",
+            "HExpand": true,
+            "Icon": "edit-find-symbolic",
+            "Placeholder": "Search"
+          }
+        },
+        {
+          "type": "Button",
+          "name": "BtnAdd",
+          "properties": {
+            "Icon": "list-add-symbolic",
+            "Shortcut": "<Control>n",
+            "Tooltip": "Add an entry"
+          }
+        },
+        {
+          "type": "Button",
+          "name": "BtnDelete",
+          "properties": {
+            "Enabled": false,
+            "Icon": "user-trash-symbolic",
+            "Tooltip": "Delete the entry"
+          }
+        }
+      ]
+    },
+    {
+      "type": "Split",
+      "name": "Panes",
+      "properties": {
+        "Arrangement": "Horizontal",
+        "Expand": true,
+        "Grows": "End",
+        "Position": 230
+      },
+      "children": [
+        {
+          "type": "ListBox",
+          "name": "LstEntries",
+          "properties": {
+            "AccessibleName": "Entries",
+            "MinWidth": 160,
+            "Style": "frame"
+          }
+        },
+        {
+          "type": "Panel",
+          "name": "PnlDetail",
+          "properties": {
+            "Arrangement": "Vertical",
+            "Enabled": false,
+            "Margin": 12,
+            "MinWidth": 320
+          },
+          "children": [
+            {
+              "type": "Grid",
+              "name": "GrdFields",
+              "properties": {
+                "ColumnSpacing": 8,
+                "Columns": 2,
+                "Expand": true,
+                "RowSpacing": 8
+              },
+              "children": [
+                {
+                  "type": "Label",
+                  "name": "LblName",
+                  "properties": {
+                    "Alignment": "Left",
+                    "For": "TxtName",
+                    "HAlign": "Start",
+                    "Text": "Name"
+                  }
+                },
+                {
+                  "type": "TextBox",
+                  "name": "TxtName",
+                  "properties": {
+                    "HExpand": true
+                  }
+                },
+                {
+                  "type": "Label",
+                  "name": "LblUser",
+                  "properties": {
+                    "Alignment": "Left",
+                    "For": "TxtUser",
+                    "HAlign": "Start",
+                    "Text": "User"
+                  }
+                },
+                {
+                  "type": "TextBox",
+                  "name": "TxtUser",
+                  "properties": {
+                    "HExpand": true
+                  }
+                },
+                {
+                  "type": "Label",
+                  "name": "LblPassword",
+                  "properties": {
+                    "Alignment": "Left",
+                    "For": "TxtPassword",
+                    "HAlign": "Start",
+                    "Text": "Password"
+                  }
+                },
+                {
+                  "type": "Panel",
+                  "name": "PnlPassword",
+                  "properties": {
+                    "Arrangement": "Horizontal",
+                    "HExpand": true,
+                    "Style": "linked"
+                  },
+                  "children": [
+                    {
+                      "type": "TextBox",
+                      "name": "TxtPassword",
+                      "properties": {
+                        "HExpand": true,
+                        "Password": true
+                      }
+                    },
+                    {
+                      "type": "ToggleButton",
+                      "name": "TglShow",
+                      "properties": {
+                        "Icon": "view-reveal-symbolic",
+                        "Tooltip": "Show the password"
+                      }
+                    },
+                    {
+                      "type": "Button",
+                      "name": "BtnGenerate",
+                      "properties": {
+                        "Icon": "view-refresh-symbolic",
+                        "Tooltip": "Make a new password"
+                      }
+                    },
+                    {
+                      "type": "Button",
+                      "name": "BtnCopy",
+                      "properties": {
+                        "Icon": "edit-copy-symbolic",
+                        "Tooltip": "Copy the password for 20 seconds"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "Label",
+                  "name": "LblUrl",
+                  "properties": {
+                    "Alignment": "Left",
+                    "For": "TxtUrl",
+                    "HAlign": "Start",
+                    "Text": "Address"
+                  }
+                },
+                {
+                  "type": "TextBox",
+                  "name": "TxtUrl",
+                  "properties": {
+                    "HExpand": true,
+                    "Purpose": "Url"
+                  }
+                },
+                {
+                  "type": "Label",
+                  "name": "LblNote",
+                  "properties": {
+                    "Alignment": "Left",
+                    "For": "TxtNote",
+                    "HAlign": "Start",
+                    "Text": "Note",
+                    "VAlign": "Start"
+                  }
+                },
+                {
+                  "type": "TextEditor",
+                  "name": "TxtNote",
+                  "properties": {
+                    "Expand": true,
+                    "Style": "frame"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "Label",
+      "name": "LblStatus",
+      "properties": {
+        "Alignment": "Left",
+        "Ellipsize": true,
+        "HAlign": "Fill",
+        "Margin": 6,
+        "Style": "dim-label",
+        "Text": ""
+      }
+    }
+  ]
+}

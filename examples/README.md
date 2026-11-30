@@ -85,12 +85,13 @@ A Painter on a DrawingArea: a clock, two games, charts and QR codes from the shi
 
 ## 6. Time, threads and the desktop
 
-Dates and timers, the tray and notifications, work done on threads of its own with a Stop that means it, and a helper run with an administrator's permission.
+Dates and timers, the tray and notifications, secrets kept encrypted with their key in the desktop's keyring, work done on threads of its own with a Stop that means it, and a helper run with an administrator's permission.
 
 | example | level | what it shows |
 |---|---|---|
 | [agenda](agenda/) | intermediate | A day at a time: Day for the arithmetic a calendar date needs, and Locale for the sentence that names it |
 | [pomodoro](pomodoro/) | intermediate | A Pomodoro timer whose window is only settings: it goes to the tray when started, and tells you each change of phase with a notification |
+| [vault](vault/) | intermediate | Passwords kept encrypted: Cipher seals the file, Random makes the key and the passwords, Keyring keeps the key, and a copied password leaves the clipboard by itself |
 | [backup](backup/) | intermediate | Gzip a folder in a thread of its own, read every copy back to prove it, and tell the user from the desktop when it is done |
 | [usage](usage/) | advanced | What is taking up the space: Tasks measuring folders in parallel, with a Stop that means it |
 | [downloads](downloads/) | advanced | Several downloads at once, each in a thread of its own and written to disk as it arrives, with its progress: a ✕ stops one, a stall ends one, and Cancel all stops every download sharing the token |
