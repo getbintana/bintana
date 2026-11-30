@@ -1,0 +1,56 @@
+{
+  "format": "bintana-form/1",
+  "class": "CitiesForm",
+  "properties": {
+    "Arrangement": "Vertical",
+    "Height": 440,
+    "Text": "The clock's cities",
+    "Width": 560
+  },
+  "children": [
+    {
+      "type": "Panel",
+      "name": "PnlBody",
+      "properties": { "Arrangement": "Horizontal", "Expand": true, "Margin": 12, "Spacing": 12 },
+      "children": [
+        {
+          "type": "Panel",
+          "name": "PnlAll",
+          "properties": { "Arrangement": "Vertical", "HExpand": true, "Spacing": 6 },
+          "children": [
+            { "type": "TextBox", "name": "TxtFind", "properties": { "AccessibleName": "Find a city", "Icon": "edit-find-symbolic", "Placeholder": "A city or a country" } },
+            { "type": "ListBox", "name": "LstAll", "properties": { "AccessibleName": "Every zone", "Expand": true, "Style": "frame" } }
+          ]
+        },
+        {
+          "type": "Panel",
+          "name": "PnlMiddle",
+          "properties": { "Arrangement": "Vertical", "Spacing": 6, "VAlign": "Center" },
+          "children": [
+            { "type": "Button", "name": "BtnAdd", "properties": { "Icon": "go-next-symbolic", "Tooltip": "Add the city" } },
+            { "type": "Button", "name": "BtnRemove", "properties": { "Icon": "go-previous-symbolic", "Tooltip": "Take the city out" } }
+          ]
+        },
+        {
+          "type": "Panel",
+          "name": "PnlMine",
+          "properties": { "Arrangement": "Vertical", "HExpand": true, "Spacing": 6 },
+          "children": [
+            { "type": "Label", "name": "LblMine", "properties": { "HAlign": "Start", "Style": "heading", "Text": "On the clock" } },
+            { "type": "ListBox", "name": "LstMine", "properties": { "AccessibleName": "On the clock", "Expand": true, "Style": "frame" } },
+            { "type": "Label", "name": "LblVersion", "properties": { "HAlign": "Start", "Style": "dim-label", "Text": "" } }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "Panel",
+      "name": "PnlButtons",
+      "properties": { "Arrangement": "Horizontal", "HAlign": "End", "Margin": 12, "Spacing": 8 },
+      "children": [
+        { "type": "Button", "name": "BtnCancel", "properties": { "Cancel": true, "Text": "Cancel" } },
+        { "type": "Button", "name": "BtnOk", "properties": { "Default": true, "Style": "suggested-action", "Text": "Keep these" } }
+      ]
+    }
+  ]
+}

@@ -433,6 +433,11 @@ three controls, a handler, a run -- and what got in the way.
 
 ### Examples
 
+- **`clock` tells the time in other cities.** A click or ←/→ turns the face
+  to the next one, the right button's menu chooses them from `Zone.List()`,
+  and the face says the offset, whether it is summer time, whether it is
+  already tomorrow there, and when the clocks next change -- all of it
+  `Zone`'s arithmetic, none of it a table in the example.
 - **`catch`**: a game in real time on the keyboard -- a basket catches the
   rain and dodges the hail. The loop is a `Timer` whose steps are measured by
   a `Stopwatch`, the keys are held (`KeyPress` and `KeyRelease`), and the game

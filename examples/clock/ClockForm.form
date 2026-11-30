@@ -16,7 +16,25 @@
       "type": "DrawingArea",
       "name": "Face",
       "properties": {
-        "Expand": true
+        "Expand": true,
+        "Menu": [
+          {
+            "name": "MnuNext",
+            "text": "Next city"
+          },
+          {
+            "name": "MnuCities",
+            "text": "Cities..."
+          },
+          {
+            "separator": true
+          },
+          {
+            "name": "MnuQuit",
+            "text": "Close"
+          }
+        ],
+        "Tooltip": "Click for the next city; the right button chooses them"
       }
     }
   ]

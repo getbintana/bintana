@@ -728,6 +728,8 @@ const TESTS = [
     "ExampleExtend",
     /* A game in real time: its rules with the rain placed, and keys held. */
     "ExampleCatch",
+    /* The desk clock in other cities: Zone's answers at fixed instants. */
+    "ExampleClock",
     /* A project class that extends a control, run as a child. */
     "ExampleSubclass",
     /* And the sheet reader, a Task, in a child project of its own. */
@@ -30290,6 +30292,24 @@ export class UriChild extends Form {
         const ran = Exec.Wait([Application.Executable, dir, "--selftest"], { Timeout: 30000 });
         eq("the game drives itself and exits 0", ran.ExitCode, 0);
         check("with nothing wrong", ran.Output.includes("catch: ok"), ran.Output);
+    }
+
+    /*
+     * `examples/clock --selftest`: what the face says for a city at a fixed
+     * instant -- time, offset, a half-hour zone, the day, the next change of
+     * the clocks -- is the database's, through `Zone`; and a city turned to
+     * is the city drawn.
+     */
+    testExampleClock() {
+        const dir = File.Join(File.Directory(Application.Directory), "..", "examples", "clock");
+
+        if (!File.IsDir(dir)) {
+            print("ExampleClock: examples/clock is not beside this suite; skipped");
+            return;
+        }
+        const ran = Exec.Wait([Application.Executable, dir, "--selftest"], { Timeout: 30000 });
+        eq("the clock drives itself and exits 0", ran.ExitCode, 0);
+        check("with nothing wrong", ran.Output.includes("clock: ok"), ran.Output);
     }
 
     /* A project class that extends a control: the runtime builds the real

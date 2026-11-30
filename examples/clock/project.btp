@@ -3,8 +3,9 @@
   "name": "Clock",
   "startup": "ClockForm",
   "sources": [
+    "CitiesForm.js",
     "ClockForm.js"
   ],
   "version": "1.0",
-  "description": "A desk clock: a window of only its contents, drawn, and moved by dragging it"
+  "description": "A desk clock: a window of only its contents, drawn, moved by dragging it -- and the time in other cities, with Zone doing the arithmetic"
 }

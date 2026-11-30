@@ -76,7 +76,7 @@ A Painter on a DrawingArea: a clock, three games -- one of them in real time on 
 
 | example | level | what it shows |
 |---|---|---|
-| [clock](clock/) | basic | A desk clock: a window of only its contents, drawn, and moved by dragging it |
+| [clock](clock/) | basic | A desk clock: a window of only its contents, drawn, moved by dragging it -- and the time in other cities, with Zone doing the arithmetic |
 | [qr](qr/) | basic | QR codes from the qr library: any text, its version, mode and mask, and the symbol to the clipboard, a PNG or an SVG |
 | [drawing](drawing/) | intermediate | The drawing surface: a sparkline, a gauge and a pie, and what a Painter costs |
 | [tictactoe](tictactoe/) | intermediate | A board drawn in a DrawingArea: the frame, the pointer, a mark that grows on a timer, the theme's own colours, and a chime on a win |
