@@ -257,8 +257,18 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   server finalised in the call now refuses the upgrade with the `500`.
   `testHttpServerWebSocketDropped` is red under `tests/asan.sh` only: an
   ordinary build read the freed memory quietly, and the client saw a refusal
-  either way. The rule: **a deferral written into a verb is owed by every other road to
-  the same effect**, and a finaliser is always one of them.
+  either way. **And the idle is not the next thing to run.** Until it does,
+  the listener is open and soup's handlers still carry the freed struct; an
+  idle is dispatched only when no socket is ready, so a request already on
+  another connection was read first and `on_server_early` ran on freed memory
+  (ASan, 2026-11-30). The finaliser removes the handlers and the struct's
+  signals as it hands the server to the idle, and soup answers that request
+  `404` itself. `testHttpServerDroppedQueued` writes the second request from
+  inside the first's handler with a `GetWait` nothing can answer, so it is on
+  the wire before the drop; red under `tests/asan.sh`. The rule: **a deferral
+  written into a verb is owed by every other road to the same effect**, and a
+  finaliser is always one of them -- **and whatever a deferred object still
+  calls back into is part of it**.
 
 ## Proxies: one resolver, and Windows answers for itself
 
@@ -617,6 +627,13 @@ each rule below; read it before changing a level.
   (`401`, `404`, a page) still wins. Only the `websocket` token is offered:
   `h2c` and custom upgrades remain ordinary requests, and an unanswered one is
   still a `500`.
+- **A refused upgrade says what the server answered.** soup reports it as
+  `SOUP_WEBSOCKET_ERROR_NOT_WEBSOCKET`, which `bta_gerror_text` cannot name --
+  it is linked into targets with no soup -- so the client's `OnError` said
+  `soup-websocket-error-quark 1` for a `401`, a `404` and a `500` alike. The
+  handshake message's status is read before it is dropped, and the error
+  carries `Kind: "Handshake"`, `Status` and a sentence (`websocket_error_text`);
+  a frame that breaks the protocol once open is `"Protocol"`.
 - **The server-side `WebSocket` keeps the handshake's `Headers`, `Query` and
   `Origin`.** They are JSValues built from the `SoupServerMessage` before the
   handler runs, and are marked and freed with the rest. `WebSocketOrigin` and

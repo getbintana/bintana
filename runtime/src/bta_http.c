@@ -4987,6 +4987,12 @@ static const char *websocket_kind_for(const GError *err)
         return "Tls";
     if (err->domain == G_RESOLVER_ERROR)
         return "Dns";
+    /* soup's own: the upgrade refused or malformed while connecting, a frame
+     * that broke the protocol once open. */
+    if (err->domain == SOUP_WEBSOCKET_ERROR)
+        return err->code == SOUP_WEBSOCKET_ERROR_NOT_WEBSOCKET ||
+               err->code == SOUP_WEBSOCKET_ERROR_BAD_HANDSHAKE ||
+               err->code == SOUP_WEBSOCKET_ERROR_BAD_ORIGIN ? "Handshake" : "Protocol";
     if (err->domain == G_IO_ERROR) {
         switch (err->code) {
         case G_IO_ERROR_HOST_NOT_FOUND:      return "Dns";
@@ -4999,13 +5005,43 @@ static const char *websocket_kind_for(const GError *err)
     return "Error";
 }
 
+/*
+ * **What a refused upgrade says.** soup's WebSocket errors are not in
+ * `bta_gerror_text`'s table (it is linked where soup is not), so a `401` from
+ * the server's gate reached `OnError` as "soup-websocket-error-quark 1": the
+ * domain and the code, true and useless. The sentence names the answer when
+ * there was one -- `Status` carries it as a number too -- and falls back to
+ * the shared table for everything that is not soup's.
+ */
+static char *websocket_error_text(const GError *err, const char *url, guint status)
+{
+    if (err && err->domain == SOUP_WEBSOCKET_ERROR) {
+        switch (err->code) {
+        case SOUP_WEBSOCKET_ERROR_NOT_WEBSOCKET:
+            if (status > 0)
+                return g_strdup_printf("'%s' answered %u instead of switching to "
+                                       "WebSocket", url ? url : "", status);
+            return g_strdup_printf("'%s' did not switch to WebSocket", url ? url : "");
+        case SOUP_WEBSOCKET_ERROR_BAD_HANDSHAKE:
+            return g_strdup_printf("'%s' answered the WebSocket handshake wrongly",
+                                   url ? url : "");
+        case SOUP_WEBSOCKET_ERROR_BAD_ORIGIN:
+            return g_strdup_printf("'%s' refused the Origin", url ? url : "");
+        default:
+            return g_strdup("the WebSocket broke the protocol");
+        }
+    }
+    return g_strdup(err ? bta_gerror_text(err) : "the WebSocket failed");
+}
+
 static JSValue websocket_error_object(JSContext *ctx, const char *kind,
-                                      const char *detail)
+                                      const char *detail, guint status)
 {
     JSValue e = JS_NewObject(ctx);
 
     JS_SetPropertyStr(ctx, e, "Message", JS_NewString(ctx, detail ? detail : ""));
     JS_SetPropertyStr(ctx, e, "Kind", JS_NewString(ctx, kind));
+    JS_SetPropertyStr(ctx, e, "Status", JS_NewInt32(ctx, (int32_t)status));
     return e;
 }
 
@@ -5145,9 +5181,10 @@ static void on_ws_error(SoupWebsocketConnection *conn, GError *err, gpointer dat
          soup_websocket_connection_get_close_code(conn) != 0))
         return;
 
-    JSValue e = websocket_error_object(w->ctx, websocket_kind_for(err),
-                                       err ? bta_gerror_text(err) : "the WebSocket failed");
+    char   *text = websocket_error_text(err, w->url, 0);
+    JSValue e    = websocket_error_object(w->ctx, websocket_kind_for(err), text, 0);
 
+    g_free(text);
     websocket_emit(w, w->on_error, 1, &e);
     JS_FreeValue(w->ctx, e);
 }
@@ -5193,6 +5230,10 @@ static void on_ws_connect(GObject *src, GAsyncResult *res, gpointer data)
     SoupWebsocketConnection *conn;
 
     conn = soup_session_websocket_connect_finish(SOUP_SESSION(src), res, &err);
+    /* The handshake's answer, read before the message goes: `0` when nothing
+     * came back (refused, unresolved, timed out). */
+    guint status = !conn && w->msg ? soup_message_get_status(w->msg) : 0;
+
     g_clear_object(&w->msg);
     g_clear_object(&w->session);
 
@@ -5207,9 +5248,12 @@ static void on_ws_connect(GObject *src, GAsyncResult *res, gpointer data)
     }
 
     if (!conn) {
-        JSValue e = websocket_error_object(w->ctx, websocket_kind_for(err),
-                                           err ? bta_gerror_text(err) : "the WebSocket did not connect");
+        char   *text = err ? websocket_error_text(err, w->url, status)
+                           : g_strdup("the WebSocket did not connect");
+        JSValue e    = websocket_error_object(w->ctx, websocket_kind_for(err), text,
+                                              status);
 
+        g_free(text);
         websocket_emit(w, w->on_error, 1, &e);
         JS_FreeValue(w->ctx, e);
         g_clear_error(&err);
@@ -5761,8 +5805,12 @@ static const JSCFunctionListEntry websocket_props[] = {
      */
     JS_CGETSET_DEF("OnClosed", websocket_get_on_closed, websocket_set_on_closed),
     /* OnError
-     *   assign `(err) => …` with `{ Message, Kind }`; a fatal error is
-     *   followed by `OnClosed`
+     *   assign `(err) => …` with `{ Message, Kind, Status }`; a fatal error is
+     *   followed by `OnClosed`. `Kind` is `"Dns"`, `"Refused"`, `"Timeout"`,
+     *   `"NotAllowed"`, `"Tls"`, `"Handshake"` (the server did not switch:
+     *   `Status` is what it answered instead, `401` from its gate for one),
+     *   `"Protocol"` (a broken frame once open) or `"Error"`; `Status` is `0`
+     *   when no answer came
      */
     JS_CGETSET_DEF("OnError", websocket_get_on_error, websocket_set_on_error),
     /* Open()
@@ -5937,6 +5985,17 @@ static void http_server_free(JSRuntime *rt, HttpServerData *s)
      */
     if ((http_dispatching > 0 || http_late_inflight > 0) && s->server && s->running) {
         HttpLateStop *late = g_new0(HttpLateStop, 1);
+
+        /*
+         * **And nothing new reaches the struct while the idle waits.** The
+         * listener is still open until it runs, and an idle comes after every
+         * ready socket: a request already on another connection was read
+         * first, and `on_server_early` ran on the freed struct (ASan's
+         * heap-use-after-free, 2026-11-30). Without the handlers soup answers
+         * it `404` itself; the client-certificate check goes with them.
+         */
+        soup_server_remove_handler(s->server, "/");
+        g_signal_handlers_disconnect_by_data(s->server, s);
 
         late->server      = s->server;          /* the reference moves */
         late->auth_domain = s->auth_domain;     /* and so does this one */

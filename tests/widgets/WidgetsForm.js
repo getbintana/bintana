@@ -774,6 +774,8 @@ const TESTS = [
     "DeleteTreeHeld",
     "RemoveHeld",
     "HttpServerDropped",
+    /* Async: a request queued while a dropped server waits to disconnect. */
+    "HttpServerDroppedQueued",
     "HttpServerHold",
     /* Async: Allow's CIDR entries, and the handoff from Request to WebSocket. */
     "HttpServerAllow",
@@ -32789,6 +32791,58 @@ function Main() {
     }
 
     /*
+     * ...and what arrives while that late disconnect waits. The listener stays
+     * open until its idle runs, and an idle comes after every ready socket: a
+     * request already written on another connection was read first, and soup
+     * called the early handler with the freed server (ASan's
+     * heap-use-after-free). The handlers go with the struct now, and soup
+     * answers that request itself. The second request is written from inside
+     * the first's handler, by a `GetWait` nothing can answer -- the loop is
+     * the handler's -- so it is on the wire before the server is dropped.
+     * **Red under tests/asan.sh**; an ordinary build read the freed memory.
+     */
+    testHttpServerDroppedQueued() {
+        let srv = null;
+        try { srv = Http.Server({ Port: 0 }); } catch (e) { return; }   /* no libsoup */
+
+        let url = "";
+        let reachedB = 0;
+        let waitSaid = "";
+
+        srv.Request = (req) => {
+            if (req.Path !== "/a") {
+                reachedB++;
+                req.Answer(200, "b");
+                return;
+            }
+            try {
+                Http.GetWait(url + "b", { Timeout: 300 });
+            } catch (e) {
+                waitSaid = e.message;
+            }
+            req.Answer(200, "a");
+            srv = null;
+        };
+        srv.Start();
+        url = srv.Url;
+
+        waiting++;
+        const done = (why) => { waiting--; if (why) failures.push(why); };
+        Http.Get(url + "a", { Timeout: LOOPBACK }, (r) => {
+            eq("a server dropped with a request queued still answers its own",
+               r.Body.ToText(), "a");
+            check("...the queued one was on the wire and nobody answered it",
+                  waitSaid.includes("timeout"), waitSaid);
+            /* A turn for the queued request to be read, as it was when the
+             * early handler ran on the freed server. */
+            Timer.After(200, () => {
+                eq("...and no handler of the dropped server ran for it", reachedB, 0);
+                done();
+            });
+        }, (e) => done(`a server dropped with a request queued cut the answer: ${e.Message}`));
+    }
+
+    /*
      * `req.Hold()`: a request answered after its handler returned -- the route
      * that has to ask something else first (audit R4). One server, a route per
      * way a held request can end, each asserted from the client's side, which
@@ -33534,6 +33588,15 @@ function Main() {
                 refused = true;
                 check("a Request answer refuses the upgrade", true,
                       denied && denied.Message ? denied.Message : "closed");
+                /* It said "soup-websocket-error-quark 1" and nothing else:
+                 * the answer is what a client acts on. */
+                eq("...as a Handshake the client can read",
+                   denied ? denied.Kind : "no OnError", "Handshake");
+                eq("...carrying the status the gate answered",
+                   denied ? denied.Status : -1, 401);
+                check("...and a sentence naming it",
+                      denied && String(denied.Message).includes("answered 401"),
+                      denied ? denied.Message : "no OnError");
                 checkPlain();
             };
 
@@ -33605,10 +33668,13 @@ function Main() {
             if (why) failures.push(why);
             waiting--;
         };
-        const refused = () => {
+        /* OnError comes first and OnClosed after it: asserted once. */
+        const refused = (e) => {
+            if (finished) return;
             eq("...and that reference really was the last", srv, null);
             eq("a dropped server's WebSocket handler never runs", opened, false);
-            check("an upgrade to a server dropped in its handler is refused", true);
+            eq("an upgrade to a server dropped in its handler is answered 500",
+               e && e.Status, 500);
             done();
         };
         const ws = new WebSocket({ Url: `ws://127.0.0.1:${srv.Port}/live` });
@@ -33616,7 +33682,7 @@ function Main() {
         watchdog = Timer.After(30000, () => done("the dropped-server upgrade timed out"));
         ws.OnOpen = () => done("an upgrade to a server dropped in its handler opened");
         ws.OnError = refused;
-        ws.OnClosed = refused;
+        ws.OnClosed = () => refused(null);
         ws.Open();
     }
 
