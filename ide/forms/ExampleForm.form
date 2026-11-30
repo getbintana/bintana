@@ -3,9 +3,9 @@
   "class": "ExampleForm",
   "properties": {
     "Arrangement": "Vertical",
-    "Height": 460,
+    "Height": 560,
     "Text": "Open an example",
-    "Width": 520
+    "Width": 600
   },
   "children": [
     {
@@ -27,8 +27,8 @@
           }
         },
         {
-          "type": "ListBox",
-          "name": "LstExamples",
+          "type": "TreeView",
+          "name": "TreeExamples",
           "properties": {
             "AccessibleName": "Examples",
             "Expand": true,

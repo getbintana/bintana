@@ -782,6 +782,7 @@ function relative(root, path) {
 
 function docFiles(root) {
     const out = Directory.Files(root, { Pattern: "*.md" });
+    out.push(File.Join(root, "examples", "README.md"));
 
     for (const f of Directory.Files(File.Join(root, "docs"),
                                     { Pattern: "*.md", Recursive: true }))
@@ -814,6 +815,26 @@ function checkLinks(root, problems) {
         }
     }
     return { links, pages: files.length };
+}
+
+/*
+ * **Every example is in the tour, and the page that lists them is current.**
+ * `examples/tour.json` is the order the examples are read in, which the IDE's
+ * *Open an example* and `examples/README.md` both follow; an example added and
+ * left out of it would be offered nowhere in order, and a description edited
+ * and not carried to the page reads one thing on GitHub and another in the
+ * IDE. `tools/examples.sh` rewrites the page.
+ */
+function checkTour(root, problems) {
+    for (const p of tourProblems(root)) problems.push(p);
+    const path = File.Join(root, "examples", "README.md");
+    try {
+        if (!File.Exists(path) || File.Load(path) !== tourReadme(root))
+            problems.push("examples/README.md: not what the tour says -- run tools/examples.sh");
+    } catch (e) {
+        problems.push(`examples/README.md: ${e.message}`);
+    }
+    return tourCount(root);
 }
 
 /*
@@ -882,6 +903,7 @@ function Main() {
     const api     = checkApiJson(root, problems, members, events);
     const named   = api.ok ? checkGlobalsListed(problems, api.catalog) : 0;
     const links   = checkLinks(root, problems);
+    const tour    = checkTour(root, problems);
 
     for (const p of problems) print(`  ${p}`);
     print(problems.length
@@ -895,7 +917,8 @@ function Main() {
           `api.json, ${libs.names} top-level names in lib/ with no two ` +
           `libraries claiming one and ${prelude} in the prelude with none ` +
           `declared twice, and all ${named} globals the runtime ` +
-          `installs accounted for -- and ${links.links} link${links.links === 1 ? "" : "s"} ` +
+          `installs accounted for, ${tour.examples} examples in the ${tour.chapters} ` +
+          `chapters of the tour -- and ${links.links} link${links.links === 1 ? "" : "s"} ` +
           `over the ${links.pages} pages of docs/ that stayed land somewhere`);
     Application.Quit(problems.length ? 1 : 0);
 }

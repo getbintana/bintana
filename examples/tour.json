@@ -1,0 +1,134 @@
+{
+  "format": "bintana-tour/1",
+  "levels": {
+    "basic": { "en": "basic", "es": "básico" },
+    "intermediate": { "en": "intermediate", "es": "intermedio" },
+    "advanced": { "en": "advanced", "es": "avanzado" }
+  },
+  "chapters": [
+    {
+      "title": { "en": "Getting started", "es": "Primeros pasos" },
+      "about": {
+        "en": "Small applications drawn in the designer: a form, its handlers wired by name, a layout that survives a resize. Read them in this order.",
+        "es": "Aplicaciones chicas dibujadas en el diseñador: un formulario, sus manejadores conectados por nombre, un diseño que sobrevive a un cambio de tamaño. Leelas en este orden."
+      },
+      "examples": [
+        { "name": "hello", "level": "basic" },
+        { "name": "calculator", "level": "basic" },
+        { "name": "todo", "level": "basic" },
+        { "name": "stopwatch", "level": "basic" },
+        { "name": "contacts", "level": "basic" }
+      ]
+    },
+    {
+      "title": { "en": "Controls and forms", "es": "Controles y formularios" },
+      "about": {
+        "en": "Every control there is, then the ones you make: components built out of ordinary controls, a subclass the designer still draws, what translation does to a layout, and cards dragged between columns.",
+        "es": "Todos los controles que hay, y después los que hacés vos: componentes hechos de controles comunes, una subclase que el diseñador sigue dibujando, lo que la traducción le hace a un diseño, y tarjetas arrastradas entre columnas."
+      },
+      "examples": [
+        { "name": "factory", "level": "basic" },
+        { "name": "notify", "level": "basic" },
+        { "name": "composites", "level": "intermediate" },
+        { "name": "subclass", "level": "intermediate" },
+        { "name": "i18n", "level": "intermediate" },
+        { "name": "kanban", "level": "advanced" }
+      ]
+    },
+    {
+      "title": { "en": "Data and records", "es": "Datos y registros" },
+      "about": {
+        "en": "Records, exact money and tables: a form bound to a record, a sheet edited in its cells, a grid over a year of sales, SQLite by hand and a database server through ODBC.",
+        "es": "Registros, dinero exacto y tablas: un formulario atado a un registro, una planilla editada en sus celdas, una grilla sobre un año de ventas, SQLite a mano y un servidor de base de datos por ODBC."
+      },
+      "examples": [
+        { "name": "bound", "level": "intermediate" },
+        { "name": "quote", "level": "intermediate" },
+        { "name": "table", "level": "intermediate" },
+        { "name": "plan", "level": "intermediate" },
+        { "name": "sales", "level": "intermediate" },
+        { "name": "clients", "level": "advanced" },
+        { "name": "invoices", "level": "advanced" }
+      ]
+    },
+    {
+      "title": { "en": "Files and documents", "es": "Archivos y documentos" },
+      "about": {
+        "en": "Folders, text, pictures and documents: a directory listed and filtered, notes that are never lost, Markdown, a banded report to PDF, a report from the command line, and a spreadsheet read out of its zip.",
+        "es": "Carpetas, texto, imágenes y documentos: un directorio listado y filtrado, notas que nunca se pierden, Markdown, un informe por bandas a PDF, un informe desde la línea de comandos y una planilla leída desde su zip."
+      },
+      "examples": [
+        { "name": "files", "level": "basic" },
+        { "name": "viewer", "level": "basic" },
+        { "name": "notes", "level": "intermediate" },
+        { "name": "markdown", "level": "intermediate" },
+        { "name": "report", "level": "intermediate" },
+        { "name": "ledger", "level": "intermediate" },
+        { "name": "sheets", "level": "advanced" }
+      ]
+    },
+    {
+      "title": { "en": "Drawing", "es": "Dibujo" },
+      "about": {
+        "en": "A Painter on a DrawingArea: a clock, two games, charts and QR codes from the shipped libraries, a vector editor and a map.",
+        "es": "Un Painter sobre un DrawingArea: un reloj, dos juegos, gráficos y códigos QR de las librerías que vienen con el runtime, un editor vectorial y un mapa."
+      },
+      "examples": [
+        { "name": "clock", "level": "basic" },
+        { "name": "qr", "level": "basic" },
+        { "name": "drawing", "level": "intermediate" },
+        { "name": "tictactoe", "level": "intermediate" },
+        { "name": "flood", "level": "intermediate" },
+        { "name": "charts", "level": "intermediate" },
+        { "name": "vector", "level": "advanced" },
+        { "name": "gpx", "level": "advanced" }
+      ]
+    },
+    {
+      "title": { "en": "Time, threads and the desktop", "es": "Tiempo, hilos y escritorio" },
+      "about": {
+        "en": "Dates and timers, the tray and notifications, work done on threads of its own with a Stop that means it, and a helper run with an administrator's permission.",
+        "es": "Fechas y temporizadores, la bandeja y las notificaciones, trabajo hecho en hilos propios con un Detener que detiene de verdad, y un ayudante corrido con permiso de administrador."
+      },
+      "examples": [
+        { "name": "agenda", "level": "intermediate" },
+        { "name": "pomodoro", "level": "intermediate" },
+        { "name": "backup", "level": "intermediate" },
+        { "name": "usage", "level": "advanced" },
+        { "name": "downloads", "level": "advanced" },
+        { "name": "sysnote", "level": "advanced" }
+      ]
+    },
+    {
+      "title": { "en": "Network", "es": "Red" },
+      "about": {
+        "en": "HTTP as a client and as a server, from a window and from the console: a session, polling on a timer, feeds, signed webhooks and a live dashboard.",
+        "es": "HTTP como cliente y como servidor, desde una ventana y desde la consola: una sesión, consultas con un temporizador, feeds, webhooks firmados y un tablero en vivo."
+      },
+      "examples": [
+        { "name": "jokes", "level": "basic" },
+        { "name": "http", "level": "intermediate" },
+        { "name": "session", "level": "intermediate" },
+        { "name": "pulse", "level": "intermediate" },
+        { "name": "uptime", "level": "intermediate" },
+        { "name": "feeds", "level": "intermediate" },
+        { "name": "webhook", "level": "intermediate" },
+        { "name": "serve", "level": "intermediate" },
+        { "name": "dash", "level": "advanced" }
+      ]
+    },
+    {
+      "title": { "en": "Sound and video", "es": "Sonido y video" },
+      "about": {
+        "en": "Video and sound played, a file converted with no display, and the microphone and the camera through the elements API.",
+        "es": "Video y sonido reproducidos, un archivo convertido sin pantalla, y el micrófono y la cámara con la API de elementos."
+      },
+      "examples": [
+        { "name": "video", "level": "basic" },
+        { "name": "convert", "level": "intermediate" },
+        { "name": "recorder", "level": "advanced" },
+        { "name": "camera", "level": "advanced" }
+      ]
+    }
+  ]
+}

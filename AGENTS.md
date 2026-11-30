@@ -29,7 +29,7 @@ says which file to open for which kind of change.
 | `tests/` | the suite: Bintana projects, plus console tools driven by their `.sh` |
 | `tools/` | generators and desk tools (`apijson.sh`, `llms.sh`, `pack.sh`, …), also Bintana projects |
 | `vendor/quickjs` | submodule: quickjs-ng plus twenty-seven patches of ours, on the fork [`getbintana/quickjs`](https://github.com/getbintana/quickjs), branch `bintana` |
-| `examples/` | example applications; several are run by the suite |
+| `examples/` | example applications, read in the order of `examples/tour.json` (chapters, each basic to advanced); several are run by the suite |
 | `api.json` | the public surface as data, generated — never edited by hand |
 | `docs/` | technical documentation for working on the runtime |
 
@@ -95,6 +95,7 @@ tests/try.sh <project> [args...]                  # run any project on a virtual
 ./tests/odbc.sh                                   # Database.Odbc through sqliteodbc, and psqlODBC on a postgres:16 in Docker
 ./tools/apijson.sh                                # rewrite api.json
 ./tools/llms.sh                                   # rewrite llms-full.txt from llm.txt's list
+./tools/examples.sh                               # rewrite examples/README.md from examples/tour.json
 ./tests/icons.sh                                  # which declared icons the desktop has, and which draw
 ./tests/styles.sh                                 # which style classes the theme defines
 ./tests/install.sh                                # stage `cmake --install` and run a plugin against it
@@ -155,6 +156,7 @@ Three repositories, and a change crosses them in one direction:
 | an intrinsic of the language | `llm/language.md` in `bintana-llm` |
 | a gap reported in `docs/issues/` | **delete the issue file** and its rows in `docs/issues/README.md` and `docs/llm/issues.md` |
 | an upstream defect the runtime works around | a file in `docs/issues/` under **Upstream**, naming the dependency and version, and its rows in `docs/issues/README.md` and `docs/llm/issues.md`; **keep the workaround and the file** until the dependency is fixed |
+| an example added, removed or renamed | its place in `examples/tour.json` (a chapter and a level), then `./tools/examples.sh`; `tests/api.sh` fails on a folder in no chapter |
 | anything a test now proves | [`docs/testing.md`](docs/testing.md), and the counts it quotes |
 | a trap you walked into | the file of its area in [`docs/agents/`](docs/agents/); a line here only if it is a rule for every change |
 

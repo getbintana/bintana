@@ -1,0 +1,8 @@
+{
+  "id": "io.github.getbintana.tool.Examples",
+  "name": "examples",
+  "main": "Main",
+  "version": "1.0",
+  "description": "Checks examples/tour.json against the example folders and writes examples/README.md from it",
+  "sources": ["Tour.js", "Main.js"]
+}

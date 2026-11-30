@@ -430,14 +430,36 @@ function* p_welcome(ide) {
     const exDlg = ide.exampleDialog;
     check("the button opens the list", !!exDlg);
     if (exDlg) {
-        check("...of every example", exDlg.LstExamples.Count >= 40,
-              String(exDlg.LstExamples.Count));
+        check("...of every example", exDlg.examples.length >= 40,
+              String(exDlg.examples.length));
         eq("...starting at the one a tutorial starts at",
            exDlg.chosen() ? exDlg.chosen().name : "", "hello");
-        eq("...which is first, so it is selected where it can be seen",
-           exDlg.LstExamples.Index, 0);
         check("...which says what it is", exDlg.LblExAbout.Text.length > 20,
               exDlg.LblExAbout.Text);
+
+        /* **In the order they are read**: the chapters of `examples/tour.json`,
+         * each a node with its examples under it, and every example in one.
+         * The tour is what `examples/README.md` is written from, and
+         * `tests/api.sh` holds every example folder to it. */
+        const tour = File.LoadJson(File.Join(exFolder, "tour.json"));
+        eq("...in the tour's chapters", exDlg.chapters.length, tour.chapters.length);
+        eq("...the tour's order and not the alphabet's",
+           exDlg.examples.map((e) => e.name).join(" "),
+           tour.chapters.map((c) => c.examples.map((e) => e.name).join(" ")).join(" "));
+        eq("...a node per chapter and a row per example",
+           exDlg.TreeExamples.Count, tour.chapters.length + exDlg.examples.length);
+        eq("...hello first, and selected where it can be seen",
+           exDlg.TreeExamples.Key, "hello");
+        eq("...its row says its level",
+           exDlg.TreeExamples.Text, `hello · ${tour.levels.basic.en}`);
+        exDlg.TreeExamples.Key = "chapter:1";
+        eq("a chapter selected says what the chapter is about",
+           exDlg.LblExAbout.Text, tour.chapters[1].about.en);
+        eq("...and opens nothing", exDlg.BtnExOpen.Enabled, false);
+        check("...and is numbered", exDlg.TreeExamples.Text.startsWith("2. "),
+              exDlg.TreeExamples.Text);
+        exDlg.select("hello");
+        eq("an example selected again can be opened", exDlg.BtnExOpen.Enabled, true);
 
         /* A copy already there is not written over: the next one is `-2`. */
         const exBase = File.Join(TMP, "examples");
@@ -466,7 +488,10 @@ function* p_welcome(ide) {
               !!conDlg && conDlg.examples.some((e) => e.name === "ledger"));
         if (conDlg) {
             conDlg.base = exBase;
-            conDlg.LstExamples.Index = conDlg.examples.findIndex((e) => e.name === "ledger");
+            conDlg.select("ledger");
+            eq("...saying it has no window, after its level",
+               conDlg.TreeExamples.Text,
+               Locale.Text("{0} (console)", `ledger · ${conDlg.chosen().level}`));
             conDlg.BtnExOpen.Click();
             yield* until(() => ide.project &&
                 File.Absolute(ide.project) === File.Absolute(File.Join(exBase, "ledger")));
@@ -480,7 +505,7 @@ function* p_welcome(ide) {
         const bareDlg = ide.exampleDialog;
         if (bareDlg) {
             bareDlg.base = exBase;
-            bareDlg.LstExamples.Index = bareDlg.examples.findIndex((e) => e.name === "webhook");
+            bareDlg.select("webhook");
             bareDlg.BtnExOpen.Click();
             yield* until(() => ide.project &&
                 File.Absolute(ide.project) === File.Absolute(File.Join(exBase, "webhook")));

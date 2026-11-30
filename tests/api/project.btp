@@ -6,6 +6,7 @@
   "description": "Every member the runtime publishes, against the signatures and descriptions beside it, and api.json against the C",
   "sources": [
     "../../tools/apijson/Catalog.js",
+    "../../tools/examples/Tour.js",
     "Check.js"
   ]
 }

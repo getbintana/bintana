@@ -14,6 +14,14 @@
  * the folder is found from where a shipped library is (`Application.
  * LibraryPath`), and from the IDE's own directory before that. With neither,
  * `folder()` answers `""` and the IDE does not offer the command at all.
+ *
+ * **They are offered in the order they are read**, chapter by chapter, from
+ * `examples/tour.json` -- the file `examples/README.md` is written from, so
+ * GitHub and the IDE show one tour. Each row says its level; selecting a
+ * chapter says what the chapter is about. A folder the tour does not name
+ * still opens, under a last chapter of its own, and without a readable tour
+ * the list is the folders in alphabetical order with `hello` first, which is
+ * what it was before there was one.
  */
 "use strict";
 
@@ -50,6 +58,56 @@ export class ExampleForm extends Form {
         return out;
     }
 
+    /*
+     * ExampleForm.chapters(dir, examples) -> [{ title, about, examples }]
+     *
+     * The tour as this run reads it: titles, the chapter's text and the level
+     * names in the catalogue in use when the tour has them, English
+     * otherwise. `examples` is what `list(dir)` found; each one gets its
+     * `level`, and a chapter keeps only the examples that are there.
+     */
+    static chapters(dir, examples) {
+        let tour = null;
+        try { tour = File.LoadJson(File.Join(dir, "tour.json")); } catch (e) { tour = null; }
+
+        const byName = new Map(examples.map((e) => [e.name, e]));
+        if (!tour || !Array.isArray(tour.chapters)) {
+            const all = examples.slice();
+            const hello = all.findIndex((e) => e.name === "hello");
+            if (hello > 0) all.unshift(...all.splice(hello, 1));
+            return [{ title: Locale.Text("Examples"), about: "", examples: all }];
+        }
+
+        const said = (words) => ExampleForm.said(words);
+        const out  = [];
+        const used = new Set();
+        for (const ch of tour.chapters) {
+            const list = [];
+            for (const entry of ch.examples || []) {
+                const ex = byName.get(entry.name);
+                if (!ex || used.has(ex.name)) continue;
+                used.add(ex.name);
+                const names = tour.levels && tour.levels[entry.level];
+                ex.level = names ? said(names) : "";
+                list.push(ex);
+            }
+            if (list.length)
+                out.push({ title: said(ch.title), about: said(ch.about), examples: list });
+        }
+        const rest = examples.filter((e) => !used.has(e.name));
+        if (rest.length) out.push({ title: Locale.Text("Other examples"), about: "", examples: rest });
+        return out;
+    }
+
+    /* `{ en: …, es: … }` in the language of the catalogue in use: `es_AR` asks
+     * for `es` when the tour has no `es_AR`, and English answers last. */
+    static said(words) {
+        if (!words || typeof words !== "object") return typeof words === "string" ? words : "";
+        const current = Locale.Current;
+        const lang = current.split("_")[0];
+        return words[current] || words[lang] || words.en || "";
+    }
+
     /* A folder under `base` that does not exist yet: the example's name, then
      * `-2`, `-3` -- a second copy of `hello` must not land on the first. */
     static freshTarget(base, name) {
@@ -69,37 +127,66 @@ export class ExampleForm extends Form {
 
         dlg.base     = base;
         dlg.onOpened = onOpened;
-        dlg.examples = ExampleForm.list(folder);
-        /* **The one every tutorial starts from goes first**, selected: chosen
-         * in its alphabetical place it was selected out of sight, under a
-         * dozen rows the list had not scrolled past. */
-        const hello = dlg.examples.findIndex((e) => e.name === "hello");
-        if (hello > 0) dlg.examples.unshift(...dlg.examples.splice(hello, 1));
+        dlg.chapters = ExampleForm.chapters(folder, ExampleForm.list(folder));
+        /* In the tour's order: the flat list is what `chosen()` and a test
+         * look an example up in. */
+        dlg.examples = [];
+        for (const ch of dlg.chapters) dlg.examples.push(...ch.examples);
         dlg.Modal    = true;
 
-        dlg.LstExamples.Items = dlg.examples.map((e) => e.console
-            ? Locale.Text("{0} (console)", e.name) : e.name);
-        dlg.LstExamples.Index = 0;
+        dlg.fill();
+        /* **The one every tutorial starts from is selected**: the first of the
+         * first chapter, which is `hello`. */
+        if (dlg.examples.length) dlg.TreeExamples.Key = dlg.examples[0].name;
         dlg.describe();
 
         dlg.Show();
-        dlg.LstExamples.SetFocus();
+        dlg.TreeExamples.SetFocus();
         return dlg;
     }
 
+    /* A node per chapter, numbered as the README numbers it, and under it a
+     * row per example that says its level -- and that it has no window. */
+    fill() {
+        TreeExamples.Clear();
+        this.chapters.forEach((ch, i) => {
+            const key = `chapter:${i}`;
+            TreeExamples.Add(key, this.chapters.length > 1 ? `${i + 1}. ${ch.title}` : ch.title);
+            for (const ex of ch.examples) {
+                const row = ex.level ? `${ex.name} · ${ex.level}` : ex.name;
+                TreeExamples.Add(ex.name, ex.console ? Locale.Text("{0} (console)", row) : row, key);
+            }
+        });
+    }
+
+    /* The chapter selected, or `null` when the selection is an example. */
+    chapter() {
+        const key = TreeExamples.Key;
+        return key.startsWith("chapter:") ? this.chapters[Number(key.slice(8))] || null : null;
+    }
+
     chosen() {
-        const at = LstExamples.Index;
-        return at >= 0 && at < this.examples.length ? this.examples[at] : null;
+        const key = TreeExamples.Key;
+        return this.examples.find((e) => e.name === key) || null;
+    }
+
+    /* Select an example by its folder's name; answers whether there is one. */
+    select(name) {
+        if (!TreeExamples.Exists(name)) return false;
+        TreeExamples.Key = name;
+        return true;
     }
 
     /* What the selected one is, and where its copy will go: said before
-     * accepting, as New project says the folder it will create. */
+     * accepting, as New project says the folder it will create. A chapter
+     * says what it is about, and opens nothing. */
     describe() {
         const ex = this.chosen();
+        const ch = ex ? null : this.chapter();
 
         LblExAbout.Text = ex
             ? (ex.description || Locale.Text("No description."))
-            : "";
+            : ch ? ch.about : "";
         LblExWhere.Text = ex
             ? Locale.Text("Will copy it to {0}", ExampleForm.freshTarget(this.base, ex.name))
             : "";
@@ -129,8 +216,8 @@ export class ExampleForm extends Form {
 
     /* --- events ------------------------------------------------------------ */
 
-    LstExamples_Select()   { this.describe(); }
-    LstExamples_Activate() { this.accept(); }
+    TreeExamples_Select()   { this.describe(); }
+    TreeExamples_Activate() { this.accept(); }
 
     BtnExOpen_Click()   { this.accept(); }
     BtnExCancel_Click() { this.Close(); }

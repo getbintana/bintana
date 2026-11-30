@@ -475,8 +475,10 @@ what each of them can see:
   when an event's comment disagrees with the arity it is raised with, when a
   library's events do not match the code that raises them, when the C throws
   a `JS_ThrowInternalError` (a class the engine makes uncatchable, so a refusal
-  in it is one no program can handle), or when a link in the Markdown that
-  stayed points at a file that is gone.
+  in it is one no program can handle), when a link in the Markdown that
+  stayed points at a file that is gone, or when an example folder is in no
+  chapter of `examples/tour.json` (or in two) or `examples/README.md` is not
+  what `tools/examples.sh` writes from it.
 - **`api.json` is the contract between the two halves**: every widget class
   with what it declares and from which class, every global with public members,
   the types no global holds, and the libraries' classes with their events. It
@@ -498,13 +500,15 @@ what each of them can see:
 
 It parses rather than links, so it answers when the runtime does not build,
 which is the same bargain `tests/icons` and `tests/styles` make. The numbers
-`./tests/api.sh` prints as this is written: 13 class statics, 306 global verbs
-with their parameters named, 982 members and events saying what they are for,
-in C and in JavaScript, 7 members checked for shadowing a base one, 434 members
-held to `api.json`, 49 top-level names in `lib/` with no two libraries claiming
-one (a module counts only what it exports, which is why `lib/markdown` becoming
-one took the figure from 88), all 47 globals the runtime installs accounted
-for, and 223 links over the 62 pages that stayed. Every one of them has been stale at some point in this
+`./tests/api.sh` prints as this is written (2026-11-30): 15 class statics, 400
+global verbs with their parameters named, 1339 members and events saying what
+they are for, in C and in JavaScript, 7 members checked for shadowing a base
+one, 466 members held to `api.json`, 29 top-level names in `lib/` with no two
+libraries claiming one (a module counts only what it exports, which is why
+`lib/markdown` becoming one took the figure from 88), all 68 globals the
+runtime installs accounted for, every example in a chapter of
+`examples/tour.json` with `examples/README.md` written from it, and 385 links
+over the 91 pages that stayed. Every one of them has been stale at some point in this
 repository.
 
 **A library's events are read from the code that raises them**, which is the

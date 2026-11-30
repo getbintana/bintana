@@ -1737,6 +1737,28 @@ the program was closed by hand. Measured 2026-11-23, walking a new project.
   same callbacks: it throws on a timer and waits for a file the test writes,
   which is what makes *still running* a fact rather than a race.
 
+## The examples, offered as a tour
+
+`ExampleForm` lists the examples as `examples/tour.json` orders them: a
+`TreeView` with a node per chapter, numbered as `examples/README.md` numbers
+it, and a row per example that says its level (`hello · basic`, `ledger ·
+intermediate (console)`). Selecting a chapter shows its `about` and disables
+*Open a copy*. The tour is data beside the examples, not IDE code, because
+`examples/README.md` is written from the same file (`tools/examples.sh`) and
+`tests/api.sh` holds every folder to it.
+
+- **The tour carries its own translations** (`{ "en": …, "es": … }` per title,
+  text and level name) and `ExampleForm.said` picks `Locale.Current`, then its
+  language, then English. The extractor reads code and forms, not JSON, so a
+  chapter title routed through `Locale.Text` would be in no template, and an
+  entry added to `es.po` by hand comes back obsolete at the next `msgmerge`.
+- **Without a readable tour the list is what it was**: the folders in
+  alphabetical order with `hello` first, under one node. A folder the tour
+  does not name goes under *Other examples* rather than nowhere.
+- `tests/ide` compares the dialog with the tour file itself -- the chapters,
+  the order, a node per chapter plus a row per example, the level in the row --
+  so the assertion moves with the tour instead of pinning a count.
+
 ## The examples, walked as a learner
 
 Walked 2026-11-28 on a private Xvfb at the IDE's starting size (1100x720), in

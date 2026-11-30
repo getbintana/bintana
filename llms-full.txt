@@ -39,7 +39,7 @@ says which file to open for which kind of change.
 | `tests/` | the suite: Bintana projects, plus console tools driven by their `.sh` |
 | `tools/` | generators and desk tools (`apijson.sh`, `llms.sh`, `pack.sh`, …), also Bintana projects |
 | `vendor/quickjs` | submodule: quickjs-ng plus twenty-seven patches of ours, on the fork [`getbintana/quickjs`](https://github.com/getbintana/quickjs), branch `bintana` |
-| `examples/` | example applications; several are run by the suite |
+| `examples/` | example applications, read in the order of `examples/tour.json` (chapters, each basic to advanced); several are run by the suite |
 | `api.json` | the public surface as data, generated — never edited by hand |
 | `docs/` | technical documentation for working on the runtime |
 
@@ -105,6 +105,7 @@ tests/try.sh <project> [args...]                  # run any project on a virtual
 ./tests/odbc.sh                                   # Database.Odbc through sqliteodbc, and psqlODBC on a postgres:16 in Docker
 ./tools/apijson.sh                                # rewrite api.json
 ./tools/llms.sh                                   # rewrite llms-full.txt from llm.txt's list
+./tools/examples.sh                               # rewrite examples/README.md from examples/tour.json
 ./tests/icons.sh                                  # which declared icons the desktop has, and which draw
 ./tests/styles.sh                                 # which style classes the theme defines
 ./tests/install.sh                                # stage `cmake --install` and run a plugin against it
@@ -165,6 +166,7 @@ Three repositories, and a change crosses them in one direction:
 | an intrinsic of the language | `llm/language.md` in `bintana-llm` |
 | a gap reported in `docs/issues/` | **delete the issue file** and its rows in `docs/issues/README.md` and `docs/llm/issues.md` |
 | an upstream defect the runtime works around | a file in `docs/issues/` under **Upstream**, naming the dependency and version, and its rows in `docs/issues/README.md` and `docs/llm/issues.md`; **keep the workaround and the file** until the dependency is fixed |
+| an example added, removed or renamed | its place in `examples/tour.json` (a chapter and a level), then `./tools/examples.sh`; `tests/api.sh` fails on a folder in no chapter |
 | anything a test now proves | [`docs/testing.md`](docs/testing.md), and the counts it quotes |
 | a trap you walked into | the file of its area in [`docs/agents/`](docs/agents/); a line here only if it is a rule for every change |
 
@@ -10506,6 +10508,28 @@ the program was closed by hand. Measured 2026-11-23, walking a new project.
   same callbacks: it throws on a timer and waits for a file the test writes,
   which is what makes *still running* a fact rather than a race.
 
+## The examples, offered as a tour
+
+`ExampleForm` lists the examples as `examples/tour.json` orders them: a
+`TreeView` with a node per chapter, numbered as `examples/README.md` numbers
+it, and a row per example that says its level (`hello · basic`, `ledger ·
+intermediate (console)`). Selecting a chapter shows its `about` and disables
+*Open a copy*. The tour is data beside the examples, not IDE code, because
+`examples/README.md` is written from the same file (`tools/examples.sh`) and
+`tests/api.sh` holds every folder to it.
+
+- **The tour carries its own translations** (`{ "en": …, "es": … }` per title,
+  text and level name) and `ExampleForm.said` picks `Locale.Current`, then its
+  language, then English. The extractor reads code and forms, not JSON, so a
+  chapter title routed through `Locale.Text` would be in no template, and an
+  entry added to `es.po` by hand comes back obsolete at the next `msgmerge`.
+- **Without a readable tour the list is what it was**: the folders in
+  alphabetical order with `hello` first, under one node. A folder the tour
+  does not name goes under *Other examples* rather than nowhere.
+- `tests/ide` compares the dialog with the tour file itself -- the chapters,
+  the order, a node per chapter plus a row per example, the level in the row --
+  so the assertion moves with the tour instead of pinning a count.
+
 ## The examples, walked as a learner
 
 Walked 2026-11-28 on a private Xvfb at the IDE's starting size (1100x720), in
@@ -13702,7 +13726,8 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   and calls `writeTemplate` regenerates `ide/po/ide.pot`, identically to what
   the IDE's Extract writes. **It has to be a `startup` project now, run with
   `tests/try.sh <scratch> $PWD/ide`** (a form whose `Form_Open` does the work
-  and quits): since the two hosts split, a `main` runs in the core, which has
+  and quits; its `project.btp` needs an `"id"` like any application, or the
+  run stops before the form): since the two hosts split, a `main` runs in the core, which has
   no `Widget`, and `Strings` asks `Widget.TextProperties` --
   `ReferenceError: Widget is not defined` (2026-11-16). `msgmerge --update`
   (without `--no-wrap`: the catalogue is wrapped, and unwrapping it rewrites
@@ -17706,8 +17731,10 @@ what each of them can see:
   when an event's comment disagrees with the arity it is raised with, when a
   library's events do not match the code that raises them, when the C throws
   a `JS_ThrowInternalError` (a class the engine makes uncatchable, so a refusal
-  in it is one no program can handle), or when a link in the Markdown that
-  stayed points at a file that is gone.
+  in it is one no program can handle), when a link in the Markdown that
+  stayed points at a file that is gone, or when an example folder is in no
+  chapter of `examples/tour.json` (or in two) or `examples/README.md` is not
+  what `tools/examples.sh` writes from it.
 - **`api.json` is the contract between the two halves**: every widget class
   with what it declares and from which class, every global with public members,
   the types no global holds, and the libraries' classes with their events. It
@@ -17729,13 +17756,15 @@ what each of them can see:
 
 It parses rather than links, so it answers when the runtime does not build,
 which is the same bargain `tests/icons` and `tests/styles` make. The numbers
-`./tests/api.sh` prints as this is written: 13 class statics, 306 global verbs
-with their parameters named, 982 members and events saying what they are for,
-in C and in JavaScript, 7 members checked for shadowing a base one, 434 members
-held to `api.json`, 49 top-level names in `lib/` with no two libraries claiming
-one (a module counts only what it exports, which is why `lib/markdown` becoming
-one took the figure from 88), all 47 globals the runtime installs accounted
-for, and 223 links over the 62 pages that stayed. Every one of them has been stale at some point in this
+`./tests/api.sh` prints as this is written (2026-11-30): 15 class statics, 400
+global verbs with their parameters named, 1339 members and events saying what
+they are for, in C and in JavaScript, 7 members checked for shadowing a base
+one, 466 members held to `api.json`, 29 top-level names in `lib/` with no two
+libraries claiming one (a module counts only what it exports, which is why
+`lib/markdown` becoming one took the figure from 88), all 68 globals the
+runtime installs accounted for, every example in a chapter of
+`examples/tour.json` with `examples/README.md` written from it, and 385 links
+over the 91 pages that stayed. Every one of them has been stale at some point in this
 repository.
 
 **A library's events are read from the code that raises them**, which is the
