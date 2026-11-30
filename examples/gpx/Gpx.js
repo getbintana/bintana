@@ -98,7 +98,36 @@ function readTrack(path) {
         Track:    track,
         Points:   points,
         Problems: gpx.Problems,
+        Check:    checkTrack(doc),
     };
+}
+
+/* --- what the file is ------------------------------------------------------
+ *
+ * **Reading is lenient and checking is not**, and they are two questions. The
+ * record above takes what fits and says what did not (`Problems`), so a file
+ * with a mistake in it is still drawn. Whether the file is *valid GPX* is the
+ * schema's question: `gpx11.xsd` beside this file, compiled once
+ * (`Xml.Schema`) and asked of each file (`Validate`), which answers every
+ * problem with the line it is on.
+ *
+ * GPX 1.0 has a schema of its own, and this example ships only 1.1's: a 1.0
+ * file is said to be one, not reported as a hundred errors against the wrong
+ * schema.
+ */
+const GPX11 = "http://www.topografix.com/GPX/1/1";
+let gpxSchema = null;
+
+function checkTrack(doc) {
+    const root = doc.Root;
+    if (!root || root.Name !== "gpx")
+        return { Version: "", Problems: [{ Line: 1, Message: "not a GPX file: the root is not <gpx>" }] };
+    if (root.Namespace !== GPX11)
+        return { Version: root.Attr("version") || "?", Problems: null };
+
+    if (!gpxSchema)
+        gpxSchema = Xml.Schema(File.Load(File.Join(Application.Directory, "gpx11.xsd")));
+    return { Version: "1.1", Problems: gpxSchema.Validate(doc) };
 }
 
 /* --- what a track measures -------------------------------------------------

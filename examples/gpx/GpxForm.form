@@ -71,6 +71,21 @@
     },
     {
       "type": "Button",
+      "name": "BtnCheck",
+      "properties": {
+        "Enabled": false,
+        "Height": 34,
+        "Style": "flat",
+        "Text": "",
+        "Tooltip": "What the GPX 1.1 schema says about this file",
+        "VAlign": "Start",
+        "Width": 240,
+        "X": 536,
+        "Y": 56
+      }
+    },
+    {
+      "type": "Button",
       "name": "BtnZoomOut",
       "properties": {
         "AccessibleName": "Zoom out",

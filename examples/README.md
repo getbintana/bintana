@@ -84,7 +84,7 @@ A Painter on a DrawingArea: a clock, three games -- one of them in real time on 
 | [catch](catch/) | intermediate | A game in real time: a basket on the arrow keys catches the rain and dodges the hail -- a loop on a Timer measured by a Stopwatch, keys held down, and a pause when the window loses the focus |
 | [charts](charts/) | intermediate | Charts from the shipped library: five shapes, a measured axis, 21 600 readings |
 | [vector](vector/) | advanced | A vector graphics editor: a resizable sheet of records, each path selectable and editable, with pencil, eraser, line, rectangle, ellipse, bucket and marquee as icon buttons, a colour with opacity, undo and redo, and a selection copied to the clipboard or a PNG |
-| [gpx](gpx/) | advanced | A real marathon over cached OpenStreetMap tiles: hover the line for the mark, and Save writes around the watch's extensions |
+| [gpx](gpx/) | advanced | A real marathon over cached OpenStreetMap tiles: hover the line for the mark, Save writes around the watch's extensions, and the file is checked against the GPX 1.1 schema |
 
 ## 6. Time, threads and the desktop
 

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A short walk written by a program that got four things wrong, on purpose:
+     the window still draws it, since reading is lenient, and the schema says
+     what is wrong and on which line. The mistakes: no `creator` on <gpx>, a
+     <time> that is not a moment, <ele> after <time> (the order is the
+     schema's), and <speed>, which GPX 1.0 had and 1.1 moved into
+     <extensions>. -->
+<gpx version="1.1"
+     xmlns="http://www.topografix.com/GPX/1/1">
+  <trk>
+    <name>Plaza de Mayo, with mistakes</name>
+    <trkseg>
+      <trkpt lat="-34.6083" lon="-58.3712">
+        <ele>25.0</ele><time>2026-10-04T09:00:00Z</time>
+      </trkpt>
+      <trkpt lat="-34.6090" lon="-58.3725">
+        <ele>25.5</ele><time>yesterday at nine</time>
+      </trkpt>
+      <trkpt lat="-34.6101" lon="-58.3740">
+        <time>2026-10-04T09:04:00Z</time><ele>26.0</ele>
+      </trkpt>
+      <trkpt lat="-34.6112" lon="-58.3756">
+        <ele>26.5</ele><time>2026-10-04T09:06:00Z</time><speed>1.4</speed>
+      </trkpt>
+      <trkpt lat="-34.6120" lon="-58.3771">
+        <ele>27.0</ele><time>2026-10-04T09:08:00Z</time>
+      </trkpt>
+    </trkseg>
+  </trk>
+</gpx>

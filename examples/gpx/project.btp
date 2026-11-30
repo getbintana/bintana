@@ -1,5 +1,7 @@
 {
-  "uses": ["drawing"],
+  "uses": [
+    "drawing"
+  ],
   "name": "Gpx",
   "id": "io.github.getbintana.Gpx",
   "startup": "GpxForm",
@@ -9,5 +11,5 @@
     "GpxForm.js"
   ],
   "version": "1.0",
-  "description": "A real marathon over cached OpenStreetMap tiles: hover the line for the mark, and Save writes around the watch's extensions"
+  "description": "A real marathon over cached OpenStreetMap tiles: hover the line for the mark, Save writes around the watch's extensions, and the file is checked against the GPX 1.1 schema"
 }

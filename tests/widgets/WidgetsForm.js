@@ -732,6 +732,8 @@ const TESTS = [
     "ExampleClock",
     /* The image viewer's edits on a Bitmap, and its strip of thumbnails. */
     "ExampleViewer",
+    /* The GPX samples against the GPX 1.1 schema, with no map and no network. */
+    "ExampleGpx",
     /* A project class that extends a control, run as a child. */
     "ExampleSubclass",
     /* And the sheet reader, a Task, in a child project of its own. */
@@ -30330,6 +30332,28 @@ export class UriChild extends Form {
         const ran = Exec.Wait([Application.Executable, dir, "--selftest"], { Timeout: 30000 });
         eq("the viewer drives itself and exits 0", ran.ExitCode, 0);
         check("with nothing wrong", ran.Output.includes("viewer: ok"), ran.Output);
+    }
+
+    /*
+     * `examples/gpx --selftest`: the samples read and checked against the
+     * GPX 1.1 schema the example carries, **without opening the map** (which
+     * fetches tiles). Two valid tracks, and one whose four mistakes the schema
+     * names line by line while the lenient reader still draws its points.
+     */
+    testExampleGpx() {
+        const dir = File.Join(File.Directory(Application.Directory), "..", "examples", "gpx");
+
+        if (!File.IsDir(dir)) {
+            print("ExampleGpx: examples/gpx is not beside this suite; skipped");
+            return;
+        }
+        if (!Xml.Available) {
+            print("ExampleGpx: this build has no libxml2; skipped");
+            return;
+        }
+        const ran = Exec.Wait([Application.Executable, dir, "--selftest"], { Timeout: 30000 });
+        eq("the GPX example checks its samples and exits 0", ran.ExitCode, 0);
+        check("with nothing wrong", ran.Output.includes("gpx: ok"), ran.Output);
     }
 
     /* A project class that extends a control: the runtime builds the real

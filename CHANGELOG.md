@@ -433,6 +433,12 @@ three controls, a handler, a run -- and what got in the way.
 
 ### Examples
 
+- **`gpx` checks a file against the GPX 1.1 schema** (`Xml.Schema`, compiled
+  once, and `Validate`): a button says *Valid GPX 1.1* or how many problems,
+  and lists them by line. A third sample has four mistakes on purpose and is
+  still drawn, since reading is lenient. The check found one in the example's
+  own `02-costanera.gpx`: a track's `<extensions>` after its segments, where
+  GPX 1.1 puts it before them.
 - **`viewer` edits as well as shows**: the picture is a `Bitmap`, so turning,
   mirroring and cropping to the middle square are `Rotate`, `Flip` and
   `Crop`, *Back to the file* is the bitmap it started from, and *Save a copy*

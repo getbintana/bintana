@@ -86,6 +86,10 @@ class GpxForm extends Form {
     tiles      = new Tiles();
 
     Form_Open() {
+        if (Application.Arguments.includes("--selftest")) {
+            Timer.After(0, () => this.selfTest());
+            return;
+        }
         const given = Application.Arguments[0];
         const first = given && File.Exists(given)
                     ? given
@@ -110,6 +114,7 @@ class GpxForm extends Form {
         this.track    = track.Track;
         this.points   = track.Points;
         this.problems = track.Problems;
+        this.check    = track.Check;
         this.path     = path;
         this.zoom     = -1;
         this.fit      = -1;
@@ -137,6 +142,7 @@ class GpxForm extends Form {
         TxtName.Text    = named;
         TxtName.Enabled = this.track !== null;
         BtnSave.Enabled = this.track !== null;
+        this.showCheck();
 
         Area.Redraw();
         this.showStats();
@@ -860,6 +866,40 @@ class GpxForm extends Form {
             : `gpx.tiles · cached in ${this.tiles.dir}`;
     }
 
+    /* What the schema said, on the button that says more. */
+    showCheck() {
+        const c = this.check;
+        BtnCheck.Enabled = true;
+        if (c.Problems === null) {
+            BtnCheck.Text = Locale.Text("GPX {0}: not checked", c.Version);
+            BtnCheck.Icon = "dialog-question-symbolic";
+        } else if (!c.Problems.length) {
+            BtnCheck.Text = Locale.Text("Valid GPX 1.1");
+            BtnCheck.Icon = "emblem-ok-symbolic";
+        } else {
+            BtnCheck.Text = Locale.Plural("{0} schema problem", "{0} schema problems",
+                                          c.Problems.length);
+            BtnCheck.Icon = "dialog-warning-symbolic";
+        }
+    }
+
+    BtnCheck_Click() {
+        const c = this.check;
+        if (c.Problems === null) {
+            Message.Info("This is GPX {0}. The example carries only the GPX 1.1 schema, " +
+                         "so it draws the file without checking it.", c.Version);
+        } else if (!c.Problems.length) {
+            Message.Info("{0} is valid GPX 1.1: everything in it is where the schema " +
+                         "says, and what it does not know is inside <extensions>.",
+                         File.Name(this.path));
+        } else {
+            const lines = c.Problems.slice(0, 12).map((p) =>
+                Locale.Text("line {0}: {1}", p.Line, p.Message.trim()));
+            if (c.Problems.length > 12) lines.push("…");
+            Message.Warning("{0}\n\n{1}", File.Name(this.path), lines.join("\n"));
+        }
+    }
+
     /* A label written every frame with the same words is a relayout every
      * frame; the comparison is what keeps the status line free. */
     put(label, text) {
@@ -981,5 +1021,43 @@ class GpxForm extends Form {
 
         LblTitle.Text = this.track.Name || File.Name(this.path);
         Toast.New("Saved — the extensions are still there").Show();
+    }
+
+    /* --- --selftest -------------------------------------------------------- */
+
+    /*
+     * The samples, read and checked **without the map**: drawing one fetches
+     * tiles from OpenStreetMap, and a test does not go to the network. The two
+     * good tracks are valid GPX 1.1 -- the watch's <extensions> included --
+     * and the one with mistakes is still read (lenient) while the schema
+     * names each mistake on its line.
+     */
+    selfTest() {
+        Application.OnError = (message) => {
+            Logger.Error(`gpx: ${message}`);
+            Application.Quit(1);
+        };
+        const wrong = [];
+        const check = (what, ok) => { if (!ok) wrong.push(what); };
+        const sample = (name) => readTrack(File.Join(Application.Directory, "samples", name));
+
+        const marathon = sample("01-maraton-ba-42k.gpx");
+        check(`the marathon is valid GPX 1.1 (${JSON.stringify(marathon.Check.Problems)})`,
+              marathon.Check.Version === "1.1" && marathon.Check.Problems.length === 0);
+        const costanera = sample("02-costanera.gpx");
+        check("and so is a track with a watch's extensions in it",
+              costanera.Check.Problems.length === 0 && costanera.Problems.length > 0);
+
+        const bad = sample("03-with-mistakes.gpx");
+        const said = bad.Check.Problems.map((p) => `${p.Line}: ${p.Message}`);
+        check(`the one with mistakes is still read (${bad.Points.length} points)`, bad.Points.length === 5);
+        check(`and the schema finds four problems (${said.join(" | ")})`, said.length === 4);
+        check("the missing creator, where the <gpx> tag ends", said.some((s) => s.startsWith("9:") && s.includes("creator")));
+        check("the time that is not a moment, on its line", said.some((s) => s.startsWith("17:") && s.includes("yesterday")));
+        check("<ele> after <time>, on its line", said.some((s) => s.startsWith("20:") && s.includes("ele")));
+        check("and GPX 1.0's <speed>, on its line", said.some((s) => s.startsWith("23:") && s.includes("speed")));
+
+        print(wrong.length ? `gpx: wrong: ${wrong.join("; ")}` : "gpx: ok");
+        Application.Quit(wrong.length ? 1 : 0);
     }
 }

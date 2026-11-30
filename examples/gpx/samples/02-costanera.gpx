@@ -13,6 +13,11 @@
   <trk>
     <name>Mañana en bici</name>
     <type>cycling</type>
+    <extensions>
+      <gpxx:TrackExtension xmlns:gpxx="http://www.garmin.com/xmlschemas/GpxExtensions/v3">
+        <gpxx:DisplayColor>Blue</gpxx:DisplayColor>
+      </gpxx:TrackExtension>
+    </extensions>
     <trkseg>
       <trkpt lat="-34.6037000" lon="-58.3816000">
         <ele>25.0</ele><time>2026-09-01T08:00:00Z</time>
@@ -46,10 +51,5 @@
         <ele>20.0</ele><time>2026-09-01T08:45:00Z</time>
       </trkpt>
     </trkseg>
-    <extensions>
-      <gpxx:TrackExtension xmlns:gpxx="http://www.garmin.com/xmlschemas/GpxExtensions/v3">
-        <gpxx:DisplayColor>Blue</gpxx:DisplayColor>
-      </gpxx:TrackExtension>
-    </extensions>
   </trk>
 </gpx>
