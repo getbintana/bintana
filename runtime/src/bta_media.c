@@ -274,7 +274,9 @@ typedef struct BtaDevice {
 #endif
 } BtaDevice;
 
-static const char *const MEDIA_BUS_TYPES[] = {
+/* G_GNUC_UNUSED: in the half without GStreamer every use is a G_N_ELEMENTS,
+ * a sizeof, and clang says the table is never emitted. */
+static const char *const MEDIA_BUS_TYPES[] G_GNUC_UNUSED = {
     "error", "warning", "info", "eos", "buffering", "state-changed",
     "clock-lost", "async-done", "element", "tag"
 };
