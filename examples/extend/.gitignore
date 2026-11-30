@@ -1,0 +1,4 @@
+# The native half is built here, on this machine: lib/fuzzy/build.sh
+lib/fuzzy/fuzzy.so
+lib/fuzzy/fuzzy.dll
+lib/fuzzy/fuzzy.dylib

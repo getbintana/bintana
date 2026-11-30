@@ -1,0 +1,9 @@
+{
+  "id": "io.github.getbintana.Extend",
+  "name": "extend",
+  "startup": "ExtendForm",
+  "uses": ["fuzzy"],
+  "version": "1.0",
+  "description": "A library of the project's own in lib/, with a native half in C it does not need: Fuzzy finds the API name you misspelled, in JavaScript, and faster when fuzzy.so is built beside it",
+  "sources": ["ExtendForm.js"]
+}

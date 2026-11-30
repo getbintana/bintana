@@ -124,3 +124,11 @@ Video and sound played, a file converted with no display, and the microphone and
 | [convert](convert/) | intermediate, console | A media file into another audio format from the command line -- ffmpeg -i in.flac out.mp3 -- through lib/media, with no display |
 | [recorder](recorder/) | advanced | The microphone to a WAV file and back, built by hand with Media.Element: build by name, connect, subscribe -- to eos, and to the level messages the meter is arithmetic on -- and Eos, which is what makes the header true, and the header is what answers how long the recording runs |
 | [camera](camera/) | advanced | A camera in a form: Media.Devices to list and choose it, a pipeline of its Element shown through Video.Attach, a photograph with Save, and a recording with sound through a tee -- the shape of Windows.Media.Capture, built from the elements API |
+
+## 9. Extending Bintana
+
+When the runtime has not got it: a library of the project's own in lib/, and a native half for it in C, which the library works without.
+
+| example | level | what it shows |
+|---|---|---|
+| [extend](extend/) | advanced | A library of the project's own in lib/, with a native half in C it does not need: Fuzzy finds the API name you misspelled, in JavaScript, and faster when fuzzy.so is built beside it |

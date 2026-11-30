@@ -1,0 +1,5 @@
+{
+  "name": "fuzzy",
+  "description": "Closest names by edit distance: JavaScript, with an optional native half (fuzzy.c) that answers the same, faster",
+  "sources": ["Fuzzy.js"]
+}

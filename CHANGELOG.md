@@ -433,6 +433,10 @@ three controls, a handler, a run -- and what got in the way.
 
 ### Examples
 
+- **`extend`**, and a chapter of its own: a library of the project's own in
+  `lib/fuzzy`, with a native half in C (`fuzzy.c`, built by its `build.sh`)
+  that the library works without. It finds the API name you misspelled, and
+  says which half answered and how long it took.
 - **`wizard`**: a sign-up in steps on a `Switcher` with no strip, bound to a
   `.record`: each step is checked before the next -- the field's own refusal,
   the record's `Validate()`, and the rules only the form knows -- and the

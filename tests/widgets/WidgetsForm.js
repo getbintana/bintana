@@ -724,6 +724,8 @@ const TESTS = [
     "ExampleLauncher",
     /* A sign-up in steps, refused where it must be and saved where it may. */
     "ExampleWizard",
+    /* A library of the project's own, run with and without its native half. */
+    "ExampleExtend",
     /* A project class that extends a control, run as a child. */
     "ExampleSubclass",
     /* And the sheet reader, a Task, in a child project of its own. */
@@ -30224,6 +30226,50 @@ export class UriChild extends Form {
         const ran = Exec.Wait([Application.Executable, dir, "--selftest"], { Timeout: 30000 });
         eq("the wizard drives itself and exits 0", ran.ExitCode, 0);
         check("with nothing wrong", ran.Output.includes("wizard: ok"), ran.Output);
+    }
+
+    /*
+     * `examples/extend --selftest`, twice, on scratch copies: once as it is
+     * shipped -- `lib/fuzzy` in JavaScript alone -- and once with the native
+     * half CMake built (`testlibs/fuzzy/`) dropped beside `Fuzzy.js`, which is
+     * what its `build.sh` does. Both must find the misspelled name and agree
+     * on every distance; each says which half answered.
+     */
+    testExampleExtend() {
+        const dir = File.Join(File.Directory(Application.Directory), "..", "examples", "extend");
+
+        if (!File.IsDir(dir)) {
+            print("ExampleExtend: examples/extend is not beside this suite; skipped");
+            return;
+        }
+        Directory.Make(SCRATCH);
+        const ext = Environment.OS === "Windows" ? ".dll" : ".so";
+        const run = (name, plugin) => {
+            const copy = File.Join(SCRATCH, name);
+            if (File.Exists(copy)) Directory.DeleteTree(copy);
+            Directory.Copy(dir, copy);
+            const so = File.Join(copy, "lib", "fuzzy", `fuzzy${ext}`);
+            if (File.Exists(so)) File.Delete(so);          /* one a developer built */
+            if (plugin) File.Copy(plugin, so);
+            const ran = Exec.Wait([Application.Executable, copy, "--selftest"], { Timeout: 30000 });
+            Directory.DeleteTree(copy);
+            return ran;
+        };
+
+        const js = run("extend-js", "");
+        eq("the library runs in JavaScript alone", js.ExitCode, 0);
+        check("and says so", js.Output.includes("extend: ok (javascript)"), js.Output);
+
+        const built = File.Join(File.Directory(Application.Executable), "testlibs", "fuzzy",
+                                `fuzzy${ext}`);
+        if (!File.Exists(built)) {
+            print(`  (skipping the native half: no fuzzy${ext} beside the binary)`);
+            return;
+        }
+        const native = run("extend-native", built);
+        eq("with fuzzy.so beside it the native half answers", native.ExitCode, 0);
+        check("the same answers, and it says which", native.Output.includes("extend: ok (native)"),
+              native.Output);
     }
 
     /* A project class that extends a control: the runtime builds the real

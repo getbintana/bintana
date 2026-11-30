@@ -199,6 +199,17 @@ holds no registry — so there is no state left behind, and a plugin that instal
 with CMake can offer `--target uninstall` the way the runtime's own install
 does ([installing.md](installing.md#uninstall)).
 
+## The example a person reads: `examples/extend`
+
+`examples/extend` is a project with a library of its own in `lib/fuzzy`: a
+JavaScript half that works everywhere and a native half, `fuzzy.c`, with the
+same arithmetic in C, built by `lib/fuzzy/build.sh` into `fuzzy.so` beside it.
+`Fuzzy.js` uses the native global when the runtime loaded it and its own code
+when not, so the example runs on a machine with no compiler and answers the
+same, faster, on one that has built it. CMake builds the same file as the
+`fuzzy` target (`<build>/testlibs/fuzzy/`) with the suite's warnings, and
+`tests/widgets`' `ExampleExtend` runs the example both ways.
+
 ## A worked example: TagLib
 
 The wrapper lives outside the runtime's tree, and this is its shape.  TagLib's
@@ -289,6 +300,14 @@ function ReadFolder(folder) {
   build-time flag or a probe (`Terminal`, `Video`) rather than a plugin: the
   class has to be there for a `.form` to load, whether or not this machine can
   run it.
+- **Be seen by `bintana check`.**  The check reads the project and its
+  libraries' sources and loads no native half, so a line that names a
+  plugin's global directly -- `FuzzyNative.Distance(…)` -- is reported as *not
+  declared anywhere: this line is a ReferenceError when it runs*, even with the
+  `.so` right there. A library reaches its own native half behind
+  `typeof FuzzyNative !== "undefined"`, which the check accepts, and the
+  project calls the library: `examples/extend` is that shape (measured
+  2026-11-30, `--strict`).
 - **Be offered by name before the project runs.**  The IDE completes a bare
   name out of `Application.Globals()` and the libraries' sources, and a
   plugin's globals exist only once the `.so` is loaded -- which the IDE never

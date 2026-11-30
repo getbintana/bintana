@@ -1042,6 +1042,10 @@ function(bta_test_plugin target source)
 endfunction()
 
 bta_test_plugin(testplug tests/plugins/testplug.c)
+# examples/extend's native half, built the way its build.sh builds it but with
+# the suite's warnings, so CI compiles the example a person is told to compile.
+# tests/widgets' ExampleExtend copies it into a scratch copy of the example.
+bta_test_plugin(fuzzy examples/extend/lib/fuzzy/fuzzy.c)
 # A shared object with no entry point at all: the loader has to say which file
 # and why, and the suite asserts that it does.
 bta_test_plugin(testplug-bare tests/plugins/bare.c)

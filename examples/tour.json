@@ -132,6 +132,16 @@
         { "name": "recorder", "level": "advanced" },
         { "name": "camera", "level": "advanced" }
       ]
+    },
+    {
+      "title": { "en": "Extending Bintana", "es": "Extender Bintana" },
+      "about": {
+        "en": "When the runtime has not got it: a library of the project's own in lib/, and a native half for it in C, which the library works without.",
+        "es": "Cuando el runtime no lo trae: una librería propia del proyecto en lib/, y una mitad nativa en C para ella, sin la cual la librería igual funciona."
+      },
+      "examples": [
+        { "name": "extend", "level": "advanced" }
+      ]
     }
   ]
 }
