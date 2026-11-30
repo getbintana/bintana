@@ -433,6 +433,10 @@ three controls, a handler, a run -- and what got in the way.
 
 ### Examples
 
+- **`factory` has an inspector**: a click on a sample's caption puts the
+  control in a `PropertyGrid` (`lib/propertygrid`) beside the samples, and an
+  edit there changes the running control. Its `--selftest` puts every control
+  the runtime has through the grid.
 - **`usage` can be watched in Sysprof.** Each thread marks a span per folder
   it walks (`Profile.Begin`/`End`), the window keeps two counters and marks
   Stop and the end; `bintana --profile out.syscap examples/usage ~` and the

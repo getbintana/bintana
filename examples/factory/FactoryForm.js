@@ -23,18 +23,32 @@
  * runtime shows up there the day it exists, so the table being behind is
  * visible instead of a missing control.
  *
+ * ## The inspector
+ *
+ * A click on a sample's caption puts that control in the panel on the right:
+ * a `PropertyGrid` from `lib/propertygrid` (`"uses"` in `project.btp`), whose
+ * `Target` is the live control. The rows are asked of the control itself --
+ * `PropertyNames()` for the list, `PropertyOptions(name)` for the drop-downs --
+ * so the grid knows nothing about any class in advance, and an edit goes
+ * through the control's own setter: type a caption and the button on the left
+ * says it; choose `Vertical` and the slider turns. A value the setter refuses
+ * stays out and its sentence is the field's tooltip.
+ *
+ * That is the second question this window answers. The first, *what does this
+ * control look like*, is the samples; *what does it do when this changes* is
+ * the grid -- the IDE's property grid, but on a control that is running.
+ *
  * ## What is deliberately not here
  *
- * No property grid and no list of events: that is `gtk4-demo`'s shape, and the
- * runtime already publishes it where an editor reads it -- the IDE's property
- * grid and its help.  What this window is for is the other question, *what does
- * this control look like*, which no list answers.
+ * No list of events: that is `gtk4-demo`'s shape, and the runtime already
+ * publishes it where an editor reads it -- the IDE's help.
  *
  * Style classes are a third vocabulary and this window does not pretend to list
  * them: which ones exist is the **theme's** answer, and `tests/styles.sh` is
  * the tool that reads it off the desktop.
  *
- * Run it with `./build/bintana examples/factory`.
+ *   bintana examples/factory
+ *   bintana examples/factory --selftest   # every control through the grid
  */
 "use strict";
 
@@ -887,6 +901,9 @@ const TABS = [
 
 class FactoryForm extends Form {
 
+    /* Every sample built: `{ caption, type, widget, label }`. */
+    samples = [];
+
     Form_Open() {
         const covered = {};
 
@@ -911,6 +928,7 @@ class FactoryForm extends Form {
         }
 
         Tabs.Current = 0;
+        if (Application.Arguments.includes("--selftest")) Timer.After(0, () => this.selfTest());
     }
 
     /* One tab: the samples wrapped into as many columns as the window fits.
@@ -921,7 +939,7 @@ class FactoryForm extends Form {
         flow.RowSpacing = 18;
         flow.ColumnSpacing = 24;
 
-        for (const [caption, , build] of samples) {
+        for (const [caption, type, build] of samples) {
             let widget = null;
             let bad = null;
             try {
@@ -929,7 +947,7 @@ class FactoryForm extends Form {
             } catch (e) {
                 bad = e;
             }
-            flow.Add(this.block(caption, widget, bad));
+            flow.Add(this.block(caption, type, widget, bad));
         }
         return flow;
     }
@@ -937,7 +955,7 @@ class FactoryForm extends Form {
     /* A sample on the page: what configuration it is, over the control.  A
      * sample that cannot be built says so instead of taking the window down --
      * `Form_Open` runs before there is a window to report into. */
-    block(caption, widget, bad) {
+    block(caption, type, widget, bad) {
         const box = new Panel();
         box.Arrangement = "Vertical";
         box.Spacing = 6;
@@ -947,6 +965,13 @@ class FactoryForm extends Form {
         label.Style = "dim-label caption";
         label.Text = caption;
         box.Add(label);
+
+        if (widget) {
+            const sample = { caption, type, widget, label };
+            this.samples.push(sample);
+            label.Tooltip = Locale.Text("Click to inspect this {0}", type);
+            label.On("MouseUp", () => this.inspect(sample));
+        }
 
         if (bad) {
             const err = new Label();
@@ -959,4 +984,68 @@ class FactoryForm extends Form {
         return box;
     }
 
+
+    /* --- the inspector ----------------------------------------------------- */
+
+    inspect(sample) {
+        if (this.picked) this.picked.label.Style = "dim-label caption";
+        this.picked = sample;
+        sample.label.Style = "caption heading";
+        LblTarget.Text = `${sample.caption} · ${sample.type}`;
+        LblChange.Text = "";
+        Props.Target = sample.widget;
+    }
+
+    Props_Change(name, value) {
+        LblChange.Text = `${name} = ${JSON.stringify(value)}`;
+    }
+
+    /* --- --selftest -------------------------------------------------------- */
+
+    /*
+     * Every control the runtime has, through the grid: each sample becomes
+     * the `Target` in turn and must give rows. Then one edit made the way the
+     * grid makes it, and seen on the control: a button's caption, and a
+     * slider's orientation chosen from the options its class declares.
+     */
+    selfTest() {
+        Application.OnError = (message) => {
+            Logger.Error(`factory: ${message}`);
+            Application.Quit(1);
+        };
+        const wrong = [];
+        const check = (what, ok) => { if (!ok) wrong.push(what); };
+
+        const types = new Set(this.samples.map((s) => s.type));
+        check(`a sample of every control there is (${types.size})`, types.size >= 40);
+        const empty = [];
+        for (const s of this.samples) {
+            try {
+                this.inspect(s);
+                if (!Props.Keys().length) empty.push(s.type);
+            } catch (e) {
+                empty.push(`${s.type}: ${e.message}`);
+            }
+        }
+        check(`every sample answers the grid with rows (${empty.join(", ")})`, !empty.length);
+
+        const button = this.samples.find((s) => s.type === "Button" && s.widget.Text);
+        button.label.Emit("MouseUp", 1, 1, 1, false, false);
+        check("a click on a caption inspects its control", Props.Target === button.widget &&
+                                                          LblTarget.Text.includes("Button"));
+        Props.SetValue("Text", "Changed");
+        check("an edit reaches the control", button.widget.Text === "Changed");
+        check("and is said under the grid", LblChange.Text === 'Text = "Changed"');
+
+        const slider = this.samples.find((s) => s.type === "Slider");
+        this.inspect(slider);
+        const other = slider.widget.Orientation === "Vertical" ? "Horizontal" : "Vertical";
+        check("the drop-down is the class's own options",
+              Widget.PropertyOptions("Slider", "Orientation").includes(other));
+        Props.SetValue("Orientation", other);
+        check("and choosing one turns the slider", slider.widget.Orientation === other);
+
+        print(wrong.length ? `factory: wrong: ${wrong.join("; ")}` : "factory: ok");
+        Application.Quit(wrong.length ? 1 : 0);
+    }
 }

@@ -736,6 +736,8 @@ const TESTS = [
     "ExampleGpx",
     /* Folders measured on threads, under --profile: a span per folder. */
     "ExampleUsage",
+    /* Every control of the runtime through lib/propertygrid, and edits live. */
+    "ExampleFactory",
     /* A project class that extends a control, run as a child. */
     "ExampleSubclass",
     /* And the sheet reader, a Task, in a child project of its own. */
@@ -30396,6 +30398,25 @@ export class UriChild extends Form {
                                   text.includes("Megabytes counted"));
         check("and the mark where it finished", text.includes("Measured"));
         File.Delete(capture);
+    }
+
+    /*
+     * `examples/factory --selftest`: a sample of every control there is, each
+     * made the `Target` of `lib/propertygrid` in turn and answering with rows;
+     * a caption's click inspecting its control; and edits made the grid's way
+     * reaching the live control -- a button's caption, a slider turned by an
+     * option its class declares.
+     */
+    testExampleFactory() {
+        const dir = File.Join(File.Directory(Application.Directory), "..", "examples", "factory");
+
+        if (!File.IsDir(dir)) {
+            print("ExampleFactory: examples/factory is not beside this suite; skipped");
+            return;
+        }
+        const ran = Exec.Wait([Application.Executable, dir, "--selftest"], { Timeout: 60000 });
+        eq("the factory inspects every control and exits 0", ran.ExitCode, 0);
+        check("with nothing wrong", ran.Output.includes("factory: ok"), ran.Output);
     }
 
     /* A project class that extends a control: the runtime builds the real

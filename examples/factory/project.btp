@@ -6,5 +6,8 @@
     "FactoryForm.js"
   ],
   "version": "1.0",
-  "description": "Every widget this runtime has, in the configurations it is used in, on a tab per family"
+  "description": "Every widget this runtime has, in the configurations it is used in, on a tab per family -- and a property grid that edits any of them live",
+  "uses": [
+    "propertygrid"
+  ]
 }

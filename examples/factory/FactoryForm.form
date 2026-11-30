@@ -3,22 +3,71 @@
   "class": "FactoryForm",
   "properties": {
     "Text": "Widget factory",
-    "Width": 1100,
-    "Height": 740
+    "Width": 1280,
+    "Height": 740,
+    "Arrangement": "Vertical"
   },
   "children": [
     {
-      "type": "Switcher",
-      "name": "Tabs",
+      "type": "Split",
+      "name": "Body",
       "properties": {
-        "HAlign": "Fill",
-        "Height": 716,
-        "MinWidth": 700,
-        "VAlign": "Fill",
-        "Width": 1076,
-        "X": 12,
-        "Y": 12
-      }
+        "Arrangement": "Horizontal",
+        "Expand": true,
+        "Grows": "Start",
+        "Margin": 12,
+        "Position": 900
+      },
+      "children": [
+        {
+          "type": "Switcher",
+          "name": "Tabs",
+          "properties": {
+            "MinWidth": 600
+          }
+        },
+        {
+          "type": "Panel",
+          "name": "Inspector",
+          "properties": {
+            "Arrangement": "Vertical",
+            "Margin": 6,
+            "MinWidth": 280,
+            "Spacing": 6
+          },
+          "children": [
+            {
+              "type": "Label",
+              "name": "LblTarget",
+              "properties": {
+                "HAlign": "Start",
+                "Style": "heading",
+                "Text": "Click a caption to inspect its control",
+                "Wrap": true
+              }
+            },
+            {
+              "type": "PropertyGrid",
+              "name": "Props",
+              "properties": {
+                "Expand": true,
+                "LabelWidth": 150,
+                "Style": "frame"
+              }
+            },
+            {
+              "type": "Label",
+              "name": "LblChange",
+              "properties": {
+                "Ellipsize": true,
+                "HAlign": "Fill",
+                "Style": "dim-label",
+                "Text": ""
+              }
+            }
+          ]
+        }
+      ]
     }
   ]
 }
