@@ -20,6 +20,21 @@
  * a zoomed one is drawn at its zoom in the middle of it, or scrolls once it is
  * bigger.
  *
+ * ## A picture as a value
+ *
+ * What the `Picture` shows is a `Bitmap` (`Shown.Source`), not a path: the
+ * file is read once with `Bitmap.Load`, and turning, mirroring and cropping
+ * are `Rotate`, `Flip` and `Crop`, each answering a **new** bitmap and leaving
+ * the one it was asked of alone. So *Back to the file* is the first bitmap,
+ * kept, and nothing is read again; *Save a copy* writes the one on screen as
+ * a PNG (`Save`) and never touches the file it came from.
+ *
+ * The strip along the bottom is the folder as thumbnails, each the picture
+ * `Scale`d to the strip's height and shown in a `Picture` of its own. They are
+ * made **one per turn of the loop** (`Timer.After(0, …)`), so a folder of
+ * three hundred photographs fills in while the window keeps answering,
+ * instead of freezing it for the time three hundred decodes take.
+ *
  * Run it with no arguments and it shows the folder it ships with; pass a folder
  * on the command line, press the button, or **drop a file or a folder on the
  * window** (`AcceptFiles` in the `.form`, `Form_FileDrop` below), and it shows
@@ -35,6 +50,7 @@ const SHOWS = ["png", "jpg", "jpeg", "webp", "tiff", "tif", "bmp"];
 const ZOOM_STEP = 1.25;
 const ZOOM_MIN  = 0.05;
 const ZOOM_MAX  = 20;
+const THUMB_H   = 80;
 
 class Viewer extends Form {
 
@@ -50,7 +66,9 @@ class Viewer extends Form {
         CmbFit.Items = Shown.PropertyOptions("Fit");
         CmbFit.Text  = "Contain";
 
-        this.open(Application.Arguments[0] || File.Join(Application.Directory, "images"));
+        const given = Application.Arguments.find((a) => !a.startsWith("--"));
+        this.open(given || File.Join(Application.Directory, "images"));
+        if (Application.Arguments.includes("--selftest")) Timer.After(0, () => this.selfTest());
     }
 
     /* --- the folder -------------------------------------------------------- */
@@ -70,9 +88,11 @@ class Viewer extends Form {
 
         Files.Items = this.files;
         this.Text = File.Name(folder);
+        this.thumbnails();
 
         if (!this.files.length) {
-            Shown.File = "";
+            Shown.Source = null;
+            this.edits(false);
             LblAbout.Text = Locale.Text("No images in {0}", File.Name(folder));
             return;
         }
@@ -120,15 +140,110 @@ class Viewer extends Form {
         Files.Index = index;      /* the list follows, whoever moved */
 
         try {
-            Shown.File = File.Join(this.folder, this.files[index]);
+            this.original = Bitmap.Load(File.Join(this.folder, this.files[index]));
         } catch (e) {
             /* A file this cannot read is not a reason to stop: say so, leave the
              * frame empty, and let the next one be chosen. */
-            Shown.File = "";
+            this.original = null;
+            Shown.Source = null;
+            this.edits(false);
             LblAbout.Text = e.message;
             return;
         }
+        this.show(this.original);
+        this.mark();
+    }
+
+    /* A bitmap on the screen, fitted; anything but the file's own is an edit. */
+    show(bitmap) {
+        this.bitmap = bitmap;
+        Shown.Source = bitmap;
+        this.edits(true);
+        BtnUndo.Enabled = BtnSave.Enabled = bitmap !== this.original;
         this.fit();
+    }
+
+    edits(on) {
+        for (const b of [BtnLeft, BtnRight, BtnMirror, BtnSquare]) b.Enabled = on;
+        if (!on) BtnUndo.Enabled = BtnSave.Enabled = false;
+    }
+
+    /* --- editing: each answers a new bitmap -------------------------------- */
+
+    BtnLeft_Click()   { this.show(this.bitmap.Rotate(270)); }
+    BtnRight_Click()  { this.show(this.bitmap.Rotate(90)); }
+    BtnMirror_Click() { this.show(this.bitmap.Flip(true)); }
+
+    /* The largest square in the middle: what a profile picture wants. */
+    BtnSquare_Click() {
+        const b = this.bitmap, side = Math.min(b.Width, b.Height);
+        this.show(b.Crop((b.Width - side) / 2, (b.Height - side) / 2, side, side));
+    }
+
+    BtnUndo_Click() { this.show(this.original); }
+
+    BtnSave_Click() {
+        const name = File.BaseName(this.files[this.at]);
+        Dialog.SaveFile(Locale.Text("Save a copy"),
+                        { Folder: this.folder, Name: `${name}-edited.png`,
+                          Filters: [[Locale.Text("PNG images"), "*.png"]] },
+                        (path) => this.saveCopy(path));
+    }
+
+    saveCopy(path) {
+        try {
+            this.bitmap.Save(path);
+        } catch (e) {
+            Message.Error("Could not save {0}:\n{1}", path, e.message);
+            return;
+        }
+        Toast.New(Locale.Text("Saved {0}", File.Name(path))).Show();
+        if (File.Directory(path) === this.folder) {
+            const shown = this.at;
+            this.open(this.folder);
+            this.showAt(shown);
+        }
+    }
+
+    /* --- the strip --------------------------------------------------------- */
+
+    /*
+     * A thumbnail per file, one per turn of the loop. `gen` is which folder
+     * the strip is for: opening another while this one is still filling must
+     * not let the old one's turns go on adding pictures to the new strip.
+     */
+    thumbnails() {
+        Strip.Clear();
+        this.thumbs = [];
+        const gen = this.gen = (this.gen || 0) + 1;
+        const next = (i) => {
+            if (gen !== this.gen || i >= this.files.length) return;
+            /* **A `Picture` asks for no room of its own** -- it is made to fill
+             * whatever it is given -- so in a row laid out at its children's
+             * size it comes out 0 × 0. A thumbnail says how big it is. */
+            const pic = new Picture();
+            pic.Tooltip = this.files[i];
+            pic.Width = pic.Height = THUMB_H;
+            try {
+                const b = Bitmap.Load(File.Join(this.folder, this.files[i]));
+                const thumb = b.Scale(Math.max(1, Math.round(b.Width * THUMB_H / b.Height)), THUMB_H);
+                pic.Source = thumb;
+                pic.Width = thumb.Width;
+            } catch (e) {
+                pic.Tooltip = `${this.files[i]}: ${e.message}`;
+            }
+            pic.On("MouseUp", () => this.showAt(i));
+            Strip.Add(pic);
+            this.thumbs.push(pic);
+            if (i === this.at) this.mark();
+            Timer.After(0, () => next(i + 1));
+        };
+        Timer.After(0, () => next(0));
+    }
+
+    /* The thumbnail of the picture on screen, marked. */
+    mark() {
+        (this.thumbs || []).forEach((t, i) => { t.Opacity = i === this.at ? 1 : 0.55; });
     }
 
     Files_Select() {
@@ -230,5 +345,68 @@ class Viewer extends Form {
         case "f":                   this.fit();           return true;
         default: return false;
         }
+    }
+
+    /* --- --selftest -------------------------------------------------------- */
+
+    /*
+     * The edits, measured on the 900 × 300 picture the example ships: a turn
+     * swaps the sides, the middle square is 300 × 300, a mirror twice is the
+     * picture it started as, *Back to the file* is the file's own bitmap, and
+     * a copy saved is the picture on screen. Then the strip: one thumbnail
+     * per file, each the strip's height.
+     */
+    selfTest() {
+        Application.OnError = (message) => {
+            Logger.Error(`viewer: ${message}`);
+            Application.Quit(1);
+        };
+        const wrong = [];
+        const check = (what, ok) => { if (!ok) wrong.push(what); };
+        const size = () => `${Shown.SourceWidth}x${Shown.SourceHeight}`;
+
+        this.showAt(this.files.indexOf("wide.png"));
+        check(`the picture is shown as it is (${size()})`, size() === "900x300");
+        check("with nothing to undo or save", !BtnUndo.Enabled && !BtnSave.Enabled);
+
+        BtnRight.Click();
+        check(`a turn swaps the sides (${size()})`, size() === "300x900");
+        check("and is an edit", BtnUndo.Enabled && BtnSave.Enabled);
+        BtnLeft.Click();
+        BtnMirror.Click();
+        BtnMirror.Click();
+        check("a mirror twice is the picture it started as",
+              this.bitmap.ToPng().Equals(this.original.ToPng()));
+        BtnSquare.Click();
+        check(`the middle square (${size()})`, size() === "300x300");
+
+        const copy = File.Join(Environment.TempDirectory, `viewer-selftest-${Environment.ProcessId}.png`);
+        this.saveCopy(copy);
+        const saved = Bitmap.Load(copy);
+        check("a copy saved is the picture on screen", saved.Width === 300 && saved.Height === 300);
+        File.Delete(copy);
+        check("and the file it came from is untouched",
+              Bitmap.Load(File.Join(this.folder, "wide.png")).Width === 900);
+
+        BtnUndo.Click();
+        check(`back to the file (${size()})`, size() === "900x300" && !BtnUndo.Enabled);
+
+        const finish = () => {
+            check(`a thumbnail per file (${this.thumbs.length} of ${this.files.length})`,
+                  this.thumbs.length === this.files.length);
+            check("each the strip's height",
+                  this.thumbs.every((t) => t.SourceHeight === THUMB_H));
+            check("and drawn that size, not 0 × 0",
+                  this.thumbs.every((t) => t.Bounds().Height === THUMB_H && t.Bounds().Width > 0));
+            print(wrong.length ? `viewer: wrong: ${wrong.join("; ")}` : "viewer: ok");
+            Application.Quit(wrong.length ? 1 : 0);
+        };
+        const wait = (left) => {
+            const laid = this.thumbs.length === this.files.length &&
+                         this.thumbs.every((t) => t.Bounds().Height > 0);
+            if (laid || left === 0) finish();
+            else Timer.After(50, () => wait(left - 1));
+        };
+        wait(100);
     }
 }

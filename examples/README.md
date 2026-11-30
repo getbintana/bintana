@@ -62,7 +62,7 @@ Folders, text, pictures and documents: a directory listed and filtered, notes th
 | example | level | what it shows |
 |---|---|---|
 | [files](files/) | basic | A directory listed into a RowList, and filtered without rebuilding a row |
-| [viewer](viewer/) | basic | A folder of images, shown one at a time: fit, zoom and pan. |
+| [viewer](viewer/) | basic | A folder of images, shown one at a time: fit, zoom and pan -- and the picture as a Bitmap, turned, mirrored, cropped and saved, with a strip of thumbnails |
 | [notes](notes/) | intermediate | A folder of notes: the file name is the title, and nothing is ever lost |
 | [markdown](markdown/) | intermediate | A Markdown reader: a document drawn at a readable measure, its headings as a table of contents, and the whole thing out as one PDF |
 | [report](report/) | intermediate | A banded report: the Crystal Reports model, grouped and totalled, with a masthead, rows that grow, and the whole document out as one PDF |

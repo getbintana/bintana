@@ -730,6 +730,8 @@ const TESTS = [
     "ExampleCatch",
     /* The desk clock in other cities: Zone's answers at fixed instants. */
     "ExampleClock",
+    /* The image viewer's edits on a Bitmap, and its strip of thumbnails. */
+    "ExampleViewer",
     /* A project class that extends a control, run as a child. */
     "ExampleSubclass",
     /* And the sheet reader, a Task, in a child project of its own. */
@@ -30310,6 +30312,24 @@ export class UriChild extends Form {
         const ran = Exec.Wait([Application.Executable, dir, "--selftest"], { Timeout: 30000 });
         eq("the clock drives itself and exits 0", ran.ExitCode, 0);
         check("with nothing wrong", ran.Output.includes("clock: ok"), ran.Output);
+    }
+
+    /*
+     * `examples/viewer --selftest`: turn, mirror, the middle square, back to
+     * the file and a copy saved, each measured on a bitmap of known size; and
+     * the thumbnail strip, a picture per file drawn at the strip's height --
+     * which is what caught a `Picture` built in code coming out 0 x 0.
+     */
+    testExampleViewer() {
+        const dir = File.Join(File.Directory(Application.Directory), "..", "examples", "viewer");
+
+        if (!File.IsDir(dir)) {
+            print("ExampleViewer: examples/viewer is not beside this suite; skipped");
+            return;
+        }
+        const ran = Exec.Wait([Application.Executable, dir, "--selftest"], { Timeout: 30000 });
+        eq("the viewer drives itself and exits 0", ran.ExitCode, 0);
+        check("with nothing wrong", ran.Output.includes("viewer: ok"), ran.Output);
     }
 
     /* A project class that extends a control: the runtime builds the real

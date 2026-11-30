@@ -7,7 +7,7 @@
     "Height": 560,
     "Icon": "image-x-generic",
     "Text": "Image viewer",
-    "Width": 820
+    "Width": 900
   },
   "children": [
     {
@@ -122,6 +122,92 @@
           }
         },
         {
+          "type": "Separator",
+          "name": "Sep3",
+          "properties": {
+            "Orientation": "Vertical",
+            "Width": 1
+          }
+        },
+        {
+          "type": "Button",
+          "name": "BtnLeft",
+          "properties": {
+            "AccessibleName": "Turn left",
+            "Enabled": false,
+            "Height": 32,
+            "Icon": "object-rotate-left-symbolic",
+            "Style": "flat",
+            "Tooltip": "Turn left",
+            "Width": 34
+          }
+        },
+        {
+          "type": "Button",
+          "name": "BtnRight",
+          "properties": {
+            "AccessibleName": "Turn right",
+            "Enabled": false,
+            "Height": 32,
+            "Icon": "object-rotate-right-symbolic",
+            "Style": "flat",
+            "Tooltip": "Turn right",
+            "Width": 34
+          }
+        },
+        {
+          "type": "Button",
+          "name": "BtnMirror",
+          "properties": {
+            "AccessibleName": "Mirror",
+            "Enabled": false,
+            "Height": 32,
+            "Icon": "object-flip-horizontal-symbolic",
+            "Style": "flat",
+            "Tooltip": "Mirror",
+            "Width": 34
+          }
+        },
+        {
+          "type": "Button",
+          "name": "BtnSquare",
+          "properties": {
+            "AccessibleName": "Crop to the middle square",
+            "Enabled": false,
+            "Height": 32,
+            "Icon": "edit-cut-symbolic",
+            "Style": "flat",
+            "Tooltip": "Crop to the middle square",
+            "Width": 34
+          }
+        },
+        {
+          "type": "Button",
+          "name": "BtnUndo",
+          "properties": {
+            "AccessibleName": "Back to the file",
+            "Enabled": false,
+            "Height": 32,
+            "Icon": "edit-undo-symbolic",
+            "Style": "flat",
+            "Tooltip": "Back to the file",
+            "Width": 34
+          }
+        },
+        {
+          "type": "Button",
+          "name": "BtnSave",
+          "properties": {
+            "AccessibleName": "Save a copy...",
+            "Enabled": false,
+            "Height": 32,
+            "Icon": "document-save-as-symbolic",
+            "Style": "flat",
+            "Tooltip": "Save a copy...",
+            "Width": 34
+          }
+        },
+        {
           "type": "Label",
           "name": "LblAbout",
           "properties": {
@@ -171,6 +257,27 @@
               }
             }
           ]
+        }
+      ]
+    },
+    {
+      "type": "Scroller",
+      "name": "StripView",
+      "properties": {
+        "AccessibleName": "Thumbnails",
+        "Height": 104,
+        "Scrollbars": "Horizontal",
+        "Style": "frame"
+      },
+      "children": [
+        {
+          "type": "Panel",
+          "name": "Strip",
+          "properties": {
+            "Arrangement": "Horizontal",
+            "Margin": 4,
+            "Spacing": 4
+          }
         }
       ]
     }

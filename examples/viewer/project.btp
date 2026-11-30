@@ -2,7 +2,7 @@
   "id": "io.github.getbintana.Viewer",
   "name": "Image viewer",
   "version": "1.0.0",
-  "description": "A folder of images, shown one at a time: fit, zoom and pan.",
+  "description": "A folder of images, shown one at a time: fit, zoom and pan -- and the picture as a Bitmap, turned, mirrored, cropped and saved, with a strip of thumbnails",
   "startup": "Viewer",
   "sources": [
     "Viewer.js"

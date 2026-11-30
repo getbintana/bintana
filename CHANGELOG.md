@@ -433,6 +433,11 @@ three controls, a handler, a run -- and what got in the way.
 
 ### Examples
 
+- **`viewer` edits as well as shows**: the picture is a `Bitmap`, so turning,
+  mirroring and cropping to the middle square are `Rotate`, `Flip` and
+  `Crop`, *Back to the file* is the bitmap it started from, and *Save a copy*
+  writes the one on screen. A strip of thumbnails along the bottom is made a
+  picture per turn of the loop.
 - **`clock` tells the time in other cities.** A click or ←/→ turns the face
   to the next one, the right button's menu chooses them from `Zone.List()`,
   and the face says the offset, whether it is summer time, whether it is

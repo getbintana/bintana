@@ -1074,6 +1074,16 @@ control; a program drawing for paper pins its ink, as `lib/report` does and
   `Shortcut` description says so. Not worked around: catching space in the
   capture phase would take it from a focused `TextBox` or list row too.
 
+## Pictures
+
+- **A `Picture` built in code and put in a box comes out 0 × 0.** GTK's
+  picture can shrink to nothing and asks for no room of its own, and a
+  `Panel` lays its children out at their size, so `examples/viewer`'s
+  thumbnail strip was four pictures with `SourceWidth` 128 and `Bounds()`
+  `{Width: 0, Height: 0}` -- `MinWidth`/`MinHeight` did not change it. Giving
+  each one its `Width` and `Height` did. A picture in a `.form` that `Expand`s
+  never meets this; one that is a thumbnail has to say how big it is.
+
 ## Editors
 
 - **A GTK class handler that sets state runs after a plain `g_signal_connect`.**
