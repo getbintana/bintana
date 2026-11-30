@@ -188,8 +188,37 @@ function Main() {
  * opens windows, and two suites racing for the pointer fail assertions that look
  * like real bugs.
  */
+/*
+ * **What a project leaves in the temporary folder is a failure.** The
+ * projects name their scratch after the pid passed below and promise to
+ * remove it (docs/testing.md, "Scratch state"); nothing held them to it, and
+ * on 2026-11-30 /tmp held some 230 directories the suite had left, 116 MB
+ * with test keys among them -- a sweep that deleted files and kept folders,
+ * three tests with directories of their own, two projects with no sweep at
+ * all. Anything named `-<pid>` or `-<pid>-...` after a project that passed
+ * is named and fails the run. A project that failed is only told: it may have
+ * been killed on the way to its sweep, and `tests/ide` keeps the designer's
+ * text for an example form that differs.
+ */
+const SUITE_DIR = File.Join(Environment.TempDirectory, `bta-suite-${Environment.ProcessId}`);
+
+function leftovers() {
+    const mine = new Regex(`-${Environment.ProcessId}(-|$)`);
+    try {
+        return Directory.List(Environment.TempDirectory)
+            .filter((n) => mine.IsMatch(n) && n !== `bta-suite-${Environment.ProcessId}`);
+    } catch (e) {
+        return [];
+    }
+}
+
 function run(projects, wrap, extra, i, failed) {
     if (i >= projects.length) {
+        try {
+            if (File.IsDir(SUITE_DIR)) Directory.DeleteTree(SUITE_DIR);
+        } catch (e) {
+            print(`== ${SUITE_DIR} could not be removed: ${e.message}`);
+        }
         Application.Quit(failed ? 1 : 0);
         return;
     }
@@ -205,6 +234,8 @@ function run(projects, wrap, extra, i, failed) {
      * duration, and an NTP step mid-run is not a slow test.
      */
     const watch = new Stopwatch().Start();
+    /* What an earlier project left is that project's, already named. */
+    const before = leftovers();
 
     const argv = [...wrap.argv, BINTANA,
                   /* `BINTANA_PROFILE`: one capture per project, named after it.
@@ -243,6 +274,15 @@ function run(projects, wrap, extra, i, failed) {
                 failed++;
             } else {
                 print(`== ${name} passed in ${secs}s`);
+            }
+            const left = leftovers().filter((n) => !before.includes(n));
+            if (left.length) {
+                const where = Environment.TempDirectory;
+                print(`== ${name} left ${left.length} in ${where}: ${left.join(", ")}`);
+                if (code === 0) {
+                    print(`== ${name} FAILED (a project removes its scratch)`);
+                    failed++;
+                }
             }
             run(projects, wrap, extra, i + 1, failed);
         });

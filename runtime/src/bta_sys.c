@@ -1409,7 +1409,7 @@ static void make_dir_writable(GFile *dir)
 
     if (!path)
         return;
-    if (g_stat(path, &st) == 0 && S_ISDIR(st.st_mode) && !(st.st_mode & S_IWUSR))
+    if (g_lstat(path, &st) == 0 && S_ISDIR(st.st_mode) && !(st.st_mode & S_IWUSR))
         g_chmod(path, (st.st_mode & 07777) | S_IWUSR);
     g_free(path);
 }
@@ -1422,20 +1422,34 @@ static void make_dir_writable(GFile *dir)
 
 /* `failed` is set to the entry that could not go, so the sentence names it
  * rather than the folder the walk began at. `force` is `DeleteTree`'s: clear
- * read-only files on Windows and make folders writable on POSIX. */
+ * read-only files on Windows and make folders writable on POSIX.
+ *
+ * **A symbolic link is deleted, never walked into**, as `rm -rf` does. The
+ * walk used to enumerate through a link to a folder, so a tree holding a link
+ * to somewhere else emptied *that* folder, and a link to its own parent
+ * recursed until the path was too long -- found when `tests/widgets`, whose
+ * `links/loop` points back at its scratch, could not remove the scratch
+ * (2026-11-30). `Directory.Files` already stopped at a linked folder. */
 static bool delete_tree(GFile *dir, GCancellable *cancel, GError **error,
                         char **failed, bool force)
 {
     if (cancel && g_cancellable_set_error_if_cancelled(cancel, error))
         return false;
-    if (force)
-        make_dir_writable(dir);
 
-    GFileEnumerator *walk = g_file_enumerate_children(
-        dir, G_FILE_ATTRIBUTE_STANDARD_NAME, G_FILE_QUERY_INFO_NONE,
-        cancel, error);
+    GFileType kind = g_file_query_file_type(dir, G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS,
+                                            cancel);
+    GFileEnumerator *walk = NULL;
 
-    /* Not a folder: it is a file, and deleting it is the whole of the job. */
+    if (kind == G_FILE_TYPE_DIRECTORY) {
+        if (force)
+            make_dir_writable(dir);
+        walk = g_file_enumerate_children(
+            dir, G_FILE_ATTRIBUTE_STANDARD_NAME, G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS,
+            cancel, error);
+    }
+
+    /* Not a folder -- a file, a link, or a folder that cannot be listed: deleting
+     * the entry is the whole of the job, and its refusal is the one reported. */
     if (!walk) {
         g_clear_error(error);
         if (delete_entry(dir, cancel, error, force))
@@ -6257,8 +6271,9 @@ void bta_sys_init(JSContext *ctx, JSValue global)
      *   under it — the shape of .NET's `Directory.Delete(path, recursive)`.
      *   **Platform-normal**: a read-only file or directory on Windows, or a
      *   folder without write permission on POSIX, is refused;
-     *   `Directory.DeleteTree` is the force variant. A `Cancellable` last
-     *   stops it part way, leaving what was not yet deleted
+     *   `Directory.DeleteTree` is the force variant. A symbolic link in the
+     *   tree is deleted, never followed: what it points at stays. A
+     *   `Cancellable` last stops it part way, leaving what was not yet deleted
      */
     JS_SetPropertyStr(ctx, dir, "Delete",
                       JS_NewCFunction(ctx, sys_dir_delete, "Delete", 3));
@@ -6266,9 +6281,9 @@ void bta_sys_init(JSContext *ctx, JSValue global)
      *   it and everything under it — the force one, and the reason it has a
      *   name of its own rather than a flag. A read-only file or directory on
      *   Windows and a folder without write permission on POSIX are taken; one
-     *   that cannot go is named in the error. A `Cancellable` last stops it
-     *   part way, leaving
-     *   what was not yet deleted
+     *   that cannot go is named in the error. A symbolic link in the tree is
+     *   deleted, never followed: what it points at stays, as with `rm -rf`. A
+     *   `Cancellable` last stops it part way, leaving what was not yet deleted
      */
     JS_SetPropertyStr(ctx, dir, "DeleteTree",
                       JS_NewCFunction(ctx, sys_dir_delete_tree, "DeleteTree", 2));

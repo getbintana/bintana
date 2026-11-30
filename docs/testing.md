@@ -1,7 +1,7 @@
 # Testing
 
 ```sh
-./tests/run.sh                          # all seven projects, 12202 assertions
+./tests/run.sh                          # all seven projects, 12208 assertions
 ./tests/run.sh widgets                  # one project
 ./tests/run.sh widgets record           # one test of it
 ./tests/run.sh ide designer             # one project, stopping after a phase of it
@@ -1126,6 +1126,19 @@ hunt beside an ordinary run, two CI jobs on one machine — edit each other's fi
 and the collisions fail assertions that read exactly like real bugs (*"a form can
 be created in a folder: expected true, got false"*). Invoked by hand with no
 argument the directory is simply untagged.
+
+**The runner holds the projects to it.** After each project it lists the
+temporary folder for anything named `-<pid>` or `-<pid>-…`, and a project that
+passed but left something fails the run with the names. Nothing checked before:
+on 2026-11-30 `/tmp` held some 230 directories the suite had left, 116 MB with
+test keys among them. The causes were a final sweep in `widgets` and `report`
+that deleted files and kept every folder a test made, three `widgets` tests
+(media clips, SMTP and Http TLS keys) with directories of their own outside
+`SCRATCH`, and no sweep at all in `xlsx`, `tests/ide` or the runner's own
+`bta-suite-<pid>`. A test that needs a directory makes it under its project's
+scratch, and the project's report removes the whole tree. The one thing kept on
+purpose is `bta-test-ide-<pid>-exforms`, and only when an example's form differs
+from what the designer saves; that run has already failed for it.
 
 `Application.ConfigDirectory` is per application id, so `tests/ide` writes its own
 `~/.config/io.github.getbintana.test.Ide/recent.json` and can never touch the real IDE's list.

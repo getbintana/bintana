@@ -22,6 +22,11 @@ three controls, a handler, a run -- and what got in the way.
   to it (or to Docker's). A refused upgrade reaches the client as
   `Kind: "Handshake"` with the `Status` answered. `examples/dash` is the
   one-port dashboard, and `tests/headless.sh` runs its self-test.
+- **`Directory.DeleteTree` and `Directory.Delete(path, true)` no longer follow
+  a symbolic link.** They walked into a link to a folder, so a tree holding a
+  link to somewhere else emptied that folder too, and a link to its own parent
+  recursed until the path was too long. A link is now deleted and what it
+  points at stays, as with `rm -rf`.
 - **`ServerSocket` clears a Unix socket a crash left behind**, as
   `Http.Server` does, instead of refusing every `Listen` after the crash; a
   live server's socket and a file that is not a socket are still refused.

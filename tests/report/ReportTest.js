@@ -1831,10 +1831,10 @@ class ReportTest extends Form {
     finish() {
         /* Cleanup that fails must not sink the report. */
         try {
-            for (const name of Directory.List(SCRATCH))
-                try { File.Delete(File.Join(SCRATCH, name)); } catch (e) { /* dirs stay */ }
-            File.Delete(SCRATCH);
-        } catch (e) { /* nothing was written: nothing to sweep */ }
+            if (File.IsDir(SCRATCH)) Directory.DeleteTree(SCRATCH);
+        } catch (e) {
+            print(`  (the scratch directory could not be removed: ${e.message})`);
+        }
 
         Application.OnError = null;
 

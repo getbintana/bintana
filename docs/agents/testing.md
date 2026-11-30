@@ -48,6 +48,13 @@ deliberately *not* moved is `~/.config/<id>`: the projects' own settings
 directory has always been written to by the tests, and `tests/ide`'s `settings`
 and `session` phases are about it.
 
+**A directory a test makes goes under its project's `SCRATCH`**, never a
+`File.Join(Environment.TempDirectory, "<name>-<pid>")` of its own: the
+project's report removes `SCRATCH` as a tree, and the runner fails a project
+that passed but left anything named after its pid in the temporary folder
+([`docs/testing.md`](../testing.md#scratch-state)). Three tests had their own,
+and every run left their keys and clips in `/tmp`.
+
 **`tests/report` is how a shipped library is tested, and the shape is worth
 copying.** `Save()` runs the same `Canvas_Draw` synchronously against an image
 surface, so `Canvas.Dump()` on the next line is *that page's* calls -- which is

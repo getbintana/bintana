@@ -14772,7 +14772,7 @@
           "Params": 3,
           "Signature": "(path, [recursive], [cancellable])",
           "Returns": "",
-          "Doc": "an **empty** directory, or with `recursive` true it and everything under it — the shape of .NET's `Directory.Delete(path, recursive)`. **Platform-normal**: a read-only file or directory on Windows, or a folder without write permission on POSIX, is refused; `Directory.DeleteTree` is the force variant. A `Cancellable` last stops it part way, leaving what was not yet deleted",
+          "Doc": "an **empty** directory, or with `recursive` true it and everything under it — the shape of .NET's `Directory.Delete(path, recursive)`. **Platform-normal**: a read-only file or directory on Windows, or a folder without write permission on POSIX, is refused; `Directory.DeleteTree` is the force variant. A symbolic link in the tree is deleted, never followed: what it points at stays. A `Cancellable` last stops it part way, leaving what was not yet deleted",
           "Native": true
         },
         {
@@ -14781,7 +14781,7 @@
           "Params": 2,
           "Signature": "(path, [cancellable])",
           "Returns": "",
-          "Doc": "it and everything under it — the force one, and the reason it has a name of its own rather than a flag. A read-only file or directory on Windows and a folder without write permission on POSIX are taken; one that cannot go is named in the error. A `Cancellable` last stops it part way, leaving what was not yet deleted",
+          "Doc": "it and everything under it — the force one, and the reason it has a name of its own rather than a flag. A read-only file or directory on Windows and a folder without write permission on POSIX are taken; one that cannot go is named in the error. A symbolic link in the tree is deleted, never followed: what it points at stays, as with `rm -rf`. A `Cancellable` last stops it part way, leaving what was not yet deleted",
           "Native": true
         },
         {

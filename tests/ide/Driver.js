@@ -225,7 +225,30 @@ function removeTree(dir) {
     File.Delete(dir);
 }
 
+/* `<TMP>-exforms/canonical` is the one thing a run leaves on purpose: the
+ * designer's text for a form that differs, to be read and copied back. */
+let keepExforms = false;
+
+/*
+ * The scratch the run made goes with it -- the project the narrative drives,
+ * the report probe, the copies of the examples -- or every run left three
+ * directories in /tmp, and the runner now names what a project leaves.
+ * Cleanup that fails must not sink the report.
+ */
+function sweep() {
+    const dirs = [TMP, File.Join(TEMP, `bta-test-ide-report${TAG}`)];
+    if (!keepExforms) dirs.push(`${TMP}-exforms`);
+    for (const dir of dirs) {
+        try {
+            if (File.IsDir(dir)) Directory.DeleteTree(dir);
+        } catch (e) {
+            print(`  (${dir} could not be removed: ${e.message})`);
+        }
+    }
+}
+
 function report() {
+    sweep();
     print("");
     for (const f of failures) print(`  FAIL  ${f}`);
 
@@ -21048,6 +21071,7 @@ function* p_exampleforms(ide) {
         ide.tabs.discardAll();
     }
     check("the examples have forms to hold to this", forms > 40, String(forms));
+    keepExforms = differ.length > 0;
     check("every example's form is what the designer would save", differ.length === 0,
           `${differ.length} differ; the designer's text is in ${out}:\n  ${differ.join("\n  ")}`);
 

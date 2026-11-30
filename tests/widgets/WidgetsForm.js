@@ -5908,8 +5908,7 @@ class Form1 extends Form {
          * skipped -- never failed -- where there is no gst-launch to make
          * them with.
          */
-        const dir = File.Join(Environment.TempDirectory,
-                              `bintana-media-${Environment.ProcessId}`);
+        const dir = File.Join(SCRATCH, "media");
         const clip = File.Join(dir, "short.ogv");
         const cue  = File.Join(dir, "short.wav");
         let   made = Application.HasCommand("gst-launch-1.0");
@@ -27384,6 +27383,29 @@ class Form1 extends Form {
            refusal(() => Directory.DeleteTree(policy)), null);
         check("...and it is gone", !File.Exists(policy));
 
+        /* **A link is deleted, never walked into**, as `rm -rf` does. Both
+         * recursive verbs used to enumerate through a link to a folder: one
+         * pointing elsewhere emptied that folder, and one pointing at its
+         * own parent recursed until the path was too long. */
+        if (Environment.OS !== "Windows") {
+            const outside = File.Join(SCRATCH, "outside");
+            Directory.Make(outside);
+            File.Save(File.Join(outside, "precious.txt"), "keep");
+            for (const verb of ["DeleteTree", "Delete"]) {
+                const tree = File.Join(SCRATCH, `linked-${verb}`);
+                Directory.Make(tree);
+                Exec.Wait(["ln", "-s", outside, File.Join(tree, "away")]);
+                Exec.Wait(["ln", "-s", tree, File.Join(tree, "loop")]);
+                eq(`${verb} takes a tree with links to folders in it`,
+                   refusal(() => verb === "Delete" ? Directory.Delete(tree, true)
+                                                   : Directory.DeleteTree(tree)), null);
+                check(`...${verb} left none of it`, !File.Exists(tree));
+                eq(`...and ${verb} left what a link pointed at alone`,
+                   File.Exists(File.Join(outside, "precious.txt"))
+                       ? File.Load(File.Join(outside, "precious.txt")) : "deleted", "keep");
+            }
+        }
+
         throws("Directory.Delete refuses a recursive that is not a boolean",
                () => Directory.Delete(SCRATCH, "yes"));
         throws("...and a file with recursive true is not a folder",
@@ -34125,8 +34147,7 @@ function Main() {
             return;
         }
 
-        const dir  = File.Join(Environment.TempDirectory,
-                               `bintana-smtp-${Environment.ProcessId}`);
+        const dir  = File.Join(SCRATCH, "smtp");
         const cert = File.Join(dir, "server.pem");
         const key  = File.Join(dir, "server.key");
         Directory.Make(dir);
@@ -34284,8 +34305,7 @@ function Main() {
          * of: with only the one certificate there is nothing to be refused with,
          * and the assertion that matters -- that a named file widens the trust
          * and nothing else does -- cannot be written. */
-        const tlsDir = File.Join(Environment.TempDirectory,
-                                 `bintana-tls-${Environment.ProcessId}`);
+        const tlsDir = File.Join(SCRATCH, "tls");
         const TlsCert = File.Join(tlsDir, "server.crt");
         const TlsKey = File.Join(tlsDir, "server.key");
         const OtherCert = File.Join(tlsDir, "other.crt");
@@ -39139,11 +39159,16 @@ class PQ extends Form {
          * that does not has nothing to clean -- and listing a directory that is
          * not there threw, from inside the catch that calls this, which left the
          * run reporting nothing and waiting for the timeout.
+         *
+         * The whole tree goes: a sweep of its files left every folder a test
+         * made (a project, the media clips, the TLS and SMTP keys), and the
+         * runner now names what a project leaves behind.
          */
         try {
-            for (const name of Directory.List(SCRATCH))
-                try { File.Delete(File.Join(SCRATCH, name)); } catch (e) { /* dirs stay */ }
-        } catch (e) { /* nothing was written: nothing to sweep */ }
+            if (File.IsDir(SCRATCH)) Directory.DeleteTree(SCRATCH);
+        } catch (e) {
+            print(`  (the scratch directory could not be removed: ${e.message})`);
+        }
 
         print("");
         for (const f of failures) print(`  FAIL  ${f}`);

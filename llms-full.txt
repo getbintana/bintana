@@ -2104,6 +2104,15 @@ caller.
   decides -- so `File.Delete` takes a read-only file in a writable folder, and
   `File.Save` replaces it, as the platform does. Linux and macOS rename and
   delete an open file, so there each is one call.
+- **The recursive delete asks with `G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS`.**
+  `g_file_enumerate_children` with `QUERY_INFO_NONE` enumerates *through* a
+  link to a folder, so `DeleteTree` emptied whatever a link in the tree
+  pointed at, and a link to the tree's own parent recursed until the path was
+  too long. Found 2026-11-30 when `tests/widgets`, whose `links/loop` points
+  back at its scratch, could not remove it; with the walk following links
+  again, `testDir`'s file outside the tree is gone. On POSIX the link goes
+  through `g_remove`, which unlinks it. Windows directory links and junctions
+  have not been run against this walk.
 - **`g_remove` on Windows keeps the `rmdir` half's errno, not the `remove`
   half's.** GLib tries `_wremove` and then `_wrmdir` on every path; for a file
   another process holds open, the first says EACCES and the second overwrites
@@ -4722,6 +4731,13 @@ in the developer's menu, and only that phase would be able to say why. What is
 deliberately *not* moved is `~/.config/<id>`: the projects' own settings
 directory has always been written to by the tests, and `tests/ide`'s `settings`
 and `session` phases are about it.
+
+**A directory a test makes goes under its project's `SCRATCH`**, never a
+`File.Join(Environment.TempDirectory, "<name>-<pid>")` of its own: the
+project's report removes `SCRATCH` as a tree, and the runner fails a project
+that passed but left anything named after its pid in the temporary folder
+([`docs/testing.md`](../testing.md#scratch-state)). Three tests had their own,
+and every run left their keys and clips in `/tmp`.
 
 **`tests/report` is how a shipped library is tested, and the shape is worth
 copying.** `Save()` runs the same `Canvas_Draw` synchronously against an image
@@ -17197,7 +17213,7 @@ and a TagLib wrapper worked through.
 # Testing
 
 ```sh
-./tests/run.sh                          # all seven projects, 12202 assertions
+./tests/run.sh                          # all seven projects, 12208 assertions
 ./tests/run.sh widgets                  # one project
 ./tests/run.sh widgets record           # one test of it
 ./tests/run.sh ide designer             # one project, stopping after a phase of it
@@ -18322,6 +18338,19 @@ hunt beside an ordinary run, two CI jobs on one machine — edit each other's fi
 and the collisions fail assertions that read exactly like real bugs (*"a form can
 be created in a folder: expected true, got false"*). Invoked by hand with no
 argument the directory is simply untagged.
+
+**The runner holds the projects to it.** After each project it lists the
+temporary folder for anything named `-<pid>` or `-<pid>-…`, and a project that
+passed but left something fails the run with the names. Nothing checked before:
+on 2026-11-30 `/tmp` held some 230 directories the suite had left, 116 MB with
+test keys among them. The causes were a final sweep in `widgets` and `report`
+that deleted files and kept every folder a test made, three `widgets` tests
+(media clips, SMTP and Http TLS keys) with directories of their own outside
+`SCRATCH`, and no sweep at all in `xlsx`, `tests/ide` or the runner's own
+`bta-suite-<pid>`. A test that needs a directory makes it under its project's
+scratch, and the project's report removes the whole tree. The one thing kept on
+purpose is `bta-test-ide-<pid>-exforms`, and only when an example's form differs
+from what the designer saves; that run has already failed for it.
 
 `Application.ConfigDirectory` is per application id, so `tests/ide` writes its own
 `~/.config/io.github.getbintana.test.Ide/recent.json` and can never touch the real IDE's list.

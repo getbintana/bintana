@@ -37,7 +37,8 @@ function throws(name, fn, part) {
     }
 }
 
-const SCRATCH = `/tmp/bta-test-xlsx${Application.Arguments[0] ? `-${Application.Arguments[0]}` : ""}`;
+const SCRATCH = File.Join(Environment.TempDirectory,
+    `bta-test-xlsx${Application.Arguments[0] ? `-${Application.Arguments[0]}` : ""}`);
 
 class XlsxTest extends Form {
 
@@ -47,6 +48,12 @@ class XlsxTest extends Form {
             this.run();
         } catch (e) {
             failures.push("threw: " + e.message + "\n" + e.stack);
+        }
+        /* Cleanup that fails must not sink the report. */
+        try {
+            if (File.IsDir(SCRATCH)) Directory.DeleteTree(SCRATCH);
+        } catch (e) {
+            print(`  (the scratch directory could not be removed: ${e.message})`);
         }
         print("");
         for (const f of failures) print(`  FAIL  ${f}`);

@@ -633,6 +633,15 @@ caller.
   decides -- so `File.Delete` takes a read-only file in a writable folder, and
   `File.Save` replaces it, as the platform does. Linux and macOS rename and
   delete an open file, so there each is one call.
+- **The recursive delete asks with `G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS`.**
+  `g_file_enumerate_children` with `QUERY_INFO_NONE` enumerates *through* a
+  link to a folder, so `DeleteTree` emptied whatever a link in the tree
+  pointed at, and a link to the tree's own parent recursed until the path was
+  too long. Found 2026-11-30 when `tests/widgets`, whose `links/loop` points
+  back at its scratch, could not remove it; with the walk following links
+  again, `testDir`'s file outside the tree is gone. On POSIX the link goes
+  through `g_remove`, which unlinks it. Windows directory links and junctions
+  have not been run against this walk.
 - **`g_remove` on Windows keeps the `rmdir` half's errno, not the `remove`
   half's.** GLib tries `_wremove` and then `_wrmdir` on every path; for a file
   another process holds open, the first says EACCES and the second overwrites
