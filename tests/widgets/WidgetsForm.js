@@ -702,9 +702,9 @@ const TESTS = [
     "Notification", "Tray",
     /* And a console example, run as a child: it listens on loopback and talks to itself. */
     "ExampleWebhook",
-    /* And the three parts together: a Timer polls a local server through an
-     * HttpClient and keeps each beat in SQLite, then closes on --selftest. */
-    "ExamplePulse",
+    /* And both ends of HTTP in one console example: a server and a client
+     * with a cookie jar, on loopback, every answer checked. */
+    "ExampleHttp",
     /* The uptime monitor: one row per site per round, a failure included. */
     "ExampleUptime",
     /* A project class that extends a control, run as a child. */
@@ -30019,24 +30019,31 @@ export class UriChild extends Form {
               ran.Output.includes("too old: 600 s"), ran.Output);
     }
 
-    /* The three parts in one example: a Timer, a Connection and an HttpClient
-     * on a form that talks to itself over loopback and keeps the answers. */
-    testExamplePulse() {
-        const dir = File.Join(File.Directory(Application.Directory), "..", "examples", "pulse");
+    /*
+     * `examples/http`: both ends of HTTP in one console program, and no network.
+     *
+     * A server on an ephemeral loopback port and a client of the same process
+     * that logs in, keeps the cookie, uses every verb and reads a file back. It
+     * exits 0 only when every answer was the one its story expects, so a login
+     * that stops setting the cookie, a jar that stops sending it or a verb that
+     * stops arriving turns it red.
+     */
+    testExampleHttp() {
+        const dir = File.Join(File.Directory(Application.Directory), "..", "examples", "http");
 
         if (!File.IsDir(dir)) {
-            print("ExamplePulse: examples/pulse is not beside this suite; skipped");
+            print("ExampleHttp: examples/http is not beside this suite; skipped");
             return;
         }
+        const ran = Exec.Wait([Application.Executable, dir], { Timeout: 30000 });
+        const lines = outputLines(ran.Output).filter((l) => /^(ok |BAD)/.test(l));
 
-        const db = File.Join(dir, "pulse.db");
-        if (File.Exists(db)) File.Delete(db);
-
-        const ran = Exec.Wait([Application.Executable, dir, "--selftest"],
-                              { Timeout: 30000 });
-        eq("the three parts run together and exit 0", ran.ExitCode, 0);
-        check("three beats were kept", ran.Output.includes("pulse: 3 beats kept"), ran.Output);
-        check("and the database is cleaned up", !File.Exists(db), db);
+        eq("it exits 0 when every answer was the expected one", ran.ExitCode, 0);
+        eq("thirteen requests were answered", lines.length, 13);
+        check("and none of them otherwise", lines.every((l) => l.startsWith("ok ")), ran.Output);
+        check("the cookie said who logged in", ran.Output.includes("    -> ada"), ran.Output);
+        check("and a stranger was nobody",
+              ran.Output.includes("ok  a stranger reads the notes: 401"), ran.Output);
     }
 
     /* The uptime monitor, on a server of its own: two rounds, three sites

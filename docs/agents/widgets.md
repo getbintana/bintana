@@ -654,7 +654,7 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   `DragOver card-7 60,0`), so there is no drop that can land in between. The
   documents said `DragEnter`/`DragOver` in three places and say `DragOver` now,
   and `examples/kanban` had the matching `return false` in its `dragEnter`,
-  which is gone for the reason `examples/serve` has no `".."` guard: a refusal
+  which is gone for the reason `examples/http`'s file server has no `".."` guard: a refusal
   that cannot fire teaches the next reader the wrong vocabulary. Read from the
   C this is invisible: the two paths are identical and what discards one of the
   answers is in GTK.

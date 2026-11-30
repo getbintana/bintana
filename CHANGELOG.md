@@ -427,6 +427,17 @@ three controls, a handler, a run -- and what got in the way.
 
 ### Examples
 
+- **A tour.** `examples/tour.json` puts the examples in eight chapters, each
+  from basic to advanced; *Open an example* shows them that way, and
+  `examples/README.md` is the same list for whoever reads the tree.
+- **`http` is both ends of HTTP, and needs no network.** It starts an
+  `Http.Server` on loopback -- a login that sets a cookie, a small JSON API,
+  the example's own files -- and a client with a cookie jar logs in, uses every
+  verb and reads a file, exiting 0 only when every answer was the expected
+  one; `--serve` keeps the server up for a browser or `curl`. It replaces
+  `http` against jsonplaceholder, `session` against httpbingo and `serve`.
+  `pulse` is gone too: `uptime` shows the same three parts (a `Timer`, a
+  `Connection` and an `HttpClient`) and more.
 - `dash`: a live dashboard in the browser on one `Http.Server` -- the page,
   `/api/state` and `/api/history`, and the WebSocket on one port after an
   unanswered upgrade is handed off; a self-test drives it with no browser.

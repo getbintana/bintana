@@ -2,7 +2,7 @@
 
 `Http.Server` is built, documented under `runtime-api.md`'s `## Http Server`
 and `llm/library.md`'s, tested by `tests/widgets`' `testHttpServer` and shown
-by `examples/serve`. What that leaves is this file: the one thing the design
+by `examples/http`. What that leaves is this file: the one thing the design
 deliberately reserved, with the argument written down so that picking it up
 does not mean having the conversation again.
 

@@ -106,8 +106,7 @@ so nothing there changes.
 - `Logger.Target = "Journal"` answers *not available* with no code change (the
   stub is already there).
 - Walk every example — `hello`, `calculator`, `agenda`, `quote`, `clients`,
-  `notes`, `drawing`, `charts`, `report`, `usage`, `jokes`, `http`, `serve`,
-  `session`, `video` — and write down what the platform changes: fonts and
+  `notes`, `drawing`, `charts`, `report`, `usage`, `jokes`, `http`, `video` — and write down what the platform changes: fonts and
   metrics, icon names the Windows GTK theme lacks, menus and shortcuts, the
   file dialogs, drag and drop, and `Video`'s sink being a plugin.
 - The IDE designed on Windows must save a form that Linux reopens and vice

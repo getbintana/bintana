@@ -148,14 +148,15 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   `public_suffix_list.dat` (15291, 15294), so soup's jar -- like any
   PSL-respecting client -- refuses their `Set-Cookie`, and it looks exactly
   like a jar that never stores: manual `set_cookie` answers 0 while
-  `localhost` answers 1. `examples/session` runs against `httpbingo.org`,
-  which is not listed. When cookies vanish only on one domain, read the list
+  `localhost` answers 1. `httpbingo.org` is not listed, and
+  `examples/http` keeps its login cookie against a server of its own on
+  loopback, which needs no list at all. When cookies vanish only on one domain, read the list
   before reading the code.
 - **Soup normalizes a request's dot-segments before the handler runs, so a
   `".."` refusal in a file server is dead code that teaches the wrong
   lesson.** `/a/../../x` arrives as `/x`, encoded or not -- measured with a
   probe echoing `req.Path` -- which means `File.Join` under a root cannot
-  escape it, and a test asserting the `400` fails. `examples/serve` relies on
+  escape it, and a test asserting the `400` fails. `examples/http`'s file half relies on
   the normalization and says so, instead of carrying a guard that never fires.
   The reference claimed the opposite for a while (`routing, Bytes, statuses,
   and the ".." refusal`), copied out of the plan that predated the
@@ -422,6 +423,13 @@ each rule below; read it before changing a level.
 - **`Probe` must not follow redirects**: the redirect is the answer. Put
   `FollowRedirects: true` back in it and `testNetwork` goes red on the portal
   rows.
+- **A throw inside an `Http` callback does not end a console `main`.** The
+  error is reported and the program goes on waiting for what it still owes --
+  a listening `Http.Server` counts -- so a narrative chained through callbacks
+  that throws halfway hangs until whoever runs it gives up (`tests/widgets`'
+  `ExampleHttp` sat at its 30 s timeout with 7 of 13 lines). `examples/http`
+  looks inside an answer only when its status was the expected one, and every
+  path ends in `Application.Quit`.
 - **A `Task` worker runs `rad.js` and has no `Network`**, and only the blocking
   `Http.*Wait` verbs -- each on a `SoupSession` of that thread; handed
   `this.Cancellable` last, `Stop` cancels the flight. The first
