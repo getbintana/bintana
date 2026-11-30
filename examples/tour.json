@@ -23,12 +23,13 @@
     {
       "title": { "en": "Controls and forms", "es": "Controles y formularios" },
       "about": {
-        "en": "Every control there is, then the ones you make: components built out of ordinary controls, a subclass the designer still draws, what translation does to a layout, and cards dragged between columns.",
-        "es": "Todos los controles que hay, y después los que hacés vos: componentes hechos de controles comunes, una subclase que el diseñador sigue dibujando, lo que la traducción le hace a un diseño, y tarjetas arrastradas entre columnas."
+        "en": "Every control there is, a window with a menu bar and commands, then the ones you make: components built out of ordinary controls, a subclass the designer still draws, what translation does to a layout, and cards dragged between columns.",
+        "es": "Todos los controles que hay, una ventana con barra de menú y comandos, y después los que hacés vos: componentes hechos de controles comunes, una subclase que el diseñador sigue dibujando, lo que la traducción le hace a un diseño, y tarjetas arrastradas entre columnas."
       },
       "examples": [
         { "name": "factory", "level": "basic" },
         { "name": "notify", "level": "basic" },
+        { "name": "editor", "level": "intermediate" },
         { "name": "composites", "level": "intermediate" },
         { "name": "subclass", "level": "intermediate" },
         { "name": "i18n", "level": "intermediate" },

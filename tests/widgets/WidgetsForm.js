@@ -707,6 +707,9 @@ const TESTS = [
     "ExampleHttp",
     /* The uptime monitor: one row per site per round, a failure included. */
     "ExampleUptime",
+    /* The editor, driven by its own --selftest: menus, commands, a save, a
+     * search, and the question on closing a changed document. */
+    "ExampleEditor",
     /* A project class that extends a control, run as a child. */
     "ExampleSubclass",
     /* And the sheet reader, a Task, in a child project of its own. */
@@ -969,7 +972,7 @@ class WidgetsForm extends Form {
     Step1_Change(value) { this.stepSaid = value; }
     Gad1_Change(value)  { this.gadSaid  = value; }
 
-    Ed_Change()  { this.edChanges++; }
+    Ed_Change()  { this.edChanges++; this.edModifiedInChange = this.Ed.Modified; }
     B1_Click()   { this.b1Clicks++; }
 
     Form_Open() {
@@ -1790,6 +1793,18 @@ class WidgetsForm extends Form {
         check("assigning Text marks it modified", this.Ed.Modified);
         this.Ed.Modified = false;
         eq("Modified is resettable", this.Ed.Modified, false);
+
+        /* **`Change` sees the edit it announces.** GTK sets the buffer's
+         * flag in the class handler of `changed`, which ran after the
+         * runtime's: a title asterisk or a Save command read in `Change` said
+         * *unchanged* on the first keystroke (examples/editor). */
+        this.edModifiedInChange = null;
+        this.Ed.GotoLine(1);
+        this.Ed.Insert(" ");
+        eq("Modified reads true inside the Change a keystroke raises",
+           this.edModifiedInChange, true);
+        this.Ed.Undo();
+        this.Ed.Modified = false;
 
         this.Ed.GotoLine(2);
         eq("GotoLine moves the cursor", this.Ed.Line, 2);
@@ -30065,6 +30080,24 @@ export class UriChild extends Form {
         check("two rounds of three checks", ran.Output.includes("uptime: 2 rounds, 6 checks"),
               ran.Output);
         check("and its database is cleaned up", !File.Exists(db), db);
+    }
+
+    /*
+     * `examples/editor` drives itself (`--selftest`) the way a person would:
+     * opens a copy of its welcome file, types, saves through the command,
+     * finds and replaces, and closes with the change unsaved -- which must ask
+     * before the window goes. It prints `editor: ok` or what was wrong.
+     */
+    testExampleEditor() {
+        const dir = File.Join(File.Directory(Application.Directory), "..", "examples", "editor");
+
+        if (!File.IsDir(dir)) {
+            print("ExampleEditor: examples/editor is not beside this suite; skipped");
+            return;
+        }
+        const ran = Exec.Wait([Application.Executable, dir, "--selftest"], { Timeout: 30000 });
+        eq("the editor drives itself and exits 0", ran.ExitCode, 0);
+        check("with nothing wrong", ran.Output.includes("editor: ok"), ran.Output);
     }
 
     /* A project class that extends a control: the runtime builds the real

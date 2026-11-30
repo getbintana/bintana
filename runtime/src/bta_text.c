@@ -132,8 +132,12 @@ void bta_text_view_setup(BtaWidget *w, GtkWidget *view)
     g_signal_connect(preview, "key-pressed", G_CALLBACK(on_key_preview), w);
     gtk_widget_add_controller(view, preview);
 
+    /* **After**, so `Change` sees the edit it announces: GTK raises the
+     * buffer's modified flag in the class handler of `changed`, and a handler
+     * connected before it read `Modified` as false on the first keystroke --
+     * a title's asterisk and a Save command read there were one edit late. */
     GtkTextBuffer *buf = gtk_text_view_get_buffer(GTK_TEXT_VIEW(view));
-    g_signal_connect(buf, "changed", G_CALLBACK(on_buffer_changed), w);
+    g_signal_connect_after(buf, "changed", G_CALLBACK(on_buffer_changed), w);
     g_signal_connect(buf, "notify::cursor-position",
                      G_CALLBACK(on_cursor_moved), w);
     bta_widget_watch(w, buf);
@@ -1582,7 +1586,8 @@ static const JSCFunctionListEntry editor_props[] = {
     /* Modified
      *   the editing flag. **Clear it after saving**: nothing else does, and
      *   it is what a window title's asterisk and a *save before closing?* are
-     *   read from
+     *   read from. **Already true inside the `Change` an edit raises**, so the
+     *   asterisk is drawn there -- unlike `CanUndo`, which is a turn late
      */
     JS_CGETSET_MAGIC_DEF("Modified", ed_get_flag, ed_set_flag, ED_MODIFIED),
     /* ReadOnly

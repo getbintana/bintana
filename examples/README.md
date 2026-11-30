@@ -28,12 +28,13 @@ Small applications drawn in the designer: a form, its handlers wired by name, a 
 
 ## 2. Controls and forms
 
-Every control there is, then the ones you make: components built out of ordinary controls, a subclass the designer still draws, what translation does to a layout, and cards dragged between columns.
+Every control there is, a window with a menu bar and commands, then the ones you make: components built out of ordinary controls, a subclass the designer still draws, what translation does to a layout, and cards dragged between columns.
 
 | example | level | what it shows |
 |---|---|---|
 | [factory](factory/) | basic | Every widget this runtime has, in the configurations it is used in, on a tab per family |
 | [notify](notify/) | basic | Toast and Overlay: a message over the window that goes by itself, and a spinner over the work |
+| [editor](editor/) | intermediate | A text editor the classic way: a menu bar, commands shared by the menu, the toolbar and the keys, a SourceEditor, recent files, find and replace, and nothing lost on close |
 | [composites](composites/) | intermediate | The fields a form keeps needing that are not controls: an editable combo, a rich select and a tag field, each built out of ordinary ones |
 | [subclass](subclass/) | intermediate | A ListBox with a behaviour of its own, and the designer that draws it as the ListBox it extends |
 | [i18n](i18n/) | intermediate | What translation does to a layout, measured rather than eyeballed. |

@@ -1076,6 +1076,20 @@ control; a program drawing for paper pins its ink, as `lib/report` does and
 
 ## Editors
 
+- **A GTK class handler that sets state runs after a plain `g_signal_connect`.**
+  `GtkTextBuffer`'s `changed` is `RUN_LAST`, and its class handler is what
+  raises the modified flag, so `Change` connected the ordinary way read
+  `Modified` as false on every keystroke -- `examples/editor`'s title asterisk
+  was one edit late, and the self-test caught it. `bta_text.c` connects
+  `g_signal_connect_after`; `tests/widgets`' `SourceEditor` reads `Modified`
+  inside the `Change` an `Insert` raises (red with the plain connect, measured).
+  `CanUndo` is a different matter and stays a turn late: the undo step closes
+  after `changed` has finished, so `Timer.After(0, …)` is still the answer there.
+- **A menu item is `this.MnuX`, not a bare name.** Controls are reachable by
+  their bare name inside a form's methods; a menu item is a member of the form
+  and nothing else, so `MnuRecent.Items = …` is a `ReferenceError` at the
+  first use (`examples/editor`, Form_Open). The documentation writes actions
+  as `this.ActX` too, and so does the example.
 - **`gtk_text_view_scroll_to_iter` on a view with no allocation does nothing, and
   says nothing.** A tab that was just opened has not been laid out yet, so
   revealing a match through an iter leaves the selection right and the view

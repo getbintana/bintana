@@ -1,0 +1,111 @@
+{
+  "format": "bintana-form/1",
+  "class": "EditorForm",
+  "properties": {
+    "AcceptFiles": true,
+    "Arrangement": "Vertical",
+    "Height": 600,
+    "Icon": "accessories-text-editor-symbolic",
+    "Remember": true,
+    "Text": "Editor",
+    "Width": 820
+  },
+  "actions": [
+    { "name": "ActNew", "text": "New", "icon": "document-new-symbolic", "shortcut": "<Control>n" },
+    { "name": "ActOpen", "text": "Open...", "icon": "document-open-symbolic", "shortcut": "<Control>o" },
+    { "name": "ActSave", "text": "Save", "icon": "document-save-symbolic", "shortcut": "<Control>s", "enabled": false },
+    { "name": "ActSaveAs", "text": "Save as...", "icon": "document-save-as-symbolic", "shortcut": "<Control><Shift>s" },
+    { "name": "ActUndo", "text": "Undo", "icon": "edit-undo-symbolic", "shortcut": "<Control>z", "enabled": false },
+    { "name": "ActRedo", "text": "Redo", "icon": "edit-redo-symbolic", "shortcut": "<Control><Shift>z", "enabled": false },
+    { "name": "ActFind", "text": "Find and replace...", "icon": "edit-find-symbolic", "shortcut": "<Control>f" }
+  ],
+  "menus": [
+    { "text": "_File", "children": [
+        { "action": "ActNew" },
+        { "action": "ActOpen" },
+        { "name": "MnuRecent", "text": "Open recent", "dynamic": true },
+        { "separator": true },
+        { "action": "ActSave" },
+        { "action": "ActSaveAs" },
+        { "separator": true },
+        { "name": "MnuQuit", "text": "Quit", "shortcut": "<Control>q" }
+    ]},
+    { "text": "_Edit", "children": [
+        { "action": "ActUndo" },
+        { "action": "ActRedo" },
+        { "separator": true },
+        { "action": "ActFind" },
+        { "name": "MnuFindNext", "text": "Find next", "shortcut": ["F3", "<Control>g"] }
+    ]},
+    { "text": "_View", "children": [
+        { "name": "MnuWrap", "text": "Wrap long lines", "check": true },
+        { "name": "MnuNumbers", "text": "Line numbers", "check": true },
+        { "name": "MnuMap", "text": "Map", "check": true },
+        { "separator": true },
+        { "name": "MnuLanguage", "text": "Language", "dynamic": true, "radio": true },
+        { "name": "MnuTheme", "text": "Colours", "dynamic": true, "radio": true }
+    ]}
+  ],
+  "children": [
+    {
+      "type": "Panel",
+      "name": "PnlTools",
+      "properties": {
+        "Arrangement": "Horizontal",
+        "Spacing": 2,
+        "Style": "toolbar"
+      },
+      "children": [
+        { "type": "Button", "name": "BtnNew", "properties": { "Action": "ActNew", "Icon": "document-new-symbolic", "Style": "flat", "Tooltip": "New" } },
+        { "type": "Button", "name": "BtnOpen", "properties": { "Action": "ActOpen", "Icon": "document-open-symbolic", "Style": "flat", "Tooltip": "Open" } },
+        { "type": "Button", "name": "BtnSave", "properties": { "Action": "ActSave", "Icon": "document-save-symbolic", "Style": "flat", "Tooltip": "Save" } },
+        { "type": "Separator", "name": "SepTools", "properties": { "Orientation": "Vertical" } },
+        { "type": "Button", "name": "BtnUndo", "properties": { "Action": "ActUndo", "Icon": "edit-undo-symbolic", "Style": "flat", "Tooltip": "Undo" } },
+        { "type": "Button", "name": "BtnRedo", "properties": { "Action": "ActRedo", "Icon": "edit-redo-symbolic", "Style": "flat", "Tooltip": "Redo" } },
+        { "type": "Button", "name": "BtnFind", "properties": { "Action": "ActFind", "Icon": "edit-find-symbolic", "Style": "flat", "Tooltip": "Find and replace" } }
+      ]
+    },
+    {
+      "type": "Panel",
+      "name": "PnlFind",
+      "properties": {
+        "Arrangement": "Horizontal",
+        "Margin": 6,
+        "Spacing": 6,
+        "Visible": false
+      },
+      "children": [
+        { "type": "TextBox", "name": "TxtFind", "properties": { "AccessibleName": "Find", "HExpand": true, "Placeholder": "Find" } },
+        { "type": "Button", "name": "BtnPrev", "properties": { "Icon": "go-up-symbolic", "Tooltip": "Previous match" } },
+        { "type": "Button", "name": "BtnNext", "properties": { "Icon": "go-down-symbolic", "Tooltip": "Next match" } },
+        { "type": "Label", "name": "LblMatches", "properties": { "Style": "dim-label", "Text": "" } },
+        { "type": "TextBox", "name": "TxtReplace", "properties": { "AccessibleName": "Replace with", "HExpand": true, "Placeholder": "Replace with" } },
+        { "type": "Button", "name": "BtnReplace", "properties": { "Text": "Replace" } },
+        { "type": "Button", "name": "BtnReplaceAll", "properties": { "Text": "All" } },
+        { "type": "Button", "name": "BtnCloseFind", "properties": { "Icon": "window-close-symbolic", "Style": "flat", "Tooltip": "Close" } }
+      ]
+    },
+    {
+      "type": "SourceEditor",
+      "name": "Src",
+      "properties": {
+        "AccessibleName": "Text",
+        "Expand": true
+      }
+    },
+    {
+      "type": "Panel",
+      "name": "PnlStatus",
+      "properties": {
+        "Arrangement": "Horizontal",
+        "Margin": 4,
+        "Spacing": 12
+      },
+      "children": [
+        { "type": "Label", "name": "LblFile", "properties": { "Alignment": "Left", "Ellipsize": true, "HAlign": "Fill", "HExpand": true, "Style": "dim-label", "Text": "" } },
+        { "type": "Label", "name": "LblLanguage", "properties": { "Style": "dim-label", "Text": "" } },
+        { "type": "Label", "name": "LblPosition", "properties": { "Style": "dim-label", "Text": "" } }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "format": "bintana-form/1",
+  "class": "SaveChanges",
+  "properties": {
+    "Arrangement": "Vertical",
+    "Resizable": false,
+    "Text": "Unsaved changes",
+    "Width": 420
+  },
+  "children": [
+    {
+      "type": "Panel",
+      "name": "PnlBody",
+      "properties": {
+        "Arrangement": "Vertical",
+        "Margin": 16,
+        "Spacing": 16
+      },
+      "children": [
+        {
+          "type": "Label",
+          "name": "LblQuestion",
+          "properties": {
+            "HAlign": "Start",
+            "Style": "heading",
+            "Text": "",
+            "Wrap": true
+          }
+        },
+        {
+          "type": "Label",
+          "name": "LblDetail",
+          "properties": {
+            "HAlign": "Start",
+            "Text": "If you don't save, the changes are lost.",
+            "Wrap": true
+          }
+        },
+        {
+          "type": "Panel",
+          "name": "PnlButtons",
+          "properties": {
+            "Arrangement": "Horizontal",
+            "HAlign": "End",
+            "Spacing": 8
+          },
+          "children": [
+            { "type": "Button", "name": "BtnDiscard", "properties": { "Style": "destructive-action", "Text": "Don't save" } },
+            { "type": "Button", "name": "BtnCancel", "properties": { "Cancel": true, "Text": "Cancel" } },
+            { "type": "Button", "name": "BtnSave", "properties": { "Default": true, "Style": "suggested-action", "Text": "Save" } }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -30,6 +30,11 @@
  * and one held in a `const` inside `Main` would be collected after `Main`
  * returned -- before the first request ever arrived.
  *
+ * **`print` is the output, `Logger` is the diagnosis.** The story of the
+ * visit is what this program is run for, so it is printed; a request that
+ * fails to arrive is an error and goes to `Logger.Error` (stderr), and the
+ * server's own record of what it served is `Logger.Info`.
+ *
  * Credentials are in code because both ends are this program. A real one
  * reads them from its own dialog or from `Keyring` -- never from a `.form`,
  * where they would land in version control.
@@ -43,9 +48,10 @@ const sessions = new Map();        /* cookie value -> user name */
 const notes    = new Map();        /* id -> { id, text, done } */
 let   nextId   = 1;
 let   srv      = null;
+let   serving  = false;
 
 function Main() {
-    const serving = Application.Arguments.includes("--serve");
+    serving = Application.Arguments.includes("--serve");
 
     srv = Http.Server({ Port: serving ? 8080 : 0 });
     srv.Request = route;
@@ -55,9 +61,9 @@ function Main() {
     if (serving) {
         /* A listening server counts like a watch: `main` stays for its
          * requests instead of returning before the first one. */
-        print(`try ${srv.Url}/files/ in a browser, or:`);
-        print(`  curl -u ada:lovelace -X POST -c jar ${srv.Url}/login`);
-        print(`  curl -b jar ${srv.Url}/me`);
+        print(`try ${srv.Url}files/ in a browser, or:`);
+        print(`  curl -u ada:lovelace -X POST -c jar ${srv.Url}login`);
+        print(`  curl -b jar ${srv.Url}me`);
         return;
     }
 
@@ -68,6 +74,11 @@ function Main() {
 
 function route(req) {
     const path = req.Path;
+
+    /* What a server did is a log line, not the program's output: `Info` goes
+     * to stdout under a terminal and to the journal or a file when `Target`
+     * says so. The visit below prints its own story instead. */
+    if (serving) Logger.Info(req.Remote, req.Method, path);
 
     if (path === "/login" && req.Method === "POST") return login(req);
     if (path === "/me" && req.Method === "GET") return me(req);
@@ -266,7 +277,7 @@ function visit(url, user, password) {
             if (ok && then) then(answer);
             step(i + 1);
         }, (error) => {
-            print(`${what}: ${error.Message} (${error.Kind})`);
+            Logger.Error(`${what}: ${error.Message} (${error.Kind})`);
             srv.Stop();
             Application.Quit(1);
         });

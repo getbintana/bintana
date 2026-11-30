@@ -11,6 +11,9 @@ three controls, a handler, a run -- and what got in the way.
 
 ### Runtime and libraries
 
+- **`Modified` is already true inside the `Change` an edit raises**, on
+  `TextEditor` and `SourceEditor`. It read false on every keystroke there, so a
+  title's asterisk or a Save command drawn in `Change` was one edit late.
 - **`Http.Server` and `WebSocket` grew the server half.** An unanswered
   `Upgrade: websocket` is handed to the `WebSocket` handler, while an answer
   still refuses it, so a page and a live channel share one port. The
@@ -427,6 +430,11 @@ three controls, a handler, a run -- and what got in the way.
 
 ### Examples
 
+- **`editor`**: a text editor the classic way -- a menu bar, commands shared
+  by the menu, the toolbar and the keys (`actions`), check and radio items,
+  recent files, find and replace on a `SourceEditor`, a file dropped on the
+  window, the size it was left at, and a three-answer *save the changes?* of
+  its own. `--selftest` drives it through the same handlers.
 - **A tour.** `examples/tour.json` puts the examples in eight chapters, each
   from basic to advanced; *Open an example* shows them that way, and
   `examples/README.md` is the same list for whoever reads the tree.

@@ -2898,7 +2898,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "",
-          "Doc": "the editing flag. **Clear it after saving**: nothing else does, and it is what a window title's asterisk and a *save before closing?* are read from",
+          "Doc": "the editing flag. **Clear it after saving**: nothing else does, and it is what a window title's asterisk and a *save before closing?* are read from. **Already true inside the `Change` an edit raises**, so the asterisk is drawn there -- unlike `CanUndo`, which is a turn late",
           "Native": true
         },
         {
