@@ -778,6 +778,8 @@ const TESTS = [
     /* Async: Allow's CIDR entries, and the handoff from Request to WebSocket. */
     "HttpServerAllow",
     "HttpServerWebSocket",
+    /* Async: an upgrade to a server its handler dropped is refused. */
+    "HttpServerWebSocketDropped",
     /* Async: a server that requires a client certificate, and the client that
      * presents one. */
     "HttpServerMtls",
@@ -902,6 +904,7 @@ const NEEDS = {
     HttpServer:     ["Exec"],
     HttpServerAllow: ["Exec"],
     HttpServerWebSocket: ["Exec"],
+    HttpServerWebSocketDropped: ["Exec"],
     HttpServerMtls: ["Exec"],
     HttpServerUnix: ["Exec"],
     /* Its answers come from a local server and a resolver, later turns. */
@@ -33574,6 +33577,50 @@ function Main() {
     }
 
     /*
+     * `HttpServerDropped` on an upgrade: the handler lets go of the last
+     * reference to its server and leaves an `Upgrade: websocket` unanswered.
+     * The handoff read the finalised server's freed struct and handed soup a
+     * WebSocket handler whose server was gone. The upgrade gets the 500 now,
+     * and the handler never runs. **Red under tests/asan.sh only**: an
+     * ordinary build read the freed memory quietly and the client saw a
+     * refusal either way.
+     */
+    testHttpServerWebSocketDropped() {
+        let srv = null;
+        try { srv = Http.Server({ Port: 0 }); } catch (e) { return; }   /* no libsoup */
+
+        let opened = false;
+
+        srv.WebSocket = (ws) => { opened = true; };
+        srv.Request = (req) => { srv = null; };
+        srv.Start();
+
+        waiting++;
+        let finished = false;
+        let watchdog = null;
+        const done = (why) => {
+            if (finished) return;
+            finished = true;
+            if (watchdog) watchdog.Stop();
+            if (why) failures.push(why);
+            waiting--;
+        };
+        const refused = () => {
+            eq("...and that reference really was the last", srv, null);
+            eq("a dropped server's WebSocket handler never runs", opened, false);
+            check("an upgrade to a server dropped in its handler is refused", true);
+            done();
+        };
+        const ws = new WebSocket({ Url: `ws://127.0.0.1:${srv.Port}/live` });
+
+        watchdog = Timer.After(30000, () => done("the dropped-server upgrade timed out"));
+        ws.OnOpen = () => done("an upgrade to a server dropped in its handler opened");
+        ws.OnError = refused;
+        ws.OnClosed = refused;
+        ws.Open();
+    }
+
+    /*
      * **mTLS**: a server that requires a client certificate, and a client that
      * presents one. `ClientCA` is the trust anchor for the client chain and
      * `RequireClientCert` makes it mandatory; a client cert is a PEM with its
@@ -33670,6 +33717,16 @@ function Main() {
         const client = Http.Client({ Timeout: LOOPBACK,
                                      Tls: { Ca: srvCrt, ClientCert: cliPem } });
         eq("a client keeps its certificate", client.Tls.ClientCert, cliPem);
+        /* The certificate alone loads, and failed every handshake later with
+         * nothing naming the file. */
+        complaint = "";
+        try {
+            Http.Client({ Tls: { ClientCert: cliCrt } });
+        } catch (e) {
+            complaint = e.message;
+        }
+        check("a ClientCert with no private key is refused where it is assigned",
+              complaint.includes("no private key"), complaint);
 
         srv.Request = (req) => req.Answer(200, "ok");
         srv.Start();
@@ -33724,10 +33781,10 @@ function Main() {
     }
 
     /*
-     * **A Unix socket listener.** `Path` replaces `Host`/`Port`; `Url` reads
-     * `unix:<path>`; the socket file is the server's and is unlinked on `Stop`.
-     * A `Socket` with the same path speaks HTTP at it, and `Path` is refused
-     * while running.
+     * **A Unix socket listener.** `SocketPath` replaces `Host`/`Port`; `Url`
+     * reads `unix:<path>`; the socket file is the server's and is unlinked on
+     * `Stop`. A `Socket` with the same path speaks HTTP at it, and
+     * `SocketPath` is refused while running.
      */
     testHttpServerUnix() {
         if (Environment.OS === "Windows") {

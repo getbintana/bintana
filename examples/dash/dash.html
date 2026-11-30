@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -82,7 +82,7 @@ button:disabled { opacity: .5; cursor: wait; }
   <div class="brand"><span class="logo">◈</span><h1>__TITLE__</h1></div>
   <div class="status">
     <span id="dot" class="dot"></span>
-    <span id="status">Conectando…</span>
+    <span id="status">Connecting…</span>
     <span id="clients" class="clients"></span>
   </div>
 </header>
@@ -125,7 +125,7 @@ function setStatus(text, kind) {
 }
 
 function setClients(count) {
-    clientsEl.textContent = count ? (count === 1 ? "1 cliente" : count + " clientes") : "";
+    clientsEl.textContent = count ? (count === 1 ? "1 client" : count + " clients") : "";
 }
 
 function toast(text) {
@@ -165,7 +165,7 @@ function render(cards) {
         } else if (card.type === "button") {
             section.innerHTML =
                 `<div class="label">${esc(card.title)}</div>` +
-                `<button id="btn-${esc(card.id)}">${esc(card.label || "Acción")}</button>`;
+                `<button id="btn-${esc(card.id)}">${esc(card.label || "Action")}</button>`;
         }
 
         grid.appendChild(section);
@@ -285,7 +285,7 @@ function handle(message) {
         applyValues();
         if (message.title) document.title = message.title;
         setClients(message.clients || 0);
-        setStatus("Conectado", "ok");
+        setStatus("Connected", "ok");
         requestAnimationFrame(drawAll);
     } else if (message.type === "update") {
         values[message.id] = message.value;
@@ -306,7 +306,7 @@ function handle(message) {
 }
 
 function connect() {
-    setStatus("Conectando…", "");
+    setStatus("Connecting…", "");
 
     const proto = location.protocol === "https:" ? "wss" : "ws";
 
@@ -314,7 +314,7 @@ function connect() {
 
     socket.onopen = () => {
         retry = 1000;
-        setStatus("Conectado", "ok");
+        setStatus("Connected", "ok");
     };
     socket.onmessage = (event) => {
         if (typeof event.data !== "string") return;
@@ -330,10 +330,10 @@ function connect() {
     };
     socket.onclose = (event) => {
         if (event.code === 1008) {
-            setStatus("No autorizado", "bad");
+            setStatus("Not authorized", "bad");
             return;
         }
-        setStatus("Reconectando…", "bad");
+        setStatus("Reconnecting…", "bad");
         setTimeout(connect, retry);
         retry = Math.min(retry * 2, 5000);
     };

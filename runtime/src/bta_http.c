@@ -139,6 +139,22 @@ static GTlsCertificate *http_tls_cert(JSContext *ctx, const char *path, const ch
     return cert;
 }
 
+/* Whether a loaded certificate carries its private key, in the file or on a
+ * PKCS#11 token. `private-key` is readable since GLib 2.70, under the floor. */
+static bool http_tls_has_key(GTlsCertificate *cert)
+{
+    GByteArray *key = NULL;
+    char       *uri = NULL;
+    bool        has;
+
+    g_object_get(cert, "private-key", &key, "private-key-pkcs11-uri", &uri, NULL);
+    has = key != NULL || (uri && *uri);
+    if (key)
+        g_byte_array_unref(key);
+    g_free(uri);
+    return has;
+}
+
 /* One client, two sessions. A pooled connection answers on the context it
  * was made under: the async one's is the default loop, which outlives every
  * request, while each Wait runs on a context of its own that is gone before
@@ -2862,6 +2878,16 @@ static bool http_tls_parse(JSContext *ctx, JSValueConst v, const char *who,
     if (client_s) {
         t->client_cert = http_tls_cert(ctx, client_s, who);
         t->client_cert_path = g_strdup(client_s);
+        /* **A client certificate with no key is refused here.** It loads --
+         * the certificate half is all g_tls_certificate_new_from_file needs
+         * -- and then every handshake the server asks for one in fails with
+         * nothing naming the file. */
+        if (t->client_cert && !http_tls_has_key(t->client_cert)) {
+            bta_throw_text(ctx, "%s: ClientCert '%s' has no private key: the "
+                                "certificate and its key go in one PEM",
+                           who, client_s);
+            g_clear_object(&t->client_cert);
+        }
         if (!t->client_cert) {
             JS_FreeCString(ctx, cas);
             JS_FreeCString(ctx, certs);
@@ -4209,10 +4235,11 @@ static const JSCFunctionListEntry http_client_props[] = {
      *   exactly the case the system store cannot reach and a per-program file
      *   can. `Cert` is **the server's certificate, pinned**: it must be byte
      *   for byte that one. `ClientCert` is the client's own certificate **and
-     *   its private key** in one PEM, presented when the server asks for one;
-     *   it does not change what the server is trusted against. All three files
-     *   are read where they are assigned, so a wrong path is a mistake on the
-     *   next line rather than on the first internal request. **The system's
+     *   its private key** in one PEM, presented when the server asks for one
+     *   (a file with no key is refused); it does not change what the server is
+     *   trusted against. All three files are read where they are assigned, so
+     *   a wrong path is a mistake on the next line rather than on the first
+     *   internal request. **The system's
      *   store is still trusted**, and a server it already accepts never
      *   reaches the check at all — this is a second opinion, not a replacement
      */
@@ -4861,9 +4888,11 @@ struct HttpServerData {
     char        *ws_origin;    /* the only Origin allowed, read at Start */
     guint        ws_keepalive; /* seconds between pings; 0 is off */
     bool         running;
+    int          in_handler; /* on_server_request calls inside Request now */
+    bool         finalized;  /* finalised inside one: the struct waits for it */
     int          port;       /* declared until Start, actual after */
     char        *url;        /* actual base URL after Start */
-    char        *unix_path;  /* Path; NULL for TCP */
+    char        *unix_path;  /* SocketPath; NULL for TCP */
     bool         unix_bound; /* the socket file is ours to unlink */
     bool         local;      /* loopback only (default) vs all interfaces */
     char        *server_name;
@@ -5902,8 +5931,9 @@ static void http_server_free(JSRuntime *rt, HttpServerData *s)
      * null; }` dropped the last reference mid-dispatch, the finaliser
      * disconnected at once, and the client got a closed connection instead of
      * the answer -- the `/shutdown` case `Stop` already defers for, arriving by
-     * the other door. The struct goes now (nothing after the call reads it);
-     * the socket and the gate go on an idle that owns them.
+     * the other door. Its contents go now and the struct at the end of the
+     * call (see `in_handler`); the socket and the gate go on an idle that owns
+     * them.
      */
     if ((http_dispatching > 0 || http_late_inflight > 0) && s->server && s->running) {
         HttpLateStop *late = g_new0(HttpLateStop, 1);
@@ -5950,6 +5980,14 @@ static void http_server_free(JSRuntime *rt, HttpServerData *s)
     g_free(s->auth_realm);
     if (s->auth_users)
         g_hash_table_unref(s->auth_users);
+    /* **Finalised inside its own handler, the struct outlives the call** --
+     * emptied, and read for nothing but these two fields: `on_server_request`
+     * has to ask whether the server is still there before handing an upgrade
+     * to it, and frees it then. */
+    if (s->in_handler > 0) {
+        s->finalized = true;
+        return;
+    }
     g_free(s);
 }
 
@@ -6615,14 +6653,19 @@ static void on_server_request(SoupServer *server, SoupServerMessage *msg,
      * successor (`srv.Request = next`) freed the closure it was executing in:
      * `http_server_set_request` drops the old value at once, and the next
      * allocation inside the running function was a heap-use-after-free --
-     * ASan's report on the first request. And nothing after the call reads the
-     * server: a handler that let go of the last reference to it may have had it
-     * finalised, so the context is taken first, as `on_file_changed` does.
+     * ASan's report on the first request. And the server may not survive the
+     * call: a handler that let go of the last reference to it has had it
+     * finalised, so the context is taken first, as `on_file_changed` does, and
+     * `in_handler` keeps the struct until the call has asked `finalized`. The
+     * WebSocket handoff read `s->ws_handler` after a finalised server's
+     * `g_free` -- ASan's heap-use-after-free on an upgrade whose handler
+     * dropped the server.
      */
     JSContext *ctx = s->ctx;
 
     bool threw = false;
 
+    s->in_handler++;
     if (JS_IsFunction(ctx, s->handler)) {
         JSValue fn  = JS_DupValue(ctx, s->handler);
 
@@ -6639,6 +6682,15 @@ static void on_server_request(SoupServer *server, SoupServerMessage *msg,
         JS_FreeValue(ctx, ret);
         JS_FreeValue(ctx, fn);
         bta_drain_jobs(JS_GetRuntime(ctx));
+    }
+    /* **A server finalised inside the call is not asked anything** -- its
+     * struct waited only so that this could be known (see http_server_free).
+     * The one question after the call is the handoff below. */
+    s->in_handler--;
+    if (s->finalized) {
+        if (s->in_handler == 0)
+            g_free(s);
+        s = NULL;
     }
 
     /*
@@ -6662,11 +6714,12 @@ static void on_server_request(SoupServer *server, SoupServerMessage *msg,
      * `500` here would make `WebSocket` unreachable; answering (401, 404, a
      * page) still wins. Only `Upgrade: websocket` is offered: `h2c` or a
      * custom protocol is an ordinary request this server cannot switch, and
-     * an unanswered one is still the `500` below.
+     * an unanswered one is still the `500` below. **Nor is an upgrade handed
+     * to a server finalised during the call**: soup would call the WebSocket
+     * handler with that server's freed struct -- the `500` refuses it.
      */
-    if (!r->answered && !threw && !r->held &&
+    if (s && !r->answered && !threw && !r->held &&
         JS_IsFunction(ctx, s->ws_handler) && http_is_websocket_upgrade(msg)) {
-        r->held = false;
         http_req_release(r);
         JS_FreeValue(ctx, req);
         return;
@@ -6813,7 +6866,8 @@ static JSValue http_server_set_path(JSContext *ctx, JSValueConst this_val, JSVal
     return JS_UNDEFINED;
 }
 
-static JSValue http_server_get_name(JSContext *ctx, JSValueConst this_val){
+static JSValue http_server_get_name(JSContext *ctx, JSValueConst this_val)
+{
     HttpServerData *s = http_server_data(this_val);
 
     if (!s)
@@ -7285,7 +7339,8 @@ static JSValue http_server_set_ws_keepalive(JSContext *ctx, JSValueConst this_va
 }
 
 static JSValue http_server_get_auth(JSContext *ctx, JSValueConst this_val)
-{    HttpServerData *s = http_server_data(this_val);
+{
+    HttpServerData *s = http_server_data(this_val);
     JSValue         o;
     JSValue         users;
 
@@ -7406,15 +7461,14 @@ static JSValue http_server_start(JSContext *ctx, JSValueConst this_val,
         GTlsDatabase *db = g_tls_file_database_new(s->tls_client_ca, &err);
 
         if (!db) {
-            char *detail = g_strdup_printf("Http.Server.Start: cannot read the client CA %s",
-                                           s->tls_client_ca);
+            /* bta_throw_text: a path outgrows the 256 bytes JS_Throw* keeps. */
+            JSValue e = bta_throw_text(ctx, "Http.Server.Start: cannot read the "
+                                            "client CA '%s': %s",
+                                       s->tls_client_ca, bta_gerror_text(err));
 
             g_clear_error(&err);
             g_object_unref(s->server);
             s->server = NULL;
-            JSValue e = JS_ThrowPlainError(ctx, "%s", detail);
-
-            g_free(detail);
             return e;
         }
         soup_server_set_tls_database(s->server, db);
@@ -7461,15 +7515,13 @@ static JSValue http_server_start(JSContext *ctx, JSValueConst this_val,
         if (!ok) {
             if (bound)
                 g_unlink(s->unix_path);
-            char *detail = g_strdup_printf("Http.Server.Start: cannot listen on %s: %s",
-                                           s->unix_path, bta_gerror_text(err));
+            JSValue e = bta_throw_text(ctx, "Http.Server.Start: cannot listen on "
+                                            "'%s': %s",
+                                       s->unix_path, bta_gerror_text(err));
 
             g_clear_error(&err);
             g_object_unref(s->server);
             s->server = NULL;
-            JSValue e = JS_ThrowPlainError(ctx, "%s", detail);
-
-            g_free(detail);
             return e;
         }
         s->unix_bound = true;

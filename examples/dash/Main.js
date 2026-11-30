@@ -9,10 +9,17 @@
  * **`Request` runs first for an upgrade too.** It can answer `401`, `404` or a
  * page to refuse it; returning without an answer hands an `Upgrade: websocket`
  * to the `WebSocket` handler. Other upgrades (`h2c`, a custom protocol) are
- * ordinary requests this server cannot switch, and are answered here. The
- * token is in the path because a browser's WebSocket constructor cannot set an
- * `Authorization` header; on a server-side socket, `Headers`, `Query` and
- * `Origin` are there for a handshake that wants a cookie or an origin check.
+ * ordinary requests this server cannot switch, and are answered here.
+ *
+ * **The token is not a login.** It is written into the page, and the page is
+ * served to whoever reaches `/` -- with `--any`, anybody on the network. What
+ * it stops is another site's page opening this socket from a browser that can
+ * reach the dashboard: that page cannot read ours, so it never learns the
+ * token. It sits in the path because a browser's WebSocket constructor cannot
+ * set an `Authorization` header. A dashboard with something to protect puts
+ * `Auth` on the server or a proxy in front; on a server-side socket, `Headers`,
+ * `Query` and `Origin` are there for a handshake that checks a cookie or an
+ * origin.
  *
  * Data is simulated: a `Timer` walks temperature and pressure, keeps two
  * minutes of history and broadcasts each point. The page draws two value
@@ -38,10 +45,10 @@ const TOKEN      = Random.Bytes(16).ToHex();
 const MAX_POINTS = 120;
 
 const CARDS = [
-    { id: "temp",     type: "value",  title: "Temperatura", unit: "°C" },
-    { id: "pressure", type: "value",  title: "Presión",     unit: "hPa" },
-    { id: "chart",    type: "chart",  title: "Temperatura · últimos 2 min", source: "temp" },
-    { id: "reset",    type: "button", title: "Control",     label: "Reiniciar serie" }
+    { id: "temp",     type: "value",  title: "Temperature", unit: "°C" },
+    { id: "pressure", type: "value",  title: "Pressure",    unit: "hPa" },
+    { id: "chart",    type: "chart",  title: "Temperature · last 2 min", source: "temp" },
+    { id: "reset",    type: "button", title: "Control",     label: "Reset series" }
 ];
 
 const state   = { temp: 21.5, pressure: 1013.2 };
@@ -137,7 +144,7 @@ function reset() {
     history.temp.length = 0;
     history.pressure.length = 0;
     broadcast(snapshot());
-    broadcast({ type: "toast", text: "Serie reiniciada" });
+    broadcast({ type: "toast", text: "Series reset" });
 }
 
 function tick() {

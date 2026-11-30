@@ -13051,9 +13051,16 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   server finalised inside the dispatch, and `http_server_free` disconnected at
   once -- the same closed connection, and the fix in `Stop` could not see it.
   The finaliser hands the `SoupServer` and its gate to an idle when
-  `http_dispatching > 0` (`HttpLateStop`); the struct itself goes at once,
-  since nothing after the call reads it. `testHttpServerDropped` is red without
-  it. The rule: **a deferral written into a verb is owed by every other road to
+  `http_dispatching > 0` (`HttpLateStop`). `testHttpServerDropped` is red
+  without it. **The struct waits for the call** (`in_handler`, `finalized`):
+  the WebSocket handoff asks one question of the server after the handler
+  returns, and while the struct went at once that question was ASan's
+  heap-use-after-free on `s->ws_handler` (2026-11-30) -- and, past it, soup
+  would have called the WebSocket handler with the freed struct as its data. A
+  server finalised in the call now refuses the upgrade with the `500`.
+  `testHttpServerWebSocketDropped` is red under `tests/asan.sh` only: an
+  ordinary build read the freed memory quietly, and the client saw a refusal
+  either way. The rule: **a deferral written into a verb is owed by every other road to
   the same effect**, and a finaliser is always one of them.
 
 ## Proxies: one resolver, and Windows answers for itself
