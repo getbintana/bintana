@@ -411,6 +411,7 @@ add_executable(${BTA_GUI_TARGET}
     runtime/src/bta_deflate.c
     runtime/src/bta_gzip.c
     runtime/src/bta_zlib.c
+    runtime/src/bta_console.c
     runtime/src/bta_notification.c
     ${BTA_NOTIFICATION_SOURCE}
     runtime/src/bta_tray.c
@@ -853,6 +854,7 @@ set(BTA_HEADLESS_SOURCES
         runtime/src/bta_deflate.c
         runtime/src/bta_gzip.c
         runtime/src/bta_zlib.c
+        runtime/src/bta_console.c
         runtime/src/bta_zip.c
         runtime/src/bta_database.c
         runtime/src/bta_sqlite.c

@@ -263,6 +263,7 @@ void bta_prelude_sources(const char **rad, const char **forms)
 static JSValue js_print(JSContext *ctx, JSValueConst this_val,
                         int argc, JSValueConst *argv)
 {
+    bta_console_before();
     for (int i = 0; i < argc; i++) {
         const char *s = JS_ToCString(ctx, argv[i]);
 
@@ -275,6 +276,7 @@ static JSValue js_print(JSContext *ctx, JSValueConst this_val,
     }
     putchar('\n');
     fflush(stdout);
+    bta_console_after(true);
     return JS_UNDEFINED;
 }
 
@@ -1126,6 +1128,7 @@ static bool install_globals(BtaApp *app)
     bta_profile_init(ctx, global);
 
     bta_logger_init(ctx, global);   /* bta_log.c */
+    bta_console_init(ctx, global);  /* bta_console.c */
 
     /* Application: the Gambas-ish ambient singleton. */
     JSValue application = JS_NewObject(ctx);
@@ -1874,6 +1877,7 @@ void bta_app_free(BtaApp *app)
      * so they are stopped and joined before anything they touch goes away. */
     bta_task_cleanup();
     bta_sys_cleanup();
+    bta_console_cleanup();
     message_cleanup();
     bta_http_cleanup();
     bta_parts_cleanup();

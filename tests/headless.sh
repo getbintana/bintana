@@ -844,6 +844,27 @@ for host in "$BINTANA_CORE" "$BINTANA"; do
 done
 [[ $uri_ok == 1 ]] && echo "Desktop.OpenUri refuses a main's address the same way in both hosts"
 
+# --- Console through pipes ----------------------------------------------------
+#
+# The same program in both hosts, its stdin piped in and its two streams kept
+# apart: a line, the rest as it came, the end as null, Write and print in the
+# order written, Error on stderr with no prefix -- and, nothing being a
+# terminal, no status line and no colour anywhere. The terminal half is in
+# tests/widgets' `Console`, on a Terminal's pty.
+con_ok=1
+for host in "$BINTANA_CORE" "$BINTANA"; do
+    if ! printf 'uno\nd\303\263s\r\ntres' |
+           "$host" tests/headless/projects/console >"$tmp/con.out" 2>"$tmp/con.err" ||
+       ! diff -u tests/headless/projects/console/expected-out.txt "$tmp/con.out" >"$tmp/con.diff" ||
+       ! diff -u tests/headless/projects/console/expected-err.txt "$tmp/con.err" >>"$tmp/con.diff"; then
+        echo "Console through pipes under $host is not what it should be:" >&2
+        cat "$tmp/con.diff" "$tmp/con.err" >&2
+        con_ok=0
+        fail=1
+    fi
+done
+[[ $con_ok == 1 ]] && echo "Console reads a pipe and writes both streams the same way in both hosts"
+
 if command -v ldd >/dev/null; then
     if ldd "$BINTANA_CORE" | grep -Eiq 'libgtk|libgtksource|libvte'; then
         echo "the core host links a toolkit:" >&2

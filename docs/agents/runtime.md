@@ -231,6 +231,37 @@ icon when the theme has one by that name (`gtkapplication.c`).
   `FormatMessage` answered `ERROR_MR_MID_NOT_FOUND` until the line went. The
   `.rc` is neutral so every locale falls back to the one table.
 
+### The terminal: `Console`
+
+`bta_console.c`, installed by both hosts beside `Logger`. What was measured and
+what to keep:
+
+- **One stdio for everything.** `print` (two implementations, one per host),
+  `Logger`'s terminal output and `Console` all write to the C library's
+  `stdout`/`stderr` and flush at once. A `write(1, …)` beside a `printf` would
+  let a later `print` overtake an earlier `Console.Write` in a pipe.
+- **The status line needs every writer's cooperation**, which is why
+  `bta_console_before()`/`bta_console_after(whole_line)` are in `bta.h`: both
+  `print`s and `log_write` call them, and a new path that writes a line to the
+  terminal must too, or it is written after the status text on the same line
+  (`second status` + `printed…` on one row). `tests/widgets`' `Console` asserts
+  the printed line stands alone; with the hook taken out of the two `print`s it
+  went red, measured.
+- **Erased with spaces, not `\x1b[K`**, so a Windows console without
+  virtual-terminal mode erases it too; **cut to `Width - 1` columns**, because a
+  wrapped status cannot be rewritten with `\r` and erasing it leaves the first
+  row behind -- the same test fails with the cut taken out.
+- **`Colors` wants both stdout and stderr to be terminals.** A per-stream answer
+  was the alternative, and then a styled string built for one stream and
+  printed to the other lands its escapes in a file.
+- **A pty for the suite is a `Terminal` control.** `tests/widgets`' `Console`
+  runs the child with `Terminal.Run` and reads the screen with `Text` -- no
+  `script`, no `expect`, nothing outside the runtime. What it cannot do is type:
+  `ReadSecret`'s echo was checked by hand on a pty (Python's `pty` module from a
+  shell, 2026-11-30): the prompt on stderr, `hunter2` typed and not echoed, the
+  Enter written for it. The Windows half (`ReadConsoleW`, `SetConsoleMode`) is
+  compiled by the Windows CI and has not been run by hand yet.
+
 ### A privileged task is a helper, not a window
 
 - **Polkit and UAC elevate a process, never a callback.** `Privilege.Run`

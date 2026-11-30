@@ -1,0 +1,4 @@
+first: uno ;rest:"dós\r\ntres"
+facts:false,false,false,0,false
+style:plain
+end:null

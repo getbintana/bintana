@@ -179,7 +179,7 @@ main()                       first bare argument is the project directory
     g_application_run()
       on_activate()
         register_app_icons()   <project>/icons into the icon search path
-        install_globals()      print, console, Application, Message, the
+        install_globals()      print, Logger, Console, Application, Message, the
                                libraries' plugins (<name>/<name>.so), widget
                                classes, menus, sys, then rad.js, then
                                close_hatches()

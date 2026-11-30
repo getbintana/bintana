@@ -14210,6 +14210,119 @@
       ]
     },
     {
+      "Name": "Console",
+      "Members": [
+        {
+          "Name": "Colors",
+          "Kind": "ReadOnly",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "boolean",
+          "Doc": "whether `Style` draws: stdout and stderr are both terminals, `NO_COLOR` is not set and the terminal is not `dumb`. Both, so that a style never lands in a file whichever stream a styled line is written to",
+          "Native": true
+        },
+        {
+          "Name": "Error",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(...values)",
+          "Returns": "",
+          "Doc": "one line to stderr, **with no level and no prefix**: the usage of a command, *no such file*. What a person reads when the program could not do what was asked -- `Logger.Error` is the diagnosis, with a level and a target that may be a journal",
+          "Native": true
+        },
+        {
+          "Name": "ErrorIsTerminal",
+          "Kind": "ReadOnly",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "boolean",
+          "Doc": "whether stderr is a terminal, which is where `Status` draws",
+          "Native": true
+        },
+        {
+          "Name": "InputIsTerminal",
+          "Kind": "ReadOnly",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "boolean",
+          "Doc": "whether stdin is a terminal -- somebody to ask -- rather than a pipe or a file to read",
+          "Native": true
+        },
+        {
+          "Name": "IsTerminal",
+          "Kind": "ReadOnly",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "boolean",
+          "Doc": "whether stdout is a terminal: a person reading, rather than a pipe or a file. What decides whether output can be decorated",
+          "Native": true
+        },
+        {
+          "Name": "ReadAll",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "string",
+          "Doc": "everything stdin will ever send, as text -- what a filter reads (`cat data.csv | bintana tool`). On a terminal it waits for the end of the input: Ctrl+D, or Ctrl+Z and Enter on Windows",
+          "Native": true
+        },
+        {
+          "Name": "ReadLine",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "string",
+          "Doc": "the next line of stdin, without its line ending, or `null` when the input is over. **It waits**: right for a tool with a `main`, a frozen window anywhere else. Text that is not UTF-8 arrives with U+FFFD in it",
+          "Native": true
+        },
+        {
+          "Name": "ReadSecret",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "([prompt])",
+          "Returns": "string",
+          "Doc": "a line typed **without being shown**: `prompt` goes to stderr, the terminal's echo is off until Enter, and the answer is the line, or `null` when the input is over. From a pipe it is an ordinary line, so a script can still answer it",
+          "Native": true
+        },
+        {
+          "Name": "Status",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "([...values])",
+          "Returns": "",
+          "Doc": "one line on stderr that is **rewritten in place** -- progress, a count -- cut to the terminal's width; `Status()` takes it away. Drawn only while stderr is a terminal, so a pipe or a file gets nothing, and kept under whatever `print`, `Logger` or `Write` writes meanwhile",
+          "Native": true
+        },
+        {
+          "Name": "Style",
+          "Kind": "Method",
+          "Params": 2,
+          "Signature": "(text, style)",
+          "Returns": "string",
+          "Doc": "`text` with `style` -- words among `bold` `dim` `italic` `underline` and `black` `red` `green` `yellow` `blue` `magenta` `cyan` `white`, as `\"bold red\"` -- when `Colors` is true, and `text` as it was when not. A word it does not know is refused either way",
+          "Native": true
+        },
+        {
+          "Name": "Width",
+          "Kind": "ReadOnly",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "number",
+          "Doc": "the terminal's columns, asked each time (a window can be resized), or `0` when no stream is a terminal",
+          "Native": true
+        },
+        {
+          "Name": "Write",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(...values)",
+          "Returns": "",
+          "Doc": "the values, joined by a space as `print` joins them, to stdout **with no newline**: a prompt before `ReadLine`, or a line built in pieces. `print` is the whole line",
+          "Native": true
+        }
+      ]
+    },
+    {
       "Name": "Csv",
       "Members": [
         {

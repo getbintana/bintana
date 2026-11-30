@@ -110,16 +110,20 @@ static JSValue headless_print(JSContext *ctx, JSValueConst this_val,
                               int argc, JSValueConst *argv)
 {
     (void)this_val;
+    bta_console_before();
     for (int i = 0; i < argc; i++) {
         const char *text = JS_ToCString(ctx, argv[i]);
-        if (!text)
+        if (!text) {
+            bta_console_after(false);
             return JS_EXCEPTION;
+        }
         if (i)
             fputc(' ', stdout);
         fputs(text, stdout);
         JS_FreeCString(ctx, text);
     }
     fputc('\n', stdout);
+    bta_console_after(true);
     return JS_UNDEFINED;
 }
 
@@ -361,6 +365,7 @@ static bool install_core(JSContext *ctx, JSValueConst global,
     bta_privilege_init(ctx, global, false);
 
     bta_logger_init(ctx, global);   /* bta_log.c, as in the graphical host */
+    bta_console_init(ctx, global);  /* bta_console.c, likewise */
     bta_message_init(ctx, global);
     bta_bytes_init(ctx, global);
     bta_decimal_init(ctx, global);
@@ -759,6 +764,7 @@ static void core_cleanup(void)
 {
     bta_task_cleanup();
     bta_sys_cleanup();
+    bta_console_cleanup();
     bta_parts_cleanup();
     bta_http_cleanup();
     bta_keyring_cleanup();

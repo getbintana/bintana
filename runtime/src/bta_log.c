@@ -109,8 +109,10 @@ static void log_write(int level, const char *text)
     /* Warnings and errors to stderr, which is where a program's complaints
      * belong and where anything supervising it looks for them. */
     FILE *out = level >= BTA_LOG_WARNING ? stderr : stdout;
+    bta_console_before();
     fprintf(out, "%s: %s\n", log_level_names[level], text);
     fflush(out);
+    bta_console_after(out == stdout);
 }
 
 static JSValue js_log(JSContext *ctx, JSValueConst this_val,

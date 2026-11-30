@@ -500,14 +500,14 @@ what each of them can see:
 
 It parses rather than links, so it answers when the runtime does not build,
 which is the same bargain `tests/icons` and `tests/styles` make. The numbers
-`./tests/api.sh` prints as this is written (2026-11-30): 15 class statics, 400
-global verbs with their parameters named, 1339 members and events saying what
+`./tests/api.sh` prints as this is written (2026-11-30): 15 class statics, 407
+global verbs with their parameters named, 1351 members and events saying what
 they are for, in C and in JavaScript, 7 members checked for shadowing a base
 one, 466 members held to `api.json`, 29 top-level names in `lib/` with no two
 libraries claiming one (a module counts only what it exports, which is why
-`lib/markdown` becoming one took the figure from 88), all 68 globals the
+`lib/markdown` becoming one took the figure from 88), all 69 globals the
 runtime installs accounted for, every example in a chapter of
-`examples/tour.json` with `examples/README.md` written from it, and 385 links
+`examples/tour.json` with `examples/README.md` written from it, and 390 links
 over the 91 pages that stayed. Every one of them has been stale at some point in this
 repository.
 
@@ -876,6 +876,16 @@ generated `widgets.json` through `WidgetMeta.js`, and `check` is byte for byte
 the graphical pass with **42 libraries against 153** and 38 MB against
 57 MB on the IDE's own project. The binary links no widget file; the document
 is 1.7 MB and is loaded only for `check`.
+
+**`Console` reads a pipe the same way in both hosts**
+(`tests/headless/projects/console`): stdin piped in, stdout and stderr kept
+apart and each compared with its expected file -- a line, the rest as it came,
+the end as `null`, `Write` and `print` in the order written, `Error` on stderr
+with no prefix, and, nothing being a terminal, no status line and no colour.
+The terminal half is `tests/widgets`' `Console`, whose child runs on a
+`Terminal`'s pty: every stream a terminal, a status line rewritten and erased,
+a line printed whole under it, a status wider than the screen cut so that
+erasing it leaves nothing.
 
 **`Privilege` is a global of both hosts** (`tests/headless/projects/privilege`):
 a `main` sees the same facts and the same refusals under `bintana` and

@@ -770,7 +770,7 @@ const TESTS = [
     "RowList", "RowFilter", "Reveal", "PropertyOptions", "CssNode", "TabAction", "Popover", "Image", "Switcher", "Reorder", "Aspect",
     "Removal", "AddMoves", "NumericSetters", "MissingArgs", "StrictArgs",
     "Caption", "LabelWrap", "LabelEllipsize", "ChildRefs", "DragDrop", "Errors", "Component", "Namespace", "FormScope",
-    "CuratedLanguage", "ReferenceHint", "NotAFunction", "LongAppend", "StringSearch", "StyleSameValue", "Dictionary", "Csv", "Regex", "Bytes", "Hash", "Cipher", "Random", "Gzip", "Zlib", "Zip", "ZipWrite", "Screen", "JsonFiles", "XmlFiles", "XmlWrite", "XmlRecord", "XmlOrder", "XmlSchema", "Keyring", "Log", "Privilege", "Apply", "TimerShorthand", "Terminal",
+    "CuratedLanguage", "ReferenceHint", "NotAFunction", "LongAppend", "StringSearch", "StyleSameValue", "Dictionary", "Csv", "Regex", "Bytes", "Hash", "Cipher", "Random", "Gzip", "Zlib", "Zip", "ZipWrite", "Screen", "JsonFiles", "XmlFiles", "XmlWrite", "XmlRecord", "XmlOrder", "XmlSchema", "Keyring", "Log", "Privilege", "Apply", "TimerShorthand", "Terminal", "Console",
     "Settings", "Parts", "Timer", "ArgumentRefusals", "Icons", "Font", "Style", "Radius", "Padding", "Shadow", "StyleRule",
     "Toast",
     "ColorButton",
@@ -20851,6 +20851,105 @@ class Form1 extends Form {
         /* What was fed is digested by GTK, not by the caller: reading it back in
          * the same turn reads a terminal that has not seen it yet. */
         this.term = term;
+    }
+
+    /*
+     * `Console`, from both sides of the line.
+     *
+     * **Through pipes** (`Exec.Wait` with `Input`): a line, the rest, and the
+     * end of the input as `null`; `Write` and `print` in the order they were
+     * written; `Error` on stderr with no prefix; and nothing that is for a
+     * person -- no status line, no colour -- when nothing is a terminal.
+     *
+     * **On a terminal**: the child runs in a `Terminal`, which gives it a real
+     * pty, and what is asserted is the screen it leaves. Every stream is a
+     * terminal and the width is the control's; a status line rewritten twice
+     * leaves neither text behind; a line printed while it is up is printed
+     * whole; and the status left at exit is erased. `ReadSecret`'s echo is
+     * the one thing not here: a test cannot type into the pty, and it was
+     * checked by hand (docs/agents/runtime.md).
+     */
+    testConsole() {
+        Directory.Make(SCRATCH);
+        const piped = File.Join(SCRATCH, "console-pipe");
+        Directory.Make(piped);
+        File.SaveJson(File.Join(piped, "project.btp"),
+                      { id: "io.github.getbintana.test.ConsolePipe", name: "pipe", main: "Main", sources: ["Main.js"] });
+        File.Save(File.Join(piped, "Main.js"), `
+function Main() {
+    const first = Console.ReadLine();
+    Console.Write("first:" + first + ";");
+    print("rest:" + JSON.stringify(Console.ReadAll()));
+    Console.Error("no such file: x.csv");
+    Console.Status("never drawn");
+    print("facts:" + [Console.IsTerminal, Console.InputIsTerminal, Console.ErrorIsTerminal,
+                      Console.Width, Console.Colors].join(","));
+    print("style:" + JSON.stringify(Console.Style("x", "bold red")));
+    try { Console.Style("x", "purple"); } catch (e) { print("refused:" + (e instanceof RangeError)); }
+    print("end:" + Console.ReadLine());
+}
+`);
+        const ran = Exec.Wait([Application.Executable, piped],
+                              { Input: "uno\ndós\r\ntres", Stderr: "separate", Timeout: 20000 });
+        const out = outputLines(ran.Output);
+        eq("a console program reads its piped input and exits 0", ran.ExitCode, 0, ran.Errors);
+        eq("ReadLine is the first line, ReadAll the rest as it came, Write and print in order",
+           out[0], 'first:uno;rest:"dós\\r\\ntres"');
+        eq("nothing is a terminal and nothing is wide", out[1], "facts:false,false,false,0,false");
+        eq("so Style answers the text alone", out[2], 'style:"x"');
+        eq("a style it does not know is refused anyway", out[3], "refused:true");
+        eq("ReadLine after the end is null", out[4], "end:null");
+        eq("Error is a line on stderr with no prefix, and Status drew nothing there",
+           (ran.Errors || "").trim(), "no such file: x.csv");
+
+        if (!Widget.Available("Terminal")) {
+            print("  (skipping the terminal half: this build has no pty)");
+            return;
+        }
+        const tty = File.Join(SCRATCH, "console-tty");
+        Directory.Make(tty);
+        File.SaveJson(File.Join(tty, "project.btp"),
+                      { id: "io.github.getbintana.test.ConsoleTty", name: "tty", main: "Main", sources: ["Main.js"] });
+        File.Save(File.Join(tty, "Main.js"), `
+function Main() {
+    print("facts:" + [Console.IsTerminal, Console.InputIsTerminal, Console.ErrorIsTerminal,
+                      Console.Width > 0, Console.Colors].join(","));
+    print("styled:" + (Console.Style("x", "bold") !== "x"));
+    Console.Status("first status");
+    Console.Status("second");
+    print("printed under the status");
+    Console.Status("x".repeat(Console.Width + 40));
+    print("cut:" + (Console.Width > 1));
+    Console.Status("left at exit");
+}
+`);
+        const term = new Terminal();
+        term.Width = 520;
+        term.Height = 220;
+        this.Fixed1.Add(term);
+        let code = null;
+        term.On("Exit", (c) => { code = c; });
+        term.Run([Application.Executable, tty]);
+
+        const colours = !Environment.Get("NO_COLOR");
+        until("Console: the child on the pty ends", () => code !== null, () => {
+            const screen = term.Text;
+            const lines  = screen.split("\n").map((l) => l.trimEnd());
+            eq("on a pty the child exits 0", code, 0);
+            check("every stream is a terminal, with a width",
+                  screen.includes(`facts:true,true,true,true,${colours}`), screen);
+            check("Style draws where colour is allowed",
+                  screen.includes(`styled:${colours}`), screen);
+            check("a status rewritten leaves no earlier text behind",
+                  !screen.includes("first status"), screen);
+            check("a line printed while it is up is printed whole, on a line of its own",
+                  lines.includes("printed under the status"), screen);
+            check("a status wider than the terminal is cut, so erasing it leaves nothing",
+                  !lines.some((l) => /x{10,}/.test(l)), screen);
+            check("and the status left at exit is erased",
+                  !screen.includes("left at exit") && !screen.includes("second"), screen);
+            term.Delete();
+        });
     }
 
     Term1_Link(text) { this.linked = text; }

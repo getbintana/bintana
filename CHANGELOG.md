@@ -11,6 +11,14 @@ three controls, a handler, a run -- and what got in the way.
 
 ### Runtime and libraries
 
+- **`Console`: the terminal the program was started from.** `ReadLine`,
+  `ReadAll` and `ReadSecret` read stdin -- nothing in the runtime could before
+  -- `Write` is stdout with no newline, `Error` a line on stderr with no level
+  or prefix, `Status` a progress line on stderr rewritten in place and drawn
+  only on a terminal, `Style` colour that never lands in a file, and
+  `IsTerminal`, `InputIsTerminal`, `ErrorIsTerminal`, `Width` and `Colors` say
+  what the streams are connected to. `print` stays the program's output and
+  `Logger` its diagnosis; both keep a status line under what they write.
 - **`AskText.Prompt(…, { Password: true })`** (`lib/dialog`) hides what is
   typed and answers it as typed: a password is not trimmed, since a space is
   part of it.
