@@ -1,0 +1,8 @@
+{
+  "id": "io.github.getbintana.Launcher",
+  "name": "launcher",
+  "startup": "LauncherForm",
+  "version": "1.0",
+  "description": "Other programs, run three ways: Exec into a log line by line, Terminal on a real pty for the ones you type into, Exec.Wait for an answer now -- and the example put in the desktop's menu with Desktop.Entries",
+  "sources": ["LauncherForm.js"]
+}

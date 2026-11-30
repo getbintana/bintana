@@ -719,6 +719,9 @@ const TESTS = [
     /* Two chat nodes in one child, on loopback only: found by UDP, heard
      * over TCP both ways. Nothing is broadcast to the network. */
     "ExampleChat",
+    /* Programs run three ways, and a menu entry written to a temporary file,
+     * never to the person's menu. */
+    "ExampleLauncher",
     /* A project class that extends a control, run as a child. */
     "ExampleSubclass",
     /* And the sheet reader, a Task, in a child project of its own. */
@@ -30180,6 +30183,25 @@ export class UriChild extends Form {
         const ran = Exec.Wait([Application.Executable, dir, "--selftest"], { Timeout: 30000 });
         eq("the chat drives itself and exits 0", ran.ExitCode, 0);
         check("with nothing wrong", ran.Output.includes("chat: ok"), ran.Output);
+    }
+
+    /*
+     * `examples/launcher --selftest`: `Exec` into the log with stderr marked
+     * and the status arriving, `Terminal.Run` on a pty (where the build has
+     * VTE) and its exit, `Exec.Wait` with input, the typed command split as
+     * the header says, and the desktop entry written with `Write` to a
+     * temporary file -- the person's menu is never touched.
+     */
+    testExampleLauncher() {
+        const dir = File.Join(File.Directory(Application.Directory), "..", "examples", "launcher");
+
+        if (!File.IsDir(dir)) {
+            print("ExampleLauncher: examples/launcher is not beside this suite; skipped");
+            return;
+        }
+        const ran = Exec.Wait([Application.Executable, dir, "--selftest"], { Timeout: 30000 });
+        eq("the launcher drives itself and exits 0", ran.ExitCode, 0);
+        check("with nothing wrong", ran.Output.includes("launcher: ok"), ran.Output);
     }
 
     /* A project class that extends a control: the runtime builds the real

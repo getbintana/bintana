@@ -1,0 +1,51 @@
+{
+  "format": "bintana-form/1",
+  "class": "LauncherForm",
+  "properties": {
+    "Arrangement": "Vertical",
+    "Height": 540,
+    "Icon": "utilities-terminal-symbolic",
+    "Remember": true,
+    "Text": "Launcher",
+    "Width": 860
+  },
+  "children": [
+    {
+      "type": "Panel",
+      "name": "PnlRun",
+      "properties": { "Arrangement": "Horizontal", "Margin": 8, "Spacing": 6 },
+      "children": [
+        { "type": "TextBox", "name": "TxtCommand", "properties": { "AccessibleName": "Command", "ActivatesDefault": true, "Font": "Monospace", "HExpand": true, "Placeholder": "A command and its arguments, e.g. df -h" } },
+        { "type": "CheckButton", "name": "ChkTerminal", "properties": { "Text": "In a terminal" } },
+        { "type": "Button", "name": "BtnRun", "properties": { "Default": true, "Icon": "media-playback-start-symbolic", "Style": "suggested-action", "Text": "Run" } },
+        { "type": "Button", "name": "BtnStop", "properties": { "Enabled": false, "Icon": "media-playback-stop-symbolic", "Text": "Stop" } }
+      ]
+    },
+    {
+      "type": "Split",
+      "name": "Panes",
+      "properties": { "Arrangement": "Horizontal", "Expand": true, "Grows": "End", "Position": 200 },
+      "children": [
+        { "type": "ListBox", "name": "LstTasks", "properties": { "AccessibleName": "Ready-made commands", "MinWidth": 150, "Style": "frame" } },
+        {
+          "type": "Notebook",
+          "name": "Pages",
+          "properties": { "MinWidth": 320, "Tabs": ["Output", "Terminal"] },
+          "children": [
+            { "type": "TextEditor", "name": "TxtOut", "properties": { "AccessibleName": "Output", "Font": "Monospace 10", "ReadOnly": true, "Wrap": false } },
+            { "type": "Terminal", "name": "Term", "properties": { "AccessibleName": "Terminal" } }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "Panel",
+      "name": "PnlStatus",
+      "properties": { "Arrangement": "Horizontal", "Margin": 6, "Spacing": 12 },
+      "children": [
+        { "type": "Label", "name": "LblStatus", "properties": { "Alignment": "Left", "Ellipsize": true, "HAlign": "Fill", "HExpand": true, "Style": "dim-label", "Text": "" } },
+        { "type": "CheckButton", "name": "ChkMenu", "properties": { "Text": "In the applications menu" } }
+      ]
+    }
+  ]
+}

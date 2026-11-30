@@ -433,6 +433,10 @@ three controls, a handler, a run -- and what got in the way.
 
 ### Examples
 
+- **`launcher`**: other programs run three ways -- `Exec` into a log line by
+  line with stderr marked, `Terminal` on a pty for what is typed into,
+  `Exec.Wait` for an answer now -- with no shell anywhere, and the example
+  put in the desktop's menu (or taken out) with `Desktop.Entries`.
 - **`chat`**: a chat on the local network with no server -- `UdpSocket`
   broadcasts who is here, a `ServerSocket` on a port the system picks hears
   lines, a `Socket` to each peer says them, and `Network` says what the
