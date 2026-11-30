@@ -29,15 +29,18 @@ three controls, a handler, a run -- and what got in the way.
   decoded.** Its length, whether it seeks, its bitrate and container, its
   title, artist and album, one row per sound stream (`Codec`, `Channels`,
   `Rate`) and per picture stream (`Codec`, `Width`, `Height`, `Rate`), and
-  every tag. Tens of milliseconds for a local file; `null` for a file that is
+  every tag, and its cover as `Bytes` (`Bitmap.FromBytes(info.Cover)` puts it
+  on a `Picture`). Tens of milliseconds for a local file; `null` for a file that is
   not there or not media, as `Probe.Image` answers. In a window and in a
   `main`; without the media part it says so.
 - **`lib/media`: `Transcode.Start(input, output, options)`.** One media file
   into another audio format -- `.mp3`, `.ogg`, `.opus`, `.flac`, `.wav`,
   `.m4a` -- in a window or a `main`, with `Bitrate`, `Overwrite`,
-  `OnProgress`, `OnDone` and `OnError`. What is wrong before anything is read
-  (the extension, the bitrate, the files, a missing encoder) is thrown at
-  once; what only reading shows arrives at `OnError`, and a half-written
+  `OnProgress`, `OnDone` and `OnError`. What is wrong before converting -- the
+  extension, the bitrate, the files, a missing encoder, and an input that is
+  not media or has no sound, which `Start` reads with `Probe.Media` first and
+  answers as `Input` -- is thrown at once; what only converting shows arrives
+  at `OnError`, and a half-written
   output never stays behind. `examples/convert` is now the command line around
   it.
 - **`bintana --parts` and `Application.Parts()` say which parts are here.**

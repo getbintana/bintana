@@ -25,10 +25,11 @@
  *     the tags and the end of stream work.
  *   - **Three kinds of failure, three roads.** A command line of the wrong
  *     shape is answered with the usage line; a file that cannot be had -- not
- *     there, already written, of a kind nothing encodes here -- is what
- *     `Start` throws; and what only reading the file shows -- not media at
- *     all, no sound in it -- arrives at `OnError`, after which the half
- *     written output is already gone.
+ *     there, already written, not media, with no sound, of a kind nothing
+ *     encodes here -- is what `Start` throws, having read the input with
+ *     `Probe.Media`; and what only converting shows -- a file damaged
+ *     halfway -- arrives at `OnError`, after which the half written output is
+ *     already gone.
  *   - **The program does not wait.** `Main` returns as soon as the conversion
  *     has started; a playing pipeline is something the console program is
  *     owed an answer by, so it does not end until `OnDone` or `OnError`.

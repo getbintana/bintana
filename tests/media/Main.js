@@ -807,6 +807,21 @@ function probeFiles() {
         check("...no picture", wav.Video.length === 0);
         check("...half a second long", Math.abs(wav.Duration - 0.51) < 0.01, String(wav.Duration));
         check("...no title is an empty one", wav.Title === "" && wav.Artist === "");
+        check("...and no cover is null", wav.Cover === null && wav.CoverType === "");
+    }
+    /* The cover, both ways a file carries one: an ID3 picture (a tag of the
+     * whole file) and a FLAC picture block (a tag of its one stream). The
+     * fixtures are 0.3 s of a tone with a 16x16 PNG, made with ffmpeg. */
+    for (const name of ["cover.mp3", "cover.flac"]) {
+        const r = Probe.Media(`tests/media/${name}`);
+
+        check(`Probe.Media gives ${name}'s cover as Bytes, with its type`,
+              r !== null && r.Cover !== null && r.CoverType === "image/png" &&
+              r.Cover.Length > 8 && r.Cover.Slice(1, 3).ToText() === "PNG",
+              r ? `${r.CoverType} ${r.Cover ? r.Cover.Length : "null"}` : "null");
+        check(`...and ${name}'s tags leave the picture out`,
+              r !== null && r.Tags.image === undefined && r.Title === "Cover test",
+              r ? Dictionary.Keys(r.Tags).join(",") : "null");
     }
     check("Probe.Media of a file that is not there is null",
           Probe.Media("/no/such/file-anywhere.ogg") === null);

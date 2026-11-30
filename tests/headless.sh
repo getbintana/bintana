@@ -381,6 +381,19 @@ if [[ -f $core_dir/bintana-media.so || -f $core_dir/bintana-media.dll ]]; then
         cat "$tmp/convert.out" "$tmp/convert.err" >&2
         fail=1
     fi
+    # A file that is not media is refused by `Transcode.Start` itself, which
+    # reads the input with `Probe.Media` first: an error naming it, and no
+    # output created -- it used to be found by the graph, after the file was.
+    junk="$tmp/notmedia.ogg"
+    if ! "$BINTANA_CORE" examples/convert tests/media/project.btp "$junk" \
+            >/dev/null 2>"$tmp/notmedia.err" &&
+       grep -q "is not a media file" "$tmp/notmedia.err" && [[ ! -e $junk ]]; then
+        echo "a file that is not media is refused before anything is written"
+    else
+        echo "the convert example did not refuse a file that is not media up front:" >&2
+        cat "$tmp/notmedia.err" >&2
+        fail=1
+    fi
 else
     echo "no media part beside $BINTANA_CORE: the convert example is not run"
 fi

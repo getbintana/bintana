@@ -2007,17 +2007,20 @@ static const JSCFunctionListEntry media_global_props[] = {
  * the core `Probe` is the check's stand-in, and the touch of `Probe.Media` is
  * what installs this part (bta_headless.c). */
 static const JSCFunctionListEntry probe_media_props[] = {
-    /* Media(path) -> { Duration, Seekable, Bitrate, Container, Title, Artist, Album, Audio, Video, Tags }
+    /* Media(path) -> { Duration, Seekable, Bitrate, Container, Title, Artist, Album, Cover, CoverType, Audio, Video, Tags }
      *   what an audio or video file is, without playing it: `Duration` in
      *   seconds (`-1` when it cannot say), `Seekable`, `Bitrate` in bits per
      *   second (the file's declared one, else its size over its length),
      *   `Container` (`"Ogg"`, `"Matroska"`, `"MP4"`, `null` for a bare
      *   stream such as FLAC or MP3), and `Title`, `Artist`, `Album` (`""`
-     *   when it has none). `Audio` is one `{ Codec, Channels, Rate, Caps }`
+     *   when it has none). `Cover` is the picture it carries -- its front
+     *   cover when it says which -- as `Bytes`, for
+     *   `Bitmap.FromBytes(info.Cover)`, and `CoverType` its MIME type
+     *   (`"image/jpeg"`); `null` and `""` for none. `Audio` is one `{ Codec, Channels, Rate, Caps }`
      *   per sound stream, `Video` one `{ Codec, Width, Height, Rate, Caps }`
      *   per picture stream -- `Codec` a name (`"FLAC"`, `"MP3"`, `"H.264"`),
      *   `Caps` GStreamer's whole description -- and `Tags` every tag the file
-     *   carries, by GStreamer's name (`"track-number"`, `"genre"`), a cover
+     *   carries, by GStreamer's name (`"track-number"`, `"genre"`), the cover
      *   picture left out. `null` when `path` is not there or not a file this
      *   machine's GStreamer can read. Nothing is decoded: the streams are
      *   parsed up to their first frame, tens of milliseconds for a local
@@ -5593,6 +5596,66 @@ static JSValue probe_stream(JSContext *ctx, GstCaps *caps, bool *audio)
     return row;
 }
 
+/* The cover: the picture the file marks as its front cover, else the first
+ * it carries, else its preview image; NULL for none. A sample's `image-type`
+ * is `GstTagImageType`, which is gst-plugins-base's tag library and not linked
+ * here, so it is read as the plain enum it is: 1 is the front cover in that
+ * enum (and APIC type 3 in ID3, which id3demux maps to it). */
+static GstSample *probe_cover(const GstTagList *tags)
+{
+    GstSample *best = NULL;
+    guint      n    = gst_tag_list_get_tag_size(tags, GST_TAG_IMAGE);
+
+    for (guint i = 0; i < n; i++) {
+        GstSample          *s = NULL;
+        const GstStructure *info;
+        const GValue       *v;
+        bool                front;
+
+        if (!gst_tag_list_get_sample_index(tags, GST_TAG_IMAGE, i, &s) || !s)
+            continue;
+        info  = gst_sample_get_info(s);
+        v     = info ? gst_structure_get_value(info, "image-type") : NULL;
+        front = v && G_VALUE_HOLDS_ENUM(v) && g_value_get_enum(v) == 1;
+        if (front || !best) {
+            if (best)
+                gst_sample_unref(best);
+            best = s;
+            if (front)
+                break;
+        } else {
+            gst_sample_unref(s);
+        }
+    }
+    if (!best)
+        gst_tag_list_get_sample(tags, GST_TAG_PREVIEW_IMAGE, &best);
+    return best;
+}
+
+/* `Cover` as `Bytes` -- what `Bitmap.FromBytes` decodes, so a `Picture`
+ * shows it with one line -- and `CoverType` its MIME type; `null` and `""`
+ * for a file with none. */
+static void probe_set_cover(JSContext *ctx, JSValue out, const GstTagList *tags)
+{
+    GstSample  *cover = probe_cover(tags);
+    GstBuffer  *buf   = cover ? gst_sample_get_buffer(cover) : NULL;
+    GstCaps    *caps  = cover ? gst_sample_get_caps(cover) : NULL;
+    GstMapInfo  map;
+    JSValue     data  = JS_NULL;
+    const char *type  = "";
+
+    if (buf && gst_buffer_map(buf, &map, GST_MAP_READ)) {
+        data = bta_bytes_new(ctx, map.data, map.size);
+        gst_buffer_unmap(buf, &map);
+        if (caps && !gst_caps_is_empty(caps))
+            type = gst_structure_get_name(gst_caps_get_structure(caps, 0));
+    }
+    JS_SetPropertyStr(ctx, out, "Cover", data);
+    JS_SetPropertyStr(ctx, out, "CoverType", JS_NewString(ctx, type));
+    if (cover)
+        gst_sample_unref(cover);   /* `type` was copied into the string above */
+}
+
 /* The answer, once the preroll is done: everything is read off the stopped
  * graph, none of it from JS. `tags` is the file's, with a lone stream's
  * merged in by the caller. */
@@ -5647,6 +5710,7 @@ static JSValue probe_answer(JSContext *ctx, ProbeRun *run, GstTagList *tags,
     JS_SetPropertyStr(ctx, out, "Title",  probe_tag_text(ctx, tags, GST_TAG_TITLE));
     JS_SetPropertyStr(ctx, out, "Artist", probe_tag_text(ctx, tags, GST_TAG_ARTIST));
     JS_SetPropertyStr(ctx, out, "Album",  probe_tag_text(ctx, tags, GST_TAG_ALBUM));
+    probe_set_cover(ctx, out, tags);
 
     g_mutex_lock(&run->lock);
     for (guint i = 0; i < run->pads->len; i++) {

@@ -13798,7 +13798,13 @@ parts and the three GStreamer directories out of a project that plays nothing;
 `AudioPlayer` or `Media.` in a `.js`, with an option to force either way. One
 thing to measure first on Windows: on Fedora `libgtk-4.so.1` itself links
 `gstplay` and its base libraries, so if MSYS2's GTK does too, those few base DLLs
-stay; the plugins and the encoders do not.
+stay; the plugins and the encoders do not. **CI checks the parts load from the
+portable tree** (`The staged tree runs` in `.github/workflows/ci.yml`): `bintana.exe
+--parts` must print a path for `drawing` and `media` with only System32 on
+`PATH`, and the graphical host, asked through a probe project because a GUI
+executable's stdout is not the shell's, must answer `Part media=ready` -- the
+first Windows failure of a part (a symbol not exported, a DLL the tree forgot)
+is a red job there, not a report from a user.
 
 **The Start Menu shortcut starts in `$INSTDIR`** (`SetOutPath` comes before
 `CreateShortCut` in `Nsis.Script`), Run in the project folder, and a Linux
@@ -14651,6 +14657,19 @@ What was measured on the way (`bta_media.c`, *Probe.Media*, has the code):
 
 Eleven files -- FLAC, MP3, Ogg Vorbis and Opus, M4A, WAV, two WebMs, two
 non-media -- probe in 72 ms together in the core.
+
+**The cover is `Cover`, as `Bytes`** (and `CoverType`), out of the `image` tag:
+the sample marked front cover when the file marks one -- its `image-type` read
+as a plain enum, since `GstTagImageType` is the tag library this file does not
+link -- else the first, else the `preview-image`. An ID3 picture is a tag of the
+whole file and a FLAC picture block a tag of its one stream, and both arrive
+(`tests/media/cover.mp3` and `.flac`). It is the file's bytes untouched, which
+`Bitmap.FromBytes` decodes, so a `Picture` shows it with one line.
+
+**`Transcode.Start` reads its input with `Probe.Media` first**, so a file that
+is not media or has no sound is thrown at `Start`, before an output exists --
+it used to be found by the graph, after `filesink` had created the file, and
+arrive at `OnError`. The answer stays on the job as `Input`.
 
 ---
 
@@ -17686,11 +17705,13 @@ for ever). `tests/media.sh` sets `MALLOC_PERTURB_=165`, without which
 **Both hosts run it**: `bintana-gui` (the default) through `bintana-gui-media`,
 and the core -- `BINTANA=./build/bintana tests/media.sh` -- through
 `bintana-media`, which a `main` opens on its first touch of `Media`. CI runs it
-both ways, 90 checks each, `decodebin`'s `no-more-pads` among them -- a signal
+both ways, 95 checks each, `decodebin`'s `no-more-pads` among them -- a signal
 with no arguments, which the marshaller used to drop --
 `Application.Parts()`, whose `media` row must be ready exactly when `Media` is
 available, with a file when it is and a reason when not, and `Probe.Media` on the
-suite's WAV, on an Ogg it writes with tags, on a missing file and a text file
+suite's WAV, on an Ogg it writes with tags, on the cover of an MP3 and a FLAC
+(`tests/media/cover.*`, 0.3 s of a tone and a 16x16 PNG, made with ffmpeg), on
+a missing file and a text file
 (7 checks in a build with no GStreamer or no part installed, where
 `Probe.Media` must refuse rather than answer `null`). It also runs in CI with
 the hidden-GStreamer build beside it: `no-gst` builds with a `pkg-config` that
@@ -17698,7 +17719,8 @@ answers no for `gstreamer-1.0` and runs `tests/media.sh` against *both of that
 build's hosts*, which is the only build that proves the refusal half compiles
 and runs (`Media.Available` false, `Media.Element` naming the package).
 `tests/headless.sh` runs `examples/convert` -- `lib/media`'s `Transcode` -- in the core: `win.wav` to Ogg
-Vorbis, then the same again refused for an output that is already there -- and
+Vorbis, then the same again refused for an output that is already there, and a
+file that is not media refused by `Start` before an output exists -- and
 `Probe.Media` as the first touch of the media part in the core, and
 `--parts` in both hosts, in the build tree and copied to a directory with no
 part beside them, where each says `not installed` and the places it looked.

@@ -107,3 +107,16 @@ What was measured on the way (`bta_media.c`, *Probe.Media*, has the code):
 
 Eleven files -- FLAC, MP3, Ogg Vorbis and Opus, M4A, WAV, two WebMs, two
 non-media -- probe in 72 ms together in the core.
+
+**The cover is `Cover`, as `Bytes`** (and `CoverType`), out of the `image` tag:
+the sample marked front cover when the file marks one -- its `image-type` read
+as a plain enum, since `GstTagImageType` is the tag library this file does not
+link -- else the first, else the `preview-image`. An ID3 picture is a tag of the
+whole file and a FLAC picture block a tag of its one stream, and both arrive
+(`tests/media/cover.mp3` and `.flac`). It is the file's bytes untouched, which
+`Bitmap.FromBytes` decodes, so a `Picture` shows it with one line.
+
+**`Transcode.Start` reads its input with `Probe.Media` first**, so a file that
+is not media or has no sound is thrown at `Start`, before an output exists --
+it used to be found by the graph, after `filesink` had created the file, and
+arrive at `OnError`. The answer stays on the job as `Input`.

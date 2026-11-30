@@ -17002,8 +17002,8 @@
           "Kind": "Method",
           "Params": 1,
           "Signature": "(path)",
-          "Returns": "{ Duration, Seekable, Bitrate, Container, Title, Artist, Album, Audio, Video, Tags }",
-          "Doc": "what an audio or video file is, without playing it: `Duration` in seconds (`-1` when it cannot say), `Seekable`, `Bitrate` in bits per second (the file's declared one, else its size over its length), `Container` (`\"Ogg\"`, `\"Matroska\"`, `\"MP4\"`, `null` for a bare stream such as FLAC or MP3), and `Title`, `Artist`, `Album` (`\"\"` when it has none). `Audio` is one `{ Codec, Channels, Rate, Caps }` per sound stream, `Video` one `{ Codec, Width, Height, Rate, Caps }` per picture stream -- `Codec` a name (`\"FLAC\"`, `\"MP3\"`, `\"H.264\"`), `Caps` GStreamer's whole description -- and `Tags` every tag the file carries, by GStreamer's name (`\"track-number\"`, `\"genre\"`), a cover picture left out. `null` when `path` is not there or not a file this machine's GStreamer can read. Nothing is decoded: the streams are parsed up to their first frame, tens of milliseconds for a local file. Both hosts, a `main` included; where the media part is not installed it says so",
+          "Returns": "{ Duration, Seekable, Bitrate, Container, Title, Artist, Album, Cover, CoverType, Audio, Video, Tags }",
+          "Doc": "what an audio or video file is, without playing it: `Duration` in seconds (`-1` when it cannot say), `Seekable`, `Bitrate` in bits per second (the file's declared one, else its size over its length), `Container` (`\"Ogg\"`, `\"Matroska\"`, `\"MP4\"`, `null` for a bare stream such as FLAC or MP3), and `Title`, `Artist`, `Album` (`\"\"` when it has none). `Cover` is the picture it carries -- its front cover when it says which -- as `Bytes`, for `Bitmap.FromBytes(info.Cover)`, and `CoverType` its MIME type (`\"image/jpeg\"`); `null` and `\"\"` for none. `Audio` is one `{ Codec, Channels, Rate, Caps }` per sound stream, `Video` one `{ Codec, Width, Height, Rate, Caps }` per picture stream -- `Codec` a name (`\"FLAC\"`, `\"MP3\"`, `\"H.264\"`), `Caps` GStreamer's whole description -- and `Tags` every tag the file carries, by GStreamer's name (`\"track-number\"`, `\"genre\"`), the cover picture left out. `null` when `path` is not there or not a file this machine's GStreamer can read. Nothing is decoded: the streams are parsed up to their first frame, tens of milliseconds for a local file. Both hosts, a `main` included; where the media part is not installed it says so",
           "Native": true
         },
         {
@@ -23114,6 +23114,15 @@
               "Native": false
             },
             {
+              "Name": "Input",
+              "Kind": "ReadOnly",
+              "Params": -1,
+              "Signature": "",
+              "Returns": "",
+              "Doc": "what the input is, as `Probe.Media` answered it before converting: its length (`Input.Duration`, the total a progress bar needs from the start), its streams, its title and cover. Read-only",
+              "Native": false
+            },
+            {
               "Name": "Output",
               "Kind": "ReadOnly",
               "Params": -1,
@@ -23137,7 +23146,7 @@
               "Params": 3,
               "Signature": "(input, output, options)",
               "Returns": "",
-              "Doc": "starts turning `input` into `output`, whose extension says the format, and answers the running `Transcode`. `options`: `Bitrate` (kbit/s, a lossy format only), `Overwrite` (write over an output that is there), `OnProgress(seconds, total)` about once a second, `OnDone({ Output, Bytes, Seconds })` once the file is complete, `OnError(message)` when it failed -- the half-written output is deleted then. **What is wrong before anything is read is thrown here**: an extension it does not write, a bitrate for a lossless one, an input that is not there, an output that is (without `Overwrite`), an encoder this machine lacks, a runtime without its media part. A playing conversion keeps a `main` running until it ends",
+              "Doc": "starts turning `input` into `output`, whose extension says the format, and answers the running `Transcode`. `options`: `Bitrate` (kbit/s, a lossy format only), `Overwrite` (write over an output that is there), `OnProgress(seconds, total)` about once a second, `OnDone({ Output, Bytes, Seconds })` once the file is complete, `OnError(message)` when it failed -- the half-written output is deleted then. **What is wrong before converting is thrown here**, before any file is touched: an extension it does not write, a bitrate for a lossless one, an input that is not there, not media or has no sound (`Probe.Media` reads it first), an output that is there (without `Overwrite`), an encoder this machine lacks, a runtime without its media part. A playing conversion keeps a `main` running until it ends",
               "Native": false
             },
             {
