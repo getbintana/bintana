@@ -716,6 +716,9 @@ const TESTS = [
     /* A PDF made, shown, searched and protected: poppler to read, PoDoFo to
      * write, each skipped where the build lacks it. */
     "ExamplePdf",
+    /* Two chat nodes in one child, on loopback only: found by UDP, heard
+     * over TCP both ways. Nothing is broadcast to the network. */
+    "ExampleChat",
     /* A project class that extends a control, run as a child. */
     "ExampleSubclass",
     /* And the sheet reader, a Task, in a child project of its own. */
@@ -30159,6 +30162,24 @@ export class UriChild extends Form {
         const ran = Exec.Wait([Application.Executable, dir, "--selftest"], { Timeout: 30000 });
         eq("the PDF example drives itself and exits 0", ran.ExitCode, 0);
         check("with nothing wrong", ran.Output.includes("pdf: ok"), ran.Output);
+    }
+
+    /*
+     * `examples/chat --selftest`: the window's node and a second one in the
+     * same process, both bound to loopback and announcing straight to each
+     * other -- so the run broadcasts nothing to the network it is on. Each
+     * must find the other over UDP, and a line must cross over TCP each way.
+     */
+    testExampleChat() {
+        const dir = File.Join(File.Directory(Application.Directory), "..", "examples", "chat");
+
+        if (!File.IsDir(dir)) {
+            print("ExampleChat: examples/chat is not beside this suite; skipped");
+            return;
+        }
+        const ran = Exec.Wait([Application.Executable, dir, "--selftest"], { Timeout: 30000 });
+        eq("the chat drives itself and exits 0", ran.ExitCode, 0);
+        check("with nothing wrong", ran.Output.includes("chat: ok"), ran.Output);
     }
 
     /* A project class that extends a control: the runtime builds the real

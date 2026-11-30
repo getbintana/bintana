@@ -100,7 +100,7 @@ Dates and timers, the tray and notifications, secrets kept encrypted with their 
 
 ## 7. Network
 
-HTTP as a client and as a server, from a window and from the console: a login kept in a cookie, sites polled on a timer, feeds, signed webhooks and a live dashboard.
+HTTP as a client and as a server, from a window and from the console: a login kept in a cookie, sites polled on a timer, feeds, signed webhooks, a chat on the local network with no server, and a live dashboard.
 
 | example | level | what it shows |
 |---|---|---|
@@ -109,6 +109,7 @@ HTTP as a client and as a server, from a window and from the console: a login ke
 | [uptime](uptime/) | intermediate | Every 30 s, ask a list of URLs and keep what came back |
 | [feeds](feeds/) | intermediate | RSS and Atom on a window: one list over two shapes, and what the shape could not take counted rather than hidden |
 | [webhook](webhook/) | intermediate, console | A signed webhook: Hash.Hmac signs it, Hash.Verify checks it, Random makes the secret and the delivery id, and six deliveries show what each check is for |
+| [chat](chat/) | intermediate | A chat on the local network with no server: UdpSocket broadcasts who is here, ServerSocket and Socket carry the lines, and Network says what the machine reaches |
 | [dash](dash/) | advanced, console | A live web dashboard served by Http.Server, with WebSocket updates and an action back |
 
 ## 8. Sound and video

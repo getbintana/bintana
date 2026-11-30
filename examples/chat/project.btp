@@ -1,0 +1,8 @@
+{
+  "id": "io.github.getbintana.Chat",
+  "name": "chat",
+  "startup": "ChatForm",
+  "version": "1.0",
+  "description": "A chat on the local network with no server: UdpSocket broadcasts who is here, ServerSocket and Socket carry the lines, and Network says what the machine reaches",
+  "sources": ["ChatNode.js", "ChatForm.js"]
+}

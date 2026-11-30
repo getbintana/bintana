@@ -105,8 +105,8 @@
     {
       "title": { "en": "Network", "es": "Red" },
       "about": {
-        "en": "HTTP as a client and as a server, from a window and from the console: a login kept in a cookie, sites polled on a timer, feeds, signed webhooks and a live dashboard.",
-        "es": "HTTP como cliente y como servidor, desde una ventana y desde la consola: un inicio de sesión guardado en una cookie, sitios consultados con un temporizador, feeds, webhooks firmados y un tablero en vivo."
+        "en": "HTTP as a client and as a server, from a window and from the console: a login kept in a cookie, sites polled on a timer, feeds, signed webhooks, a chat on the local network with no server, and a live dashboard.",
+        "es": "HTTP como cliente y como servidor, desde una ventana y desde la consola: un inicio de sesión guardado en una cookie, sitios consultados con un temporizador, feeds, webhooks firmados, un chat en la red local sin servidor y un tablero en vivo."
       },
       "examples": [
         { "name": "jokes", "level": "basic" },
@@ -114,6 +114,7 @@
         { "name": "uptime", "level": "intermediate" },
         { "name": "feeds", "level": "intermediate" },
         { "name": "webhook", "level": "intermediate" },
+        { "name": "chat", "level": "intermediate" },
         { "name": "dash", "level": "advanced" }
       ]
     },

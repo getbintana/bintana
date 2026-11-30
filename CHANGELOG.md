@@ -433,6 +433,11 @@ three controls, a handler, a run -- and what got in the way.
 
 ### Examples
 
+- **`chat`**: a chat on the local network with no server -- `UdpSocket`
+  broadcasts who is here, a `ServerSocket` on a port the system picks hears
+  lines, a `Socket` to each peer says them, and `Network` says what the
+  machine reaches. Its `--selftest` runs two nodes on loopback and broadcasts
+  nothing.
 - **`pdf`**: a PDF shown in `lib/pdfview`, read through `PdfDocument` (its
   text, what it says about itself, its signatures, verified), searched with the
   accents folded, and protected: `Encrypt` writes a copy that opens only with
