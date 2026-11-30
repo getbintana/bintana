@@ -597,8 +597,39 @@ each rule below; read it before changing a level.
 - **`Http.Server` can be a WebSocket-only listener.** `Start` requires
   `Request` **or** `WebSocket`; the early body guard and the HTTP handler are
   added only when `Request` is a function, so a WebSocket server has no HTTP
-  route at all. `WebSocket` is the upgrade handler at `/`; the handler itself
-  is the open event, and the socket it is handed already has `State: "Open"`.
+  route at all. `WebSocket` is the upgrade handler at `/`, which matches every
+  path; the handler itself is the open event, and the socket it is handed
+  already has `State: "Open"` and `Url` set to the path it arrived on.
+- **An `Upgrade: websocket` the `Request` handler leaves unanswered is the
+  WebSocket handler's.** soup runs the normal handler first, and Bintana used
+  to answer an unanswered request `500` there, so the upgrade never reached
+  the socket. Measured 2026-11-29 with a probe that set both: a `GET /ws`
+  carrying `Upgrade: websocket` arrived at `Request`, and the client failed
+  with `soup-websocket-error-quark 1`; `req.Hold()` did not help. Since
+  2026-11-30 the unanswered upgrade is handed to `WebSocket`, while an answer
+  (`401`, `404`, a page) still wins. Only the `websocket` token is offered:
+  `h2c` and custom upgrades remain ordinary requests, and an unanswered one is
+  still a `500`.
+- **The server-side `WebSocket` keeps the handshake's `Headers`, `Query` and
+  `Origin`.** They are JSValues built from the `SoupServerMessage` before the
+  handler runs, and are marked and freed with the rest. `WebSocketOrigin` and
+  `WebSocketProtocols` are registration-time, so setting them while running is
+  refused; `WebSocketKeepalive` is set per connection from the current value.
+- **`Allow` takes CIDR blocks as well as exact addresses.** An entry with a
+  `/` is a `GInetAddressMask` matched against `Remote`; an invalid mask is
+  refused at assignment, with the entry named.
+- **mTLS is two checks, not one.** The server's `tls-database` (from
+  `ClientCA`) validates the client chain, and the message's
+  `accept-certificate` must return true for `errors == 0`; without that handler
+  libsoup asks for a certificate and then drops the connection after the
+  handshake — a reset on the first request, not an HTTP error. The server
+  connects the handler per `request-started` when a `ClientCA` is set. On the
+  client, `Tls.ClientCert` is set at `TLS_HANDSHAKING`; `Tls.Cert` remains a
+  pinned **server** certificate.
+- **A Unix socket listener owns its file.** `Path` binds and listens a
+  `GSocket` and hands it to `soup_server_listen_socket`; `Url` reads
+  `unix:<path>`; `Stop` and the finaliser unlink the file. Windows refuses at
+  `Start`, and `Path` is fixed before `Start` because the listener holds it.
 - **The server holds its WebSocket wrappers in a `GPtrArray` of `JSValue *`,
   not `JSValue`.** A `JSValue` is a struct, which `g_ptr_array_add` cannot
   take; the slot is allocated, duplicated, marked in `gc_mark`, and freed when

@@ -775,6 +775,14 @@ const TESTS = [
     "RemoveHeld",
     "HttpServerDropped",
     "HttpServerHold",
+    /* Async: Allow's CIDR entries, and the handoff from Request to WebSocket. */
+    "HttpServerAllow",
+    "HttpServerWebSocket",
+    /* Async: a server that requires a client certificate, and the client that
+     * presents one. */
+    "HttpServerMtls",
+    /* Async: a Unix socket, a raw Socket client, and the file removed. */
+    "HttpServerUnix",
     /* Async: lib/datagrid, laid out and scrolled. */
     "DataGrid",
     /* Async: lib/datagrid grouped -- two trees folded alike. */
@@ -892,6 +900,10 @@ const NEEDS = {
     HttpStream:     ["Exec"],
     HttpSave:       ["Exec"],
     HttpServer:     ["Exec"],
+    HttpServerAllow: ["Exec"],
+    HttpServerWebSocket: ["Exec"],
+    HttpServerMtls: ["Exec"],
+    HttpServerUnix: ["Exec"],
     /* Its answers come from a local server and a resolver, later turns. */
     Network:        ["Exec"],
     /* Its round trip happens once the window is up, which is not now: Form_Open
@@ -33374,6 +33386,402 @@ function Main() {
                 }, 24000);
             }, 24000);
         }, 24000);
+    }
+
+    /*
+     * `Allow` takes CIDR blocks as well as exact addresses. The gate is the
+     * early one: a refused remote never reaches the handler, and a list that
+     * is empty refuses everybody while `null` is open.
+     */
+    testHttpServerAllow() {
+        let srv = null;
+        try { srv = Http.Server({ Port: 0 }); } catch (e) { return; }   /* no libsoup */
+
+        srv.Request = (req) => req.Answer(200, "ok");
+
+        let bad = "";
+        try { srv.Allow = ["127.0.0.1/33"]; } catch (e) { bad = e.message; }
+        check("a CIDR past its prefix is refused", bad.includes("not an address or CIDR"), bad);
+
+        srv.Allow = ["127.0.0.0/8"];
+        eq("a CIDR reads back", JSON.stringify(srv.Allow), '["127.0.0.0/8"]');
+        srv.Start();
+
+        waiting++;
+        let finished = false;
+        const done = (why) => {
+            if (finished) return;
+            finished = true;
+            if (why) failures.push(why);
+            srv.Stop();
+            waiting--;
+        };
+        const watchdog = Timer.After(30000, () => done("the Allow test timed out"));
+
+        Http.Get(srv.Url, { Timeout: LOOPBACK }, (a) => {
+            eq("a CIDR that covers the remote answers", a.Status, 200);
+            srv.Allow = ["10.0.0.0/8"];
+            Http.Get(srv.Url, { Timeout: LOOPBACK }, (b) => {
+                eq("a CIDR that does not is refused", b.Status, 403);
+                srv.Allow = ["127.0.0.1"];
+                Http.Get(srv.Url, { Timeout: LOOPBACK }, (c) => {
+                    eq("an exact address still answers", c.Status, 200);
+                    srv.Allow = [];
+                    Http.Get(srv.Url, { Timeout: LOOPBACK }, (d) => {
+                        eq("an empty list refuses", d.Status, 403);
+                        srv.Allow = null;
+                        Http.Get(srv.Url, { Timeout: LOOPBACK }, (e) => {
+                            eq("null is open", e.Status, 200);
+                            watchdog.Stop();
+                            done();
+                        }, (e) => done(`open errored: ${e.Message}`));
+                    }, (e) => done(`empty errored: ${e.Message}`));
+                }, (e) => done(`exact errored: ${e.Message}`));
+            }, (e) => done(`cidr-no errored: ${e.Message}`));
+        }, (e) => done(`cidr-ok errored: ${e.Message}`));
+    }
+
+    /*
+     * **An unanswered WebSocket upgrade is the WebSocket handler's.** The
+     * `Request` handler still sees it and can answer (401, 404, a page); a
+     * `return` without an answer hands it to soup's upgrade. The socket then
+     * carries the handshake's headers, query and origin, and the server's
+     * `WebSocketOrigin`/`WebSocketProtocols`/`WebSocketKeepalive` shape it.
+     * A non-upgrade left unanswered is still a 500.
+     */
+    testHttpServerWebSocket() {
+        let srv = null;
+        try { srv = Http.Server({ Port: 0 }); } catch (e) { return; }   /* no libsoup */
+
+        srv.WebSocketOrigin = "http://example.test";
+        srv.WebSocketProtocols = ["chat"];
+        srv.WebSocketKeepalive = 30;
+        eq("WebSocketOrigin reads back", srv.WebSocketOrigin, "http://example.test");
+        eq("WebSocketProtocols reads back", JSON.stringify(srv.WebSocketProtocols), '["chat"]');
+        eq("WebSocketKeepalive reads back", srv.WebSocketKeepalive, 30);
+        throws("a negative WebSocketKeepalive is refused",
+               () => { srv.WebSocketKeepalive = -1; });
+        srv.WebSocketKeepalive = 0;
+
+        const seen = {};
+        let denied = null;
+
+        srv.Request = (req) => {
+            if (req.Path === "/") {
+                req.Answer(200, "page");
+                return;
+            }
+            if (req.Path === "/live") {
+                seen.upgrade = req.Headers["upgrade"] === "websocket";
+                if (req.Headers["x-deny"]) {
+                    req.Answer(401, "no");
+                    return;
+                }
+                return;                      /* the WebSocket handler takes it */
+            }
+            /* /plain falls through: 500 */
+        };
+        srv.WebSocket = (ws) => {
+            seen.path = ws.Url;
+            seen.headers = ws.Headers;
+            seen.query = ws.Query;
+            seen.origin = ws.Origin;
+            seen.protocol = ws.Protocol;
+            ws.OnMessage = (bytes, isText) => {
+                if (isText)
+                    ws.Send("echo " + bytes.ToText());
+            };
+        };
+        srv.Start();
+
+        waiting++;
+        let finished = false;
+        const done = (why) => {
+            if (finished) return;
+            finished = true;
+            if (why) failures.push(why);
+            srv.Stop();
+            waiting--;
+        };
+        const watchdog = Timer.After(30000, () => done("the upgrade test timed out"));
+
+        const checkPlain = () => {
+            Http.Get(`${srv.Url}plain`, { Timeout: LOOPBACK }, (r) => {
+                eq("a non-upgrade left unanswered is still 500", r.Status, 500);
+                Http.Get(srv.Url, { Timeout: LOOPBACK }, (p) => {
+                    eq("the page is still served", p.Status, 200);
+                    eq("...with its body", p.Body.ToText(), "page");
+                    watchdog.Stop();
+                    done();
+                }, (e) => done(`page errored: ${e.Message}`));
+            }, (e) => done(`plain errored: ${e.Message}`));
+        };
+
+        const checkDenied = () => {
+            if (finished) return;
+
+            const no = new WebSocket({
+                Url: `ws://127.0.0.1:${srv.Port}/live`,
+                Origin: "http://example.test",
+                Headers: { "X-Deny": "1" }
+            });
+            let refused = false;
+            const itWasRefused = () => {
+                if (refused) return;
+                refused = true;
+                check("a Request answer refuses the upgrade", true,
+                      denied && denied.Message ? denied.Message : "closed");
+                checkPlain();
+            };
+
+            no.OnOpen = () => done("a denied upgrade opened");
+            no.OnError = (e) => { denied = e; itWasRefused(); };
+            no.OnClosed = (code) => {
+                if (code === 1000) {
+                    done("a denied upgrade closed normally");
+                    return;
+                }
+                itWasRefused();
+            };
+            no.Open();
+        };
+
+        const good = new WebSocket({
+            Url: `ws://127.0.0.1:${srv.Port}/live?token=abc`,
+            Origin: "http://example.test",
+            Protocols: ["chat"],
+            Headers: { "X-Test": "yes" }
+        });
+
+        good.OnOpen = () => good.Send("hola");
+        good.OnMessage = (bytes, isText) => {
+            eq("the upgrade reached the WebSocket handler", seen.upgrade, true);
+            eq("the handshake path", seen.path, "/live");
+            eq("a handshake header", seen.headers && seen.headers["x-test"], "yes");
+            eq("a query parameter", seen.query && seen.query.token, "abc");
+            eq("the origin", seen.origin, "http://example.test");
+            eq("the chosen subprotocol", seen.protocol, "chat");
+            eq("the echo", isText ? bytes.ToText() : "", "echo hola");
+            good.Close();
+            Timer.After(50, checkDenied);
+        };
+        good.OnError = (e) => done(`good websocket errored: ${e.Kind}: ${e.Message}`);
+        good.OnClosed = (code) => {
+            if (!finished && code !== 1000)
+                done(`good websocket closed ${code}`);
+        };
+        good.Open();
+    }
+
+    /*
+     * **mTLS**: a server that requires a client certificate, and a client that
+     * presents one. `ClientCA` is the trust anchor for the client chain and
+     * `RequireClientCert` makes it mandatory; a client cert is a PEM with its
+     * private key, under `Tls: { ClientCert }` (not `Cert`, which is a pinned
+     * server certificate). The valid chain is accepted, no certificate and a
+     * certificate from another issuer are refused, and a missing CA fails at
+     * `Start` rather than at the first handshake.
+     */
+    testHttpServerMtls() {
+        if (!Application.HasCommand("openssl")) {
+            print("  (skipping the mTLS step: it needs openssl)");
+            return;
+        }
+
+        const dir = File.Join(Environment.TempDirectory,
+                              `bintana-mtls-${Environment.ProcessId}`);
+        if (File.IsDir(dir))
+            Directory.DeleteTree(dir);
+        Directory.Make(dir);
+
+        const caKey   = File.Join(dir, "ca.key");
+        const caCrt   = File.Join(dir, "ca.crt");
+        const cliKey  = File.Join(dir, "client.key");
+        const cliCsr  = File.Join(dir, "client.csr");
+        const cliCrt  = File.Join(dir, "client.crt");
+        const cliPem  = File.Join(dir, "client.pem");
+        const othKey  = File.Join(dir, "other.key");
+        const othCrt  = File.Join(dir, "other.crt");
+        const othPem  = File.Join(dir, "other.pem");
+        const srvKey  = File.Join(dir, "server.key");
+        const srvCrt  = File.Join(dir, "server.crt");
+        const extFile = File.Join(dir, "client.ext");
+
+        File.Save(extFile,
+                  "basicConstraints=critical,CA:FALSE\n" +
+                  "keyUsage=critical,digitalSignature,keyEncipherment\n" +
+                  "extendedKeyUsage=clientAuth\n");
+
+        const steps = [
+            ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
+             "-keyout", caKey, "-out", caCrt, "-subj", "/CN=ClientCA",
+             "-addext", "basicConstraints=critical,CA:TRUE",
+             "-addext", "keyUsage=critical,keyCertSign,cRLSign"],
+            ["req", "-newkey", "rsa:2048", "-nodes", "-keyout", cliKey,
+             "-out", cliCsr, "-subj", "/CN=client"],
+            ["x509", "-req", "-in", cliCsr, "-CA", caCrt, "-CAkey", caKey,
+             "-CAcreateserial", "-days", "1", "-out", cliCrt, "-extfile", extFile],
+            ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
+             "-keyout", othKey, "-out", othCrt, "-subj", "/CN=other",
+             "-addext", "basicConstraints=critical,CA:FALSE",
+             "-addext", "extendedKeyUsage=clientAuth"],
+            ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
+             "-keyout", srvKey, "-out", srvCrt, "-subj", "/CN=127.0.0.1",
+             "-addext", "subjectAltName=IP:127.0.0.1",
+             "-addext", "extendedKeyUsage=serverAuth"],
+        ];
+        let made = true;
+
+        for (const step of steps) {
+            const cmd = ["openssl"];
+
+            for (const arg of step) cmd.push(arg);
+            const r = Exec.Wait(cmd, { Timeout: 30000 });
+
+            if (r.ExitCode !== 0) {
+                print(`  (skipping the mTLS step: openssl exited ${r.ExitCode})`);
+                made = false;
+                break;
+            }
+        }
+        if (made) {
+            File.Save(cliPem, File.Load(cliCrt) + File.Load(cliKey));
+            File.Save(othPem, File.Load(othCrt) + File.Load(othKey));
+        } else {
+            Directory.DeleteTree(dir);
+            return;
+        }
+
+        const srv = Http.Server({ Port: 0 });
+
+        srv.Tls = { Cert: srvCrt, Key: srvKey, ClientCA: caCrt, RequireClientCert: true };
+        eq("Tls reads back the client CA", srv.Tls.ClientCA, caCrt);
+        eq("...and requires a client certificate", srv.Tls.RequireClientCert, true);
+
+        let complaint = "";
+        try {
+            srv.Tls = { Cert: srvCrt, Key: srvKey, RequireClientCert: true };
+        } catch (e) {
+            complaint = e.message;
+        }
+        check("RequireClientCert needs a ClientCA", complaint.includes("ClientCA"), complaint);
+        eq("...and the old Tls is unchanged", srv.Tls.ClientCA, caCrt);
+
+        const client = Http.Client({ Timeout: LOOPBACK,
+                                     Tls: { Ca: srvCrt, ClientCert: cliPem } });
+        eq("a client keeps its certificate", client.Tls.ClientCert, cliPem);
+
+        srv.Request = (req) => req.Answer(200, "ok");
+        srv.Start();
+
+        waiting++;
+        let finished = false;
+        const done = (why) => {
+            if (finished) return;
+            finished = true;
+            if (why) failures.push(why);
+            srv.Stop();
+            Directory.DeleteTree(dir);
+            waiting--;
+        };
+        const watchdog = Timer.After(30000, () => done("the mTLS test timed out"));
+
+        const refused = (label, tls, then) => {
+            const c = Http.Client({ Timeout: LOOPBACK, Tls: tls });
+
+            c.Get(srv.Url, () => done(`${label}: answered without a valid certificate`),
+                  (e) => {
+                      check(`${label}: refused`, true, `${e.Kind}: ${e.Message}`);
+                      then();
+                  });
+        };
+
+        client.Get(srv.Url, (r) => {
+            eq("the client certificate answers", r.Status, 200);
+            refused("no certificate", { Ca: srvCrt }, () => {
+                refused("an untrusted certificate",
+                        { Ca: srvCrt, ClientCert: othPem }, () => {
+                    const bad = Http.Server({ Port: 0 });
+
+                    bad.Request = (req) => req.Answer(200, "x");
+                    bad.Tls = { Cert: srvCrt, Key: srvKey,
+                                ClientCA: File.Join(dir, "missing.crt"),
+                                RequireClientCert: true };
+                    complaint = "";
+                    try {
+                        bad.Start();
+                        bad.Stop();
+                    } catch (e) {
+                        complaint = e.message;
+                    }
+                    check("a missing client CA fails at Start",
+                          complaint.includes("client CA"), complaint);
+                    watchdog.Stop();
+                    done();
+                });
+            });
+        }, (e) => done(`the mTLS client errored: ${e.Kind}: ${e.Message}`));
+    }
+
+    /*
+     * **A Unix socket listener.** `Path` replaces `Host`/`Port`; `Url` reads
+     * `unix:<path>`; the socket file is the server's and is unlinked on `Stop`.
+     * A `Socket` with the same path speaks HTTP at it, and `Path` is refused
+     * while running.
+     */
+    testHttpServerUnix() {
+        if (Environment.OS === "Windows") {
+            print("  (skipping the Unix socket step: it is Unix only)");
+            return;
+        }
+
+        const dir = File.Join(Environment.TempDirectory,
+                              `bintana-unix-${Environment.ProcessId}`);
+        const sock = File.Join(dir, "http.sock");
+        const other = File.Join(dir, "other.sock");
+
+        if (File.IsDir(dir))
+            Directory.DeleteTree(dir);
+        Directory.Make(dir);
+
+        const srv = Http.Server({ Port: 0 });
+        srv.Path = sock;
+        srv.Request = (req) => req.Answer(200, "sock");
+
+        eq("Path reads back", srv.Path, sock);
+        srv.Start();
+        eq("a Unix server is running", srv.Running, true);
+        check("its URL names the socket", srv.Url === "unix:" + sock, srv.Url);
+        check("the socket file exists", File.Exists(sock), sock);
+
+        throws("Path is set before Start", () => { srv.Path = other; });
+
+        waiting++;
+        let finished = false;
+        const done = (why) => {
+            if (finished) return;
+            finished = true;
+            if (why) failures.push(why);
+            srv.Stop();
+            check("Stop removes the socket file", !File.Exists(sock), sock);
+            Directory.DeleteTree(dir);
+            waiting--;
+        };
+        const watchdog = Timer.After(30000, () => done("the Unix socket test timed out"));
+        const client = new Socket({ Path: sock });
+        let got = "";
+
+        client.OnConnected = () => client.Write(
+            "GET / HTTP/1.1\r\nHost: local\r\nConnection: close\r\n\r\n");
+        client.OnData = (bytes) => { got += bytes.ToText(); };
+        client.OnClosed = () => {
+            check("the socket server answers", got.includes("HTTP/1.1 200"), got);
+            check("...with its body", got.includes("sock"), got);
+            watchdog.Stop();
+            done();
+        };
+        client.OnError = (e) => done(`the Unix client errored: ${e.Kind}: ${e.Message}`);
+        client.Connect();
     }
 
     testWebSocket() {

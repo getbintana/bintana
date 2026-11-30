@@ -18960,6 +18960,15 @@
           "Native": true
         },
         {
+          "Name": "Headers",
+          "Kind": "ReadOnly",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the handshake's request headers on a server-side connection, lower-case like `req.Headers`; the constructor's `Headers`, or `null`, on a client",
+          "Native": true
+        },
+        {
           "Name": "OnClosed",
           "Kind": "Property",
           "Params": -1,
@@ -19014,12 +19023,30 @@
           "Native": true
         },
         {
+          "Name": "Origin",
+          "Kind": "ReadOnly",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the `Origin` the client sent on a server-side connection, or the one the constructor set on a client; `\"\"` when there is none",
+          "Native": true
+        },
+        {
           "Name": "Protocol",
           "Kind": "ReadOnly",
           "Params": -1,
           "Signature": "",
           "Returns": "",
           "Doc": "the subprotocol the handshake agreed on, `\"\"` when there is none",
+          "Native": true
+        },
+        {
+          "Name": "Query",
+          "Kind": "ReadOnly",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the query parameters the upgrade arrived with, on a server-side connection; `null` on a client",
           "Native": true
         },
         {
@@ -20064,7 +20091,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "",
-          "Doc": "`{ Ca, Cert }`, or nothing. `Ca` is a **certificate to verify the server's against** — the company's own CA on an internal network, or the server's own file when it is self-signed, which is exactly the case the system store cannot reach and a per-program file can. `Cert` is **the server's certificate, pinned**: it must be byte for byte that one. Either accepts; `null` when none is set. Both files are read where they are assigned, so a wrong path is a mistake on the next line rather than on the first internal request. **The system's store is still trusted**, and a server it already accepts never reaches the check at all — this is a second opinion, not a replacement",
+          "Doc": "`{ Ca, Cert, ClientCert }`, or nothing. `Ca` is a **certificate to verify the server's against** — the company's own CA on an internal network, or the server's own file when it is self-signed, which is exactly the case the system store cannot reach and a per-program file can. `Cert` is **the server's certificate, pinned**: it must be byte for byte that one. `ClientCert` is the client's own certificate **and its private key** in one PEM, presented when the server asks for one; it does not change what the server is trusted against. All three files are read where they are assigned, so a wrong path is a mistake on the next line rather than on the first internal request. **The system's store is still trusted**, and a server it already accepts never reaches the check at all — this is a second opinion, not a replacement",
           "Native": true
         },
         {
@@ -20119,7 +20146,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "",
-          "Doc": "a list of **exact** IPs, or nothing (open). A refused remote gets `403` before the handler runs. Exact means exact: on a dual-stack `\"any\"` server, `::1` is not `127.0.0.1`",
+          "Doc": "a list of **exact IPs or CIDR blocks**, or nothing (open). A refused remote gets `403` before the handler runs. Exact means exact: on a dual-stack `\"any\"` server, `::1` is not `127.0.0.1`; `127.0.0.0/8` matches any IPv4 loopback address",
           "Native": true
         },
         {
@@ -20150,6 +20177,15 @@
           "Native": true
         },
         {
+          "Name": "Path",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "a Unix socket path, or `\"\"`. A server with one listens there instead of `Host`/`Port`, and `Url` reads `unix:<path>`. Unix only: `Start` refuses it on Windows. Set before `Start`",
+          "Native": true
+        },
+        {
           "Name": "Port",
           "Kind": "Property",
           "Params": -1,
@@ -20164,7 +20200,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "",
-          "Doc": "assign `(req) => …`. **Required before `Start` unless `WebSocket` is set**, and replaceable while running — even from inside the handler: the running one finishes its request and the next goes to the new one",
+          "Doc": "assign `(req) => …`. **Required before `Start` unless `WebSocket` is set**, and replaceable while running — even from inside the handler: the running one finishes its request and the next goes to the new one. **An `Upgrade: websocket` it leaves unanswered is offered to `WebSocket`**; any other request left unanswered is a `500`",
           "Native": true
         },
         {
@@ -20209,7 +20245,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "",
-          "Doc": "`{ Cert, Key }` files, or nothing: `https` when set, `null` when not. **Missing files fail at `Start`, naming them**",
+          "Doc": "`{ Cert, Key, ClientCA, RequireClientCert }` files, or nothing: `https` when set, `null` when not. **Missing files fail at `Start`, naming them**. `ClientCA` validates client certificates and asks for one; `RequireClientCert` makes it mandatory, and needs a `ClientCA`",
           "Native": true
         },
         {
@@ -20227,7 +20263,34 @@
           "Params": -1,
           "Signature": "",
           "Returns": "",
-          "Doc": "assign `(socket) => …`: a `WebSocket` already open, for the upgrade path `/`. Set its `OnMessage`/`OnClosed` handlers here; **the handler itself is the open event**. `Request` is not required when this is set",
+          "Doc": "assign `(socket) => …`: a `WebSocket` already open, for the upgrade path `/` (which matches every path). Set its `OnMessage`/`OnClosed` handlers here; **the handler itself is the open event**. `Request` is not required when this is set. **`Request` runs first**: answer (401, 404…) to refuse, or return without answering to hand the upgrade here",
+          "Native": true
+        },
+        {
+          "Name": "WebSocketKeepalive",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "seconds between keepalive pings, `0` (the default) off. Applies to connections made after the assignment",
+          "Native": true
+        },
+        {
+          "Name": "WebSocketOrigin",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the only `Origin` a WebSocket handshake may come from; `\"\"` (the default) accepts any. **Read at `Start`**; assigning it while running is refused",
+          "Native": true
+        },
+        {
+          "Name": "WebSocketProtocols",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the subprotocols the server selects from; `[]` (the default) offers none. **Read at `Start`**; assigning it while running is refused",
           "Native": true
         }
       ]
@@ -21427,6 +21490,15 @@
           "Native": true
         },
         {
+          "Name": "Headers",
+          "Kind": "ReadOnly",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the handshake's request headers on a server-side connection, lower-case like `req.Headers`; the constructor's `Headers`, or `null`, on a client",
+          "Native": true
+        },
+        {
           "Name": "OnClosed",
           "Kind": "Property",
           "Params": -1,
@@ -21481,12 +21553,30 @@
           "Native": true
         },
         {
+          "Name": "Origin",
+          "Kind": "ReadOnly",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the `Origin` the client sent on a server-side connection, or the one the constructor set on a client; `\"\"` when there is none",
+          "Native": true
+        },
+        {
           "Name": "Protocol",
           "Kind": "ReadOnly",
           "Params": -1,
           "Signature": "",
           "Returns": "",
           "Doc": "the subprotocol the handshake agreed on, `\"\"` when there is none",
+          "Native": true
+        },
+        {
+          "Name": "Query",
+          "Kind": "ReadOnly",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the query parameters the upgrade arrived with, on a server-side connection; `null` on a client",
           "Native": true
         },
         {

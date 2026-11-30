@@ -17,6 +17,7 @@
  */
 #include "bta.h"
 
+#include <glib/gstdio.h>
 #include <string.h>
 
 #ifdef BTA_HAVE_SOUP
@@ -97,6 +98,8 @@ typedef struct {
     char           *ca_path;
     GTlsCertificate *cert;  /* `Cert`, or NULL */
     char           *cert_path;
+    GTlsCertificate *client_cert; /* `ClientCert`, or NULL */
+    char           *client_cert_path;
 } HttpTlsTrust;
 
 static HttpTlsTrust *http_tls_ref(HttpTlsTrust *t)
@@ -112,8 +115,10 @@ static void http_tls_unref(HttpTlsTrust *t)
         return;
     g_clear_object(&t->ca);
     g_clear_object(&t->cert);
+    g_clear_object(&t->client_cert);
     g_free(t->ca_path);
     g_free(t->cert_path);
+    g_free(t->client_cert_path);
     g_free(t);
 }
 
@@ -2790,9 +2795,9 @@ static bool http_tls_parse(JSContext *ctx, JSValueConst v, const char *who,
                            HttpTlsTrust **out)
 {
     HttpTlsTrust   *t;
-    JSValue         ca, cert;
-    const char     *cas, *certs;
-    bool            has_ca, has_cert;
+    JSValue         ca, cert, client;
+    const char     *cas, *certs, *client_s;
+    bool            has_ca, has_cert, has_client;
 
     *out = NULL;
     if (JS_IsUndefined(v) || JS_IsNull(v))
@@ -2802,26 +2807,32 @@ static bool http_tls_parse(JSContext *ctx, JSValueConst v, const char *who,
     if (JS_IsBool(v))
         return true;
     if (!JS_IsObject(v) || JS_IsArray(v) || JS_IsFunction(ctx, v)) {
-        JS_ThrowTypeError(ctx, "%s: Tls must be an object with Ca and Cert, or nothing", who);
+        JS_ThrowTypeError(ctx, "%s: Tls must be an object with Ca, Cert and "
+                               "ClientCert, or nothing", who);
         return false;
     }
 
-    ca   = JS_GetPropertyStr(ctx, v, "Ca");
-    cert = JS_GetPropertyStr(ctx, v, "Cert");
-    has_ca   = !JS_IsUndefined(ca)   && !JS_IsNull(ca);
-    has_cert = !JS_IsUndefined(cert) && !JS_IsNull(cert);
-    cas   = has_ca   ? JS_ToCString(ctx, ca)   : NULL;
-    certs = has_cert ? JS_ToCString(ctx, cert) : NULL;
-    if ((has_ca && !cas) || (has_cert && !certs)) {
+    ca     = JS_GetPropertyStr(ctx, v, "Ca");
+    cert   = JS_GetPropertyStr(ctx, v, "Cert");
+    client = JS_GetPropertyStr(ctx, v, "ClientCert");
+    has_ca     = !JS_IsUndefined(ca)     && !JS_IsNull(ca);
+    has_cert   = !JS_IsUndefined(cert)   && !JS_IsNull(cert);
+    has_client = !JS_IsUndefined(client) && !JS_IsNull(client);
+    cas      = has_ca     ? JS_ToCString(ctx, ca)     : NULL;
+    certs    = has_cert   ? JS_ToCString(ctx, cert)   : NULL;
+    client_s = has_client ? JS_ToCString(ctx, client) : NULL;
+    if ((has_ca && !cas) || (has_cert && !certs) || (has_client && !client_s)) {
         /* The conversion refused and named it; this is not ours to add to. */
         JS_FreeValue(ctx, ca);
         JS_FreeValue(ctx, cert);
+        JS_FreeValue(ctx, client);
         return false;
     }
     JS_FreeValue(ctx, ca);
     JS_FreeValue(ctx, cert);
+    JS_FreeValue(ctx, client);
 
-    if (!cas && !certs)
+    if (!cas && !certs && !client_s)
         return true;        /* `{}`: the system store, which is what nothing means */
 
     t = g_new0(HttpTlsTrust, 1);
@@ -2832,6 +2843,7 @@ static bool http_tls_parse(JSContext *ctx, JSValueConst v, const char *who,
         if (!t->ca) {
             JS_FreeCString(ctx, cas);
             JS_FreeCString(ctx, certs);
+            JS_FreeCString(ctx, client_s);
             http_tls_unref(t);
             return false;
         }
@@ -2842,12 +2854,25 @@ static bool http_tls_parse(JSContext *ctx, JSValueConst v, const char *who,
         if (!t->cert) {
             JS_FreeCString(ctx, cas);
             JS_FreeCString(ctx, certs);
+            JS_FreeCString(ctx, client_s);
+            http_tls_unref(t);
+            return false;
+        }
+    }
+    if (client_s) {
+        t->client_cert = http_tls_cert(ctx, client_s, who);
+        t->client_cert_path = g_strdup(client_s);
+        if (!t->client_cert) {
+            JS_FreeCString(ctx, cas);
+            JS_FreeCString(ctx, certs);
+            JS_FreeCString(ctx, client_s);
             http_tls_unref(t);
             return false;
         }
     }
     JS_FreeCString(ctx, cas);
     JS_FreeCString(ctx, certs);
+    JS_FreeCString(ctx, client_s);
     *out = t;
     return true;
 }
@@ -2867,6 +2892,9 @@ static JSValue http_client_get_tls(JSContext *ctx, JSValueConst this_val)
         JS_SetPropertyStr(ctx, out, "Ca", JS_NewString(ctx, c->tls->ca_path));
     if (c->tls->cert_path)
         JS_SetPropertyStr(ctx, out, "Cert", JS_NewString(ctx, c->tls->cert_path));
+    if (c->tls->client_cert_path)
+        JS_SetPropertyStr(ctx, out, "ClientCert",
+                          JS_NewString(ctx, c->tls->client_cert_path));
     return out;
 }
 
@@ -2951,7 +2979,7 @@ static gboolean http_on_accept_certificate(SoupMessage *msg, GTlsCertificate *pe
 }
 
 /* What to attach to a message: nothing when the client asked for nothing, and
- * otherwise the one signal with a reference on the trust. Both roads call this --
+ * otherwise the signals with a reference on the trust. Both roads call this --
  * the async one and the Wait -- because a TLS client with the trust on one road
  * and not the other is the bug this shape exists to make impossible. */
 static void http_tls_closure_free(gpointer data, GClosure *closure)
@@ -2972,13 +3000,18 @@ static void http_tls_closure_free(gpointer data, GClosure *closure)
  * headers, so it is looked up before it is set; a backend without it keeps
  * its own behaviour.
  */
-static void http_tls_no_resume(SoupMessage *msg, GSocketClientEvent event,
-                               GIOStream *conn, gpointer data)
+static void http_tls_event(SoupMessage *msg, GSocketClientEvent event,
+                           GIOStream *conn, gpointer data)
 {
+    HttpTlsTrust *t = data;
+
     (void)msg;
-    (void)data;
     if (event != G_SOCKET_CLIENT_TLS_HANDSHAKING || !G_IS_TLS_CLIENT_CONNECTION(conn))
         return;
+    /* A client certificate is presented before the handshake starts; the
+     * server asks for it (or requires it) in its CertificateRequest. */
+    if (t && t->client_cert)
+        g_tls_connection_set_certificate(G_TLS_CONNECTION(conn), t->client_cert);
     if (g_object_class_find_property(G_OBJECT_GET_CLASS(conn), "session-resumption-enabled"))
         g_object_set(conn, "session-resumption-enabled", FALSE, NULL);
 }
@@ -2990,7 +3023,8 @@ static void http_tls_arm(SoupMessage *msg, HttpTlsTrust *t)
     g_signal_connect_data(msg, "accept-certificate",
                           G_CALLBACK(http_on_accept_certificate), http_tls_ref(t),
                           http_tls_closure_free, 0);
-    g_signal_connect(msg, "network-event", G_CALLBACK(http_tls_no_resume), NULL);
+    g_signal_connect_data(msg, "network-event", G_CALLBACK(http_tls_event),
+                          http_tls_ref(t), http_tls_closure_free, 0);
 }
 
 static JSValue http_client_get_log(JSContext *ctx, JSValueConst this_val)
@@ -4169,16 +4203,18 @@ static const JSCFunctionListEntry http_client_props[] = {
      */
     JS_CGETSET_DEF("Cookies",         http_client_get_cookies, http_client_set_cookies),
     /* Tls
-     *   `{ Ca, Cert }`, or nothing. `Ca` is a **certificate to verify the
-     *   server's against** — the company's own CA on an internal network, or
-     *   the server's own file when it is self-signed, which is exactly the
-     *   case the system store cannot reach and a per-program file can. `Cert`
-     *   is **the server's certificate, pinned**: it must be byte for byte that
-     *   one. Either accepts; `null` when none is set. Both files are read
-     *   where they are assigned, so a wrong path is a mistake on the next line
-     *   rather than on the first internal request. **The system's store is
-     *   still trusted**, and a server it already accepts never reaches the
-     *   check at all — this is a second opinion, not a replacement
+     *   `{ Ca, Cert, ClientCert }`, or nothing. `Ca` is a **certificate to
+     *   verify the server's against** — the company's own CA on an internal
+     *   network, or the server's own file when it is self-signed, which is
+     *   exactly the case the system store cannot reach and a per-program file
+     *   can. `Cert` is **the server's certificate, pinned**: it must be byte
+     *   for byte that one. `ClientCert` is the client's own certificate **and
+     *   its private key** in one PEM, presented when the server asks for one;
+     *   it does not change what the server is trusted against. All three files
+     *   are read where they are assigned, so a wrong path is a mistake on the
+     *   next line rather than on the first internal request. **The system's
+     *   store is still trusted**, and a server it already accepts never
+     *   reaches the check at all — this is a second opinion, not a replacement
      */
     JS_CGETSET_DEF("Tls",             http_client_get_tls, http_client_set_tls),
     /* UserAgent
@@ -4821,14 +4857,23 @@ struct HttpServerData {
     JSValue      handler;   /* Request fn, duplicated -- reported via gc_mark */
     JSValue      ws_handler;/* WebSocket fn, duplicated -- reported via gc_mark */
     GPtrArray   *ws_clients;/* JSValue *: the live server-side WebSockets */
+    char       **ws_protocols; /* subprotocols offered, read at Start */
+    char        *ws_origin;    /* the only Origin allowed, read at Start */
+    guint        ws_keepalive; /* seconds between pings; 0 is off */
     bool         running;
     int          port;       /* declared until Start, actual after */
     char        *url;        /* actual base URL after Start */
+    char        *unix_path;  /* Path; NULL for TCP */
+    bool         unix_bound; /* the socket file is ours to unlink */
     bool         local;      /* loopback only (default) vs all interfaces */
     char        *server_name;
     char        *tls_cert;   /* files; NULL is plain HTTP */
     char        *tls_key;
+    char        *tls_client_ca; /* client certificate CA; NULL none */
+    bool         tls_require_client;
+    GTlsDatabase *tls_db;       /* the client CA database; kept for the server */
     char       **allow;      /* NULL is open; else exact IPs, NULL-terminated */
+    GPtrArray   *allow_masks;/* the CIDR entries of Allow, GInetAddressMask* */
     char        *auth_realm;
     GHashTable  *auth_users; /* user -> pass; NULL is open */
     SoupAuthDomain *auth_domain; /* live while running with Auth (server-owned) */
@@ -4860,7 +4905,8 @@ typedef struct {
     JSValue      on_message;
     JSValue      on_closed;
     JSValue      on_error;
-    JSValue      headers;       /* constructor Headers, duplicated */
+    JSValue      headers;       /* constructor Headers, duplicated; server: the handshake's */
+    JSValue      query;         /* server: the upgrade's query, duplicated */
     char       **protocols;     /* constructor Protocols, NULL-terminated */
     char        *url;
     char        *origin;
@@ -5297,6 +5343,30 @@ static JSValue websocket_get_protocol(JSContext *ctx, JSValueConst this_val)
     return JS_NewString(ctx, p ? p : "");
 }
 
+static JSValue websocket_get_headers(JSContext *ctx, JSValueConst this_val)
+{
+    WebSocketData *w = websocket_data(this_val);
+
+    if (!w || JS_IsUndefined(w->headers) || JS_IsNull(w->headers))
+        return JS_NULL;
+    return JS_DupValue(ctx, w->headers);
+}
+
+static JSValue websocket_get_query(JSContext *ctx, JSValueConst this_val)
+{
+    WebSocketData *w = websocket_data(this_val);
+
+    if (!w || JS_IsUndefined(w->query) || JS_IsNull(w->query))
+        return JS_NULL;
+    return JS_DupValue(ctx, w->query);
+}
+
+static JSValue websocket_get_origin(JSContext *ctx, JSValueConst this_val)
+{
+    WebSocketData *w = websocket_data(this_val);
+    return JS_NewString(ctx, w && w->origin ? w->origin : "");
+}
+
 static JSValue websocket_get_state(JSContext *ctx, JSValueConst this_val)
 {
     WebSocketData *w = websocket_data(this_val);
@@ -5371,6 +5441,7 @@ static JSValue websocket_construct(JSContext *ctx, JSValueConst new_target,
     w->on_closed = JS_UNDEFINED;
     w->on_error  = JS_UNDEFINED;
     w->headers   = JS_UNDEFINED;
+    w->query     = JS_UNDEFINED;
     w->client    = true;
     JS_SetOpaque(obj, w);
 
@@ -5477,6 +5548,7 @@ static void websocket_finalizer(JSRuntime *rt, JSValue v)
     JS_FreeValueRT(rt, w->on_closed);
     JS_FreeValueRT(rt, w->on_error);
     JS_FreeValueRT(rt, w->headers);
+    JS_FreeValueRT(rt, w->query);
     g_strfreev(w->protocols);
     g_free(w->url);
     g_free(w->origin);
@@ -5495,10 +5567,57 @@ static void websocket_gc_mark(JSRuntime *rt, JSValueConst v, JS_MarkFunc *mark)
     JS_MarkValue(rt, w->on_closed, mark);
     JS_MarkValue(rt, w->on_error, mark);
     JS_MarkValue(rt, w->headers, mark);
+    JS_MarkValue(rt, w->query, mark);
+}
+
+static JSValue websocket_headers_from(JSContext *ctx, SoupServerMessage *msg)
+{
+    JSValue obj = JS_NewObject(ctx);
+    SoupMessageHeadersIter it;
+    const char *name;
+    const char *value;
+
+    if (JS_IsException(obj))
+        return obj;
+    soup_message_headers_iter_init(&it, soup_server_message_get_request_headers(msg));
+    while (soup_message_headers_iter_next(&it, &name, &value)) {
+        char *lower = g_ascii_strdown(name, -1);
+
+        JS_SetPropertyStr(ctx, obj, lower, JS_NewString(ctx, value));
+        g_free(lower);
+    }
+    return obj;
+}
+
+static JSValue websocket_query_from(JSContext *ctx, SoupServerMessage *msg)
+{
+    JSValue obj = JS_NewObject(ctx);
+    GUri *uri = soup_server_message_get_uri(msg);
+    const char *query = uri ? g_uri_get_query(uri) : NULL;
+
+    if (JS_IsException(obj))
+        return obj;
+    if (query && *query) {
+        GHashTable *params = g_uri_parse_params(query, -1, "&",
+                                                G_URI_PARAMS_WWW_FORM, NULL);
+
+        if (params) {
+            GHashTableIter it;
+            gpointer k;
+            gpointer v;
+
+            g_hash_table_iter_init(&it, params);
+            while (g_hash_table_iter_next(&it, &k, &v))
+                JS_SetPropertyStr(ctx, obj, (const char *)k, JS_NewString(ctx, (const char *)v));
+            g_hash_table_unref(params);
+        }
+    }
+    return obj;
 }
 
 static JSValue websocket_server_new(JSContext *ctx, HttpServerData *s,
-                                    SoupWebsocketConnection *conn, const char *path)
+                                    SoupWebsocketConnection *conn, const char *path,
+                                    SoupServerMessage *msg)
 {
     JSValue obj = JS_NewObjectClass(ctx, websocket_class_id);
     WebSocketData *w;
@@ -5514,12 +5633,21 @@ static JSValue websocket_server_new(JSContext *ctx, HttpServerData *s,
     w->on_closed = JS_UNDEFINED;
     w->on_error  = JS_UNDEFINED;
     w->headers   = JS_UNDEFINED;
+    w->query     = JS_UNDEFINED;
     w->url       = g_strdup(path ? path : "");
+    w->origin    = g_strdup(soup_websocket_connection_get_origin(conn));
     w->client    = false;
     w->open      = true;
     w->conn      = g_object_ref(conn);
     w->server    = s;
     JS_SetOpaque(obj, w);
+
+    w->headers = websocket_headers_from(ctx, msg);
+    w->query   = websocket_query_from(ctx, msg);
+    if (JS_IsException(w->headers) || JS_IsException(w->query)) {
+        JS_FreeValue(ctx, obj);
+        return JS_EXCEPTION;
+    }
 
     if (!s->ws_clients)
         s->ws_clients = g_ptr_array_new();
@@ -5565,6 +5693,21 @@ static const JSCFunctionListEntry websocket_props[] = {
      *   the subprotocol the handshake agreed on, `""` when there is none
      */
     JS_CGETSET_DEF("Protocol", websocket_get_protocol, NULL),
+    /* Headers
+     *   the handshake's request headers on a server-side connection, lower-case
+     *   like `req.Headers`; the constructor's `Headers`, or `null`, on a client
+     */
+    JS_CGETSET_DEF("Headers", websocket_get_headers, NULL),
+    /* Query
+     *   the query parameters the upgrade arrived with, on a server-side
+     *   connection; `null` on a client
+     */
+    JS_CGETSET_DEF("Query", websocket_get_query, NULL),
+    /* Origin
+     *   the `Origin` the client sent on a server-side connection, or the one
+     *   the constructor set on a client; `""` when there is none
+     */
+    JS_CGETSET_DEF("Origin", websocket_get_origin, NULL),
     /* State
      *   `"Connecting"`, `"Open"`, `"Closing"` or `"Closed"`
      */
@@ -5644,7 +5787,9 @@ static void on_server_websocket(SoupServer *server, SoupServerMessage *msg,
         soup_websocket_connection_close(conn, 1000, "");
         return;
     }
-    ws = websocket_server_new(s->ctx, s, conn, path);
+    if (s->ws_keepalive > 0)
+        soup_websocket_connection_set_keepalive_interval(conn, s->ws_keepalive);
+    ws = websocket_server_new(s->ctx, s, conn, path, msg);
     if (JS_IsException(ws))
         return;
     fn = JS_DupValue(s->ctx, s->ws_handler);
@@ -5787,12 +5932,21 @@ static void http_server_free(JSRuntime *rt, HttpServerData *s)
         JS_FreeValueRT(rt, s->ws_handler);
     if (s->ws_clients)
         g_ptr_array_free(s->ws_clients, TRUE);
+    g_strfreev(s->ws_protocols);
+    g_free(s->ws_origin);
     g_free(s->url);
+    if (s->unix_bound && s->unix_path)
+        g_unlink(s->unix_path);
+    g_free(s->unix_path);
     g_free(s->server_name);
     g_free(s->tls_cert);
     g_free(s->tls_key);
+    g_free(s->tls_client_ca);
+    g_clear_object(&s->tls_db);
     if (s->allow)
         g_strfreev(s->allow);
+    if (s->allow_masks)
+        g_ptr_array_unref(s->allow_masks);
     g_free(s->auth_realm);
     if (s->auth_users)
         g_hash_table_unref(s->auth_users);
@@ -6310,6 +6464,41 @@ static void on_server_early(SoupServer *server, SoupServerMessage *msg,
                      GSIZE_TO_POINTER((gsize)s->max_body));
 }
 
+/* A client certificate the `tls-database` could verify is accepted; one it
+ * could not is refused. Without this the server asks for a certificate and
+ * then rejects every one after the handshake (libsoup's default), which is a
+ * reset on the first request rather than an HTTP error. */
+static gboolean on_server_accept_client_certificate(SoupServerMessage *msg,
+                                                    GTlsCertificate *cert,
+                                                    GTlsCertificateFlags errors,
+                                                    gpointer data)
+{
+    (void)msg;
+    (void)cert;
+    (void)data;
+    return errors == 0;
+}
+
+static void on_server_request_started(SoupServer *server, SoupServerMessage *msg,
+                                      gpointer data)
+{
+    HttpServerData *s = data;
+
+    (void)server;
+    if (s->tls_client_ca)
+        g_signal_connect(msg, "accept-certificate",
+                         G_CALLBACK(on_server_accept_client_certificate), NULL);
+}
+
+/* The one upgrade this server can finish. `Upgrade` is a token list, so the
+ * comparison is by token and case-insensitive: `websocket2` is not WebSocket,
+ * and `h2c` is an ordinary request the handler answers. */
+static bool http_is_websocket_upgrade(SoupServerMessage *msg)
+{
+    return soup_message_headers_header_contains(
+        soup_server_message_get_request_headers(msg), "Upgrade", "websocket");
+}
+
 static void on_server_request(SoupServer *server, SoupServerMessage *msg,
                               const char *path, GHashTable *query, gpointer data)
 {
@@ -6319,14 +6508,30 @@ static void on_server_request(SoupServer *server, SoupServerMessage *msg,
     (void)path;
     /* The gate runs before anything is built: a refused remote never reaches
      * the handler, and answering it is soup's shape, not the handler's. */
-    if (s->allow) {
+    if (s->allow || s->allow_masks) {
         const char *remote = soup_server_message_get_remote_host(msg);
         bool        ok = false;
 
-        for (char **a = s->allow; *a; a++) {
-            if (!strcmp(*a, remote ? remote : "")) {
-                ok = true;
-                break;
+        if (s->allow) {
+            for (char **a = s->allow; *a; a++) {
+                if (!strcmp(*a, remote ? remote : "")) {
+                    ok = true;
+                    break;
+                }
+            }
+        }
+        if (!ok && s->allow_masks && remote && *remote) {
+            GInetAddress *addr = g_inet_address_new_from_string(remote);
+
+            if (addr) {
+                for (guint i = 0; i < s->allow_masks->len; i++) {
+                    if (g_inet_address_mask_matches(
+                            g_ptr_array_index(s->allow_masks, i), addr)) {
+                        ok = true;
+                        break;
+                    }
+                }
+                g_object_unref(addr);
             }
         }
         if (!ok) {
@@ -6451,6 +6656,22 @@ static void on_server_request(SoupServer *server, SoupServerMessage *msg,
         return;
     }
 
+    /*
+     * **An upgrade the handler leaves unanswered belongs to the WebSocket
+     * handler.** soup runs normal handlers before it tries the upgrade, so a
+     * `500` here would make `WebSocket` unreachable; answering (401, 404, a
+     * page) still wins. Only `Upgrade: websocket` is offered: `h2c` or a
+     * custom protocol is an ordinary request this server cannot switch, and
+     * an unanswered one is still the `500` below.
+     */
+    if (!r->answered && !threw && !r->held &&
+        JS_IsFunction(ctx, s->ws_handler) && http_is_websocket_upgrade(msg)) {
+        r->held = false;
+        http_req_release(r);
+        JS_FreeValue(ctx, req);
+        return;
+    }
+
     /* A handler that returns without answering gets a 500: hanging the
      * connection instead would fail silently and forever. */
     if (!r->answered)
@@ -6560,8 +6781,39 @@ static JSValue http_server_set_host(JSContext *ctx, JSValueConst this_val, JSVal
     return JS_UNDEFINED;
 }
 
-static JSValue http_server_get_name(JSContext *ctx, JSValueConst this_val)
+static JSValue http_server_get_path(JSContext *ctx, JSValueConst this_val)
 {
+    HttpServerData *s = http_server_data(this_val);
+
+    if (!s)
+        return JS_ThrowTypeError(ctx, "Path: not an Http server");
+    return JS_NewString(ctx, s->unix_path ? s->unix_path : "");
+}
+
+static JSValue http_server_set_path(JSContext *ctx, JSValueConst this_val, JSValueConst v)
+{
+    HttpServerData *s = http_server_data(this_val);
+    const char     *p;
+
+    if (!s)
+        return JS_ThrowTypeError(ctx, "Path: not an Http server");
+    if (s->running)
+        return JS_ThrowTypeError(ctx, "Path: set before Start");
+    if (JS_IsNull(v) || JS_IsUndefined(v)) {
+        g_free(s->unix_path);
+        s->unix_path = NULL;
+        return JS_UNDEFINED;
+    }
+    p = JS_ToCString(ctx, v);
+    if (!p)
+        return JS_EXCEPTION;
+    g_free(s->unix_path);
+    s->unix_path = p[0] ? g_strdup(p) : NULL;
+    JS_FreeCString(ctx, p);
+    return JS_UNDEFINED;
+}
+
+static JSValue http_server_get_name(JSContext *ctx, JSValueConst this_val){
     HttpServerData *s = http_server_data(this_val);
 
     if (!s)
@@ -6590,31 +6842,49 @@ static JSValue http_server_set_name(JSContext *ctx, JSValueConst this_val, JSVal
     return JS_UNDEFINED;
 }
 
-/* Tls is { Cert, Key } files, or nothing: dups on success. */
+/* Tls is { Cert, Key, ClientCA, RequireClientCert } files, or nothing: dups
+ * on success. `ClientCA` enables client certificates (requested unless
+ * `RequireClientCert` says required, which needs a CA to validate them). */
 static bool http_server_parse_tls(JSContext *ctx, JSValueConst v, const char *who,
-                                  char **cert, char **key)
+                                  char **cert, char **key,
+                                  char **client_ca, bool *require_client)
 {
     JSValue     cv;
     JSValue     kv;
-    const char *cs;
-    const char *ks;
+    JSValue     cav;
+    JSValue     rqv;
+    const char *cs = NULL;
+    const char *ks = NULL;
+    const char *cas = NULL;
+    bool        need = false;
 
     *cert = NULL;
     *key = NULL;
+    *client_ca = NULL;
+    *require_client = false;
     if (JS_IsUndefined(v) || JS_IsNull(v))
         return true;
     if (!JS_IsObject(v) || JS_IsArray(v) || JS_IsFunction(ctx, v)) {
         JS_ThrowTypeError(ctx, "%s: Tls must be an object with Cert and Key", who);
         return false;
     }
-    cv = JS_GetPropertyStr(ctx, v, "Cert");
-    kv = JS_GetPropertyStr(ctx, v, "Key");
-    cs = (JS_IsUndefined(cv) || JS_IsNull(cv)) ? NULL : JS_ToCString(ctx, cv);
-    ks = (JS_IsUndefined(kv) || JS_IsNull(kv)) ? NULL : JS_ToCString(ctx, kv);
+    cv  = JS_GetPropertyStr(ctx, v, "Cert");
+    kv  = JS_GetPropertyStr(ctx, v, "Key");
+    cav = JS_GetPropertyStr(ctx, v, "ClientCA");
+    rqv = JS_GetPropertyStr(ctx, v, "RequireClientCert");
+    cs  = (JS_IsUndefined(cv)  || JS_IsNull(cv))  ? NULL : JS_ToCString(ctx, cv);
+    ks  = (JS_IsUndefined(kv)  || JS_IsNull(kv))  ? NULL : JS_ToCString(ctx, kv);
+    cas = (JS_IsUndefined(cav) || JS_IsNull(cav)) ? NULL : JS_ToCString(ctx, cav);
     if ((!JS_IsUndefined(cv) && !JS_IsNull(cv) && !cs) ||
-        (!JS_IsUndefined(kv) && !JS_IsNull(kv) && !ks)) {
+        (!JS_IsUndefined(kv) && !JS_IsNull(kv) && !ks) ||
+        (!JS_IsUndefined(cav) && !JS_IsNull(cav) && !cas)) {
         JS_FreeValue(ctx, cv);
         JS_FreeValue(ctx, kv);
+        JS_FreeValue(ctx, cav);
+        JS_FreeValue(ctx, rqv);
+        if (cs)  JS_FreeCString(ctx, cs);
+        if (ks)  JS_FreeCString(ctx, ks);
+        if (cas) JS_FreeCString(ctx, cas);
         return false;
     }
     if (!cs || !ks) {
@@ -6623,34 +6893,59 @@ static bool http_server_parse_tls(JSContext *ctx, JSValueConst v, const char *wh
             JS_FreeCString(ctx, cs);
         if (ks)
             JS_FreeCString(ctx, ks);
+        if (cas)
+            JS_FreeCString(ctx, cas);
         JS_FreeValue(ctx, cv);
         JS_FreeValue(ctx, kv);
+        JS_FreeValue(ctx, cav);
+        JS_FreeValue(ctx, rqv);
+        return false;
+    }
+    if (!JS_IsUndefined(rqv) && !JS_IsNull(rqv))
+        need = JS_ToBool(ctx, rqv) > 0;
+    if (need && !cas) {
+        JS_ThrowTypeError(ctx, "%s: RequireClientCert needs a ClientCA", who);
+        JS_FreeCString(ctx, cs);
+        JS_FreeCString(ctx, ks);
+        JS_FreeValue(ctx, cv);
+        JS_FreeValue(ctx, kv);
+        JS_FreeValue(ctx, cav);
+        JS_FreeValue(ctx, rqv);
         return false;
     }
     *cert = g_strdup(cs);
     *key = g_strdup(ks);
+    *client_ca = cas ? g_strdup(cas) : NULL;
+    *require_client = need;
     JS_FreeCString(ctx, cs);
     JS_FreeCString(ctx, ks);
+    if (cas)
+        JS_FreeCString(ctx, cas);
     JS_FreeValue(ctx, cv);
     JS_FreeValue(ctx, kv);
-    if (!*cert || !*key) {
+    JS_FreeValue(ctx, cav);
+    JS_FreeValue(ctx, rqv);
+    if (!*cert || !*key || (cas && !*client_ca)) {
         g_free(*cert);
         g_free(*key);
-        *cert = *key = NULL;
+        g_free(*client_ca);
+        *cert = *key = *client_ca = NULL;
         JS_ThrowPlainError(ctx, "%s: out of memory", who);
         return false;
     }
     return true;
 }
 
-/* Allow is a list of exact IPs, or nothing (open). */
+/* Allow is a list of exact IPs or CIDR blocks, or nothing (open). */
 static bool http_server_parse_allow(JSContext *ctx, JSValueConst v, const char *who,
-                                    char ***out)
+                                    char ***out, GPtrArray **masks_out)
 {
     uint32_t n = 0;
     char   **list;
+    GPtrArray *masks;
 
     *out = NULL;
+    *masks_out = NULL;
     if (JS_IsUndefined(v) || JS_IsNull(v))
         return true;
     if (!JS_IsArray(v)) {
@@ -6665,23 +6960,43 @@ static bool http_server_parse_allow(JSContext *ctx, JSValueConst v, const char *
     }
     JS_FreeValue(ctx, lenv);
     list = g_new0(char *, n + 1);
+    masks = g_ptr_array_new_with_free_func(g_object_unref);
     for (uint32_t i = 0; i < n; i++) {
         JSValue     e = JS_GetPropertyUint32(ctx, v, i);
         const char *s = JS_ToCString(ctx, e);
 
         JS_FreeValue(ctx, e);
         if (!s) {
+            g_ptr_array_unref(masks);
             g_strfreev(list);
             return false;
         }
         list[i] = g_strdup(s);
+        if (strchr(s, '/')) {
+            GInetAddressMask *mask = g_inet_address_mask_new_from_string(s, NULL);
+
+            if (!mask) {
+                JS_ThrowTypeError(ctx, "%s: '%s' is not an address or CIDR", who, s);
+                JS_FreeCString(ctx, s);
+                g_ptr_array_unref(masks);
+                g_strfreev(list);
+                return false;
+            }
+            g_ptr_array_add(masks, mask);
+        }
         JS_FreeCString(ctx, s);
         if (!list[i]) {
+            g_ptr_array_unref(masks);
             g_strfreev(list);
             return false;
         }
     }
+    if (masks->len == 0) {
+        g_ptr_array_unref(masks);
+        masks = NULL;
+    }
     *out = list;
+    *masks_out = masks;
     return true;
 }
 
@@ -6759,6 +7074,9 @@ static JSValue http_server_get_tls(JSContext *ctx, JSValueConst this_val)
     o = JS_NewObject(ctx);
     JS_SetPropertyStr(ctx, o, "Cert", JS_NewString(ctx, s->tls_cert));
     JS_SetPropertyStr(ctx, o, "Key", JS_NewString(ctx, s->tls_key ? s->tls_key : ""));
+    JS_SetPropertyStr(ctx, o, "ClientCA",
+                      JS_NewString(ctx, s->tls_client_ca ? s->tls_client_ca : ""));
+    JS_SetPropertyStr(ctx, o, "RequireClientCert", JS_NewBool(ctx, s->tls_require_client));
     return o;
 }
 
@@ -6767,15 +7085,21 @@ static JSValue http_server_set_tls(JSContext *ctx, JSValueConst this_val, JSValu
     HttpServerData *s = http_server_data(this_val);
     char           *cert = NULL;
     char           *key = NULL;
+    char           *client_ca = NULL;
+    bool            require_client = false;
 
     if (!s)
         return JS_ThrowTypeError(ctx, "Tls: not an Http server");
-    if (!http_server_parse_tls(ctx, v, "Tls", &cert, &key))
+    if (!http_server_parse_tls(ctx, v, "Tls", &cert, &key,
+                               &client_ca, &require_client))
         return JS_EXCEPTION;
     g_free(s->tls_cert);
     g_free(s->tls_key);
+    g_free(s->tls_client_ca);
     s->tls_cert = cert;
     s->tls_key = key;
+    s->tls_client_ca = client_ca;
+    s->tls_require_client = require_client;
     return JS_UNDEFINED;
 }
 
@@ -6800,20 +7124,168 @@ static JSValue http_server_set_allow(JSContext *ctx, JSValueConst this_val, JSVa
 {
     HttpServerData *s = http_server_data(this_val);
     char         **allow = NULL;
+    GPtrArray     *masks = NULL;
 
     if (!s)
         return JS_ThrowTypeError(ctx, "Allow: not an Http server");
-    if (!http_server_parse_allow(ctx, v, "Allow", &allow))
+    if (!http_server_parse_allow(ctx, v, "Allow", &allow, &masks))
         return JS_EXCEPTION;
     if (s->allow)
         g_strfreev(s->allow);
+    if (s->allow_masks)
+        g_ptr_array_unref(s->allow_masks);
     s->allow = allow;
+    s->allow_masks = masks;
+    return JS_UNDEFINED;
+}
+
+/* WebSocketProtocols is a list of names, or nothing. */
+static bool http_server_parse_protocols(JSContext *ctx, JSValueConst v, const char *who,
+                                        char ***out)
+{
+    uint32_t n = 0;
+    char   **list;
+
+    *out = NULL;
+    if (JS_IsUndefined(v) || JS_IsNull(v))
+        return true;
+    if (!JS_IsArray(v)) {
+        JS_ThrowTypeError(ctx, "%s: WebSocketProtocols must be a list", who);
+        return false;
+    }
+    JSValue lenv = JS_GetPropertyStr(ctx, v, "length");
+
+    if (JS_ToUint32(ctx, &n, lenv)) {
+        JS_FreeValue(ctx, lenv);
+        return false;
+    }
+    JS_FreeValue(ctx, lenv);
+    if (n == 0)
+        return true;
+    list = g_new0(char *, n + 1);
+    for (uint32_t i = 0; i < n; i++) {
+        JSValue     e = JS_GetPropertyUint32(ctx, v, i);
+        const char *s;
+
+        if (JS_IsException(e)) {
+            g_strfreev(list);
+            return false;
+        }
+        if (!JS_IsString(e)) {
+            JS_FreeValue(ctx, e);
+            g_strfreev(list);
+            JS_ThrowTypeError(ctx, "%s: every protocol is text", who);
+            return false;
+        }
+        s = JS_ToCString(ctx, e);
+        JS_FreeValue(ctx, e);
+        if (!s) {
+            g_strfreev(list);
+            return false;
+        }
+        list[i] = g_strdup(s);
+        JS_FreeCString(ctx, s);
+        if (!list[i]) {
+            g_strfreev(list);
+            return false;
+        }
+    }
+    *out = list;
+    return true;
+}
+
+static JSValue http_server_get_ws_protocols(JSContext *ctx, JSValueConst this_val)
+{
+    HttpServerData *s = http_server_data(this_val);
+    JSValue         out;
+
+    if (!s)
+        return JS_ThrowTypeError(ctx, "WebSocketProtocols: not an Http server");
+    out = JS_NewArray(ctx);
+    if (s->ws_protocols) {
+        for (uint32_t i = 0; s->ws_protocols[i]; i++)
+            JS_SetPropertyUint32(ctx, out, i, JS_NewString(ctx, s->ws_protocols[i]));
+    }
+    return out;
+}
+
+static JSValue http_server_set_ws_protocols(JSContext *ctx, JSValueConst this_val,
+                                            JSValueConst v)
+{
+    HttpServerData *s = http_server_data(this_val);
+    char         **list = NULL;
+
+    if (!s)
+        return JS_ThrowTypeError(ctx, "WebSocketProtocols: not an Http server");
+    if (s->running)
+        return JS_ThrowTypeError(ctx, "WebSocketProtocols: set before Start");
+    if (!http_server_parse_protocols(ctx, v, "WebSocketProtocols", &list))
+        return JS_EXCEPTION;
+    g_strfreev(s->ws_protocols);
+    s->ws_protocols = list;
+    return JS_UNDEFINED;
+}
+
+static JSValue http_server_get_ws_origin(JSContext *ctx, JSValueConst this_val)
+{
+    HttpServerData *s = http_server_data(this_val);
+
+    if (!s)
+        return JS_ThrowTypeError(ctx, "WebSocketOrigin: not an Http server");
+    return JS_NewString(ctx, s->ws_origin ? s->ws_origin : "");
+}
+
+static JSValue http_server_set_ws_origin(JSContext *ctx, JSValueConst this_val,
+                                         JSValueConst v)
+{
+    HttpServerData *s = http_server_data(this_val);
+    const char     *o;
+
+    if (!s)
+        return JS_ThrowTypeError(ctx, "WebSocketOrigin: not an Http server");
+    if (s->running)
+        return JS_ThrowTypeError(ctx, "WebSocketOrigin: set before Start");
+    if (JS_IsNull(v) || JS_IsUndefined(v)) {
+        g_free(s->ws_origin);
+        s->ws_origin = NULL;
+        return JS_UNDEFINED;
+    }
+    o = JS_ToCString(ctx, v);
+    if (!o)
+        return JS_EXCEPTION;
+    g_free(s->ws_origin);
+    s->ws_origin = o[0] ? g_strdup(o) : NULL;
+    JS_FreeCString(ctx, o);
+    return JS_UNDEFINED;
+}
+
+static JSValue http_server_get_ws_keepalive(JSContext *ctx, JSValueConst this_val)
+{
+    HttpServerData *s = http_server_data(this_val);
+
+    if (!s)
+        return JS_ThrowTypeError(ctx, "WebSocketKeepalive: not an Http server");
+    return JS_NewInt32(ctx, (int32_t)s->ws_keepalive);
+}
+
+static JSValue http_server_set_ws_keepalive(JSContext *ctx, JSValueConst this_val,
+                                            JSValueConst v)
+{
+    HttpServerData *s = http_server_data(this_val);
+    int32_t         n = 0;
+
+    if (!s)
+        return JS_ThrowTypeError(ctx, "WebSocketKeepalive: not an Http server");
+    if (!bta_to_int(ctx, v, "WebSocketKeepalive", &n))
+        return JS_EXCEPTION;
+    if (n < 0)
+        return JS_ThrowRangeError(ctx, "WebSocketKeepalive: %d is negative", n);
+    s->ws_keepalive = (guint)n;
     return JS_UNDEFINED;
 }
 
 static JSValue http_server_get_auth(JSContext *ctx, JSValueConst this_val)
-{
-    HttpServerData *s = http_server_data(this_val);
+{    HttpServerData *s = http_server_data(this_val);
     JSValue         o;
     JSValue         users;
 
@@ -6930,46 +7402,122 @@ static JSValue http_server_start(JSContext *ctx, JSValueConst this_val,
         soup_server_set_tls_certificate(s->server, cert);
         g_object_unref(cert);
     }
+    if (s->tls_client_ca) {
+        GTlsDatabase *db = g_tls_file_database_new(s->tls_client_ca, &err);
+
+        if (!db) {
+            char *detail = g_strdup_printf("Http.Server.Start: cannot read the client CA %s",
+                                           s->tls_client_ca);
+
+            g_clear_error(&err);
+            g_object_unref(s->server);
+            s->server = NULL;
+            JSValue e = JS_ThrowPlainError(ctx, "%s", detail);
+
+            g_free(detail);
+            return e;
+        }
+        soup_server_set_tls_database(s->server, db);
+        g_clear_object(&s->tls_db);
+        s->tls_db = db;
+    } else {
+        g_clear_object(&s->tls_db);
+    }
+    if (s->tls_require_client)
+        soup_server_set_tls_auth_mode(s->server, G_TLS_AUTHENTICATION_REQUIRED);
+    else if (s->tls_client_ca)
+        soup_server_set_tls_auth_mode(s->server, G_TLS_AUTHENTICATION_REQUESTED);
+    if (s->tls_client_ca)
+        g_signal_connect(s->server, "request-started",
+                         G_CALLBACK(on_server_request_started), s);
     SoupServerListenOptions flags = s->tls_cert ? SOUP_SERVER_LISTEN_HTTPS : 0;
 
-    if (s->local)
-        ok = soup_server_listen_local(s->server, (guint)s->port, flags, &err);
-    else
-        ok = soup_server_listen_all(s->server, (guint)s->port, flags, &err);
-    if (!ok) {
-        char *detail = g_strdup_printf("Http.Server.Start: cannot listen on %d: %s",
-                                       s->port, bta_gerror_text(err));
-
-        g_clear_error(&err);
+    if (s->unix_path) {
+#ifdef G_OS_WIN32
         g_object_unref(s->server);
         s->server = NULL;
-        JSValue e = JS_ThrowPlainError(ctx, "%s", detail);
+        return JS_ThrowPlainError(ctx, "Http.Server.Start: a Unix socket is not "
+                                       "available on Windows");
+#else
+        GSocket *sock = g_socket_new(G_SOCKET_FAMILY_UNIX, G_SOCKET_TYPE_STREAM,
+                                     G_SOCKET_PROTOCOL_DEFAULT, &err);
+        GSocketAddress *addr = sock ? g_unix_socket_address_new(s->unix_path) : NULL;
+        bool bound = false;
 
-        g_free(detail);
-        return e;
+        ok = sock && addr;
+        if (ok && !g_socket_bind(sock, addr, TRUE, &err))
+            ok = false;
+        else if (ok) {
+            bound = true;
+            if (!g_socket_listen(sock, &err))
+                ok = false;
+            else if (!soup_server_listen_socket(s->server, sock, flags, &err))
+                ok = false;
+        }
+        if (addr)
+            g_object_unref(addr);
+        if (sock)
+            g_object_unref(sock);
+        if (!ok) {
+            if (bound)
+                g_unlink(s->unix_path);
+            char *detail = g_strdup_printf("Http.Server.Start: cannot listen on %s: %s",
+                                           s->unix_path, bta_gerror_text(err));
+
+            g_clear_error(&err);
+            g_object_unref(s->server);
+            s->server = NULL;
+            JSValue e = JS_ThrowPlainError(ctx, "%s", detail);
+
+            g_free(detail);
+            return e;
+        }
+        s->unix_bound = true;
+        g_free(s->url);
+        s->url = g_strdup_printf("unix:%s", s->unix_path);
+#endif
+    } else {
+        if (s->local)
+            ok = soup_server_listen_local(s->server, (guint)s->port, flags, &err);
+        else
+            ok = soup_server_listen_all(s->server, (guint)s->port, flags, &err);
+        if (!ok) {
+            char *detail = g_strdup_printf("Http.Server.Start: cannot listen on %d: %s",
+                                           s->port, bta_gerror_text(err));
+
+            g_clear_error(&err);
+            g_object_unref(s->server);
+            s->server = NULL;
+            JSValue e = JS_ThrowPlainError(ctx, "%s", detail);
+
+            g_free(detail);
+            return e;
+        }
     }
     if (JS_IsFunction(ctx, s->handler)) {
         soup_server_add_early_handler(s->server, "/", on_server_early, s, NULL);
         soup_server_add_handler(s->server, "/", on_server_request, s, NULL);
     }
     if (JS_IsFunction(ctx, s->ws_handler))
-        soup_server_add_websocket_handler(s->server, "/", NULL, NULL,
+        soup_server_add_websocket_handler(s->server, "/", s->ws_origin, s->ws_protocols,
                                           on_server_websocket, s, NULL);
     s->running = true;
     http_server_apply_auth(s);
 
-    GSList *uris = soup_server_get_uris(s->server);
+    if (!s->unix_path) {
+        GSList *uris = soup_server_get_uris(s->server);
 
-    if (uris && uris->data) {
-        GUri *uri = uris->data;
+        if (uris && uris->data) {
+            GUri *uri = uris->data;
 
-        if (g_uri_get_port(uri) > 0)
-            s->port = g_uri_get_port(uri);
-        g_free(s->url);
-        s->url = g_uri_to_string(uri);
+            if (g_uri_get_port(uri) > 0)
+                s->port = g_uri_get_port(uri);
+            g_free(s->url);
+            s->url = g_uri_to_string(uri);
+        }
+        if (uris)
+            g_slist_free_full(uris, (GDestroyNotify)g_uri_unref);
     }
-    if (uris)
-        g_slist_free_full(uris, (GDestroyNotify)g_uri_unref);
     return JS_UNDEFINED;
 }
 
@@ -6984,6 +7532,10 @@ static void http_server_finish_stop(HttpServerData *s)
         soup_server_disconnect(s->server);
         g_object_unref(s->server);
         s->server = NULL;
+    }
+    if (s->unix_bound && s->unix_path) {
+        g_unlink(s->unix_path);
+        s->unix_bound = false;
     }
     /* Empty again, as before the first Start: a URL nothing is listening on
      * is the answer to a question nobody asked. */
@@ -7074,15 +7626,37 @@ static const JSCFunctionListEntry http_server_props[] = {
     /* Request
      *   assign `(req) => …`. **Required before `Start` unless `WebSocket` is
      *   set**, and replaceable while running — even from inside the handler:
-     *   the running one finishes its request and the next goes to the new one
+     *   the running one finishes its request and the next goes to the new one.
+     *   **An `Upgrade: websocket` it leaves unanswered is offered to
+     *   `WebSocket`**; any other request left unanswered is a `500`
      */
     JS_CGETSET_DEF("Request",    http_server_get_request, http_server_set_request),
     /* WebSocket
      *   assign `(socket) => …`: a `WebSocket` already open, for the upgrade
-     *   path `/`. Set its `OnMessage`/`OnClosed` handlers here; **the handler
-     *   itself is the open event**. `Request` is not required when this is set
+     *   path `/` (which matches every path). Set its `OnMessage`/`OnClosed`
+     *   handlers here; **the handler itself is the open event**. `Request` is
+     *   not required when this is set. **`Request` runs first**: answer (401,
+     *   404…) to refuse, or return without answering to hand the upgrade here
      */
     JS_CGETSET_DEF("WebSocket",  http_server_get_websocket, http_server_set_websocket),
+    /* WebSocketOrigin
+     *   the only `Origin` a WebSocket handshake may come from; `""` (the
+     *   default) accepts any. **Read at `Start`**; assigning it while running
+     *   is refused
+     */
+    JS_CGETSET_DEF("WebSocketOrigin", http_server_get_ws_origin, http_server_set_ws_origin),
+    /* WebSocketProtocols
+     *   the subprotocols the server selects from; `[]` (the default) offers
+     *   none. **Read at `Start`**; assigning it while running is refused
+     */
+    JS_CGETSET_DEF("WebSocketProtocols", http_server_get_ws_protocols,
+                   http_server_set_ws_protocols),
+    /* WebSocketKeepalive
+     *   seconds between keepalive pings, `0` (the default) off. Applies to
+     *   connections made after the assignment
+     */
+    JS_CGETSET_DEF("WebSocketKeepalive", http_server_get_ws_keepalive,
+                   http_server_set_ws_keepalive),
     /* Port
      *   `8080` unless told; **`0` is ephemeral** — read it back after `Start`
      *   to learn which one it got, which is how a test or a one-off tool
@@ -7095,19 +7669,28 @@ static const JSCFunctionListEntry http_server_props[] = {
      *   somebody typed
      */
     JS_CGETSET_DEF("Host",       http_server_get_host, http_server_set_host),
+    /* Path
+     *   a Unix socket path, or `""`. A server with one listens there instead of
+     *   `Host`/`Port`, and `Url` reads `unix:<path>`. Unix only: `Start` refuses
+     *   it on Windows. Set before `Start`
+     */
+    JS_CGETSET_DEF("Path",       http_server_get_path, http_server_set_path),
     /* ServerName
      *   the `Server:` header; `""` for soup's own
      */
     JS_CGETSET_DEF("ServerName", http_server_get_name, http_server_set_name),
     /* Tls
-     *   `{ Cert, Key }` files, or nothing: `https` when set, `null` when not.
-     *   **Missing files fail at `Start`, naming them**
+     *   `{ Cert, Key, ClientCA, RequireClientCert }` files, or nothing:
+     *   `https` when set, `null` when not. **Missing files fail at `Start`,
+     *   naming them**. `ClientCA` validates client certificates and asks for
+     *   one; `RequireClientCert` makes it mandatory, and needs a `ClientCA`
      */
     JS_CGETSET_DEF("Tls",        http_server_get_tls, http_server_set_tls),
     /* Allow
-     *   a list of **exact** IPs, or nothing (open). A refused remote gets
-     *   `403` before the handler runs. Exact means exact: on a dual-stack
-     *   `"any"` server, `::1` is not `127.0.0.1`
+     *   a list of **exact IPs or CIDR blocks**, or nothing (open). A refused
+     *   remote gets `403` before the handler runs. Exact means exact: on a
+     *   dual-stack `"any"` server, `::1` is not `127.0.0.1`; `127.0.0.0/8`
+     *   matches any IPv4 loopback address
      */
     JS_CGETSET_DEF("Allow",      http_server_get_allow, http_server_set_allow),
     /* Auth
@@ -7224,10 +7807,21 @@ static JSValue js_http_server(JSContext *ctx, JSValueConst this_val,
             return JS_EXCEPTION;
         }
 
+        if (!http_text_opt(ctx, opts, "Path", &s->unix_path)) {
+            JS_FreeValue(ctx, obj);
+            return JS_EXCEPTION;
+        }
+        if (s->unix_path && !s->unix_path[0]) {
+            g_free(s->unix_path);
+            s->unix_path = NULL;
+        }
+
         JSValue tv = JS_GetPropertyStr(ctx, opts, "Tls");
 
         if (!JS_IsUndefined(tv) && !JS_IsNull(tv)) {
-            if (!http_server_parse_tls(ctx, tv, "Http.Server", &s->tls_cert, &s->tls_key)) {
+            if (!http_server_parse_tls(ctx, tv, "Http.Server",
+                                       &s->tls_cert, &s->tls_key,
+                                       &s->tls_client_ca, &s->tls_require_client)) {
                 JS_FreeValue(ctx, tv);
                 JS_FreeValue(ctx, obj);
                 return JS_EXCEPTION;
@@ -7238,7 +7832,8 @@ static JSValue js_http_server(JSContext *ctx, JSValueConst this_val,
         JSValue av = JS_GetPropertyStr(ctx, opts, "Allow");
 
         if (!JS_IsUndefined(av) && !JS_IsNull(av)) {
-            if (!http_server_parse_allow(ctx, av, "Http.Server", &s->allow)) {
+            if (!http_server_parse_allow(ctx, av, "Http.Server",
+                                         &s->allow, &s->allow_masks)) {
                 JS_FreeValue(ctx, av);
                 JS_FreeValue(ctx, obj);
                 return JS_EXCEPTION;
