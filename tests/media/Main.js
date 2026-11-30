@@ -181,7 +181,7 @@ function conversions() {
     refused("State of a word that is not one", () => { pipe.State = "Running"; });
 
     print("signals and the bus:");
-    refused("a bus type nobody has", () => pipe.Bus.On("tag", () => {}));
+    refused("a bus type nobody has", () => pipe.Bus.On("taggy", () => {}));
     refused("a bus handler that is not a function", () => pipe.Bus.On("eos", 3));
     refused("a signal nobody has", () => vid.On("pad-addedd", () => {}));
     refused("a bus message as a signal", () => vid.On("eos", () => {}));
@@ -915,6 +915,83 @@ function seekFrame() {
     }));
 }
 
+/* The bus's `tag` message: the tags an element finds, as `Probe.Media`'s
+ * `Tags` (GStreamer's names, no picture, no translated description), with
+ * their scope. `cover.mp3`'s title is an ID3 tag of the whole file, and it
+ * arrives from the sink, scoped to the stream and more than once -- measured,
+ * thirteen messages for 0.3 s, each with what had been found so far. */
+function busTags() {
+    const settle = once((why) => {
+        if (why)
+            fail("the bus's tag message carries the file's tags", why);
+        done();
+    });
+    const pipe = Media.Element("pipeline");
+    const src  = pipe.Add(Media.Element("filesrc", { location: "tests/media/cover.mp3" }));
+    const dec  = pipe.Add(Media.Element("decodebin"));
+    const seen = [];
+
+    owed++;
+    src.Link(dec);
+    dec.On("pad-added", (pad) =>
+        pad.Link(pipe.Add(Media.Element("fakesink", { sync: false, async: false })).Pad("sink")));
+    pipe.Bus.On("tag", (name, tags, scope) => seen.push({ name, tags, scope }));
+    pipe.Bus.On("error", (m, k) => {
+        pipe.State = "Null";
+        settle(m + " (" + k + ")");
+    });
+    pipe.Bus.On("eos", () => {
+        pipe.State = "Null";
+        const titled = seen.find((s) => s.tags.title === "Cover test");
+
+        check("the bus's tag message carries the file's tags",
+              titled !== undefined && titled.tags.artist === "Bintana" &&
+              (titled.scope === "Global" || titled.scope === "Stream"),
+              JSON.stringify(seen.map((s) => [s.name, s.scope, Dictionary.Keys(s.tags)])));
+        check("...with no picture and no translated description in them",
+              seen.every((s) => s.tags.image === undefined &&
+                                s.tags["container-format"] === undefined &&
+                                s.tags["audio-codec"] === undefined));
+        settle();
+    });
+    pipe.State = "Playing";
+}
+
+/* `Duration` and `Position`, asked of a paused graph: once it has prerolled
+ * it knows the length, and it stands at the start; before, neither is known
+ * -- or the answer is a guess `-1` must not pretend to be. */
+function durationPosition() {
+    const settle = once((why) => {
+        if (why)
+            fail("Duration and Position answer after the preroll", why);
+        done();
+    });
+    const pipe = Media.Element("pipeline");
+    const src  = pipe.Add(Media.Element("filesrc", { location: "tests/media/clip.webm" }));
+    const dec  = pipe.Add(Media.Element("decodebin"));
+
+    check("Duration of a graph that has not started is -1", pipe.Duration === -1,
+          String(pipe.Duration));
+    owed++;
+    src.Link(dec);
+    dec.On("pad-added", (pad) =>
+        pad.Link(pipe.Add(Media.Element("fakesink", { async: false })).Pad("sink")));
+    pipe.Bus.On("error", (m, k) => {
+        pipe.State = "Null";
+        settle(m + " (" + k + ")");
+    });
+    pipe.Bus.On("async-done", () => {
+        const length = pipe.Duration, at = pipe.Position;
+
+        pipe.State = "Null";
+        check("Duration and Position answer after the preroll",
+              Math.abs(length - 1.02) < 0.05 && at >= 0 && at < 0.1,
+              `Duration ${length}, Position ${at}`);
+        settle();
+    });
+    pipe.State = "Paused";
+}
+
 function probeTagged() {
     const path   = "/tmp/bintana-media-probe.ogg";
     const settle = once((why) => {
@@ -963,6 +1040,8 @@ function rest() {
     probeFiles();
     probeTagged();
     seekFrame();
+    busTags();
+    durationPosition();
     silent();
     busDrop();
     restart();

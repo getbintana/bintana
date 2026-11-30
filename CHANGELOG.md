@@ -31,6 +31,11 @@ three controls, a handler, a run -- and what got in the way.
   seconds, exactly. `Width` scales with the shape kept, `VideoBitrate` sets
   the picture's. `examples/convert` takes `-ss`, `-w` and `-b:v`, as ffmpeg
   does.
+- **The bus says `tag`, and an `Element` says `Duration` and `Position`.**
+  `Bus.On("tag", (name, tags, scope) => ...)` gives the tags a pipeline
+  finds, in `Probe.Media`'s shape; `Duration` and `Position` are seconds
+  asked of the graph now (`-1` while it cannot say) -- a progress bar and a
+  title for a pipeline of a program's own.
 - **`Element.Seek(seconds)`**, exact and flushing, for a pipeline that is
   Paused or Playing -- what a thumbnail is made with. **A pipeline asked to be
   Paused keeps a `main` running until it has prerolled** (its `async-done`):

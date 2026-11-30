@@ -19504,7 +19504,7 @@
           "Params": 2,
           "Signature": "(type, handler)",
           "Returns": "Bus",
-          "Doc": "one of nine messages, named as GStreamer spells them: `error`, `warning` and `info` call `handler(message, kind)` with `kind` one of `NotFound`, `NotAuthorized`, `Unreachable`, `Decode`, `Error` -- the players' own words -- `eos`, `clock-lost` and `async-done` call `handler()`, `buffering` calls `handler(percent)`, `state-changed` calls `handler(name, state)`, and `element` calls `handler(name, fields)` for a plugin's own message: the `level` element posts `rms`, `peak` and `decay` in dB, an array per channel. `fields` is an object of numbers, strings, booleans and arrays of numbers; a field carrying anything else is left out. `null` takes it off. Handlers run on the main loop, and live as long as the pipeline does: while it plays, or while the program holds it",
+          "Doc": "one of ten messages, named as GStreamer spells them: `error`, `warning` and `info` call `handler(message, kind)` with `kind` one of `NotFound`, `NotAuthorized`, `Unreachable`, `Decode`, `Error` -- the players' own words -- `eos`, `clock-lost` and `async-done` call `handler()`, `buffering` calls `handler(percent)`, `state-changed` calls `handler(name, state)`, and `element` calls `handler(name, fields)` for a plugin's own message: the `level` element posts `rms`, `peak` and `decay` in dB, an array per channel. `fields` is an object of numbers, strings, booleans and arrays of numbers; a field carrying anything else is left out. `tag` calls `handler(name, tags, scope)` when an element finds a file's or a stream's tags: `tags` by GStreamer's names (`title`, `artist`, `track-number`), as `Probe.Media`'s `Tags` are -- a picture and GStreamer's translated descriptions left out -- and `scope` `\"Global\"` or `\"Stream\"`, as the list says of itself. **They arrive more than once and mostly from a sink**: each element that passes the tags on may post them, a sink posts them scoped to its stream (a file's own title included), and a list grows as more is found -- keep the last value of each name. `null` takes it off. Handlers run on the main loop, and live as long as the pipeline does: while it plays, or while the program holds it",
           "Native": true
         }
       ]
@@ -19703,6 +19703,15 @@
           "Native": true
         },
         {
+          "Name": "Duration",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "number",
+          "Doc": "how long the stream is, in seconds, asked of the graph now: `-1` while it cannot say -- before the preroll, a live source, an MP3 whose length is only known once it is read. Read-only",
+          "Native": true
+        },
+        {
           "Name": "Eos",
           "Kind": "Method",
           "Params": 0,
@@ -19745,6 +19754,15 @@
           "Signature": "(name)",
           "Returns": "Pad or null",
           "Doc": "the named pad if it exists *now* -- `src`, `sink`, or a dynamic name like `stream_0` once it has appeared -- and `null` when it does not. What will appear is announced by `On(\"pad-added\")`",
+          "Native": true
+        },
+        {
+          "Name": "Position",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "number",
+          "Doc": "where the stream is, in seconds, asked of the graph now -- a progress bar's value beside `Duration`. `-1` while it cannot say. Read-only",
           "Native": true
         },
         {

@@ -257,7 +257,7 @@ typedef struct BtaBus {
      * call. It is held by the pipeline's wrapper (see MediaClaim), and the
      * watch holds one more for the length of a dispatch. */
     MediaClaim *claim;
-    JSValue     handlers[9];    /* MEDIA_BUS_TYPES order; UNDEFINED for none */
+    JSValue     handlers[10];   /* MEDIA_BUS_TYPES order; UNDEFINED for none */
 #ifdef BTA_HAVE_GST
     GstBus     *bus;            /* one reference */
     GstElement *pipeline;       /* one reference: whose bus, for the claim */
@@ -276,8 +276,12 @@ typedef struct BtaDevice {
 
 static const char *const MEDIA_BUS_TYPES[] = {
     "error", "warning", "info", "eos", "buffering", "state-changed",
-    "clock-lost", "async-done", "element"
+    "clock-lost", "async-done", "element", "tag"
 };
+/* One handler slot per kind: a kind added to the list and not to the array
+ * would be a write past its end, so the build refuses the mismatch. */
+G_STATIC_ASSERT(G_N_ELEMENTS(MEDIA_BUS_TYPES) ==
+                G_N_ELEMENTS(((BtaBus *)0)->handlers));
 
 static GList *elements_live;
 static GList *buses_live;
@@ -315,6 +319,8 @@ static JSValue elem_on(JSContext *ctx, JSValueConst this_val, int argc,
                        JSValueConst *argv);
 static JSValue elem_get_bus(JSContext *ctx, JSValueConst this_val);
 static JSValue elem_get_state(JSContext *ctx, JSValueConst this_val);
+static JSValue elem_get_duration(JSContext *ctx, JSValueConst this_val);
+static JSValue elem_get_position(JSContext *ctx, JSValueConst this_val);
 static JSValue elem_set_state(JSContext *ctx, JSValueConst this_val,
                               JSValueConst val);
 static JSValue pad_get_name(JSContext *ctx, JSValueConst this_val);
@@ -1791,6 +1797,18 @@ static const JSCFunctionListEntry element_props[] = {
      *   actually did is read off the bus -- `state-changed`, `async-done`
      */
     JS_CGETSET_DEF("State", elem_get_state, elem_set_state),
+    /* Duration -> number
+     *   how long the stream is, in seconds, asked of the graph now: `-1`
+     *   while it cannot say -- before the preroll, a live source, an MP3
+     *   whose length is only known once it is read. Read-only
+     */
+    JS_CGETSET_DEF("Duration", elem_get_duration, NULL),
+    /* Position -> number
+     *   where the stream is, in seconds, asked of the graph now -- a
+     *   progress bar's value beside `Duration`. `-1` while it cannot say.
+     *   Read-only
+     */
+    JS_CGETSET_DEF("Position", elem_get_position, NULL),
 };
 
 /* type Pad */
@@ -1817,7 +1835,7 @@ static const JSCFunctionListEntry pad_props[] = {
 /* type Bus */
 static const JSCFunctionListEntry bus_props[] = {
     /* On(type, handler) -> Bus
-     *   one of nine messages, named as GStreamer spells them: `error`,
+     *   one of ten messages, named as GStreamer spells them: `error`,
      *   `warning` and `info` call `handler(message, kind)` with `kind` one of
      *   `NotFound`, `NotAuthorized`, `Unreachable`, `Decode`, `Error` -- the
      *   players' own words -- `eos`, `clock-lost` and `async-done` call
@@ -1826,7 +1844,16 @@ static const JSCFunctionListEntry bus_props[] = {
      *   `handler(name, fields)` for a plugin's own message: the `level`
      *   element posts `rms`, `peak` and `decay` in dB, an array per channel.
      *   `fields` is an object of numbers, strings, booleans and arrays of
-     *   numbers; a field carrying anything else is left out. `null` takes it
+     *   numbers; a field carrying anything else is left out. `tag` calls
+     *   `handler(name, tags, scope)` when an element finds a file's or a
+     *   stream's tags: `tags` by GStreamer's names (`title`, `artist`,
+     *   `track-number`), as `Probe.Media`'s `Tags` are -- a picture and
+     *   GStreamer's translated descriptions left out -- and `scope`
+     *   `"Global"` or `"Stream"`, as the list says of itself. **They arrive
+     *   more than once and mostly from a sink**: each element that passes
+     *   the tags on may post them, a sink posts them scoped to its stream
+     *   (a file's own title included), and a list grows as more is found --
+     *   keep the last value of each name. `null` takes it
      *   off. Handlers run on the main loop, and live as long as the pipeline
      *   does: while it plays, or while the program holds it
      */
@@ -4158,6 +4185,32 @@ static JSValue elem_get_state(JSContext *ctx, JSValueConst this_val)
     return JS_NewString(ctx, MEDIA_STATES[e->state]);
 }
 
+/* Duration and Position are queries, asked now: unlike `State`, which says
+ * what was asked, these are what the graph knows. `-1` is "it cannot say",
+ * the players' word for a live stream. */
+static JSValue elem_time_query(JSContext *ctx, JSValueConst this_val, bool length)
+{
+    BtaElem *e  = elem_this(ctx, this_val);
+    gint64   ns = -1;
+    gboolean ok;
+
+    if (!e)
+        return JS_EXCEPTION;
+    ok = length ? gst_element_query_duration(e->element, GST_FORMAT_TIME, &ns)
+                : gst_element_query_position(e->element, GST_FORMAT_TIME, &ns);
+    return JS_NewFloat64(ctx, ok && ns >= 0 ? (double)ns / GST_SECOND : -1);
+}
+
+static JSValue elem_get_duration(JSContext *ctx, JSValueConst this_val)
+{
+    return elem_time_query(ctx, this_val, true);
+}
+
+static JSValue elem_get_position(JSContext *ctx, JSValueConst this_val)
+{
+    return elem_time_query(ctx, this_val, false);
+}
+
 /* The accounting is not its own watch: an element playing joins the shared
  * one for its bus, and EOS or an error takes it out again (`media_watch_cb`).
  * Keeping two watches on one bus splits the messages between them, which is
@@ -4896,6 +4949,9 @@ static JSValue bus_element_fields(JSContext *ctx, const GstStructure *s)
  * watch (`media_watch_cb`), which has already done the accounting; `b` may
  * be finalised by its own handler, so nothing here touches it after
  * `bus_call`. */
+/* A tag list as JS (the Probe.Media section, below). */
+static JSValue media_tags_object(JSContext *ctx, const GstTagList *list);
+
 static void bus_dispatch(BtaBus *b, GstMessage *msg)
 {
     JSContext *ctx = b->ctx;
@@ -4977,6 +5033,24 @@ static void bus_dispatch(BtaBus *b, GstMessage *msg)
         argv[0] = JS_NewString(ctx, name ? name : "");
         argv[1] = bus_element_fields(ctx, s);
         argc    = 2;
+        break;
+    }
+    case GST_MESSAGE_TAG: {
+        /* The tags an element found, by GStreamer's names: `Probe.Media`'s
+         * conversion, so the two never answer one file two ways. */
+        GstTagList *tags = NULL;
+
+        gst_message_parse_tag(msg, &tags);
+        if (!tags)
+            return;
+        idx     = 9;
+        argv[0] = JS_NewString(ctx, GST_MESSAGE_SRC(msg)
+                                    ? GST_OBJECT_NAME(GST_MESSAGE_SRC(msg)) : "");
+        argv[1] = media_tags_object(ctx, tags);
+        argv[2] = JS_NewString(ctx, gst_tag_list_get_scope(tags) == GST_TAG_SCOPE_GLOBAL
+                                    ? "Global" : "Stream");
+        argc    = 3;
+        gst_tag_list_unref(tags);
         break;
     }
     default:
@@ -5626,6 +5700,17 @@ static void probe_tag_each(const GstTagList *list, const char *tag, gpointer dat
         JS_SetPropertyStr(pt->ctx, pt->obj, tag, js);
 }
 
+/* Every tag of a list as one JS object, as probe_tag_each keeps them: what
+ * `Probe.Media`'s `Tags` and the bus's `tag` message both answer. */
+static JSValue media_tags_object(JSContext *ctx, const GstTagList *list)
+{
+    JSValue   all = JS_NewObject(ctx);
+    ProbeTags pt  = { ctx, all };
+
+    gst_tag_list_foreach(list, probe_tag_each, &pt);
+    return all;
+}
+
 static JSValue probe_tag_text(JSContext *ctx, const GstTagList *tags, const char *tag)
 {
     char   *s   = NULL;
@@ -5762,7 +5847,7 @@ static JSValue probe_answer(JSContext *ctx, ProbeRun *run, GstTagList *tags,
     GstQuery   *q = gst_query_new_seeking(GST_FORMAT_TIME);
     GstCaps    *found;
     const char *container;
-    JSValue     out, audio, video, all;
+    JSValue     out, audio, video;
     uint32_t    na = 0, nv = 0;
     GStatBuf    st;
     bool        sized = g_stat(path, &st) == 0;
@@ -5827,13 +5912,7 @@ static JSValue probe_answer(JSContext *ctx, ProbeRun *run, GstTagList *tags,
     JS_SetPropertyStr(ctx, out, "Audio", audio);
     JS_SetPropertyStr(ctx, out, "Video", video);
 
-    all = JS_NewObject(ctx);
-    {
-        ProbeTags pt = { ctx, all };
-
-        gst_tag_list_foreach(tags, probe_tag_each, &pt);
-    }
-    JS_SetPropertyStr(ctx, out, "Tags", all);
+    JS_SetPropertyStr(ctx, out, "Tags", media_tags_object(ctx, tags));
     return out;
 }
 
@@ -6117,6 +6196,18 @@ static JSValue elem_get_bus(JSContext *ctx, JSValueConst this_val)
 }
 
 static JSValue elem_get_state(JSContext *ctx, JSValueConst this_val)
+{
+    (void)this_val;
+    return media_refuse(ctx);
+}
+
+static JSValue elem_get_duration(JSContext *ctx, JSValueConst this_val)
+{
+    (void)this_val;
+    return media_refuse(ctx);
+}
+
+static JSValue elem_get_position(JSContext *ctx, JSValueConst this_val)
 {
     (void)this_val;
     return media_refuse(ctx);

@@ -17729,7 +17729,7 @@ for ever). `tests/media.sh` sets `MALLOC_PERTURB_=165`, without which
 **Both hosts run it**: `bintana-gui` (the default) through `bintana-gui-media`,
 and the core -- `BINTANA=./build/bintana tests/media.sh` -- through
 `bintana-media`, which a `main` opens on its first touch of `Media`. CI runs it
-both ways, 98 checks each, `decodebin`'s `no-more-pads` among them -- a signal
+both ways, 102 checks each, `decodebin`'s `no-more-pads` among them -- a signal
 with no arguments, which the marshaller used to drop --
 `Application.Parts()`, whose `media` row must be ready exactly when `Media` is
 available, with a file when it is and a reason when not, and `Probe.Media` on the
@@ -17737,7 +17737,8 @@ suite's WAV, on an Ogg it writes with tags, on the cover of an MP3 and a FLAC
 (`tests/media/cover.*`, 0.3 s of a tone and a 16x16 PNG, made with ffmpeg), on
 `Element.Seek` taking the frame at 0.5 s of `tests/media/clip.webm` (a second of a
 moving ball, so it differs from the first) and refusing a negative time and a
-graph in Null, on
+graph in Null, the bus's `tag` message on `cover.mp3`, `Duration` and `Position`
+after a preroll, on
 a missing file and a text file
 (7 checks in a build with no GStreamer or no part installed, where
 `Probe.Media` must refuse rather than answer `null`). It also runs in CI with
