@@ -33424,8 +33424,15 @@ function Main() {
                                      "-subj", "/CN=127.0.0.1",
                                      "-addext", "subjectAltName=IP:127.0.0.1,DNS:localhost"],
                                     { Timeout: 30000 });
+        /* The keys are made per run: leaving them is a directory a run in
+         * /tmp, private keys included (seventeen of them, 2026-11-30). */
+        const tidy = () => {
+            Directory.DeleteTree(dir);
+            check("the socket TLS test leaves no directory behind", !File.IsDir(dir), dir);
+        };
         if (made.ExitCode !== 0 || madeOther.ExitCode !== 0) {
             print(`  (skipping the socket TLS step: openssl exited ${made.ExitCode}/${madeOther.ExitCode})`);
+            tidy();
             return;
         }
 
@@ -33488,6 +33495,7 @@ function Main() {
                     eq("it did not connect", bad.connected, undefined);
                     eq("it was a TLS failure", bad.error, "Tls");
                     server.Stop();
+                    tidy();
                 }, 24000);
             }, 24000);
         }, 24000);

@@ -467,7 +467,8 @@ static void http_log_sync(SoupLogger *logger, SoupLoggerLogLevel level, char dir
 }
 
 /* A session with the constructor-only knobs baked in: soup takes max-conns
- * once and never again, so both of a client's sessions are born with them. */
+ * once and never again, so both of a client's sessions are born with them.
+ * Never NULL: `g_object_new` aborts rather than fail. */
 static SoupSession *http_session_new(int max_conns, int max_per_host,
                                      const char *socket_path)
 {
@@ -4425,21 +4426,8 @@ static JSValue http_client_new(JSContext *ctx, int max_conns, int max_per_host,
     HttpClientData *c = g_new0(HttpClientData, 1);
 
     c->sess = http_session_new(max_conns, max_per_host, socket_path);
-    if (!c->sess) {
-        JS_FreeValue(ctx, obj);
-        g_free(c);
-        g_free(socket_path);
-        return JS_EXCEPTION;
-    }
     /* The blocking twin: same settings, separate pool (see the struct). */
     c->sess_sync = http_session_new(max_conns, max_per_host, socket_path);
-    if (!c->sess_sync) {
-        g_object_unref(c->sess);
-        JS_FreeValue(ctx, obj);
-        g_free(c);
-        g_free(socket_path);
-        return JS_EXCEPTION;
-    }
     c->socket_path = socket_path;   /* the reference moves */
     c->headers = JS_UNDEFINED;
     c->timeout_ms = 0;
