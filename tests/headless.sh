@@ -361,6 +361,24 @@ else
     fail=1
 fi
 
+# `examples/dash`: a page, its API and a WebSocket on one `Http.Server`, the
+# upgrade handed over by a `Request` that leaves it unanswered, driven by the
+# example's own `--selftest` with no browser -- the page, `/api/state` and
+# `/api/history`, the socket's hello, an update and an action, and a wrong
+# token refused. It existed and nothing ran it. A build with no libsoup has no
+# server, and says so; that is that build's answer, not this check's.
+if timeout 60 "$BINTANA_CORE" examples/dash --selftest \
+        >"$tmp/dash.out" 2>"$tmp/dash.err" &&
+   grep -q "dash selftest: ok" "$tmp/dash.out"; then
+    echo "the dash example serves its page, API and socket on one port"
+elif grep -q "built without libsoup" "$tmp/dash.err"; then
+    echo "the dash example needs libsoup, which this build does not have"
+else
+    echo "the dash example's self-test failed:" >&2
+    cat "$tmp/dash.out" "$tmp/dash.err" >&2
+    fail=1
+fi
+
 # The media part in the core: `examples/convert`, the `ffmpeg -i in out` shape,
 # turns the suite's WAV into Ogg Vorbis -- decodebin, a `pad-added` link,
 # `no-more-pads`, an encoder and a muxer, and `eos` -- with no display. Ogg and

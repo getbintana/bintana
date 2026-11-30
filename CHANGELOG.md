@@ -17,8 +17,11 @@ three controls, a handler, a run -- and what got in the way.
   server-side socket carries the handshake's `Headers`, `Query` and `Origin`,
   and `WebSocketOrigin`/`WebSocketProtocols`/`WebSocketKeepalive` shape it.
   `Allow` takes CIDR blocks; `Tls` takes `ClientCA`/`RequireClientCert` and the
-  client presents `ClientCert`; `SocketPath` listens on a Unix socket.
-  `examples/dash` is the one-port dashboard.
+  client presents `ClientCert`; `SocketPath` listens on a Unix socket,
+  clearing one a crash left behind, and `Http.Client({ SocketPath })` speaks
+  to it (or to Docker's). A refused upgrade reaches the client as
+  `Kind: "Handshake"` with the `Status` answered. `examples/dash` is the
+  one-port dashboard, and `tests/headless.sh` runs its self-test.
 - **GStreamer is a runtime part, and a console program has `Media`.** Neither
   `bintana` nor `bintana-gui` links GStreamer any more: `bintana-media` and
   `bintana-gui-media` do, installed beside `bintana-drawing`. A `main` now has

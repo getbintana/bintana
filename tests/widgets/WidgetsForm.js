@@ -33897,11 +33897,86 @@ function Main() {
         client.OnConnected = () => client.Write(
             "GET / HTTP/1.1\r\nHost: local\r\nConnection: close\r\n\r\n");
         client.OnData = (bytes) => { got += bytes.ToText(); };
+        /*
+         * **What is already at the path when a server starts.** A socket
+         * nobody accepts on is what a crash leaves (`Stop` was never reached),
+         * and every start after it was "address in use" until somebody
+         * deleted it; it is cleared now. A socket that accepts is another
+         * server's, and a file that is not a socket is somebody's data: both
+         * are refused and left alone. The stale one is made by a process that
+         * binds and exits without unlinking, which no Bintana listener does.
+         */
+        const checkLeftovers = () => {
+            const live = Http.Server({ SocketPath: sock });
+
+            live.Request = (req) => req.Answer(200, "live");
+            let said = "";
+            try { live.Start(); } catch (e) { said = e.message; }
+            check("a socket another server listens on is refused",
+                  said.includes("another server is listening"), said);
+            eq("...and it keeps answering there", srv.Running, true);
+
+            const data = File.Join(dir, "data.sock");
+
+            File.Save(data, "keep me");
+            const onData = Http.Server({ SocketPath: data });
+
+            onData.Request = (req) => req.Answer(200, "x");
+            said = "";
+            try { onData.Start(); } catch (e) { said = e.message; }
+            check("a file that is not a socket is refused",
+                  said.includes("is not a socket"), said);
+            eq("...and left as it was", File.Load(data), "keep me");
+
+            said = "";
+            try { Http.Client({ SocketPath: "/" + "x".repeat(120) }); } catch (e) { said = e.message; }
+            check("a path longer than a Unix socket can name is refused, not cut",
+                  said.includes("bytes a Unix socket can name"), said);
+
+            if (!Application.HasCommand("python3")) {
+                print("  (skipping the stale-socket step: it needs python3)");
+                watchdog.Stop();
+                done();
+                return;
+            }
+            const stale = File.Join(dir, "stale.sock");
+            const made = Exec.Wait(["python3", "-c",
+                "import socket,sys; s=socket.socket(socket.AF_UNIX); s.bind(sys.argv[1])",
+                stale], { Timeout: 10000 });
+
+            check("a stale socket was left behind", made.ExitCode === 0 && File.Exists(stale),
+                  made.Error || made.Output);
+            const again = Http.Server({ SocketPath: stale });
+
+            again.Request = (req) => req.Answer(200, "again");
+            said = "";
+            try { again.Start(); } catch (e) { said = e.message; }
+            eq("a socket a crash left behind is cleared, and the server starts",
+               said || again.Running, true);
+            if (again.Running) again.Stop();
+            watchdog.Stop();
+            done();
+        };
+
+        /* `Http.Client`'s own `SocketPath`: every connection goes to the
+         * socket, and the URL only says what is asked and of whom. */
+        const checkClient = () => {
+            const viaSocket = Http.Client({ SocketPath: sock, Timeout: LOOPBACK });
+
+            eq("a client's SocketPath reads back", viaSocket.SocketPath, sock);
+            throws("...and is constructor-only", () => { viaSocket.SocketPath = other; });
+            srv.Request = (req) => req.Answer(200, `${req.Path} for ${req.Headers["host"]}`);
+            viaSocket.Get("http://example.invalid/over", (r) => {
+                eq("an Http.Client speaks to the server over its socket",
+                   r.Body.ToText(), "/over for example.invalid");
+                checkLeftovers();
+            }, (e) => done(`the Http.Client over the socket errored: ${e.Kind}: ${e.Message}`));
+        };
+
         client.OnClosed = () => {
             check("the socket server answers", got.includes("HTTP/1.1 200"), got);
             check("...with its body", got.includes("sock"), got);
-            watchdog.Stop();
-            done();
+            checkClient();
         };
         client.OnError = (e) => done(`the Unix client errored: ${e.Kind}: ${e.Message}`);
         client.Connect();

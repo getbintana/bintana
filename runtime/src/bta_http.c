@@ -19,6 +19,17 @@
 
 #include <glib/gstdio.h>
 #include <string.h>
+#ifndef G_OS_WIN32
+#include <sys/un.h>
+/*
+ * **What a Unix socket can name: `sun_path` less its NUL, 107 bytes on
+ * Linux.** GLib cuts a longer path to fit and says nothing, so a server
+ * bound a socket somewhere else than its `SocketPath` and a second one was
+ * told "address in use" about a path that did not exist (2026-11-30). Both
+ * ends refuse it instead.
+ */
+#define HTTP_UNIX_PATH_MAX (sizeof(((struct sockaddr_un *)0)->sun_path) - 1)
+#endif
 
 #ifdef BTA_HAVE_SOUP
 #include <libsoup/soup.h>
@@ -186,6 +197,7 @@ typedef struct {
     int           idle_ms;   /* 0 is soup's own default (60 s) */
     int           max_conns;     /* constructor-only: soup takes them once */
     int           max_per_host;
+    char         *socket_path;   /* constructor-only: every connection goes there */
     goffset       max_size;  /* `MaxSize`: what an answer may hold in memory; 0 none */
 } HttpClientData;
 
@@ -374,6 +386,7 @@ static void http_client_finalizer(JSRuntime *rt, JSValue v)
     http_tls_unref(c->tls);
     g_free(c->proxy_url);
     g_free(c->base_url);
+    g_free(c->socket_path);
     /* The runtime is what a finalizer is handed, and freeing against it is
      * what the value wants -- no context has to be kept beside it. */
     JS_FreeValueRT(rt, c->headers);
@@ -466,12 +479,28 @@ static void http_log_sync(SoupLogger *logger, SoupLoggerLogLevel level, char dir
 
 /* A session with the constructor-only knobs baked in: soup takes max-conns
  * once and never again, so both of a client's sessions are born with them. */
-static SoupSession *http_session_new(int max_conns, int max_per_host)
+static SoupSession *http_session_new(int max_conns, int max_per_host,
+                                     const char *socket_path)
 {
+    /* **`SocketPath` is soup's `remote-connectable`**: every connection the
+     * session opens goes to that socket, whatever host the URL names (it
+     * still says who the request is for, in `Host:`). Construct-only in soup
+     * too, which is why it is a constructor option here. */
+#ifdef G_OS_WIN32
+    GSocketConnectable *remote = NULL;     /* refused by the constructor */
+
+    (void)socket_path;
+#else
+    GSocketConnectable *remote = socket_path
+        ? G_SOCKET_CONNECTABLE(g_unix_socket_address_new(socket_path)) : NULL;
+#endif
     SoupSession *sess = soup_session_new_with_options(
         "max-conns", (guint)max_conns,
         "max-conns-per-host", (guint)max_per_host,
+        remote ? "remote-connectable" : NULL, remote,
         NULL);
+
+    g_clear_object(&remote);
 
     /* `Http.Client()` with no options never reaches the apply below, so the
      * session is born asking the system -- this runtime's resolver, like
@@ -515,7 +544,12 @@ static void http_client_apply_session(HttpClientData *c)
          * default alone. */
         if (c->idle_ms > 0)
             soup_session_set_idle_timeout(pair[i], (guint)((c->idle_ms + 999) / 1000));
-        if (c->proxy_url) {
+        if (c->socket_path) {
+            /* A local socket is never reached through a proxy. */
+            resolver = G_PROXY_RESOLVER(g_simple_proxy_resolver_new(NULL, NULL));
+            soup_session_set_proxy_resolver(pair[i], resolver);
+            g_object_unref(resolver);
+        } else if (c->proxy_url) {
             /* Ours, for every URI: a proxy of our own beats the system's. */
             resolver = G_PROXY_RESOLVER(g_simple_proxy_resolver_new(c->proxy_url, NULL));
             soup_session_set_proxy_resolver(pair[i], resolver);
@@ -3127,7 +3161,17 @@ static JSValue http_client_set_const(JSContext *ctx, JSValueConst this_val, JSVa
 
     if (!c)
         return JS_ThrowTypeError(ctx, "not an Http client");
-    return JS_ThrowTypeError(ctx, "MaxConns and MaxPerHost are constructor-only");
+    return JS_ThrowTypeError(ctx, "MaxConns, MaxPerHost and SocketPath are "
+                                  "constructor-only");
+}
+
+static JSValue http_client_get_socketpath(JSContext *ctx, JSValueConst this_val)
+{
+    HttpClientData *c = http_client_data(this_val);
+
+    if (!c)
+        return JS_ThrowTypeError(ctx, "SocketPath: not an Http client");
+    return JS_NewString(ctx, c->socket_path ? c->socket_path : "");
 }
 
 static JSValue http_client_get_cookies(JSContext *ctx, JSValueConst this_val)
@@ -4270,6 +4314,15 @@ static const JSCFunctionListEntry http_client_props[] = {
      *   how many of those to one host, `2` unless told. Likewise
      */
     JS_CGETSET_DEF("MaxPerHost",      http_client_get_maxperhost, http_client_set_const),
+    /* SocketPath
+     *   a Unix socket every connection goes to instead of the URL's host and
+     *   port, or `""`: an `Http.Server` with a `SocketPath`, Docker's
+     *   `/var/run/docker.sock`. The URL still names the request --
+     *   `"http://localhost/info"` -- and its host is sent in `Host:`; no
+     *   proxy is asked. **Constructor-only**, as soup takes it; Unix only:
+     *   the constructor refuses it on Windows
+     */
+    JS_CGETSET_DEF("SocketPath",      http_client_get_socketpath, http_client_set_const),
     /* Arities match the shorthands on `Http` for the same verbs: the same
      * call written two ways reports the same `length`. */
     /* Request(method, url, [body], [opts], onDone, [onError]) -> { Running, TimedOut, Url, Method, Stop }
@@ -4369,30 +4422,36 @@ static const JSCFunctionListEntry http_client_props[] = {
 
 /* ------------------------------------------------------- Http global */
 
-static JSValue http_client_new(JSContext *ctx, int max_conns, int max_per_host)
+static JSValue http_client_new(JSContext *ctx, int max_conns, int max_per_host,
+                               char *socket_path)
 {
     JSValue proto = JS_GetClassProto(ctx, http_client_class_id);
     JSValue obj = JS_NewObjectProtoClass(ctx, proto, http_client_class_id);
 
     JS_FreeValue(ctx, proto);
-    if (JS_IsException(obj))
+    if (JS_IsException(obj)) {
+        g_free(socket_path);
         return obj;
+    }
     HttpClientData *c = g_new0(HttpClientData, 1);
 
-    c->sess = http_session_new(max_conns, max_per_host);
+    c->sess = http_session_new(max_conns, max_per_host, socket_path);
     if (!c->sess) {
         JS_FreeValue(ctx, obj);
         g_free(c);
+        g_free(socket_path);
         return JS_EXCEPTION;
     }
     /* The blocking twin: same settings, separate pool (see the struct). */
-    c->sess_sync = http_session_new(max_conns, max_per_host);
+    c->sess_sync = http_session_new(max_conns, max_per_host, socket_path);
     if (!c->sess_sync) {
         g_object_unref(c->sess);
         JS_FreeValue(ctx, obj);
         g_free(c);
+        g_free(socket_path);
         return JS_EXCEPTION;
     }
+    c->socket_path = socket_path;   /* the reference moves */
     c->headers = JS_UNDEFINED;
     c->timeout_ms = 0;
     c->follow = true;
@@ -4461,7 +4520,31 @@ static JSValue js_http_client(JSContext *ctx, JSValueConst this_val,
                 "Http.Client: MaxConns and MaxPerHost count connections, so 1 at least");
         }
     }
-    JSValue obj = http_client_new(ctx, max_conns, max_per_host);
+    /* `SocketPath` is soup's construct-only `remote-connectable`: read here,
+     * before either session exists. */
+    char *socket_path = NULL;
+
+    if (JS_IsObject(opts) && !http_text_opt(ctx, opts, "SocketPath", &socket_path))
+        return JS_EXCEPTION;
+    if (socket_path && !socket_path[0])
+        g_clear_pointer(&socket_path, g_free);
+#ifdef G_OS_WIN32
+    if (socket_path) {
+        g_free(socket_path);
+        return JS_ThrowPlainError(ctx, "Http.Client: a Unix socket is not available "
+                                       "on Windows");
+    }
+#else
+    if (socket_path && strlen(socket_path) > HTTP_UNIX_PATH_MAX) {
+        JSValue e = bta_throw_text(ctx, "Http.Client: '%s' is longer than the %u "
+                                        "bytes a Unix socket can name",
+                                   socket_path, (unsigned)HTTP_UNIX_PATH_MAX);
+
+        g_free(socket_path);
+        return e;
+    }
+#endif
+    JSValue obj = http_client_new(ctx, max_conns, max_per_host, socket_path);
 
     if (JS_IsException(obj))
         return obj;
@@ -7476,6 +7559,52 @@ static JSValue http_server_set_request(JSContext *ctx, JSValueConst this_val, JS
     return JS_UNDEFINED;
 }
 
+#ifndef G_OS_WIN32
+/*
+ * **A socket file a crash left behind is cleared; anything else at the path
+ * is not ours.** `Stop` removes the file, but a process that died first left
+ * it, and `bind` then refused with "address in use" for a server that is not
+ * there -- every start after a crash failed until somebody deleted it by hand.
+ * Asking the file is the usual answer: a socket nobody accepts on
+ * (`ECONNREFUSED`) is stale and goes; one that accepts is another server's,
+ * and a file that is not a socket is somebody's data. NULL when the path is
+ * free now, else the reason it is not.
+ */
+static const char *http_unix_clear_stale(const char *path)
+{
+    GStatBuf        st;
+    GSocket        *probe;
+    GSocketAddress *addr;
+    GError         *err = NULL;
+    bool            accepted;
+    bool            refused;
+
+    if (g_lstat(path, &st) != 0)
+        return NULL;                        /* nothing there */
+    if (!S_ISSOCK(st.st_mode))
+        return "it is there and is not a socket";
+
+    probe = g_socket_new(G_SOCKET_FAMILY_UNIX, G_SOCKET_TYPE_STREAM,
+                         G_SOCKET_PROTOCOL_DEFAULT, NULL);
+    if (!probe)
+        return NULL;                        /* let bind say what is wrong */
+    addr     = g_unix_socket_address_new(path);
+    accepted = g_socket_connect(probe, addr, NULL, &err);
+    refused  = !accepted && g_error_matches(err, G_IO_ERROR,
+                                            G_IO_ERROR_CONNECTION_REFUSED);
+    g_clear_error(&err);
+    g_object_unref(addr);
+    g_socket_close(probe, NULL);
+    g_object_unref(probe);
+
+    if (accepted)
+        return "another server is listening there";
+    if (refused)
+        g_unlink(path);                     /* stale: nobody accepts */
+    return NULL;
+}
+#endif
+
 static JSValue http_server_start(JSContext *ctx, JSValueConst this_val,
                                  int argc, JSValueConst *argv)
 {
@@ -7552,6 +7681,27 @@ static JSValue http_server_start(JSContext *ctx, JSValueConst this_val,
         return JS_ThrowPlainError(ctx, "Http.Server.Start: a Unix socket is not "
                                        "available on Windows");
 #else
+        if (strlen(s->unix_path) > HTTP_UNIX_PATH_MAX) {
+            JSValue e = bta_throw_text(ctx, "Http.Server.Start: '%s' is longer than "
+                                            "the %u bytes a Unix socket can name",
+                                       s->unix_path, (unsigned)HTTP_UNIX_PATH_MAX);
+
+            g_object_unref(s->server);
+            s->server = NULL;
+            return e;
+        }
+
+        const char *stale_why = http_unix_clear_stale(s->unix_path);
+
+        if (stale_why) {
+            JSValue e = bta_throw_text(ctx, "Http.Server.Start: cannot listen on "
+                                            "'%s': %s", s->unix_path, stale_why);
+
+            g_object_unref(s->server);
+            s->server = NULL;
+            return e;
+        }
+
         GSocket *sock = g_socket_new(G_SOCKET_FAMILY_UNIX, G_SOCKET_TYPE_STREAM,
                                      G_SOCKET_PROTOCOL_DEFAULT, &err);
         GSocketAddress *addr = sock ? g_unix_socket_address_new(s->unix_path) : NULL;
@@ -7782,8 +7932,12 @@ static const JSCFunctionListEntry http_server_props[] = {
     JS_CGETSET_DEF("Host",       http_server_get_host, http_server_set_host),
     /* SocketPath
      *   a Unix socket path, or `""`. A server with one listens there instead of
-     *   `Host`/`Port`, and `Url` reads `unix:<path>`. Unix only: `Start` refuses
-     *   it on Windows. Set before `Start`
+     *   `Host`/`Port`, and `Url` reads `unix:<path>`; `Stop` removes the file.
+     *   **A socket a crash left behind is cleared at `Start`**; one another
+     *   server listens on, a file that is not a socket, and a path past the
+     *   107 bytes a socket can name are refused. An `Http.Client` with the
+     *   same `SocketPath` talks to it. Unix only: `Start` refuses it on
+     *   Windows. Set before `Start`
      */
     JS_CGETSET_DEF("SocketPath", http_server_get_path, http_server_set_path),
     /* ServerName

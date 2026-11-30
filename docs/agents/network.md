@@ -654,6 +654,25 @@ each rule below; read it before changing a level.
   `GSocket` and hands it to `soup_server_listen_socket`; `Url` reads
   `unix:<path>`; `Stop` and the finaliser unlink the file. Windows refuses at
   `Start`, and `SocketPath` is fixed before `Start` because the listener holds it.
+- **What is at the path when it starts is asked, not guessed**
+  (`http_unix_clear_stale`). A live socket and a stale one look the same to
+  `lstat`, but not to `connect`: one accepts, and the other is
+  `ECONNREFUSED`, which is what a crashed server leaves -- and every `Start`
+  after the crash said "address in use" until somebody deleted the file. The
+  stale one is unlinked; a live one and a file that is not a socket are
+  refused and left. `ServerSocket` (below) still refuses any existing path.
+- **GLib cuts a Unix socket path that does not fit `sun_path` and says
+  nothing** (107 bytes on Linux): a server bound somewhere other than its
+  `SocketPath`, and a second one was told "address in use" about a file that
+  did not exist. Found with a scratch directory's path, 2026-11-30.
+  `Http.Server` and `Http.Client` refuse the long path (`HTTP_UNIX_PATH_MAX`);
+  `Socket`'s own `Path` has not been held to it yet.
+- **`Http.Client`'s `SocketPath` is soup's `remote-connectable`**, a
+  construct-only session property: both sessions are born with a
+  `GUnixSocketAddress`, every connection goes there, and the URL's host is
+  only the `Host:` header. A proxy is never asked. A `GetWait` against an
+  `Http.Server` in the same process hangs until its timeout, over a socket
+  as over TCP: the server answers on the loop the Wait is blocking.
 - **The server holds its WebSocket wrappers in a `GPtrArray` of `JSValue *`,
   not `JSValue`.** A `JSValue` is a struct, which `g_ptr_array_add` cannot
   take; the slot is allocated, duplicated, marked in `gc_mark`, and freed when

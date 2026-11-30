@@ -20068,6 +20068,15 @@
           "Native": true
         },
         {
+          "Name": "SocketPath",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "a Unix socket every connection goes to instead of the URL's host and port, or `\"\"`: an `Http.Server` with a `SocketPath`, Docker's `/var/run/docker.sock`. The URL still names the request -- `\"http://localhost/info\"` -- and its host is sent in `Host:`; no proxy is asked. **Constructor-only**, as soup takes it; Unix only: the constructor refuses it on Windows",
+          "Native": true
+        },
+        {
           "Name": "Stream",
           "Kind": "Method",
           "Params": 2,
@@ -20218,7 +20227,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "",
-          "Doc": "a Unix socket path, or `\"\"`. A server with one listens there instead of `Host`/`Port`, and `Url` reads `unix:<path>`. Unix only: `Start` refuses it on Windows. Set before `Start`",
+          "Doc": "a Unix socket path, or `\"\"`. A server with one listens there instead of `Host`/`Port`, and `Url` reads `unix:<path>`; `Stop` removes the file. **A socket a crash left behind is cleared at `Start`**; one another server listens on, a file that is not a socket, and a path past the 107 bytes a socket can name are refused. An `Http.Client` with the same `SocketPath` talks to it. Unix only: `Start` refuses it on Windows. Set before `Start`",
           "Native": true
         },
         {
