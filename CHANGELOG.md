@@ -433,6 +433,11 @@ three controls, a handler, a run -- and what got in the way.
 
 ### Examples
 
+- **`wizard`**: a sign-up in steps on a `Switcher` with no strip, bound to a
+  `.record`: each step is checked before the next -- the field's own refusal,
+  the record's `Validate()`, and the rules only the form knows -- and the
+  first complaint is said under the step with the focus taken to its control.
+  Uses `LevelBar`, `Expander`, `Switch` and a masked `TextBox`.
 - **`launcher`**: other programs run three ways -- `Exec` into a log line by
   line with stderr marked, `Terminal` on a pty for what is typed into,
   `Exec.Wait` for an answer now -- with no shell anywhere, and the example

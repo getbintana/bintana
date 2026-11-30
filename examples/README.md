@@ -42,11 +42,12 @@ Every control there is, a window with a menu bar and commands, then the ones you
 
 ## 3. Data and records
 
-Records, exact money and tables: a form bound to a record, a sheet edited in its cells, a grid over a year of sales, SQLite by hand and a database server through ODBC.
+Records, exact money and tables: a form bound to a record, a sign-up checked step by step, a sheet edited in its cells, a grid over a year of sales, SQLite by hand and a database server through ODBC.
 
 | example | level | what it shows |
 |---|---|---|
 | [bound](bound/) | intermediate | A form that edits a record: the shape in a file, a control per field, and the loop gone |
+| [wizard](wizard/) | intermediate | A sign-up in steps: a Record says what each field accepts, the form is bound to it, each step is checked before the next, and every refusal is said beside the field it is about |
 | [quote](quote/) | intermediate | A quote: Record declares the shape once, Decimal keeps the money exact, and Split hands out the remainder |
 | [table](table/) | intermediate | TableView, three ways: rows it holds, rows it does not, and rows that nest |
 | [plan](plan/) | intermediate | A task sheet edited in its cells: a number, a date, a tick, a list and a dialog, and the phases' rows shut where their values are their tasks' |

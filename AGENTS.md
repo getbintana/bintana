@@ -250,7 +250,8 @@ in JS declares the same through `static Events`, `static Options`,
 
 **A class answers about itself with no control built** —
 `Widget.PropertyNames/Methods/EventNames/Members(type, …)` resolve the name
-like `Widget.New` and never touch GTK (they work in a console project).
+like `Widget.New` and never touch GTK (they answer before any form is shown;
+a `main` project runs in the core, which has no `Widget` at all).
 
 **A project declares `startup` or `main`.** `main` names a function, never
 initialises GTK, cannot make a widget, and ends when nothing is owed an answer.

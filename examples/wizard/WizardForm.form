@@ -1,0 +1,115 @@
+{
+  "format": "bintana-form/1",
+  "class": "WizardForm",
+  "properties": {
+    "Arrangement": "Vertical",
+    "Height": 480,
+    "Icon": "contact-new-symbolic",
+    "Record": "Signup",
+    "Text": "Sign up",
+    "Width": 520
+  },
+  "children": [
+    {
+      "type": "Panel",
+      "name": "PnlHead",
+      "properties": { "Arrangement": "Vertical", "Margin": 16, "Spacing": 8 },
+      "children": [
+        { "type": "Label", "name": "LblStep", "properties": { "HAlign": "Start", "Style": "title-4", "Text": "" } },
+        { "type": "LevelBar", "name": "Progress", "properties": { "Max": 4, "Min": 0, "Mode": "Discrete", "Value": 1 } }
+      ]
+    },
+    {
+      "type": "Switcher",
+      "name": "Steps",
+      "properties": { "Expand": true, "Strip": "None" },
+      "children": [
+        {
+          "type": "Panel",
+          "name": "PgWho",
+          "properties": { "Arrangement": "Vertical", "Margin": 16, "Spacing": 12 },
+          "children": [
+            {
+              "type": "Grid",
+              "name": "GrdWho",
+              "properties": { "ColumnSpacing": 12, "Columns": 2, "RowSpacing": 8 },
+              "children": [
+                { "type": "Label", "name": "LblName", "properties": { "For": "TxtName", "HAlign": "Start", "Text": "Name" } },
+                { "type": "TextBox", "name": "TxtName", "properties": { "DataField": "Name", "HExpand": true } },
+                { "type": "Label", "name": "LblEmail", "properties": { "For": "TxtEmail", "HAlign": "Start", "Text": "Email" } },
+                { "type": "TextBox", "name": "TxtEmail", "properties": { "DataField": "Email", "HExpand": true, "Placeholder": "you@example.org", "Purpose": "Email" } },
+                { "type": "Label", "name": "LblBorn", "properties": { "For": "DtBorn", "HAlign": "Start", "Text": "Born" } },
+                { "type": "DatePicker", "name": "DtBorn", "properties": { "DataField": "Born", "HAlign": "Start" } }
+              ]
+            },
+            {
+              "type": "Expander",
+              "name": "ExpWhy",
+              "properties": { "Arrangement": "Vertical", "HAlign": "Fill", "Text": "Why the date of birth?" },
+              "children": [
+                { "type": "Label", "name": "LblWhy", "properties": { "HAlign": "Fill", "HExpand": true, "Style": "dim-label", "Text": "Because the sign-up is for people of 18 or more, and asking is the only way to know. It is not shown to anybody.", "Wrap": true } }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "Panel",
+          "name": "PgWhere",
+          "properties": { "Arrangement": "Vertical", "Margin": 16 },
+          "children": [
+            {
+              "type": "Grid",
+              "name": "GrdWhere",
+              "properties": { "ColumnSpacing": 12, "Columns": 2, "RowSpacing": 8 },
+              "children": [
+                { "type": "Label", "name": "LblCountry", "properties": { "For": "CmbCountry", "HAlign": "Start", "Text": "Country" } },
+                { "type": "ComboBox", "name": "CmbCountry", "properties": { "DataField": "Country", "HExpand": true } },
+                { "type": "Label", "name": "LblCity", "properties": { "For": "TxtCity", "HAlign": "Start", "Text": "City" } },
+                { "type": "TextBox", "name": "TxtCity", "properties": { "DataField": "City", "HExpand": true } },
+                { "type": "Label", "name": "LblPhone", "properties": { "For": "TxtPhone", "HAlign": "Start", "Text": "Phone" } },
+                { "type": "TextBox", "name": "TxtPhone", "properties": { "DataField": "Phone", "HExpand": true, "Mask": "+00 00 0000-0000", "Placeholder": "optional", "Purpose": "Phone" } }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "Panel",
+          "name": "PgTerms",
+          "properties": { "Arrangement": "Vertical", "Margin": 16, "Spacing": 12 },
+          "children": [
+            { "type": "Label", "name": "LblTerms", "properties": { "HAlign": "Start", "Text": "The terms are the Bintana End-User Agreement of Absolutely No Consequence -- a joke, which examples/pdf draws -- and accepting them binds you to nothing.", "Wrap": true } },
+            { "type": "CheckButton", "name": "ChkTerms", "properties": { "DataField": "Terms", "Text": "I accept the terms" } },
+            {
+              "type": "Panel",
+              "name": "RowNews",
+              "properties": { "Arrangement": "Horizontal", "Spacing": 12 },
+              "children": [
+                { "type": "Switch", "name": "SwNews", "properties": { "DataField": "News", "VAlign": "Center" } },
+                { "type": "Label", "name": "LblNews", "properties": { "For": "SwNews", "HAlign": "Start", "Text": "Send me news, at most once a month" } }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "Panel",
+          "name": "PgCheck",
+          "properties": { "Arrangement": "Vertical", "Margin": 16 },
+          "children": [
+            { "type": "Label", "name": "LblSummary", "properties": { "HAlign": "Start", "Markup": true, "Selectable": true, "Text": "", "VAlign": "Start", "Wrap": true } }
+          ]
+        }
+      ]
+    },
+    { "type": "Label", "name": "LblError", "properties": { "HAlign": "Start", "Margin": 8, "Style": "error", "Text": "", "Wrap": true } },
+    {
+      "type": "Panel",
+      "name": "PnlButtons",
+      "properties": { "Arrangement": "Horizontal", "HAlign": "End", "Margin": 12, "Spacing": 8 },
+      "children": [
+        { "type": "Button", "name": "BtnCancel", "properties": { "Cancel": true, "Text": "Cancel" } },
+        { "type": "Button", "name": "BtnBack", "properties": { "Text": "Back" } },
+        { "type": "Button", "name": "BtnNext", "properties": { "Default": true, "Style": "suggested-action", "Text": "Next" } }
+      ]
+    }
+  ]
+}

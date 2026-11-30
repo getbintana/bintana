@@ -1,0 +1,15 @@
+{
+  "format": "bta-record/1",
+  "class": "Signup",
+  "naming": "same",
+  "fields": {
+    "Name": { "kind": "text", "required": true, "max": 60 },
+    "Email": { "kind": "text", "required": true, "max": 120 },
+    "Born": { "kind": "date", "required": true },
+    "Country": { "kind": "enum", "values": ["Argentina", "Chile", "Mexico", "Spain", "Uruguay", "Elsewhere"] },
+    "City": { "kind": "text", "required": true, "max": 60 },
+    "Phone": { "kind": "text", "max": 20 },
+    "Terms": { "kind": "bool" },
+    "News": { "kind": "bool" }
+  }
+}

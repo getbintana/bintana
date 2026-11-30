@@ -722,6 +722,8 @@ const TESTS = [
     /* Programs run three ways, and a menu entry written to a temporary file,
      * never to the person's menu. */
     "ExampleLauncher",
+    /* A sign-up in steps, refused where it must be and saved where it may. */
+    "ExampleWizard",
     /* A project class that extends a control, run as a child. */
     "ExampleSubclass",
     /* And the sheet reader, a Task, in a child project of its own. */
@@ -30202,6 +30204,26 @@ export class UriChild extends Form {
         const ran = Exec.Wait([Application.Executable, dir, "--selftest"], { Timeout: 30000 });
         eq("the launcher drives itself and exits 0", ran.ExitCode, 0);
         check("with nothing wrong", ran.Output.includes("launcher: ok"), ran.Output);
+    }
+
+    /*
+     * `examples/wizard --selftest`: a bound form in steps. Next refuses a step
+     * with a field missing (the record's complaint), a field's own refusal (a
+     * name too long, marked on the control) and a rule only the form knows
+     * (an address with no @, the terms not accepted), goes on when nothing is
+     * wrong, escapes the person's text in the summary's markup, and writes
+     * the record at the end -- to a temporary file.
+     */
+    testExampleWizard() {
+        const dir = File.Join(File.Directory(Application.Directory), "..", "examples", "wizard");
+
+        if (!File.IsDir(dir)) {
+            print("ExampleWizard: examples/wizard is not beside this suite; skipped");
+            return;
+        }
+        const ran = Exec.Wait([Application.Executable, dir, "--selftest"], { Timeout: 30000 });
+        eq("the wizard drives itself and exits 0", ran.ExitCode, 0);
+        check("with nothing wrong", ran.Output.includes("wizard: ok"), ran.Output);
     }
 
     /* A project class that extends a control: the runtime builds the real

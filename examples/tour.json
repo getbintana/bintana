@@ -39,11 +39,12 @@
     {
       "title": { "en": "Data and records", "es": "Datos y registros" },
       "about": {
-        "en": "Records, exact money and tables: a form bound to a record, a sheet edited in its cells, a grid over a year of sales, SQLite by hand and a database server through ODBC.",
-        "es": "Registros, dinero exacto y tablas: un formulario atado a un registro, una planilla editada en sus celdas, una grilla sobre un año de ventas, SQLite a mano y un servidor de base de datos por ODBC."
+        "en": "Records, exact money and tables: a form bound to a record, a sign-up checked step by step, a sheet edited in its cells, a grid over a year of sales, SQLite by hand and a database server through ODBC.",
+        "es": "Registros, dinero exacto y tablas: un formulario atado a un registro, un alta verificada paso a paso, una planilla editada en sus celdas, una grilla sobre un año de ventas, SQLite a mano y un servidor de base de datos por ODBC."
       },
       "examples": [
         { "name": "bound", "level": "intermediate" },
+        { "name": "wizard", "level": "intermediate" },
         { "name": "quote", "level": "intermediate" },
         { "name": "table", "level": "intermediate" },
         { "name": "plan", "level": "intermediate" },

@@ -1,0 +1,8 @@
+{
+  "id": "io.github.getbintana.Wizard",
+  "name": "wizard",
+  "startup": "WizardForm",
+  "version": "1.0",
+  "description": "A sign-up in steps: a Record says what each field accepts, the form is bound to it, each step is checked before the next, and every refusal is said beside the field it is about",
+  "sources": ["Signup.js", "WizardForm.js"]
+}
