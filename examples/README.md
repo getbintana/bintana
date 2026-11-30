@@ -56,7 +56,7 @@ Records, exact money and tables: a form bound to a record, a sheet edited in its
 
 ## 4. Files and documents
 
-Folders, text, pictures and documents: a directory listed and filtered, notes that are never lost, Markdown, a banded report to PDF, a report from the command line, and a spreadsheet read out of its zip.
+Folders, text, pictures and documents: a directory listed and filtered, notes that are never lost, Markdown, a banded report to PDF, a PDF read, searched and protected, a report from the command line, and a spreadsheet read out of its zip.
 
 | example | level | what it shows |
 |---|---|---|
@@ -65,6 +65,7 @@ Folders, text, pictures and documents: a directory listed and filtered, notes th
 | [notes](notes/) | intermediate | A folder of notes: the file name is the title, and nothing is ever lost |
 | [markdown](markdown/) | intermediate | A Markdown reader: a document drawn at a readable measure, its headings as a table of contents, and the whole thing out as one PDF |
 | [report](report/) | intermediate | A banded report: the Crystal Reports model, grouped and totalled, with a masthead, rows that grow, and the whole document out as one PDF |
+| [pdf](pdf/) | intermediate | A PDF read and protected: PdfView shows its pages, PdfDocument answers its text, metadata and signatures, a search finds the page, and Encrypt writes a copy that wants a password |
 | [ledger](ledger/) | intermediate, console | A console report from a CSV: grouped totals, a chart and a PDF, with no display |
 | [sheets](sheets/) | advanced | Open an .xlsx: Zip reads the container, Xml reads the parts, a Task does it off the window's thread, and a table that holds nothing asks for each cell it draws |
 

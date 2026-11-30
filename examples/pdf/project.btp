@@ -1,0 +1,9 @@
+{
+  "id": "io.github.getbintana.Pdf",
+  "name": "pdf",
+  "startup": "PdfForm",
+  "uses": ["pdfview", "dialog"],
+  "version": "1.0",
+  "description": "A PDF read and protected: PdfView shows its pages, PdfDocument answers its text, metadata and signatures, a search finds the page, and Encrypt writes a copy that wants a password",
+  "sources": ["PdfForm.js"]
+}

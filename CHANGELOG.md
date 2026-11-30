@@ -11,6 +11,9 @@ three controls, a handler, a run -- and what got in the way.
 
 ### Runtime and libraries
 
+- **`AskText.Prompt(…, { Password: true })`** (`lib/dialog`) hides what is
+  typed and answers it as typed: a password is not trimmed, since a space is
+  part of it.
 - **`Modified` is already true inside the `Change` an edit raises**, on
   `TextEditor` and `SourceEditor`. It read false on every keystroke there, so a
   title's asterisk or a Save command drawn in `Change` was one edit late.
@@ -430,6 +433,12 @@ three controls, a handler, a run -- and what got in the way.
 
 ### Examples
 
+- **`pdf`**: a PDF shown in `lib/pdfview`, read through `PdfDocument` (its
+  text, what it says about itself, its signatures, verified), searched with the
+  accents folded, and protected: `Encrypt` writes a copy that opens only with
+  the password, asked with `AskText`'s new `Password` option. Its sample is a
+  three-page mock agreement for using Bintana, drawn by `Drawing.SavePdf` --
+  a joke, and it says so on every page.
 - **`vault`**: passwords kept encrypted -- `Cipher` seals the file, `Random`
   makes the key and the passwords, `Keyring` keeps the key so nobody types
   one, and a copied password leaves the clipboard after 20 seconds if it is

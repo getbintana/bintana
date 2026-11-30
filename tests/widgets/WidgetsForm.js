@@ -713,6 +713,9 @@ const TESTS = [
     /* The vault's sealed file, with a key of its own: the real keyring is
      * the person's and is never asked. */
     "ExampleVault",
+    /* A PDF made, shown, searched and protected: poppler to read, PoDoFo to
+     * write, each skipped where the build lacks it. */
+    "ExamplePdf",
     /* A project class that extends a control, run as a child. */
     "ExampleSubclass",
     /* And the sheet reader, a Task, in a child project of its own. */
@@ -21955,6 +21958,16 @@ class Form1 extends Form {
         unchecked.BtnOk_Click();
         eq("a checkbox nobody ticked answers false, not undefined", withBox, false);
 
+        /* --- a secret: hidden, and answered as typed ----------------------- */
+        let secret = null;
+        const pw = AskText.Prompt("Password for the copy:", (value) => { secret = value; },
+                                  { Title: "Protect", Password: true });
+        eq("a Password prompt hides what is typed", pw.TxtValue.Password, true);
+        eq("while an ordinary one does not", ask.TxtValue.Password, false);
+        pw.TxtValue.Text = " two words ";
+        pw.BtnOk_Click();
+        eq("and answers the password as typed, spaces and all", secret, " two words ");
+
         /* Both windows are closed now, so nothing is left on screen for the
          * next test to measure -- which is the whole of why the file-dialog
          * test above asserts refusals only. */
@@ -30123,6 +30136,29 @@ export class UriChild extends Form {
         const ran = Exec.Wait([Application.Executable, dir, "--selftest"], { Timeout: 30000 });
         eq("the vault drives itself and exits 0", ran.ExitCode, 0);
         check("with nothing wrong", ran.Output.includes("vault: ok"), ran.Output);
+    }
+
+    /*
+     * `examples/pdf --selftest`: the sample it draws (a joke contract, three
+     * A4 pages, marked as a joke on each) shown in `lib/pdfview`, read by
+     * `PdfDocument`, searched with the accents folded, and -- where the build
+     * writes PDFs -- a copy encrypted that opens with its password and not
+     * without it.
+     */
+    testExamplePdf() {
+        const dir = File.Join(File.Directory(Application.Directory), "..", "examples", "pdf");
+
+        if (!File.IsDir(dir)) {
+            print("ExamplePdf: examples/pdf is not beside this suite; skipped");
+            return;
+        }
+        if (!PdfDocument.CanRead) {
+            print("ExamplePdf: this build reads no PDF; skipped");
+            return;
+        }
+        const ran = Exec.Wait([Application.Executable, dir, "--selftest"], { Timeout: 30000 });
+        eq("the PDF example drives itself and exits 0", ran.ExitCode, 0);
+        check("with nothing wrong", ran.Output.includes("pdf: ok"), ran.Output);
     }
 
     /* A project class that extends a control: the runtime builds the real

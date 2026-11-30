@@ -22951,7 +22951,7 @@
               "Params": 3,
               "Signature": "(label, onAccept, options)",
               "Returns": "",
-              "Doc": "the whole dialog. The callback takes the trimmed text and, when a checkbox was asked for, whether it was ticked",
+              "Doc": "the whole dialog. The callback takes the trimmed text (as typed, for a `Password`) and, when a checkbox was asked for, whether it was ticked",
               "Native": false
             }
           ],
