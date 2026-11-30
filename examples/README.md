@@ -72,7 +72,7 @@ Folders, text, pictures and documents: a directory listed and filtered, notes th
 
 ## 5. Drawing
 
-A Painter on a DrawingArea: a clock, two games, charts and QR codes from the shipped libraries, a vector editor and a map.
+A Painter on a DrawingArea: a clock, three games -- one of them in real time on the keyboard -- charts and QR codes from the shipped libraries, a vector editor and a map.
 
 | example | level | what it shows |
 |---|---|---|
@@ -81,6 +81,7 @@ A Painter on a DrawingArea: a clock, two games, charts and QR codes from the shi
 | [drawing](drawing/) | intermediate | The drawing surface: a sparkline, a gauge and a pie, and what a Painter costs |
 | [tictactoe](tictactoe/) | intermediate | A board drawn in a DrawingArea: the frame, the pointer, a mark that grows on a timer, the theme's own colours, and a chime on a win |
 | [flood](flood/) | intermediate | Flood-It: the whole board flooded from the top-left corner before the moves run out -- the game in one plain class, the form drawing it and nothing else |
+| [catch](catch/) | intermediate | A game in real time: a basket on the arrow keys catches the rain and dodges the hail -- a loop on a Timer measured by a Stopwatch, keys held down, and a pause when the window loses the focus |
 | [charts](charts/) | intermediate | Charts from the shipped library: five shapes, a measured axis, 21 600 readings |
 | [vector](vector/) | advanced | A vector graphics editor: a resizable sheet of records, each path selectable and editable, with pencil, eraser, line, rectangle, ellipse, bucket and marquee as icon buttons, a colour with opacity, undo and redo, and a selection copied to the clipboard or a PNG |
 | [gpx](gpx/) | advanced | A real marathon over cached OpenStreetMap tiles: hover the line for the mark, and Save writes around the watch's extensions |

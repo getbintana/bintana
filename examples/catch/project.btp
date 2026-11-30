@@ -1,0 +1,9 @@
+{
+  "id": "io.github.getbintana.Catch",
+  "name": "catch",
+  "startup": "CatchForm",
+  "uses": ["drawing"],
+  "version": "1.0",
+  "description": "A game in real time: a basket on the arrow keys catches the rain and dodges the hail -- a loop on a Timer measured by a Stopwatch, keys held down, and a pause when the window loses the focus",
+  "sources": ["Game.js", "CatchForm.js"]
+}

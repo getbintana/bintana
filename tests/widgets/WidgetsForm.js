@@ -726,6 +726,8 @@ const TESTS = [
     "ExampleWizard",
     /* A library of the project's own, run with and without its native half. */
     "ExampleExtend",
+    /* A game in real time: its rules with the rain placed, and keys held. */
+    "ExampleCatch",
     /* A project class that extends a control, run as a child. */
     "ExampleSubclass",
     /* And the sheet reader, a Task, in a child project of its own. */
@@ -30270,6 +30272,24 @@ export class UriChild extends Form {
         eq("with fuzzy.so beside it the native half answers", native.ExitCode, 0);
         check("the same answers, and it says which", native.Output.includes("extend: ok (native)"),
               native.Output);
+    }
+
+    /*
+     * `examples/catch --selftest`: the game's rules with the randomness
+     * fixed (a drop caught, one missed, hail, the end), then the window's
+     * keys -- held, released, and let go when the window loses the focus,
+     * which also pauses it.
+     */
+    testExampleCatch() {
+        const dir = File.Join(File.Directory(Application.Directory), "..", "examples", "catch");
+
+        if (!File.IsDir(dir)) {
+            print("ExampleCatch: examples/catch is not beside this suite; skipped");
+            return;
+        }
+        const ran = Exec.Wait([Application.Executable, dir, "--selftest"], { Timeout: 30000 });
+        eq("the game drives itself and exits 0", ran.ExitCode, 0);
+        check("with nothing wrong", ran.Output.includes("catch: ok"), ran.Output);
     }
 
     /* A project class that extends a control: the runtime builds the real

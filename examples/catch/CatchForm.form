@@ -1,0 +1,25 @@
+{
+  "format": "bintana-form/1",
+  "class": "CatchForm",
+  "properties": {
+    "Arrangement": "Vertical",
+    "Height": 680,
+    "Icon": "weather-showers-symbolic",
+    "Text": "Catch",
+    "Width": 440
+  },
+  "children": [
+    {
+      "type": "Panel",
+      "name": "PnlBar",
+      "properties": { "Arrangement": "Horizontal", "Margin": 8, "Spacing": 16 },
+      "children": [
+        { "type": "Label", "name": "LblScore", "properties": { "Style": "heading", "Text": "" } },
+        { "type": "Label", "name": "LblLives", "properties": { "Text": "" } },
+        { "type": "Label", "name": "LblBest", "properties": { "Alignment": "Right", "HAlign": "Fill", "HExpand": true, "Style": "dim-label", "Text": "" } }
+      ]
+    },
+    { "type": "DrawingArea", "name": "Sky", "properties": { "AccessibleName": "The game", "Expand": true } },
+    { "type": "Label", "name": "LblHelp", "properties": { "Margin": 6, "Style": "dim-label", "Text": "← → or A D to move · P to pause · N for a new game" } }
+  ]
+}

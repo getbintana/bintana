@@ -433,6 +433,10 @@ three controls, a handler, a run -- and what got in the way.
 
 ### Examples
 
+- **`catch`**: a game in real time on the keyboard -- a basket catches the
+  rain and dodges the hail. The loop is a `Timer` whose steps are measured by
+  a `Stopwatch`, the keys are held (`KeyPress` and `KeyRelease`), and the game
+  pauses and lets go of them when the window loses the focus.
 - **`extend`**, and a chapter of its own: a library of the project's own in
   `lib/fuzzy`, with a native half in C (`fuzzy.c`, built by its `build.sh`)
   that the library works without. It finds the API name you misspelled, and

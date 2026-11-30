@@ -73,8 +73,8 @@
     {
       "title": { "en": "Drawing", "es": "Dibujo" },
       "about": {
-        "en": "A Painter on a DrawingArea: a clock, two games, charts and QR codes from the shipped libraries, a vector editor and a map.",
-        "es": "Un Painter sobre un DrawingArea: un reloj, dos juegos, gráficos y códigos QR de las librerías que vienen con el runtime, un editor vectorial y un mapa."
+        "en": "A Painter on a DrawingArea: a clock, three games -- one of them in real time on the keyboard -- charts and QR codes from the shipped libraries, a vector editor and a map.",
+        "es": "Un Painter sobre un DrawingArea: un reloj, tres juegos -- uno en tiempo real con el teclado -- gráficos y códigos QR de las librerías que vienen con el runtime, un editor vectorial y un mapa."
       },
       "examples": [
         { "name": "clock", "level": "basic" },
@@ -82,6 +82,7 @@
         { "name": "drawing", "level": "intermediate" },
         { "name": "tictactoe", "level": "intermediate" },
         { "name": "flood", "level": "intermediate" },
+        { "name": "catch", "level": "intermediate" },
         { "name": "charts", "level": "intermediate" },
         { "name": "vector", "level": "advanced" },
         { "name": "gpx", "level": "advanced" }
