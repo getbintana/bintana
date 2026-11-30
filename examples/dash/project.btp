@@ -1,0 +1,7 @@
+{
+  "id": "io.github.getbintana.Dash",
+  "name": "dash",
+  "main": "Main",
+  "version": "1.0",
+  "description": "A live web dashboard served by Http.Server, with WebSocket updates and an action back"
+}
