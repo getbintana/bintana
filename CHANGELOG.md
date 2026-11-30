@@ -11,6 +11,14 @@ three controls, a handler, a run -- and what got in the way.
 
 ### Runtime and libraries
 
+- **`Http.Server` and `WebSocket` grew the server half.** An unanswered
+  `Upgrade: websocket` is handed to the `WebSocket` handler, while an answer
+  still refuses it, so a page and a live channel share one port. The
+  server-side socket carries the handshake's `Headers`, `Query` and `Origin`,
+  and `WebSocketOrigin`/`WebSocketProtocols`/`WebSocketKeepalive` shape it.
+  `Allow` takes CIDR blocks; `Tls` takes `ClientCA`/`RequireClientCert` and the
+  client presents `ClientCert`; `SocketPath` listens on a Unix socket.
+  `examples/dash` is the one-port dashboard.
 - **GStreamer is a runtime part, and a console program has `Media`.** Neither
   `bintana` nor `bintana-gui` links GStreamer any more: `bintana-media` and
   `bintana-gui-media` do, installed beside `bintana-drawing`. A `main` now has
@@ -397,6 +405,9 @@ three controls, a handler, a run -- and what got in the way.
 
 ### Examples
 
+- `dash`: a live dashboard in the browser on one `Http.Server` -- the page,
+  `/api/state` and `/api/history`, and the WebSocket on one port after an
+  unanswered upgrade is handed off; a self-test drives it with no browser.
 - `calculator`: the separator key wears the desktop's separator (it said `,`
   over a display reading `0.5`), the window title is English like the rest of
   the tree, and the header no longer claims the keypad has no spacing.
