@@ -1,7 +1,7 @@
 # Testing
 
 ```sh
-./tests/run.sh                          # all seven projects, 12208 assertions
+./tests/run.sh                          # all seven projects, 12223 assertions
 ./tests/run.sh widgets                  # one project
 ./tests/run.sh widgets record           # one test of it
 ./tests/run.sh ide designer             # one project, stopping after a phase of it
@@ -11,7 +11,7 @@
 ./tests/keyring.sh                      # the File provider: 0600 under 0700, no temporary
 ./tests/windowing.sh                    # with a window manager (xfwm4 on Xvfb): popovers go with the window's turn, `Focused` and `ActiveForm()` behind another application
 ./tests/odbc.sh                         # Database.Odbc through real drivers: 187 checks, and examples/invoices on both engines
-./tests/pack.sh                         # lib/package, the packaging step's output: 179 assertions
+./tests/pack.sh                         # lib/package, the packaging step's output: 196 assertions
 ./tests/headless.sh                     # the metadata host: no toolkit in the link, the same Widget.* answers
 BINTANA=/other/bintana ./tests/run.sh
 TIMEOUT=2400 ./tests/run.sh             # a slower machine than the one this was written on

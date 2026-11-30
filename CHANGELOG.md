@@ -27,6 +27,15 @@ three controls, a handler, a run -- and what got in the way.
   link to somewhere else emptied that folder too, and a link to its own parent
   recursed until the path was too long. A link is now deleted and what it
   points at stays, as with `rm -rf`.
+- **`Directory.Copy` copies a symbolic link inside the tree as a link**, as
+  `cp -R` does. It used to follow them: a link to a folder became a copy of
+  it, a link to a file a copy of the file, and a link to the tree's own
+  folder copied the tree inside itself forty levels deep without an error.
+  The folder named as `from` may itself be a link and is followed.
+  `Directory.Copy(from, to, { FollowLinks: true })` copies what the links
+  point at instead, and refuses one that leads back into the copy;
+  `lib/package` uses it, so a package still carries a shared folder a project
+  reaches through a link.
 - **`ServerSocket` clears a Unix socket a crash left behind**, as
   `Http.Server` does, instead of refusing every `Listen` after the crash; a
   live server's socket and a file that is not a socket are still refused.

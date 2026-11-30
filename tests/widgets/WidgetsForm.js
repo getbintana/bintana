@@ -27321,6 +27321,71 @@ class Form1 extends Form {
         throws("and copying onto something that is there is refused",
                () => Directory.Copy(File.Join(SCRATCH, "deep"), copy));
 
+        /* **A link inside the tree is copied as a link**, as `cp -R` does.
+         * The walk used to follow them, and a link to the tree's own folder
+         * copied the tree inside itself forty levels deep and answered
+         * success. The folder the program names is followed, as `cp -RH`
+         * does. */
+        if (Environment.OS !== "Windows") {
+            const linked = File.Join(SCRATCH, "copy-links");
+            Directory.Make(File.Join(linked, "inner"));
+            File.Save(File.Join(linked, "inner", "a.txt"), "a");
+            Exec.Wait(["ln", "-s", "inner/a.txt", File.Join(linked, "to-file")]);
+            Exec.Wait(["ln", "-s", "inner", File.Join(linked, "to-dir")]);
+            Exec.Wait(["ln", "-s", ".", File.Join(linked, "loop")]);
+            const copied = File.Join(SCRATCH, "copy-links-copied");
+            const linkOf = (p) => {
+                const r = Exec.Wait(["readlink", p]);
+                return r.ExitCode === 0 ? r.Output.trim() : "(not a link)";
+            };
+            eq("a tree with links in it, a loop among them, is copied",
+               refusal(() => Directory.Copy(linked, copied)), null);
+            eq("...a link to a file arrives as that link",
+               linkOf(File.Join(copied, "to-file")), "inner/a.txt");
+            eq("...a link to a folder too", linkOf(File.Join(copied, "to-dir")), "inner");
+            eq("...and the loop is a link, not a copy of the tree",
+               linkOf(File.Join(copied, "loop")), ".");
+            eq("...while what a link points at is still reached through it",
+               File.Load(File.Join(copied, "to-file")), "a");
+
+            const byLink = File.Join(SCRATCH, "copy-links-by-link");
+            const viaLink = File.Join(SCRATCH, "copy-links-via");
+            Exec.Wait(["ln", "-s", linked, byLink]);
+            Directory.Copy(byLink, viaLink);
+            eq("a folder named through a link is copied as the folder",
+               linkOf(viaLink), "(not a link)");
+            eq("...with what is in it", File.Load(File.Join(viaLink, "inner", "a.txt")), "a");
+
+            /* `FollowLinks` is the copy that stands on its own -- a package
+             * -- and the loop it brings back is refused, not copied forty
+             * times. */
+            const plain = File.Join(SCRATCH, "copy-follow");
+            Directory.Make(File.Join(plain, "inner"));
+            File.Save(File.Join(plain, "inner", "a.txt"), "a");
+            Exec.Wait(["ln", "-s", "inner/a.txt", File.Join(plain, "to-file")]);
+            Exec.Wait(["ln", "-s", File.Join(linked, "inner"), File.Join(plain, "outside")]);
+            const followed = File.Join(SCRATCH, "copy-follow-copied");
+            eq("FollowLinks copies what the links point at",
+               refusal(() => Directory.Copy(plain, followed, { FollowLinks: true })), null);
+            eq("...a file link arrives as the file", linkOf(File.Join(followed, "to-file")),
+               "(not a link)");
+            eq("...with its bytes", File.Load(File.Join(followed, "to-file")), "a");
+            eq("...and a link out of the tree as the folder it named",
+               linkOf(File.Join(followed, "outside")), "(not a link)");
+            eq("...with what is in it", File.Load(File.Join(followed, "outside", "a.txt")), "a");
+
+            const looped = File.Join(SCRATCH, "copy-follow-loop");
+            const loopSaid = String(refusal(() =>
+                Directory.Copy(linked, looped, { FollowLinks: true })));
+            check("FollowLinks refuses a link that leads back into the copy, naming it",
+                  loopSaid.includes("leads back to a folder the copy is already in") &&
+                  loopSaid.includes("loop"), loopSaid);
+            throws("Copy's options are an object",
+                   () => Directory.Copy(plain, File.Join(SCRATCH, "never"), 5));
+            check("...and nothing was copied for the refusal",
+                  !File.Exists(File.Join(SCRATCH, "never")));
+        }
+
         /* --- and the two deletes ---------------------------------------------
          *
          * `Delete` takes a folder with nothing left in it; with `recursive`

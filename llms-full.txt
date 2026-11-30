@@ -2113,6 +2113,19 @@ caller.
   again, `testDir`'s file outside the tree is gone. On POSIX the link goes
   through `g_remove`, which unlinks it. Windows directory links and junctions
   have not been run against this walk.
+  `Directory.Copy` had the same walk, and with `loop -> .` it did not fail:
+  it copied the tree inside itself forty levels deep (the kernel's limit on a
+  chain of links) and answered success. It now copies a link as a link
+  (`G_FILE_COPY_NOFOLLOW_SYMLINKS`) and follows only the `from` it was given;
+  where GIO answers `NOT_SUPPORTED` for making a link, a file link is copied
+  as the file and a folder link left out. That fallback has not been run.
+  `{ FollowLinks: true }` is the old walk with the loop cut: each folder's
+  `id::file` (device and inode on POSIX) is kept while the walk is under it,
+  and meeting one again is refused with the path that led there. A
+  diamond -- two links to one folder, neither inside it -- is not a loop and
+  is copied twice, as `cp -RL` does. `lib/package` passes it in
+  `copyProject` and `Nsis.copyTree`: a package or an installer cannot carry
+  a link to a folder it does not ship.
 - **`g_remove` on Windows keeps the `rmdir` half's errno, not the `remove`
   half's.** GLib tries `_wremove` and then `_wrmdir` on every path; for a file
   another process holds open, the first says EACCES and the second overwrites
@@ -13823,6 +13836,12 @@ Five things cost a build cycle each when this was built, so they are here:
   top-level output out; one nested deeper is refused, since `Directory.Copy` has
   no exclude. And every refusal comes **before** `Directory.Make(out)`, so a
   refused run leaves no half-written build context.
+- **A link in the project arrives as what it points at.** `Directory.Copy`
+  keeps a link as a link since 2026-11-30, which in a package is a link to a
+  folder nobody shipped; `copyProject` and `Nsis.copyTree` pass
+  `{ FollowLinks: true }`, and a link back into the project is refused rather
+  than copied forty levels deep. `tests/pack` packs a project whose
+  `assets/shared` points out of it.
 - **`appstreamcli validate` exits non-zero on warnings.** `url-homepage-missing`
   alone is exit 3, and a fresh metainfo cannot know a homepage -- so a test
   asserts on the `E:` lines, not the status. What *was* an error, and shipped:
@@ -17213,7 +17232,7 @@ and a TagLib wrapper worked through.
 # Testing
 
 ```sh
-./tests/run.sh                          # all seven projects, 12208 assertions
+./tests/run.sh                          # all seven projects, 12223 assertions
 ./tests/run.sh widgets                  # one project
 ./tests/run.sh widgets record           # one test of it
 ./tests/run.sh ide designer             # one project, stopping after a phase of it
@@ -17223,7 +17242,7 @@ and a TagLib wrapper worked through.
 ./tests/keyring.sh                      # the File provider: 0600 under 0700, no temporary
 ./tests/windowing.sh                    # with a window manager (xfwm4 on Xvfb): popovers go with the window's turn, `Focused` and `ActiveForm()` behind another application
 ./tests/odbc.sh                         # Database.Odbc through real drivers: 187 checks, and examples/invoices on both engines
-./tests/pack.sh                         # lib/package, the packaging step's output: 179 assertions
+./tests/pack.sh                         # lib/package, the packaging step's output: 196 assertions
 ./tests/headless.sh                     # the metadata host: no toolkit in the link, the same Widget.* answers
 BINTANA=/other/bintana ./tests/run.sh
 TIMEOUT=2400 ./tests/run.sh             # a slower machine than the one this was written on

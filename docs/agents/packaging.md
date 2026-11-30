@@ -79,6 +79,12 @@ Five things cost a build cycle each when this was built, so they are here:
   top-level output out; one nested deeper is refused, since `Directory.Copy` has
   no exclude. And every refusal comes **before** `Directory.Make(out)`, so a
   refused run leaves no half-written build context.
+- **A link in the project arrives as what it points at.** `Directory.Copy`
+  keeps a link as a link since 2026-11-30, which in a package is a link to a
+  folder nobody shipped; `copyProject` and `Nsis.copyTree` pass
+  `{ FollowLinks: true }`, and a link back into the project is refused rather
+  than copied forty levels deep. `tests/pack` packs a project whose
+  `assets/shared` points out of it.
 - **`appstreamcli validate` exits non-zero on warnings.** `url-homepage-missing`
   alone is exit 3, and a fresh metainfo cannot know a homepage -- so a test
   asserts on the `E:` lines, not the status. What *was* an error, and shipped:

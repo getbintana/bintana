@@ -576,7 +576,7 @@ static JSValue sys_file_rename(JSContext *ctx, JSValueConst this_val,
     /* Refuse to clobber: renaming over an existing file loses it silently. */
     JSValue e = JS_UNDEFINED;
     if (g_file_test(to, G_FILE_TEST_EXISTS))
-        e = JS_ThrowPlainError(ctx, "%s already exists", to);
+        e = bta_throw_text(ctx, "%s already exists", to);
     else if (bta_graceful_fs_rename(from, to) != 0)
         e = JS_ThrowPlainError(ctx, "cannot rename %s to %s", from, to);
 
@@ -614,7 +614,7 @@ static JSValue sys_file_copy_in(JSContext *ctx, JSValueConst this_val,
 
     JSValue e = JS_UNDEFINED;
     if (g_file_test(to, G_FILE_TEST_EXISTS)) {
-        e = JS_ThrowPlainError(ctx, "%s already exists", to);
+        e = bta_throw_text(ctx, "%s already exists", to);
     } else {
         GFile  *src = g_file_new_for_path(from);
         GFile  *dst = g_file_new_for_path(to);
@@ -622,8 +622,8 @@ static JSValue sys_file_copy_in(JSContext *ctx, JSValueConst this_val,
 
         if (!g_file_copy(src, dst, G_FILE_COPY_NONE,
                          cancel, NULL, NULL, &error))
-            e = JS_ThrowPlainError(ctx, "cannot copy %s to %s: %s", from, to,
-                                   bta_gerror_text(error));
+            e = bta_throw_text(ctx, "cannot copy %s to %s: %s", from, to,
+                               bta_gerror_text(error));
         g_clear_error(&error);
         g_object_unref(src);
         g_object_unref(dst);
@@ -1240,30 +1240,94 @@ BTA_CANCEL_SCOPED(sys_file_trash, "File.Trash")
  *
  * GIO has no recursive copy -- `g_file_copy` is one file -- so this is the
  * walk, and it is here rather than in JS because the loop belongs next to the
- * primitive it repeats. Symbolic links and permissions are the toolkit's
- * business (`G_FILE_COPY_NONE`), which is the same bargain `File.Copy` makes.
+ * primitive it repeats. Permissions are the toolkit's business, the same
+ * bargain `File.Copy` makes.
+ *
+ * **A symbolic link inside the tree is copied as a link** (`cp -R`, `rsync
+ * -a`), with its target as written. The walk used to follow them: a link to a
+ * folder became a copy of that folder, and a `loop -> .` copied the tree
+ * inside itself forty levels deep -- until the kernel stopped resolving the
+ * chain -- and answered success: one file came out as 41 (2026-11-30). The
+ * path the program named is followed, as `cp -RH` does: copying a linked
+ * folder by name copies the folder. Where a link cannot be made --
+ * `NOT_SUPPORTED` from GIO -- a link to a file is copied as the file and one
+ * to a folder is left out, rather than walked into.
+ *
+ * **`FollowLinks` copies what each link points at** (`cp -RL`), for a copy
+ * that has to stand on its own, such as a package: a link out of the tree
+ * would arrive dangling. Following brings the loop back, so the walk keeps
+ * the id of every folder on its way down, and one it is already inside is
+ * refused with its path rather than copied forty times.
  */
-static bool copy_tree(GFile *src, GFile *dst, GCancellable *cancel,
-                      GError **error)
-{
-    GFileType kind = g_file_query_file_type(src, G_FILE_QUERY_INFO_NONE, cancel);
+typedef struct {
+    bool       follow;   /* FollowLinks */
+    GPtrArray *chain;    /* "id::file" of each folder being copied, root first */
+    char      *loop_at;  /* the entry that led back into the chain */
+} CopyWalk;
 
+static bool copy_tree(CopyWalk *cw, GFile *src, GFile *dst, GCancellable *cancel,
+                      GError **error, bool top)
+{
+    GFileType kind = g_file_query_file_type(
+        src, top || cw->follow ? G_FILE_QUERY_INFO_NONE
+                               : G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS,
+        cancel);
+
+    if (kind == G_FILE_TYPE_SYMBOLIC_LINK) {
+        if (g_file_copy(src, dst, G_FILE_COPY_NOFOLLOW_SYMLINKS, cancel, NULL, NULL,
+                        error))
+            return true;
+        if (!g_error_matches(*error, G_IO_ERROR, G_IO_ERROR_NOT_SUPPORTED))
+            return false;
+        g_clear_error(error);
+        if (g_file_query_file_type(src, G_FILE_QUERY_INFO_NONE, cancel)
+                == G_FILE_TYPE_DIRECTORY)
+            return true;
+        return g_file_copy(src, dst, G_FILE_COPY_NONE, cancel, NULL, NULL, error);
+    }
     if (kind != G_FILE_TYPE_DIRECTORY)
         return g_file_copy(src, dst, G_FILE_COPY_NONE, cancel, NULL, NULL, error);
+
+    /* Only a walk that follows can come back to where it is: a tree of real
+     * folders has no cycle. */
+    char *id = NULL;
+    if (cw->follow) {
+        GFileInfo *self = g_file_query_info(src, G_FILE_ATTRIBUTE_ID_FILE,
+                                            G_FILE_QUERY_INFO_NONE, cancel, NULL);
+        const char *sid = self ? g_file_info_get_attribute_string(
+                                     self, G_FILE_ATTRIBUTE_ID_FILE) : NULL;
+        id = g_strdup(sid);
+        g_clear_object(&self);
+        for (guint i = 0; id && i < cw->chain->len; i++) {
+            if (strcmp(id, g_ptr_array_index(cw->chain, i)) == 0) {
+                cw->loop_at = g_file_get_path(src);
+                g_set_error_literal(error, G_IO_ERROR, G_IO_ERROR_WOULD_RECURSE,
+                                    "a link leads back into the copy");
+                g_free(id);
+                return false;
+            }
+        }
+    }
 
     if (!g_file_make_directory_with_parents(dst, cancel, error)) {
         /* Already there is not a failure: a caller copying into a tree it is
          * building will meet its own folders on the way down. */
-        if (!g_error_matches(*error, G_IO_ERROR, G_IO_ERROR_EXISTS))
+        if (!g_error_matches(*error, G_IO_ERROR, G_IO_ERROR_EXISTS)) {
+            g_free(id);
             return false;
+        }
         g_clear_error(error);
     }
 
     GFileEnumerator *walk = g_file_enumerate_children(
-        src, G_FILE_ATTRIBUTE_STANDARD_NAME, G_FILE_QUERY_INFO_NONE,
+        src, G_FILE_ATTRIBUTE_STANDARD_NAME, G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS,
         cancel, error);
-    if (!walk)
+    if (!walk) {
+        g_free(id);
         return false;
+    }
+    if (id)
+        g_ptr_array_add(cw->chain, id);     /* the chain owns it now */
 
     bool ok = true;
     for (;;) {
@@ -1276,7 +1340,7 @@ static bool copy_tree(GFile *src, GFile *dst, GCancellable *cancel,
         GFile *from = g_file_get_child(src, g_file_info_get_name(info));
         GFile *to   = g_file_get_child(dst, g_file_info_get_name(info));
 
-        ok = copy_tree(from, to, cancel, error);
+        ok = copy_tree(cw, from, to, cancel, error, false);
 
         g_object_unref(from);
         g_object_unref(to);
@@ -1285,6 +1349,8 @@ static bool copy_tree(GFile *src, GFile *dst, GCancellable *cancel,
             break;
     }
 
+    if (id)
+        g_ptr_array_remove_index(cw->chain, cw->chain->len - 1);
     g_object_unref(walk);
     return ok;
 }
@@ -1292,6 +1358,22 @@ static bool copy_tree(GFile *src, GFile *dst, GCancellable *cancel,
 static JSValue sys_dir_copy_in(JSContext *ctx, JSValueConst this_val,
                             int argc, JSValueConst *argv, GCancellable *cancel)
 {
+    bool follow = false;
+
+    /* Options read first, before anything is written. */
+    if (argc > 2 && !JS_IsUndefined(argv[2])) {
+        if (!JS_IsObject(argv[2]) || JS_IsFunction(ctx, argv[2]))
+            return JS_ThrowTypeError(ctx, "Directory.Copy(from, to, options): the "
+                                          "options are an object, like "
+                                          "{ FollowLinks: true }");
+        JSValue f = JS_GetPropertyStr(ctx, argv[2], "FollowLinks");
+        int     b = JS_IsUndefined(f) ? 0 : JS_ToBool(ctx, f);
+        JS_FreeValue(ctx, f);
+        if (b < 0)
+            return JS_EXCEPTION;
+        follow = b > 0;
+    }
+
     const char *from = argc > 0 ? bta_file_path(ctx, argv[0], "Directory.Copy") : NULL;
     const char *to   = argc > 1 ? bta_file_path(ctx, argv[1], "Directory.Copy") : NULL;
 
@@ -1305,16 +1387,25 @@ static JSValue sys_dir_copy_in(JSContext *ctx, JSValueConst this_val,
     if (g_file_test(to, G_FILE_TEST_EXISTS)) {
         /* The same refusal `File.Copy` makes, and for more reason: merging a
          * tree into an existing one is a different operation nobody asked for. */
-        e = JS_ThrowPlainError(ctx, "%s already exists", to);
+        e = bta_throw_text(ctx, "%s already exists", to);
     } else {
-        GFile  *src   = g_file_new_for_path(from);
-        GFile  *dst   = g_file_new_for_path(to);
-        GError *error = NULL;
+        GFile   *src   = g_file_new_for_path(from);
+        GFile   *dst   = g_file_new_for_path(to);
+        GError  *error = NULL;
+        CopyWalk cw    = { follow, g_ptr_array_new_with_free_func(g_free), NULL };
 
-        if (!copy_tree(src, dst, cancel, &error))
-            e = JS_ThrowPlainError(ctx, "cannot copy %s to %s: %s", from, to,
+        if (!copy_tree(&cw, src, dst, cancel, &error, true)) {
+            if (cw.loop_at)
+                e = bta_throw_text(ctx, "cannot copy %s to %s: %s leads back to a "
+                                        "folder the copy is already in",
+                                   from, to, cw.loop_at);
+            else
+                e = bta_throw_text(ctx, "cannot copy %s to %s: %s", from, to,
                                    bta_gerror_text(error));
+        }
         g_clear_error(&error);
+        g_free(cw.loop_at);
+        g_ptr_array_unref(cw.chain);
         g_object_unref(src);
         g_object_unref(dst);
     }
@@ -6261,11 +6352,14 @@ void bta_sys_init(JSContext *ctx, JSValue global)
      *   creates it **and any missing parent**, so there is no loop to write
      */
     JS_SetPropertyStr(ctx, dir, "Make", JS_NewCFunction(ctx, sys_dir_make, "Make", 1));
-    /* Copy(from, to, [cancellable])
-     *   a whole tree. A `Cancellable` last stops it part way, leaving what
-     *   was copied
+    /* Copy(from, to, [options], [cancellable])
+     *   a whole tree. A symbolic link inside it is copied as a link, as
+     *   `cp -R` does; `from` itself may be one. `{ FollowLinks: true }`
+     *   copies what each link points at instead, for a copy that must stand
+     *   on its own, and refuses a link that leads back into the copy. A
+     *   `Cancellable` last stops it part way, leaving what was copied
      */
-    JS_SetPropertyStr(ctx, dir, "Copy", JS_NewCFunction(ctx, sys_dir_copy, "Copy", 3));
+    JS_SetPropertyStr(ctx, dir, "Copy", JS_NewCFunction(ctx, sys_dir_copy, "Copy", 4));
     /* Delete(path, [recursive], [cancellable])
      *   an **empty** directory, or with `recursive` true it and everything
      *   under it — the shape of .NET's `Directory.Delete(path, recursive)`.

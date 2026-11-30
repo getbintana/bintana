@@ -642,6 +642,19 @@ caller.
   again, `testDir`'s file outside the tree is gone. On POSIX the link goes
   through `g_remove`, which unlinks it. Windows directory links and junctions
   have not been run against this walk.
+  `Directory.Copy` had the same walk, and with `loop -> .` it did not fail:
+  it copied the tree inside itself forty levels deep (the kernel's limit on a
+  chain of links) and answered success. It now copies a link as a link
+  (`G_FILE_COPY_NOFOLLOW_SYMLINKS`) and follows only the `from` it was given;
+  where GIO answers `NOT_SUPPORTED` for making a link, a file link is copied
+  as the file and a folder link left out. That fallback has not been run.
+  `{ FollowLinks: true }` is the old walk with the loop cut: each folder's
+  `id::file` (device and inode on POSIX) is kept while the walk is under it,
+  and meeting one again is refused with the path that led there. A
+  diamond -- two links to one folder, neither inside it -- is not a loop and
+  is copied twice, as `cp -RL` does. `lib/package` passes it in
+  `copyProject` and `Nsis.copyTree`: a package or an installer cannot carry
+  a link to a folder it does not ship.
 - **`g_remove` on Windows keeps the `rmdir` half's errno, not the `remove`
   half's.** GLib tries `_wremove` and then `_wrmdir` on every path; for a file
   another process holds open, the first says EACCES and the second overwrites

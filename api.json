@@ -14760,10 +14760,10 @@
         {
           "Name": "Copy",
           "Kind": "Method",
-          "Params": 3,
-          "Signature": "(from, to, [cancellable])",
+          "Params": 4,
+          "Signature": "(from, to, [options], [cancellable])",
           "Returns": "",
-          "Doc": "a whole tree. A `Cancellable` last stops it part way, leaving what was copied",
+          "Doc": "a whole tree. A symbolic link inside it is copied as a link, as `cp -R` does; `from` itself may be one. `{ FollowLinks: true }` copies what each link points at instead, for a copy that must stand on its own, and refuses a link that leads back into the copy. A `Cancellable` last stops it part way, leaving what was copied",
           "Native": true
         },
         {

@@ -101,9 +101,29 @@ function Main() {
     Directory.Make(File.Join(project, ".scratch"));
     File.Save(File.Join(project, ".scratch", "old.db"), "x");
 
+    /* A link out of the project, the way a shared folder of art is often
+     * reached. `Directory.Copy` keeps a link as a link; a package cannot,
+     * because the folder it points at is not shipped. */
+    const linksHere = Environment.OS !== "Windows";
+    if (linksHere) {
+        Directory.Make(File.Join(root, "shared"));
+        File.Save(File.Join(root, "shared", "logo.txt"), "shared art\n");
+        Directory.Make(File.Join(project, "assets"));
+        Exec.Wait(["ln", "-s", "../../shared", File.Join(project, "assets", "shared")]);
+    }
+
     /* --- the four files and the manifest ----------------------------------- */
     const out     = File.Join(root, "out");
     const written = Package.Write(project, out);
+
+    if (linksHere) {
+        const carried = File.Join(written.Project, "assets", "shared");
+        eq("a link out of the project arrives as what it points at, not as a link",
+           Exec.Wait(["readlink", carried]).ExitCode !== 0, true);
+        eq("...with its files", File.Exists(File.Join(carried, "logo.txt"))
+               ? File.Load(File.Join(carried, "logo.txt")) : "(missing)", "shared art\n");
+        Directory.DeleteTree(File.Join(project, "assets"));
+    }
 
     /* **What it carries that a program probably wrote is named**, not left
      * out: one may ship on purpose. The hidden folder is not copied, so it is
