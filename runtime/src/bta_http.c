@@ -6786,7 +6786,7 @@ static JSValue http_server_get_path(JSContext *ctx, JSValueConst this_val)
     HttpServerData *s = http_server_data(this_val);
 
     if (!s)
-        return JS_ThrowTypeError(ctx, "Path: not an Http server");
+        return JS_ThrowTypeError(ctx, "SocketPath: not an Http server");
     return JS_NewString(ctx, s->unix_path ? s->unix_path : "");
 }
 
@@ -6796,9 +6796,9 @@ static JSValue http_server_set_path(JSContext *ctx, JSValueConst this_val, JSVal
     const char     *p;
 
     if (!s)
-        return JS_ThrowTypeError(ctx, "Path: not an Http server");
+        return JS_ThrowTypeError(ctx, "SocketPath: not an Http server");
     if (s->running)
-        return JS_ThrowTypeError(ctx, "Path: set before Start");
+        return JS_ThrowTypeError(ctx, "SocketPath: set before Start");
     if (JS_IsNull(v) || JS_IsUndefined(v)) {
         g_free(s->unix_path);
         s->unix_path = NULL;
@@ -7669,12 +7669,12 @@ static const JSCFunctionListEntry http_server_props[] = {
      *   somebody typed
      */
     JS_CGETSET_DEF("Host",       http_server_get_host, http_server_set_host),
-    /* Path
+    /* SocketPath
      *   a Unix socket path, or `""`. A server with one listens there instead of
      *   `Host`/`Port`, and `Url` reads `unix:<path>`. Unix only: `Start` refuses
      *   it on Windows. Set before `Start`
      */
-    JS_CGETSET_DEF("Path",       http_server_get_path, http_server_set_path),
+    JS_CGETSET_DEF("SocketPath", http_server_get_path, http_server_set_path),
     /* ServerName
      *   the `Server:` header; `""` for soup's own
      */
@@ -7807,7 +7807,7 @@ static JSValue js_http_server(JSContext *ctx, JSValueConst this_val,
             return JS_EXCEPTION;
         }
 
-        if (!http_text_opt(ctx, opts, "Path", &s->unix_path)) {
+        if (!http_text_opt(ctx, opts, "SocketPath", &s->unix_path)) {
             JS_FreeValue(ctx, obj);
             return JS_EXCEPTION;
         }

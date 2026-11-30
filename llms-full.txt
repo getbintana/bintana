@@ -13429,10 +13429,10 @@ each rule below; read it before changing a level.
   connects the handler per `request-started` when a `ClientCA` is set. On the
   client, `Tls.ClientCert` is set at `TLS_HANDSHAKING`; `Tls.Cert` remains a
   pinned **server** certificate.
-- **A Unix socket listener owns its file.** `Path` binds and listens a
+- **A Unix socket listener owns its file.** `SocketPath` binds and listens a
   `GSocket` and hands it to `soup_server_listen_socket`; `Url` reads
   `unix:<path>`; `Stop` and the finaliser unlink the file. Windows refuses at
-  `Start`, and `Path` is fixed before `Start` because the listener holds it.
+  `Start`, and `SocketPath` is fixed before `Start` because the listener holds it.
 - **The server holds its WebSocket wrappers in a `GPtrArray` of `JSValue *`,
   not `JSValue`.** A `JSValue` is a struct, which `g_ptr_array_add` cannot
   take; the slot is allocated, duplicated, marked in `gc_mark`, and freed when

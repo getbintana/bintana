@@ -20177,15 +20177,6 @@
           "Native": true
         },
         {
-          "Name": "Path",
-          "Kind": "Property",
-          "Params": -1,
-          "Signature": "",
-          "Returns": "",
-          "Doc": "a Unix socket path, or `\"\"`. A server with one listens there instead of `Host`/`Port`, and `Url` reads `unix:<path>`. Unix only: `Start` refuses it on Windows. Set before `Start`",
-          "Native": true
-        },
-        {
           "Name": "Port",
           "Kind": "Property",
           "Params": -1,
@@ -20219,6 +20210,15 @@
           "Signature": "",
           "Returns": "",
           "Doc": "the `Server:` header; `\"\"` for soup's own",
+          "Native": true
+        },
+        {
+          "Name": "SocketPath",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "a Unix socket path, or `\"\"`. A server with one listens there instead of `Host`/`Port`, and `Url` reads `unix:<path>`. Unix only: `Start` refuses it on Windows. Set before `Start`",
           "Native": true
         },
         {

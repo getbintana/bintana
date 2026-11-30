@@ -33745,16 +33745,16 @@ function Main() {
         Directory.Make(dir);
 
         const srv = Http.Server({ Port: 0 });
-        srv.Path = sock;
+        srv.SocketPath = sock;
         srv.Request = (req) => req.Answer(200, "sock");
 
-        eq("Path reads back", srv.Path, sock);
+        eq("SocketPath reads back", srv.SocketPath, sock);
         srv.Start();
         eq("a Unix server is running", srv.Running, true);
         check("its URL names the socket", srv.Url === "unix:" + sock, srv.Url);
         check("the socket file exists", File.Exists(sock), sock);
 
-        throws("Path is set before Start", () => { srv.Path = other; });
+        throws("SocketPath is set before Start", () => { srv.SocketPath = other; });
 
         waiting++;
         let finished = false;
