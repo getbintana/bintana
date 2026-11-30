@@ -43,6 +43,22 @@
  * third of that one* is a comparison a column of numbers makes you do in your
  * head, and the bar is the one place a percentage is the right thing to show.
  *
+ * ## Seeing where the time goes
+ *
+ * A sampled profile says which *function* was running; it cannot say which
+ * *folder*. So the program says it: each `Sizer` opens a `Profile.Begin`
+ * span per root it walks and closes it with `End`, the window keeps two
+ * `Profile.Counter`s (folders measured, megabytes counted) and drops a
+ * `Profile.Mark` where Stop was pressed and where the run finished. Run it
+ * under the profiler and every thread is a row of named bars:
+ *
+ *     bintana --profile /tmp/usage.syscap examples/usage ~
+ *     sysprof /tmp/usage.syscap
+ *
+ * (or the IDE's *Project › Run with profiling*). In an ordinary run
+ * `Profile.Active` is false and the four verbs cost a load of one flag each:
+ * the instrumentation stays in the program for good.
+ *
  * Run it with `./build/bintana examples/usage`, or on a folder of your own:
  * `./build/bintana examples/usage ~/Documents`.
  */
@@ -105,6 +121,10 @@ class UsageForm extends Form {
     shown = [];
 
     Form_Open() {
+        if (Application.Arguments.includes("--selftest")) {
+            Timer.After(0, () => this.selfTest());
+            return;
+        }
         this.open(Application.Arguments[0] || Environment.HomeDirectory);
     }
 
@@ -191,6 +211,7 @@ class UsageForm extends Form {
         this.retire();
         BtnStop.Enabled = false;
         LblStatus.Text  = Locale.Text("Stopped.");
+        Profile.Mark("Stop");
     }
     BtnUp_Click()     { this.open(File.Directory(this.folder)); }
 
@@ -214,6 +235,8 @@ class UsageForm extends Form {
                           size: partial.size });
         this.total += partial.size;
         this.errors += partial.errors;
+        Profile.Counter("Folders measured", this.found.length);
+        Profile.Counter("Megabytes counted", this.total / 1e6);
         LblStatus.Text = Locale.Plural("Reading… {0} folder so far",
                                             "Reading… {0} folders so far",
                                             this.found.length);
@@ -252,6 +275,8 @@ class UsageForm extends Form {
 
     finished() {
         BtnStop.Enabled = false;
+        Profile.Mark("Measured");
+        if (this.onFinished) Timer.After(0, () => this.onFinished());
 
         if (!this.found.length) {
             LblStatus.Text = Locale.Text("Nothing in there.");
@@ -334,4 +359,42 @@ class UsageForm extends Form {
         this.BtnOpen_Click();
     }
 
+
+    /* --- --selftest -------------------------------------------------------- */
+
+    /*
+     * A tree of known sizes, made in the temporary folder: `big` holds three
+     * files (6000 bytes), `deep` one file two levels down (5000), `empty`
+     * nothing. Measured through the window's own road -- tasks, progress,
+     * the rows -- the answer must be those three, biggest first. Run under
+     * `--profile`, the capture then carries a span per folder.
+     */
+    selfTest() {
+        Application.OnError = (message) => {
+            Logger.Error(`usage: ${message}`);
+            Application.Quit(1);
+        };
+        const tree = File.Join(Environment.TempDirectory, `usage-selftest-${Environment.ProcessId}`);
+        Directory.Make(File.Join(tree, "big"));
+        Directory.Make(File.Join(tree, "deep", "down", "below"));
+        Directory.Make(File.Join(tree, "empty"));
+        for (const [name, n] of [["a", 1000], ["b", 2000], ["c", 3000]])
+            File.Save(File.Join(tree, "big", name), "x".repeat(n));
+        File.Save(File.Join(tree, "deep", "down", "below", "d"), "y".repeat(5000));
+
+        this.onFinished = () => {
+            const wrong = [];
+            const check = (what, ok) => { if (!ok) wrong.push(what); };
+            const said = this.found.map((f) => `${f.name}=${f.size}`).join(" ");
+
+            check(`three folders, biggest first (${said})`, said === "big=6000 deep=5000 empty=0");
+            check(`the total (${this.total})`, this.total === 11000);
+            check("a row each", List.Count === 3);
+            Directory.DeleteTree(tree);
+            print(wrong.length ? `usage: wrong: ${wrong.join("; ")}`
+                               : `usage: ok${Profile.Active ? " (profiled)" : ""}`);
+            Application.Quit(wrong.length ? 1 : 0);
+        };
+        this.open(tree);
+    }
 }

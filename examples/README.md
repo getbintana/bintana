@@ -97,7 +97,7 @@ Dates and timers, the tray and notifications, secrets kept encrypted with their 
 | [vault](vault/) | intermediate | Passwords kept encrypted: Cipher seals the file, Random makes the key and the passwords, Keyring keeps the key, and a copied password leaves the clipboard by itself |
 | [launcher](launcher/) | intermediate | Other programs, run three ways: Exec into a log line by line, Terminal on a real pty for the ones you type into, Exec.Wait for an answer now -- and the example put in the desktop's menu with Desktop.Entries |
 | [backup](backup/) | intermediate | Gzip a folder in a thread of its own, read every copy back to prove it, and tell the user from the desktop when it is done |
-| [usage](usage/) | advanced | What is taking up the space: Tasks measuring folders in parallel, with a Stop that means it |
+| [usage](usage/) | advanced | What is taking up the space: Tasks measuring folders in parallel, with a Stop that means it, and the work marked for Sysprof with Profile |
 | [downloads](downloads/) | advanced | Several downloads at once, each in a thread of its own and written to disk as it arrives, with its progress: a ✕ stops one, a stall ends one, and Cancel all stops every download sharing the token |
 | [sysnote](sysnote/) | advanced | A note written where only an administrator may write: Privilege.Run asks the system for permission to run one declared helper. |
 

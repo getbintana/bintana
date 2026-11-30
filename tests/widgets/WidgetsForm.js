@@ -734,6 +734,8 @@ const TESTS = [
     "ExampleViewer",
     /* The GPX samples against the GPX 1.1 schema, with no map and no network. */
     "ExampleGpx",
+    /* Folders measured on threads, under --profile: a span per folder. */
+    "ExampleUsage",
     /* A project class that extends a control, run as a child. */
     "ExampleSubclass",
     /* And the sheet reader, a Task, in a child project of its own. */
@@ -30354,6 +30356,46 @@ export class UriChild extends Form {
         const ran = Exec.Wait([Application.Executable, dir, "--selftest"], { Timeout: 30000 });
         eq("the GPX example checks its samples and exits 0", ran.ExitCode, 0);
         check("with nothing wrong", ran.Output.includes("gpx: ok"), ran.Output);
+    }
+
+    /*
+     * `examples/usage --selftest`, **under `--profile`**: a tree of known
+     * sizes measured by the window's own tasks -- three folders, biggest
+     * first, the right total -- and the capture carrying what the example
+     * says it marks: a span per folder from the worker that walked it, the
+     * two counters, and the mark at the end. A build without sysprof-capture
+     * refuses the flag, and the example then runs plain.
+     */
+    testExampleUsage() {
+        const dir = File.Join(File.Directory(Application.Directory), "..", "examples", "usage");
+
+        if (!File.IsDir(dir)) {
+            print("ExampleUsage: examples/usage is not beside this suite; skipped");
+            return;
+        }
+        Directory.Make(SCRATCH);
+        const capture = File.Join(SCRATCH, "usage.syscap");
+        if (File.Exists(capture)) File.Delete(capture);
+
+        let ran = Exec.Wait([Application.Executable, "--profile", capture, dir, "--selftest"],
+                            { Timeout: 30000, Stderr: "separate" });
+        const profiled = !(ran.ExitCode === 2 && (ran.Errors || "").includes("sysprof-capture"));
+        if (!profiled)
+            ran = Exec.Wait([Application.Executable, dir, "--selftest"], { Timeout: 30000 });
+
+        eq("the usage example measures its tree and exits 0", ran.ExitCode, 0);
+        check("with nothing wrong", ran.Output.includes("usage: ok"), ran.Output);
+        if (!profiled) {
+            print("  (skipping the capture half: this build has no sysprof-capture)");
+            return;
+        }
+        const text = File.Load(capture);
+        check("a span per folder, from the threads that walked them",
+              ["Size big", "Size deep", "Size empty"].every((s) => text.includes(s)));
+        check("the two counters", text.includes("Folders measured") &&
+                                  text.includes("Megabytes counted"));
+        check("and the mark where it finished", text.includes("Measured"));
+        File.Delete(capture);
     }
 
     /* A project class that extends a control: the runtime builds the real

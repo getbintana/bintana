@@ -26,7 +26,16 @@ class Sizer extends Task {
          * at the end, so the run knows when it is over.  The two never carry
          * the same root twice. */
         for (const root of msg.roots) {
-            this.Report(this.sizeOne(root));
+            /* A span per root, on this worker's own row of the timeline: in a
+             * capture the threads' work is side by side, and the folder that
+             * took a minute is the long bar with its name on it. The name is
+             * kept short -- a capture keeps 40 characters of it. */
+            const span = `Size ${File.Name(root)}`.slice(0, 40);
+            Profile.Begin(span);
+            const partial = this.sizeOne(root);
+            Profile.End(span);
+
+            this.Report(partial);
             roots++;
 
             /*

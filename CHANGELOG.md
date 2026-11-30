@@ -433,6 +433,11 @@ three controls, a handler, a run -- and what got in the way.
 
 ### Examples
 
+- **`usage` can be watched in Sysprof.** Each thread marks a span per folder
+  it walks (`Profile.Begin`/`End`), the window keeps two counters and marks
+  Stop and the end; `bintana --profile out.syscap examples/usage ~` and the
+  capture shows which folder took the time on which thread. In an ordinary run
+  the marks cost nothing and stay in.
 - **`gpx` checks a file against the GPX 1.1 schema** (`Xml.Schema`, compiled
   once, and `Validate`): a button says *Valid GPX 1.1* or how many problems,
   and lists them by line. A third sample has four mistakes on purpose and is
