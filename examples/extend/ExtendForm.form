@@ -13,20 +13,69 @@
     {
       "type": "Panel",
       "name": "PnlTop",
-      "properties": { "Arrangement": "Vertical", "Margin": 12, "Spacing": 8 },
+      "properties": {
+        "Arrangement": "Vertical",
+        "Margin": 12,
+        "Spacing": 8
+      },
       "children": [
-        { "type": "Label", "name": "LblAsk", "properties": { "HAlign": "Start", "Text": "A name from Bintana's API, spelt any way you like:" } },
-        { "type": "TextBox", "name": "TxtWord", "properties": { "AccessibleName": "A name to look for", "Font": "Monospace", "HExpand": true, "Placeholder": "Placehodler" } }
+        {
+          "type": "Label",
+          "name": "LblAsk",
+          "properties": {
+            "HAlign": "Start",
+            "Text": "A name from Bintana's API, spelt any way you like:"
+          }
+        },
+        {
+          "type": "TextBox",
+          "name": "TxtWord",
+          "properties": {
+            "AccessibleName": "A name to look for",
+            "Font": "Monospace",
+            "HExpand": true,
+            "Placeholder": "Placehodler"
+          }
+        }
       ]
     },
-    { "type": "ListBox", "name": "LstMatches", "properties": { "AccessibleName": "The closest names", "Expand": true, "Font": "Monospace", "Margin": 12, "Style": "frame" } },
+    {
+      "type": "ListBox",
+      "name": "LstMatches",
+      "properties": {
+        "AccessibleName": "The closest names",
+        "Expand": true,
+        "Font": "Monospace",
+        "Margin": 12,
+        "Style": "frame"
+      }
+    },
     {
       "type": "Panel",
       "name": "PnlFoot",
-      "properties": { "Arrangement": "Vertical", "Margin": 12, "Spacing": 4 },
+      "properties": {
+        "Arrangement": "Vertical",
+        "Margin": 12,
+        "Spacing": 4
+      },
       "children": [
-        { "type": "Label", "name": "LblEngine", "properties": { "HAlign": "Start", "Text": "", "Wrap": true, "HExpand": true } },
-        { "type": "Label", "name": "LblTime", "properties": { "HAlign": "Start", "Style": "dim-label", "Text": "" } }
+        {
+          "type": "Label",
+          "name": "LblEngine",
+          "properties": {
+            "HAlign": "Start",
+            "HExpand": true,
+            "Wrap": true
+          }
+        },
+        {
+          "type": "Label",
+          "name": "LblTime",
+          "properties": {
+            "HAlign": "Start",
+            "Style": "dim-label"
+          }
+        }
       ]
     }
   ]

@@ -20,53 +20,198 @@
         "Spacing": 6
       },
       "children": [
-        { "type": "Button", "name": "BtnOpen", "properties": { "Icon": "document-open-symbolic", "Shortcut": "<Control>o", "Text": "Open..." } },
-        { "type": "Button", "name": "BtnSample", "properties": { "Text": "A sample" } },
-        { "type": "Button", "name": "BtnProtect", "properties": { "Enabled": false, "Icon": "channel-secure-symbolic", "Text": "Protect a copy..." } },
-        { "type": "Label", "name": "LblFile", "properties": { "Alignment": "Right", "Ellipsize": true, "HAlign": "Fill", "HExpand": true, "Style": "dim-label", "Text": "" } }
+        {
+          "type": "Button",
+          "name": "BtnOpen",
+          "properties": {
+            "Icon": "document-open-symbolic",
+            "Shortcut": "<Control>o",
+            "Text": "Open..."
+          }
+        },
+        {
+          "type": "Button",
+          "name": "BtnSample",
+          "properties": {
+            "Text": "A sample"
+          }
+        },
+        {
+          "type": "Button",
+          "name": "BtnProtect",
+          "properties": {
+            "Enabled": false,
+            "Icon": "channel-secure-symbolic",
+            "Text": "Protect a copy..."
+          }
+        },
+        {
+          "type": "Label",
+          "name": "LblFile",
+          "properties": {
+            "Alignment": "Right",
+            "Ellipsize": true,
+            "HAlign": "Fill",
+            "HExpand": true,
+            "Style": "dim-label"
+          }
+        }
       ]
     },
     {
       "type": "Split",
       "name": "Panes",
       "properties": {
-        "Arrangement": "Horizontal",
         "Expand": true,
         "Grows": "Start",
         "Position": 640
       },
       "children": [
-        { "type": "PdfView", "name": "Viewer", "properties": { "MinWidth": 320, "Zoom": "Fit width" } },
+        {
+          "type": "PdfView",
+          "name": "Viewer",
+          "properties": {
+            "MinWidth": 320,
+            "Zoom": "Fit width"
+          }
+        },
         {
           "type": "Notebook",
           "name": "Side",
           "properties": {
+            "Current": 0,
             "MinWidth": 260,
-            "Tabs": ["About", "Find", "Signatures"]
+            "Tabs": [
+              "About",
+              "Find",
+              "Signatures"
+            ]
           },
           "children": [
             {
               "type": "Panel",
               "name": "PgAbout",
-              "properties": { "Arrangement": "Vertical", "Margin": 12 },
+              "properties": {
+                "Arrangement": "Vertical",
+                "Margin": 12
+              },
               "children": [
                 {
                   "type": "Grid",
                   "name": "GrdAbout",
-                  "properties": { "ColumnSpacing": 12, "Columns": 2, "RowSpacing": 6 },
+                  "properties": {
+                    "ColumnSpacing": 12,
+                    "RowSpacing": 6
+                  },
                   "children": [
-                    { "type": "Label", "name": "CapTitle", "properties": { "HAlign": "Start", "Style": "dim-label", "Text": "Title" } },
-                    { "type": "Label", "name": "LblTitle", "properties": { "Alignment": "Left", "HAlign": "Start", "Selectable": true, "Text": "", "Wrap": true } },
-                    { "type": "Label", "name": "CapAuthor", "properties": { "HAlign": "Start", "Style": "dim-label", "Text": "Author" } },
-                    { "type": "Label", "name": "LblAuthor", "properties": { "Alignment": "Left", "HAlign": "Start", "Selectable": true, "Text": "", "Wrap": true } },
-                    { "type": "Label", "name": "CapProducer", "properties": { "HAlign": "Start", "Style": "dim-label", "Text": "Made by" } },
-                    { "type": "Label", "name": "LblProducer", "properties": { "Alignment": "Left", "HAlign": "Start", "Selectable": true, "Text": "", "Wrap": true } },
-                    { "type": "Label", "name": "CapCreated", "properties": { "HAlign": "Start", "Style": "dim-label", "Text": "Created" } },
-                    { "type": "Label", "name": "LblCreated", "properties": { "Alignment": "Left", "HAlign": "Start", "Text": "" } },
-                    { "type": "Label", "name": "CapPages", "properties": { "HAlign": "Start", "Style": "dim-label", "Text": "Pages" } },
-                    { "type": "Label", "name": "LblPages", "properties": { "Alignment": "Left", "HAlign": "Start", "Text": "" } },
-                    { "type": "Label", "name": "CapSize", "properties": { "HAlign": "Start", "Style": "dim-label", "Text": "This page" } },
-                    { "type": "Label", "name": "LblSize", "properties": { "Alignment": "Left", "HAlign": "Start", "Text": "" } }
+                    {
+                      "type": "Label",
+                      "name": "CapTitle",
+                      "properties": {
+                        "HAlign": "Start",
+                        "Style": "dim-label",
+                        "Text": "Title"
+                      }
+                    },
+                    {
+                      "type": "Label",
+                      "name": "LblTitle",
+                      "properties": {
+                        "Cursor": "Text",
+                        "Focusable": true,
+                        "HAlign": "Start",
+                        "Selectable": true,
+                        "Wrap": true
+                      }
+                    },
+                    {
+                      "type": "Label",
+                      "name": "CapAuthor",
+                      "properties": {
+                        "HAlign": "Start",
+                        "Style": "dim-label",
+                        "Text": "Author"
+                      }
+                    },
+                    {
+                      "type": "Label",
+                      "name": "LblAuthor",
+                      "properties": {
+                        "Cursor": "Text",
+                        "Focusable": true,
+                        "HAlign": "Start",
+                        "Selectable": true,
+                        "Wrap": true
+                      }
+                    },
+                    {
+                      "type": "Label",
+                      "name": "CapProducer",
+                      "properties": {
+                        "HAlign": "Start",
+                        "Style": "dim-label",
+                        "Text": "Made by"
+                      }
+                    },
+                    {
+                      "type": "Label",
+                      "name": "LblProducer",
+                      "properties": {
+                        "Cursor": "Text",
+                        "Focusable": true,
+                        "HAlign": "Start",
+                        "Selectable": true,
+                        "Wrap": true
+                      }
+                    },
+                    {
+                      "type": "Label",
+                      "name": "CapCreated",
+                      "properties": {
+                        "HAlign": "Start",
+                        "Style": "dim-label",
+                        "Text": "Created"
+                      }
+                    },
+                    {
+                      "type": "Label",
+                      "name": "LblCreated",
+                      "properties": {
+                        "HAlign": "Start"
+                      }
+                    },
+                    {
+                      "type": "Label",
+                      "name": "CapPages",
+                      "properties": {
+                        "HAlign": "Start",
+                        "Style": "dim-label",
+                        "Text": "Pages"
+                      }
+                    },
+                    {
+                      "type": "Label",
+                      "name": "LblPages",
+                      "properties": {
+                        "HAlign": "Start"
+                      }
+                    },
+                    {
+                      "type": "Label",
+                      "name": "CapSize",
+                      "properties": {
+                        "HAlign": "Start",
+                        "Style": "dim-label",
+                        "Text": "This page"
+                      }
+                    },
+                    {
+                      "type": "Label",
+                      "name": "LblSize",
+                      "properties": {
+                        "HAlign": "Start"
+                      }
+                    }
                   ]
                 }
               ]
@@ -74,20 +219,67 @@
             {
               "type": "Panel",
               "name": "PgFind",
-              "properties": { "Arrangement": "Vertical", "Margin": 12, "Spacing": 8 },
+              "properties": {
+                "Arrangement": "Vertical",
+                "Margin": 12,
+                "Spacing": 8
+              },
               "children": [
-                { "type": "TextBox", "name": "TxtSearch", "properties": { "AccessibleName": "Find in the document", "Icon": "edit-find-symbolic", "Placeholder": "Find in the document" } },
-                { "type": "ListBox", "name": "LstHits", "properties": { "AccessibleName": "Matches", "Expand": true, "Style": "frame" } },
-                { "type": "Label", "name": "LblHits", "properties": { "Alignment": "Left", "HAlign": "Start", "Style": "dim-label", "Text": "" } }
+                {
+                  "type": "TextBox",
+                  "name": "TxtSearch",
+                  "properties": {
+                    "AccessibleName": "Find in the document",
+                    "Icon": "edit-find-symbolic",
+                    "Placeholder": "Find in the document"
+                  }
+                },
+                {
+                  "type": "ListBox",
+                  "name": "LstHits",
+                  "properties": {
+                    "AccessibleName": "Matches",
+                    "Expand": true,
+                    "Style": "frame"
+                  }
+                },
+                {
+                  "type": "Label",
+                  "name": "LblHits",
+                  "properties": {
+                    "HAlign": "Start",
+                    "Style": "dim-label"
+                  }
+                }
               ]
             },
             {
               "type": "Panel",
               "name": "PgSigns",
-              "properties": { "Arrangement": "Vertical", "Margin": 12, "Spacing": 8 },
+              "properties": {
+                "Arrangement": "Vertical",
+                "Margin": 12,
+                "Spacing": 8
+              },
               "children": [
-                { "type": "ListBox", "name": "LstSigns", "properties": { "AccessibleName": "Signatures", "Expand": true, "Style": "frame" } },
-                { "type": "Label", "name": "LblSigns", "properties": { "Alignment": "Left", "HAlign": "Start", "Style": "dim-label", "Text": "", "Wrap": true } }
+                {
+                  "type": "ListBox",
+                  "name": "LstSigns",
+                  "properties": {
+                    "AccessibleName": "Signatures",
+                    "Expand": true,
+                    "Style": "frame"
+                  }
+                },
+                {
+                  "type": "Label",
+                  "name": "LblSigns",
+                  "properties": {
+                    "HAlign": "Start",
+                    "Style": "dim-label",
+                    "Wrap": true
+                  }
+                }
               ]
             }
           ]

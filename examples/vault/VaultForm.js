@@ -75,8 +75,7 @@ class VaultForm extends Form {
         if (File.Exists(this.path)) {
             LblStatus.Text = Locale.Text("No key in {0}: the vault cannot be opened.",
                                          Keyring.Provider);
-            Message.Error("{0} has no key for this vault, so it cannot be opened " +
-                          "by anybody. The file is kept at\n{1}",
+            Message.Error("{0} has no key for this vault, so it cannot be opened by anybody. The file is kept at\n{1}",
                           Keyring.Provider, this.path);
             return;
         }
@@ -89,8 +88,7 @@ class VaultForm extends Form {
             /* A key that could not be kept would make every save unreadable
              * after the next start, so nothing is kept at all. */
             LblStatus.Text = Locale.Text("{0} did not take the key.", Keyring.Provider);
-            Message.Error("{0} did not take the key, and a vault whose key is " +
-                          "lost on closing is worse than none.", Keyring.Provider);
+            Message.Error("{0} did not take the key, and a vault whose key is lost on closing is worse than none.", Keyring.Provider);
         });
     }
 
@@ -99,8 +97,7 @@ class VaultForm extends Form {
             this.entries = Sealed.open(this.path, hex);
         } catch (e) {
             LblStatus.Text = Locale.Text("The vault did not open.");
-            Message.Error("The vault did not open: the key is not the one it " +
-                          "was sealed with, or the file was changed.\n{0}", this.path);
+            Message.Error("The vault did not open: the key is not the one it was sealed with, or the file was changed.\n{0}", this.path);
             return;
         }
         this.key = hex;

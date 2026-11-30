@@ -15,9 +15,9 @@
       "name": "PnlBar",
       "properties": {
         "Arrangement": "Horizontal",
+        "Enabled": false,
         "Margin": 8,
-        "Spacing": 6,
-        "Enabled": false
+        "Spacing": 6
       },
       "children": [
         {
@@ -54,7 +54,6 @@
       "type": "Split",
       "name": "Panes",
       "properties": {
-        "Arrangement": "Horizontal",
         "Expand": true,
         "Grows": "End",
         "Position": 230
@@ -83,17 +82,14 @@
               "type": "Grid",
               "name": "GrdFields",
               "properties": {
-                "ColumnSpacing": 8,
-                "Columns": 2,
                 "Expand": true,
-                "RowSpacing": 8
+                "Spacing": 8
               },
               "children": [
                 {
                   "type": "Label",
                   "name": "LblName",
                   "properties": {
-                    "Alignment": "Left",
                     "For": "TxtName",
                     "HAlign": "Start",
                     "Text": "Name"
@@ -110,7 +106,6 @@
                   "type": "Label",
                   "name": "LblUser",
                   "properties": {
-                    "Alignment": "Left",
                     "For": "TxtUser",
                     "HAlign": "Start",
                     "Text": "User"
@@ -127,7 +122,6 @@
                   "type": "Label",
                   "name": "LblPassword",
                   "properties": {
-                    "Alignment": "Left",
                     "For": "TxtPassword",
                     "HAlign": "Start",
                     "Text": "Password"
@@ -180,7 +174,6 @@
                   "type": "Label",
                   "name": "LblUrl",
                   "properties": {
-                    "Alignment": "Left",
                     "For": "TxtUrl",
                     "HAlign": "Start",
                     "Text": "Address"
@@ -198,7 +191,6 @@
                   "type": "Label",
                   "name": "LblNote",
                   "properties": {
-                    "Alignment": "Left",
                     "For": "TxtNote",
                     "HAlign": "Start",
                     "Text": "Note",
@@ -223,12 +215,10 @@
       "type": "Label",
       "name": "LblStatus",
       "properties": {
-        "Alignment": "Left",
         "Ellipsize": true,
         "HAlign": "Fill",
         "Margin": 6,
-        "Style": "dim-label",
-        "Text": ""
+        "Style": "dim-label"
       }
     }
   ]

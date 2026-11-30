@@ -13,40 +13,128 @@
     {
       "type": "Panel",
       "name": "PnlTop",
-      "properties": { "Arrangement": "Horizontal", "Margin": 8, "Spacing": 8 },
+      "properties": {
+        "Arrangement": "Horizontal",
+        "Margin": 8,
+        "Spacing": 8
+      },
       "children": [
-        { "type": "Label", "name": "LblNick", "properties": { "For": "TxtNick", "Text": "Your name" } },
-        { "type": "TextBox", "name": "TxtNick", "properties": { "MaxLength": 32, "MinWidth": 160 } },
-        { "type": "Label", "name": "LblNet", "properties": { "Alignment": "Right", "Ellipsize": true, "HAlign": "Fill", "HExpand": true, "Style": "dim-label", "Text": "" } }
+        {
+          "type": "Label",
+          "name": "LblNick",
+          "properties": {
+            "For": "TxtNick",
+            "Text": "Your name"
+          }
+        },
+        {
+          "type": "TextBox",
+          "name": "TxtNick",
+          "properties": {
+            "MaxLength": 32,
+            "MinWidth": 160
+          }
+        },
+        {
+          "type": "Label",
+          "name": "LblNet",
+          "properties": {
+            "Alignment": "Right",
+            "Ellipsize": true,
+            "HAlign": "Fill",
+            "HExpand": true,
+            "Style": "dim-label"
+          }
+        }
       ]
     },
     {
       "type": "Split",
       "name": "Panes",
-      "properties": { "Arrangement": "Horizontal", "Expand": true, "Grows": "End", "Position": 180 },
+      "properties": {
+        "Expand": true,
+        "Grows": "End",
+        "Position": 180
+      },
       "children": [
         {
           "type": "Panel",
           "name": "PnlPeers",
-          "properties": { "Arrangement": "Vertical", "MinWidth": 140, "Spacing": 4 },
+          "properties": {
+            "Arrangement": "Vertical",
+            "MinWidth": 140,
+            "Spacing": 4
+          },
           "children": [
-            { "type": "Label", "name": "LblPeers", "properties": { "HAlign": "Start", "Margin": 4, "Style": "heading", "Text": "Around" } },
-            { "type": "ListBox", "name": "LstPeers", "properties": { "AccessibleName": "People around", "Expand": true, "Style": "frame" } }
+            {
+              "type": "Label",
+              "name": "LblPeers",
+              "properties": {
+                "HAlign": "Start",
+                "Margin": 4,
+                "Style": "heading",
+                "Text": "Around"
+              }
+            },
+            {
+              "type": "ListBox",
+              "name": "LstPeers",
+              "properties": {
+                "AccessibleName": "People around",
+                "Expand": true,
+                "Style": "frame"
+              }
+            }
           ]
         },
         {
           "type": "Panel",
           "name": "PnlTalk",
-          "properties": { "Arrangement": "Vertical", "MinWidth": 300, "Spacing": 6 },
+          "properties": {
+            "Arrangement": "Vertical",
+            "MinWidth": 300,
+            "Spacing": 6
+          },
           "children": [
-            { "type": "TextEditor", "name": "TxtLog", "properties": { "AccessibleName": "Conversation", "Expand": true, "ReadOnly": true, "Style": "frame" } },
+            {
+              "type": "TextEditor",
+              "name": "TxtLog",
+              "properties": {
+                "AccessibleName": "Conversation",
+                "Expand": true,
+                "ReadOnly": true,
+                "Style": "frame"
+              }
+            },
             {
               "type": "Panel",
               "name": "PnlSay",
-              "properties": { "Arrangement": "Horizontal", "Margin": 4, "Spacing": 6 },
+              "properties": {
+                "Arrangement": "Horizontal",
+                "Margin": 4,
+                "Spacing": 6
+              },
               "children": [
-                { "type": "TextBox", "name": "TxtSay", "properties": { "AccessibleName": "Message", "ActivatesDefault": true, "HExpand": true, "Placeholder": "Say something to everybody around" } },
-                { "type": "Button", "name": "BtnSay", "properties": { "Default": true, "Icon": "mail-send-symbolic", "Style": "suggested-action", "Text": "Send" } }
+                {
+                  "type": "TextBox",
+                  "name": "TxtSay",
+                  "properties": {
+                    "AccessibleName": "Message",
+                    "ActivatesDefault": true,
+                    "HExpand": true,
+                    "Placeholder": "Say something to everybody around"
+                  }
+                },
+                {
+                  "type": "Button",
+                  "name": "BtnSay",
+                  "properties": {
+                    "Default": true,
+                    "Icon": "mail-send-symbolic",
+                    "Style": "suggested-action",
+                    "Text": "Send"
+                  }
+                }
               ]
             }
           ]

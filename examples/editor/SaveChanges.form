@@ -23,7 +23,6 @@
           "properties": {
             "HAlign": "Start",
             "Style": "heading",
-            "Text": "",
             "Wrap": true
           }
         },
@@ -45,9 +44,31 @@
             "Spacing": 8
           },
           "children": [
-            { "type": "Button", "name": "BtnDiscard", "properties": { "Style": "destructive-action", "Text": "Don't save" } },
-            { "type": "Button", "name": "BtnCancel", "properties": { "Cancel": true, "Text": "Cancel" } },
-            { "type": "Button", "name": "BtnSave", "properties": { "Default": true, "Style": "suggested-action", "Text": "Save" } }
+            {
+              "type": "Button",
+              "name": "BtnDiscard",
+              "properties": {
+                "Style": "destructive-action",
+                "Text": "Don't save"
+              }
+            },
+            {
+              "type": "Button",
+              "name": "BtnCancel",
+              "properties": {
+                "Cancel": true,
+                "Text": "Cancel"
+              }
+            },
+            {
+              "type": "Button",
+              "name": "BtnSave",
+              "properties": {
+                "Default": true,
+                "Style": "suggested-action",
+                "Text": "Save"
+              }
+            }
           ]
         }
       ]

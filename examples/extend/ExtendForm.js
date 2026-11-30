@@ -44,8 +44,7 @@ class ExtendForm extends Form {
         this.names  = [...this.owners.keys()];
         LblEngine.Text = Fuzzy.Native
             ? Locale.Text("Answered by the native half: lib/fuzzy/fuzzy.so, loaded before Fuzzy.js.")
-            : Locale.Text("Answered in JavaScript. Run lib/fuzzy/build.sh and open this again " +
-                          "to have the native half answer instead.");
+            : Locale.Text("Answered in JavaScript. Run lib/fuzzy/build.sh and open this again to have the native half answer instead.");
         this.look();
 
         if (this.test) Timer.After(0, () => this.selfTest());

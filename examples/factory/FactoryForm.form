@@ -12,7 +12,6 @@
       "type": "Split",
       "name": "Body",
       "properties": {
-        "Arrangement": "Horizontal",
         "Expand": true,
         "Grows": "Start",
         "Margin": 12,
@@ -61,8 +60,7 @@
               "properties": {
                 "Ellipsize": true,
                 "HAlign": "Fill",
-                "Style": "dim-label",
-                "Text": ""
+                "Style": "dim-label"
               }
             }
           ]

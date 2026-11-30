@@ -886,11 +886,9 @@ class GpxForm extends Form {
     BtnCheck_Click() {
         const c = this.check;
         if (c.Problems === null) {
-            Message.Info("This is GPX {0}. The example carries only the GPX 1.1 schema, " +
-                         "so it draws the file without checking it.", c.Version);
+            Message.Info("This is GPX {0}. The example carries only the GPX 1.1 schema, so it draws the file without checking it.", c.Version);
         } else if (!c.Problems.length) {
-            Message.Info("{0} is valid GPX 1.1: everything in it is where the schema " +
-                         "says, and what it does not know is inside <extensions>.",
+            Message.Info("{0} is valid GPX 1.1: everything in it is where the schema says, and what it does not know is inside <extensions>.",
                          File.Name(this.path));
         } else {
             const lines = c.Problems.slice(0, 12).map((p) =>

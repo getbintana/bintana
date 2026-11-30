@@ -76,7 +76,6 @@
         "Enabled": false,
         "Height": 34,
         "Style": "flat",
-        "Text": "",
         "Tooltip": "What the GPX 1.1 schema says about this file",
         "VAlign": "Start",
         "Width": 240,
