@@ -22,6 +22,11 @@ three controls, a handler, a run -- and what got in the way.
   to it (or to Docker's). A refused upgrade reaches the client as
   `Kind: "Handshake"` with the `Status` answered. `examples/dash` is the
   one-port dashboard, and `tests/headless.sh` runs its self-test.
+- **`ServerSocket` clears a Unix socket a crash left behind**, as
+  `Http.Server` does, instead of refusing every `Listen` after the crash; a
+  live server's socket and a file that is not a socket are still refused.
+  `Socket` and `ServerSocket` refuse a `Path` longer than a Unix socket can
+  name (107 bytes on Linux), which GLib used to cut silently.
 - **GStreamer is a runtime part, and a console program has `Media`.** Neither
   `bintana` nor `bintana-gui` links GStreamer any more: `bintana-media` and
   `bintana-gui-media` do, installed beside `bintana-drawing`. A `main` now has

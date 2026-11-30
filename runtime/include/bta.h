@@ -1508,6 +1508,12 @@ void  bta_socket_init(JSContext *ctx, JSValue global);
 void  bta_socket_init_worker(JSContext *ctx, JSValue global);
 void  bta_socket_cleanup(void);   /* closes listeners and connections */
 guint bta_socket_pending(void);   /* sockets and listeners still live */
+/* A Unix socket path, for every road that takes one (bta_socket.c): the
+ * bytes `sun_path` holds (0 where there are none), and what is at a path
+ * before a listener binds it -- NULL when it is free now, a socket nobody
+ * accepts on being unlinked, else why it is not. */
+gsize       bta_unix_path_max(void);
+const char *bta_unix_clear_stale(const char *path);
 
 /* SerialPort -- termios, on the main loop.  A worker has no loop, so its name
  * refuses there. */

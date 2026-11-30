@@ -17578,7 +17578,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "",
-          "Doc": "a Unix domain socket path, instead of Host/Port",
+          "Doc": "a Unix domain socket path, instead of Host/Port. `Listen` clears a socket file a crash left behind and refuses a live server's socket, a file that is not a socket, and a path longer than a Unix socket can name (107 bytes on Linux); `Stop` removes the file it made",
           "Native": true
         },
         {
@@ -17899,7 +17899,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "",
-          "Doc": "a Unix domain socket path, instead of Host/Port. On Windows it makes `Connect` refuse; the portable local road is `Ipc.Pipe`",
+          "Doc": "a Unix domain socket path, instead of Host/Port. A path longer than a Unix socket can name (107 bytes on Linux) makes `Connect` refuse rather than cut it. On Windows it makes `Connect` refuse; the portable local road is `Ipc.Pipe`",
           "Native": true
         },
         {
@@ -21070,7 +21070,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "",
-          "Doc": "a Unix domain socket path, instead of Host/Port",
+          "Doc": "a Unix domain socket path, instead of Host/Port. `Listen` clears a socket file a crash left behind and refuses a live server's socket, a file that is not a socket, and a path longer than a Unix socket can name (107 bytes on Linux); `Stop` removes the file it made",
           "Native": true
         },
         {
@@ -21237,7 +21237,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "",
-          "Doc": "a Unix domain socket path, instead of Host/Port. On Windows it makes `Connect` refuse; the portable local road is `Ipc.Pipe`",
+          "Doc": "a Unix domain socket path, instead of Host/Port. A path longer than a Unix socket can name (107 bytes on Linux) makes `Connect` refuse rather than cut it. On Windows it makes `Connect` refuse; the portable local road is `Ipc.Pipe`",
           "Native": true
         },
         {

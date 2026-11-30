@@ -45,6 +45,8 @@
 
 #ifdef G_OS_UNIX
 #include <gio/gunixsocketaddress.h>
+#include <sys/stat.h>
+#include <sys/un.h>
 #endif
 
 /* One read.  Big enough for a socketpair and a serial frame; the kernel
@@ -56,6 +58,71 @@
  * unbounded `GByteArray` into an error instead of a program that grows until
  * the machine stops. */
 #define SOCKET_LINE_MAX (1024 * 1024)
+
+/*
+ * **What a Unix socket can name: `sun_path` less its NUL, 107 bytes on
+ * Linux.** GLib cuts a longer path to fit and says nothing, so a server
+ * bound a socket somewhere else than its path and a second one was told
+ * "address in use" about a path that did not exist (2026-11-30). Every
+ * Unix-socket road (`Socket`, `ServerSocket`, `Http.Server`, `Http.Client`)
+ * refuses it instead. 0 where there are no Unix sockets.
+ */
+gsize bta_unix_path_max(void)
+{
+#ifdef G_OS_UNIX
+    return sizeof(((struct sockaddr_un *)0)->sun_path) - 1;
+#else
+    return 0;
+#endif
+}
+
+/*
+ * **A socket file a crash left behind is cleared; anything else at the path
+ * is not ours.** `Stop` removes the file, but a process that died first left
+ * it, and `bind` then refused with "address in use" for a server that is not
+ * there -- every start after a crash failed until somebody deleted it by hand.
+ * Asking the file is the usual answer: a socket nobody accepts on
+ * (`ECONNREFUSED`) is stale and goes; one that accepts is another server's,
+ * and a file that is not a socket is somebody's data. NULL when the path is
+ * free now, else the reason it is not.
+ */
+const char *bta_unix_clear_stale(const char *path)
+{
+#ifdef G_OS_UNIX
+    GStatBuf        st;
+    GSocket        *probe;
+    GSocketAddress *addr;
+    GError         *err = NULL;
+    gboolean        accepted;
+    gboolean        refused;
+
+    if (g_lstat(path, &st) != 0)
+        return NULL;                        /* nothing there */
+    if (!S_ISSOCK(st.st_mode))
+        return "it is there and is not a socket";
+
+    probe = g_socket_new(G_SOCKET_FAMILY_UNIX, G_SOCKET_TYPE_STREAM,
+                         G_SOCKET_PROTOCOL_DEFAULT, NULL);
+    if (!probe)
+        return NULL;                        /* let bind say what is wrong */
+    addr     = g_unix_socket_address_new(path);
+    accepted = g_socket_connect(probe, addr, NULL, &err);
+    refused  = !accepted && g_error_matches(err, G_IO_ERROR,
+                                            G_IO_ERROR_CONNECTION_REFUSED);
+    g_clear_error(&err);
+    g_object_unref(addr);
+    g_socket_close(probe, NULL);
+    g_object_unref(probe);
+
+    if (accepted)
+        return "another server is listening there";
+    if (refused)
+        g_unlink(path);                     /* stale: nobody accepts */
+#else
+    (void)path;
+#endif
+    return NULL;
+}
 
 typedef enum {
     SOCKET_CLOSED,
@@ -2044,6 +2111,12 @@ static JSValue socket_connect(JSContext *ctx, JSValueConst this_val,
 
     if (s->path && *s->path) {
         /* Unix socket; the path is the address. */
+#ifdef G_OS_UNIX
+        if (strlen(s->path) > bta_unix_path_max())
+            return bta_throw_text(ctx, "Socket.Connect: '%s' is longer than the "
+                                       "%u bytes a Unix socket can name",
+                                  s->path, (unsigned)bta_unix_path_max());
+#endif
     } else {
         if (!s->host || !*s->host)
             return JS_ThrowPlainError(ctx, "Socket.Connect: Host is empty");
@@ -2144,8 +2217,10 @@ static const JSCFunctionListEntry socket_props[] = {
      */
     JS_CGETSET_DEF("Port", socket_get_port, socket_set_port),
     /* Path
-     *   a Unix domain socket path, instead of Host/Port. On Windows it makes
-     *   `Connect` refuse; the portable local road is `Ipc.Pipe`
+     *   a Unix domain socket path, instead of Host/Port. A path longer than
+     *   a Unix socket can name (107 bytes on Linux) makes `Connect` refuse
+     *   rather than cut it. On Windows it makes `Connect` refuse; the
+     *   portable local road is `Ipc.Pipe`
      */
     JS_CGETSET_DEF("Path", socket_get_path, socket_set_path),
     /* Tls
@@ -2571,6 +2646,20 @@ static JSValue server_listen(JSContext *ctx, JSValueConst this_val,
             return JS_EXCEPTION;
     }
 
+#ifdef G_OS_UNIX
+    if (s->path && *s->path) {
+        const char *why;
+
+        if (strlen(s->path) > bta_unix_path_max())
+            return bta_throw_text(ctx, "ServerSocket.Listen: '%s' is longer than "
+                                       "the %u bytes a Unix socket can name",
+                                  s->path, (unsigned)bta_unix_path_max());
+        why = bta_unix_clear_stale(s->path);
+        if (why)
+            return bta_throw_text(ctx, "ServerSocket.Listen: cannot listen on "
+                                       "'%s': %s", s->path, why);
+    }
+#endif
     s->listener = g_socket_listener_new();
     s->cancel   = g_cancellable_new();
 
@@ -2663,7 +2752,10 @@ static const JSCFunctionListEntry server_props[] = {
      */
     JS_CGETSET_DEF("Port", server_get_port, server_set_port),
     /* Path
-     *   a Unix domain socket path, instead of Host/Port
+     *   a Unix domain socket path, instead of Host/Port. `Listen` clears a
+     *   socket file a crash left behind and refuses a live server's socket,
+     *   a file that is not a socket, and a path longer than a Unix socket can
+     *   name (107 bytes on Linux); `Stop` removes the file it made
      */
     JS_CGETSET_DEF("Path", server_get_path, server_set_path),
     /* Tls

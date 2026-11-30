@@ -536,8 +536,11 @@ each rule below; read it before changing a level.
   `g_socket_listener_add_inet_port`, or `add_any_inet_port` when the port is
   `0`. The chosen port is read back into `Port`.
 - **A Unix socket file is ours to unlink.** `Stop` and the finalizer remove
-  the path a `ServerSocket` created; a path that already exists is refused,
-  not removed, because a live server's socket looks exactly like a stale one.
+  the path a `ServerSocket` created. What is already at the path when
+  `Listen` starts is asked with `bta_unix_clear_stale`, the same as
+  `Http.Server` (below): a stale socket goes, a live one and a file that is
+  not a socket are refused and left. A refused `Listen` never set
+  `owns_path`, so its finalizer does not unlink the other server's file.
 - **A timeout in `tests/widgets` is measured against the whole suite's
   blocking calls.** The socket test passed alone with `Timeout: 3000` and
   connected into its own timeout in the full run: the test loop runs every
@@ -655,18 +658,21 @@ each rule below; read it before changing a level.
   `unix:<path>`; `Stop` and the finaliser unlink the file. Windows refuses at
   `Start`, and `SocketPath` is fixed before `Start` because the listener holds it.
 - **What is at the path when it starts is asked, not guessed**
-  (`http_unix_clear_stale`). A live socket and a stale one look the same to
-  `lstat`, but not to `connect`: one accepts, and the other is
-  `ECONNREFUSED`, which is what a crashed server leaves -- and every `Start`
-  after the crash said "address in use" until somebody deleted the file. The
-  stale one is unlinked; a live one and a file that is not a socket are
-  refused and left. `ServerSocket` (below) still refuses any existing path.
+  (`bta_unix_clear_stale` in `bta_socket.c`, shared with `ServerSocket`). A
+  live socket and a stale one look the same to `lstat`, but not to
+  `connect`: one accepts, and the other is `ECONNREFUSED`, which is what a
+  crashed server leaves -- and every `Start` after the crash said "address
+  in use" until somebody deleted the file. The stale one is unlinked; a live
+  one and a file that is not a socket are refused and left.
 - **GLib cuts a Unix socket path that does not fit `sun_path` and says
   nothing** (107 bytes on Linux): a server bound somewhere other than its
   `SocketPath`, and a second one was told "address in use" about a file that
   did not exist. Found with a scratch directory's path, 2026-11-30.
-  `Http.Server` and `Http.Client` refuse the long path (`HTTP_UNIX_PATH_MAX`);
-  `Socket`'s own `Path` has not been held to it yet.
+  `Http.Server`, `Http.Client`, `Socket.Connect` and `ServerSocket.Listen`
+  refuse the long path (`bta_unix_path_max`). Before that, a 120-byte
+  `ServerSocket.Path` listened on a file of 103 bytes under `/tmp`, and
+  when it was collected its finalizer unlinked the long name and left the
+  short one there (measured 2026-11-30).
 - **`Http.Client`'s `SocketPath` is soup's `remote-connectable`**, a
   construct-only session property: both sessions are born with a
   `GUnixSocketAddress`, every connection goes there, and the URL's host is

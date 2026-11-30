@@ -33273,9 +33273,57 @@ function Main() {
                         eq("the Unix client raised no error",
                            unix.error ? unix.error.Message : "", "");
                         eq("a Unix socket carries a line", unix.line, "unix: hola");
+
+                        /* What is at the path when Listen starts is asked:
+                         * a live socket and a stale one look the same to
+                         * lstat, not to connect. */
+                        let said = "";
+                        try { new ServerSocket({ Path: path }).Listen(); } catch (e) { said = e.message; }
+                        check("a socket another ServerSocket listens on is refused",
+                              said.includes("another server is listening"), said);
+                        check("...and the first one keeps its file", File.Exists(path));
                         client.Close();
                         server.Stop();
                         check("and Stop removes its file", !File.Exists(path));
+
+                        const base = "/tmp/bintana-sock-" + Random.Uuid();
+                        const data = base + ".data";
+                        File.Save(data, "keep me");
+                        said = "";
+                        try { new ServerSocket({ Path: data }).Listen(); } catch (e) { said = e.message; }
+                        check("a ServerSocket refuses a file that is not a socket",
+                              said.includes("is not a socket"), said);
+                        eq("...and leaves it as it was", File.Load(data), "keep me");
+                        File.Delete(data);
+
+                        /* GLib would cut it to sun_path and bind elsewhere. */
+                        const long = "/tmp/" + "x".repeat(120);
+                        said = "";
+                        try { new ServerSocket({ Path: long }).Listen(); } catch (e) { said = e.message; }
+                        check("a ServerSocket refuses a path a Unix socket cannot name",
+                              said.includes("bytes a Unix socket can name"), said);
+                        said = "";
+                        try { new Socket({ Path: long }).Connect(); } catch (e) { said = e.message; }
+                        check("...and so does a Socket, rather than cut it",
+                              said.includes("bytes a Unix socket can name"), said);
+
+                        if (!Application.HasCommand("python3")) {
+                            print("  (skipping the stale-socket step: it needs python3)");
+                            return;
+                        }
+                        const stale = base + ".stale";
+                        const made = Exec.Wait(["python3", "-c",
+                            "import socket,sys; s=socket.socket(socket.AF_UNIX); s.bind(sys.argv[1])",
+                            stale], { Timeout: 10000 });
+                        check("a stale socket was left behind",
+                              made.ExitCode === 0 && File.Exists(stale), made.Error || made.Output);
+                        const again = new ServerSocket({ Path: stale });
+                        said = "";
+                        try { again.Listen(); } catch (e) { said = e.message; }
+                        eq("a socket a crash left behind is cleared, and Listen binds",
+                           said || again.Listening, true);
+                        again.Stop();
+                        check("...and Stop removes the new one", !File.Exists(stale));
                     }, 6000);
                 }, 6000);
             }, 6000);

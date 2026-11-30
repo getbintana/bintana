@@ -19,17 +19,6 @@
 
 #include <glib/gstdio.h>
 #include <string.h>
-#ifndef G_OS_WIN32
-#include <sys/un.h>
-/*
- * **What a Unix socket can name: `sun_path` less its NUL, 107 bytes on
- * Linux.** GLib cuts a longer path to fit and says nothing, so a server
- * bound a socket somewhere else than its `SocketPath` and a second one was
- * told "address in use" about a path that did not exist (2026-11-30). Both
- * ends refuse it instead.
- */
-#define HTTP_UNIX_PATH_MAX (sizeof(((struct sockaddr_un *)0)->sun_path) - 1)
-#endif
 
 #ifdef BTA_HAVE_SOUP
 #include <libsoup/soup.h>
@@ -4535,10 +4524,10 @@ static JSValue js_http_client(JSContext *ctx, JSValueConst this_val,
                                        "on Windows");
     }
 #else
-    if (socket_path && strlen(socket_path) > HTTP_UNIX_PATH_MAX) {
+    if (socket_path && strlen(socket_path) > bta_unix_path_max()) {
         JSValue e = bta_throw_text(ctx, "Http.Client: '%s' is longer than the %u "
                                         "bytes a Unix socket can name",
-                                   socket_path, (unsigned)HTTP_UNIX_PATH_MAX);
+                                   socket_path, (unsigned)bta_unix_path_max());
 
         g_free(socket_path);
         return e;
@@ -7559,51 +7548,6 @@ static JSValue http_server_set_request(JSContext *ctx, JSValueConst this_val, JS
     return JS_UNDEFINED;
 }
 
-#ifndef G_OS_WIN32
-/*
- * **A socket file a crash left behind is cleared; anything else at the path
- * is not ours.** `Stop` removes the file, but a process that died first left
- * it, and `bind` then refused with "address in use" for a server that is not
- * there -- every start after a crash failed until somebody deleted it by hand.
- * Asking the file is the usual answer: a socket nobody accepts on
- * (`ECONNREFUSED`) is stale and goes; one that accepts is another server's,
- * and a file that is not a socket is somebody's data. NULL when the path is
- * free now, else the reason it is not.
- */
-static const char *http_unix_clear_stale(const char *path)
-{
-    GStatBuf        st;
-    GSocket        *probe;
-    GSocketAddress *addr;
-    GError         *err = NULL;
-    bool            accepted;
-    bool            refused;
-
-    if (g_lstat(path, &st) != 0)
-        return NULL;                        /* nothing there */
-    if (!S_ISSOCK(st.st_mode))
-        return "it is there and is not a socket";
-
-    probe = g_socket_new(G_SOCKET_FAMILY_UNIX, G_SOCKET_TYPE_STREAM,
-                         G_SOCKET_PROTOCOL_DEFAULT, NULL);
-    if (!probe)
-        return NULL;                        /* let bind say what is wrong */
-    addr     = g_unix_socket_address_new(path);
-    accepted = g_socket_connect(probe, addr, NULL, &err);
-    refused  = !accepted && g_error_matches(err, G_IO_ERROR,
-                                            G_IO_ERROR_CONNECTION_REFUSED);
-    g_clear_error(&err);
-    g_object_unref(addr);
-    g_socket_close(probe, NULL);
-    g_object_unref(probe);
-
-    if (accepted)
-        return "another server is listening there";
-    if (refused)
-        g_unlink(path);                     /* stale: nobody accepts */
-    return NULL;
-}
-#endif
 
 static JSValue http_server_start(JSContext *ctx, JSValueConst this_val,
                                  int argc, JSValueConst *argv)
@@ -7681,17 +7625,17 @@ static JSValue http_server_start(JSContext *ctx, JSValueConst this_val,
         return JS_ThrowPlainError(ctx, "Http.Server.Start: a Unix socket is not "
                                        "available on Windows");
 #else
-        if (strlen(s->unix_path) > HTTP_UNIX_PATH_MAX) {
+        if (strlen(s->unix_path) > bta_unix_path_max()) {
             JSValue e = bta_throw_text(ctx, "Http.Server.Start: '%s' is longer than "
                                             "the %u bytes a Unix socket can name",
-                                       s->unix_path, (unsigned)HTTP_UNIX_PATH_MAX);
+                                       s->unix_path, (unsigned)bta_unix_path_max());
 
             g_object_unref(s->server);
             s->server = NULL;
             return e;
         }
 
-        const char *stale_why = http_unix_clear_stale(s->unix_path);
+        const char *stale_why = bta_unix_clear_stale(s->unix_path);
 
         if (stale_why) {
             JSValue e = bta_throw_text(ctx, "Http.Server.Start: cannot listen on "
