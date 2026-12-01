@@ -314,6 +314,30 @@ MSYS2 UCRT64 (glib-networking 2.90.1, libproxy 0.5.12, libsoup3 3.8.1):
   user's registry is never written; `HTTP_PROXY` is how the fixed-proxy path
   is reached.
 
+## Http.Server: what it does not do, and what was rejected
+
+The stance is the client's and does not move: callbacks are canonical, and there
+is no `Promise`, `async` or `fetch` to seat anything on. A request arrives as an
+event with a handler; a deferred answer is `req.Hold()` (below) and WebSocket is
+`Http.Server.WebSocket`.
+
+- **CGI/WSGI shapes**: a process per request is `Exec`'s shape, not this one's,
+  and anybody who wants it can already write it in the handler.
+- **`GSocketService` and HTTP of our own**: reinventing soup, for the reason the
+  client does not hand-roll over `GSocketClient` -- parsing, framing, keep-alive
+  and chunked would be ours to get wrong.
+- **A third-party QuickJS server module**: the client's door again, a second
+  vocabulary plus `Promise` seating.
+- **`Exec(["python3", "-m", "http.server", …])`** was the workaround before, and
+  is no API: no routing, no verbs answered on purpose, no status or headers
+  chosen, a process per server.
+- **Per-path `Add(path, handler)` registrations**: two registration vocabularies
+  for one dispatch, soup's paths living in C while the decision lives in JS. One
+  door -- a single `Request` handler dispatching on `req.Path`, the way events
+  dispatch by name.
+
+`Server` never spends `Client`'s names, and `Client` never spends its.
+
 ## A held request: `Hold`, and what a paused message cannot see
 
 `req.Hold([timeout])` lets a handler return without the `500` and answer from

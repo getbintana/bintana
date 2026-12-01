@@ -467,7 +467,7 @@ exists — not the loader, not the serialiser, not the designer:
   freshly constructed control's. A read-only accessor is excluded automatically,
   because the loader could never assign it back; one whose name begins with `__`
   is excluded too, because that is a note the runtime keeps about the widget and
-  not a property (see [plans/strict-plan.md](plans/strict-plan.md)).
+  not a property (see [notes/strict-checks.md](notes/strict-checks.md)).
 - **The designer** asks `PropertyNames()` — the same discovery — and picks an
   editor per row from the value's type.
 - **A property with a closed set of values** declares them in its class row
@@ -497,7 +497,7 @@ properties of the wrapper with the enumerable bit off -- invisible to everything
 that *looked*, and not invisible to the count of what the widget has, which is
 what honest introspection and `--strict` both read. `__declared`, `__children`,
 `__menus` and `__actions` are still readable from JavaScript under those names,
-as accessors on `Widget.prototype`; see [`plans/strict-plan.md`](plans/strict-plan.md).
+as accessors on `Widget.prototype`; see [`notes/strict-checks.md`](notes/strict-checks.md).
 
 `Container.Add()` adopts; `Notebook.Append()` and `SetTabLabel()` did not, and a
 garbage-collected page left a dangling pointer behind that the next mouse motion

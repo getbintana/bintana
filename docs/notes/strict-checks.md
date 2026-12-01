@@ -98,7 +98,7 @@ and make it true.
 > a hundred lines under a loop that checks its own. It looks now, and the form
 > refuses to load, saying which control and why.
 >
-> Then closing the [menu gap](completion-plan.md#stage-1----the-lookups-this-ide-does-without-any-of-it-built)
+> Then closing the [menu gap](../plans/completion-plan.md#stage-1----the-lookups-this-ide-does-without-any-of-it-built)
 > in the IDE's checks made the same question worth asking of the other two
 > blocks a `.form` binds by name -- and `bta_menu.c` had the identical line
 > twice, for a menu item and for a command, neither of them looking either. A
@@ -163,7 +163,7 @@ had never been built:
 - the introspection that answers *what does this control really have* -- the `in`
   operator and `PropertyNames()`, which is what the completion and both name
   checks read -- describes the widget and nothing else. See
-  [completion-plan.md](completion-plan.md).
+  [completion-plan.md](../plans/completion-plan.md).
 - and the invisibility stopped depending on three separate arrangements holding.
 
 Which turns the feature around: **the strict mode is not the point, it is the

@@ -15,7 +15,7 @@
  * every one stored or deflated, none encrypted, none zip64, none with a name that
  * leaves its folder, at most 34 entries and 1 MB an entry. Everything outside that
  * is refused **by name**, so a file this cannot read says why rather than being
- * read wrongly (docs/plans/crypto-compress-plan.md).
+ * read wrongly (docs/notes/zip-xlsx.md).
  *
  * ## The directory at the end, and only it
  *

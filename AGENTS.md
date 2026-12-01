@@ -424,3 +424,5 @@ Design narratives — why something is the way it is — in `docs/notes/`:
 - [`charts.md`](docs/notes/charts.md) — `lib/charts`: the kinds, the format, the document's window.
 - [`task-threads.md`](docs/notes/task-threads.md) — `Task`: what a thread costs here.
 - [`time-zones.md`](docs/notes/time-zones.md) — `Zone`: why the runtime reads tzdata itself, and what GLib and ICU answered on Windows.
+- [`form-scope.md`](docs/notes/form-scope.md) — why a form's names are in its methods' scope, what was rejected, and fork patch 22.
+- [`strict-checks.md`](docs/notes/strict-checks.md) — `--strict`: why the runtime's own bookkeeping had to leave the widgets first.

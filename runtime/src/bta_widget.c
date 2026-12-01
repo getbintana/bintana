@@ -8455,7 +8455,7 @@ void bta_widget_reveal(GtkWidget *target)
  * not have cannot tell one of these from a misspelling. Most of them are created
  * later than the widget besides -- `__columns` when an application assigns
  * `Columns`, `__painter` on the first frame -- so pre-creating them is not open
- * either. The whole argument is `docs/plans/strict-plan.md`.
+ * either. The whole argument is `docs/notes/strict-checks.md`.
  *
  * So they live on the struct, reported by `widget_gc_mark` and released by the
  * finalizer, which is what `w->form` and `w->menu` have always done. The four
@@ -8536,7 +8536,7 @@ static const JSCFunctionListEntry widget_notes[] = {
 /* ------------------------------------------------------------ strict checks
  *
  * The flag, and the one line that carries it out. See `bta.h` for what it is
- * for and `docs/plans/strict-plan.md` for why it took the cleanup above to
+ * for and `docs/notes/strict-checks.md` for why it took the cleanup above to
  * become possible: until those six notes moved onto the struct, sealing a
  * widget would have broken the runtime before it caught anybody's typo.
  */

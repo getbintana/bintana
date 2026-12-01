@@ -1,7 +1,8 @@
 # Random, Hmac and Gzip: what was measured and what bit
 
-**Designed in [`docs/plans/crypto-compress-plan.md`](../plans/crypto-compress-plan.md)**
-(zip is the part of that plan still waiting for a caller). Five things were not
+Planned together with zip ([`zip-xlsx.md`](zip-xlsx.md)) before anything in the tree asked
+for any of it, so the first stage of each was the only half built on spec. What waits for a caller and what was left out on
+purpose is [at the end](#what-waits-for-a-caller-and-what-is-not-here). Five things were not
 obvious and each cost something:
 - **GIO's gzip decompressor answers the first member of a multi-member stream
   and reports success.** `cat a.gz b.gz` is valid gzip; `GZlibDecompressor`
@@ -46,3 +47,37 @@ throw -- GCM authenticates, so there is no plausible-looking half answer. The
 tests hold the round trip, two seals differing, a wrong key, one flipped byte,
 a text key and an empty key; there is no fixed-nonce vector because the API does
 not let a caller choose the nonce, which is the point.
+
+## What waits for a caller, and what is not here
+
+Each of these is named so it is not re-proposed without the thing that reopens
+it:
+
+- **`Uuid` v7.** A time-ordered id adds a clock to a function whose virtue is
+  having none; it waits for a `Table` that wants one as its key. `Uuid` is v4.
+- **PBKDF2, and password storage in general.** PBKDF2 over `GHmac` is thirty
+  lines and a work factor, but a function that stores passwords is a promise
+  about the whole ceremony (salt, parameters stored beside the hash, an upgrade
+  path) that one call cannot keep. It waits for an application that stores a
+  password.
+- **zip64, encrypted entries and a code page (CP437) for names.** None of the 49
+  real documents measured had any of them; each is a refusal by name until a
+  file that needs it arrives.
+- **A stream type**, for gzip or zip. A value, or a file path read in blocks,
+  covered every caller measured; a stream would be a new concept in a language
+  curated to have few.
+- **`tar` and `.tar.gz`.** tar is a framing of files with no compression in it,
+  and the `Gzip` verbs already compose with one where somebody writes it.
+- **zlib framing, raw deflate, brotli, zstd, xz, bzip2** as their own names. One
+  name per published format, and a name is published when something needs it.
+- **A generator of our own**, GLib's `g_random`, or any fallback when the
+  operating system's source fails.
+- **An optional `libzip` or `libarchive`.** Reopen it if the reader's list of
+  corners grows past what can be listed as refusals -- the sign that the format
+  is bigger than a small reader.
+
+Two decisions were taken by the default each question carried and are a rename
+away from reopening: the check is `Hash.Verify(key, message, signature,
+[algorithm])` and not `Hash.Equal`, because it does the whole check and a name
+that says *verify* is not reached for to compare two ordinary strings; and
+`MaxSize` defaults to 256 MiB, with `Infinity` spelt out for none.

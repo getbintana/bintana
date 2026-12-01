@@ -11,7 +11,7 @@
  * job. What is written here is the gzip surface, the file verbs and the
  * refusals; the loop itself is `bta_deflate.c`, shared with `Zlib`. The
  * converter's defaults are wrong in three ways that were measured before this
- * was written (docs/plans/crypto-compress-plan.md):
+ * was written (docs/notes/crypto-gzip.md):
  *
  * - **Two members glued together** (`cat a.gz b.gz`, which is valid gzip and
  *   what `gzip -c >>` makes) decompress to *the first member only, with no

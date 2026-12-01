@@ -293,6 +293,47 @@ Each of these was measured while building it, and each one shaped a rule.
   prints a note naming the encoder, because the check is about the EOS
   ordering and not about wavenc's arithmetic.
 
+#### What was rejected, and what waits for a caller
+
+Rejected while designing it, so they are not proposed again:
+
+- **`gst_parse_launch`** (`Media.Launch("rtspsrc location=… ! …")`): the
+  source a description builds cannot be reached before it starts, which is
+  where `source-setup` sets credentials; a parse error can come back as a
+  `GError` *and* an element; and there is nothing to subscribe to until it
+  runs. Reopen it for an application that wants a pipeline pasted from a
+  manual.
+- **A generic GObject bridge** (boxed types, object properties, signals with
+  returns, `notify::`): bigger than the four verbs.
+- **Deferred linking** (remember a failed `Link`, retry it on the first
+  `pad-added`): it cannot tell two pads apart, and it hides the decision the
+  signal exists to make.
+- **A class per element kind** (`Camera`, `Tee`): it does not scale to 1168
+  names, and the names are what a program wants to type.
+
+Deliberately absent, each with what reopens it:
+
+- **`Element.Remove`, releasing pads, `Unlink`**: a program that takes a branch
+  out of a running graph; `Remove` owes its own measurement of what the bin
+  does to the child's state.
+- **`Element.Request(template)`**: a graph with several request pads whose
+  order the program has to choose (`Link` already asks for one when it needs
+  one).
+- **The other bus messages** (`tag`, `duration-changed`, `progress`,
+  `stream-start`, `latency`, `qos`, and a subscription to all): a program that
+  shows now-playing metadata or a progress bar from the bus.
+- **Object-valued `Get`/`Set`**: another object a program has to hold
+  (`Video.Attach` wires the paintable without it).
+- **Events other than `Eos`** (seek, flush, gap): a caller that seeks a
+  pipeline it built; the players' `Seek` answers playback.
+- **Discovery** (`Media.Elements(filter)`, factory metadata, an element's
+  property list): a program that offers a list rather than naming an element.
+- **Two handlers for one name**: `On` replaces; a case that wants two
+  listeners.
+- **A construct-only property**: `Media.Element` applies its table after the
+  make; `gst_element_factory_make_with_properties` (GStreamer 1.20) is the
+  answer when a caller needs one.
+
 ### Cameras: `Media.Devices` and `Video.Attach`
 
 Windows.Media.Capture was the model asked about (2026-11-11): a device list,

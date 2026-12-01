@@ -452,7 +452,7 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   case for one class.
   **And a `__` name is skipped, because it is a note and not a property.** The
   runtime's notes (`__declared`, `__children`, `__menus`, `__actions`) became
-  accessors on `Widget.prototype` when the strict-plan cleanup moved them off
+  accessors on `Widget.prototype` when the strict-checks cleanup moved them off
   the wrapper, and `__declared` is the one with a setter -- the loader and
   `rad.js` both write it -- so the getter/setter walk found it and the property
   grid offered it for editing. Stated as a prefix and not a list of four, so a

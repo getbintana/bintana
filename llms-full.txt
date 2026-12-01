@@ -434,6 +434,8 @@ Design narratives — why something is the way it is — in `docs/notes/`:
 - [`charts.md`](docs/notes/charts.md) — `lib/charts`: the kinds, the format, the document's window.
 - [`task-threads.md`](docs/notes/task-threads.md) — `Task`: what a thread costs here.
 - [`time-zones.md`](docs/notes/time-zones.md) — `Zone`: why the runtime reads tzdata itself, and what GLib and ICU answered on Windows.
+- [`form-scope.md`](docs/notes/form-scope.md) — why a form's names are in its methods' scope, what was rejected, and fork patch 22.
+- [`strict-checks.md`](docs/notes/strict-checks.md) — `--strict`: why the runtime's own bookkeeping had to leave the widgets first.
 
 ---
 
@@ -3453,7 +3455,7 @@ has always had.
 
 It matters because of `bintana --strict`, where a control is made
 non-extensible so a misspelt property throws where it is written
-(`docs/plans/strict-plan.md`). The point of that mode is to be told *which* name the
+(`docs/notes/strict-checks.md`). The point of that mode is to be told *which* name the
 class does not have, and without this it says only that something was refused --
 which, on a line that assigns three properties in a row, is the wrong half of the
 answer.
@@ -4249,7 +4251,7 @@ the old *write this.Label1*. `FormScope` is the end-to-end probe:
 control, a `Timer` part, a nested function, an arrow, a local, a parameter, a
 control made in code, `this.`, the read-only refusals, a class with no
 `.form`, a nested class, the constructor and a static member.
-`docs/notes/form-scope-poc.md` is the design record and the measurements.
+`docs/notes/form-scope.md` is the design record and the measurements.
 
 ### 23. A debugger expression reads a form's names
 
@@ -4929,6 +4931,18 @@ ignores it, and the script creates it when it is missing.
 until something is true instead of counting frames by hand. A text change
 re-measures on a frame of GTK's choosing, and a machine under a sanitizer takes
 more of them -- counting is what made two of these tests flaky.
+
+**A delay is a frame count in milliseconds, and an example's `--selftest` is a
+test.** `examples/invoices` started its steps with `Timer.After(100)` and the
+first step measured the status line: in `tests/odbc.sh` it failed two runs in
+three whenever something else was running ("got 0"), on HEAD as well as on the
+change that was being checked -- which made it look unrelated, and it was. With
+every core loaded it failed four in four, the whole window 0x0 at 100 ms; idle,
+ten passes in ten. It waits for the form to have a width now, bounded, and
+passed twelve in twelve under the same load. **To tell a flake from a bug,
+load the machine** (`sh -c 'while :; do :; done'` once per core) **rather than
+re-running and hoping**; and kill the load by PID, since `pkill -f` on that
+text also matches the shell that started it.
 
 **And a settle that waits for a value to stop changing is waiting for a
 convergence, and a convergence has steps.** A wrapped text is re-wrapped over
@@ -7091,7 +7105,7 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   case for one class.
   **And a `__` name is skipped, because it is a note and not a property.** The
   runtime's notes (`__declared`, `__children`, `__menus`, `__actions`) became
-  accessors on `Widget.prototype` when the strict-plan cleanup moved them off
+  accessors on `Widget.prototype` when the strict-checks cleanup moved them off
   the wrapper, and `__declared` is the one with a setter -- the loader and
   `rad.js` both write it -- so the getter/setter walk found it and the property
   grid offered it for editing. Stated as a prefix and not a list of four, so a
@@ -12776,6 +12790,47 @@ Each of these was measured while building it, and each one shaped a rule.
   prints a note naming the encoder, because the check is about the EOS
   ordering and not about wavenc's arithmetic.
 
+#### What was rejected, and what waits for a caller
+
+Rejected while designing it, so they are not proposed again:
+
+- **`gst_parse_launch`** (`Media.Launch("rtspsrc location=… ! …")`): the
+  source a description builds cannot be reached before it starts, which is
+  where `source-setup` sets credentials; a parse error can come back as a
+  `GError` *and* an element; and there is nothing to subscribe to until it
+  runs. Reopen it for an application that wants a pipeline pasted from a
+  manual.
+- **A generic GObject bridge** (boxed types, object properties, signals with
+  returns, `notify::`): bigger than the four verbs.
+- **Deferred linking** (remember a failed `Link`, retry it on the first
+  `pad-added`): it cannot tell two pads apart, and it hides the decision the
+  signal exists to make.
+- **A class per element kind** (`Camera`, `Tee`): it does not scale to 1168
+  names, and the names are what a program wants to type.
+
+Deliberately absent, each with what reopens it:
+
+- **`Element.Remove`, releasing pads, `Unlink`**: a program that takes a branch
+  out of a running graph; `Remove` owes its own measurement of what the bin
+  does to the child's state.
+- **`Element.Request(template)`**: a graph with several request pads whose
+  order the program has to choose (`Link` already asks for one when it needs
+  one).
+- **The other bus messages** (`tag`, `duration-changed`, `progress`,
+  `stream-start`, `latency`, `qos`, and a subscription to all): a program that
+  shows now-playing metadata or a progress bar from the bus.
+- **Object-valued `Get`/`Set`**: another object a program has to hold
+  (`Video.Attach` wires the paintable without it).
+- **Events other than `Eos`** (seek, flush, gap): a caller that seeks a
+  pipeline it built; the players' `Seek` answers playback.
+- **Discovery** (`Media.Elements(filter)`, factory metadata, an element's
+  property list): a program that offers a list rather than naming an element.
+- **Two handlers for one name**: `On` replaces; a case that wants two
+  listeners.
+- **A construct-only property**: `Media.Element` applies its table after the
+  make; `gst_element_factory_make_with_properties` (GStreamer 1.20) is the
+  answer when a caller needs one.
+
 ### Cameras: `Media.Devices` and `Video.Attach`
 
 Windows.Media.Capture was the model asked about (2026-11-11): a device list,
@@ -13440,6 +13495,30 @@ MSYS2 UCRT64 (glib-networking 2.90.1, libproxy 0.5.12, libsoup3 3.8.1):
   stand-in proxy that says it was one -- tell which way a request went. The
   user's registry is never written; `HTTP_PROXY` is how the fixed-proxy path
   is reached.
+
+## Http.Server: what it does not do, and what was rejected
+
+The stance is the client's and does not move: callbacks are canonical, and there
+is no `Promise`, `async` or `fetch` to seat anything on. A request arrives as an
+event with a handler; a deferred answer is `req.Hold()` (below) and WebSocket is
+`Http.Server.WebSocket`.
+
+- **CGI/WSGI shapes**: a process per request is `Exec`'s shape, not this one's,
+  and anybody who wants it can already write it in the handler.
+- **`GSocketService` and HTTP of our own**: reinventing soup, for the reason the
+  client does not hand-roll over `GSocketClient` -- parsing, framing, keep-alive
+  and chunked would be ours to get wrong.
+- **A third-party QuickJS server module**: the client's door again, a second
+  vocabulary plus `Promise` seating.
+- **`Exec(["python3", "-m", "http.server", …])`** was the workaround before, and
+  is no API: no routing, no verbs answered on purpose, no status or headers
+  chosen, a process per server.
+- **Per-path `Add(path, handler)` registrations**: two registration vocabularies
+  for one dispatch, soup's paths living in C while the decision lives in JS. One
+  door -- a single `Request` handler dispatching on `req.Path`, the way events
+  dispatch by name.
+
+`Server` never spends `Client`'s names, and `Client` never spends its.
 
 ## A held request: `Hold`, and what a paused message cannot see
 
@@ -14443,8 +14522,9 @@ pointer verbs the document owns. What bit, in the order it was found:
 
 # Random, Hmac and Gzip: what was measured and what bit
 
-**Designed in [`docs/plans/crypto-compress-plan.md`](../plans/crypto-compress-plan.md)**
-(zip is the part of that plan still waiting for a caller). Five things were not
+Planned together with zip ([`zip-xlsx.md`](zip-xlsx.md)) before anything in the tree asked
+for any of it, so the first stage of each was the only half built on spec. What waits for a caller and what was left out on
+purpose is [at the end](#what-waits-for-a-caller-and-what-is-not-here). Five things were not
 obvious and each cost something:
 - **GIO's gzip decompressor answers the first member of a multi-member stream
   and reports success.** `cat a.gz b.gz` is valid gzip; `GZlibDecompressor`
@@ -14489,6 +14569,40 @@ throw -- GCM authenticates, so there is no plausible-looking half answer. The
 tests hold the round trip, two seals differing, a wrong key, one flipped byte,
 a text key and an empty key; there is no fixed-nonce vector because the API does
 not let a caller choose the nonce, which is the point.
+
+## What waits for a caller, and what is not here
+
+Each of these is named so it is not re-proposed without the thing that reopens
+it:
+
+- **`Uuid` v7.** A time-ordered id adds a clock to a function whose virtue is
+  having none; it waits for a `Table` that wants one as its key. `Uuid` is v4.
+- **PBKDF2, and password storage in general.** PBKDF2 over `GHmac` is thirty
+  lines and a work factor, but a function that stores passwords is a promise
+  about the whole ceremony (salt, parameters stored beside the hash, an upgrade
+  path) that one call cannot keep. It waits for an application that stores a
+  password.
+- **zip64, encrypted entries and a code page (CP437) for names.** None of the 49
+  real documents measured had any of them; each is a refusal by name until a
+  file that needs it arrives.
+- **A stream type**, for gzip or zip. A value, or a file path read in blocks,
+  covered every caller measured; a stream would be a new concept in a language
+  curated to have few.
+- **`tar` and `.tar.gz`.** tar is a framing of files with no compression in it,
+  and the `Gzip` verbs already compose with one where somebody writes it.
+- **zlib framing, raw deflate, brotli, zstd, xz, bzip2** as their own names. One
+  name per published format, and a name is published when something needs it.
+- **A generator of our own**, GLib's `g_random`, or any fallback when the
+  operating system's source fails.
+- **An optional `libzip` or `libarchive`.** Reopen it if the reader's list of
+  corners grows past what can be listed as refusals -- the sign that the format
+  is bigger than a small reader.
+
+Two decisions were taken by the default each question carried and are a rename
+away from reopening: the check is `Hash.Verify(key, message, signature,
+[algorithm])` and not `Hash.Equal`, because it does the whole check and a name
+that says *verify* is not reached for to compare two ordinary strings; and
+`MaxSize` defaults to 256 MiB, with `Infinity` spelt out for none.
 
 ---
 
@@ -15285,10 +15399,9 @@ arrive at `OnError`. The answer stays on the job as `Input`.
 
 # Zip: a reader of our own, and what real documents said
 
-**Designed in [`docs/plans/crypto-compress-plan.md`](../plans/crypto-compress-plan.md);
-this is stage 2, the reader.** The writer (stage 3) waits for a caller that has to *make*
-a `.xlsx` or an `.odt` -- `examples/clients` exporting to Excel is the candidate, and it
-is the half `soffice` can check automatically. What bit, in the order it was found:
+**Planned with `Random`, `Hmac` and `Gzip` ([`crypto-gzip.md`](crypto-gzip.md), which also lists what
+waits for a caller); the reader came first and the writer, `Zip.Create`, after it.** The writer's caller is
+`examples/clients` exporting to Excel, and `soffice` checks what it writes automatically. What bit, in the order it was found:
 - **A third of the entries in real documents have a data descriptor.** Measured over 49
   real documents (859 entries): 271 carry flag `0x08`, meaning the local header in
   front of the data holds no size at all, and LibreOffice writes one on **every** entry.
@@ -15841,7 +15954,7 @@ exists — not the loader, not the serialiser, not the designer:
   freshly constructed control's. A read-only accessor is excluded automatically,
   because the loader could never assign it back; one whose name begins with `__`
   is excluded too, because that is a note the runtime keeps about the widget and
-  not a property (see [plans/strict-plan.md](plans/strict-plan.md)).
+  not a property (see [notes/strict-checks.md](notes/strict-checks.md)).
 - **The designer** asks `PropertyNames()` — the same discovery — and picks an
   editor per row from the value's type.
 - **A property with a closed set of values** declares them in its class row
@@ -15871,7 +15984,7 @@ properties of the wrapper with the enumerable bit off -- invisible to everything
 that *looked*, and not invisible to the count of what the widget has, which is
 what honest introspection and `--strict` both read. `__declared`, `__children`,
 `__menus` and `__actions` are still readable from JavaScript under those names,
-as accessors on `Widget.prototype`; see [`plans/strict-plan.md`](plans/strict-plan.md).
+as accessors on `Widget.prototype`; see [`notes/strict-checks.md`](notes/strict-checks.md).
 
 `Container.Add()` adopts; `Notebook.Append()` and `SetTabLabel()` did not, and a
 garbage-collected page left a dangling pointer behind that the next mouse motion

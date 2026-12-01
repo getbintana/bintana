@@ -211,7 +211,7 @@ static void record_declared(JSContext *ctx, JSValueConst target, JSAtom key,
          * of was the count of what the widget has, which is what
          * `preventExtensions` and honest introspection both read. See
          * `bta_widget.c`, where the note now lives, and
-         * `docs/plans/strict-plan.md`.
+         * `docs/notes/strict-checks.md`.
          */
         JS_SetPropertyStr(ctx, target, "__declared", JS_DupValue(ctx, bag));
     }

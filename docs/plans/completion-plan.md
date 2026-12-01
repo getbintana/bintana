@@ -170,7 +170,7 @@ one verb, and which the IDE still asks. Its history is in git.
    was whether the loader looks at the answer when it binds them -- and
    `bta_menu.c` had the unchecked `JS_SetPropertyStr` that `bta_form.c` had been
    fixed for, in two places. A menu item called `Actions` bound to nothing and
-   nobody was told. Both refuse the form now; `strict-plan.md` has it, since
+   nobody was told. Both refuse the form now; `../notes/strict-checks.md` has it, since
    that is where the first one was written down.
 
 None of this stops being *a lookup and nothing else*, which is the rule that path

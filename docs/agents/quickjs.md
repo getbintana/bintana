@@ -152,7 +152,7 @@ has always had.
 
 It matters because of `bintana --strict`, where a control is made
 non-extensible so a misspelt property throws where it is written
-(`docs/plans/strict-plan.md`). The point of that mode is to be told *which* name the
+(`docs/notes/strict-checks.md`). The point of that mode is to be told *which* name the
 class does not have, and without this it says only that something was refused --
 which, on a line that assigns three properties in a row, is the wrong half of the
 answer.
@@ -948,7 +948,7 @@ the old *write this.Label1*. `FormScope` is the end-to-end probe:
 control, a `Timer` part, a nested function, an arrow, a local, a parameter, a
 control made in code, `this.`, the read-only refusals, a class with no
 `.form`, a nested class, the constructor and a static member.
-`docs/notes/form-scope-poc.md` is the design record and the measurements.
+`docs/notes/form-scope.md` is the design record and the measurements.
 
 ### 23. A debugger expression reads a form's names
 

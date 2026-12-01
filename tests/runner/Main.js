@@ -251,7 +251,7 @@ function run(projects, wrap, extra, i, failed) {
                    * the first time it drew and throwing there the moment
                    * anybody turned the mode on. The suite is a run we control,
                    * so it is the run that has it on.
-                   * `docs/plans/strict-plan.md`. */
+                   * `docs/notes/strict-checks.md`. */
                   "--strict",
                   File.Join(TESTS, name),
                   /* The pid, which the projects use to name their scratch

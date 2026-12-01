@@ -2705,7 +2705,7 @@ static bool pdf_write(JSContext *ctx, const char *who, const char *path,
  * six**: a drawing area gets one on the first frame it paints, which is later
  * than anything else here and later than any moment a loader could be said to
  * have finished -- so it is the note that decides the answer to *when is a
- * widget built*. See `docs/plans/strict-plan.md`.
+ * widget built*. See `docs/notes/strict-checks.md`.
  */
 static JSValue area_painter(JSContext *ctx, BtaWidget *w, BtaPainter **out)
 {

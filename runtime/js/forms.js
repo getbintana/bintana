@@ -54,7 +54,7 @@ const { defineProperty, prototypeOf, ownNames, ownDescriptor, objectProto,
  *
  * It is not enough for the thing that does not look: a widget's own properties
  * are supposed to be *its properties*, and these were two that were not.  See
- * [`docs/plans/strict-plan.md`](../../docs/plans/strict-plan.md) -- the whole
+ * [`docs/notes/strict-checks.md`](../../docs/notes/strict-checks.md) -- the whole
  * argument is there, and the short version is that `preventExtensions` cannot
  * tell a note from a typo, and a note created **later** than the widget (a
  * design value is written when the designer applies one) cannot be pre-created

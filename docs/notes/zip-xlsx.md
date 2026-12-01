@@ -1,9 +1,8 @@
 # Zip: a reader of our own, and what real documents said
 
-**Designed in [`docs/plans/crypto-compress-plan.md`](../plans/crypto-compress-plan.md);
-this is stage 2, the reader.** The writer (stage 3) waits for a caller that has to *make*
-a `.xlsx` or an `.odt` -- `examples/clients` exporting to Excel is the candidate, and it
-is the half `soffice` can check automatically. What bit, in the order it was found:
+**Planned with `Random`, `Hmac` and `Gzip` ([`crypto-gzip.md`](crypto-gzip.md), which also lists what
+waits for a caller); the reader came first and the writer, `Zip.Create`, after it.** The writer's caller is
+`examples/clients` exporting to Excel, and `soffice` checks what it writes automatically. What bit, in the order it was found:
 - **A third of the entries in real documents have a data descriptor.** Measured over 49
   real documents (859 entries): 271 carry flag `0x08`, meaning the local header in
   front of the data holds no size at all, and LibreOffice writes one on **every** entry.

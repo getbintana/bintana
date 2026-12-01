@@ -9898,7 +9898,7 @@ function Main() {
      * A *method* is a different case and is deliberately not here: `Close` is
      * shadowed by the control rather than refusing it, the assignment succeeds,
      * and finding that one is the IDE's `Check`'s job. Both are written down in
-     * `docs/plans/strict-plan.md`.
+     * `docs/notes/strict-checks.md`.
      */
     nameTakenByForm() {
         waiting++;
@@ -10135,7 +10135,7 @@ function Main() {
      * long after the control is (a table's columns when an application assigns
      * `Columns`, a drawing area's painter on the first frame it paints). They
      * live on the widget's struct now. If one ever comes back, this is what says
-     * so. `docs/plans/strict-plan.md` is the argument.
+     * so. `docs/notes/strict-checks.md` is the argument.
      *
      * **A component of the project is sealed with the controls**, and that is
      * the half this test did not have: its scratch project was built out of
@@ -26260,7 +26260,7 @@ function Main() {
          * `__declared` is an accessor with a setter on `Widget.prototype` --
          * the loader and `rad.js` both write it -- so a getter/setter walk
          * found it and the property grid offered it for editing. It is the
-         * strict-plan fact seen from the grid's side: the note lives off the
+         * strict-checks fact seen from the grid's side: the note lives off the
          * widget and is nothing a `.form` carries. Asserted against both of
          * this walk's consumers, which are the two that have to agree.
          */

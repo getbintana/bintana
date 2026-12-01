@@ -159,7 +159,7 @@ typedef struct BtaApp    BtaApp;
 /*
  * The runtime's own notes about a widget -- what it knows and the application
  * does not, kept on the struct rather than as own properties of the wrapper.
- * See the fields at the end of BtaWidget, and `docs/plans/strict-plan.md` for
+ * See the fields at the end of BtaWidget, and `docs/notes/strict-checks.md` for
  * why.
  *
  * `bta_widget_note` hands back the slot itself, so a caller reads it, frees it
@@ -434,7 +434,7 @@ struct BtaWidget {
      * `__columns` and `__painter`, each defined on the object with the
      * enumerable bit off so that nothing which looked would find them.  The
      * argument for moving them, and what it buys, is
-     * [`docs/plans/strict-plan.md`](../../docs/plans/strict-plan.md); the short
+     * [`docs/notes/strict-checks.md`](../../docs/notes/strict-checks.md); the short
      * version is that a mode which refuses a property the widget does not have
      * cannot tell a note from a typo, and most of these are created *later*
      * than the widget -- `__columns` when an application assigns `Columns`,
@@ -1659,7 +1659,7 @@ bool bta_debug_enabled(void);
  *
  * Off unless asked for, and named for development: an application storing state
  * on a control is ordinary JavaScript and would start throwing.
- * `docs/plans/strict-plan.md` has the whole argument, including why a *form* is
+ * `docs/notes/strict-checks.md` has the whole argument, including why a *form* is
  * never sealed -- it is the application's own object, and `Form_Open` assigning
  * `this.anything` is what every program here does.
  */
