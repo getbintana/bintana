@@ -396,7 +396,7 @@ class EditorForm extends Form {
                 check("and Don't save closes it", !this.Visible);
                 check("without writing the change", !File.Load(copy).includes("document"));
                 File.Delete(copy);
-                print(wrong.length ? `editor: wrong: ${wrong.join("; ")}` : "editor: ok");
+                Console.WriteLine(wrong.length ? `editor: wrong: ${wrong.join("; ")}` : "editor: ok");
                 Application.Quit(wrong.length ? 1 : 0);
             });
         });

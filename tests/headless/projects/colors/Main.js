@@ -59,11 +59,11 @@ function Main() {
     for (const text of SAMPLES) {
         const hash = sample(text);
         if (hash === null) {
-            print(`${JSON.stringify(text)}: refused`);
+            Console.WriteLine(`${JSON.stringify(text)}: refused`);
             continue;
         }
         if (!first.has(hash))
             first.set(hash, text);
-        print(`${JSON.stringify(text)}: = ${JSON.stringify(first.get(hash))}`);
+        Console.WriteLine(`${JSON.stringify(text)}: = ${JSON.stringify(first.get(hash))}`);
     }
 }

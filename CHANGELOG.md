@@ -11,6 +11,13 @@ three controls, a handler, a run -- and what got in the way.
 
 ### Runtime and libraries
 
+- **`print` is gone: a line of output is `Console.WriteLine`.** `print` was
+  the runtime's first line writer, a bare global from before there was a
+  `Console` to put it in. A program that still calls it stops with
+  `ReferenceError: print is not defined: use Console.WriteLine(...values)`, and
+  `bintana check` warns with the same sentence. Inside a `Task`, `Console` has
+  its writing half (`WriteLine`, `Write`, `Error`, `Style` and the facts); the
+  examples, the IDE's templates, the tools and the suite are moved over.
 - **`Console`: the terminal the program was started from.** `ReadLine`,
   `ReadAll` and `ReadSecret` read stdin -- nothing in the runtime could before
   -- `Write` is stdout with no newline, `Error` a line on stderr with no level

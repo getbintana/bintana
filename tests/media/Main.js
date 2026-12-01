@@ -28,12 +28,12 @@ let said   = false;
 
 function ok(name, note) {
     checks++;
-    print("  ok    " + name + (note ? " -- " + note : ""));
+    Console.WriteLine("  ok    " + name + (note ? " -- " + note : ""));
 }
 function fail(name, why) {
     checks++;
     fails++;
-    print("  FAIL  " + name + " -- " + why);
+    Console.WriteLine("  FAIL  " + name + " -- " + why);
 }
 function check(name, cond, why) {
     if (cond)
@@ -46,9 +46,9 @@ function refused(name, fn) {
     try {
         fn();
         fails++;
-        print("  FAIL  " + name + " -- no refusal");
+        Console.WriteLine("  FAIL  " + name + " -- no refusal");
     } catch (e) {
-        print("  ok    " + name + " -- " + e.message.slice(0, 68));
+        Console.WriteLine("  ok    " + name + " -- " + e.message.slice(0, 68));
     }
 }
 
@@ -75,8 +75,8 @@ function done() {
     if (owed > quiet || said)
         return;
     said = true;
-    print("");
-    print("media: " + checks + " checks, " + fails + " failed");
+    Console.WriteLine("");
+    Console.WriteLine("media: " + checks + " checks, " + fails + " failed");
     if (fails)
         Application.Quit(1);
 }
@@ -92,7 +92,7 @@ function conversions() {
     const rtsp = Media.Element("rtspsrc");
     const sink = pipe.Add(Media.Element("fakesink"));
 
-    print("conversions:");
+    Console.WriteLine("conversions:");
     check("Get of a whole number", vid.Get("num-buffers") === 4);
     check("Get of a boolean", vid.Get("is-live") === false);
     check("Get of a 64-bit number", vid.Get("timestamp-offset") === 0);
@@ -116,7 +116,7 @@ function conversions() {
     check("Set and Get of caps", cap.Get("caps").startsWith("video/x-raw"),
           "answered " + cap.Get("caps").slice(0, 40));
 
-    print("refusals:");
+    Console.WriteLine("refusals:");
     refused("an element type nobody has", () => Media.Element("nope-does-not-exist"));
     refused("a property nobody has", () => vid.Set("bogus", 1));
     refused("an enum value that is not a nick", () => vid.Set("pattern", "nope"));
@@ -158,7 +158,7 @@ function conversions() {
         refused("a construct-only property through Set", () => mixer.Set("force-live", false));
     }
 
-    print("graph:");
+    Console.WriteLine("graph:");
     const free  = Media.Element("audiotestsrc");
     const free2 = Media.Element("fakesink");
 
@@ -180,7 +180,7 @@ function conversions() {
     check("State answers what was asked", pipe.State === "Null");
     refused("State of a word that is not one", () => { pipe.State = "Running"; });
 
-    print("signals and the bus:");
+    Console.WriteLine("signals and the bus:");
     refused("a bus type nobody has", () => pipe.Bus.On("taggy", () => {}));
     refused("a bus handler that is not a function", () => pipe.Bus.On("eos", 3));
     refused("a signal nobody has", () => vid.On("pad-addedd", () => {}));
@@ -327,7 +327,7 @@ function recorder() {
                   "header says " + riff + "/" + said +
                   ", the file is " + (b.Length - 8) + "/" + real);
             if (short)
-                print("  note  the data chunk's size is 12 bytes short: " +
+                Console.WriteLine("  note  the data chunk's size is 12 bytes short: " +
                       "GStreamer 1.24's wavenc, measured without the runtime");
         } catch (e) {
             fail("a recorder flushes on Eos", e.message);
@@ -635,7 +635,7 @@ function descriptors() {
  * desk the suite runs on has them.
  */
 function devices() {
-    print("devices:");
+    Console.WriteLine("devices:");
     const all = Media.Devices();
 
     check("Devices answers an array", Array.isArray(all), typeof all);
@@ -663,7 +663,7 @@ function devices() {
           JSON.stringify(sinks.map((d) => d.Class)));
 
     if (!all.length) {
-        print("  (no devices on this machine: the per-device checks are skipped)");
+        Console.WriteLine("  (no devices on this machine: the per-device checks are skipped)");
         return;
     }
 
@@ -684,7 +684,7 @@ function devices() {
     check("Element makes an element, not yet started", e1.State === "Null", e1.State);
     check("and another one each time", e1.Get("name") !== e2.Get("name"),
           e1.Get("name") + " " + e2.Get("name"));
-    print("  (" + all.length + " devices; the first is a " + d.Class + ")");
+    Console.WriteLine("  (" + all.length + " devices; the first is a " + d.Class + ")");
 }
 
 /* A subscription is held by the pipeline's wrapper and goes with it: twenty
@@ -776,8 +776,8 @@ function Main() {
         refused("Devices refuses with no engine", () => Media.Devices());
         refused("Probe.Media refuses with no engine, rather than answer null",
                 () => Probe.Media("examples/tictactoe/win.wav"));
-        print("");
-        print("media: " + checks + " checks, " + fails + " failed");
+        Console.WriteLine("");
+        Console.WriteLine("media: " + checks + " checks, " + fails + " failed");
         Application.Quit(fails ? 1 : 0);
         return;
     }
@@ -786,7 +786,7 @@ function Main() {
     conversions();
     devices();
 
-    print("the graph, running:");
+    Console.WriteLine("the graph, running:");
     subscriptionsGo(rest);
 }
 

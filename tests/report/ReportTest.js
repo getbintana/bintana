@@ -1259,7 +1259,7 @@ class ReportTest extends Form {
                 for (let i = 0; i < 40; i++) rows.push({ T: "row " + i });
                 d.Data = rows;
                 d.SavePdf(Application.Arguments[0]);
-                print("pages=" + d.PageCount);
+                Console.WriteLine("pages=" + d.PageCount);
 
                 const c = new ChartDocument();
                 c.Type   = "Pie";
@@ -1267,7 +1267,7 @@ class ReportTest extends Form {
                 c.Labels = ["a", "b", "c"];
                 c.Series = [{ Name: "n", Values: [3, 2, 1] }];
                 c.Save(Application.Arguments[1], 320, 200);
-                print("chartbytes=" + c.ToPng(64, 40).Length);
+                Console.WriteLine("chartbytes=" + c.ToPng(64, 40).Length);
                 Application.Quit(0);
             }`);
         const out   = at("console.pdf");
@@ -1482,7 +1482,7 @@ class ReportTest extends Form {
         const sorted = names.slice().sort(Locale.Compare);
         const byName = of(names);
         if (Environment.OS === "Windows")
-            print("  (skipping the name minimum: Windows' collation is not POSIX's)");
+            Console.WriteLine("  (skipping the name minimum: Windows' collation is not POSIX's)");
         else
             eq("Min over names is the first by Locale.Compare", byName.Min, sorted[0]);
         eq("...and Max the last", byName.Max, sorted[2]);
@@ -1833,14 +1833,14 @@ class ReportTest extends Form {
         try {
             if (File.IsDir(SCRATCH)) Directory.DeleteTree(SCRATCH);
         } catch (e) {
-            print(`  (the scratch directory could not be removed: ${e.message})`);
+            Console.WriteLine(`  (the scratch directory could not be removed: ${e.message})`);
         }
 
         Application.OnError = null;
 
-        print("");
-        for (const f of failures) print(`  FAIL  ${f}`);
-        print(`report: ${passed} passed, ${failures.length} failed`);
+        Console.WriteLine("");
+        for (const f of failures) Console.WriteLine(`  FAIL  ${f}`);
+        Console.WriteLine(`report: ${passed} passed, ${failures.length} failed`);
         Application.Quit(failures.length ? 1 : 0);
     }
 }

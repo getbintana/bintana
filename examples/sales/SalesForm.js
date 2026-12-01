@@ -150,7 +150,7 @@ class SalesForm extends Form {
             g.CollapseAll();
             out.push(`folded ${g.groups.every((x) => !g.FrozenView.Expanded(x.key) && !g.MainView.Expanded(x.key))}`);
 
-            print(out.join("\n"));
+            Console.WriteLine(out.join("\n"));
             Application.Quit(0);
         });
     }

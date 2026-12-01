@@ -236,7 +236,7 @@ function main() {
                   { name: "formfuzz", id: "io.github.getbintana.test.FormFuzz",
                     startup: "F", sources: ["F.js"] });
     write("class F extends Form {\n" +
-          "    Form_Open() { print('OPEN ' + this.Controls.length); Application.Quit(0); }\n" +
+          "    Form_Open() { Console.WriteLine('OPEN ' + this.Controls.length); Application.Quit(0); }\n" +
           "}\n", File.Join(dir, "F.js"));
 
     const started = Time.Seconds(Time.Now);
@@ -279,12 +279,12 @@ function main() {
             continue;
 
         failures++;
-        print(`\nFAIL case ${i}: ${what} (seed ${i + 1})\n` +
+        Console.WriteLine(`\nFAIL case ${i}: ${what} (seed ${i + 1})\n` +
               bad.map((line) => `  ${line}`).join("\n") + "\n" +
               `  the form was ${JSON.stringify(bag.raw !== null ? bag.raw : bag.doc).slice(0, 1200)}`);
 
         if (failures >= MAX_FAILURES) {
-            print(`\nstopping after ${MAX_FAILURES} failures`);
+            Console.WriteLine(`\nstopping after ${MAX_FAILURES} failures`);
             break;
         }
     }
@@ -292,7 +292,7 @@ function main() {
     /* Whole seconds, and the wrap at midnight is not a case this runs near. */
     const took = (Time.Seconds(Time.Now) - started + 86400) % 86400;
 
-    print(`formfuzz: ${cases} cases in ${took}s, ${failures} unexplained`);
+    Console.WriteLine(`formfuzz: ${cases} cases in ${took}s, ${failures} unexplained`);
 
     Directory.DeleteTree(dir);
 

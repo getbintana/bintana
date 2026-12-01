@@ -90,10 +90,10 @@ jobs:
           for entry in ci/apps/*/app.json; do
               [ -e "$entry" ] || continue
               name=$(basename "$(dirname "$entry")")
-              repo=$(python -c 'import json,sys;print(json.load(open(sys.argv[1])).get("repo",""))' "$entry")
+              repo=$(python -c 'import json,sys;Console.WriteLine(json.load(open(sys.argv[1])).get("repo",""))' "$entry")
               [ -n "$repo" ] || continue
 
-              ref=$(python -c 'import json,sys;print(json.load(open(sys.argv[1])).get("ref",""))' "$entry")
+              ref=$(python -c 'import json,sys;Console.WriteLine(json.load(open(sys.argv[1])).get("ref",""))' "$entry")
               echo "== $name: $repo${ref:+ at $ref}"
               git clone --quiet ${ref:+--branch "$ref"} --depth 1 "$repo" "sources/$name"
           done
@@ -165,9 +165,9 @@ jobs:
               elif moved(old.get("commit"), app.get("watch", ["."])):
                   names.append(name)
 
-          print(" ".join(names))
-          print("yes" if dev else "no")
-          print(dev_hash)
+          Console.WriteLine(" ".join(names))
+          Console.WriteLine("yes" if dev else "no")
+          Console.WriteLine(dev_hash)
           EOF
           mapfile -t decided < "$plan"
           rm -f "$plan"
@@ -184,7 +184,7 @@ jobs:
           # the registry with, so it is read here, where there is one.
           mkdir -p with
           for name in $apps; do
-              python -c 'import json,sys;print("\n".join(json.load(open(sys.argv[1])).get("with",[])))' \
+              python -c 'import json,sys;Console.WriteLine("\n".join(json.load(open(sys.argv[1])).get("with",[])))' \
                   "ci/apps/$name/app.json" | tr -d '\r' > "with/$name"
           done
 
@@ -358,10 +358,10 @@ jobs:
           cat > "$smoke/Main.js" <<'EOF'
           function Main() {
               const answer = new Decimal("10") / 3 * 3;
-              print("smoke: " + answer);
+              Console.WriteLine("smoke: " + answer);
               /* A child with its output piped: through GLib's spawn helper. */
               const child = Exec.Wait([Application.Executable, "--version"]);
-              print("smoke: the child said " + child.Output.trim());
+              Console.WriteLine("smoke: the child said " + child.Output.trim());
               Application.Quit(answer.toString() === "10" && child.ExitCode === 0 ? 0 : 1);
           }
           EOF
@@ -434,14 +434,14 @@ jobs:
           app = json.load(open(entry))
           src = f"sources/{name}" if app.get("repo") else "sources/bintana"
           commit = subprocess.check_output(["git", "-C", src, "rev-parse", "HEAD"], text=True).strip()
-          print(f"{src}/{app['project']} {commit}")
+          Console.WriteLine(f"{src}/{app['project']} {commit}")
           EOF
               )
-              title=$(python -c 'import json,sys;print(json.load(open(sys.argv[1]))["name"])' "$src/project.btp")
-              version=$(python -c 'import json,sys;print(json.load(open(sys.argv[1])).get("version","0.0"))' "$src/project.btp")
+              title=$(python -c 'import json,sys;Console.WriteLine(json.load(open(sys.argv[1]))["name"])' "$src/project.btp")
+              version=$(python -c 'import json,sys;Console.WriteLine(json.load(open(sys.argv[1])).get("version","0.0"))' "$src/project.btp")
               tag="$name-$version"
               runtime=$(git -C sources/bintana rev-parse HEAD)
-              repo=$(python -c 'import json,sys;print(json.load(open(sys.argv[1])).get("repo","https://github.com/getbintana/bintana"))' "$entry")
+              repo=$(python -c 'import json,sys;Console.WriteLine(json.load(open(sys.argv[1])).get("repo","https://github.com/getbintana/bintana"))' "$entry")
 
               pre=""
               [[ $version =~ [A-Za-z] ]] && pre="--prerelease"

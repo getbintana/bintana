@@ -18,7 +18,7 @@
 "use strict";
 
 function usage() {
-    print("usage: bintana check [--json] [--strict] [--components <file>] [--fix] <project-dir>");
+    Console.WriteLine("usage: bintana check [--json] [--strict] [--components <file>] [--fix] <project-dir>");
 }
 
 function main() {
@@ -46,7 +46,7 @@ function main() {
     }
 
     if (bad || !target) {
-        if (bad) print(`bintana check: unexpected '${bad}'`);
+        if (bad) Console.WriteLine(`bintana check: unexpected '${bad}'`);
         usage();
         Application.Quit(2);
         return;
@@ -54,7 +54,7 @@ function main() {
 
     const root = File.Absolute(target);
     if (!File.IsDir(root)) {
-        print(`bintana check: '${target}' is not a directory`);
+        Console.WriteLine(`bintana check: '${target}' is not a directory`);
         Application.Quit(2);
         return;
     }
@@ -88,7 +88,7 @@ function main() {
             componentEvents = (type) =>
                 Dictionary.Has(map, type) && Array.isArray(map[type]) ? map[type] : null;
         } catch (e) {
-            print(`bintana check: cannot read --components: ${e.message}`);
+            Console.WriteLine(`bintana check: cannot read --components: ${e.message}`);
             Application.Quit(2);
             return;
         }
@@ -158,7 +158,7 @@ function main() {
             try {
                 if (check.applyFix(f)) fixed++;
             } catch (e) {
-                print(`bintana check: could not fix ${f.file}: ${e.message}`);
+                Console.WriteLine(`bintana check: could not fix ${f.file}: ${e.message}`);
             }
         }
         if (fixed) found = check.run();
@@ -166,9 +166,9 @@ function main() {
 
     if (fix) {
         if (json)
-            print(JSON.stringify({ Event: "Fixed", Count: fixed }));
+            Console.WriteLine(JSON.stringify({ Event: "Fixed", Count: fixed }));
         else
-            print(`fixed ${fixed} accessibility row${fixed === 1 ? "" : "s"}`);
+            Console.WriteLine(`fixed ${fixed} accessibility row${fixed === 1 ? "" : "s"}`);
     }
 
     /* Worst first, then by place, and the same order in both spellings. The
@@ -195,14 +195,14 @@ function main() {
                 Text:  f.text,
             };
             if (f.fix) row.Fix = f.fix;
-            print(JSON.stringify(row));
+            Console.WriteLine(JSON.stringify(row));
         } else {
-            print(`${f.file}:${f.line || 0}: ${String(f.kind).toLowerCase()}: ${f.text}`);
+            Console.WriteLine(`${f.file}:${f.line || 0}: ${String(f.kind).toLowerCase()}: ${f.text}`);
         }
     }
 
     if (json)
-        print(JSON.stringify({ Event: "Done", Errors: errors, Warnings: warnings,
+        Console.WriteLine(JSON.stringify({ Event: "Done", Errors: errors, Warnings: warnings,
                                Infos: infos, Strict: strict }));
 
     Application.Quit(errors || (strict && warnings) ? 1 : 0);

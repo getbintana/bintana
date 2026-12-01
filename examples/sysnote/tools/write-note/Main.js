@@ -12,5 +12,5 @@ export function Main() {
     const path = File.Join(dir, "note.txt");
 
     File.Save(path, `${Privilege.Invoker.Name}: ${note}\n`);
-    print(JSON.stringify({ Path: path, User: Privilege.Invoker.Name, Note: note }));
+    Console.WriteLine(JSON.stringify({ Path: path, User: Privilege.Invoker.Name, Note: note }));
 }

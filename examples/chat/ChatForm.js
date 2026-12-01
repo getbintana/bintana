@@ -131,7 +131,7 @@ class ChatForm extends Form {
         const check = (what, ok) => { if (!ok) wrong.push(what); };
         const finish = () => {
             bea.stop();
-            print(wrong.length ? `chat: wrong: ${wrong.join("; ")}` : "chat: ok");
+            Console.WriteLine(wrong.length ? `chat: wrong: ${wrong.join("; ")}` : "chat: ok");
             Application.Quit(wrong.length ? 1 : 0);
         };
         const waitFor = (cond, then, left = 50) => {

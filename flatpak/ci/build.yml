@@ -184,7 +184,7 @@ jobs:
           cat > "$smoke/Main.js" <<'EOF'
           function Main() {
               const answer = new Decimal("10") / 3 * 3;
-              print("smoke: " + answer);
+              Console.WriteLine("smoke: " + answer);
               Application.Quit(answer.toString() === "10" ? 0 : 1);
           }
           EOF

@@ -52,8 +52,8 @@ class Main extends Form {
     }
 
     finish() {
-        for (const f of failures) print("  FAIL  " + f);
-        print("windowing: " + passed + " passed, " + failures.length + " failed");
+        for (const f of failures) Console.WriteLine("  FAIL  " + f);
+        Console.WriteLine("windowing: " + passed + " passed, " + failures.length + " failed");
         Application.Quit(failures.length ? 1 : 0);
     }
 

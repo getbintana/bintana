@@ -1045,7 +1045,7 @@ class FactoryForm extends Form {
         Props.SetValue("Orientation", other);
         check("and choosing one turns the slider", slider.widget.Orientation === other);
 
-        print(wrong.length ? `factory: wrong: ${wrong.join("; ")}` : "factory: ok");
+        Console.WriteLine(wrong.length ? `factory: wrong: ${wrong.join("; ")}` : "factory: ok");
         Application.Quit(wrong.length ? 1 : 0);
     }
 }

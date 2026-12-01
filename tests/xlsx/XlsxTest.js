@@ -53,11 +53,11 @@ class XlsxTest extends Form {
         try {
             if (File.IsDir(SCRATCH)) Directory.DeleteTree(SCRATCH);
         } catch (e) {
-            print(`  (the scratch directory could not be removed: ${e.message})`);
+            Console.WriteLine(`  (the scratch directory could not be removed: ${e.message})`);
         }
-        print("");
-        for (const f of failures) print(`  FAIL  ${f}`);
-        print(`xlsx: ${passed} passed, ${failures.length} failed`);
+        Console.WriteLine("");
+        for (const f of failures) Console.WriteLine(`  FAIL  ${f}`);
+        Console.WriteLine(`xlsx: ${passed} passed, ${failures.length} failed`);
         Application.Quit(failures.length ? 1 : 0);
     }
 

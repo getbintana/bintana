@@ -25,8 +25,8 @@ function Main() {
         p.Text("spike", 10, 20);
     });
 
-    print(`plugin-ms ${watch.Elapsed}`);
-    print(`pdf ${File.Info(pdf).Type}`);
-    print("plugin-ok");
+    Console.WriteLine(`plugin-ms ${watch.Elapsed}`);
+    Console.WriteLine(`pdf ${File.Info(pdf).Type}`);
+    Console.WriteLine("plugin-ok");
     Directory.DeleteTree(dir);
 }

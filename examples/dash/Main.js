@@ -252,11 +252,11 @@ function start() {
     srv.Start();
     Timer.Every(1000, tick);
 
-    print(`dash: ${srv.Url}`);
-    print(`dash: live at /live/${TOKEN.slice(0, 8)}… on the same port`);
+    Console.WriteLine(`dash: ${srv.Url}`);
+    Console.WriteLine(`dash: live at /live/${TOKEN.slice(0, 8)}… on the same port`);
     if (LAN) {
-        print(`dash: from another device open http://<this-machine>:${srv.Port}/`);
-        print("dash: listening on the LAN (--any); use TLS and a proxy before exposing it");
+        Console.WriteLine(`dash: from another device open http://<this-machine>:${srv.Port}/`);
+        Console.WriteLine("dash: listening on the LAN (--any); use TLS and a proxy before exposing it");
     }
 }
 
@@ -272,7 +272,7 @@ function selftest() {
 
     const fail = (why) => {
         failed++;
-        print(`FAIL ${why}`);
+        Console.WriteLine(`FAIL ${why}`);
     };
 
     const done = (why) => {
@@ -285,7 +285,7 @@ function selftest() {
          * complain about a second close. */
         Timer.After(150, () => {
             srv.Stop();
-            print(failed ? `dash selftest: ${failed} failed` : "dash selftest: ok");
+            Console.WriteLine(failed ? `dash selftest: ${failed} failed` : "dash selftest: ok");
             Application.Quit(failed ? 1 : 0);
         });
     };
@@ -295,7 +295,7 @@ function selftest() {
     const checkBadToken = () => {
         badWs = new WebSocket({ Url: `ws://127.0.0.1:${srv.Port}/live/nope` });
         badWs.OnClosed = (code) => {
-            if (code === 1008) print("ok   bad token refused");
+            if (code === 1008) Console.WriteLine("ok   bad token refused");
             else fail(`bad token closed ${code}`);
             done();
         };
@@ -314,7 +314,7 @@ function selftest() {
         const maybeDone = () => {
             if (hello && update && toast && !badStarted) {
                 badStarted = true;
-                print("ok   ws hello/update/action");
+                Console.WriteLine("ok   ws hello/update/action");
                 checkBadToken();
             }
         };
@@ -333,7 +333,7 @@ function selftest() {
             if (message.type === "hello") {
                 if (!hello) {
                     hello = true;
-                    print("ok   ws hello");
+                    Console.WriteLine("ok   ws hello");
                 }
                 if (!sentReset) {
                     sentReset = true;
@@ -342,12 +342,12 @@ function selftest() {
             } else if (message.type === "update" && message.id === "temp") {
                 if (!update) {
                     update = true;
-                    print("ok   ws update");
+                    Console.WriteLine("ok   ws update");
                 }
             } else if (message.type === "toast") {
                 if (!toast) {
                     toast = true;
-                    print("ok   ws action");
+                    Console.WriteLine("ok   ws action");
                 }
             }
             maybeDone();
@@ -378,7 +378,7 @@ function selftest() {
             if (!historyDoc.temp || !historyDoc.pressure)
                 fail("api/history has no series");
             else
-                print("ok   api/history");
+                Console.WriteLine("ok   api/history");
             checkWs();
         }, (e) => done(`api/history: ${e.Message}`));
     };
@@ -403,7 +403,7 @@ function selftest() {
                 fail("api/state has no temp");
             if (!stateDoc.cards || stateDoc.cards.length < 3)
                 fail("api/state has no cards");
-            if (!failed) print("ok   api/state");
+            if (!failed) Console.WriteLine("ok   api/state");
             checkHistory();
         }, (e) => done(`api/state: ${e.Message}`));
     };
@@ -419,7 +419,7 @@ function selftest() {
         if (!body.includes(TITLE) || body.includes("__TOKEN__"))
             done("page was not built");
         else {
-            print("ok   page");
+            Console.WriteLine("ok   page");
             checkState();
         }
     }, (e) => done(`page: ${e.Message}`));

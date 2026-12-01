@@ -276,7 +276,7 @@ one is expensive and proves nothing twice.
 become an assertion that stays in the suite:
 
 ```js
-print(this.Dump());            // the widget tree, with what GTK really gave
+Console.WriteLine(this.Dump());            // the widget tree, with what GTK really gave
 this.Btn.Bounds()              // {X, Y, Width, Height}, allocated, window coords
 this.Btn.Bounds(this.Panel1)   // the same in that container's coordinates
 ```

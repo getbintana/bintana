@@ -106,27 +106,6 @@ void bta_prelude_sources(const char **rad, const char **forms)
 
 /* ----------------------------------------------------------- Application */
 
-static JSValue headless_print(JSContext *ctx, JSValueConst this_val,
-                              int argc, JSValueConst *argv)
-{
-    (void)this_val;
-    bta_console_before();
-    for (int i = 0; i < argc; i++) {
-        const char *text = JS_ToCString(ctx, argv[i]);
-        if (!text) {
-            bta_console_after(false);
-            return JS_EXCEPTION;
-        }
-        if (i)
-            fputc(' ', stdout);
-        fputs(text, stdout);
-        JS_FreeCString(ctx, text);
-    }
-    fputc('\n', stdout);
-    bta_console_after(true);
-    return JS_UNDEFINED;
-}
-
 /*
  * `Application.Quit(code)`, as the graphical host's `run_console` reads it:
  * the code is kept, the loop is stopped if it runs, and the run ends by its
@@ -553,8 +532,6 @@ static int run_check(int argc, char **argv)
     }
 
     JSValue global = JS_GetGlobalObject(ctx);
-    JS_SetPropertyStr(ctx, global, "print",
-                      JS_NewCFunction(ctx, headless_print, "print", 1));
     JS_SetPropertyStr(ctx, global, "BTA_VERSION",
                       JS_NewString(ctx, BTA_VERSION_STRING));
     /* The checker is the runtime's own tool and not a project anybody wrote,
@@ -948,8 +925,6 @@ static int run_project(int argc, char **argv, bool testing, bool json,
     char    *name = NULL, *version = NULL, *startup = NULL, *entry_name = NULL;
     char    *id = NULL;
 
-    JS_SetPropertyStr(ctx, global, "print",
-                      JS_NewCFunction(ctx, headless_print, "print", 1));
     JS_SetPropertyStr(ctx, global, "BTA_VERSION",
                       JS_NewString(ctx, BTA_VERSION_STRING));
 

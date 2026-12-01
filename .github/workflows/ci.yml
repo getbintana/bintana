@@ -1051,7 +1051,7 @@ jobs:
           # **The graphical host, not the core**: `Widget` is not installed for
           # a `main` under `bintana.exe`, so `Widget.Available` there is a
           # ReferenceError. `bintana-gui.exe` is a GUI executable, so its
-          # `print` is not seen from this shell -- it is from `Exec`'s pipe,
+          # `Console.WriteLine` is not seen from this shell -- it is from `Exec`'s pipe,
           # which is a different handle -- and the answer goes to a file the
           # program writes itself. `Application.OnError` does the same for a
           # throw, so a broken tree is a sentence in the log rather than a

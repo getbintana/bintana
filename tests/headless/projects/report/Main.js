@@ -26,11 +26,11 @@ function Main() {
 
     const pdf = File.Join(dir, "report.pdf");
     d.SavePdf(pdf);
-    print(`pages ${d.PageCount}`);
-    print(`pdf ${File.Info(pdf).Type}`);
-    print(`written ${File.Info(pdf).Size > 1000}`);
-    print(`singleton ${typeof Report}`);
-    print(`chart ${typeof Chart}`);
+    Console.WriteLine(`pages ${d.PageCount}`);
+    Console.WriteLine(`pdf ${File.Info(pdf).Type}`);
+    Console.WriteLine(`written ${File.Info(pdf).Size > 1000}`);
+    Console.WriteLine(`singleton ${typeof Report}`);
+    Console.WriteLine(`chart ${typeof Chart}`);
 
     Directory.DeleteTree(dir);
 }

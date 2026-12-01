@@ -20,7 +20,7 @@ class MainForm extends Form {
                    Names.Index === 0 &&
                    Names.Text === "Dani";
 
-        print(ok ? "subclass: ok" : "subclass: failed");
+        Console.WriteLine(ok ? "subclass: ok" : "subclass: failed");
         Application.Quit(ok ? 0 : 1);
     }
 

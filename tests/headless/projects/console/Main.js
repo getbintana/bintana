@@ -5,12 +5,12 @@
  */
 function Main() {
     Console.Write("first:", Console.ReadLine(), ";");
-    print("rest:" + JSON.stringify(Console.ReadAll()));
+    Console.WriteLine("rest:" + JSON.stringify(Console.ReadAll()));
     Console.Status("never drawn");
     Console.Error("no such file:", "x.csv");
-    print("facts:" + [Console.IsTerminal, Console.InputIsTerminal, Console.ErrorIsTerminal,
+    Console.WriteLine("facts:" + [Console.IsTerminal, Console.InputIsTerminal, Console.ErrorIsTerminal,
                       Console.Width, Console.Colors].join(","));
-    print("style:" + Console.Style("plain", "bold red"));
-    print("end:" + Console.ReadLine());
+    Console.WriteLine("style:" + Console.Style("plain", "bold red"));
+    Console.WriteLine("end:" + Console.ReadLine());
     Console.Status();
 }

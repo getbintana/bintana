@@ -157,7 +157,7 @@ function Main() {
         if (at === steps.length) {
             steps.length = 0;                    /* no cycle left to collect */
             srv.Stop();
-            print(failed ? `${failed} of 6 did the wrong thing` : "all six did what they should");
+            Console.WriteLine(failed ? `${failed} of 6 did the wrong thing` : "all six did what they should");
             Application.Quit(failed ? 1 : 0);
             return;
         }
@@ -174,17 +174,17 @@ function Main() {
                 const ok = r.Status === want;
 
                 failed += ok ? 0 : 1;
-                print(`${ok ? "ok  " : "FAIL"} ${what}: ${r.Status} ${r.Body.ToText()}`
+                Console.WriteLine(`${ok ? "ok  " : "FAIL"} ${what}: ${r.Status} ${r.Body.ToText()}`
                       + (ok ? "" : ` (wanted ${want})`));
                 next();
             },
             (e) => {
                 failed++;
-                print(`FAIL ${what}: ${e.Message}`);
+                Console.WriteLine(`FAIL ${what}: ${e.Message}`);
                 next();
             });
     };
 
-    print(`receiving at ${srv.Url}hook, secret ${SECRET.slice(0, 8)}…`);
+    Console.WriteLine(`receiving at ${srv.Url}hook, secret ${SECRET.slice(0, 8)}…`);
     next();
 }

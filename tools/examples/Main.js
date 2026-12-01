@@ -17,8 +17,8 @@ function Main() {
 
     const problems = tourProblems(root);
     if (problems.length) {
-        for (const p of problems) print(`  ${p}`);
-        print(`examples: ${problems.length} wrong in the tour`);
+        for (const p of problems) Console.WriteLine(`  ${p}`);
+        Console.WriteLine(`examples: ${problems.length} wrong in the tour`);
         Application.Quit(1);
         return;
     }
@@ -28,18 +28,18 @@ function Main() {
     if (check) {
         const got = File.Exists(path) ? File.Load(path) : "";
         if (got !== want) {
-            print("examples/README.md: not what the tour says -- run tools/examples.sh");
+            Console.WriteLine("examples/README.md: not what the tour says -- run tools/examples.sh");
             Application.Quit(1);
             return;
         }
-        print(`examples: ${count.examples} examples in ${count.chapters} chapters, ` +
+        Console.WriteLine(`examples: ${count.examples} examples in ${count.chapters} chapters, ` +
               "and the README says so");
         Application.Quit(0);
         return;
     }
 
     File.Save(path, want);
-    print(`examples/README.md: written, ${count.examples} examples in ` +
+    Console.WriteLine(`examples/README.md: written, ${count.examples} examples in ` +
           `${count.chapters} chapters`);
     Application.Quit(0);
 }

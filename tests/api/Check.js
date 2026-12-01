@@ -905,8 +905,8 @@ function Main() {
     const links   = checkLinks(root, problems);
     const tour    = checkTour(root, problems);
 
-    for (const p of problems) print(`  ${p}`);
-    print(problems.length
+    for (const p of problems) Console.WriteLine(`  ${p}`);
+    Console.WriteLine(problems.length
         ? `api: ${problems.length} wrong, of ${statics} class statics, ` +
           `${Dictionary.Count(events)} events, ${verbs} global verbs and ` +
           `${libs.names} names in lib/`

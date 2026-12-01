@@ -28,14 +28,14 @@ function Main() {
 
     if (check) {
         if (!File.Exists(path)) {
-            print(`api: no manifest at ${path} -- run tools/apijson.sh`);
+            Console.WriteLine(`api: no manifest at ${path} -- run tools/apijson.sh`);
             Application.Quit(1);
             return;
         }
         let onDisk = null;
         try { onDisk = File.LoadJson(path); }
         catch (e) {
-            print(`api.json: ${e.message}`);
+            Console.WriteLine(`api.json: ${e.message}`);
             Application.Quit(1);
             return;
         }
@@ -44,16 +44,16 @@ function Main() {
         const same = JSON.stringify(onDisk) ===
                      JSON.stringify(apiCatalog(root, onDisk.Commit || ""));
         if (!same) {
-            print("api.json: not what the runtime says -- run tools/apijson.sh");
+            Console.WriteLine("api.json: not what the runtime says -- run tools/apijson.sh");
             Application.Quit(1);
             return;
         }
-        print("api: api.json is what the runtime says");
+        Console.WriteLine("api: api.json is what the runtime says");
         Application.Quit(0);
         return;
     }
 
     File.Save(path, apiJson(root, commit));
-    print(`api.json: written to ${path}`);
+    Console.WriteLine(`api.json: written to ${path}`);
     Application.Quit(0);
 }

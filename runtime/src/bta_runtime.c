@@ -260,26 +260,6 @@ void bta_prelude_sources(const char **rad, const char **forms)
 
 /* ---------------------------------------------------------------- globals */
 
-static JSValue js_print(JSContext *ctx, JSValueConst this_val,
-                        int argc, JSValueConst *argv)
-{
-    bta_console_before();
-    for (int i = 0; i < argc; i++) {
-        const char *s = JS_ToCString(ctx, argv[i]);
-
-        printf("%s%s", i ? " " : "", s ? s : "?");
-        /* Same as Logger's: the failed conversion left an exception behind, and
-         * printing "?" is this function saying it handled it. */
-        if (!s)
-            JS_FreeValue(ctx, JS_GetException(ctx));
-        JS_FreeCString(ctx, s);
-    }
-    putchar('\n');
-    fflush(stdout);
-    bta_console_after(true);
-    return JS_UNDEFINED;
-}
-
 static JSValue js_quit(JSContext *ctx, JSValueConst this_val,
                        int argc, JSValueConst *argv)
 {
@@ -1093,8 +1073,6 @@ static bool install_globals(BtaApp *app)
     JSContext *ctx    = app->ctx;
     JSValue    global = JS_GetGlobalObject(ctx);
 
-    JS_SetPropertyStr(ctx, global, "print",
-                      JS_NewCFunction(ctx, js_print, "print", 1));
 
     /* __toastShow(form, panel, [position]) -> bool
      *   internal: put a panel in the form's toast layer and answer whether it

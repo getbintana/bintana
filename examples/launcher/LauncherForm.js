@@ -231,7 +231,7 @@ class LauncherForm extends Form {
         const wrong = [];
         const check = (what, ok) => { if (!ok) wrong.push(what); };
         const finish = () => {
-            print(wrong.length ? `launcher: wrong: ${wrong.join("; ")}` : "launcher: ok");
+            Console.WriteLine(wrong.length ? `launcher: wrong: ${wrong.join("; ")}` : "launcher: ok");
             Application.Quit(wrong.length ? 1 : 0);
         };
 

@@ -416,7 +416,7 @@ rest is JavaScript over the elements API.
   `g_bus_get_sync` first (not on Windows, whose launcher has no portal and
   whose GLib could try to start a `dbus-daemon`) and, with no bus, calls
   `g_app_info_launch_default_for_uri_async` itself. The child's lost
-  `print("requested")` was stdout in a pipe, buffered, in a process that
+  `Console.WriteLine("requested")` was stdout in a pipe, buffered, in a process that
   crashed: an empty output from a dead child says nothing about how far it got.
   Kept as an upstream issue, `UPSTREAM-gtk-uri-launcher-no-bus.md`. **Reproducing
   a CI job in Docker here** takes `--security-opt label=disable` (SELinux

@@ -187,11 +187,11 @@ class ClockForm extends Form {
         const wrong = [];
         const check = (what, ok) => { if (!ok) wrong.push(what); };
         const done = () => {
-            print(wrong.length ? `clock: wrong: ${wrong.join("; ")}` : "clock: ok");
+            Console.WriteLine(wrong.length ? `clock: wrong: ${wrong.join("; ")}` : "clock: ok");
             Application.Quit(wrong.length ? 1 : 0);
         };
         if (!Zone.Directory) {
-            print("clock: ok (no time zone database here; nothing to check)");
+            Console.WriteLine("clock: ok (no time zone database here; nothing to check)");
             Application.Quit(0);
             return;
         }

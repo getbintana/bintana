@@ -468,7 +468,7 @@ printf '%s\n' '{"name":"probemedia","id":"io.github.getbintana.test.ProbeMedia",
     > "$probe/project.btp"
 printf '%s\n' 'function Main() {' \
     '    const r = Probe.Media(Application.Arguments[0]);' \
-    '    print(r ? `${r.Container} ${r.Audio[0].Codec}` : `Media.Available ${Media.Available}`);' \
+    '    Console.WriteLine(r ? `${r.Container} ${r.Audio[0].Codec}` : `Media.Available ${Media.Available}`);' \
     '}' > "$probe/Main.js"
 answer=$("$BINTANA_CORE" "$probe" examples/tictactoe/win.wav 2>&1)
 if [[ $answer == "WAV PCM" || $answer == "Media.Available false" ]]; then

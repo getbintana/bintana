@@ -30,7 +30,7 @@
  * and one held in a `const` inside `Main` would be collected after `Main`
  * returned -- before the first request ever arrived.
  *
- * **`print` is the output, `Logger` is the diagnosis.** The story of the
+ * **`Console` is the output, `Logger` is the diagnosis.** The story of the
  * visit is what this program is run for, so it is printed; a request that
  * fails to arrive is an error and goes to `Logger.Error` (stderr), and the
  * server's own record of what it served is `Logger.Info`.
@@ -56,14 +56,14 @@ function Main() {
     srv = Http.Server({ Port: serving ? 8080 : 0 });
     srv.Request = route;
     srv.Start();
-    print(`serving at ${srv.Url}`);
+    Console.WriteLine(`serving at ${srv.Url}`);
 
     if (serving) {
         /* A listening server counts like a watch: `main` stays for its
          * requests instead of returning before the first one. */
-        print(`try ${srv.Url}files/ in a browser, or:`);
-        print(`  curl -u ada:lovelace -X POST -c jar ${srv.Url}login`);
-        print(`  curl -b jar ${srv.Url}me`);
+        Console.WriteLine(`try ${srv.Url}files/ in a browser, or:`);
+        Console.WriteLine(`  curl -u ada:lovelace -X POST -c jar ${srv.Url}login`);
+        Console.WriteLine(`  curl -b jar ${srv.Url}me`);
         return;
     }
 
@@ -239,30 +239,30 @@ function visit(url, user, password) {
             api.Auth = null;            /* the cookie speaks from now on */
         }],
         ["and now the cookie says", 200, (done, fail) => api.Get("me", done, fail),
-         (a) => print(`    -> ${json(a).user}`)],
+         (a) => Console.WriteLine(`    -> ${json(a).user}`)],
 
         ["POST a note", 201, (done, fail) => api.Post("notes", { text: "buy milk" }, done, fail),
-         (a) => { id = json(a).id; print(`    -> it lives at ${a.Headers.location}`); }],
+         (a) => { id = json(a).id; Console.WriteLine(`    -> it lives at ${a.Headers.location}`); }],
         ["POST another", 201, (done, fail) => api.Post("notes", { text: "write the docs" }, done, fail)],
         ["GET the list", 200, (done, fail) => api.Get("notes", done, fail),
-         (a) => { for (const n of json(a)) print(`    #${n.id} ${n.done ? "[x]" : "[ ]"} ${n.text}`); }],
+         (a) => { for (const n of json(a)) Console.WriteLine(`    #${n.id} ${n.done ? "[x]" : "[ ]"} ${n.text}`); }],
         ["PUT it back, done", 200,
          (done, fail) => api.Put(`notes/${id}`, { text: "buy milk", done: true }, done, fail),
-         (a) => print(`    -> ${JSON.stringify(json(a))}`)],
+         (a) => Console.WriteLine(`    -> ${JSON.stringify(json(a))}`)],
         ["DELETE it", 204, (done, fail) => api.Delete(`notes/${id}`, done, fail)],
         ["and it is gone", 404, (done, fail) => api.Get(`notes/${id}`, done, fail)],
 
         ["a stranger reads the notes", 401, (done, fail) => stranger.Get("notes", done, fail)],
 
         ["a file", 200, (done, fail) => api.Get("files/project.btp", done, fail),
-         (a) => print(`    -> ${a.Headers["content-type"]}, ${a.Body.Length} bytes`)],
+         (a) => Console.WriteLine(`    -> ${a.Headers["content-type"]}, ${a.Body.Length} bytes`)],
         ["a file that is not there", 404, (done, fail) => api.Get("files/nothing.txt", done, fail)],
     ];
 
     let wrongs = 0;
     const step = (i) => {
         if (i === story.length) {
-            print(`--- ${story.length} requests, ${wrongs} not as expected`);
+            Console.WriteLine(`--- ${story.length} requests, ${wrongs} not as expected`);
             srv.Stop();
             Application.Quit(wrongs ? 1 : 0);
             return;
@@ -271,7 +271,7 @@ function visit(url, user, password) {
         call((answer) => {
             const ok = answer.Status === status;
             if (!ok) wrongs++;
-            print(`${ok ? "ok " : "BAD"} ${what}: ${answer.Status} ${answer.Reason}`);
+            Console.WriteLine(`${ok ? "ok " : "BAD"} ${what}: ${answer.Status} ${answer.Reason}`);
             /* Only an answer of the expected kind is looked inside: a 401
              * where a list was expected has no list to print. */
             if (ok && then) then(answer);

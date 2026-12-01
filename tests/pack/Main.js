@@ -182,7 +182,7 @@ function Main() {
         eq("and the specification's own checker accepts the entry", r.ExitCode, 0,
            r.Output + r.Errors);
     } else {
-        print("no desktop-file-validate: the entry is written but unvalidated");
+        Console.WriteLine("no desktop-file-validate: the entry is written but unvalidated");
     }
 
     check("the metainfo travels", File.Exists(written.Metainfo));
@@ -350,7 +350,7 @@ function checkCreateIsValid(root) {
         const errors = (r.Output + r.Errors).split("\n").filter((l) => /^E:/.test(l));
         eq("and appstreamcli validate reports no error in it", errors.join("\n"), "");
     } else {
-        print("no appstreamcli: the created metainfo is unvalidated");
+        Console.WriteLine("no appstreamcli: the created metainfo is unvalidated");
     }
 
     const cfg = { Id: p.id, Name: "Made" };
@@ -888,12 +888,12 @@ function checkNsis(root) {
 }
 
 function report(root) {
-    print("");
-    print(`${passed} passed, ${failures.length} failed`);
-    for (const f of failures) print(`  FAIL ${f}`);
+    Console.WriteLine("");
+    Console.WriteLine(`${passed} passed, ${failures.length} failed`);
+    for (const f of failures) Console.WriteLine(`  FAIL ${f}`);
 
     if (failures.length) {
-        print(`\nthe scratch project is still at ${root}`);
+        Console.WriteLine(`\nthe scratch project is still at ${root}`);
     } else {
         Directory.DeleteTree(root);
     }

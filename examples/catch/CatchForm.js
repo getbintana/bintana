@@ -224,7 +224,7 @@ class CatchForm extends Form {
                 this.Emit("Deactivate");
                 check("losing the focus pauses, and lets go of the keys",
                       this.paused && this.down.size === 0);
-                print(wrong.length ? `catch: wrong: ${wrong.join("; ")}` : "catch: ok");
+                Console.WriteLine(wrong.length ? `catch: wrong: ${wrong.join("; ")}` : "catch: ok");
                 Application.Quit(wrong.length ? 1 : 0);
             });
         });

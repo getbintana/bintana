@@ -1,5 +1,5 @@
 "use strict";
 
 function Main() {
-    print("never reached");
+    Console.WriteLine("never reached");
 }

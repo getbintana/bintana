@@ -6,14 +6,14 @@
  * When it was, its `Main` replaced this one and the run printed nothing.
  */
 function Main() {
-    print(`elevated is a boolean: ${typeof Privilege.Elevated === "boolean"}`);
-    print(`can elevate is a boolean: ${typeof Privilege.CanElevate === "boolean"}`);
+    Console.WriteLine(`elevated is a boolean: ${typeof Privilege.Elevated === "boolean"}`);
+    Console.WriteLine(`can elevate is a boolean: ${typeof Privilege.CanElevate === "boolean"}`);
     for (const helper of ["../outside", "undeclared"]) {
         try {
             Privilege.Run(helper, []);
-            print(`${helper}: ran`);
+            Console.WriteLine(`${helper}: ran`);
         } catch (e) {
-            print(`${helper}: refused`);
+            Console.WriteLine(`${helper}: refused`);
         }
     }
 }

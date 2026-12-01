@@ -1,14 +1,14 @@
 function Main() {
-    print(`Provider=${Keyring.Provider}`);
+    Console.WriteLine(`Provider=${Keyring.Provider}`);
 
     if (Keyring.Provider !== "File") {
-        print("NOT_FILE");
+        Console.WriteLine("NOT_FILE");
         Application.Quit(2);
         return;
     }
 
     Keyring.Store("service", "key", "value-✓", (ok) => {
-        print(`STORE=${ok}`);
+        Console.WriteLine(`STORE=${ok}`);
         Application.Quit(ok ? 0 : 3);
     });
 }

@@ -42,12 +42,12 @@ let fails  = 0;
 
 function ok(name, note) {
     checks++;
-    print("  ok    " + name + (note ? " -- " + note : ""));
+    Console.WriteLine("  ok    " + name + (note ? " -- " + note : ""));
 }
 function fail(name, why) {
     checks++;
     fails++;
-    print("  FAIL  " + name + " -- " + why);
+    Console.WriteLine("  FAIL  " + name + " -- " + why);
 }
 function check(name, cond, why) {
     if (cond) ok(name);
@@ -73,7 +73,7 @@ function caught(fn) {
 let pending = 0;
 function finish() {
     if (pending > 0) return;
-    print(`${checks - fails} passed, ${fails} failed`);
+    Console.WriteLine(`${checks - fails} passed, ${fails} failed`);
     Application.Quit(fails ? 1 : 0);
 }
 
@@ -87,12 +87,12 @@ function Main() {
     /* A build without a driver manager: the name, and the package. */
     const none = caught(() => Database.Odbc("DSN=x"));
     if (none && none.message.includes("built without ODBC")) {
-        print("ODBC=absent");
+        Console.WriteLine("ODBC=absent");
         ok("a build without ODBC says which package", none.message.slice(0, 72));
         finish();
         return;
     }
-    print("ODBC=present");
+    Console.WriteLine("ODBC=present");
 
     refused("no argument", () => Database.Odbc(), TypeError);
     refused("a number is not a connection string", () => Database.Odbc(5), TypeError);
@@ -181,7 +181,7 @@ function postgres() {
     const cs = Environment.Get("BINTANA_ODBC_PG");
     const pw = Environment.Get("BINTANA_ODBC_PG_PASSWORD");
     if (!cs) {
-        print("  skip  PostgreSQL -- tests/odbc.sh found no server");
+        Console.WriteLine("  skip  PostgreSQL -- tests/odbc.sh found no server");
         return;
     }
     const wrong = caught(() => Database.Odbc(cs, { User: "postgres", Password: "wrong" }));

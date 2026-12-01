@@ -1206,20 +1206,6 @@ static JSValue task_unpack(JSContext *ctx, const char *json)
 
 /* ---------------------------------------------------------- worker setup */
 
-static JSValue task_print(JSContext *ctx, JSValueConst this_val,
-                          int argc, JSValueConst *argv)
-{
-    for (int i = 0; i < argc; i++) {
-        const char *s = JS_ToCString(ctx, argv[i]);
-
-        printf("%s%s", i ? " " : "", s ? s : "?");
-        JS_FreeCString(ctx, s);
-    }
-    putchar('\n');
-    fflush(stdout);
-    return JS_UNDEFINED;
-}
-
 static JSValue task_log(JSContext *ctx, JSValueConst this_val,
                         int argc, JSValueConst *argv, int magic)
 {
@@ -1378,8 +1364,7 @@ static bool task_build_worker(JSContext *ctx, BtaTaskJob *job)
     JSValue global = JS_GetGlobalObject(ctx);
     JSValue r;
 
-    JS_SetPropertyStr(ctx, global, "print",
-                      JS_NewCFunction(ctx, task_print, "print", 1));
+    bta_console_init_worker(ctx, global);
     JS_SetPropertyStr(ctx, global, "BTA_VERSION",
                       JS_NewString(ctx, BTA_VERSION_STRING));
 

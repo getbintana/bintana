@@ -233,7 +233,7 @@ class WizardForm extends Form {
                                            sent.News === true && sent.Born === "2001-05-04");
         File.Delete(this.saved);
 
-        print(wrong.length ? `wizard: wrong: ${wrong.join("; ")}` : "wizard: ok");
+        Console.WriteLine(wrong.length ? `wizard: wrong: ${wrong.join("; ")}` : "wizard: ok");
         Application.Quit(wrong.length ? 1 : 0);
     }
 }

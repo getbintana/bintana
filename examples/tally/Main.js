@@ -14,7 +14,7 @@
  *            for the program -- it says how to use it instead of sitting
  *            there (`Console.InputIsTerminal`). Reading a terminal would wait
  *            for Ctrl+D, which nobody guesses.
- *   stdout   the answer, with `print`: a line per word. **What it looks like
+ *   stdout   the answer, with `Console.WriteLine`: a line per word. **What it looks like
  *            depends on who reads it.** On a terminal (`Console.IsTerminal`)
  *            the counts get a bar as wide as the terminal allows
  *            (`Console.Width`) and the header is bold (`Console.Style`, which
@@ -26,7 +26,7 @@
  *            are read (`Console.Status`, drawn only when stderr is a terminal
  *            -- so `tally *.md > words.txt` shows it and the file gets none).
  *
- * `print` is the answer, `Console` is the terminal, and `Logger` -- not used
+ * `Console` is the terminal, the answer included, and `Logger` -- not used
  * here -- would be the diagnosis of a program somebody supervises.
  *
  * Words are letters and digits in any script (`\p{L}` and `\p{N}`, which is
@@ -98,13 +98,13 @@ function Main() {
         .slice(0, top);
 
     if (!Console.IsTerminal) {
-        for (const [w, n] of ranked) print(`${n}\t${w}`);
+        for (const [w, n] of ranked) Console.WriteLine(`${n}\t${w}`);
         return;
     }
 
     /* For a person: a header, and a bar per word as wide as the room left
      * once the count and the longest word have theirs. */
-    print(Console.Style(Locale.Plural("{0} word", "{0} words", words) + ", " +
+    Console.WriteLine(Console.Style(Locale.Plural("{0} word", "{0} words", words) + ", " +
                         Locale.Plural("{0} different", "{0} different", counts.size), "bold"));
     if (!ranked.length) return;
     const most  = ranked[0][1];
@@ -113,6 +113,6 @@ function Main() {
     const room  = Math.max(0, (Console.Width || 80) - wide - digits - 5);
     for (const [w, n] of ranked) {
         const bar = "█".repeat(Math.max(1, Math.round(room * n / most)));
-        print(`${String(n).padStart(digits)}  ${w.padEnd(wide)}  ${Console.Style(bar, "cyan")}`);
+        Console.WriteLine(`${String(n).padStart(digits)}  ${w.padEnd(wide)}  ${Console.Style(bar, "cyan")}`);
     }
 }

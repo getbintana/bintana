@@ -242,15 +242,15 @@ function sweep() {
         try {
             if (File.IsDir(dir)) Directory.DeleteTree(dir);
         } catch (e) {
-            print(`  (${dir} could not be removed: ${e.message})`);
+            Console.WriteLine(`  (${dir} could not be removed: ${e.message})`);
         }
     }
 }
 
 function report() {
     sweep();
-    print("");
-    for (const f of failures) print(`  FAIL  ${f}`);
+    Console.WriteLine("");
+    for (const f of failures) Console.WriteLine(`  FAIL  ${f}`);
 
     /* A partial run says so, and says what it was: a green line that looks like
      * the whole suite passing, when eight of twelve phases never ran, is the
@@ -258,7 +258,7 @@ function report() {
     const what = !partial ? ""
                : ran.length ? `  [only ${ran.join(", ")}]`
                             : "  [nothing ran]";
-    print(`ide: ${passed} passed, ${failures.length} failed${what}`);
+    Console.WriteLine(`ide: ${passed} passed, ${failures.length} failed${what}`);
     Application.Quit(failures.length ? 1 : 0);
 }
 
@@ -317,7 +317,7 @@ function makeChildProject() {
     File.Save(File.Join(TMP, "Child.js"),
               'class Child extends Form {\n' +
               '    Form_Open() {\n' +
-              '        print("hello from the child");\n' +
+              '        Console.WriteLine("hello from the child");\n' +
               '        Application.Quit(0);\n' +
               '    }\n' +
               '}\n');
@@ -4546,8 +4546,8 @@ function* p_completion(ide) {
           answer("Tim", "    this.seconds = ").includes("Timer"),
           JSON.stringify(answer("Tim", "    this.seconds = ")));
     check("...inside a call's arguments",
-          answer("Tim", "    print(").includes("Timer"),
-          JSON.stringify(answer("Tim", "    print(")));
+          answer("Tim", "    Console.WriteLine(").includes("Timer"),
+          JSON.stringify(answer("Tim", "    Console.WriteLine(")));
     check("...and a handler-shaped word is still the handler's",
           !answer("Btn1_", "        ").includes("Timer"),
           JSON.stringify(answer("Btn1_", "        ")));
@@ -6163,7 +6163,7 @@ function* p_goto(ide) {
               '    }\n' +
               '\n' +
               '    greet() {\n' +
-              '        print("hello from the child");\n' +
+              '        Console.WriteLine("hello from the child");\n' +
               '        Application.Quit(0);\n' +
               '    }\n' +
               '}\n');
@@ -6275,9 +6275,9 @@ function* p_goto(ide) {
     ide.openInTab("Child.js");
     yield* settled(ide);
     ide.LogView.Clear();
-    ide.Editor.Select(8, 10);                   /* inside `print` */
+    ide.Editor.Select(8, 10);                   /* inside `Console` */
     check("F12 on a name nothing declares does not move", !nav.go());
-    check("and says so in the log", ide.LogView.Text.includes("print"),
+    check("and says so in the log", ide.LogView.Text.includes("Console"),
           JSON.stringify(ide.LogView.Text.slice(0, 120)));
 
     /* --- Ctrl+Shift+O: the methods as a list, and a line number ------------- */
@@ -8338,7 +8338,7 @@ function* p_nested(ide) {
     File.Save(File.Join(TMP, "Tabs.js"),
               'class Tabs extends Form {\n' +
               '    Form_Open() {\n' +
-              '        print("hello from tabs");\n' +
+              '        Console.WriteLine("hello from tabs");\n' +
               '        Application.Quit(0);\n' +
               '    }\n' +
               '    Ok_Click() {}\n' +
@@ -13824,7 +13824,7 @@ function* p_data(ide) {
         hasSqlite = false;
     }
     if (!hasSqlite) {
-        print("Data: this build has no sqlite; skipped");
+        Console.WriteLine("Data: this build has no sqlite; skipped");
         return;
     }
 
@@ -14176,11 +14176,11 @@ function* p_data_odbc(ide) {
             live.Execute("INSERT INTO items (name) VALUES ('uno')");
             live.Close();
         } catch (e) {
-            print(`Data: ODBC not usable here (${e.message}); the view half is skipped`);
+            Console.WriteLine(`Data: ODBC not usable here (${e.message}); the view half is skipped`);
             hasOdbc = false;
         }
     } else {
-        print("Data: no sqliteodbc driver; the ODBC view half is skipped");
+        Console.WriteLine("Data: no sqliteodbc driver; the ODBC view half is skipped");
     }
 
     if (hasOdbc) {
@@ -15243,7 +15243,7 @@ function* p_errors(ide) {
               '{ "id": "io.github.getbintana.test.Halt", "main": "Main", "sources": ["Main.js"] }\n');
     File.Save(File.Join(halt, "Main.js"),
               "function Main() {\n" +
-              "    print(Application.Directory + '/Main.js:2: waiting');\n" +
+              "    Console.WriteLine(Application.Directory + '/Main.js:2: waiting');\n" +
               "    Timer.Every(50, () => {});\n" +
               "}\n");
     ide.runner.spawn([halt], {});
@@ -16404,7 +16404,7 @@ function* p_modules(ide) {
        strays("const t = Date.now() + Math.floor(Date.parse(s));\n").length, 0);
     eq("a member the file asks about, or defines, is not a mistake",
        strays('if (typeof File.Slurp === "function") File.Slurp(p);\n' +
-              "Message.Shout = (t) => print(t);\nMessage.Shout(1);\n").length, 0);
+              "Message.Shout = (t) => Console.WriteLine(t);\nMessage.Shout(1);\n").length, 0);
     eq("...nor is a member of a class the project declares under the same name",
        strays("const t = Task.Load(raw);\n",
               new Names({ answers: () => ({ known: new Set(["Task"]) }) })).length, 0);
@@ -17282,7 +17282,7 @@ function* p_search(ide) {
         "class Needle extends Form {",
         "    Form_Open() {",
         "        const aguja = 1;      // aguja",
-        "        print(aguja);",
+        "        Console.WriteLine(aguja);",
         "    }",
         "}",
         "",
@@ -17484,7 +17484,7 @@ function* p_search(ide) {
      * everywhere in the IDE, this road included. The Latin file holds a real
      * `aguja`, so a filter that forgot it would have written it. */
     File.Save(File.Join(TMP, "Trampa.js"),
-              "class Trampa extends Form {\n    Form_Open() { print(\"aguja\"); }\n}\n");
+              "class Trampa extends Form {\n    Form_Open() { Console.WriteLine(\"aguja\"); }\n}\n");
     File.Save(File.Join(TMP, "Trampa.form"),
               '{"format":"bintana-form/1","class":"Trampa","properties":{},' +
               '"children":[{"type":"Label","name":"L",' +
@@ -17632,7 +17632,7 @@ function* p_search(ide) {
  */
 function* p_git(ide) {
     if (!Application.HasCommand("git")) {
-        print("  (skipping git: not installed)");
+        Console.WriteLine("  (skipping git: not installed)");
         return;
     }
 
@@ -19707,9 +19707,9 @@ function* p_launch(ide) {
     File.Save(File.Join(TMP, "Tabs.js"),
               'class Tabs extends Form {\n' +
               '    Form_Open() {\n' +
-              '        print("hello from tabs");\n' +
-              '        print("args: " + Application.Arguments.join(","));\n' +
-              '        print("env: " + Environment.Get("BTA_DEMO", "none"));\n' +
+              '        Console.WriteLine("hello from tabs");\n' +
+              '        Console.WriteLine("args: " + Application.Arguments.join(","));\n' +
+              '        Console.WriteLine("env: " + Environment.Get("BTA_DEMO", "none"));\n' +
               '        File.Save("run-wrote-this.txt", "x");\n' +
               '        Application.Quit(0);\n' +
               '    }\n' +
@@ -19799,7 +19799,7 @@ function* p_running(ide) {
 
             Timer.After(0, () => {
                 if (again.includes("sysprof-capture")) {
-                    print("  (the profiled half is skipped: this build has no sysprof-capture)");
+                    Console.WriteLine("  (the profiled half is skipped: this build has no sysprof-capture)");
                     check("the refusal reaches the log", again.includes("--profile"), again);
                 } else {
                     const capture = ide.runner.lastCapture;
@@ -21289,8 +21289,8 @@ function* p_report(ide) {
     File.Save(File.Join(DIR, "Main.js"),
               'class Main extends Form {\n' +
               '    Form_Open() {\n' +
-              '        print("report:" + JSON.stringify(this.Rep.Sections));\n' +
-              '        print("paper:" + this.Rep.Paper + "/" + this.Rep.Orientation);\n' +
+              '        Console.WriteLine("report:" + JSON.stringify(this.Rep.Sections));\n' +
+              '        Console.WriteLine("paper:" + this.Rep.Paper + "/" + this.Rep.Orientation);\n' +
               '        Application.Quit(0);\n' +
               '    }\n' +
               '}\n');
@@ -21400,7 +21400,7 @@ function chosenPhases() {
     if (!only) return PHASES;
 
     if (only === "list") {
-        for (const p of PHASES) print(`  ${p.name}`);
+        for (const p of PHASES) Console.WriteLine(`  ${p.name}`);
         reportsItself = true;
         Application.Quit(0);
         return [];

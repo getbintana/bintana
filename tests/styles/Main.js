@@ -72,7 +72,7 @@ function Main() {
     const json = args.includes("--json");
 
     if (args.includes("-h") || args.includes("--help")) {
-        print(USAGE);
+        Console.WriteLine(USAGE);
         Application.Quit(0);
         return;
     }
@@ -84,7 +84,7 @@ function Main() {
             Application.Quit(1);
             return;
         }
-        if (!json) print(`== ${own}, and the runtime's base.css`);
+        if (!json) Console.WriteLine(`== ${own}, and the runtime's base.css`);
         report(withBase(File.Load(own)), all, json);
         return;
     }
@@ -95,7 +95,7 @@ function Main() {
             Application.Quit(1);
             return;
         }
-        if (!json) print(`== ${from}, Default-light, and the runtime's base.css`);
+        if (!json) Console.WriteLine(`== ${from}, Default-light, and the runtime's base.css`);
         report(withBase(css), all, json);
     });
 }
@@ -165,7 +165,7 @@ function report(css, all, json) {
                 count.set(m[1], (count.get(m[1]) || 0) + 1);
 
         for (const [name, n] of [...count].sort((a, b) => b[1] - a[1]))
-            print(`  ${name.padEnd(24)}${String(n).padStart(5)}`);
+            Console.WriteLine(`  ${name.padEnd(24)}${String(n).padStart(5)}`);
 
         Application.Quit(0);
         return;
@@ -179,28 +179,28 @@ function report(css, all, json) {
                 if (n) out.push({ name, group, on: hosts, kids });
             }
         }
-        print(JSON.stringify(out, null, 2));
+        Console.WriteLine(JSON.stringify(out, null, 2));
         Application.Quit(0);
         return;
     }
 
     for (const [group, names] of GROUPS) {
-        print(`\n-- ${group}`);
+        Console.WriteLine(`\n-- ${group}`);
         for (const name of names) {
             const { n, hosts, kids } = look(sels, name);
             if (!n) {
-                print(`  ${name.padEnd(20)}   not in this theme`);
+                Console.WriteLine(`  ${name.padEnd(20)}   not in this theme`);
                 continue;
             }
             /* Never truncated: a node name cut in half is a node name that is
              * wrong, and this list is read to write selectors with. */
-            print(`  ${name.padEnd(20)}${String(n).padStart(4)}  on: ${hosts.join(", ")}`);
+            Console.WriteLine(`  ${name.padEnd(20)}${String(n).padStart(4)}  on: ${hosts.join(", ")}`);
             if (kids.length)
-                print(`  ${"".padEnd(24)}      styles > ${kids.join(", ")}`);
+                Console.WriteLine(`  ${"".padEnd(24)}      styles > ${kids.join(", ")}`);
         }
     }
 
-    print(`
+    Console.WriteLine(`
 \`on: any\` is a class the theme leaves unqualified: it applies wherever it is put.
 Anything else is a class written for that node and no other -- \`Style\` on a
 control puts the class on the node docs/widgets.md lists for it, and a class

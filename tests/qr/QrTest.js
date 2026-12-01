@@ -384,9 +384,9 @@ class QrTest extends Form {
             File.Delete(SCRATCH);
         } catch (e) { /* nothing was written */ }
 
-        print("");
-        for (const f of failures) print(`  FAIL  ${f}`);
-        print(`qr: ${passed} passed, ${failures.length} failed`);
+        Console.WriteLine("");
+        for (const f of failures) Console.WriteLine(`  FAIL  ${f}`);
+        Console.WriteLine(`qr: ${passed} passed, ${failures.length} failed`);
         Application.Quit(failures.length ? 1 : 0);
     }
 }

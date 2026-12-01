@@ -70,9 +70,9 @@ const scale = new Socket({ Host: "192.168.1.50", Port: 9100,
                            Line: true, Timeout: 5000 });
 
 scale.OnConnected = () => scale.Write("P\n");
-scale.OnLine      = (line) => print(line);
-scale.OnError     = (err) => print(`${err.Kind}: ${err.Message}`);
-scale.OnClosed    = () => print("closed");
+scale.OnLine      = (line) => Console.WriteLine(line);
+scale.OnError     = (err) => Console.WriteLine(`${err.Kind}: ${err.Message}`);
+scale.OnClosed    = () => Console.WriteLine("closed");
 scale.Connect();
 ```
 
@@ -101,12 +101,12 @@ scale.Connect();
 const server = new ServerSocket({ Port: 7000, Host: "local" });
 
 server.OnConnection = (client) => {
-    print(`${client.RemoteHost}:${client.RemotePort}`);
+    Console.WriteLine(`${client.RemoteHost}:${client.RemotePort}`);
     client.OnLine = (line) => client.Write(`echo: ${line}\n`);
 };
-server.OnError = (err) => print(err.Message);
+server.OnError = (err) => Console.WriteLine(err.Message);
 server.Listen();
-print(`listening on ${server.Port}`);
+Console.WriteLine(`listening on ${server.Port}`);
 ```
 
 - `Host` is `"local"` (loopback, the default) or `"any"`, the same two words
@@ -204,9 +204,9 @@ asked for a pin.
 const ws = new WebSocket({ Url: "wss://example.com/feed" });
 
 ws.OnOpen    = () => ws.Send("subscribe");
-ws.OnMessage = (data, isText) => print(isText ? data.ToText() : `${data.Length} bytes`);
-ws.OnClosed  = (code, reason) => print(`closed ${code} ${reason}`);
-ws.OnError   = (err) => print(err.Message);
+ws.OnMessage = (data, isText) => Console.WriteLine(isText ? data.ToText() : `${data.Length} bytes`);
+ws.OnClosed  = (code, reason) => Console.WriteLine(`closed ${code} ${reason}`);
+ws.OnError   = (err) => Console.WriteLine(err.Message);
 ws.Open();
 ```
 
@@ -228,7 +228,7 @@ smtp.Send({
     Subject: "Invoice 42",
     Body: "Attached.",
     Attachments: [File.Join(Application.Directory, "invoice.pdf")],
-}, (err) => print(err ? err.Message : "sent"));
+}, (err) => Console.WriteLine(err ? err.Message : "sent"));
 ```
 
 The transport holds the server and credentials; the message is a record, as
@@ -279,7 +279,7 @@ server.Listen();
 
 const channel = Ipc.Pipe("myapp");
 channel.OnConnected = () => channel.Write("hello\n");
-channel.OnLine      = (line) => print(line);
+channel.OnLine      = (line) => Console.WriteLine(line);
 channel.Connect();
 ```
 

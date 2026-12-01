@@ -58,7 +58,7 @@ function check(name, cond, detail) {
  * them names it.  It is the only way to see a check that went quiet without a
  * red line -- a callback that never came, a branch that took the other arm. */
 function assertTrace(name) {
-    if (Environment.Get("BTA_TEST_ASSERT_TRACE") === "1") print(`ASSERT ${name}`);
+    if (Environment.Get("BTA_TEST_ASSERT_TRACE") === "1") Console.WriteLine(`ASSERT ${name}`);
 }
 
 function eq(name, got, want) {
@@ -962,7 +962,7 @@ function chosenTests() {
     if (!only) return TESTS;
 
     if (only === "list") {
-        for (const name of TESTS) print(`  ${name}`);
+        for (const name of TESTS) Console.WriteLine(`  ${name}`);
         listed = true;                    /* nothing to report: it was a question */
         Application.Quit(0);
         return [];
@@ -1017,7 +1017,7 @@ class WidgetsForm extends Form {
 
             if (Environment.Get("BTA_TEST_WAIT_TRACE") === "1") {
                 const watch = () => {
-                    print(`watch: waiting ${waiting} after ${ran.slice(-2).join(",")}`);
+                    Console.WriteLine(`watch: waiting ${waiting} after ${ran.slice(-2).join(",")}`);
                     Timer.After(10000, watch);
                 };
                 Timer.After(10000, watch);
@@ -1025,7 +1025,7 @@ class WidgetsForm extends Form {
 
             for (const name of chosen) {
                 if (Environment.Get("BTA_TEST_TRACE") === "1")
-                    print(`== ${name}`);
+                    Console.WriteLine(`== ${name}`);
                 ran.push(name);
                 this[`test${name}`]();
             }
@@ -2608,8 +2608,8 @@ class WidgetsForm extends Form {
                         name: "msgconsole", main: "Main", sources: ["Main.js"] });
         File.Save(File.Join(con, "Main.js"),
                   "function Main() {\n" +
-                  "    Message.Info('one {0}', 1, () => print('done one'));\n" +
-                  "    print('after');\n" +
+                  "    Message.Info('one {0}', 1, () => Console.WriteLine('done one'));\n" +
+                  "    Console.WriteLine('after');\n" +
                   "}\n");
         const plain = Exec.Wait([Application.Executable, con], { Timeout: 30000 });
         check("with no display the message is printed",
@@ -2618,7 +2618,7 @@ class WidgetsForm extends Form {
               /done one[\s\S]*after/.test(plain.Output || ""), plain.Output);
 
         if (!Application.HasCommand("xdotool")) {
-            print("  (skipping the message window: it needs xdotool)");
+            Console.WriteLine("  (skipping the message window: it needs xdotool)");
             return;
         }
         for (const gone of ["ready", "out", "late", "ready-es"])
@@ -2669,7 +2669,7 @@ class WidgetsForm extends Form {
 
     testEditorKeyPreview() {
         if (!Application.HasCommand("xdotool")) {
-            print("  (skipping the real keys: they need xdotool)");
+            Console.WriteLine("  (skipping the real keys: they need xdotool)");
             return;
         }
 
@@ -2755,7 +2755,7 @@ class WidgetsForm extends Form {
      */
     testTableMultiKeys() {
         if (!Application.HasCommand("xdotool")) {
-            print("  (skipping the real keys: they need xdotool)");
+            Console.WriteLine("  (skipping the real keys: they need xdotool)");
             return;
         }
 
@@ -3062,7 +3062,7 @@ class Form1 extends Form {
      */
     testEditorFoldClick() {
         if (!Application.HasCommand("xdotool")) {
-            print("  (skipping the real click: it needs xdotool)");
+            Console.WriteLine("  (skipping the real click: it needs xdotool)");
             return;
         }
 
@@ -3157,7 +3157,7 @@ class Form1 extends Form {
         this.Fixed1.Add(probe);
         probe.AccessibleName = "x";
         if (probe.AccessibleInfo().Label !== "x") {
-            print("  (skipping accessibility: this desktop has none)");
+            Console.WriteLine("  (skipping accessibility: this desktop has none)");
             probe.Delete();
             return;
         }
@@ -4453,13 +4453,13 @@ class Form1 extends Form {
         if (byBytes === want) {
             eq("ORDER BY alone is the bytes' order (this desktop's locale has none of its own)",
                raw, byBytes);
-            print("  (skipping the bytes-versus-language half: this desktop's locale collates in byte order)");
+            Console.WriteLine("  (skipping the bytes-versus-language half: this desktop's locale collates in byte order)");
         } else {
             check("ORDER BY alone is the bytes' order, not the language's",
                   raw === byBytes && raw !== want, raw);
         }
         if (Environment.OS === "Windows") {
-            print("  (skipping the SQLite collation order: Windows' collation is not POSIX's)");
+            Console.WriteLine("  (skipping the SQLite collation order: Windows' collation is not POSIX's)");
         } else {
             eq("COLLATE LOCALE is Locale.Compare's order",
                db.Query("SELECT name FROM p ORDER BY name COLLATE LOCALE").map((r) => r.name).join(), want);
@@ -5316,7 +5316,7 @@ class Form1 extends Form {
          */
         let refused = false;
         if (Environment.OS === "Windows") {
-            print("  (skipping the real File.Open: Windows would run the .js with WScript)");
+            Console.WriteLine("  (skipping the real File.Open: Windows would run the .js with WScript)");
         } else {
             try { File.Open(js); } catch (e) { refused = true; }
             eq("opening a file that is there is not refused", refused, false);
@@ -5759,18 +5759,18 @@ class Form1 extends Form {
         }));
         File.Save(File.Join(dir, "Main.js"),
             'function Main() {\n' +
-            '    print("first=" + Application.ProtectPrototype());\n' +
+            '    Console.WriteLine("first=" + Application.ProtectPrototype());\n' +
             '    let assign = false;\n' +
             '    try { Object.prototype.polluted = 1; } catch (e) { assign = true; }\n' +
-            '    print("assign=" + (assign ? "refused" : "allowed"));\n' +
-            '    print("added=" + (({}).polluted !== undefined));\n' +
+            '    Console.WriteLine("assign=" + (assign ? "refused" : "allowed"));\n' +
+            '    Console.WriteLine("added=" + (({}).polluted !== undefined));\n' +
             '    let define = false;\n' +
             '    try { Object.defineProperty(Object.prototype, "polluted2", { value: 1 }); }\n' +
             '    catch (e) { define = true; }\n' +
-            '    print("define=" + (define ? "refused" : "allowed"));\n' +
-            '    print("second=" + Application.ProtectPrototype());\n' +
+            '    Console.WriteLine("define=" + (define ? "refused" : "allowed"));\n' +
+            '    Console.WriteLine("second=" + Application.ProtectPrototype());\n' +
             '    let n = 0; for (const k in { a: 1 }) n++;\n' +
-            '    print("forin=" + n);\n' +
+            '    Console.WriteLine("forin=" + n);\n' +
             '}\n');
 
         const ran = Exec.Wait([Application.Executable, dir], { Timeout: 30000 });
@@ -5976,9 +5976,9 @@ class Form1 extends Form {
             made = video.ExitCode === 0 && audio.ExitCode === 0 &&
                    File.Exists(clip) && File.Exists(cue);
             if (!made)
-                print(`  (skipping the clips: gst-launch exited ${video.ExitCode}/${audio.ExitCode})`);
+                Console.WriteLine(`  (skipping the clips: gst-launch exited ${video.ExitCode}/${audio.ExitCode})`);
         } else {
-            print("  (skipping the clips: they need gst-launch-1.0 to be made)");
+            Console.WriteLine("  (skipping the clips: they need gst-launch-1.0 to be made)");
         }
 
         if (!made) {
@@ -6008,7 +6008,7 @@ class Form1 extends Form {
             v.Play();
         } catch (e) {
             started = false;
-            print(`  (skipping the video half: ${e.message})`);
+            Console.WriteLine(`  (skipping the video half: ${e.message})`);
         }
         if (!started) {
             eq("a Video that could not start is not playing", v.Playing, false);
@@ -6106,7 +6106,7 @@ class Form1 extends Form {
      */
     testVideoDroppedInHandler() {
         if (!Widget.Available("Video")) {
-            print("  (skipping the dropped-Video child: this build has no Video)");
+            Console.WriteLine("  (skipping the dropped-Video child: this build has no Video)");
             return;
         }
 
@@ -6126,19 +6126,19 @@ class Form1 extends Form {
                   '        this.Visible = false;\n' +
                   '        this.Vid.Uri = ' + JSON.stringify(File.Join(dir, "missing.ogv")) + ';\n' +
                   '        try { this.Vid.Play(); }\n' +
-                  '        catch (e) { print("SKIP " + e.message); Application.Quit(0); return; }\n' +
-                  '        Timer.After(15000, () => { print("TIMEOUT"); Application.Quit(3); });\n' +
+                  '        catch (e) { Console.WriteLine("SKIP " + e.message); Application.Quit(0); return; }\n' +
+                  '        Timer.After(15000, () => { Console.WriteLine("TIMEOUT"); Application.Quit(3); });\n' +
                   '    }\n' +
                   '    Vid_Error(message, kind) {\n' +
                   '        this.Vid.Remove();\n' +
                   '        this.Vid = undefined;\n' +
-                  '        Timer.After(300, () => { print("DONE " + kind); Application.Quit(0); });\n' +
+                  '        Timer.After(300, () => { Console.WriteLine("DONE " + kind); Application.Quit(0); });\n' +
                   '    }\n' +
                   '}\n');
 
         const ran = Exec.Wait([Application.Executable, dir], { Timeout: 60000 });
         if (ran.Output.includes("SKIP")) {
-            print(`  (skipping the dropped-Video child: ${ran.Output.trim()})`);
+            Console.WriteLine(`  (skipping the dropped-Video child: ${ran.Output.trim()})`);
             return;
         }
         eq("a Video dropped by its own Error handler leaves a program that ends cleanly",
@@ -6163,7 +6163,7 @@ class Form1 extends Form {
      */
     testMediaAttach() {
         if (!Widget.Available("Video")) {
-            print("  (skipping Attach: this machine has no Video -- no GTK4 sink)");
+            Console.WriteLine("  (skipping Attach: this machine has no Video -- no GTK4 sink)");
             return;
         }
 
@@ -6219,7 +6219,7 @@ class Form1 extends Form {
                       File.Exists(shot) && File.Info(shot).Size > 0, shot);
                 File.Delete(shot);
                 if (!made) {
-                    print("  (skipping Play after Attach: no clip, it needs gst-launch-1.0)");
+                    Console.WriteLine("  (skipping Play after Attach: no clip, it needs gst-launch-1.0)");
                     letGo();
                     return;
                 }
@@ -6282,7 +6282,7 @@ class Form1 extends Form {
                   '            const a = this.P.Bounds().Height;\n' +
                   '            this.Resize(400, 480);\n' +
                   '            Timer.After(700, () => {\n' +
-                  '                print(`H ${a} ${this.P.Bounds().Height}`);\n' +
+                  '                Console.WriteLine(`H ${a} ${this.P.Bounds().Height}`);\n' +
                   '                Application.Quit(0);\n' +
                   '            });\n' +
                   '        });\n' +
@@ -6325,7 +6325,7 @@ class Form1 extends Form {
                   '            this.Resize(512, 376);\n' +
                   '            Timer.After(700, () => {\n' +
                   '                const b = this.P.Bounds();\n' +
-                  '                print(`B ${a.Width} ${a.Height} ${b.Width} ${b.Height}`);\n' +
+                  '                Console.WriteLine(`B ${a.Width} ${a.Height} ${b.Width} ${b.Height}`);\n' +
                   '                Application.Quit(0);\n' +
                   '            });\n' +
                   '        });\n' +
@@ -6371,7 +6371,7 @@ class Form1 extends Form {
                                            properties: { Width: 200, Height: 100 }, children: children || [] });
         const opens = (cls) =>
             `class ${cls} extends Form {\n` +
-            `    Form_Open() { this.Visible = false; print("OPENED " + (this instanceof ${cls})); Application.Quit(0); }\n` +
+            `    Form_Open() { this.Visible = false; Console.WriteLine("OPENED " + (this instanceof ${cls})); Application.Quit(0); }\n` +
             `}\n`;
 
         for (const name of ["Timer", "File"]) {
@@ -6384,7 +6384,7 @@ class Form1 extends Form {
             "F.form": form("F", [{ type: "Probe", name: "P1", properties: {} }]),
             "Probe.js": "class Probe extends Panel {}\n",
             "F.js": "class F extends Form {\n" +
-                    "    Form_Open() { this.Visible = false; print('TYPE ' + (this.P1 instanceof Probe)); Application.Quit(0); }\n" +
+                    "    Form_Open() { this.Visible = false; Console.WriteLine('TYPE ' + (this.P1 instanceof Probe)); Application.Quit(0); }\n" +
                     "}\n",
         });
         check("a control's type named like a global is the project's class", ran.Output.includes("TYPE true"), ran.Output);
@@ -6468,7 +6468,7 @@ class Form1 extends Form {
                     "        const md = new Markdown();\n" +
                     "        this.Add(md);\n" +
                     "        md.Text = '# Precios y condiciones';\n" +
-                    "        print('ANCHOR ' + md.Headings[0].Id + ' ' + GAP + ' ' + slug('x'));\n" +
+                    "        Console.WriteLine('ANCHOR ' + md.Headings[0].Id + ' ' + GAP + ' ' + slug('x'));\n" +
                     "        Application.Quit(0);\n" +
                     "    }\n" +
                     "}\n",
@@ -6483,7 +6483,7 @@ class Form1 extends Form {
         r = run("reach", { main: "Main" }, {
             "Prices.js": "const IVA = 0.21;\nexport function withIva(n) { return n * (1 + IVA); }\n" +
                          "export class Invoice { Total() { return withIva(100); } }\n",
-            "Main.js": main("    print('REACH ' + withIva(100) + ' ' + new Invoice().Total() + ' ' + typeof IVA);"),
+            "Main.js": main("    Console.WriteLine('REACH ' + withIva(100) + ' ' + new Invoice().Total() + ' ' + typeof IVA);"),
         });
         check("an export reaches a script with no import, and a private name does not",
               r.Output.includes("REACH 121 121 undefined"), r.Output);
@@ -6493,7 +6493,7 @@ class Form1 extends Form {
         r = run("ambiguous", { main: "Main" }, {
             "Csv.js": "export class Parser {}\nexport const csv = 1;\n",
             "Ini.js": "export class Parser {}\n",
-            "Main.js": main("    print('OTHERS ' + csv);"),
+            "Main.js": main("    Console.WriteLine('OTHERS ' + csv);"),
         });
         check("two owners of a name still load, and their other names arrive",
               r.ExitCode === 0 && r.Output.includes("OTHERS 1"), r.Output);
@@ -6504,8 +6504,8 @@ class Form1 extends Form {
         r = run("ambiguousUse", { main: "Main", sources: ["Csv.js", "Use.js", "Ini.js", "Main.js"] }, {
             "Csv.js": "export class Parser {}\nexport const csv = 1;\n",
             "Ini.js": "export class Parser {}\n",
-            "Use.js": "print('EARLY ' + typeof Parser);\n\nfunction later() {\n    return new Parser();\n}\n",
-            "Main.js": main("    print('STARTED');"),
+            "Use.js": "Console.WriteLine('EARLY ' + typeof Parser);\n\nfunction later() {\n    return new Parser();\n}\n",
+            "Main.js": main("    Console.WriteLine('STARTED');"),
         });
         check("a name two modules export, used with no import, stops the load naming both",
               r.ExitCode !== 0 &&
@@ -6535,7 +6535,7 @@ class Form1 extends Form {
         r = run("private", { main: "Main", sources: ["Sched.js", "Main.js"] }, {
             "Sched.js": "export const A = 1, B = 2;\nconst C = 3;\nfunction helper() { return C; }\n" +
                         "export function f() { return helper(); }\n",
-            "Main.js": main("    print('STARTED ' + A + B);") +
+            "Main.js": main("    Console.WriteLine('STARTED ' + A + B);") +
                        "function later() {\n    return C + helper();\n}\n",
         });
         check("a name another module keeps to itself stops the load, at its line",
@@ -6547,13 +6547,13 @@ class Form1 extends Form {
         r = run("privateAnswered", { main: "Main", sources: ["Sched.js", "Other.js", "Main.js"] }, {
             "Sched.js": "const K = 1;\nexport function f() { return K; }\n",
             "Other.js": "const K = 5;\n",
-            "Main.js": main("    print('K ' + K);"),
+            "Main.js": main("    Console.WriteLine('K ' + K);"),
         });
         check("...but a name a script also declares is that script's, and loads",
               r.ExitCode === 0 && r.Output.includes("K 5"), r.Output);
         r = run("exportNothing", { main: "Main", sources: ["Hidden.js", "Main.js"] }, {
             "Hidden.js": "const secret = 1;\nexport {};\n",
-            "Main.js": main("    print(secret);"),
+            "Main.js": main("    Console.WriteLine(secret);"),
         });
         check("export {} makes a module that keeps every name to itself",
               r.ExitCode !== 0 && r.Output.includes("'secret' is declared in Hidden.js"), r.Output);
@@ -6565,7 +6565,7 @@ class Form1 extends Form {
               r.Output);
         r = run("default", { main: "Main" }, {
             "D.js": "export default 1;\nexport const d = 2;\n",
-            "Main.js": main("    print('DEFAULT ' + d);"),
+            "Main.js": main("    Console.WriteLine('DEFAULT ' + d);"),
         });
         check("an export default no longer stops a module loading, and its other names arrive",
               r.ExitCode === 0 && r.Output.includes("DEFAULT 2"), r.Output);
@@ -6573,8 +6573,8 @@ class Form1 extends Form {
         /* An export is a live binding, and nobody else can assign it. */
         r = run("live", { main: "Main" }, {
             "L.js": "export let n = 1;\nexport function bump() { n++; }\n",
-            "Main.js": main("    bump(); bump();\n    print('LIVE ' + n);\n" +
-                            "    try { n = 5; print('ASSIGNED'); } catch (e) { print('REFUSED'); }"),
+            "Main.js": main("    bump(); bump();\n    Console.WriteLine('LIVE ' + n);\n" +
+                            "    try { n = 5; Console.WriteLine('ASSIGNED'); } catch (e) { Console.WriteLine('REFUSED'); }"),
         });
         check("an exported let is live", r.Output.includes("LIVE 3"), r.Output);
         check("...and only its module assigns it", r.Output.includes("REFUSED"), r.Output);
@@ -6585,8 +6585,8 @@ class Form1 extends Form {
                           "export class Doubler extends Task { Run(m) { return m.n * FACTOR; } }\n",
             "Main.js": "function Main() {\n" +
                        "    const t = new Doubler();\n" +
-                       "    t.Done = (v) => { print('TASK ' + v + ' ' + typeof FACTOR); Application.Quit(0); };\n" +
-                       "    t.Error = (m) => { print('TASK FAILED ' + m); Application.Quit(1); };\n" +
+                       "    t.Done = (v) => { Console.WriteLine('TASK ' + v + ' ' + typeof FACTOR); Application.Quit(0); };\n" +
+                       "    t.Error = (m) => { Console.WriteLine('TASK FAILED ' + m); Application.Quit(1); };\n" +
                        "    t.Start({ n: 21 });\n" +
                        "}\n",
         });
@@ -6678,13 +6678,13 @@ class Form1 extends Form {
         let r = run("choose", { sources: ["Csv.js", "Ini.js", "Main.js"] }, {
             "Csv.js": csv, "Ini.js": ini,
             "Main.js": main('import { Parser } from "./Csv.js";\nimport { Parser as IniParser } from "./Ini.js";',
-                            "    print('CHOSEN ' + new Parser().Kind + ' ' + new IniParser().Kind);"),
+                            "    Console.WriteLine('CHOSEN ' + new Parser().Kind + ' ' + new IniParser().Kind);"),
         });
         check("an import chooses between two owners, and as renames one",
               r.Output.includes("CHOSEN csv ini"), r.Output);
         r = run("chooseOther", { sources: ["Csv.js", "Ini.js", "Main.js", "Other.js"] }, {
             "Csv.js": csv, "Ini.js": ini,
-            "Main.js": main('import { Parser } from "./Csv.js";', "    print('CHOSEN');"),
+            "Main.js": main('import { Parser } from "./Csv.js";', "    Console.WriteLine('CHOSEN');"),
             "Other.js": "// one line down\nfunction other() { return new Parser().Kind; }\n",
         });
         check("...and a file with no import of it is refused at its line",
@@ -6694,10 +6694,10 @@ class Form1 extends Form {
         /* A file an import names need not be in `sources`, is evaluated once
          * whichever order, and hands out its exports to the rest. */
         r = run("once", { sources: ["Main.js", "Count.js", "Late.js"] }, {
-            "Count.js": "print('EVALUATED');\nexport const once = 1;\n",
+            "Count.js": "Console.WriteLine('EVALUATED');\nexport const once = 1;\n",
             "lib2/Deep.js": "export const deep = 'deep';\n",
             "Main.js": main('import { once } from "./Count.js";\nimport { deep } from "./lib2/Deep.js";',
-                            "    print('ONCE ' + once + ' ' + deep + ' ' + late());"),
+                            "    Console.WriteLine('ONCE ' + once + ' ' + deep + ' ' + late());"),
             "Late.js": "function late() { return deep; }\n",
         });
         eq("a file imported and listed is evaluated once",
@@ -6709,7 +6709,7 @@ class Form1 extends Form {
         r = run("reexport", { sources: ["P.js", "R.js", "Main.js"] }, {
             "P.js": "export function withIva(n) { return n * 1.21; }\n",
             "R.js": 'export { withIva } from "./P.js";\n',
-            "Main.js": main("", "    print('REEXPORT ' + withIva(100));"),
+            "Main.js": main("", "    Console.WriteLine('REEXPORT ' + withIva(100));"),
         });
         check("a re-export does not make its name ambiguous", r.Output.includes("REEXPORT 121"), r.Output);
 
@@ -6724,14 +6724,14 @@ class Form1 extends Form {
             "X.js": "export const v = 7;\n",
             "N1.js": 'export * as ns from "./X.js";\n',
             "N2.js": 'export * as ns from "./X.js";\n',
-            "Main.js": main("", "    print('VALUE ' + RATE + ' ' + ns.v);"),
+            "Main.js": main("", "    Console.WriteLine('VALUE ' + RATE + ' ' + ns.v);"),
         });
         check("a value re-exported, twice over, is still one owner",
               r.ExitCode === 0 && r.Output.includes("VALUE 0.21 7"), r.Output);
         r = run("sameValue", { sources: ["A.js", "B.js", "Main.js"] }, {
             "A.js": "export let count = 0;\nexport function bumpA() { count++; }\n",
             "B.js": "export let count = 0;\nexport function bumpB() { count++; }\n",
-            "Main.js": main("", "    bumpB();\n    print('COUNT ' + count);"),
+            "Main.js": main("", "    bumpB();\n    Console.WriteLine('COUNT ' + count);"),
         });
         check("two bindings holding the same number are two owners, refused at the use",
               r.ExitCode !== 0 && !r.Output.includes("COUNT") &&
@@ -6748,8 +6748,8 @@ class Form1 extends Form {
         /* An import for its effect alone evaluates the file once, and its
          * exports are handed out like any module's. */
         r = run("effect", { sources: ["Main.js", "E.js"] }, {
-            "E.js": "print('EFFECT');\nexport const fromEffect = 'e';\n",
-            "Main.js": main('import "./E.js";', "    print('EFFECT USED ' + fromEffect);"),
+            "E.js": "Console.WriteLine('EFFECT');\nexport const fromEffect = 'e';\n",
+            "Main.js": main('import "./E.js";', "    Console.WriteLine('EFFECT USED ' + fromEffect);"),
         });
         check("an import for its effect runs the file once and hands out its exports",
               outputLines(r.Output).filter((l) => l === "EFFECT").length === 1 &&
@@ -6757,7 +6757,7 @@ class Form1 extends Form {
 
         /* An entry a module keeps to itself says how to publish it. */
         r = run("entry", { sources: ["Main.js"] }, {
-            "Main.js": "export const x = 1;\nfunction Main() { print(x); }\n",
+            "Main.js": "export const x = 1;\nfunction Main() { Console.WriteLine(x); }\n",
         });
         check("a Main a module did not export is refused, saying to export it",
               r.ExitCode !== 0 && r.Output.includes("`export function Main`"), r.Output);
@@ -6765,14 +6765,14 @@ class Form1 extends Form {
         /* export default is reached by an import, and only so. */
         r = run("default", { sources: ["Main.js"] }, {
             "D.js": "export default function () { return 'dflt'; }\n",
-            "Main.js": main('import d from "./D.js";', "    print('DEFAULT ' + d());"),
+            "Main.js": main('import d from "./D.js";', "    Console.WriteLine('DEFAULT ' + d());"),
         });
         check("an export default is reached through an import", r.Output.includes("DEFAULT dflt"), r.Output);
 
         /* A cycle between two modules is the engine's ordinary linking. */
         r = run("cycle", { sources: ["Main.js"] }, {
             "B.js": 'import { a } from "./Main.js";\nexport function b() { return a + 1; }\n',
-            "Main.js": main('import { b } from "./B.js";\nexport const a = 1;', "    print('CYCLE ' + b());"),
+            "Main.js": main('import { b } from "./B.js";\nexport const a = 1;', "    Console.WriteLine('CYCLE ' + b());"),
         });
         check("two modules that import each other load", r.Output.includes("CYCLE 2"), r.Output);
 
@@ -6781,7 +6781,7 @@ class Form1 extends Form {
             "lib/two/A.js": "export class Parser {}\nexport const A = 'a';\n",
             "lib/two/B.js": "export class Parser {}\nexport const B = 'b';\nconst hidden = 1;\n",
             "lib/two/C.js": "class Plain {}\n",
-            "Main.js": main('import { A, B } from "two";', "    print('LIBRARY ' + A + B + ' ' + typeof Plain);"),
+            "Main.js": main('import { A, B } from "two";', "    Console.WriteLine('LIBRARY ' + A + B + ' ' + typeof Plain);"),
         });
         check("a library is imported by its name, its files' exports as one",
               r.Output.includes("LIBRARY ab function"), r.Output);
@@ -6809,8 +6809,8 @@ class Form1 extends Form {
             "Main.js":
                 "function Main() {\n" +
                 "    const t = new Worker();\n" +
-                "    t.Done = (v) => { print('WORKERLIB ' + v); Application.Quit(0); };\n" +
-                "    t.Error = (m) => { print('WORKERLIB FAILED ' + m); Application.Quit(1); };\n" +
+                "    t.Done = (v) => { Console.WriteLine('WORKERLIB ' + v); Application.Quit(0); };\n" +
+                "    t.Error = (m) => { Console.WriteLine('WORKERLIB FAILED ' + m); Application.Quit(1); };\n" +
                 "    t.Start({});\n" +
                 "}\n",
         });
@@ -6841,8 +6841,8 @@ class Form1 extends Form {
             "Main.js":
                 "function Main() {\n" +
                 "    const t = new Worker();\n" +
-                "    t.Done = (v) => { print('WORKERLIB ' + v); Application.Quit(0); };\n" +
-                "    t.Error = (m) => { print('WORKERLIB FAILED ' + m); Application.Quit(1); };\n" +
+                "    t.Done = (v) => { Console.WriteLine('WORKERLIB ' + v); Application.Quit(0); };\n" +
+                "    t.Error = (m) => { Console.WriteLine('WORKERLIB FAILED ' + m); Application.Quit(1); };\n" +
                 "    t.Start({});\n" +
                 "}\n",
         });
@@ -6891,8 +6891,8 @@ class Form1 extends Form {
                          "export class Worker extends Task { Run(m) { return twice(m) + ' ' + typeof K; } }\n",
             "Main.js": "export function Main() {\n" +
                        "    const t = new Worker();\n" +
-                       "    t.Done = (v) => { print('TASK ' + v); Application.Quit(0); };\n" +
-                       "    t.Error = (m) => { print('TASK FAILED ' + m); Application.Quit(1); };\n" +
+                       "    t.Done = (v) => { Console.WriteLine('TASK ' + v); Application.Quit(0); };\n" +
+                       "    t.Error = (m) => { Console.WriteLine('TASK FAILED ' + m); Application.Quit(1); };\n" +
                        "    t.Start(21);\n" +
                        "}\n",
         });
@@ -7244,14 +7244,14 @@ class Form1 extends Form {
             "Client.record": JSON.stringify(client),
             "Main.js": main(
                 '    const c = new Client({ Name: "Ana" });\n' +
-                '    print("DEFAULTS " + [c.Category, c.Active, c.Limit, "" + c.Balance, c.Since].join("|"));\n' +
+                '    Console.WriteLine("DEFAULTS " + [c.Category, c.Active, c.Limit, "" + c.Balance, c.Since].join("|"));\n' +
                 '    c.Address = new Address({ City: "CABA" });\n' +
-                '    print("NESTED " + c.Address.City + " LINES " + c.Lines.length);\n' +
+                '    Console.WriteLine("NESTED " + c.Address.City + " LINES " + c.Lines.length);\n' +
                 '    c.Apply({ Category: "Wholesale", Limit: 3 });\n' +
-                '    print("SERIALIZE " + JSON.stringify(c.Serialize()));\n' +
-                '    print("PROBLEMS " + JSON.stringify(c.Validate()));\n' +
-                '    try { c.Name = ""; } catch (e) { print("REQUIRED " + e.message); }\n' +
-                '    print("SHAPE " + JSON.stringify(Record.Shape(Client)));'),
+                '    Console.WriteLine("SERIALIZE " + JSON.stringify(c.Serialize()));\n' +
+                '    Console.WriteLine("PROBLEMS " + JSON.stringify(c.Validate()));\n' +
+                '    try { c.Name = ""; } catch (e) { Console.WriteLine("REQUIRED " + e.message); }\n' +
+                '    Console.WriteLine("SHAPE " + JSON.stringify(Record.Shape(Client)));'),
         });
         check("a file's fields arrive with their defaults",
               r.Output.includes("DEFAULTS Retail|true|10|5.00|"), r.Output);
@@ -7282,8 +7282,8 @@ class Form1 extends Form {
         r = run("roundtrip", {
             "Model.js": clientJs,
             "Client.record": shape,
-            "Main.js": main('    print("SHAPE " + JSON.stringify(Record.Shape(Client)));\n' +
-                            '    print("NAME " + new Client({ Name: "Ana" }).Name);'),
+            "Main.js": main('    Console.WriteLine("SHAPE " + JSON.stringify(Record.Shape(Client)));\n' +
+                            '    Console.WriteLine("NAME " + new Client({ Name: "Ana" }).Name);'),
         });
         check("the document it writes loads into another process unchanged",
               r.ExitCode === 0 && r.Output.includes("SHAPE " + shape), r.Output);
@@ -7299,7 +7299,7 @@ class Form1 extends Form {
         const model = (js, doc) => ({
             "Client.js": js,
             "Client.record": JSON.stringify(doc),
-            "Main.js": main("    print('NAME ' + new Client({ Name: 'Ana' }).Name);"),
+            "Main.js": main("    Console.WriteLine('NAME ' + new Client({ Name: 'Ana' }).Name);"),
         });
 
         refuses("Fields and a file at once", {
@@ -7371,7 +7371,7 @@ class Form1 extends Form {
 
         let rr = run("leftover", {
             "Unused.record": "{ this is not json",
-            "Main.js": main("    print('LEFT ALONE');"),
+            "Main.js": main("    Console.WriteLine('LEFT ALONE');"),
         });
         check("a .record nothing asks for is never read",
               rr.ExitCode === 0 && rr.Output.includes("LEFT ALONE"), rr.Output);
@@ -7384,7 +7384,7 @@ class Form1 extends Form {
                           Children: { kind: "list", of: "Node" } } }),
             "Main.js": main("    const n = new Node({ Name: 'root' });\n" +
                             "    n.Children.push(new Node({ Name: 'child' }));\n" +
-                            "    print('RECURSIVE ' + n.Children[0].Name + ' ' +\n" +
+                            "    Console.WriteLine('RECURSIVE ' + n.Children[0].Name + ' ' +\n" +
                             "          Record.Shape(Node).fields.Children.of);"),
         });
         check("a shape that contains itself resolves at first use",
@@ -7405,8 +7405,8 @@ class Form1 extends Form {
                       "}\n",
             "Main.js": "function Main() {\n" +
                        "    const t = new Job();\n" +
-                       "    t.Done = (v) => { print('ROW ' + v.name + ' ' + v.file + ' ' + v.shape); Application.Quit(0); };\n" +
-                       "    t.Error = (m) => { print('ROW FAILED ' + m); Application.Quit(1); };\n" +
+                       "    t.Done = (v) => { Console.WriteLine('ROW ' + v.name + ' ' + v.file + ' ' + v.shape); Application.Quit(0); };\n" +
+                       "    t.Error = (m) => { Console.WriteLine('ROW FAILED ' + m); Application.Quit(1); };\n" +
                        "    t.Start({ name: 'Zoe' });\n" +
                        "}\n",
         });
@@ -7441,7 +7441,7 @@ class Form1 extends Form {
         File.Save(File.Join(proj, "Main.js"),
                   (imported ? 'import { twice } from "./Lib.js";\nexport ' : "") +
                   "function Main() {\n" +
-                  "    print(`answer ${twice(21)}`);\n" +
+                  "    Console.WriteLine(`answer ${twice(21)}`);\n" +
                   "    Application.Quit(0);\n" +
                   "}\n");
 
@@ -7544,7 +7544,7 @@ class Form1 extends Form {
                 check("a cue that cannot play says what and why",
                       this.audioError.startsWith(`AudioPlayer: cannot play '${cue}'`),
                       JSON.stringify(this.audioError));
-                print(`  (skipping the rest of the cue: ${this.audioError})`);
+                Console.WriteLine(`  (skipping the rest of the cue: ${this.audioError})`);
                 this.mediaBadPhase(box);
                 return;
             }
@@ -7591,7 +7591,7 @@ class Form1 extends Form {
         try {
             w.Play();
         } catch (e) {
-            print(`  (skipping the Video failure: ${e.message})`);
+            Console.WriteLine(`  (skipping the Video failure: ${e.message})`);
             w.Delete();
             this.mediaRtspOnly(box);
             return;
@@ -7728,7 +7728,7 @@ class Form1 extends Form {
     testExampleSales() {
         const dir = File.Join(File.Directory(Application.Directory), "..", "examples", "sales");
         if (!File.Exists(File.Join(dir, "project.btp"))) {
-            print("ExampleSales: examples/sales is not beside this suite; skipped");
+            Console.WriteLine("ExampleSales: examples/sales is not beside this suite; skipped");
             return;
         }
         waiting++;
@@ -8337,7 +8337,7 @@ class Form1 extends Form {
      */
     testThemeWindows() {
         if (Environment.OS !== "Windows") {
-            print("  (skipping the Windows app mode: not Windows)");
+            Console.WriteLine("  (skipping the Windows app mode: not Windows)");
             return;
         }
         const out = Exec.Wait(["reg", "query",
@@ -8345,7 +8345,7 @@ class Form1 extends Form {
             "/v", "AppsUseLightTheme"], { Timeout: 20000 }).Output;
         const at = out.indexOf("REG_DWORD");
         if (at < 0) {
-            print("  (skipping the Windows app mode: the registry does not say)");
+            Console.WriteLine("  (skipping the Windows app mode: the registry does not say)");
             return;
         }
         const desktopDark = parseInt(out.substring(at + 9).trim(), 16) === 0;
@@ -9299,14 +9299,14 @@ class Showcase extends Form {
          * warns about.
          */
         this.Visible = false;
-        print("class:" + (typeof Marca === "function"));
-        print("form:" + this.M.Inside.Text);
-        print("component:" + (this.M instanceof Component));
-        print("order:" + (this.M instanceof Zocalo));
-        print("catalogue:" + this.M.Said);
-        print("tie:" + Locale.Text("both"));
-        print("icon:" + Application.HasIcon("marca-symbolic"));
-        print("languages:" + JSON.stringify(Locale.Available));
+        Console.WriteLine("class:" + (typeof Marca === "function"));
+        Console.WriteLine("form:" + this.M.Inside.Text);
+        Console.WriteLine("component:" + (this.M instanceof Component));
+        Console.WriteLine("order:" + (this.M instanceof Zocalo));
+        Console.WriteLine("catalogue:" + this.M.Said);
+        Console.WriteLine("tie:" + Locale.Text("both"));
+        Console.WriteLine("icon:" + Application.HasIcon("marca-symbolic"));
+        Console.WriteLine("languages:" + JSON.stringify(Locale.Available));
         Application.Quit(0);
     }
 }
@@ -9398,8 +9398,8 @@ class Spike extends Form {
                 if (y > zero + 0.51 || y < top - 0.51) out++;
             }
         }
-        print("curves:" + curves);
-        print("outside:" + out);
+        Console.WriteLine("curves:" + curves);
+        Console.WriteLine("outside:" + out);
 
         /*
          * The window, which is the arithmetic that breaks quietly: an index maps
@@ -9416,23 +9416,23 @@ class Spike extends Form {
         this.C.Save(File.Join(${JSON.stringify(SCRATCH)},"window.png"), 400, 240);
 
         const b = this.C.Document.lastBox;
-        print("count:" + b.view.count);
-        print("from:" + b.view.from);
+        Console.WriteLine("count:" + b.view.count);
+        Console.WriteLine("from:" + b.view.from);
         /* The map and its inverse, at both edges and in the middle. */
-        print("roundtrip:" + [500, 550, 599]
+        Console.WriteLine("roundtrip:" + [500, 550, 599]
             .every((i) => this.C.Document.indexAt(b, this.C.Document.xOf(b, i)) === i));
         /* Zoomed in far enough, every sample is drawn with its own index -- which
          * is what zooming a decimated series is for. */
         const drawn = this.C.Document.reduce(long, 400, b.view);
-        print("samples:" + drawn.length + "," + drawn[0][0] + "," + drawn.at(-1)[0]);
+        Console.WriteLine("samples:" + drawn.length + "," + drawn[0][0] + "," + drawn.at(-1)[0]);
 
         /* Clamped, both ways: more than there is shows everything, and a start
          * past the end is pulled back to where the last window fits. */
         this.C.Count = 99999;
-        print("clamped:" + this.C.Document.view().whole);
+        Console.WriteLine("clamped:" + this.C.Document.view().whole);
         this.C.Count = 100;
         this.C.From  = 99999;
-        print("pulled:" + this.C.Document.view().from);
+        Console.WriteLine("pulled:" + this.C.Document.view().from);
 
         /* And the wheel keeps the datum under the pointer where it was: zooming
          * is a lens, not a jump. */
@@ -9443,8 +9443,8 @@ class Spike extends Form {
         const under = this.C.Document.indexAt(box2, this.C.pointer);
         this.C.Canvas_MouseWheel(0, -1);
         this.C.Save(File.Join(${JSON.stringify(SCRATCH)},"window.png"), 400, 240);
-        print("closer:" + (this.C.Document.view().count < 200));
-        print("kept:" + Math.abs(this.C.Document.indexAt(this.C.Document.lastBox, this.C.pointer) - under));
+        Console.WriteLine("closer:" + (this.C.Document.view().count < 200));
+        Console.WriteLine("kept:" + Math.abs(this.C.Document.indexAt(this.C.Document.lastBox, this.C.pointer) - under));
 
         /*
          * The three of the last reports, on the control: a series' Format
@@ -9462,19 +9462,19 @@ class Spike extends Form {
                          { Name: "two", Values: [2, 1], Mirror: true }];
         this.C.Save(File.Join(${JSON.stringify(SCRATCH)},"fmt.png"), 400, 240);
         const fmt = this.C.Canvas.Dump();
-        print("percent:" + fmt.includes("1 %"));
-        print("threshold:" + fmt.includes("SLO"));
-        print("mirror:" + (this.C.Document.text(-2, this.C.Series[1]) === "2"));
+        Console.WriteLine("percent:" + fmt.includes("1 %"));
+        Console.WriteLine("threshold:" + fmt.includes("SLO"));
+        Console.WriteLine("mirror:" + (this.C.Document.text(-2, this.C.Series[1]) === "2"));
         const tb = this.C.Document.bars[0];
         const tip = this.C.Document.Tooltip(tb.x + tb.w / 2, tb.y + 2);
-        print("tooltip:" + (!!tip && tip.Text.includes(" %") && tip.Width > 0));
+        Console.WriteLine("tooltip:" + (!!tip && tip.Text.includes(" %") && tip.Width > 0));
         const lh = this.C.Document.legendHits[0];
         this.C.Canvas_MouseDown(lh.x + 2, lh.y + 2);
         this.C.Save(File.Join(${JSON.stringify(SCRATCH)},"fmt.png"), 400, 240);
-        print("hidden:" + (this.C.Series[0].Hidden && this.C.Document.bars.length === 2));
+        Console.WriteLine("hidden:" + (this.C.Series[0].Hidden && this.C.Document.bars.length === 2));
         this.C.Canvas_MouseDown(lh.x + 2, lh.y + 2);
         this.C.Save(File.Join(${JSON.stringify(SCRATCH)},"fmt.png"), 400, 240);
-        print("shown:" + (!this.C.Series[0].Hidden && this.C.Document.bars.length === 4));
+        Console.WriteLine("shown:" + (!this.C.Series[0].Hidden && this.C.Document.bars.length === 4));
 
         Application.Quit(0);
     }
@@ -9537,7 +9537,7 @@ class Spike extends Form {
         File.SaveJson(File.Join(proj, "project.btp"),
                       { id: "io.github.getbintana.test.Missing",
                         name: "missing", main: "Main", uses: ["nosuchlibrary"] });
-        File.Save(File.Join(proj, "Main.js"), "function Main() { print('ran'); }\n");
+        File.Save(File.Join(proj, "Main.js"), "function Main() { Console.WriteLine('ran'); }\n");
 
         const said = [];
         Exec([Application.Executable, proj], { Timeout: 20000 },
@@ -9591,7 +9591,7 @@ class Spike extends Form {
         const from  = File.Join(built, "testplug", "testplug" + ext);
 
         if (!File.Exists(from)) {
-            print(`  (skipping the plugin: no testplug${ext} beside the binary)`);
+            Console.WriteLine(`  (skipping the plugin: no testplug${ext} beside the binary)`);
             waiting--;
             return;
         }
@@ -9618,27 +9618,27 @@ function plugGlue() { return "saw:" + GLUE_SAW; }
         File.Save(File.Join(proj, "Main.js"), `
 "use strict";
 function Main() {
-    print("echo:" + TestPlug.Echo("hola"));
-    print("add:" + TestPlug.Add(2, 3));
-    print("prims:" + [null, 1, "x", true, undefined]
+    Console.WriteLine("echo:" + TestPlug.Echo("hola"));
+    Console.WriteLine("add:" + TestPlug.Add(2, 3));
+    Console.WriteLine("prims:" + [null, 1, "x", true, undefined]
         .map((v) => TestPlug.Describe(v)).join(","));
-    print("pair:" + JSON.stringify(TestPlug.Pair(4, 5)));
-    print("fields:" + JSON.stringify(TestPlug.Fields()));
-    print("length:" + TestPlug.Length([1, 2, 3]));
-    print("arity:" + JSON.stringify(TestPlug.Arity()));
-    print("extra:" + JSON.stringify(TestPlug.Arity(7, 8, 9)));
-    print("values:" + JSON.stringify(TestPlug.Values()));
-    print("drop:" + TestPlug.Drop());
-    print("glue:" + plugGlue());
-    print("apply:" + TestPlug.Apply((v) => v + "!", "hola"));
+    Console.WriteLine("pair:" + JSON.stringify(TestPlug.Pair(4, 5)));
+    Console.WriteLine("fields:" + JSON.stringify(TestPlug.Fields()));
+    Console.WriteLine("length:" + TestPlug.Length([1, 2, 3]));
+    Console.WriteLine("arity:" + JSON.stringify(TestPlug.Arity()));
+    Console.WriteLine("extra:" + JSON.stringify(TestPlug.Arity(7, 8, 9)));
+    Console.WriteLine("values:" + JSON.stringify(TestPlug.Values()));
+    Console.WriteLine("drop:" + TestPlug.Drop());
+    Console.WriteLine("glue:" + plugGlue());
+    Console.WriteLine("apply:" + TestPlug.Apply((v) => v + "!", "hola"));
     try { TestPlug.Apply(() => { throw new Error("thrown in the callback"); }); }
-    catch (e) { print("called:" + e.message); }
+    catch (e) { Console.WriteLine("called:" + e.message); }
     try { TestPlug.Apply(7); }
-    catch (e) { print("notfn:" + (e instanceof TypeError)); }
+    catch (e) { Console.WriteLine("notfn:" + (e instanceof TypeError)); }
     Logger.Level = "Debug";
     TestPlug.Log("from the plugin");
     try { TestPlug.Boom("bang"); }
-    catch (e) { print("boom:" + e.message + "," + (e instanceof Error)); }
+    catch (e) { Console.WriteLine("boom:" + e.message + "," + (e instanceof Error)); }
     Application.Quit(0);
 }
 `);
@@ -9703,7 +9703,7 @@ function Main() {
         File.SaveJson(File.Join(proj, "project.btp"),
                       { id: "io.github.getbintana.test.OldPlug", name: "old", main: "Main", uses: ["oldplug"] });
         File.Save(File.Join(proj, "Main.js"),
-                  "function Main() { print('ran'); }\n");
+                  "function Main() { Console.WriteLine('ran'); }\n");
 
         const said = [];
         Exec([Application.Executable, proj],
@@ -9733,7 +9733,7 @@ function Main() {
         File.SaveJson(File.Join(proj, "project.btp"),
                       { id: "io.github.getbintana.test.BarePlug", name: "bare", main: "Main", uses: ["bareplug"] });
         File.Save(File.Join(proj, "Main.js"),
-                  "function Main() { print('ran'); }\n");
+                  "function Main() { Console.WriteLine('ran'); }\n");
 
         const said = [];
         Exec([Application.Executable, proj],
@@ -9775,9 +9775,9 @@ function Main() {
         File.Save(File.Join(proj, "Main.js"), `
 "use strict";
 function Main() {
-    print("echo:" + TestPlug.Echo("version 1"));
-    print("add:" + TestPlug.Add(2, 3));
-    print("fields:" + JSON.stringify(TestPlug.Fields()));
+    Console.WriteLine("echo:" + TestPlug.Echo("version 1"));
+    Console.WriteLine("add:" + TestPlug.Add(2, 3));
+    Console.WriteLine("fields:" + JSON.stringify(TestPlug.Fields()));
     Application.Quit(0);
 }
 `);
@@ -9877,8 +9877,8 @@ function Main() {
          * is already in place when the loader refuses.
          */
         File.Save(File.Join(proj, "Taken.js"),
-                  "Application.OnError = (m) => { print('caught: ' + m); };\n" +
-                  "class Taken extends Form { Form_Open() { print('ran'); } }\n");
+                  "Application.OnError = (m) => { Console.WriteLine('caught: ' + m); };\n" +
+                  "class Taken extends Form { Form_Open() { Console.WriteLine('ran'); } }\n");
 
         const said = [];
         Exec([Application.Executable, proj], { Timeout: 20000 },
@@ -9924,8 +9924,8 @@ function Main() {
             children: [{ type: "Button", name: "Close", properties: { X: 1, Y: 1 } }],
         });
         File.Save(File.Join(proj, "Taken.js"),
-                  "Application.OnError = (m) => { print('caught: ' + m); };\n" +
-                  "class Taken extends Form { Form_Open() { print('ran'); } }\n");
+                  "Application.OnError = (m) => { Console.WriteLine('caught: ' + m); };\n" +
+                  "class Taken extends Form { Form_Open() { Console.WriteLine('ran'); } }\n");
         const said = [];
         Exec([Application.Executable, proj], { Timeout: 20000 },
              (line) => said.push(line),
@@ -9974,8 +9974,8 @@ function Main() {
             children: [],
         });
         File.Save(File.Join(proj, "Taken2.js"),
-                  "Application.OnError = (m) => { print('caught: ' + m); };\n" +
-                  "class Taken2 extends Form { Form_Open() { print('ran'); } }\n");
+                  "Application.OnError = (m) => { Console.WriteLine('caught: ' + m); };\n" +
+                  "class Taken2 extends Form { Form_Open() { Console.WriteLine('ran'); } }\n");
 
         const said = [];
         Exec([Application.Executable, proj], { Timeout: 20000 },
@@ -10010,8 +10010,8 @@ function Main() {
             children: [],
         });
         File.Save(File.Join(proj, "Taken3.js"),
-                  "Application.OnError = (m) => { print('caught: ' + m); };\n" +
-                  "class Taken3 extends Form { Form_Open() { print('ran'); } }\n");
+                  "Application.OnError = (m) => { Console.WriteLine('caught: ' + m); };\n" +
+                  "class Taken3 extends Form { Form_Open() { Console.WriteLine('ran'); } }\n");
 
         const said = [];
         Exec([Application.Executable, proj], { Timeout: 20000 },
@@ -10051,9 +10051,9 @@ function Main() {
             children: [],
         });
         File.Save(File.Join(proj, "OldClick.js"),
-                  "Application.OnError = (m) => { print('caught: ' + m); };\n" +
+                  "Application.OnError = (m) => { Console.WriteLine('caught: ' + m); };\n" +
                   "class OldClick extends Form {\n" +
-                  "    Form_Open() { print('ran'); }\n" +
+                  "    Form_Open() { Console.WriteLine('ran'); }\n" +
                   "    ActGo_Click() {}\n" +
                   "}\n");
 
@@ -10157,29 +10157,29 @@ function Main() {
                   "    Art_Draw(p) { p.Rectangle(0, 0, 10, 10); p.Fill(); }\n" +
                   "    Form_Open() {\n" +
                   "        this.own = 1;                       /* a form is not sealed */\n" +
-                  "        print('form field: ' + this.own);\n" +
+                  "        Console.WriteLine('form field: ' + this.own);\n" +
                   "        this.Lbl.Text = 'written';          /* the setter still works */\n" +
-                  "        print('text: ' + this.Lbl.Text);\n" +
+                  "        Console.WriteLine('text: ' + this.Lbl.Text);\n" +
                   "        this.Tbl.Columns = [{ title: 'A' }]; /* late, and used to be a note */\n" +
                   "        this.Art.Save(PNG, 40, 40);          /* the painter, likewise */\n" +
-                  "        print('columns: ' + this.Tbl.Columns.length);\n" +
-                  "        print('painted: ' + (this.Art.Dump().length > 0));\n" +
-                  "        try { this.Lbl.Txt = 'typo'; print('accepted Txt'); }\n" +
-                  "        catch (e) { print('refused: ' + e.message); }\n" +
-                  "        try { this.MnuSave.Enabld = false; print('accepted Enabld'); }\n" +
-                  "        catch (e) { print('menu refused: ' + e.message); }\n" +
-                  "        try { this.ActGo.Enabld = false; print('accepted action'); }\n" +
-                  "        catch (e) { print('action refused: ' + e.message); }\n" +
+                  "        Console.WriteLine('columns: ' + this.Tbl.Columns.length);\n" +
+                  "        Console.WriteLine('painted: ' + (this.Art.Dump().length > 0));\n" +
+                  "        try { this.Lbl.Txt = 'typo'; Console.WriteLine('accepted Txt'); }\n" +
+                  "        catch (e) { Console.WriteLine('refused: ' + e.message); }\n" +
+                  "        try { this.MnuSave.Enabld = false; Console.WriteLine('accepted Enabld'); }\n" +
+                  "        catch (e) { Console.WriteLine('menu refused: ' + e.message); }\n" +
+                  "        try { this.ActGo.Enabld = false; Console.WriteLine('accepted action'); }\n" +
+                  "        catch (e) { Console.WriteLine('action refused: ' + e.message); }\n" +
                   "        this.Cmp.Lazy = 'set';              /* a field its class declares */\n" +
-                  "        print('component: ' + this.Cmp.Lazy);\n" +
-                  "        try { this.Cmp.Nope = 1; print('accepted Nope'); }\n" +
-                  "        catch (e) { print('component refused: ' + e.message); }\n" +
+                  "        Console.WriteLine('component: ' + this.Cmp.Lazy);\n" +
+                  "        try { this.Cmp.Nope = 1; Console.WriteLine('accepted Nope'); }\n" +
+                  "        catch (e) { Console.WriteLine('component refused: ' + e.message); }\n" +
                   "        const row = new Row({ Name: 'a', Age: 3 });\n" +
                   "        row.Age = 4;                        /* a field its shape declares */\n" +
-                  "        print('record: ' + row.Age);\n" +
-                  "        try { row.Agee = 5; print('accepted Agee'); }\n" +
-                  "        catch (e) { print('record refused: ' + e.message); }\n" +
-                  "        print('saved: ' + JSON.stringify(this.Serialize()).length);\n" +
+                  "        Console.WriteLine('record: ' + row.Age);\n" +
+                  "        try { row.Agee = 5; Console.WriteLine('accepted Agee'); }\n" +
+                  "        catch (e) { Console.WriteLine('record refused: ' + e.message); }\n" +
+                  "        Console.WriteLine('saved: ' + JSON.stringify(this.Serialize()).length);\n" +
                   "        Application.Quit(0);\n" +
                   "    }\n" +
                   "}\n");
@@ -10548,7 +10548,7 @@ function Main() {
             return;
         }
         if (!Application.HasCommand("openssl")) {
-            print("  (skipping the signing step: it needs openssl)");
+            Console.WriteLine("  (skipping the signing step: it needs openssl)");
             return;
         }
         const dir = File.Join(SCRATCH, "sign");
@@ -10559,7 +10559,7 @@ function Main() {
             "-out", File.Join(dir, `cert${n}.pem`),
             "-subj", `/CN=Bintana Test${n}/O=Bintana`], { Timeout: 30000 }).ExitCode);
         if (made.join() !== "0,0") {
-            print(`  (skipping the signing step: openssl exited ${made.join("/")})`);
+            Console.WriteLine(`  (skipping the signing step: openssl exited ${made.join("/")})`);
             return;
         }
         const calls = [];
@@ -10722,7 +10722,7 @@ function Main() {
             return;
         }
         if (!Application.HasCommand("openssl")) {
-            print("  (skipping Key: it needs openssl)");
+            Console.WriteLine("  (skipping Key: it needs openssl)");
             return;
         }
         const dir = File.Join(SCRATCH, "key");
@@ -10746,7 +10746,7 @@ function Main() {
         made.push(run(["openssl", "pkeyutl", "-sign", "-inkey", at("key.pem"), "-pkeyopt", "digest:sha256",
                        "-in", at("digest.bin"), "-out", at("openssl.sig")]).ExitCode);
         if (made.join() !== "0,0,0,0,0,0") {
-            print(`  (skipping Key: openssl exited ${made.join("/")})`);
+            Console.WriteLine(`  (skipping Key: openssl exited ${made.join("/")})`);
             return;
         }
         const theirs = File.LoadBytes(at("openssl.sig"));
@@ -10814,7 +10814,7 @@ function Main() {
         p12.Close();
 
         if (!Application.HasCommand("softhsm2-util") || !Application.HasCommand("p11tool")) {
-            print("  (skipping Key's token: it needs softhsm2-util and p11tool)");
+            Console.WriteLine("  (skipping Key's token: it needs softhsm2-util and p11tool)");
             return;
         }
         const hsm = at("hsm");
@@ -10837,13 +10837,13 @@ function Main() {
                  "--label", "signer", "--id", "01"], env),
         ];
         if (steps.some((r) => r.ExitCode !== 0)) {
-            print(`  (skipping Key's token: ${steps.map((r) => r.ExitCode).join("/")} -- ${steps.map((r) => r.Output).join(" ")})`);
+            Console.WriteLine(`  (skipping Key's token: ${steps.map((r) => r.ExitCode).join("/")} -- ${steps.map((r) => r.Output).join(" ")})`);
             return;
         }
         /* p11tool sees what GnuTLS sees: a token it cannot find is the
          * machine's p11-kit not loading SoftHSM, not a bug here. */
         if (!run(["p11tool", "--list-tokens"], env).Output.includes("BintanaTest")) {
-            print("  (skipping Key's token: p11-kit does not load SoftHSM on this machine)");
+            Console.WriteLine("  (skipping Key's token: p11-kit does not load SoftHSM on this machine)");
             return;
         }
 
@@ -10866,7 +10866,7 @@ function Main() {
                 k.Sign(digest).ToHex()];
     });
     t("bytoken", () => Key.Load("${token}", "1234").Subject);
-    print(JSON.stringify(out));
+    Console.WriteLine(JSON.stringify(out));
 }
 `);
         const first = run([Application.Executable, child], env);
@@ -12214,7 +12214,7 @@ function Main() {
      */
     testTableTreeColumnClick() {
         if (!Application.HasCommand("xdotool")) {
-            print("  (skipping the real clicks: they need xdotool)");
+            Console.WriteLine("  (skipping the real clicks: they need xdotool)");
             return;
         }
 
@@ -12422,7 +12422,7 @@ class Form1 extends Form {
      */
     testTableColumnResize() {
         if (!Application.HasCommand("xdotool")) {
-            print("  (skipping the real resize: it needs xdotool)");
+            Console.WriteLine("  (skipping the real resize: it needs xdotool)");
             return;
         }
 
@@ -12520,7 +12520,7 @@ class Form1 extends Form {
 
     testTableHover() {
         if (!Application.HasCommand("xdotool")) {
-            print("  (skipping the real pointer: it needs xdotool)");
+            Console.WriteLine("  (skipping the real pointer: it needs xdotool)");
             return;
         }
 
@@ -12612,7 +12612,7 @@ class Form1 extends Form {
 
     testTableTab() {
         if (!Application.HasCommand("xdotool")) {
-            print("  (skipping the real keys: it needs xdotool)");
+            Console.WriteLine("  (skipping the real keys: it needs xdotool)");
             return;
         }
 
@@ -12724,7 +12724,7 @@ class Form1 extends Form {
 
     testTableNodeToggle() {
         if (!Application.HasCommand("xdotool")) {
-            print("  (skipping the real pointer: it needs xdotool)");
+            Console.WriteLine("  (skipping the real pointer: it needs xdotool)");
             return;
         }
 
@@ -12813,7 +12813,7 @@ class Form1 extends Form {
 
     testTableReorderDrag() {
         if (!Application.HasCommand("xdotool")) {
-            print("  (skipping the real drag: it needs xdotool)");
+            Console.WriteLine("  (skipping the real drag: it needs xdotool)");
             return;
         }
 
@@ -12930,7 +12930,7 @@ class Form1 extends Form {
      */
     testTableRtlHeadings() {
         if (!Application.HasCommand("xdotool")) {
-            print("  (skipping the RTL heading clicks: they need xdotool)");
+            Console.WriteLine("  (skipping the RTL heading clicks: they need xdotool)");
             return;
         }
 
@@ -13404,7 +13404,7 @@ class Form1 extends Form {
 
     testCipher() {
         if (!Cipher.Available) {
-            print("  (Cipher skipped: this build has no GnuTLS)");
+            Console.WriteLine("  (Cipher skipped: this build has no GnuTLS)");
             return;
         }
 
@@ -13789,7 +13789,7 @@ class Form1 extends Form {
                 }
                 x.Close();
             } else {
-                print(`Zip: soffice did not convert here (exit ${conv.ExitCode}); that half is skipped`);
+                Console.WriteLine(`Zip: soffice did not convert here (exit ${conv.ExitCode}); that half is skipped`);
             }
         }
 
@@ -14226,7 +14226,7 @@ class Form1 extends Form {
          * converts a NULL buffer. docs/issues/UPSTREAM-windows-clipboard-crash.md
          * has the evidence; the refusals above are still asserted. */
         if (Environment.OS === "Windows") {
-            print("  (skipping the clipboard round trip: GTK's Win32 clipboard crashes, see UPSTREAM-windows-clipboard-crash)");
+            Console.WriteLine("  (skipping the clipboard round trip: GTK's Win32 clipboard crashes, see UPSTREAM-windows-clipboard-crash)");
             return;
         }
 
@@ -14993,7 +14993,7 @@ class Form1 extends Form {
         host.Delete();
 
         if (!Application.HasCommand("xdotool")) {
-            print("  (skipping the real shortcut: it needs xdotool)");
+            Console.WriteLine("  (skipping the real shortcut: it needs xdotool)");
             return;
         }
 
@@ -16773,7 +16773,7 @@ class Form1 extends Form {
                       { id: "io.github.getbintana.test.FormShape", name: "shape", startup: "F", sources: ["F.js"] });
         File.Save(File.Join(dir, "F.js"),
                   "class F extends Form {\n" +
-                  "    Form_Open() { print('OPEN ' + this.Controls.length); Application.Quit(0); }\n" +
+                  "    Form_Open() { Console.WriteLine('OPEN ' + this.Controls.length); Application.Quit(0); }\n" +
                   "}\n");
 
         const run = (form) => {
@@ -16921,7 +16921,7 @@ class Form1 extends Form {
                                                     Text: "café" },
                                       children: [{ type: "Button", name: "B" }] });
         const js = "class F extends Form {\n" +
-                   "    Form_Open() { print('OPEN ' + this.Controls.length + ' ' + this.Text); Application.Quit(0); }\n" +
+                   "    Form_Open() { Console.WriteLine('OPEN ' + this.Controls.length + ' ' + this.Text); Application.Quit(0); }\n" +
                    "}\n";
 
         const run = () => Exec.Wait([Application.Executable, dir], { Timeout: 30000 });
@@ -18122,7 +18122,7 @@ class Form1 extends Form {
          * is a side effect the suite must not cause.
          */
         if (Keyring.Provider !== "File") {
-            print(`Keyring: Provider=${Keyring.Provider}; the vault round trip is by hand`);
+            Console.WriteLine(`Keyring: Provider=${Keyring.Provider}; the vault round trip is by hand`);
             return;
         }
 
@@ -19588,7 +19588,7 @@ class Form1 extends Form {
                                    sources: ["Helper.js"] }));
         File.Save(File.Join(helper, "Helper.js"),
                   "export function HelperMain() {\n" +
-                  "    print(`ELEVATED=${Privilege.Elevated}`);\n" +
+                  "    Console.WriteLine(`ELEVATED=${Privilege.Elevated}`);\n" +
                   "}\n");
         const r = Exec.Wait([Application.Executable, "--privileged", helper],
                             { Timeout: 10000, Stderr: "separate" });
@@ -20859,7 +20859,7 @@ class Form1 extends Form {
      * `Console`, from both sides of the line.
      *
      * **Through pipes** (`Exec.Wait` with `Input`): a line, the rest, and the
-     * end of the input as `null`; `Write` and `print` in the order they were
+     * end of the input as `null`; `Write` and `WriteLine` in the order they were
      * written; `Error` on stderr with no prefix; and nothing that is for a
      * person -- no status line, no colour -- when nothing is a terminal.
      *
@@ -20881,14 +20881,14 @@ class Form1 extends Form {
 function Main() {
     const first = Console.ReadLine();
     Console.Write("first:" + first + ";");
-    print("rest:" + JSON.stringify(Console.ReadAll()));
+    Console.WriteLine("rest:" + JSON.stringify(Console.ReadAll()));
     Console.Error("no such file: x.csv");
     Console.Status("never drawn");
-    print("facts:" + [Console.IsTerminal, Console.InputIsTerminal, Console.ErrorIsTerminal,
+    Console.WriteLine("facts:" + [Console.IsTerminal, Console.InputIsTerminal, Console.ErrorIsTerminal,
                       Console.Width, Console.Colors].join(","));
-    print("style:" + JSON.stringify(Console.Style("x", "bold red")));
-    try { Console.Style("x", "purple"); } catch (e) { print("refused:" + (e instanceof RangeError)); }
-    print("end:" + Console.ReadLine());
+    Console.WriteLine("style:" + JSON.stringify(Console.Style("x", "bold red")));
+    try { Console.Style("x", "purple"); } catch (e) { Console.WriteLine("refused:" + (e instanceof RangeError)); }
+    Console.WriteLine("end:" + Console.ReadLine());
 }
 `);
         const ran = Exec.Wait([Application.Executable, piped],
@@ -20905,7 +20905,7 @@ function Main() {
            (ran.Errors || "").trim(), "no such file: x.csv");
 
         if (!Widget.Available("Terminal")) {
-            print("  (skipping the terminal half: this build has no pty)");
+            Console.WriteLine("  (skipping the terminal half: this build has no pty)");
             return;
         }
         const tty = File.Join(SCRATCH, "console-tty");
@@ -20914,14 +20914,14 @@ function Main() {
                       { id: "io.github.getbintana.test.ConsoleTty", name: "tty", main: "Main", sources: ["Main.js"] });
         File.Save(File.Join(tty, "Main.js"), `
 function Main() {
-    print("facts:" + [Console.IsTerminal, Console.InputIsTerminal, Console.ErrorIsTerminal,
+    Console.WriteLine("facts:" + [Console.IsTerminal, Console.InputIsTerminal, Console.ErrorIsTerminal,
                       Console.Width > 0, Console.Colors].join(","));
-    print("styled:" + (Console.Style("x", "bold") !== "x"));
+    Console.WriteLine("styled:" + (Console.Style("x", "bold") !== "x"));
     Console.Status("first status");
     Console.Status("second");
-    print("printed under the status");
+    Console.WriteLine("printed under the status");
     Console.Status("x".repeat(Console.Width + 40));
-    print("cut:" + (Console.Width > 1));
+    Console.WriteLine("cut:" + (Console.Width > 1));
     Console.Status("left at exit");
 }
 `);
@@ -20978,7 +20978,7 @@ function Main() {
      */
     testTerminalSpawnLifetime() {
         if (!Widget.Available("Terminal")) {
-            print("  (skipping the terminal-spawn child: this build has no terminal backend)");
+            Console.WriteLine("  (skipping the terminal-spawn child: this build has no terminal backend)");
             return;
         }
 
@@ -21004,7 +21004,7 @@ function Main() {
                   '            let ball = [];\n' +
                   '            for (let i = 0; i < 400000; i++) ball.push({ i });\n' +
                   '            ball = null;\n' +
-                  '            Timer.After(1000, () => { print("DONE"); Application.Quit(0); });\n' +
+                  '            Timer.After(1000, () => { Console.WriteLine("DONE"); Application.Quit(0); });\n' +
                   '        });\n' +
                   '    }\n' +
                   '}\n');
@@ -21874,7 +21874,7 @@ function Main() {
          * dialog's test refuses to do; on Windows it is also where GTK's Win32
          * port has crashed, so only the refusals are asked there. */
         if (Environment.OS === "Windows") {
-            print("  (skipping the colour chooser: modal and left open)");
+            Console.WriteLine("  (skipping the colour chooser: modal and left open)");
         } else {
             Dialog.Color("t", "not-a-colour", () => {});
             Dialog.Color("t", "", () => {});
@@ -22469,7 +22469,7 @@ function Main() {
             eq("with the size GTK gave, which is what Bounds says too",
                `${w}x${h}`, `${win.Bounds().Width}x${win.Bounds().Height}`);
             if (Environment.OS === "Windows")
-                print("  (skipping the content-driven width: Windows' default font fits 320)");
+                Console.WriteLine("  (skipping the content-driven width: Windows' default font fits 320)");
             else
                 check("and the contents pushed it past its declared width",
                       w > 320, `${w} against a declared 320`);
@@ -22551,7 +22551,7 @@ function Main() {
         b.Delete();
 
         if (!Application.HasCommand("xdotool")) {
-            print("  (skipping the real flick: it needs xdotool)");
+            Console.WriteLine("  (skipping the real flick: it needs xdotool)");
             return;
         }
 
@@ -22642,7 +22642,7 @@ function Main() {
         eq("Screen.Touch is a yes or a no", typeof Screen.Touch, "boolean");
 
         if (!Application.HasCommand("xdotool")) {
-            print("  (skipping the real press: it needs xdotool)");
+            Console.WriteLine("  (skipping the real press: it needs xdotool)");
             return;
         }
 
@@ -22748,7 +22748,7 @@ function Main() {
               new Label().EventNames().includes("MouseCancel"), names.join(","));
 
         if (!Application.HasCommand("xdotool")) {
-            print("  (skipping the real drag: it needs xdotool)");
+            Console.WriteLine("  (skipping the real drag: it needs xdotool)");
             return;
         }
 
@@ -22872,7 +22872,7 @@ function Main() {
         eq("and taken back, twice, is gone", win.DragToMove, false);
 
         if (!Application.HasCommand("xdotool")) {
-            print("  (skipping the real drag: it needs xdotool)");
+            Console.WriteLine("  (skipping the real drag: it needs xdotool)");
             return;
         }
 
@@ -25562,7 +25562,7 @@ function Main() {
              */
             waitsFor(() => ed.ShowCompletion(), (asked) => {
                 if (!asked) {
-                    print("  (skipping the completion round trip: the window is " +
+                    Console.WriteLine("  (skipping the completion round trip: the window is " +
                           "not the active one on this display; visible=" +
                           ed.Visible + " focused=" + ed.Focused + ")");
                     ed.Delete();
@@ -25570,7 +25570,7 @@ function Main() {
                 }
                 waitsFor(() => this.completions.length > 0, (got) => {
                     if (!got) {
-                        print("  (skipping the completion round trip: the show " +
+                        Console.WriteLine("  (skipping the completion round trip: the show " +
                               "was asked and no provider answered; visible=" +
                               ed.Visible + " focused=" + ed.Focused + ")");
                         ed.Delete();
@@ -27388,7 +27388,7 @@ function Main() {
         let asRoot = false;
         try { Directory.List(closed); asRoot = true; } catch (e) { /* refused, as it should be */ }
         if (asRoot) {
-            print("Dir: running as root, an unreadable folder reads; that half is skipped");
+            Console.WriteLine("Dir: running as root, an unreadable folder reads; that half is skipped");
         } else {
             for (const [name, fn] of [["List", () => Directory.List(closed)],
                                       ["Files", () => Directory.Files(closed)],
@@ -27768,7 +27768,7 @@ function Main() {
      */
     testDesktop() {
         if (Environment.OS === "Windows") {
-            print("  (skipping Desktop.Entries: .desktop entries are the Linux desktop's)");
+            Console.WriteLine("  (skipping Desktop.Entries: .desktop entries are the Linux desktop's)");
             return;
         }
 
@@ -27827,7 +27827,7 @@ function Main() {
             eq("and the specification's own checker accepts it", r.ExitCode, 0,
                r.Output + r.Errors);
         } else {
-            print("no desktop-file-validate: the entry is installed but unvalidated");
+            Console.WriteLine("no desktop-file-validate: the entry is installed but unvalidated");
         }
 
         /* Everything the desktop would ignore in silence is refused here, where
@@ -27909,7 +27909,7 @@ function Main() {
          * happened from reading as a smaller total.
          */
         if (!Application.HasCommand("gio")) {
-            print("no gio: the entry is written but nothing launched it");
+            Console.WriteLine("no gio: the entry is written but nothing launched it");
             return;
         }
 
@@ -27972,7 +27972,7 @@ function Main() {
                () => Desktop.OpenUri("C:\\x"));
 
         if (Environment.OS === "Windows") {
-            print("  (skipping the OpenUri round trip: the handler is an XDG desktop entry)");
+            Console.WriteLine("  (skipping the OpenUri round trip: the handler is an XDG desktop entry)");
             return;
         }
 
@@ -28013,7 +28013,7 @@ export class UriChild extends Form {
     Form_Open() {
         this.Visible = false;
         Desktop.OpenUri(${JSON.stringify(address)});
-        print("requested");
+        Console.WriteLine("requested");
         /* The launch is asynchronous: stay until the handler has written. */
         let left = 1000;
         const wait = () => {
@@ -28638,12 +28638,12 @@ export class UriChild extends Form {
         File.Save(File.Join(dir, "Main.js"),
                   'function main() {\n' +
                   '    const d = new Date(2026, 7, 31, 14, 5, 9);\n' +
-                  '    print(Locale.Number(1234567.891, 2));\n' +
-                  '    print(Locale.Number(3));\n' +
-                  '    print(Locale.Date(d));\n' +
-                  '    print(Locale.Date(d, "Time"));\n' +
-                  '    print(Locale.Date(d, "Weekday"));\n' +
-                  '    print(Locale.Date(d, "Month"));\n' +
+                  '    Console.WriteLine(Locale.Number(1234567.891, 2));\n' +
+                  '    Console.WriteLine(Locale.Number(3));\n' +
+                  '    Console.WriteLine(Locale.Date(d));\n' +
+                  '    Console.WriteLine(Locale.Date(d, "Time"));\n' +
+                  '    Console.WriteLine(Locale.Date(d, "Weekday"));\n' +
+                  '    Console.WriteLine(Locale.Date(d, "Month"));\n' +
                   '    Application.Quit(0);\n' +
                   '}\n');
 
@@ -28684,7 +28684,7 @@ export class UriChild extends Form {
                                Timeout: 20000 });
         const dicho = outputLines(es.Output.trim());
         if (dicho[2] === "08/31/2026") {
-            print("  SKIP  es_ES.UTF-8 is not installed: Locale.Date in Spanish not checked");
+            Console.WriteLine("  SKIP  es_ES.UTF-8 is not installed: Locale.Date in Spanish not checked");
         } else {
             eq("in Spanish the day comes first, with the year in four digits",
                dicho[2], "31/08/2026");
@@ -28708,8 +28708,8 @@ export class UriChild extends Form {
         File.SaveJson(File.Join(months, "project.btp"), { id: "io.github.getbintana.test.CMonths", name: "cmonths", main: "main" });
         File.Save(File.Join(months, "Main.js"),
                   'function main() {\n' +
-                  '    print(Locale.Date("2026-08-01", "Month"));\n' +
-                  '    print(Locale.Date("2026-08-31", "Month"));\n' +
+                  '    Console.WriteLine(Locale.Date("2026-08-01", "Month"));\n' +
+                  '    Console.WriteLine(Locale.Date("2026-08-31", "Month"));\n' +
                   '    Application.Quit(0);\n' +
                   '}\n');
         const ar = Exec.Wait([Application.Executable, months],
@@ -29002,7 +29002,7 @@ export class UriChild extends Form {
                     backwards = `${sorted[i - 1]} before ${sorted[i]}`;
             check("and what it sorts comes out in it", backwards === "", backwards);
         } else {
-            print("  (skipping the collation order: Windows' strcoll is not POSIX's)");
+            Console.WriteLine("  (skipping the collation order: Windows' strcoll is not POSIX's)");
         }
 
         /*
@@ -29079,9 +29079,9 @@ export class UriChild extends Form {
         File.Save(File.Join(dir, "Main.js"),
                   'function main() {\n' +
                   '    const n = ["Zapata", "Álvarez", "acosta", "Bertoni", "Núñez"];\n' +
-                  '    print(Locale.Compare("a", "B"));\n' +
-                  '    print(n.slice().sort(Locale.Compare).join("|"));\n' +
-                  '    print(n.slice().sort().join("|"));\n' +
+                  '    Console.WriteLine(Locale.Compare("a", "B"));\n' +
+                  '    Console.WriteLine(n.slice().sort(Locale.Compare).join("|"));\n' +
+                  '    Console.WriteLine(n.slice().sort().join("|"));\n' +
                   '    Application.Quit(0);\n' +
                   '}\n');
 
@@ -29124,7 +29124,7 @@ export class UriChild extends Form {
             eq("and sort() is the same order in every locale", r[2], c[2]);
         }
         } else {
-            print("  (skipping the C and UTF-8 collations: Windows' locale is not POSIX's)");
+            Console.WriteLine("  (skipping the C and UTF-8 collations: Windows' locale is not POSIX's)");
         }
     }
 
@@ -29282,13 +29282,13 @@ export class UriChild extends Form {
         File.SaveJson(File.Join(dir, "project.btp"), { id: "io.github.getbintana.test.Today", name: "today", main: "main" });
         File.Save(File.Join(dir, "Main.js"),
                   'function main() {\n' +
-                  '    print(Day.Today);\n' +
+                  '    Console.WriteLine(Day.Today);\n' +
                   /* The offset alone: UTC is written `Z`, and the last six
                    * characters of that are the minutes and seconds -- two
                    * children a second apart then looked like two zones
                    * (Windows, where GLib knows no `Etc/` name, 2026-11-12). */
                   '    const iso = Locale.Date(new Date(), "ISO");\n' +
-                  '    print(iso.endsWith("Z") ? "Z" : iso.slice(-6));\n' +
+                  '    Console.WriteLine(iso.endsWith("Z") ? "Z" : iso.slice(-6));\n' +
                   '    Application.Quit(0);\n' +
                   '}\n');
 
@@ -29365,12 +29365,12 @@ export class UriChild extends Form {
         File.Save(File.Join(dir, "Form1.js"),
                   "class Form1 extends Form {\n" +
                   "    Form_Open() {\n" +
-                  "        print('BUS=' + (Environment.Get('DBUS_SESSION_BUS_ADDRESS') || 'unset'));\n" +
+                  "        Console.WriteLine('BUS=' + (Environment.Get('DBUS_SESSION_BUS_ADDRESS') || 'unset'));\n" +
                   "        const query = \"@(Get-CimInstance Win32_Process -Filter 'ParentProcessId=\" +\n" +
                   "                      Environment.ProcessId + \"' | Where-Object Name -eq 'gdbus.exe').Count\";\n" +
                   "        const r = Exec.Wait(['powershell.exe', '-NoProfile', '-NonInteractive',\n" +
                   "                             '-Command', query], { Timeout: 60000 });\n" +
-                  "        print('GDBUS=' + (r.ExitCode === 0 ? r.Output.trim() : 'error ' + r.ExitCode + ' ' + r.Output));\n" +
+                  "        Console.WriteLine('GDBUS=' + (r.ExitCode === 0 ? r.Output.trim() : 'error ' + r.ExitCode + ' ' + r.Output));\n" +
                   "        Application.Quit(0);\n" +
                   "    }\n" +
                   "}\n");
@@ -29473,7 +29473,7 @@ export class UriChild extends Form {
         }
 
         if (!Application.HasCommand("dbus-run-session")) {
-            print("  (skipping single instance: it needs dbus-run-session for a bus of its own)");
+            Console.WriteLine("  (skipping single instance: it needs dbus-run-session for a bus of its own)");
             return;
         }
 
@@ -29518,8 +29518,8 @@ export class UriChild extends Form {
                         main: "main" });
         File.Save(File.Join(dir, "Main.js"),
                   'function main() {\n' +
-                  '    print("id:" + Application.Id);\n' +
-                  '    print("name:" + Application.Name);\n' +
+                  '    Console.WriteLine("id:" + Application.Id);\n' +
+                  '    Console.WriteLine("name:" + Application.Name);\n' +
                   '    Application.Quit(0);\n' +
                   '}\n');
 
@@ -29539,7 +29539,7 @@ export class UriChild extends Form {
                       { name: "noid", main: "main" });
         File.Save(File.Join(plain, "Main.js"),
                   'function main() {\n' +
-                  '    print("[" + Application.Id + "]");\n' +
+                  '    Console.WriteLine("[" + Application.Id + "]");\n' +
                   '    Application.Quit(0);\n' +
                   '}\n');
 
@@ -29581,7 +29581,7 @@ export class UriChild extends Form {
         File.Save(File.Join(dir, "Main.js"),
                   'function main() {\n' +
                   '    try { Application.Quit("fail"); }\n' +
-                  '    catch (e) { print(e.message); Application.Quit(3); }\n' +
+                  '    catch (e) { Console.WriteLine(e.message); Application.Quit(3); }\n' +
                   '}\n');
         const word = Exec.Wait([Application.Executable, dir], { Timeout: 20000 });
         eq("Quit refuses a word, and a number after it is the status", word.ExitCode, 3);
@@ -29669,14 +29669,14 @@ export class UriChild extends Form {
                       { id: "io.github.getbintana.test.Profile", name: "profile", main: "Main", sources: ["Main.js"] });
         File.Save(File.Join(dir, "Main.js"),
                   'function Main() {\n' +
-                  '    print("active:" + Profile.Active);\n' +
+                  '    Console.WriteLine("active:" + Profile.Active);\n' +
                   '    Profile.Begin("Work");\n' +
                   '    Profile.Counter("Rows", 3);\n' +
                   '    Profile.Counter("Rows", 4);\n' +
                   '    Profile.Mark("Half");\n' +
                   '    let n = 0; for (let i = 0; i < 200000; i++) n += i;\n' +
                   '    Profile.End("Work");\n' +
-                  '    print("n:" + n);\n' +
+                  '    Console.WriteLine("n:" + n);\n' +
                   '}\n');
 
         const capture = File.Join(SCRATCH, "profile.syscap");
@@ -29686,7 +29686,7 @@ export class UriChild extends Form {
         /* A build without sysprof-capture refuses the flag; the manifest and
          * every ordinary run are unaffected, so the fork is on the child. */
         if (ran.ExitCode === 2 && (ran.Errors || "").includes("sysprof-capture")) {
-            print("  (skipping the capture half: this build has no sysprof-capture)");
+            Console.WriteLine("  (skipping the capture half: this build has no sysprof-capture)");
             return;
         }
 
@@ -29725,11 +29725,11 @@ export class UriChild extends Form {
         const src = File.Join(File.Directory(Application.Directory), "..", "examples", "sheets", "SheetReader.js");
 
         if (!File.Exists(src)) {
-            print("ExampleSheets: examples/sheets is not beside this suite; skipped");
+            Console.WriteLine("ExampleSheets: examples/sheets is not beside this suite; skipped");
             return;
         }
         if (!Xml.Available) {
-            print("ExampleSheets: this build has no libxml2; skipped");
+            Console.WriteLine("ExampleSheets: this build has no libxml2; skipped");
             return;
         }
 
@@ -29745,8 +29745,8 @@ export class UriChild extends Form {
         File.Save(File.Join(dir, "Main.js"),
                   'function Main() {\n' +
                   '    const t = new SheetReader();\n' +
-                  '    t.Done  = (r) => { print(JSON.stringify(r)); Application.Quit(0); };\n' +
-                  '    t.Error = (m) => { print("ERROR " + m); Application.Quit(1); };\n' +
+                  '    t.Done  = (r) => { Console.WriteLine(JSON.stringify(r)); Application.Quit(0); };\n' +
+                  '    t.Error = (m) => { Console.WriteLine("ERROR " + m); Application.Quit(1); };\n' +
                   '    t.Start({ path: Application.Arguments[0], sheet: Number(Application.Arguments[1] || 0) });\n' +
                   '}\n');
 
@@ -29874,11 +29874,11 @@ export class UriChild extends Form {
         const sheets = File.Join(base, "sheets", "SheetReader.js");
 
         if (!File.Exists(sheets)) {
-            print("ExampleExcel: the examples are not beside this suite; skipped");
+            Console.WriteLine("ExampleExcel: the examples are not beside this suite; skipped");
             return;
         }
         if (!Xlsx.Available) {
-            print("ExampleExcel: this build has no libxml2, which Xlsx writes with; skipped");
+            Console.WriteLine("ExampleExcel: this build has no libxml2, which Xlsx writes with; skipped");
             return;
         }
 
@@ -29913,8 +29913,8 @@ export class UriChild extends Form {
             '        { Name: "Orders", Columns: [{ Text: "What" }, { Text: "Amount", Kind: "money" }], Rows: [["Ñandú", new Decimal("99.99")]] },\n' +
             '    ]);\n' +
             '    const t = new SheetReader();\n' +
-            '    t.Done  = (r) => { print(JSON.stringify(r)); Application.Quit(0); };\n' +
-            '    t.Error = (m) => { print("ERROR " + m); Application.Quit(1); };\n' +
+            '    t.Done  = (r) => { Console.WriteLine(JSON.stringify(r)); Application.Quit(0); };\n' +
+            '    t.Error = (m) => { Console.WriteLine("ERROR " + m); Application.Quit(1); };\n' +
             '    t.Start({ path: Application.Arguments[0], sheet: 0 });\n' +
             '}\n');
 
@@ -30025,8 +30025,8 @@ export class UriChild extends Form {
         File.Save(File.Join(dir, "Main.js"),
             'function Main() {\n' +
             '    const bad = (label, sheets) => {\n' +
-            '        try { Xlsx.Write(Application.Arguments[0], sheets); print(label + ": no throw"); }\n' +
-            '        catch (e) { print(label + ": " + e.message); }\n' +
+            '        try { Xlsx.Write(Application.Arguments[0], sheets); Console.WriteLine(label + ": no throw"); }\n' +
+            '        catch (e) { Console.WriteLine(label + ": " + e.message); }\n' +
             '    };\n' +
             '    const col = (kind) => [{ Text: "c", Kind: kind }];\n' +
             '    bad("nothing", []);\n' +
@@ -30041,7 +30041,7 @@ export class UriChild extends Form {
             '    bad("empty name", [{ Name: "", Columns: col("text"), Rows: [] }]);\n' +
             '    bad("apostrophe", [{ Name: "\'a", Columns: col("text"), Rows: [] }]);\n' +
             '    bad("twice", [{ Name: "Sheet", Columns: col("text"), Rows: [] }, { Name: "SHEET", Columns: col("text"), Rows: [] }]);\n' +
-            '    print("left: " + File.Exists(Application.Arguments[0]));\n' +
+            '    Console.WriteLine("left: " + File.Exists(Application.Arguments[0]));\n' +
             '    Application.Quit(0);\n' +
             '}\n');
         File.SaveJson(File.Join(dir, "project.btp"),
@@ -30084,7 +30084,7 @@ export class UriChild extends Form {
 
         if (!File.IsDir(example) || !Application.HasCommand("soffice") || typeof Database.Sqlite !== "function" ||
             !Xml.Available) {
-            print("ExampleClientsExport: needs the example, soffice, sqlite and libxml2; skipped");
+            Console.WriteLine("ExampleClientsExport: needs the example, soffice, sqlite and libxml2; skipped");
             return;
         }
 
@@ -30165,7 +30165,7 @@ export class UriChild extends Form {
         const dir = File.Join(File.Directory(Application.Directory), "..", "examples", "webhook");
 
         if (!File.IsDir(dir)) {
-            print("ExampleWebhook: examples/webhook is not beside this suite; skipped");
+            Console.WriteLine("ExampleWebhook: examples/webhook is not beside this suite; skipped");
             return;
         }
         const ran = Exec.Wait([Application.Executable, dir], { Timeout: 30000 });
@@ -30192,7 +30192,7 @@ export class UriChild extends Form {
         const dir = File.Join(File.Directory(Application.Directory), "..", "examples", "http");
 
         if (!File.IsDir(dir)) {
-            print("ExampleHttp: examples/http is not beside this suite; skipped");
+            Console.WriteLine("ExampleHttp: examples/http is not beside this suite; skipped");
             return;
         }
         const ran = Exec.Wait([Application.Executable, dir], { Timeout: 30000 });
@@ -30212,7 +30212,7 @@ export class UriChild extends Form {
         const dir = File.Join(File.Directory(Application.Directory), "..", "examples", "uptime");
 
         if (!File.IsDir(dir)) {
-            print("ExampleUptime: examples/uptime is not beside this suite; skipped");
+            Console.WriteLine("ExampleUptime: examples/uptime is not beside this suite; skipped");
             return;
         }
 
@@ -30237,7 +30237,7 @@ export class UriChild extends Form {
         const dir = File.Join(File.Directory(Application.Directory), "..", "examples", "editor");
 
         if (!File.IsDir(dir)) {
-            print("ExampleEditor: examples/editor is not beside this suite; skipped");
+            Console.WriteLine("ExampleEditor: examples/editor is not beside this suite; skipped");
             return;
         }
         const ran = Exec.Wait([Application.Executable, dir, "--selftest"], { Timeout: 30000 });
@@ -30255,11 +30255,11 @@ export class UriChild extends Form {
         const dir = File.Join(File.Directory(Application.Directory), "..", "examples", "vault");
 
         if (!File.IsDir(dir)) {
-            print("ExampleVault: examples/vault is not beside this suite; skipped");
+            Console.WriteLine("ExampleVault: examples/vault is not beside this suite; skipped");
             return;
         }
         if (!Cipher.Available) {
-            print("ExampleVault: this build has no cipher; skipped");
+            Console.WriteLine("ExampleVault: this build has no cipher; skipped");
             return;
         }
         const ran = Exec.Wait([Application.Executable, dir, "--selftest"], { Timeout: 30000 });
@@ -30278,11 +30278,11 @@ export class UriChild extends Form {
         const dir = File.Join(File.Directory(Application.Directory), "..", "examples", "pdf");
 
         if (!File.IsDir(dir)) {
-            print("ExamplePdf: examples/pdf is not beside this suite; skipped");
+            Console.WriteLine("ExamplePdf: examples/pdf is not beside this suite; skipped");
             return;
         }
         if (!PdfDocument.CanRead) {
-            print("ExamplePdf: this build reads no PDF; skipped");
+            Console.WriteLine("ExamplePdf: this build reads no PDF; skipped");
             return;
         }
         const ran = Exec.Wait([Application.Executable, dir, "--selftest"], { Timeout: 30000 });
@@ -30300,7 +30300,7 @@ export class UriChild extends Form {
         const dir = File.Join(File.Directory(Application.Directory), "..", "examples", "chat");
 
         if (!File.IsDir(dir)) {
-            print("ExampleChat: examples/chat is not beside this suite; skipped");
+            Console.WriteLine("ExampleChat: examples/chat is not beside this suite; skipped");
             return;
         }
         const ran = Exec.Wait([Application.Executable, dir, "--selftest"], { Timeout: 30000 });
@@ -30319,7 +30319,7 @@ export class UriChild extends Form {
         const dir = File.Join(File.Directory(Application.Directory), "..", "examples", "launcher");
 
         if (!File.IsDir(dir)) {
-            print("ExampleLauncher: examples/launcher is not beside this suite; skipped");
+            Console.WriteLine("ExampleLauncher: examples/launcher is not beside this suite; skipped");
             return;
         }
         const ran = Exec.Wait([Application.Executable, dir, "--selftest"], { Timeout: 30000 });
@@ -30339,7 +30339,7 @@ export class UriChild extends Form {
         const dir = File.Join(File.Directory(Application.Directory), "..", "examples", "wizard");
 
         if (!File.IsDir(dir)) {
-            print("ExampleWizard: examples/wizard is not beside this suite; skipped");
+            Console.WriteLine("ExampleWizard: examples/wizard is not beside this suite; skipped");
             return;
         }
         const ran = Exec.Wait([Application.Executable, dir, "--selftest"], { Timeout: 30000 });
@@ -30358,7 +30358,7 @@ export class UriChild extends Form {
         const dir = File.Join(File.Directory(Application.Directory), "..", "examples", "extend");
 
         if (!File.IsDir(dir)) {
-            print("ExampleExtend: examples/extend is not beside this suite; skipped");
+            Console.WriteLine("ExampleExtend: examples/extend is not beside this suite; skipped");
             return;
         }
         Directory.Make(SCRATCH);
@@ -30382,7 +30382,7 @@ export class UriChild extends Form {
         const built = File.Join(File.Directory(Application.Executable), "testlibs", "fuzzy",
                                 `fuzzy${ext}`);
         if (!File.Exists(built)) {
-            print(`  (skipping the native half: no fuzzy${ext} beside the binary)`);
+            Console.WriteLine(`  (skipping the native half: no fuzzy${ext} beside the binary)`);
             return;
         }
         const native = run("extend-native", built);
@@ -30401,7 +30401,7 @@ export class UriChild extends Form {
         const dir = File.Join(File.Directory(Application.Directory), "..", "examples", "catch");
 
         if (!File.IsDir(dir)) {
-            print("ExampleCatch: examples/catch is not beside this suite; skipped");
+            Console.WriteLine("ExampleCatch: examples/catch is not beside this suite; skipped");
             return;
         }
         const ran = Exec.Wait([Application.Executable, dir, "--selftest"], { Timeout: 30000 });
@@ -30419,7 +30419,7 @@ export class UriChild extends Form {
         const dir = File.Join(File.Directory(Application.Directory), "..", "examples", "clock");
 
         if (!File.IsDir(dir)) {
-            print("ExampleClock: examples/clock is not beside this suite; skipped");
+            Console.WriteLine("ExampleClock: examples/clock is not beside this suite; skipped");
             return;
         }
         const ran = Exec.Wait([Application.Executable, dir, "--selftest"], { Timeout: 30000 });
@@ -30437,7 +30437,7 @@ export class UriChild extends Form {
         const dir = File.Join(File.Directory(Application.Directory), "..", "examples", "viewer");
 
         if (!File.IsDir(dir)) {
-            print("ExampleViewer: examples/viewer is not beside this suite; skipped");
+            Console.WriteLine("ExampleViewer: examples/viewer is not beside this suite; skipped");
             return;
         }
         const ran = Exec.Wait([Application.Executable, dir, "--selftest"], { Timeout: 30000 });
@@ -30455,11 +30455,11 @@ export class UriChild extends Form {
         const dir = File.Join(File.Directory(Application.Directory), "..", "examples", "gpx");
 
         if (!File.IsDir(dir)) {
-            print("ExampleGpx: examples/gpx is not beside this suite; skipped");
+            Console.WriteLine("ExampleGpx: examples/gpx is not beside this suite; skipped");
             return;
         }
         if (!Xml.Available) {
-            print("ExampleGpx: this build has no libxml2; skipped");
+            Console.WriteLine("ExampleGpx: this build has no libxml2; skipped");
             return;
         }
         const ran = Exec.Wait([Application.Executable, dir, "--selftest"], { Timeout: 30000 });
@@ -30479,7 +30479,7 @@ export class UriChild extends Form {
         const dir = File.Join(File.Directory(Application.Directory), "..", "examples", "usage");
 
         if (!File.IsDir(dir)) {
-            print("ExampleUsage: examples/usage is not beside this suite; skipped");
+            Console.WriteLine("ExampleUsage: examples/usage is not beside this suite; skipped");
             return;
         }
         Directory.Make(SCRATCH);
@@ -30495,7 +30495,7 @@ export class UriChild extends Form {
         eq("the usage example measures its tree and exits 0", ran.ExitCode, 0);
         check("with nothing wrong", ran.Output.includes("usage: ok"), ran.Output);
         if (!profiled) {
-            print("  (skipping the capture half: this build has no sysprof-capture)");
+            Console.WriteLine("  (skipping the capture half: this build has no sysprof-capture)");
             return;
         }
         const text = File.Load(capture);
@@ -30518,7 +30518,7 @@ export class UriChild extends Form {
         const dir = File.Join(File.Directory(Application.Directory), "..", "examples", "factory");
 
         if (!File.IsDir(dir)) {
-            print("ExampleFactory: examples/factory is not beside this suite; skipped");
+            Console.WriteLine("ExampleFactory: examples/factory is not beside this suite; skipped");
             return;
         }
         const ran = Exec.Wait([Application.Executable, dir, "--selftest"], { Timeout: 60000 });
@@ -30538,7 +30538,7 @@ export class UriChild extends Form {
         const dir = File.Join(File.Directory(Application.Directory), "..", "examples", "tally");
 
         if (!File.IsDir(dir)) {
-            print("ExampleTally: examples/tally is not beside this suite; skipped");
+            Console.WriteLine("ExampleTally: examples/tally is not beside this suite; skipped");
             return;
         }
         const piped = Exec.Wait([Application.Executable, dir],
@@ -30586,7 +30586,7 @@ export class UriChild extends Form {
                               "examples", "subclass");
 
         if (!File.IsDir(dir)) {
-            print("ExampleSubclass: examples/subclass is not beside this suite; skipped");
+            Console.WriteLine("ExampleSubclass: examples/subclass is not beside this suite; skipped");
             return;
         }
 
@@ -30666,7 +30666,7 @@ export class UriChild extends Form {
         /* The no-host path: an empty session bus, no watcher, and Show says so
          * without putting anything anywhere. */
         if (!Application.HasCommand("dbus-run-session")) {
-            print("Tray: dbus-run-session is not installed; the no-host child "
+            Console.WriteLine("Tray: dbus-run-session is not installed; the no-host child "
                   + "is skipped");
             return;
         }
@@ -30683,8 +30683,8 @@ export class UriChild extends Form {
             'class F extends Form {\n' +
             '    Form_Open() {\n' +
             '        this.Visible = false;\n' +
-            '        try { new Tray().Show(); print("SENT"); }\n' +
-            '        catch (e) { print(e.message); }\n' +
+            '        try { new Tray().Show(); Console.WriteLine("SENT"); }\n' +
+            '        catch (e) { Console.WriteLine(e.message); }\n' +
             '        Application.Quit(0);\n' +
             '    }\n}\n');
         const child = Exec.Wait(["dbus-run-session", "--",
@@ -30727,7 +30727,7 @@ export class UriChild extends Form {
         check("MaxButtons is a count", typeof Notification.MaxButtons === "number");
 
         if (!Application.HasCommand("dbus-run-session") || !Application.HasCommand("dbus-monitor")) {
-            print("Notification: dbus-run-session or dbus-monitor is not installed; "
+            Console.WriteLine("Notification: dbus-run-session or dbus-monitor is not installed; "
                   + "the half that watches the bus is skipped");
             return;
         }
@@ -30748,7 +30748,7 @@ export class UriChild extends Form {
             'class NForm extends Form {\n' +
             '    Form_Open() {\n' +
             '        this.Visible = false;\n' +      /* a widget, not a window */
-            '        const t = (n, f) => { try { print(n + ": " + f()); } catch (e) { print(n + " THROWS: " + e.message); } };\n' +
+            '        const t = (n, f) => { try { Console.WriteLine(n + ": " + f()); } catch (e) { Console.WriteLine(n + " THROWS: " + e.message); } };\n' +
             body +
             '        Application.Quit(0);\n' +
             '    }\n}\n';
@@ -30764,7 +30764,7 @@ export class UriChild extends Form {
                 '        t("same id", () => Notification.Send("Replaced", "v2", { Id: "disk" }));\n' +
                 '        t("withdraw", () => Notification.Withdraw("disk"));\n' +
                 '        t("withdraw nothing", () => Notification.Withdraw("never-sent"));\n' +
-                '        Notification.OnActivate = (id, action) => print("activate: " + id + "/" + action);\n' +
+                '        Notification.OnActivate = (id, action) => Console.WriteLine("activate: " + id + "/" + action);\n' +
                 '        t("buttons", () => Notification.Send("With buttons", "two", { Id: "with-buttons", Buttons: [\n' +
                 '            { Label: "Retry", Action: "retry" },\n' +
                 '            { Label: "Open",  Action: "open" },\n' +
@@ -30837,8 +30837,8 @@ export class UriChild extends Form {
 
         const console_ = make("console", { name: "console", id: "org.example.NotifyConsole", main: "main" },
             { "Main.js": 'function main() {\n' +
-                         '    try { Notification.Send("x"); print("SENT"); }\n' +
-                         '    catch (e) { print(e.message); }\n' +
+                         '    try { Notification.Send("x"); Console.WriteLine("SENT"); }\n' +
+                         '    catch (e) { Console.WriteLine(e.message); }\n' +
                          '    Application.Quit(0);\n}\n' });
         const con = Exec.Wait([Application.Executable, console_], { Timeout: 20000 });
         check("a project with a main has no application to send from, and says so",
@@ -31136,7 +31136,7 @@ export class UriChild extends Form {
             eq("a child killed by a signal answers -1",
                Exec.Wait(["sh", "-c", "kill -TERM $$"]).ExitCode, -1);
         else
-            print("  (skipping the signal status: Windows has no signals)");
+            Console.WriteLine("  (skipping the signal status: Windows has no signals)");
 
         /*
          * A pipe nobody drains is a child that blocks forever, which is the
@@ -31255,7 +31255,7 @@ export class UriChild extends Form {
             check("with a grace it waits, and then makes it end",
                   graced.TimedOut === true && took >= 300 && took < 3000, took);
         } else {
-            print("  (skipping the SIGTERM grace: Windows ends the job at once)");
+            Console.WriteLine("  (skipping the SIGTERM grace: Windows ends the job at once)");
         }
 
         /* What it wrote before the guard fired is still the answer. */
@@ -33060,7 +33060,7 @@ export class UriChild extends Form {
         Directory.Make(proj);
         File.Save(File.Join(shared, "Shared.js"), "function sharedValue() { return 42; }\n");
         File.Save(File.Join(proj, "Main.js"),
-                  "function Main() { print(`shared says ${sharedValue()}`); }\n");
+                  "function Main() { Console.WriteLine(`shared says ${sharedValue()}`); }\n");
         File.Save(File.Join(proj, "project.btp"), JSON.stringify({
             name: "AbsSources", id: "io.github.getbintana.test.AbsSources", main: "Main",
             sources: [File.Absolute(File.Join(shared, "Shared.js")), "Main.js"] }));
@@ -33328,7 +33328,7 @@ export class UriChild extends Form {
         File.Save(File.Join(dir, "Main.js"), `
 function Main() {
     const said = {};
-    const out  = () => { print("PROXY " + JSON.stringify(said)); };
+    const out  = () => { Console.WriteLine("PROXY " + JSON.stringify(said)); };
     const ask  = (key, fn, url, next) => fn(url, { Timeout: 20000 },
         (r) => { said[key] = r.Body.ToText(); next(); },
         (e) => { said[key] = "error " + e.Message; next(); });
@@ -33914,7 +33914,7 @@ function Main() {
                               said.includes("bytes a Unix socket can name"), said);
 
                         if (!Application.HasCommand("python3")) {
-                            print("  (skipping the stale-socket step: it needs python3)");
+                            Console.WriteLine("  (skipping the stale-socket step: it needs python3)");
                             return;
                         }
                         const stale = base + ".stale";
@@ -34006,7 +34006,7 @@ function Main() {
 
     testSocketTls() {
         if (!Application.HasCommand("openssl")) {
-            print("  (skipping the socket TLS step: it needs openssl)");
+            Console.WriteLine("  (skipping the socket TLS step: it needs openssl)");
             return;
         }
 
@@ -34037,7 +34037,7 @@ function Main() {
             check("the socket TLS test leaves no directory behind", !File.IsDir(dir), dir);
         };
         if (made.ExitCode !== 0 || madeOther.ExitCode !== 0) {
-            print(`  (skipping the socket TLS step: openssl exited ${made.ExitCode}/${madeOther.ExitCode})`);
+            Console.WriteLine(`  (skipping the socket TLS step: openssl exited ${made.ExitCode}/${madeOther.ExitCode})`);
             tidy();
             return;
         }
@@ -34359,7 +34359,7 @@ function Main() {
      */
     testHttpServerMtls() {
         if (!Application.HasCommand("openssl")) {
-            print("  (skipping the mTLS step: it needs openssl)");
+            Console.WriteLine("  (skipping the mTLS step: it needs openssl)");
             return;
         }
 
@@ -34414,7 +34414,7 @@ function Main() {
             const r = Exec.Wait(cmd, { Timeout: 30000 });
 
             if (r.ExitCode !== 0) {
-                print(`  (skipping the mTLS step: openssl exited ${r.ExitCode})`);
+                Console.WriteLine(`  (skipping the mTLS step: openssl exited ${r.ExitCode})`);
                 made = false;
                 break;
             }
@@ -34516,7 +34516,7 @@ function Main() {
      */
     testHttpServerUnix() {
         if (Environment.OS === "Windows") {
-            print("  (skipping the Unix socket step: it is Unix only)");
+            Console.WriteLine("  (skipping the Unix socket step: it is Unix only)");
             return;
         }
 
@@ -34596,7 +34596,7 @@ function Main() {
                   said.includes("bytes a Unix socket can name"), said);
 
             if (!Application.HasCommand("python3")) {
-                print("  (skipping the stale-socket step: it needs python3)");
+                Console.WriteLine("  (skipping the stale-socket step: it needs python3)");
                 watchdog.Stop();
                 done();
                 return;
@@ -34650,7 +34650,7 @@ function Main() {
             server = Http.Server({ Host: "local", Port: 0 });
         } catch (e) {
             if (/without libsoup/.test(e.message)) {
-                print("  (skipping the WebSocket step: it needs libsoup)");
+                Console.WriteLine("  (skipping the WebSocket step: it needs libsoup)");
                 return;
             }
             throw e;
@@ -34727,7 +34727,7 @@ function Main() {
 
     testSmtp() {
         if (!Application.HasCommand("openssl")) {
-            print("  (skipping the SMTP step: it needs openssl for the TLS half)");
+            Console.WriteLine("  (skipping the SMTP step: it needs openssl for the TLS half)");
             return;
         }
 
@@ -34741,7 +34741,7 @@ function Main() {
                                 "-addext", "subjectAltName=IP:127.0.0.1,DNS:localhost"],
                                { Timeout: 30000 });
         if (made.ExitCode !== 0) {
-            print(`  (skipping the SMTP step: openssl exited ${made.ExitCode})`);
+            Console.WriteLine(`  (skipping the SMTP step: openssl exited ${made.ExitCode})`);
             return;
         }
 
@@ -34916,9 +34916,9 @@ function Main() {
             canTls = made.ExitCode === 0 && other.ExitCode === 0 &&
                      File.Exists(TlsCert) && File.Exists(TlsKey) && File.Exists(OtherCert);
             if (!canTls)
-                print(`  (skipping the TLS step: openssl exited ${made.ExitCode}/${other.ExitCode})`);
+                Console.WriteLine(`  (skipping the TLS step: openssl exited ${made.ExitCode}/${other.ExitCode})`);
         } else {
-            print("  (skipping the TLS step: it needs openssl and python3)");
+            Console.WriteLine("  (skipping the TLS step: it needs openssl and python3)");
         }
 
         /*
@@ -35521,16 +35521,16 @@ function Main() {
         File.Save(File.Join(proj, "Main.js"),
                   '"use strict";\n' +
                   'function Main() {\n' +
-                  '    try { new Later().Start({ n: 21 }); print("1st: started"); }\n' +
-                  '    catch (e) { print("1st: " + e.message); }\n' +
+                  '    try { new Later().Start({ n: 21 }); Console.WriteLine("1st: started"); }\n' +
+                  '    catch (e) { Console.WriteLine("1st: " + e.message); }\n' +
                   '    File.Save(File.Join(Application.Directory, "Later.js"),\n' +
                   '        \'"use strict";\\nclass Later extends Task {\\n\' +\n' +
                   '        \'    Run(msg) { return { doubled: msg.n * 2 }; }\\n}\\n\');\n' +
                   '    const t = new Later();\n' +
-                  '    t.Done  = (r) => { print("2nd: " + r.doubled); Application.Quit(0); };\n' +
-                  '    t.Error = (m) => { print("2nd: error " + m); Application.Quit(1); };\n' +
+                  '    t.Done  = (r) => { Console.WriteLine("2nd: " + r.doubled); Application.Quit(0); };\n' +
+                  '    t.Error = (m) => { Console.WriteLine("2nd: error " + m); Application.Quit(1); };\n' +
                   '    try { t.Start({ n: 21 }); }\n' +
-                  '    catch (e) { print("2nd: " + e.message); Application.Quit(1); }\n' +
+                  '    catch (e) { Console.WriteLine("2nd: " + e.message); Application.Quit(1); }\n' +
                   '}\n');
         /* Left over from a previous run, or the first Start would find it. */
         const late = File.Join(proj, "Later.js");
@@ -36140,7 +36140,7 @@ function Main() {
         for (const verb of ["hash", "gzip"]) {
             steps.push(() => {
                 if (!File.Exists("/dev/zero")) {
-                    print(`  (skipping the endless ${verb}: no /dev/zero on this platform)`);
+                    Console.WriteLine(`  (skipping the endless ${verb}: no /dev/zero on this platform)`);
                     next();
                     return;
                 }
@@ -37601,8 +37601,8 @@ function Main() {
         File.Save(File.Join(dir, "forms", "Main.js"),
                   'class Main extends Form {\n' +
                   '    Form_Open() {\n' +
-                  '        print("level " + this.G1.Level);\n' +
-                  '        print("shown " + this.G1.Shown.Text);\n' +
+                  '        Console.WriteLine("level " + this.G1.Level);\n' +
+                  '        Console.WriteLine("shown " + this.G1.Shown.Text);\n' +
                   '        Application.Quit(0);\n' +
                   '    }\n' +
                   '}\n');
@@ -37695,9 +37695,9 @@ function Main() {
                   'Namespace("App");\n' +
                   'App.Main = class Main extends Form {\n' +
                   '    Form_Open() {\n' +
-                  '        print("chip " + this.C1.Shown.Text);\n' +
-                  '        print("loose " + this.L1.Children.length);\n' +
-                  '        print("type " + Widget.TypeName(this.C1.constructor));\n' +
+                  '        Console.WriteLine("chip " + this.C1.Shown.Text);\n' +
+                  '        Console.WriteLine("loose " + this.L1.Children.length);\n' +
+                  '        Console.WriteLine("type " + Widget.TypeName(this.C1.constructor));\n' +
                   '        Application.Quit(0);\n' +
                   '    }\n' +
                   '};\n');
@@ -37762,15 +37762,15 @@ function Main() {
                   JSON.stringify({ id: "io.github.getbintana.test.Console", name: "console", main: "Main" }));
         File.Save(File.Join(dir, "Main.js"),
                   'function Main() {\n' +
-                  '    print("args " + Application.Arguments.join(","));\n' +
-                  '    print("path set " + (Environment.Get("PATH") !== null));\n' +
-                  '    print("absent " + Environment.Get("BTA_NOT_A_VARIABLE"));\n' +
+                  '    Console.WriteLine("args " + Application.Arguments.join(","));\n' +
+                  '    Console.WriteLine("path set " + (Environment.Get("PATH") !== null));\n' +
+                  '    Console.WriteLine("absent " + Environment.Get("BTA_NOT_A_VARIABLE"));\n' +
                   /* No display, and it says so: the runner's own question,
                     * asked from the one program that must answer it right. */
-                  '    print("display " + Environment.HasDisplay);\n' +
+                  '    Console.WriteLine("display " + Environment.HasDisplay);\n' +
                   /* A timer, so the loop has to keep running for it: a console
                     * project that ended at the last line of main would not. */
-                  '    Timer.After(20, () => { print("timer ran"); Application.Quit(7); });\n' +
+                  '    Timer.After(20, () => { Console.WriteLine("timer ran"); Application.Quit(7); });\n' +
                   '}\n');
 
         const blind = { Environment: { DISPLAY: null, WAYLAND_DISPLAY: null } };
@@ -37830,7 +37830,7 @@ function Main() {
             Directory.Make(bad);
             File.Save(File.Join(bad, "project.btp"),
                       JSON.stringify({ id: "io.github.getbintana.test.ConsoleLost", name: "console-lost", main: "Absent" }));
-            File.Save(File.Join(bad, "Main.js"), "function Main() { print('no'); }\n");
+            File.Save(File.Join(bad, "Main.js"), "function Main() { Console.WriteLine('no'); }\n");
 
             const lines = [];
             Exec([Application.Executable, bad], blind, (line) => lines.push(line), (rc) => {
@@ -37847,7 +37847,7 @@ function Main() {
          * window station every process already has.  The `main` half below is
          * the same question on both and still runs. */
         if (Environment.OS === "Windows") {
-            print("  (skipping the form-needs-a-display control: Windows' display is not DISPLAY)");
+            Console.WriteLine("  (skipping the form-needs-a-display control: Windows' display is not DISPLAY)");
             missingMain();
             return;
         }
@@ -37974,7 +37974,7 @@ function Main() {
                   '    return doubled;\n' +
                   '}\n' +
                   'function Main() {\n' +
-                  '    print(`answer ${twice(21)}`);\n' +
+                  '    Console.WriteLine(`answer ${twice(21)}`);\n' +
                   '    Application.Quit(0);\n' +
                   '}\n');
 
@@ -38071,7 +38071,7 @@ function Main() {
                   '    const big = [];\n' +
                   '    for (let i = 0; i < 250; i++) big.push(i);\n' +
                   '    const n = 7;\n' +
-                  '    print(`answer ${client.name}${big.length}${n}`);\n' +
+                  '    Console.WriteLine(`answer ${client.name}${big.length}${n}`);\n' +
                   '    Application.Quit(0);\n' +
                   '}\n');
 
@@ -38170,7 +38170,7 @@ function Main() {
                   '    client.balance = 10;\n' +
                   '    debit(client, 3);\n' +
                   '    client.balance = client.balance + 1;\n' +
-                  '    print(`answer ${client.balance} ${JSON.stringify(client)}`);\n' +
+                  '    Console.WriteLine(`answer ${client.balance} ${JSON.stringify(client)}`);\n' +
                   '    Application.Quit(0);\n' +
                   '}\n' +
                   'function debit(c, n) {\n' +
@@ -38279,7 +38279,7 @@ function Main() {
                   'function Main() {\n' +        // 11
                   '    a();\n' +                 // 12
                   '    nothing();\n' +           // 13
-                  '    print("answer " + b());\n' +
+                  '    Console.WriteLine("answer " + b());\n' +
                   '}\n' +
                   '\n');                         // 16 -> refused
 
@@ -38344,14 +38344,14 @@ function Main() {
                   JSON.stringify({ id: "io.github.getbintana.test.DbgOrders", name: "dbgorders", main: "Main", sources: ["Main.js"] }));
         File.Save(File.Join(proj, "Main.js"),
                   'function quiet() {\n' +
-                  '    print("quiet");\n' +
+                  '    Console.WriteLine("quiet");\n' +
                   '}\n' +
                   'function Main() {\n' +
                   '    quiet();\n' +
                   '    let i = 0;\n' +
                   '    const t0 = Date.now();\n' +
                   '    while (Date.now() - t0 < 3000) i++;\n' +
-                  '    print("ran out");\n' +
+                  '    Console.WriteLine("ran out");\n' +
                   '    Application.Quit(0);\n' +
                   '}\n');
 
@@ -38562,7 +38562,7 @@ function Main() {
      */
     testPrintAtQuit() {
         if (Environment.OS === "Windows") {
-            print("  (skipping the print dialog: Windows' is native and modal, "
+            Console.WriteLine("  (skipping the print dialog: Windows' is native and modal, "
                   + "so a timer cannot close it)");
             return;
         }
@@ -38581,8 +38581,8 @@ function Main() {
 class PQ extends Form {
     Form_Open() {
         this.Visible = false;                 /* never mapped: it would take the focus */
-        Printer.Send(this.A, () => print("printed"));
-        print("sent");
+        Printer.Send(this.A, () => Console.WriteLine("printed"));
+        Console.WriteLine("sent");
         Timer.After(300, () => Application.Quit(0));
     }
     A_Draw(p, w, h) { p.Rectangle(0, 0, w, h); p.Stroke(); }
@@ -38670,7 +38670,7 @@ class PQ extends Form {
                   '    let total = 0;\n' +
                   '    for (let i = 0; i < 4; i++) total += twice(i);\n' +
                   '    try { twice(9); } catch (e) { total += 1; }\n' +
-                  '    print(`total ${total}`);\n' +
+                  '    Console.WriteLine(`total ${total}`);\n' +
                   '    Application.Quit(0);\n' +
                   '}\n');
 
@@ -38805,7 +38805,7 @@ class PQ extends Form {
                   '    return total;\n' +
                   '}\n' +
                   'function Main() {\n' +
-                  '    print(`total ${work(2)}`);\n' +
+                  '    Console.WriteLine(`total ${work(2)}`);\n' +
                   '    Application.Quit(0);\n' +
                   '}\n');
 
@@ -38885,7 +38885,7 @@ class PQ extends Form {
                   '    for (let i = 0; i < 3; i++) {\n' +
                   '        total += i;\n' +
                   '    }\n' +
-                  '    print(`total ${total}`);\n' +
+                  '    Console.WriteLine(`total ${total}`);\n' +
                   '    Application.Quit(0);\n' +
                   '}\n');
 
@@ -38968,7 +38968,7 @@ class PQ extends Form {
                   '        total += 2;\n' +                    /* 7 */
                   '        total -= 3;\n' +                    /* 8 */
                   '    }\n' +                                  /* 9 */
-                  '    print(`total ${total}`);\n' +           /* 10 */
+                  '    Console.WriteLine(`total ${total}`);\n' +           /* 10 */
                   '    Application.Quit(0);\n' +               /* 11 */
                   '}\n');
 
@@ -39179,7 +39179,7 @@ class PQ extends Form {
                   'class MainForm extends Form {\n' +    /* 1 */
                   '    Form_Open() {\n' +                /* 2 */
                   '        const text = Lbl.Text;\n' +    /* 3 */
-                  '        print(text);\n' +             /* 4 */
+                  '        Console.WriteLine(text);\n' +             /* 4 */
                   '        Application.Quit(0);\n' +     /* 5 */
                   '    }\n' +                            /* 6 */
                   '}\n');
@@ -39259,8 +39259,8 @@ class PQ extends Form {
                   '    let ticks = 0;\n' +                               /* 6 */
                   '    const timer = Timer.Every(20, () => { ticks += tick(); });\n' +
                   '    const t = new Sum();\n' +
-                  '    t.Done = (r) => { timer.Stop(); print(`sum ${r} ticks ${ticks > 3}`); Application.Quit(0); };\n' +
-                  '    t.Error = (m) => { print(`error ${m}`); Application.Quit(1); };\n' +
+                  '    t.Done = (r) => { timer.Stop(); Console.WriteLine(`sum ${r} ticks ${ticks > 3}`); Application.Quit(0); };\n' +
+                  '    t.Error = (m) => { Console.WriteLine(`error ${m}`); Application.Quit(1); };\n' +
                   '    t.Start({ n: 4 });\n' +
                   '}\n');
 
@@ -39350,8 +39350,8 @@ class PQ extends Form {
                   '"use strict";\n' +
                   'function Main() {\n' +
                   '    const t = new Spin();\n' +
-                  '    t.Done = (r) => { print(`done ${r}`); Application.Quit(0); };\n' +
-                  '    t.Error = (m) => { print(`error ${m}`); Application.Quit(1); };\n' +
+                  '    t.Done = (r) => { Console.WriteLine(`done ${r}`); Application.Quit(0); };\n' +
+                  '    t.Error = (m) => { Console.WriteLine(`error ${m}`); Application.Quit(1); };\n' +
                   '    t.Start({});\n' +
                   '}\n');
 
@@ -39413,8 +39413,8 @@ class PQ extends Form {
                   '"use strict";\n' +
                   'function Main() {\n' +
                   '    const t = new Acc();\n' +
-                  '    t.Done = (r) => { print(`total ${r}`); Application.Quit(0); };\n' +
-                  '    t.Error = (m) => { print(`error ${m}`); Application.Quit(1); };\n' +
+                  '    t.Done = (r) => { Console.WriteLine(`total ${r}`); Application.Quit(0); };\n' +
+                  '    t.Error = (m) => { Console.WriteLine(`error ${m}`); Application.Quit(1); };\n' +
                   '    t.Start({});\n' +
                   '}\n');
 
@@ -39488,8 +39488,8 @@ class PQ extends Form {
                   'function Main() {\n' +                                          /* 5 */
                   '    const timer = Timer.Every(20, () => tick());\n' +           /* 6 */
                   '    const t = new Spin();\n' +
-                  '    t.Done = (r) => { timer.Stop(); print(`total ${r}`); Application.Quit(0); };\n' +
-                  '    t.Error = (m) => { print(`error ${m}`); Application.Quit(1); };\n' +
+                  '    t.Done = (r) => { timer.Stop(); Console.WriteLine(`total ${r}`); Application.Quit(0); };\n' +
+                  '    t.Error = (m) => { Console.WriteLine(`error ${m}`); Application.Quit(1); };\n' +
                   '    t.Start({ n: 4000000 });\n' +
                   '}\n');
 
@@ -39594,7 +39594,7 @@ class PQ extends Form {
                   '        let gone;\n' +
                   '        try { gone = c.gone(); } catch (e) { gone = "gone"; }\n' +
                   '        c.v = 5;\n' +
-                  '        print(`${c.f()} v=${c.v} saved=${c.saved} ${Calc.s()} ${gone} loan=${new Loan().pay()}`);\n' +
+                  '        Console.WriteLine(`${c.f()} v=${c.v} saved=${c.saved} ${Calc.s()} ${gone} loan=${new Loan().pay()}`);\n' +
                   `        told = File.Exists(${JSON.stringify(doneFile)});\n` +
                   '    });\n' +
                   '}\n');
@@ -39660,7 +39660,7 @@ class PQ extends Form {
 
     testExecKill() {
         if (Environment.OS === "Windows") {
-            print("  (skipping the process-group kill: Windows has no signals "
+            Console.WriteLine("  (skipping the process-group kill: Windows has no signals "
                   + "and no process groups here)");
             this.finish();
             return;
@@ -39731,7 +39731,7 @@ class PQ extends Form {
             if (Environment.Get("BTA_TEST_WAIT_TRACE") === "1" &&
                 Date.now() - lastWaitTrace > 1000) {
                 lastWaitTrace = Date.now();
-                print(`waiting ${waiting} after ${ran.slice(-4).join(",")}`);
+                Console.WriteLine(`waiting ${waiting} after ${ran.slice(-4).join(",")}`);
             }
             Timer.After(20, () => this.finish());
             return;
@@ -39751,15 +39751,15 @@ class PQ extends Form {
         try {
             if (File.IsDir(SCRATCH)) Directory.DeleteTree(SCRATCH);
         } catch (e) {
-            print(`  (the scratch directory could not be removed: ${e.message})`);
+            Console.WriteLine(`  (the scratch directory could not be removed: ${e.message})`);
         }
 
-        print("");
-        for (const f of failures) print(`  FAIL  ${f}`);
+        Console.WriteLine("");
+        for (const f of failures) Console.WriteLine(`  FAIL  ${f}`);
         const what = !partial ? ""
                    : ran.length ? `  [only ${ran.join(", ")}]`
                                 : "  [nothing ran]";
-        print(`widgets: ${passed} passed, ${failures.length} failed${what}`);
+        Console.WriteLine(`widgets: ${passed} passed, ${failures.length} failed${what}`);
         Application.Quit(failures.length ? 1 : 0);
     }
 }

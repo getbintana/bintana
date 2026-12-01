@@ -346,7 +346,7 @@ class PdfForm extends Form {
             check("and does not open without it", refused);
             File.Delete(copy);
         }
-        print(wrong.length ? `pdf: wrong: ${wrong.join("; ")}` : "pdf: ok");
+        Console.WriteLine(wrong.length ? `pdf: wrong: ${wrong.join("; ")}` : "pdf: ok");
         Application.Quit(wrong.length ? 1 : 0);
     }
 }

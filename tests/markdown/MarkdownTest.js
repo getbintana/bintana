@@ -343,7 +343,7 @@ class MarkdownTest extends Form {
         const needs = Text.Width("Background", "Monospace 10");
 
         if (Environment.OS === "Windows") {
-            print("  (skipping the code-font width: Windows' Monospace metrics differ)");
+            Console.WriteLine("  (skipping the code-font width: Windows' Monospace metrics differ)");
         } else {
             check("a column is never narrower than the code word in it",
                   width >= needs, `${width} for a word of ${needs}: ${tight}`);
@@ -906,9 +906,9 @@ class MarkdownTest extends Form {
 
         Application.OnError = null;
 
-        print("");
-        for (const f of failures) print(`  FAIL  ${f}`);
-        print(`markdown: ${passed} passed, ${failures.length} failed`);
+        Console.WriteLine("");
+        for (const f of failures) Console.WriteLine(`  FAIL  ${f}`);
+        Console.WriteLine(`markdown: ${passed} passed, ${failures.length} failed`);
         Application.Quit(failures.length ? 1 : 0);
     }
 }

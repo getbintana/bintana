@@ -24,7 +24,7 @@ function child(name) {
     const p = PROGRAMS[name];
     const t = Date.now();
     const answer = p.run();
-    print(`${Date.now() - t} ${answer}`);
+    Console.WriteLine(`${Date.now() - t} ${answer}`);
     Application.Quit(0);
 }
 
@@ -43,14 +43,14 @@ function Main() {
         if (args[i] === "--runs") runs = Math.max(1, Number(args[++i]) || 1);
         else if (args[i] in PROGRAMS) names.push(args[i]);
         else {
-            print(`bench: no program '${args[i]}' -- there are ${Dictionary.Keys(PROGRAMS).join(", ")}`);
+            Console.WriteLine(`bench: no program '${args[i]}' -- there are ${Dictionary.Keys(PROGRAMS).join(", ")}`);
             Application.Quit(2);
             return;
         }
     }
     if (!names.length) names.push(...Dictionary.Keys(PROGRAMS));
 
-    print(`bench: ${Application.Executable}, best of ${runs}`);
+    Console.WriteLine(`bench: ${Application.Executable}, best of ${runs}`);
     let failed = 0, total = 0;
 
     for (const name of names) {
@@ -75,15 +75,15 @@ function Main() {
 
         if (wrong) {
             failed++;
-            print(`  ${name.padEnd(12)} FAIL  ${wrong}`);
+            Console.WriteLine(`  ${name.padEnd(12)} FAIL  ${wrong}`);
             continue;
         }
         const best = Math.min(...times), worst = Math.max(...times);
         total += best;
-        print(`  ${name.padEnd(12)}${pad(best, 7)} ms` +
+        Console.WriteLine(`  ${name.padEnd(12)}${pad(best, 7)} ms` +
               (runs > 1 ? `   (+${worst - best})` : ""));
     }
 
-    print(failed ? `bench: ${failed} wrong` : `bench: ${total} ms in all`);
+    Console.WriteLine(failed ? `bench: ${failed} wrong` : `bench: ${total} ms in all`);
     Application.Quit(failed ? 1 : 0);
 }

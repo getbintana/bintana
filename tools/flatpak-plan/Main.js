@@ -80,7 +80,7 @@ function Main() {
     const args = Application.Arguments;
 
     if (args.length < 3) {
-        print("usage: flatpak-plan <apps-dir> <sources-dir> <state.json>");
+        Console.WriteLine("usage: flatpak-plan <apps-dir> <sources-dir> <state.json>");
         Application.Quit(2);
         return;
     }
@@ -91,7 +91,7 @@ function Main() {
 
     const bintana = File.Join(sourcesDir, "bintana");
     if (!File.IsDir(bintana)) {
-        print(`flatpak-plan: no source checkout at ${bintana}`);
+        Console.WriteLine(`flatpak-plan: no source checkout at ${bintana}`);
         Application.Quit(2);
         return;
     }
@@ -122,7 +122,7 @@ function Main() {
         const src  = app.repo ? File.Join(sourcesDir, app.name) : bintana;
 
         if (!File.IsDir(src)) {
-            print(`flatpak-plan: ${app.name} has no source checkout at ${src}`);
+            Console.WriteLine(`flatpak-plan: ${app.name} has no source checkout at ${src}`);
             Application.Quit(2);
             return;
         }
@@ -151,7 +151,7 @@ function Main() {
     }
 
     for (const ref of out)
-        print(ref);
+        Console.WriteLine(ref);
 
     Application.Quit(0);
 }
@@ -164,7 +164,7 @@ function Main() {
  */
 function discover(appsDir) {
     if (!File.IsDir(appsDir)) {
-        print(`flatpak-plan: no registry at ${appsDir}`);
+        Console.WriteLine(`flatpak-plan: no registry at ${appsDir}`);
         return null;
     }
 
@@ -181,16 +181,16 @@ function discover(appsDir) {
         try {
             app = File.LoadJson(path);
         } catch (e) {
-            print(`flatpak-plan: ${path}: ${e.message}`);
+            Console.WriteLine(`flatpak-plan: ${path}: ${e.message}`);
             return null;
         }
 
         if (!app || !app.id) {
-            print(`flatpak-plan: ${path} declares no id`);
+            Console.WriteLine(`flatpak-plan: ${path} declares no id`);
             return null;
         }
         if (!!app.project === !!app.manifest) {
-            print(`flatpak-plan: ${path} needs exactly one of project or manifest`);
+            Console.WriteLine(`flatpak-plan: ${path} needs exactly one of project or manifest`);
             return null;
         }
 

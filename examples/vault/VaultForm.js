@@ -321,7 +321,7 @@ class VaultForm extends Form {
         Clipboard.Paste((text) => {
             check("Copy puts the password on the clipboard", text === made.Password);
             File.Delete(this.path);
-            print(wrong.length ? `vault: wrong: ${wrong.join("; ")}` : "vault: ok");
+            Console.WriteLine(wrong.length ? `vault: wrong: ${wrong.join("; ")}` : "vault: ok");
             Application.Quit(wrong.length ? 1 : 0);
         });
     }

@@ -34,7 +34,7 @@ const ROOT = File.Directory(File.Directory(Application.Directory));
 const SITE = "https://github.com/getbintana/bintana";
 
 function fail(why) {
-    print("release: " + why);
+    Console.WriteLine("release: " + why);
     Application.Quit(1);
 }
 
@@ -110,8 +110,8 @@ function Main() {
         else if (arg === "--quick") quick = true;
         else if (arg === "--verbose") verbose = true;
         else if (arg === "--help" || arg === "-h") {
-            print("usage: tools/release.sh <version> [--dry-run] [--quick] [--verbose]");
-            print("  <version>: 0.4.1, or 0.4.1-rc1 for a pre-release");
+            Console.WriteLine("usage: tools/release.sh <version> [--dry-run] [--quick] [--verbose]");
+            Console.WriteLine("  <version>: 0.4.1, or 0.4.1-rc1 for a pre-release");
             Application.Quit(0);
             return;
         } else if (arg.charAt(0) === "-") {
@@ -199,7 +199,7 @@ function Main() {
             return;
         }
 
-        print(`release: ${plan.tag} prepared -- ${plan.steps.length} steps, then the commit and the tag`);
+        Console.WriteLine(`release: ${plan.tag} prepared -- ${plan.steps.length} steps, then the commit and the tag`);
         runSteps(plan, 0);
     });
 }
@@ -414,18 +414,18 @@ function commitMessage(v, steps) {
 }
 
 function printPlan(plan) {
-    print(`release: would prepare ${plan.version} (tag ${plan.tag}) on ${plan.date}, from ${plan.previous}`);
+    Console.WriteLine(`release: would prepare ${plan.version} (tag ${plan.tag}) on ${plan.date}, from ${plan.previous}`);
     for (const change of plan.changes)
-        print(`  ${change.file}\n      - ${change.from}\n      + ${change.to}`);
-    print("  CHANGELOG.md");
-    print(`      + ${plan.heading}`);
-    print(`      + ${plan.compare}`);
-    print("  then:");
+        Console.WriteLine(`  ${change.file}\n      - ${change.from}\n      + ${change.to}`);
+    Console.WriteLine("  CHANGELOG.md");
+    Console.WriteLine(`      + ${plan.heading}`);
+    Console.WriteLine(`      + ${plan.compare}`);
+    Console.WriteLine("  then:");
     for (const s of plan.steps)
-        print("      " + s.argv.join(" "));
-    print(`      git commit -m "Bintana ${plan.version} ..."`);
-    print(`      git tag ${plan.tag}`);
-    print("release: --dry-run -- nothing was written");
+        Console.WriteLine("      " + s.argv.join(" "));
+    Console.WriteLine(`      git commit -m "Bintana ${plan.version} ..."`);
+    Console.WriteLine(`      git tag ${plan.tag}`);
+    Console.WriteLine("release: --dry-run -- nothing was written");
 }
 
 function runSteps(plan, i) {
@@ -435,20 +435,20 @@ function runSteps(plan, i) {
     }
 
     const step = plan.steps[i];
-    print(`== ${step.why}`);
+    Console.WriteLine(`== ${step.why}`);
     if (plan.verbose)
-        print("   " + step.argv.join(" "));
+        Console.WriteLine("   " + step.argv.join(" "));
 
     const lines = [];
     Exec(step.argv, { Directory: ROOT, Timeout: 0 },
         (line) => {
-            if (plan.verbose) print(line);
+            if (plan.verbose) Console.WriteLine(line);
             else lines.push(line);
         },
         (code) => {
             if (code !== 0) {
                 if (!plan.verbose)
-                    for (const line of lines) print(line);
+                    for (const line of lines) Console.WriteLine(line);
                 fail(`\`${step.argv.join(" ")}\` failed (exit ${code}) -- the release is not committed`);
                 return;
             }
@@ -467,22 +467,22 @@ function commitAndTag(plan) {
             if (!plan.allowed.includes(path)) stray.push(line);
         }
         if (stray.length > 0) {
-            print("release: a step left these behind, and they are not part of a release:");
-            for (const line of stray) print("  " + line);
+            Console.WriteLine("release: a step left these behind, and they are not part of a release:");
+            for (const line of stray) Console.WriteLine("  " + line);
             fail("nothing was committed");
             return;
         }
 
-        print("== commit");
+        Console.WriteLine("== commit");
         Exec(["git", "add", "-A"], { Directory: ROOT, Timeout: 120000 },
             () => {},
             (added) => {
                 if (added !== 0) { fail("git add failed"); return; }
                 Exec(["git", "commit", "-m", plan.message], { Directory: ROOT, Timeout: 120000 },
-                    (line) => print(line),
+                    (line) => Console.WriteLine(line),
                     (committed) => {
                         if (committed !== 0) { fail("git commit failed"); return; }
-                        print(`== tag ${plan.tag}`);
+                        Console.WriteLine(`== tag ${plan.tag}`);
                         Exec(["git", "tag", plan.tag], { Directory: ROOT, Timeout: 120000 },
                             () => {},
                             (tagged) => {
@@ -495,17 +495,17 @@ function commitAndTag(plan) {
 }
 
 function printNext(plan) {
-    print("");
-    print(`release: Bintana ${plan.version} is committed and tagged ${plan.tag}`);
-    print("  git push origin main");
-    print(`  git push origin ${plan.tag}`);
-    print("");
-    print("The tag's push runs CI, which creates the release and attaches the Linux");
-    print("tarball, api.json and the Windows assets; a tag with a letter in it is a");
-    print("pre-release, so *latest* stays on the last final release.");
-    print("The Flatpak repository picks the new tag up on its daily run -- to have it");
-    print("now: Actions -> flatpak repository -> Run workflow.");
+    Console.WriteLine("");
+    Console.WriteLine(`release: Bintana ${plan.version} is committed and tagged ${plan.tag}`);
+    Console.WriteLine("  git push origin main");
+    Console.WriteLine(`  git push origin ${plan.tag}`);
+    Console.WriteLine("");
+    Console.WriteLine("The tag's push runs CI, which creates the release and attaches the Linux");
+    Console.WriteLine("tarball, api.json and the Windows assets; a tag with a letter in it is a");
+    Console.WriteLine("pre-release, so *latest* stays on the last final release.");
+    Console.WriteLine("The Flatpak repository picks the new tag up on its daily run -- to have it");
+    Console.WriteLine("now: Actions -> flatpak repository -> Run workflow.");
     if (plan.quick)
-        print("release: --quick -- check, install and the suite were not run");
+        Console.WriteLine("release: --quick -- check, install and the suite were not run");
     Application.Quit(0);
 }

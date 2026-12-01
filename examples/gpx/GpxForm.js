@@ -1055,7 +1055,7 @@ class GpxForm extends Form {
         check("<ele> after <time>, on its line", said.some((s) => s.startsWith("20:") && s.includes("ele")));
         check("and GPX 1.0's <speed>, on its line", said.some((s) => s.startsWith("23:") && s.includes("speed")));
 
-        print(wrong.length ? `gpx: wrong: ${wrong.join("; ")}` : "gpx: ok");
+        Console.WriteLine(wrong.length ? `gpx: wrong: ${wrong.join("; ")}` : "gpx: ok");
         Application.Quit(wrong.length ? 1 : 0);
     }
 }

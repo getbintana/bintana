@@ -199,7 +199,7 @@ icon when the theme has one by that name (`gtkapplication.c`).
   a startup form exited 0 having run nothing that waited.
 - **`tests/` is skipped by `collect_js` at the project root and at a library's
   root**, so a project with no `sources` list does not load its tests on a
-  normal run -- `tests/smoke`'s `testTests` plants a `print` in a test file and
+  normal run -- `tests/smoke`'s `testTests` plants a `Console.WriteLine` in a test file and
   goes red with the skip taken away. The IDE's Check skips the folder for the
   same reason (`Tests.isTest`).
 - **A test file's class is found by the file's name** (`bta_lookup_global` of
@@ -236,16 +236,15 @@ icon when the theme has one by that name (`gtkapplication.c`).
 `bta_console.c`, installed by both hosts beside `Logger`. What was measured and
 what to keep:
 
-- **One stdio for everything.** `print` (two implementations, one per host),
-  `Logger`'s terminal output and `Console` all write to the C library's
+- **One stdio for everything.** `Logger`'s terminal output and `Console` all write to the C library's
   `stdout`/`stderr` and flush at once. A `write(1, …)` beside a `printf` would
-  let a later `print` overtake an earlier `Console.Write` in a pipe.
+  let a later `WriteLine` overtake an earlier `Write` in a pipe.
 - **The status line needs every writer's cooperation**, which is why
-  `bta_console_before()`/`bta_console_after(whole_line)` are in `bta.h`: both
-  `print`s and `log_write` call them, and a new path that writes a line to the
+  `bta_console_before()`/`bta_console_after(whole_line)` are in `bta.h`:
+  `log_write` calls them as `Console`'s own writes do, and a new path that writes a line to the
   terminal must too, or it is written after the status text on the same line
   (`second status` + `printed…` on one row). `tests/widgets`' `Console` asserts
-  the printed line stands alone; with the hook taken out of the two `print`s it
+  the printed line stands alone; with the hook taken out of the line writer it
   went red, measured.
 - **Erased with spaces, not `\x1b[K`**, so a Windows console without
   virtual-terminal mode erases it too; **cut to `Width - 1` columns**, because a
@@ -254,6 +253,17 @@ what to keep:
 - **`Colors` wants both stdout and stderr to be terminals.** A per-stream answer
   was the alternative, and then a styled string built for one stream and
   printed to the other lands its escapes in a file.
+- **There is no `print`**, and it is a row of `Application.Replacements`
+  (`bta_language.c`), which is what makes the `ReferenceError` and `check` say
+  `Console.WriteLine`. Five places installed it -- both hosts, the check host,
+  a `Task`'s worker and `bintana-meta` -- and each now installs `Console` (the
+  meta host only `WriteLine`, since it links no `bta_console.c`).
+- **A `Task` worker gets the writing half** (`bta_console_init_worker`):
+  `WriteLine`, `Write`, `Error`, `Style` and the facts. No `Read*`, since two
+  threads reading stdin split a line between them, and no `Status`, which is
+  the one progress line and belongs to whoever waits on the work. The status
+  line's state is under `status_lock` because a worker's `WriteLine` runs the
+  same `bta_console_before`/`after` hooks.
 - **A terminal resized while a status line is up re-wraps it**, and the erase
   (one row of spaces) leaves the rest behind. VTE reflows on resize, as most
   terminals do; it is the same for every tool with a progress line. It showed
@@ -773,7 +783,7 @@ caller.
   the arguments swapped, ran nothing ever. Found by making exactly that mistake
   in a probe during the same audit.
 - **`JS_ToCString` throws, and a `NULL` you turned into `"?"` is an exception you
-  left on the context.** `print({ toString: null })` and `Logger.Info` of the
+  left on the context.** `Console.WriteLine({ toString: null })` and `Logger.Info` of the
   same value both wrote `"?"` and walked away, so the failure surfaced later as
   whoever asked next appearing to have thrown. Handling a conversion failure
   means consuming it: `if (!s) JS_FreeValue(ctx, JS_GetException(ctx));`.

@@ -77,7 +77,7 @@ function Main() {
                 Console.Status(`${clock(at)} of ${clock(total)}  (${Math.round(100 * at / total)}%)`),
             OnDone: (r) => {
                 Console.Status();
-                print(`${r.Output}: ${(r.Bytes / 1048576).toFixed(1)} MB in ${r.Seconds.toFixed(1)} s`);
+                Console.WriteLine(`${r.Output}: ${(r.Bytes / 1048576).toFixed(1)} MB in ${r.Seconds.toFixed(1)} s`);
             },
             OnError: (message) => {
                 Console.Status();
@@ -90,7 +90,7 @@ function Main() {
         Application.Quit(1);
         return;
     }
-    print(`${input} -> ${output}`);
+    Console.WriteLine(`${input} -> ${output}`);
 }
 
 /* A command line of the wrong shape, as against one naming the wrong file:

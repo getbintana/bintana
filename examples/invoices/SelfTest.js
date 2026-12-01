@@ -36,7 +36,7 @@ export class SelfTest {
             this.steps();
             Application.Quit(0);
         } catch (e) {
-            print(`invoices: FAILED -- ${e.message}${e.Code ? ` (${e.Code})` : ""}`);
+            Console.WriteLine(`invoices: FAILED -- ${e.message}${e.Code ? ` (${e.Code})` : ""}`);
             Application.Quit(1);
         }
     }
@@ -105,7 +105,7 @@ export class SelfTest {
         expect("deleting leaves one invoice", f.Grid1.Count === 1, f.Grid1.Count);
         expect("...and its lines went with it", lines() === 2, lines());
 
-        print(`invoices: ${f.Store.Db.Dbms}, 2 issued, 1 refused, ${f.Grid1.Count} left, ` +
+        Console.WriteLine(`invoices: ${f.Store.Db.Dbms}, 2 issued, 1 refused, ${f.Grid1.Count} left, ` +
               `total ${f.cursor.Row(0).total}`);
     }
 }

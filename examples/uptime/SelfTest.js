@@ -69,7 +69,7 @@ export class SelfTest {
     finish() {
         if (!this.active) return;
 
-        print(`uptime: ${this.form.rounds} rounds, ${this.form.count} checks`);
+        Console.WriteLine(`uptime: ${this.form.rounds} rounds, ${this.form.count} checks`);
 
         const path = File.Join(Application.Directory, this.form.Db.Path);
         this.form.Db.Close();

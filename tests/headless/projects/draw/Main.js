@@ -21,7 +21,7 @@ function Main() {
         p.Image(File.Join(Application.Directory, "mark.png"), 8, 8, 40, 24);
         p.Text("draw", 12, 70);
     });
-    print(`png-bytes ${png.Length > 100}`);
+    Console.WriteLine(`png-bytes ${png.Length > 100}`);
 
     const file = File.Join(dir, "out.png");
     Drawing.Save(file, 200, 100, (p, w, h) => {
@@ -30,7 +30,7 @@ function Main() {
         p.Fill();
     });
     const picture = Bitmap.Load(file);
-    print(`png-size ${picture.Width}x${picture.Height}`);
+    Console.WriteLine(`png-size ${picture.Width}x${picture.Height}`);
 
     const pdf = File.Join(dir, "out.pdf");
     Drawing.SavePdf(pdf, 200, 100, 1, (p, page, w, h) => {
@@ -38,7 +38,7 @@ function Main() {
         p.Text(`page ${page}`, 10, 20);
         p.Image(File.Join(Application.Directory, "mark.png"), 10, 30, 40, 24);
     });
-    print(`pdf ${File.Info(pdf).Type}`);
-    print(`text ${Text.Width("draw") > 0}`);
+    Console.WriteLine(`pdf ${File.Info(pdf).Type}`);
+    Console.WriteLine(`text ${Text.Width("draw") > 0}`);
     Directory.DeleteTree(dir);
 }

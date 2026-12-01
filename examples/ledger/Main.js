@@ -21,7 +21,7 @@
  * is asked for by name rather than guessed from stdin not being a terminal --
  * under cron or CI stdin is often an empty pipe, and a report that read
  * nothing from it would be no report. What the program says goes to the right
- * place: the line that says what was written is its output (`print`), and a
+ * place: the line that says what was written is its output (`Console.WriteLine`), and a
  * refusal is a line for the person at the terminal (`Console.Error`), with the
  * program's name in front and no log level.
  */
@@ -97,7 +97,7 @@ function Main() {
     Directory.Make(File.Directory(File.Absolute(out)));
     report.SavePdf(out);
 
-    print(`wrote ${out}: ${report.PageCount} page(s), ${rows.length} rows`);
+    Console.WriteLine(`wrote ${out}: ${report.PageCount} page(s), ${rows.length} rows`);
 }
 
 /* The CSV is the boundary: every failure names the file (or `stdin`) and the

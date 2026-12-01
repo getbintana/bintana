@@ -110,10 +110,10 @@ class ClientsForm extends Form {
             this.fill();
             try {
                 this.exportTo(to);
-                print(Locale.Text("Exported {0} clients to {1}", this.rows.length, to));
+                Console.WriteLine(Locale.Text("Exported {0} clients to {1}", this.rows.length, to));
                 Application.Quit(0);
             } catch (e) {
-                print(Locale.Text("Could not export: {0}", e.message));
+                Console.WriteLine(Locale.Text("Could not export: {0}", e.message));
                 Application.Quit(1);
             }
             return;

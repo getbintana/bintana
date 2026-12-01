@@ -86,7 +86,7 @@ class Layouts extends Form {
         }
 
         Report.Text = out.join("\n\n");
-        print(Report.Text);
+        Console.WriteLine(Report.Text);
     }
 
     /* Where a control's room ends, in the window's coordinates. */

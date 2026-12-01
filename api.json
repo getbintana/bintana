@@ -14290,7 +14290,7 @@
           "Params": 1,
           "Signature": "([...values])",
           "Returns": "",
-          "Doc": "one line on stderr that is **rewritten in place** -- progress, a count -- cut to the terminal's width; `Status()` takes it away. Drawn only while stderr is a terminal, so a pipe or a file gets nothing, and kept under whatever `print`, `Logger` or `Write` writes meanwhile",
+          "Doc": "one line on stderr that is **rewritten in place** -- progress, a count -- cut to the terminal's width; `Status()` takes it away. Drawn only while stderr is a terminal, so a pipe or a file gets nothing, and kept under whatever `WriteLine`, `Write` or `Logger` writes meanwhile",
           "Native": true
         },
         {
@@ -14317,7 +14317,16 @@
           "Params": 1,
           "Signature": "(...values)",
           "Returns": "",
-          "Doc": "the values, joined by a space as `print` joins them, to stdout **with no newline**: a prompt before `ReadLine`, or a line built in pieces. `print` is the whole line",
+          "Doc": "the values, joined by a space, to stdout **with no newline**: a prompt before `ReadLine`, or a line built in pieces. `WriteLine` is the whole line",
+          "Native": true
+        },
+        {
+          "Name": "WriteLine",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(...values)",
+          "Returns": "",
+          "Doc": "the values, joined by a space, as **one line of the program's output** on stdout -- the answer it was run for. A `Status` line is taken off and drawn again under it. What `print` was, before there was a `Console` to put it in",
           "Native": true
         }
       ]

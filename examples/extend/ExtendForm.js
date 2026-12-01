@@ -116,7 +116,7 @@ class ExtendForm extends Form {
               JSON.stringify(Fuzzy.Distances("text", list)) ===
               JSON.stringify(list.map((w) => Fuzzy.distanceJs("text", w))));
         const half = Fuzzy.Native ? "native" : "javascript";
-        print(wrong.length ? `extend (${half}): wrong: ${wrong.join("; ")}` : `extend: ok (${half})`);
+        Console.WriteLine(wrong.length ? `extend (${half}): wrong: ${wrong.join("; ")}` : `extend: ok (${half})`);
         Application.Quit(wrong.length ? 1 : 0);
     }
 }

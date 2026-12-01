@@ -59,8 +59,8 @@ function Main() {
     }
 
     if (!project || !out) {
-        print("usage: pack <project> <out> [--finish-args <a,b,c>]");
-        print("       pack --nsis <project> <out> [--exe <file>] [--prefix <tree>] [--with <path>]...\n" +
+        Console.WriteLine("usage: pack <project> <out> [--finish-args <a,b,c>]");
+        Console.WriteLine("       pack --nsis <project> <out> [--exe <file>] [--prefix <tree>] [--with <path>]...\n" +
               "            [--file <ext>[=<description>]]... [--scheme <name>]...");
         Application.Quit(2);
         return;
@@ -70,18 +70,18 @@ function Main() {
     try {
         written = Package.Write(project, out, finish ? { FinishArgs: finish } : {});
     } catch (e) {
-        print(`pack: ${e.message}`);
+        Console.WriteLine(`pack: ${e.message}`);
         Application.Quit(1);
         return;
     }
 
-    print(`id:       ${written.Id}`);
-    print(`command:  ${written.Command}`);
-    print(`manifest: ${written.Manifest}`);
-    print(`metainfo: ${written.Metainfo}`);
-    print(`desktop:  ${written.Desktop}`);
+    Console.WriteLine(`id:       ${written.Id}`);
+    Console.WriteLine(`command:  ${written.Command}`);
+    Console.WriteLine(`manifest: ${written.Manifest}`);
+    Console.WriteLine(`metainfo: ${written.Metainfo}`);
+    Console.WriteLine(`desktop:  ${written.Desktop}`);
     if (written.Icon)
-        print(`icon:     ${written.Icon}`);
+        Console.WriteLine(`icon:     ${written.Icon}`);
     carries(written.Data);
     Application.Quit(0);
 }
@@ -130,7 +130,7 @@ function nsis(args) {
     }
 
     if (!project || !out) {
-        print("usage: pack --nsis <project> <out> [--exe <file>] [--prefix <tree>] " +
+        Console.WriteLine("usage: pack --nsis <project> <out> [--exe <file>] [--prefix <tree>] " +
               "[--with <path>]... [--file <ext>[=<description>]]... [--scheme <name>]...");
         Application.Quit(2);
         return;
@@ -144,19 +144,19 @@ function nsis(args) {
             exe = File.Join(out, ctx.Setup);
         Nsis.Build(ctx.Script, File.Absolute(exe));
     } catch (e) {
-        print(`pack: ${e.message}`);
+        Console.WriteLine(`pack: ${e.message}`);
         Application.Quit(1);
         return;
     }
 
-    print(`id:      ${ctx.Id}`);
-    print(`command: ${ctx.Command}`);
-    print(`script:  ${ctx.Script}`);
+    Console.WriteLine(`id:      ${ctx.Id}`);
+    Console.WriteLine(`command: ${ctx.Command}`);
+    Console.WriteLine(`script:  ${ctx.Script}`);
     if (ctx.Icon)
-        print(`icon:    ${ctx.Icon}`);
+        Console.WriteLine(`icon:    ${ctx.Icon}`);
     if (ctx.Note)
-        print(`note:    ${ctx.Note}`);
-    print(`setup:   ${File.Absolute(exe)}`);
+        Console.WriteLine(`note:    ${ctx.Note}`);
+    Console.WriteLine(`setup:   ${File.Absolute(exe)}`);
     carries(Package.dataFiles(project));
     Application.Quit(0);
 }
@@ -165,5 +165,5 @@ function nsis(args) {
  * else it wrote: so whoever ships one sees it (`Package.dataFiles`). */
 function carries(files) {
     for (const file of files || [])
-        print(`carries: ${file}`);
+        Console.WriteLine(`carries: ${file}`);
 }

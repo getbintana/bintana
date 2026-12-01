@@ -14,21 +14,21 @@ function Main() {
     /* What stands in for the module before it loads: `Text`'s own names, which
      * tests/headless.sh holds to the graphical host's `Text`. Listing them
      * touches nothing. */
-    print(`Text names: ${Dictionary.Keys(Text).sort().join(" ")}`);
-    print(`cairo before: ${cairoMapped()}`);
+    Console.WriteLine(`Text names: ${Dictionary.Keys(Text).sort().join(" ")}`);
+    Console.WriteLine(`cairo before: ${cairoMapped()}`);
 
     const t = new Thumb();
     t.Done = (size) => {
-        print(`a worker loaded a Bitmap: ${size}`);
-        print(`Text.Width: ${Text.Width("draw") > 0}`);
+        Console.WriteLine(`a worker loaded a Bitmap: ${size}`);
+        Console.WriteLine(`Text.Width: ${Text.Width("draw") > 0}`);
         const png = Drawing.ToPng(20, 10, (p) => {
             p.Color = "red";
             p.Rectangle(0, 0, 20, 10);
             p.Fill();
         });
-        print(`Drawing.ToPng: ${png.Length > 0}`);
-        print(`cairo after: ${cairoMapped()}`);
+        Console.WriteLine(`Drawing.ToPng: ${png.Length > 0}`);
+        Console.WriteLine(`cairo after: ${cairoMapped()}`);
     };
-    t.Error = (e) => print(`the worker failed: ${e}`);
+    t.Error = (e) => Console.WriteLine(`the worker failed: ${e}`);
     t.Start(File.Join(Application.Directory, "..", "draw", "mark.png"));
 }

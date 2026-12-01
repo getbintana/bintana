@@ -108,7 +108,7 @@ function Main() {
 
     const prefix = File.Join(work, "prefix");
 
-    print(`installing ${BUILD} into ${prefix}`);
+    Console.WriteLine(`installing ${BUILD} into ${prefix}`);
     if (!staged(prefix)) {
         report(work);
         return;
@@ -318,7 +318,7 @@ function playsInstalled(prefix, work) {
               JSON.stringify({ name: "plays", id: "org.example.Plays", main: "Main",
                                sources: ["Main.js"] }));
     File.Save(File.Join(project, "Main.js"),
-              "function Main() { Media.Element(\"fakesink\"); print(Media.Available); }\n");
+              "function Main() { Media.Element(\"fakesink\"); Console.WriteLine(Media.Available); }\n");
 
     for (const host of ["bintana", "bintana-gui"]) {
         const r = Exec.Wait([File.Join(prefix, "bin", host), project],
@@ -397,7 +397,7 @@ function pluginDev(prefix, work) {
     File.Save(File.Join(proj, "Main.js"), `
 "use strict";
 function Main() {
-    print("stage:" + TestPlug.Echo("ok"));
+    Console.WriteLine("stage:" + TestPlug.Echo("ok"));
     Application.Quit(0);
 }
 `);
@@ -454,7 +454,7 @@ function entry(prefix) {
         const r = Exec.Wait(["desktop-file-validate", path], { Timeout: 20000, Stderr: "separate" });
         check("desktop-file-validate", r.ExitCode === 0, r.Output + r.Errors);
     } else {
-        print("no desktop-file-validate: the entry is installed but unvalidated");
+        Console.WriteLine("no desktop-file-validate: the entry is installed but unvalidated");
     }
 
     /* The one line that ties the file type to this entry. Without it `%f`
@@ -701,14 +701,14 @@ function pause(seconds) {
 }
 
 function report(work) {
-    print("");
-    print(`${passed} passed, ${failures.length} failed`);
-    for (const f of failures) print(`  FAIL ${f}`);
+    Console.WriteLine("");
+    Console.WriteLine(`${passed} passed, ${failures.length} failed`);
+    for (const f of failures) Console.WriteLine(`  FAIL ${f}`);
 
     /* A failed install is worth looking at, so it stays; a passed one is 40 MB
      * of /tmp nobody will ever open. */
     if (failures.length) {
-        print(`\nthe staged install is still at ${work}`);
+        Console.WriteLine(`\nthe staged install is still at ${work}`);
     } else {
         Directory.DeleteTree(work);
     }

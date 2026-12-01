@@ -9,7 +9,7 @@
  * Delphi (`TPrinter`), Gambas (`Printer`) and .NET (`PrinterSettings`) all
  * arrived at.
  *
- * **And `Printer` rather than `Print`.**  `print` is a global of this runtime --
+ * **And `Printer` rather than `Print`.**  `print` was a global of this runtime --
  * the one every test writes with -- so the two would have differed by a capital
  * letter; and `Print` as a verb means *writing text* in the family this language
  * comes from (`Printer.Print`, `Print #1,` in Basic), which is not what this

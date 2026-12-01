@@ -391,7 +391,7 @@ class UsageForm extends Form {
             check(`the total (${this.total})`, this.total === 11000);
             check("a row each", List.Count === 3);
             Directory.DeleteTree(tree);
-            print(wrong.length ? `usage: wrong: ${wrong.join("; ")}`
+            Console.WriteLine(wrong.length ? `usage: wrong: ${wrong.join("; ")}`
                                : `usage: ok${Profile.Active ? " (profiled)" : ""}`);
             Application.Quit(wrong.length ? 1 : 0);
         };

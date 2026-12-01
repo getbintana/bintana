@@ -264,7 +264,7 @@ static int run_check(int argc, char **argv)
 
 /*
  * The helper's `--out`: a Windows helper is the GUI host `bintana-gui.exe`,
- * which has no console for `print`, so the launcher hands it a file and this
+ * which has no console for `Console.WriteLine`, so the launcher hands it a file and this
  * makes that file its stdout and stderr.  Binary, because the lines are UTF-8
  * and a CRLF translation would add a byte nobody wrote.
  */
@@ -342,7 +342,7 @@ int main(int argc, char **argv)
 #ifdef G_OS_WIN32
     /*
      * And the console's own code page, which is not UTF-8 by default: without
-     * this every line this program prints -- `print`, `Logger`, a traceback --
+     * this every line this program prints -- `Console`, `Logger`, a traceback --
      * reaches a Windows terminal as mojibake, and the suite's output is
      * unreadable in exactly the place it exists to be read from.
      */

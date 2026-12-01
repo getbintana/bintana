@@ -398,7 +398,7 @@ class Viewer extends Form {
                   this.thumbs.every((t) => t.SourceHeight === THUMB_H));
             check("and drawn that size, not 0 × 0",
                   this.thumbs.every((t) => t.Bounds().Height === THUMB_H && t.Bounds().Width > 0));
-            print(wrong.length ? `viewer: wrong: ${wrong.join("; ")}` : "viewer: ok");
+            Console.WriteLine(wrong.length ? `viewer: wrong: ${wrong.join("; ")}` : "viewer: ok");
             Application.Quit(wrong.length ? 1 : 0);
         };
         const wait = (left) => {

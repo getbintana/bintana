@@ -880,7 +880,7 @@ is 1.7 MB and is loaded only for `check`.
 **`Console` reads a pipe the same way in both hosts**
 (`tests/headless/projects/console`): stdin piped in, stdout and stderr kept
 apart and each compared with its expected file -- a line, the rest as it came,
-the end as `null`, `Write` and `print` in the order written, `Error` on stderr
+the end as `null`, `Write` and `WriteLine` in the order written, `Error` on stderr
 with no prefix, and, nothing being a terminal, no status line and no colour.
 The terminal half is `tests/widgets`' `Console`, whose child runs on a
 `Terminal`'s pty: every stream a terminal, a status line rewritten and erased,
@@ -1222,7 +1222,7 @@ around the binary -- that order, so a portal the bus starts for a file chooser o
 a print dialog draws on the virtual display too -- and it exists
 because `HEADLESS` is read by the runner and *not* by `bintana`: `HEADLESS=1
 ./build/bintana <dir>` looks like the safe thing right up until the window opens. Two
-files under a scratch directory and a `print` of what they measured is how most
+files under a scratch directory and a `Console.WriteLine` of what they measured is how most
 questions in this document were answered — what a property really does to an
 allocation, which of two defaults GTK ships. `HEADLESS= tests/try.sh` is the way
 back to a real screen for the questions that need one.
@@ -1254,7 +1254,7 @@ those passed while the click did nothing.
 The way to check something that only a pointer can answer, without a screenshot
 doing the deciding: patch the IDE's own `Form_Open` from an extra `.js` in a
 throwaway project that loads the real `ide/**/*.js`, have it drive itself to the state
-in question and `print` what it measures, then click with `xdotool` and read the log.
+in question and `Console.WriteLine` what it measures, then click with `xdotool` and read the log.
 That is how the output pane's links were checked both ways — that clicking one
 goes to the line, and that dragging across one still selects text instead. The
 pane is a read-only `TextEditor` now, and the same method answered the questions

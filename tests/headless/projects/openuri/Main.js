@@ -10,9 +10,9 @@ function Main() {
     for (const uri of ["no scheme", "https://example.org/a?b=1&c=2"]) {
         try {
             Desktop.OpenUri(uri);
-            print("opened " + uri);
+            Console.WriteLine("opened " + uri);
         } catch (e) {
-            print(e.message);
+            Console.WriteLine(e.message);
         }
     }
 }

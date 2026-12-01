@@ -891,7 +891,7 @@ GLOBAL.Toast = class Toast {
     Show(form) {
         const target = toastForm(form);
         if (!target) {
-            print(`toast: ${this.text}`);
+            Console.WriteLine(`toast: ${this.text}`);
             return null;
         }
 
@@ -949,7 +949,7 @@ GLOBAL.Toast = class Toast {
         if (!__toastShow(target, panel, this.position)) {
             /* A closed form: there is nowhere to show it, and the panel never
              * reaches a parent. */
-            print(`toast: ${this.text}`);
+            Console.WriteLine(`toast: ${this.text}`);
             return null;
         }
 
@@ -3613,7 +3613,7 @@ function testMethods(klass) {
 function runTests(found, filter, json) {
     const queue  = [];
     let passed   = 0, failed = 0;
-    const say    = (o) => print(JSON.stringify(o));
+    const say    = (o) => Console.WriteLine(JSON.stringify(o));
     /* `File.Relative`, not a slice: it writes `/` on every platform, which is
      * what the IDE keys its tree by -- the slice kept Windows' `\` and the IDE
      * threw on `tests\InvoiceTest.js` (2026-11-12). */
@@ -3626,7 +3626,7 @@ function runTests(found, filter, json) {
             failed++;
             if (json) say({ Event: "Test", Class: t.Name, Name: "", Ok: false, File: rel(t.File),
                             Line: 0, Ms: 0, Message: t.Error });
-            else print(`  FAIL  ${t.Name}: ${t.Error}`);
+            else Console.WriteLine(`  FAIL  ${t.Name}: ${t.Error}`);
             continue;
         }
         for (const name of testMethods(t.Class)) {
@@ -3638,13 +3638,13 @@ function runTests(found, filter, json) {
     const was = Application.OnError;
     Application.OnError = (message, stack) => {
         if (testCurrent) testCurrent.fail({ message, stack });
-        else print(`uncaught: ${message}`);
+        else Console.WriteLine(`uncaught: ${message}`);
     };
 
     const finish = () => {
         Application.OnError = was;
         if (json) say({ Event: "Done", Passed: passed, Failed: failed });
-        else print(`tests: ${passed} passed, ${failed} failed`);
+        else Console.WriteLine(`tests: ${passed} passed, ${failed} failed`);
         Application.Quit(failed ? 1 : 0);
     };
 
@@ -3675,9 +3675,9 @@ function runTests(found, filter, json) {
                 say({ Event: "Test", Class: t.Name, Name: t.Method, Ok: !e, File: rel(t.File),
                       Line: line, Ms: ms, Message: msg });
             } else if (e) {
-                print(`  FAIL  ${t.Full}: ${msg}${line ? ` (${rel(t.File)}:${line})` : ""}`);
+                Console.WriteLine(`  FAIL  ${t.Full}: ${msg}${line ? ` (${rel(t.File)}:${line})` : ""}`);
             } else {
-                print(`  ok    ${t.Full} (${ms} ms)`);
+                Console.WriteLine(`  ok    ${t.Full} (${ms} ms)`);
             }
             Timer.After(0, next);
         };

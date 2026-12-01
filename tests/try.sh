@@ -11,7 +11,7 @@
 #
 # It is for the ad-hoc probe -- "what does this property really do", "measure this
 # allocation" -- which is a project of two files under a scratch directory and a
-# `print` of what it found.  The suite has `tests/run.sh`; this is for everything
+# `Console.WriteLine` of what it found.  The suite has `tests/run.sh`; this is for everything
 # that is not the suite.
 #
 # `BINTANA=<path>` points at a build other than ./build/bintana.  `HEADLESS=` (empty) is

@@ -20,8 +20,8 @@ function Main() {
         p.Text("spike", 10, 20);
     });
 
-    print(`native-ms ${watch.Elapsed}`);
-    print(`pdf ${File.Info(pdf).Type}`);
-    print("native-ok");
+    Console.WriteLine(`native-ms ${watch.Elapsed}`);
+    Console.WriteLine(`pdf ${File.Info(pdf).Type}`);
+    Console.WriteLine("native-ok");
     Directory.DeleteTree(dir);
 }

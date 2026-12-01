@@ -8,7 +8,7 @@
  */
 function Main() {
     Application.OnError = (message, stack) =>
-        print(`handled: ${message} | stack names the file: ${stack.includes("Main.js")}`);
+        Console.WriteLine(`handled: ${message} | stack names the file: ${stack.includes("Main.js")}`);
     Timer.After(0, () => { throw new Error("from a timer"); });
     Timer.After(10, () => { setTimeout(1); });
 }

@@ -14,7 +14,7 @@
  * failed row goes to its line, through `Runner.open`, like every other place
  * in this IDE.
  *
- * What the child prints that is not a result -- the program's own `print`, a
+ * What the child prints that is not a result -- the program's own `Console.WriteLine`, a
  * traceback -- goes to Output, where a run's output always goes.
  */
 "use strict";

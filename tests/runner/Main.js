@@ -50,7 +50,7 @@ const BINTANA_GUI = Environment.Get("BINTANA_GUI") ||
  *
  * Applied to every line, which is coarser than it looks like it should be:
  * `Exec` can keep the two streams apart (`Stderr: "separate"`), and filtering
- * only stderr would mean a project's own `print` could never be eaten by a
+ * only stderr would mean a project's own `Console.WriteLine` could never be eaten by a
  * filter aimed at the toolkit.  **It would not work here.** `xvfb-run` runs its
  * command as `"$@" 2>&1` -- it merges the two itself, before we ever see them --
  * so under the virtual display, which is the ordinary case, there is only one
@@ -177,7 +177,7 @@ function Main() {
      * directory that is not there yet. */
     if (PROFILE) {
         Directory.Make(PROFILE);
-        print(`== profiling into ${PROFILE}`);
+        Console.WriteLine(`== profiling into ${PROFILE}`);
     }
 
     run(projects, wrap, extra, 0, 0);
@@ -217,14 +217,14 @@ function run(projects, wrap, extra, i, failed) {
         try {
             if (File.IsDir(SUITE_DIR)) Directory.DeleteTree(SUITE_DIR);
         } catch (e) {
-            print(`== ${SUITE_DIR} could not be removed: ${e.message}`);
+            Console.WriteLine(`== ${SUITE_DIR} could not be removed: ${e.message}`);
         }
         Application.Quit(failed ? 1 : 0);
         return;
     }
 
     const name = projects[i];
-    print(`== ${name}`);
+    Console.WriteLine(`== ${name}`);
 
     /*
      * **What each project cost is printed with its result**, because the suite
@@ -265,22 +265,22 @@ function run(projects, wrap, extra, i, failed) {
         { Environment: { ...wrap.env, XDG_DATA_HOME: DATA_HOME,
                          APPDATA: DATA_HOME },
           Timeout: TIMEOUT * 1000, KillAfter: GRACE },
-        (line) => { if (!NOISE.test(line)) print(line); },
+        (line) => { if (!NOISE.test(line)) Console.WriteLine(line); },
         (code) => {
             const secs = (watch.Elapsed / 1000).toFixed(1);
             if (code !== 0) {
-                print(job.TimedOut ? `== ${name} FAILED (timed out after ${TIMEOUT}s)`
+                Console.WriteLine(job.TimedOut ? `== ${name} FAILED (timed out after ${TIMEOUT}s)`
                                    : `== ${name} FAILED (exit ${code}, ${secs}s)`);
                 failed++;
             } else {
-                print(`== ${name} passed in ${secs}s`);
+                Console.WriteLine(`== ${name} passed in ${secs}s`);
             }
             const left = leftovers().filter((n) => !before.includes(n));
             if (left.length) {
                 const where = Environment.TempDirectory;
-                print(`== ${name} left ${left.length} in ${where}: ${left.join(", ")}`);
+                Console.WriteLine(`== ${name} left ${left.length} in ${where}: ${left.join(", ")}`);
                 if (code === 0) {
-                    print(`== ${name} FAILED (a project removes its scratch)`);
+                    Console.WriteLine(`== ${name} FAILED (a project removes its scratch)`);
                     failed++;
                 }
             }

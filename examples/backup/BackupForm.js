@@ -182,7 +182,7 @@ class BackupForm extends Form {
         LblStatus.Text = problems
             ? Locale.Text("{0} The copies of {1} files did not read back and were removed.", summary, problems)
             : summary;
-        print(LblStatus.Text);
+        Console.WriteLine(LblStatus.Text);
 
         this.tell(problems
             ? Locale.Text("Backup finished with problems")

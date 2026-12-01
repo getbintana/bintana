@@ -5,5 +5,5 @@
  * `outer` gets the project's copy and the shared one is never loaded -- two
  * copies of one class are a redeclaration before Main runs. */
 function Main() {
-    print(`outer sees the ${Outer.InnerFrom} inner`);
+    Console.WriteLine(`outer sees the ${Outer.InnerFrom} inner`);
 }

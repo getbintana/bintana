@@ -327,7 +327,7 @@ disagree.
   carries the plugin directory, the scanner and poppler's data, and asks the
   staged **graphical** host (`bintana-gui.exe`) for both before the zip is
   published: a `main` under `bintana.exe` has no `Widget`, and a GUI executable
-  writes the answer to a file because its `print` is not the shell's. It also
+  writes the answer to a file because its `Console.WriteLine` is not the shell's. It also
   runs `tests/check.sh` as a gate and `tests/run.sh smoke` as a diagnostic -- the
   first windowed project there; the rest of the suite and the `tests/ide`
   symlinks still need a desktop and a checkout that could create links.
@@ -808,6 +808,32 @@ Both binaries are installed; `bintana-meta` is the generator and is not.
   guarded `Error.prepareStackTrace` and answered `0:0` for a program that set
   one. The division is the link, not the file: the core must
   not name a GTK symbol.
+
+- **`check` in the core reads the globals' members from `build/check/api.json`,
+  a copy CMake makes when it configures** -- not from the C. A member added and
+  written into `api.json` with `./tools/apijson.sh` is unknown to
+  `bintana check` until the next `cmake --build` refreshes the copy: when
+  `print` became `Console.WriteLine`, a check-strict run in between reported
+  *Console has no WriteLine* on 26 projects and `tests/headless.sh` saw the core
+  and graphical checks disagree, both gone after a build (2026-12-01). Build
+  after `apijson.sh`, before reading what `check` says.
+
+## A rewrite across the tree
+
+- **Walk `git ls-files`, not the filesystem.** The checkout holds trees that
+  are not the repository's and must not be edited: `.flatpak-builder/cache` is
+  an OSTree repository whose objects are named by their checksum, and the first
+  pass of `print(` → `Console.WriteLine(` (an `os.walk` skipping only `.git`,
+  `build*` and `vendor`) rewrote 24 of its `.file` objects. They were put back
+  by the inverse rewrite -- exact, since none could have held
+  `Console.WriteLine` -- and `ostree fsck --repo=.flatpak-builder/cache`
+  verified all 1136 objects; that is the check to run if it happens again.
+- **A call's name is not a language's.** The same pass rewrote `print(` inside
+  the Python the suite runs (`python3 -c` servers and probes in
+  `tests/widgets`, a `json` one-liner in `flatpak/ci/build.yml`); eleven
+  assertions went red with `NameError: name 'Console' is not defined`. Look at
+  what a match is *in* -- a `python3` argument list, a shell heredoc -- before
+  rewriting it.
 
 ## To review later
 

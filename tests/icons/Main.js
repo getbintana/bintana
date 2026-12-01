@@ -64,8 +64,8 @@ function Main() {
                     own.add(File.BaseName(File.Name(file)));
             for (const name of own) names.add(name);
 
-            print(`theme: ${themes.join(" -> ")}`);
-            print(`${names.size} names (${embedded} of them inside GTK, ` +
+            Console.WriteLine(`theme: ${themes.join(" -> ")}`);
+            Console.WriteLine(`${names.size} names (${embedded} of them inside GTK, ` +
                   `${own.size} shipped by the project)`);
 
             report(names, where);
@@ -318,10 +318,10 @@ function report(names, where) {
         });
     }
 
-    print(`${checked} icons declared in .form files`);
+    Console.WriteLine(`${checked} icons declared in .form files`);
 
     if (!missing.size && !blank.size) {
-        print("all of them are on this desktop, and all of them draw");
+        Console.WriteLine("all of them are on this desktop, and all of them draw");
         Application.Quit(0);
         return;
     }
@@ -350,10 +350,10 @@ function blankly(icon, where) {
 }
 
 function say(headline, found) {
-    print(`\n${headline}`);
+    Console.WriteLine(`\n${headline}`);
     for (const icon of [...found.keys()].sort()) {
-        print(`  ${icon}`);
-        for (const said of found.get(icon).sort()) print(`      ${said}`);
+        Console.WriteLine(`  ${icon}`);
+        for (const said of found.get(icon).sort()) Console.WriteLine(`      ${said}`);
     }
 }
 

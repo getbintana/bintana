@@ -2,6 +2,7 @@
  * Console -- the terminal this program was started from: its three streams,
  * and what they are connected to.
  *
+ *     Console.WriteLine("3 files");                // the program's output, a line
  *     const name = Console.ReadLine();             // a line typed, or piped in
  *     const all  = Console.ReadAll();              // a filter's whole input
  *     Console.Write("Saving… ");                   // stdout, no newline
@@ -9,26 +10,30 @@
  *     Console.Status(`${done} of ${total}`);       // one line, rewritten
  *     if (Console.IsTerminal) …                    // a person, or a pipe?
  *
- * **What it is not**, and why there are three things and not one. `print` is
- * a line of the program's output; `Logger` is the diagnosis -- a level, a
- * prefix, a target that may be a journal or a file. `Console` is the rest of
- * what a program run from a terminal needs and neither of them is: output
- * without a newline, an error line without a level, the input at all, and the
- * facts that decide whether colour or a progress line make sense. The widget
- * `Terminal` is the other side of the same word: a terminal *inside* a window.
+ * **Two things and not one.** `Console` is the program talking to the
+ * terminal: its output (`WriteLine`, `Write`), what it tells the person at it
+ * (`Error`, `Status`), what it reads, and the facts that decide whether colour
+ * or a progress line make sense. `Logger` is the diagnosis -- a level, a
+ * prefix, a target that may be a journal or a file. `print`, the bare line
+ * writer this runtime started with, is gone: `WriteLine` is the line, and
+ * `Application.Replacements` says so to a program that still calls it. The
+ * widget `Terminal` is the other side of the same word: a terminal *inside* a
+ * window.
  *
  * **One stdio, shared.** Every write here goes through the C library's
- * `stdout`/`stderr` and is flushed at once -- the same `FILE`s `print` and
- * `Logger` write to -- so the order the program wrote in is the order a pipe
- * or a terminal sees. A second buffer (`write(1, …)` beside `printf`) would
- * let a later `print` overtake an earlier `Write`.
+ * `stdout`/`stderr` and is flushed at once -- the same `FILE`s `Logger`
+ * writes to -- so the order the program wrote in is the order a pipe or a
+ * terminal sees. A second buffer (`write(1, …)` beside `printf`) would let a
+ * later `WriteLine` overtake an earlier `Write`. A `Task`'s thread has the
+ * writing half (`bta_console_init_worker`); the status line's state is under a
+ * mutex for it.
  *
  * **The status line lives on stderr**, the way `curl` and `ffmpeg` keep their
  * progress there: `tool > out.txt` still shows it, and the file gets none of
  * it. It is drawn only when stderr is a terminal, is cut to the terminal's
  * width so it never wraps (a wrapped line cannot be rewritten with `\r`), and
  * is erased with spaces rather than an escape sequence, which every console
- * understands. `print`, `Logger` and the writes here call
+ * understands. `Logger` and the writes here call
  * `bta_console_before` and `bta_console_after`: the status line is taken off before the line is
  * written and put back under it, so a log scrolls past above a progress line
  * instead of being written over it (`bta_console_before`/`_after`).
@@ -141,9 +146,12 @@ static bool colors_on(void)
 
 /* ------------------------------------------------------- the status line */
 
-static char *status_text;          /* what is drawn, as drawn (cut to fit) */
-static long  status_chars;         /* its length in characters */
-static bool  out_midline;          /* stdout's last write did not end a line */
+/* The status line's state, shared by the main thread and a `Task`'s, which
+ * write lines too: every reader and writer of these three holds the lock. */
+static GMutex status_lock;
+static char  *status_text;         /* what is drawn, as drawn (cut to fit) */
+static long   status_chars;        /* its length in characters */
+static bool   out_midline;         /* stdout's last write did not end a line */
 
 static void spaces(FILE *f, long n)
 {
@@ -172,31 +180,35 @@ static void status_draw(void)
 }
 
 /*
- * Around every line written to the terminal -- `print`'s, `Logger`'s and this
- * file's: `before` takes the status line off, `after` draws it again under
+ * Around every line written to the terminal -- `Logger`'s and this file's:
+ * `before` takes the status line off, `after` draws it again under
  * what was written, unless stdout was left in the middle of a line by `Write`,
  * where drawing would land on top of it. `whole_line` says the write ended
- * one, which is all `print` and `Logger` ever do.
+ * one, which is all `WriteLine` and `Logger` ever do.
  */
 void bta_console_before(void)
 {
-    if (!status_chars)
-        return;
-    fflush(stdout);
-    status_erase();
+    g_mutex_lock(&status_lock);
+    if (status_chars) {
+        fflush(stdout);
+        status_erase();
+    }
+    g_mutex_unlock(&status_lock);
 }
 
 void bta_console_after(bool whole_line)
 {
+    g_mutex_lock(&status_lock);
     if (whole_line)
         out_midline = false;
     if (status_chars && !out_midline)
         status_draw();
+    g_mutex_unlock(&status_lock);
 }
 
 /* ------------------------------------------------------------- the values */
 
-/* `values` joined by a space, the way `print` joins them; NULL on a value
+/* `values` joined by a space, the way `Logger` joins them; NULL on a value
  * whose conversion threw, which is left pending. */
 static char *joined(JSContext *ctx, int argc, JSValueConst *argv)
 {
@@ -414,9 +426,27 @@ static JSValue con_write(JSContext *ctx, JSValueConst this_val,
         bta_console_before();
         fputs(text, stdout);
         fflush(stdout);
+        g_mutex_lock(&status_lock);
         out_midline = text[strlen(text) - 1] != '\n';
+        g_mutex_unlock(&status_lock);
         bta_console_after(false);
     }
+    g_free(text);
+    return JS_UNDEFINED;
+}
+
+static JSValue con_write_line(JSContext *ctx, JSValueConst this_val,
+                              int argc, JSValueConst *argv)
+{
+    (void)this_val;
+    char *text = joined(ctx, argc, argv);
+    if (!text)
+        return JS_EXCEPTION;
+    bta_console_before();
+    fputs(text, stdout);
+    fputc('\n', stdout);
+    fflush(stdout);
+    bta_console_after(true);
     g_free(text);
     return JS_UNDEFINED;
 }
@@ -465,6 +495,7 @@ static JSValue con_status(JSContext *ctx, JSValueConst this_val,
         chars = width - 1;
     }
 
+    g_mutex_lock(&status_lock);
     fflush(stdout);
     status_erase();
     if (chars) {
@@ -474,6 +505,7 @@ static JSValue con_status(JSContext *ctx, JSValueConst this_val,
     g_free(status_text);
     status_text  = chars ? text : NULL;
     status_chars = chars;
+    g_mutex_unlock(&status_lock);
     if (!chars)
         g_free(text);
     return JS_UNDEFINED;
@@ -575,10 +607,17 @@ static JSValue con_get_colors(JSContext *ctx, JSValueConst this_val)
 }
 
 static const JSCFunctionListEntry con_props[] = {
+    /* WriteLine(...values)
+     *   the values, joined by a space, as **one line of the program's output**
+     *   on stdout -- the answer it was run for. A `Status` line is taken off
+     *   and drawn again under it. What `print` was, before there was a
+     *   `Console` to put it in
+     */
+    JS_CFUNC_DEF("WriteLine", 1, con_write_line),
     /* Write(...values)
-     *   the values, joined by a space as `print` joins them, to stdout **with
-     *   no newline**: a prompt before `ReadLine`, or a line built in pieces.
-     *   `print` is the whole line
+     *   the values, joined by a space, to stdout **with no newline**: a prompt
+     *   before `ReadLine`, or a line built in pieces. `WriteLine` is the whole
+     *   line
      */
     JS_CFUNC_DEF("Write", 1, con_write),
     /* Error(...values)
@@ -611,7 +650,7 @@ static const JSCFunctionListEntry con_props[] = {
      *   one line on stderr that is **rewritten in place** -- progress, a
      *   count -- cut to the terminal's width; `Status()` takes it away. Drawn
      *   only while stderr is a terminal, so a pipe or a file gets nothing, and
-     *   kept under whatever `print`, `Logger` or `Write` writes meanwhile
+     *   kept under whatever `WriteLine`, `Write` or `Logger` writes meanwhile
      */
     JS_CFUNC_DEF("Status", 1, con_status),
     /* Style(text, style) -> string
@@ -656,13 +695,37 @@ void bta_console_init(JSContext *ctx, JSValue global)
     JS_SetPropertyStr(ctx, global, "Console", console);
 }
 
+/*
+ * A `Task`'s thread: the writing half and the facts. No `Read*` -- stdin is
+ * the main thread's, and two threads reading it split one line between them
+ * -- and no `Status`, which is the program's one progress line and belongs to
+ * whoever is waiting on the work: a worker `Report`s, and the window or the
+ * `main` draws.
+ */
+void bta_console_init_worker(JSContext *ctx, JSValue global)
+{
+    static const char *const keep[] = {
+        "WriteLine", "Write", "Error", "Style",
+        "IsTerminal", "InputIsTerminal", "ErrorIsTerminal", "Width", "Colors",
+    };
+    JSValue console = JS_NewObject(ctx);
+
+    for (size_t i = 0; i < G_N_ELEMENTS(con_props); i++)
+        for (size_t k = 0; k < G_N_ELEMENTS(keep); k++)
+            if (!strcmp(con_props[i].name, keep[k]))
+                JS_SetPropertyFunctionList(ctx, console, &con_props[i], 1);
+    JS_SetPropertyStr(ctx, global, "Console", console);
+}
+
 void bta_console_cleanup(void)
 {
     /* A status line left at exit is taken off, so the shell's prompt does not
      * come back after a half-erased "37 of 40". */
+    g_mutex_lock(&status_lock);
     if (status_chars) {
         status_erase();
         status_chars = 0;
     }
     g_clear_pointer(&status_text, g_free);
+    g_mutex_unlock(&status_lock);
 }

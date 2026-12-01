@@ -41,7 +41,7 @@
 export const SOURCE_LINK = "[\\w./+:\\\\-]+\\.(?:js|form|btp|json):\\d+";
 
 /* What the output pane keeps, in characters. Long enough for a traceback and
- * the output that led to it; short enough that a runaway `print` is a bounded
+ * the output that led to it; short enough that a runaway `Console.WriteLine` is a bounded
  * cost. Half of it goes when it is passed, so the trim is rare. */
 const LOG_MAX = 200000;
 
@@ -127,7 +127,7 @@ const MAIN_JS = `/*
 "use strict";
 
 function Main() {
-    print("Hello from " + Application.Name);
+    Console.WriteLine("Hello from " + Application.Name);
 }
 `;
 
@@ -1305,7 +1305,7 @@ export class MainForm extends Form {
      * No CRLF translation any more. A terminal is a grid of lines and wanted
      * one; a text buffer takes `\n` as the newline it is.
      *
-     * **The pane has a ceiling.** A `print` in a loop would otherwise grow the
+     * **The pane has a ceiling.** A `Console.WriteLine` in a loop would otherwise grow the
      * buffer for as long as the child runs -- and every click reads the whole
      * text back to find the token under it. Past `LOG_MAX` the oldest half goes
      * in one cut, not a line at a time: replacing the buffer is O(n), and

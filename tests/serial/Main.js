@@ -24,12 +24,12 @@ let done   = false;
 
 function ok(name, note) {
     checks++;
-    print("  ok    " + name + (note ? " -- " + note : ""));
+    Console.WriteLine("  ok    " + name + (note ? " -- " + note : ""));
 }
 function fail(name, why) {
     checks++;
     fails++;
-    print("  FAIL  " + name + " -- " + why);
+    Console.WriteLine("  FAIL  " + name + " -- " + why);
 }
 function check(name, cond, why) {
     if (cond) ok(name);
@@ -47,7 +47,7 @@ function refused(name, fn) {
 function finish() {
     if (done) return;
     done = true;
-    print(`${checks - fails} passed, ${fails} failed`);
+    Console.WriteLine(`${checks - fails} passed, ${fails} failed`);
     Application.Quit(fails ? 1 : 0);
 }
 
@@ -79,11 +79,11 @@ function Main() {
         /* The Windows CI has no virtual pair; it still gets the option
          * refusals above.  A missing port on the Linux run is a mistake. */
         if (Environment.Get("BINTANA_SERIAL_OPTIONAL") === "1") {
-            print("  skip  no BINTANA_SERIAL_PORT: the data path was not run");
+            Console.WriteLine("  skip  no BINTANA_SERIAL_PORT: the data path was not run");
             finish();
             return;
         }
-        print("FAIL no BINTANA_SERIAL_PORT -- run this through tests/serial.sh");
+        Console.WriteLine("FAIL no BINTANA_SERIAL_PORT -- run this through tests/serial.sh");
         Application.Quit(2);
         return;
     }

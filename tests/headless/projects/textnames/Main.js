@@ -4,5 +4,5 @@
  * `Text`, and the core's list of measurements that load the drawing module
  * must be exactly these, `LineOf` included. */
 function Main() {
-    print(`Text names: ${Widget.Members("Text").map((m) => m.Name).sort().join(" ")}`);
+    Console.WriteLine(`Text names: ${Widget.Members("Text").map((m) => m.Name).sort().join(" ")}`);
 }

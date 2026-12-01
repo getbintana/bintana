@@ -145,7 +145,7 @@ static bool privilege_has_main(JSContext *ctx, const char *dir, char **why)
 
 /* The console runtime to start.  On Windows the graphical host is
  * `bintana-gui.exe`, built with the GUI subsystem so a helper launched by UAC
- * has no console for `print`; the sibling core `bintana.exe` is the launcher
+ * has no console for `Console.WriteLine`; the sibling core `bintana.exe` is the launcher
  * that can capture and forward the helper's output. */
 static char *privilege_console_exe(void)
 {

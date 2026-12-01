@@ -22,9 +22,9 @@
 "use strict";
 
 function usage() {
-    print("usage: bintana apps [list] [--json]");
-    print("       bintana apps files <id>");
-    print("       bintana apps remove <id>...");
+    Console.WriteLine("usage: bintana apps [list] [--json]");
+    Console.WriteLine("       bintana apps files <id>");
+    Console.WriteLine("       bintana apps remove <id>...");
 }
 
 function main() {
@@ -39,7 +39,7 @@ function main() {
             Application.Quit(0);
             return;
         } else if (arg.charAt(0) === "-") {
-            print(`apps: no such option ${arg}`);
+            Console.WriteLine(`apps: no such option ${arg}`);
             Application.Quit(2);
             return;
         } else {
@@ -64,11 +64,11 @@ function list(json) {
 
     if (json) {
         for (const entry of entries)
-            print(JSON.stringify({ Id: entry.Id, Name: entry.Name,
+            Console.WriteLine(JSON.stringify({ Id: entry.Id, Name: entry.Name,
                                    Project: entry.Project,
                                    Files: Apps.Files(entry.Id) }));
     } else if (entries.length === 0) {
-        print("No application installed from the IDE.");
+        Console.WriteLine("No application installed from the IDE.");
     } else {
         let idWidth   = 0;
         let nameWidth = 0;
@@ -79,7 +79,7 @@ function list(json) {
         }
 
         for (const entry of entries)
-            print(pad(entry.Id, idWidth) + "  " +
+            Console.WriteLine(pad(entry.Id, idWidth) + "  " +
                   pad(entry.Name, nameWidth) + "  " + entry.Project);
     }
 
@@ -102,9 +102,9 @@ function files(id, json) {
     const paths = Apps.Files(id);
 
     if (json) {
-        print(JSON.stringify({ Id: id, Files: paths }));
+        Console.WriteLine(JSON.stringify({ Id: id, Files: paths }));
     } else {
-        for (const path of paths) print(path);
+        for (const path of paths) Console.WriteLine(path);
     }
 
     Application.Quit(0);
@@ -132,7 +132,7 @@ function remove(ids, json) {
         try {
             Apps.Uninstall(id);
         } catch (e) {
-            print(`apps: ${e.message}`);
+            Console.WriteLine(`apps: ${e.message}`);
             failed = true;
             continue;
         }
@@ -141,10 +141,10 @@ function remove(ids, json) {
          * same id installed again finds them -- and are only named, so whoever
          * wants them gone knows where to look. */
         if (json) {
-            print(JSON.stringify({ Id: id, Removed: true, Kept: kept }));
+            Console.WriteLine(JSON.stringify({ Id: id, Removed: true, Kept: kept }));
         } else {
-            print(`removed ${id}`);
-            for (const dir of kept) print(`  kept ${dir}`);
+            Console.WriteLine(`removed ${id}`);
+            for (const dir of kept) Console.WriteLine(`  kept ${dir}`);
         }
     }
 
@@ -158,7 +158,7 @@ function known(id) {
     for (const entry of Apps.List())
         if (entry.Id === id) return entry;
 
-    print(`apps: no application installed as ${id}`);
+    Console.WriteLine(`apps: no application installed as ${id}`);
     return null;
 }
 

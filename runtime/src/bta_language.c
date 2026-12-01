@@ -86,6 +86,10 @@ static const BtaReplacement bta_replacements[] = {
      * and `Http` builds its own query strings, so the name is free to mislead and
      * nothing else.
      */
+    /* The bare line writer this runtime started with, from before there was a
+     * Console to put it in. A line of output is a member of the terminal it
+     * goes to, beside the rest of what talks to that terminal. */
+    { "print", "Console.WriteLine(...values) -- Console.Write leaves the line open" },
     { "escape",   "" },
     { "unescape", "" },
 };

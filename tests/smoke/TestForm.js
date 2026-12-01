@@ -52,9 +52,9 @@ class TestForm extends Form {
             failures.push(`uncaught: ${e.message}\n${e.stack || ""}`);
         }
 
-        print("");
-        for (const f of failures) print(`  FAIL  ${f}`);
-        print(`smoke: ${passed} passed, ${failures.length} failed`);
+        Console.WriteLine("");
+        for (const f of failures) Console.WriteLine(`  FAIL  ${f}`);
+        Console.WriteLine(`smoke: ${passed} passed, ${failures.length} failed`);
         Application.Quit(failures.length ? 1 : 0);
     }
 
@@ -335,8 +335,8 @@ class TestForm extends Form {
             "  constructor(l) { if (l.some((x) => x < 0)) throw new RangeError('neg'); this.l = l; }\n" +
             "  get Total() { return this.l.reduce((a, b) => a + b, 0); }\n" +
             "}\n" +
-            "class Main extends Form { Form_Open() { print('the program ran'); Application.Quit(); } }\n" +
-            "function Go() { print('the program ran'); }\n");
+            "class Main extends Form { Form_Open() { Console.WriteLine('the program ran'); Application.Quit(); } }\n" +
+            "function Go() { Console.WriteLine('the program ran'); }\n");
         File.Save(File.Join(dir, "tests", "InvoiceTest.js"),
             "class InvoiceTest extends Test {\n" +
             "  Setup() { this.inv = new Invoice([10, 5]); }\n" +
@@ -348,7 +348,7 @@ class TestForm extends Form {
             "  testCallback() { Timer.After(5, () => nope()); this.Until(() => false, () => {}, { Ms: 150 }); }\n" +
             "}\n");
         File.Save(File.Join(dir, "tests", "LostTest.js"),
-                  "print('tests were loaded');\nclass Elsewhere extends Test {}\n");
+                  "Console.WriteLine('tests were loaded');\nclass Elsewhere extends Test {}\n");
 
         const run = (...args) => {
             const res = Exec.Wait([Application.Executable, ...args], { Timeout: 20000 });
@@ -764,14 +764,14 @@ class TestForm extends Form {
                                    singleInstance: true, id: "io.github.getbintana.test.SmokeLook",
                                    sources: ["Look.js"] }));
         File.Save(File.Join(dir, "Look.js"),
-            "class First extends Form { Form_Open() { print('opened First'); Application.Quit(); } }\n" +
+            "class First extends Form { Form_Open() { Console.WriteLine('opened First'); Application.Quit(); } }\n" +
             "class Second extends Form {\n" +
             "  Form_Open() {\n" +
             "    this.Arrangement = 'Horizontal'; this.Resize(300, 60);\n" +
             "    this.A = new Label(); this.A.Text = 'Measure me please'; this.Add(this.A);\n" +
             "    this.B = new Label(); this.B.Text = 'B'; this.Add(this.B);\n" +
             "    Timer.After(300, () => {\n" +
-            "      print(`opened Second dark=${this.Dark} wide=${this.A.Bounds().Width}` +\n" +
+            "      Console.WriteLine(`opened Second dark=${this.Dark} wide=${this.A.Bounds().Width}` +\n" +
             "            ` rtl=${this.B.Bounds().X < this.A.Bounds().X}`);\n" +
             "      Application.Quit(); });\n" +
             "  }\n" +
@@ -839,7 +839,7 @@ class TestForm extends Form {
                  "function Main(){ Timer.After(10, () => nope());" +
                  "               Timer.After(40, () => Application.Quit(7)); }", 7],
                 ["and a program with nothing to report ends 0",
-                 "function Main(){ print(\"ok\"); }", 0],
+                 "function Main(){ Console.WriteLine(\"ok\"); }", 0],
             ];
 
             for (const [name, body, want] of cases) {
@@ -875,7 +875,7 @@ class TestForm extends Form {
      */
     testTaskTeardown() {
         if (Environment.OS.toLowerCase().includes("windows")) {
-            print("testTaskTeardown: skipped on Windows (sleep, pgrep and pkill are Unix)");
+            Console.WriteLine("testTaskTeardown: skipped on Windows (sleep, pgrep and pkill are Unix)");
             return;
         }
 

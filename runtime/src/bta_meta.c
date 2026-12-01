@@ -276,8 +276,12 @@ int main(int argc, char **argv)
     }
 
     JSValue global = JS_GetGlobalObject(ctx);
-    JS_SetPropertyStr(ctx, global, "print",
-                      JS_NewCFunction(ctx, meta_print, "print", 1));
+    /* The one member of `Console` the metadata script writes with: this
+     * host links no terminal and reads nothing. */
+    JSValue console = JS_NewObject(ctx);
+    JS_SetPropertyStr(ctx, console, "WriteLine",
+                      JS_NewCFunction(ctx, meta_print, "WriteLine", 1));
+    JS_SetPropertyStr(ctx, global, "Console", console);
     JS_SetPropertyStr(ctx, global, "BTA_VERSION",
                       JS_NewString(ctx, BTA_VERSION_STRING));
 

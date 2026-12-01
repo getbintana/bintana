@@ -73,16 +73,16 @@ function Main() {
     if (check) {
         const got = File.Exists(path) ? File.Load(path) : "";
         if (got !== want) {
-            print("llms-full.txt: not what the sources say -- run tools/llms.sh");
+            Console.WriteLine("llms-full.txt: not what the sources say -- run tools/llms.sh");
             Application.Quit(1);
             return;
         }
-        print("llms: llms-full.txt is what the sources say");
+        Console.WriteLine("llms: llms-full.txt is what the sources say");
         Application.Quit(0);
         return;
     }
 
     File.Save(path, want);
-    print("llms-full.txt: written");
+    Console.WriteLine("llms-full.txt: written");
     Application.Quit(0);
 }

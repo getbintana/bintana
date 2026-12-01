@@ -1825,9 +1825,10 @@ void bta_gzip_init(JSContext *ctx, JSValue global);
 void bta_zlib_init(JSContext *ctx, JSValue global);
 
 /* Console (bta_console.c): the terminal the program was started from. The
- * two hooks go around every line written to stdout or stderr -- `print`'s and
- * `Logger`'s too -- so a status line is taken off and drawn again under it. */
+ * two hooks go around every line written to stdout or stderr -- `Logger`'s too -- so a status line is taken off and drawn again under it. */
 void bta_console_init(JSContext *ctx, JSValue global);
+/* A `Task`'s thread: WriteLine, Write, Error, Style and the facts. */
+void bta_console_init_worker(JSContext *ctx, JSValue global);
 void bta_console_cleanup(void);
 void bta_console_before(void);
 void bta_console_after(bool whole_line);

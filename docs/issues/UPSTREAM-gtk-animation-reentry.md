@@ -3,7 +3,7 @@
 ## What the application needed
 
 An application whose text view scrolls itself -- the IDE's log pane appends a
-line per `print` and follows its tail, which GTK implements as an *animated*
+line per `Console.WriteLine` and follows its tail, which GTK implements as an *animated*
 scroll -- must be able to switch a notebook page or hide that view without GTK
 printing criticals, and with `G_DEBUG=fatal-criticals` without GTK aborting the
 program.

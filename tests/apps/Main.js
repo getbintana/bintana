@@ -52,7 +52,7 @@ function next() {
 
 function main() {
     if (Environment.OS === "Windows") {
-        print("apps: the entry is a Start Menu .lnk, which this test cannot write -- skipped");
+        Console.WriteLine("apps: the entry is a Start Menu .lnk, which this test cannot write -- skipped");
         Application.Quit(0);
         return;
     }
@@ -205,12 +205,12 @@ function empty(done) {
 }
 
 function report() {
-    print("");
-    print(`${passed} passed, ${failures.length} failed`);
-    for (const f of failures) print(`  FAIL ${f}`);
+    Console.WriteLine("");
+    Console.WriteLine(`${passed} passed, ${failures.length} failed`);
+    for (const f of failures) Console.WriteLine(`  FAIL ${f}`);
 
     if (failures.length) {
-        print(`\nthe scratch folder is still at ${root}`);
+        Console.WriteLine(`\nthe scratch folder is still at ${root}`);
     } else {
         Directory.DeleteTree(root);
     }
