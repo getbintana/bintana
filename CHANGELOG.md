@@ -45,9 +45,10 @@ three controls, a handler, a run -- and what got in the way.
   Spanish one -- and their `timeZone` option answered local time in silence.
   A plain object's `toLocaleString`, which answered `[object Object]`, is
   refused too.
-- **`==` and `!=` are syntax errors**, at the operator, naming `===` and
-  `!==`: they converted before comparing (`0 == ""` was true, and two equal
-  `Decimal`s were `!=`). `bintana check` and the editor report them.
+- **`==` and `!=` are `===` and `!==`**: they no longer convert before
+  comparing, so `0 == ""`, `1 == "1"` and `new Decimal("1") == 1` are false.
+  **So is `null == undefined`**: `x == null` no longer catches `undefined`;
+  ask `x === null || x === undefined`.
 - **`for...in` over a plain object recites only what was put in it, now for
   certain.** `Object.prototype` is closed to new names before a project runs,
   so `Object.prototype.x = 1` throws instead of adding `x` to every loop in the

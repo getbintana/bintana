@@ -710,8 +710,8 @@ JSContext *bta_new_context(JSRuntime *rt)
         return NULL;
 
     JS_SetReferenceHintHandler(rt, bta_reference_hint, NULL);
-    /* `==`/`!=`, a `__proto__` key or member, and `using` are SyntaxErrors
-     * on this runtime: fork patch 28, off in a bare QuickJS so its own tests
+    /* `==`/`!=` compile to `===`/`!==`, and a `__proto__` key or member and
+     * `using` are SyntaxErrors, on this runtime: fork patch 28, off in a bare QuickJS so its own tests
      * still parse. On the runtime and not the context, so `CheckSource`, the
      * debugger's expressions and a worker's code are the same language. */
     JS_SetCuratedSyntax(rt, true);

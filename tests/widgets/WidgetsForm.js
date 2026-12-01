@@ -20227,20 +20227,26 @@ class Form1 extends Form {
         }
 
         /*
-         * **And `==`/`!=`, which convert before comparing** (fork patch 28):
-         * `0 == ""` and `null == undefined` are true. Refused on the operator,
-         * the message naming the strict spelling; nothing in this tree wrote
-         * either outside a string.
+         * **And `==`/`!=` are `===`/`!==`** (fork patch 28): the spelling
+         * stays, and it no longer converts its operands. In JavaScript
+         * `0 == ""`, `1 == "1"` and `null == undefined` are true; here each is
+         * false. Asked through two functions so the answer is the operator's
+         * on values that arrive at run time, not a constant the parser saw.
          */
-        check("== is refused on the operator",
-              at("let a = 1;\nif (a == 2) {}").startsWith("2:7 SyntaxError: '==' converts its operands"),
-              at("let a = 1;\nif (a == 2) {}"));
-        check("...and names ===", at("let a = 1; a == 2;").endsWith("write ==="),
-              at("let a = 1; a == 2;"));
-        check("!= names !==", at("let a = 1; a != 2;").endsWith("write !=="),
-              at("let a = 1; a != 2;"));
-        eq("=== and !== compile", at("let a = 1; a === 2 || a !== 3;"), "compiles");
-        eq("...and == inside a string is text", at('const p = "n == 1";'), "compiles");
+        const loose = (a, b) => a == b;
+        const looseNot = (a, b) => a != b;
+        eq("0 == \"\" is false", loose(0, ""), false);
+        eq("1 == \"1\" is false", loose(1, "1"), false);
+        eq("null == undefined is false", loose(null, undefined), false);
+        eq("\"\" == false is false", loose("", false), false);
+        eq("an object is not == its text", loose({ toString: () => "a" }, "a"), false);
+        eq("equal values of one type are ==", loose("a", "a") && loose(2, 2), true);
+        eq("an object is == only to itself", (() => { const o = {}; return loose(o, o) && !loose(o, {}); })(), true);
+        eq("NaN == NaN is false, as with ===", loose(NaN, NaN), false);
+        eq("1 != \"1\" is true", looseNot(1, "1"), true);
+        eq("null != undefined is true", looseNot(null, undefined), true);
+        eq("2 != 2 is false", looseNot(2, 2), false);
+        eq("== compiles", at("let a = 1; a == 2 || a != 3;"), "compiles");
 
         /*
          * **The global number readers, which converted text first**:
@@ -28731,16 +28737,18 @@ export class FileChild extends Form {
               !(new Decimal("1.00") === new Decimal("1.00")));
 
         /*
-         * **`==` was identity too, and `!=` the loud half of the trap**: two
-         * equal values answered `a != b` as true while `a <= b && a >= b` said
-         * they were the same number (D4 of the October audit). The parser
-         * refuses both now (fork patch 28), so the trap has no spelling left.
+         * **`==` is identity too, and `!=` the loud half of the trap**: two
+         * equal values answer `a != b` as true while `a <= b && a >= b` say
+         * they are the same number (D4 of the October audit). `==` is `===`
+         * (fork patch 28), so it no longer reads a decimal's text against a
+         * plain number either: `new Decimal("1") == 1` was true and is false.
          * `Equals` is the comparison -- exact, across scales, and reading a
          * number or machine text as the operators do.
          */
-        check("== between decimals does not compile",
-              (Application.CheckSource('new Decimal("1") == new Decimal("1.0");') || {})
-                  .Message.includes("write ==="));
+        check("== is identity, as for every object",
+              !(new Decimal("1.00") == new Decimal("1.00")));
+        check("...and does not read a decimal's text against a number",
+              !(new Decimal("1") == 1));
         check("while Equals is the comparison",
               new Decimal("1.00").Equals(new Decimal("1.0")));
         check("...across a declared scale",

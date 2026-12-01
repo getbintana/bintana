@@ -953,10 +953,10 @@ static JSValue dec_number(JSContext *ctx, JSValueConst this_val,
  * A decimal is an object, so `===` on two of them is identity: `new
  * Decimal("1") === new Decimal("1.0")` is `false` while `<=` and `>=` both
  * answer true, because those are operators this type implements. `==` and
- * `!=` were the same identity in a looser spelling (`!=` said two equal values
- * differed) and the parser refuses them now (fork patch 28); hooking `===`
- * would change what identity means for every object, so the comparison is
- * named, as `Bytes.Equals` is.
+ * `!=` compile to `===` and `!==` (fork patch 28), so they are the same
+ * identity -- `!=` says two equal values differ -- and no longer read a
+ * decimal's text against a plain number. Hooking identity would change what it
+ * means for every object, so the comparison is named, as `Bytes.Equals` is.
  *
  * The other side is whatever the operators read: a Decimal, a number or
  * machine text.  Two values of different scales are the same number; a third
@@ -1017,7 +1017,7 @@ static const JSCFunctionListEntry dec_proto_funcs[] = {
      *   whether the two are the same number. **`===` compares two objects by
      *   identity** — `new Decimal("1") === new Decimal("1.0")` is `false`,
      *   while `<=` and `>=` answer true because those are operators this type
-     *   implements (`==` and `!=` do not compile) — so **this is the
+     *   implements (`==` is `===` here) — so **this is the
      *   comparison**.
      *   It reads a number or machine text as the operators do, at any scale;
      *   a third is never equal to the nine-place text it rounds to. What is

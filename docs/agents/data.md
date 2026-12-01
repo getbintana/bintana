@@ -104,13 +104,14 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   a thousand, from a file the serialiser had written correctly. Machine text
   first, locale second, and only text that is not machine-readable falls
   through.
-- **A decimal is an object, so equality between two decimals was identity --
+- **A decimal is an object, so equality between two decimals is identity --
   and the inequalities are not.** `new Decimal("1") == new Decimal("1.0")` was
   `false` and `!=` `true`, while `a <= b && a >= b` answers the operators' way;
   `==` against a plain number read the decimal's text, which is the accident
-  that made the trap quiet (D4 of the October audit). The parser refuses `==`
-  and `!=` now (fork patch 28), so what is left is `===`, which is identity for
-  every object and is not hooked; `Equals` is the comparison -- exact, across
+  that made the trap quiet (D4 of the October audit). `==` and `!=` compile to
+  `===` and `!==` now (fork patch 28): still identity between two decimals, and
+  `new Decimal("1") == 1` is false rather than read through the text. Identity
+  is not hooked; `Equals` is the comparison -- exact, across
   scales, and reading a number or machine text as the operators do.
 - **A record's shape may live in a file, and the file is read *through* the
   `Field` constructors.** `Customer.record` (format `bta-record/1`: `class`,

@@ -1040,37 +1040,48 @@ names for both classes. `tests/widgets`' namespace test is the one that says so:
 the root class names `Down` and the namespaced one `Bump`, and with the file
 ignored the root's setter answers *ReferenceError: Down is not defined*.
 
-### 28. `==`, `__proto__` and `using` are refused where they are written
+### 28. `==` is `===`, and `__proto__` and `using` are refused
 
-`JS_SetCuratedSyntax(rt, true)`, which `bta_new_context` calls, turns on three
-guards in the parser, each a `SyntaxError` at the column of the word:
+`JS_SetCuratedSyntax(rt, true)`, which `bta_new_context` calls, changes three
+things in the parser:
 
-- **`==` and `!=`**, in `js_parse_expr_binary` while the operator is still the
-  token: `0 == ""` and `null == undefined` are true, and `Decimal` was the
-  repository's own case (D4 of the October audit: two equal decimals answered
-  `a != b` true). The message names `===`/`!==`. Nothing in this tree wrote
-  either outside a string; the one test that did asserted the trap.
+- **`==` and `!=` compile to `===` and `!==`** (`OP_strict_eq`,
+  `OP_strict_neq`, in `js_parse_expr_binary`): the spelling stays and the
+  conversion goes. `0 == ""`, `1 == "1"`, `"" == false` and `null == undefined`
+  are false, and `Decimal` was the repository's own case (D4 of the October
+  audit: two equal decimals answer `a != b` true, which is identity, and
+  `new Decimal("1") == 1` read the text and answered true; it is false now).
+  **The one idiom this changes is `x == null`**, which no longer catches
+  `undefined`. Nothing in this tree wrote `==` outside a string.
+  **The first version refused `==` with a `SyntaxError`**, the way
+  `localeCompare` is refused; it was reverted the same day (the patch's second
+  commit), because `==` is not a broken promise like `localeCompare` but the
+  language's own documented spelling, and refusing it broke every snippet that
+  used it. Making it strict keeps the code and drops the conversion.
 - **`__proto__`** as an object literal's non-computed key -- `{ __proto__: p }`
   and `{ "__proto__": p }` compile to `OP_set_proto`, which is
-  `setPrototypeOf` by syntax and survived the accessor's deletion -- reported
-  on the key by seeking back to it, and after `.` or `?.`, where a read answered
-  `undefined` and a write made an own key called `__proto__`. A computed key and
-  `JSON.parse` make an own key and are untouched.
-- **A `using` declaration**, in `is_using`, which every road to one asks: the
-  syntax compiled, but nothing the runtime hands out is disposable and, with
-  `Symbol` gone, a program could not make anything that is. `using` as a name
-  is still a name; `DisposableStack`, `AsyncDisposableStack` and
-  `SuppressedError` went from the global object with rows.
+  `setPrototypeOf` by syntax and survived the accessor's deletion -- a
+  `SyntaxError` reported on the key by seeking back to it; and after `.` or
+  `?.`, where a read answered `undefined` and a write made an own key called
+  `__proto__`. A computed key and `JSON.parse` make an own key and are
+  untouched.
+- **A `using` declaration**, a `SyntaxError` in `is_using`, which every road to
+  one asks: the syntax compiled, but nothing the runtime hands out is
+  disposable and, with `Symbol` gone, a program could not make anything that
+  is. `using` as a name is still a name; `DisposableStack`,
+  `AsyncDisposableStack` and `SuppressedError` went from the global object with
+  rows.
 
-**A switch and not unconditional, unlike patches 5 and 13**, because `==` is in
-nearly every one of upstream's own tests: unconditional, the fork's `make test`
-would stop being a check on a rebase. Off, the parser is upstream's. On the
-runtime and not the context, so `CheckSource`, a debugger expression and a
-worker's code are the same language.
+**A switch and not unconditional, unlike patches 5 and 13**, because upstream's
+own tests rely on `==` converting: unconditional, the fork's `make test` would
+stop being a check on a rebase. Off, the parser is upstream's. On the runtime
+and not the context, so `CheckSource`, a debugger expression and a worker's
+code are the same language.
 
-**Dropping it does not fail to build**: the three spellings compile again.
-`tests/widgets`' `CuratedLanguage` asserts each refusal with its line and column
-and the spellings that still compile; with the switch off it is red on eleven.
+**Dropping it does not fail to build**: `==` converts again and the two
+spellings compile. `tests/widgets`' `CuratedLanguage` asserts what `==` and `!=`
+answer across types, each refusal with its line and column, and the spellings
+that still compile; with the switch off it is red on all of them.
 
 ## The language: what the curation took and what it left
 

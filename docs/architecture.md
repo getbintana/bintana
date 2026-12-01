@@ -84,7 +84,7 @@ property it would not add, the debugger's hook with its six readers, the
 refusal of `async` where it is written, and the parser's symbol report behind
 `Application.Symbols`, then string speed, modules, the hint a caught
 `ReferenceError` carries, class fields as members, and the name of what a
-failed call was calling, and the refusal of `==`, `__proto__` and `using`. The fork's `BINTANA.md` is how it is rebased; all twenty-eight are
+failed call was calling, `==` compiled as `===`, and the refusal of `__proto__` and `using`. The fork's `BINTANA.md` is how it is rebased; all twenty-eight are
 in [`docs/agents/quickjs.md`](agents/quickjs.md#the-twenty-eight-patches-in-vendor), each with what
 dropping it costs. GTK4 (4.10 or newer) and GtkSourceView 5 come from pkg-config and are
 required; sqlite3, libsystemd, libsoup-3.0, gstreamer-1.0, VTE (Linux) and
