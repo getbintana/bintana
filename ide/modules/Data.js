@@ -573,7 +573,7 @@ export class Data {
         let live = null;
         try {
             live = Data.open(db);
-            db.tables = live.Tables;
+            db.tables = live.Tables();
             db.quote = live.Dialect && live.Dialect.Quote ? live.Dialect.Quote : '"';
             db.page  = live.Dialect && live.Dialect.Page !== undefined
                      ? live.Dialect.Page : "Limit";
@@ -904,7 +904,7 @@ export class Data {
 
         const rows = [this.resultKeys, ...this.resultRows.map((row) =>
             this.resultKeys.map((key) => cellText(row[key])))];
-        Csv.Save(path, rows);
+        File.SaveCsv(path, rows);
         return true;
     }
 

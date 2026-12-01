@@ -42,6 +42,12 @@ static bool log_to_platform;   /* the system's own log, when it has one */
 static char *log_file_path;
 static FILE *log_file;
 static bool logging;           /* a handler that logs must not come back here */
+/* `Logger.Handler`: a strong reference the collector cannot see, held for the
+ * life of the context and let go in `bta_logger_cleanup`. It used to be an own
+ * property the first assignment created, which no table declared -- so
+ * `api.json`, completion and `Widget.Members("Logger")` never saw it. */
+static JSValue    log_handler = JS_UNDEFINED;
+static JSContext *log_handler_ctx;
 
 static int log_level_by_name(const char *name)
 {
@@ -56,7 +62,8 @@ static bool log_handled_by_app(JSContext *ctx, int level, const char *text)
 {
     JSValue global = JS_GetGlobalObject(ctx);
     JSValue logger = JS_GetPropertyStr(ctx, global, "Logger");
-    JSValue fn     = JS_GetPropertyStr(ctx, logger, "Handler");
+    /* Dup'd across the call: a handler may replace itself while it runs. */
+    JSValue fn     = log_handler_ctx == ctx ? JS_DupValue(ctx, log_handler) : JS_UNDEFINED;
     bool    took   = JS_IsFunction(ctx, fn);
 
     if (took) {
@@ -269,6 +276,32 @@ static JSValue js_log_set_target(JSContext *ctx, JSValueConst this_val,
     return e;
 }
 
+static JSValue js_log_get_handler(JSContext *ctx, JSValueConst this_val)
+{
+    (void)this_val;
+    return log_handler_ctx == ctx ? JS_DupValue(ctx, log_handler) : JS_NULL;
+}
+
+static JSValue js_log_set_handler(JSContext *ctx, JSValueConst this_val, JSValueConst val)
+{
+    (void)this_val;
+    if (!JS_IsNull(val) && !JS_IsUndefined(val) && !JS_IsFunction(ctx, val))
+        return JS_ThrowTypeError(ctx, "Logger.Handler: expected a function, or null");
+    if (log_handler_ctx)
+        JS_FreeValue(log_handler_ctx, log_handler);
+    log_handler     = JS_IsFunction(ctx, val) ? JS_DupValue(ctx, val) : JS_NULL;
+    log_handler_ctx = ctx;
+    return JS_UNDEFINED;
+}
+
+void bta_logger_cleanup(void)
+{
+    if (log_handler_ctx)
+        JS_FreeValue(log_handler_ctx, log_handler);
+    log_handler     = JS_UNDEFINED;
+    log_handler_ctx = NULL;
+}
+
 static const JSCFunctionListEntry log_props[] = {
     /* Debug(...values)
      *   the detail that is only interesting when something is wrong
@@ -301,6 +334,14 @@ static const JSCFunctionListEntry log_props[] = {
      *   viewer can describe the events instead of showing their raw data
      */
     JS_CGETSET_DEF("Target", js_log_get_target, js_log_set_target),
+    /* Handler
+     *   assign `(level, text) => …` to take every line over completely -- a
+     *   panel, a file of the program's own format; `null` (the default) gives
+     *   the lines back to `Target`. `level` is `"Debug"`, `"Info"`, `"Warning"`
+     *   or `"Error"`. A handler that throws is reported once on stderr, and a
+     *   line it logs itself does not come back to it
+     */
+    JS_CGETSET_DEF("Handler", js_log_get_handler, js_log_set_handler),
 };
 
 void bta_logger_init(JSContext *ctx, JSValueConst global)

@@ -145,7 +145,7 @@ export class ConnectionForm extends Form {
         let db = null;
         try {
             db = Database.Sqlite(abs);
-            const tables = db.Tables.length;
+            const tables = db.Tables().length;
             this.say(away + Locale.Plural("A database with {0} table.",
                                           "A database with {0} tables.", tables), false);
         } catch (e) {
@@ -247,7 +247,7 @@ export class ConnectionForm extends Form {
             db = Data.open({ kind: "odbc", connection: TxtConnPath.Text.trim(),
                              user: TxtConnUser.Text.trim(),
                              passwordEnv: TxtConnSecret.Text.trim() });
-            const tables = db.Tables.length;
+            const tables = db.Tables().length;
             this.say(Locale.Plural("Connected to {1} {2}: {0} table.",
                                    "Connected to {1} {2}: {0} tables.",
                                    tables, db.Dbms, db.DbmsVersion), false);

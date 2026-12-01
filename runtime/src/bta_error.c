@@ -148,9 +148,17 @@ static void report_error(JSContext *ctx, const char *msg, const char *stack)
  * sentence, which is the right one for a program: `Application.Replacements()` is
  * the door for that.
  *
+ * **A `TypeError` for a member is read the same way** since the members this
+ * runtime renamed got rows of their own (`Text.Escape` is `Text.EscapeMarkup`):
+ * the engine says `Text has no function Escape`, and the sentence after it
+ * names the new spelling. A caught one carries only the engine's words -- the
+ * ReferenceError's suffix is built in the engine, this one is not, since a
+ * second engine hook for a table `bintana check` already reads before any run
+ * was not worth a twenty-eighth patch.
+ *
  * Answers a `char *` the caller frees, or NULL when there is nothing to add --
- * and NULL for a name that is not in the table, for an error that is not a
- * `ReferenceError`, and for a name with no word for it here only if the row says
+ * and NULL for a name that is not in the table, for an error that is neither
+ * of those two, and for a name with no word for it here only if the row says
  * so.
  */
 static char *reference_hint(JSContext *ctx, JSValueConst exc, const char *msg)
@@ -170,6 +178,7 @@ static char *reference_hint(JSContext *ctx, JSValueConst exc, const char *msg)
     const char *kind = JS_ToCString(ctx, name_v);
     const char *text = JS_ToCString(ctx, text_v);
     bool        is_ref = kind && text && !strcmp(kind, "ReferenceError");
+    bool        is_type = kind && text && !strcmp(kind, "TypeError");
 
     /* A conversion that failed left its exception on the context, and whoever
      * asks next would be told about this one. */
@@ -198,6 +207,31 @@ static char *reference_hint(JSContext *ctx, JSValueConst exc, const char *msg)
                                         : ", and nothing here replaces it",
                                    use);
         g_free(name);
+    }
+
+    /*
+     * **A member that went, or was renamed**: the engine's patched sentence is
+     * `"<receiver> has no function <member>"` (`JS_ThrowTypeErrorNotCallable`,
+     * `quickjs.c`), with the receiver as the caller wrote it -- `Text`,
+     * `Desktop.Shortcut`, `t`. The member is the last word and the receiver
+     * everything before ` has no function `, so a receiver with a space in it
+     * cannot be mistaken for the member.
+     */
+    const char *cut = is_type ? strstr(text, " has no function ") : NULL;
+    if (cut && !strchr(cut + strlen(" has no function "), ' ')) {
+        char       *owner  = g_strndup(text, cut - text);
+        const char *member = cut + strlen(" has no function ");
+        char       *owned  = NULL;
+        const char *use    = bta_member_replacement_for(owner, member, &owned);
+
+        if (use)
+            hint = *use ? g_strdup_printf("%s.%s is not part of this language: use %s",
+                                          owner, member, use)
+                        : g_strdup_printf("%s.%s is not part of this language, "
+                                          "and nothing here replaces it",
+                                          owner, member);
+        g_free(owned);
+        g_free(owner);
     }
 
     JS_FreeCString(ctx, text);

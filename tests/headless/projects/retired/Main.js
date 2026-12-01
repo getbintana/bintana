@@ -1,0 +1,25 @@
+/*
+ * What a hand from the browser or Node writes, for `bintana check` to answer
+ * with the replacement: a bare call, a call through the missing object, a
+ * constructor, a retired member of Object, and the print this runtime had --
+ * and what this runtime renamed: a member, a file verb that moved to another
+ * object, and the version global.
+ * The class at the end declares methods with two of those names, which are
+ * the class's own and are not reported.
+ */
+function Main() {
+    fetch("https://example.org");
+    console.log("a");
+    process.exit(0);
+    const p = new Promise(() => {});
+    const keys = Object.keys({});
+    print("b");
+    Text.Escape("<");
+    File.Open("a.txt");
+    const runtime = BTA_VERSION;
+}
+
+class Mailbox {
+    alert(text) { return text; }
+    fetch(done) { done(); }
+}

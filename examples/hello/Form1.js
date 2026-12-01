@@ -23,7 +23,7 @@ class Form1 extends Form {
          * and they are two different questions. `Application.Name` and
          * `Application.Version` are *this project's*, read out of project.btp
          * by the runtime, so neither is written down a second time here where it
-         * would go stale. (`BTA_VERSION` is the runtime's own, which is what an
+         * would go stale. (`Application.RuntimeVersion` is the runtime's own, which is what an
          * About box gets wrong until it knows the difference.)
          */
         About1.Caption = `${Application.Name} ${Application.Version}`;

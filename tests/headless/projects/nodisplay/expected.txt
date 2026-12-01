@@ -1,0 +1,6 @@
+inhibit: false ""
+icons: false []
+theme: "" ""
+theme set: dark refused: true
+folders: [] second: null
+refusals: true true true

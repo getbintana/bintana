@@ -278,7 +278,7 @@ class TestForm extends Form {
               Application.Directory);
         /*
          * Two versions, and the point of the pair is that they are different
-         * questions. `BTA_VERSION` is the runtime's, out of the one place
+         * questions. `Application.RuntimeVersion` is the runtime's, out of the one place
          * CMakeLists declares it -- so `x.y.z` and not the empty string proves it
          * came from the build rather than from a literal somebody forgot.
          * `Application.Version` is the *project's*, and this project declares
@@ -286,7 +286,10 @@ class TestForm extends Form {
          * existed is in.
          */
         check("the runtime says which version it is",
-              /^\d+\.\d+\.\d+$/.test(BTA_VERSION), BTA_VERSION);
+              /^\d+\.\d+\.\d+$/.test(Application.RuntimeVersion),
+              Application.RuntimeVersion);
+        eq("...as a member of Application: the global it was is gone",
+           typeof BTA_VERSION, "undefined");
         eq("and a project that declares none answers with nothing",
            Application.Version, "");
 

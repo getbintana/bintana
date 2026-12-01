@@ -460,19 +460,19 @@ second name is ignored and the line says `[only Hash]`.
 
 **The version is one number in `CMakeLists.txt`.** `BTA_VERSION_STRING` is
 compiled from it (`bta_runtime.c`), so `bintana --version`, `api.json` and a
-program's `BTA_VERSION` all move together -- but only after a rebuild. Bumping
+program's `Application.RuntimeVersion` all move together -- but only after a rebuild. Bumping
 the file and running `tools/apijson.sh` against the previous binary writes the
 old version into `api.json` and `tests/api.sh` then fails; the order is
 **`cmake --build`, then the generators**.
 
 - **`CMakeLists.txt`** -- `project(bintana VERSION x.y.z)`.
 - **`ide/project.btp`** -- the IDE's own version, which `AboutBox` shows. It is
-  not `BTA_VERSION`.
+  not `Application.RuntimeVersion`.
 - **`ide/io.github.getbintana.Ide.metainfo.xml`** -- its `<release version>` is
   what `flatpak info` and *Installed apps* show for the packaged IDE, and
   nothing derives it from `project.btp`: it said `0.1.0` until 0.4.0.
 - **`flatpak/io.github.getbintana.BaseApp.yml`** -- `branch` is the major.minor
-  of `BTA_VERSION`, and the comment above it names the tag. `Package.defaults`
+  of the runtime's version, and the comment above it names the tag. `Package.defaults`
   derives `base-version` from the same two numbers, so a runtime bump without
   this makes every packaged application ask for a base that does not exist.
 - **`flatpak/io.github.getbintana.Hello.yml`** and **`...Ide.yml`** --
@@ -486,7 +486,7 @@ old version into `api.json` and `tests/api.sh` then fails; the order is
 **`tests/pack.sh` is the guard for all of the Flatpak half**: it reads the
 BaseApp branch, every other `flatpak/*.yml`'s `base-version` and
 `docs/installing.md`'s `BaseApp//` and requires them to equal
-`BTA_VERSION`'s major.minor. The generated files are `api.json`
+the runtime version's major.minor. The generated files are `api.json`
 (`tools/apijson.sh`) and `llms-full.txt` (`tools/llms.sh`); neither is edited
 by hand, and `tests/api.sh` fails while either is stale.
 
@@ -691,8 +691,8 @@ Both binaries are installed; `bintana-meta` is the generator and is not.
   `--gc-sections`; it is a build tool, never installed, and the shipped hosts
   are unaffected.
 - **`BTA_HEADLESS` is on the core files.** It leaves `Screen`, `Dialog`,
-  `Clipboard` and `File.Open` out of `bta_sys_init` and the icon lookup out of
-  `File.Info`; the GUI tables are unreferenced and the linker drops them.
+  `Clipboard` out of `bta_sys_init`, the launcher out of `Desktop.OpenFile`
+  and the icon lookup out of `File.Info`; the GUI tables are unreferenced and the linker drops them.
   Without it the link pulls GDK through `File.Info`.
 - **The core tables are never metadata-only.** `Locale`, `Hash`, `Xml`,
   `Network` and `File` use `JS_CGETSET_DEF`/`JS_CFUNC_DEF`; stubbing them makes

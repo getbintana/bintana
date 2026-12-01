@@ -1198,15 +1198,15 @@ export class Debugger {
              * The escaping is the reason this is not `Text` alone. A local's
              * name is an identifier and needs none of it; a **watch**'s name is
              * whatever was typed, and `a < b` in a label with markup on is a
-             * parse error that swallows the rest of the line. `Text.Escape` is
+             * parse error that swallows the rest of the line. `Text.EscapeMarkup` is
              * the runtime's own, and escapes the quotes as well as the three
              * that matter here -- harmless in markup text, where `&quot;` draws
              * as `"`.
              */
             /* A field the program stops on when it changes wears a dot. */
             const mark   = this.fieldWatches.has(node.path) ? "\u25c9 " : "";
-            label.Text   = mark + (node.argument ? `<b>${Text.Escape(node.name)}</b>`
-                                                 : Text.Escape(node.name));
+            label.Text   = mark + (node.argument ? `<b>${Text.EscapeMarkup(node.name)}</b>`
+                                                 : Text.EscapeMarkup(node.name));
             /* Narrower as it goes in, so the values stay in one column. */
             label.Width  = Math.max(NAME_WIDTH - INDENT * depth, INDENT * 2);
             label.HAlign = "Start";

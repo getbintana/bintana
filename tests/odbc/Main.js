@@ -510,7 +510,7 @@ function transactionChecks(db, who) {
  * round-trips every kind, Cursor pages, and Columns/Tables answer.
  */
 function modelChecks(db, who) {
-    if (db.Tables.includes("items_x"))
+    if (db.Tables().includes("items_x"))
         db.Execute("DROP TABLE items_x");
 
     const m = new HandedModel();
@@ -518,8 +518,8 @@ function modelChecks(db, who) {
     m.Record = "Item";
     m.TableName = "items_x";
     m.Ensure();
-    check(`${who}: Model.Ensure creates the table`, db.Tables.includes("items_x"),
-          db.Tables.join(","));
+    check(`${who}: Model.Ensure creates the table`, db.Tables().includes("items_x"),
+          db.Tables().join(","));
     m.Ensure();
     ok(`${who}: Ensure twice is not an error`);
 

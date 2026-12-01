@@ -23,7 +23,7 @@
  * (`AcceptFiles` in the `.form`, `Form_FileDrop` below), and it shows that one.
  *
  * **Links browse.** A `.md` beside the one that is open replaces it, anything
- * else that is a real file goes to the desktop with `File.Open`, a web address
+ * else that is a real file goes to the desktop with `Desktop.OpenFile`, a web address
  * goes to it with `Desktop.OpenUri` -- the browser, or the mail program for a
  * `mailto:` -- and a `#anchor` needs no handler at all: the component scrolls
  * to it when nobody claims it.
@@ -69,7 +69,7 @@ class Reader extends Form {
             return true;
         }
         if (!href.includes("://") && File.Exists(beside)) {
-            File.Open(beside);                 /* whatever the desktop opens it with */
+            Desktop.OpenFile(beside);                 /* whatever the desktop opens it with */
             return true;
         }
 

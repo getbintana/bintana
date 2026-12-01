@@ -527,6 +527,35 @@ than looping over a table of names — a loop has nowhere to put the comment. A
 verb written in `rad.js` needs nothing: the parser reads its parameters out of
 its own source.
 
+## Property or method, and what to call it
+
+**A property is state the object already holds; a method asks.** A property is
+read the way a field is, often and without thinking, so it answers from what
+is already there and never fails: `Application.Version`, `Connection.Open`,
+`Timer.Delay`. A member that asks the system or the database, can block, can
+throw, or takes an argument is a method, even when it answers a list:
+`Connection.Tables()`, `Screen.Monitors()`, `Application.Globals()`. A setter
+that would only start an action is a method too. `Connection.Tables` was a
+read-only property until the 2026-12-01 audit, and the IDE carried a comment
+warning that it was "a property, not a verb", because every other "list what
+you have" answer here is a call. `PdfDocument.Signatures` and `Printer.Names`
+still break the rule and are left for when either is next changed.
+
+**One verb, one name, on the object it acts on.** A file read or written goes on
+`File` (`File.LoadCsv`, like `File.LoadJson`); text in and text out goes on the
+format (`Csv.Parse`, `Csv.Stringify`); handing something to the desktop goes on
+`Desktop` (`Desktop.OpenFile`, `Desktop.OpenUri`). A pair that undoes each
+other uses one pair of words everywhere (`Install`/`Uninstall` on both
+`Desktop.Entries` and `Desktop.Shortcut`). A name already used by another
+object for another act is not reused: `Text.Escape` did markup while `escape`
+meant URL encoding, so it became `Text.EscapeMarkup`.
+
+**A rename leaves a row behind.** Add `{ "Owner.Member", "the new spelling" }`
+to `bta_renamed_members` in `bta_language.c`. `Application.Replacements`
+publishes it, `bintana check` warns where the old name is written, and an
+uncaught `Text has no function Escape` names the new one. The old member is
+deleted, not kept as an alias.
+
 ## The traps that have cost time
 
 Each of these was a real bug in this repository.

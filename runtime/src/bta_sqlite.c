@@ -36,7 +36,7 @@
  *   Query(sql, params) -> rows        Execute(sql, params) -> { Changes, ... }
  *   Each(sql, params, fn) -> count    Transaction(fn)
  *   Columns(table) -> [{ Name, Type, Required, Key }]
- *   Tables                            Dialect -> { Placeholder, Quote, NewKey, ... }
+ *   Tables() -> [name]                Dialect -> { Placeholder, Quote, NewKey, ... }
  *
  * and gets `Table` and `Cursor` for nothing, both in `rad.js`. `Each` is the
  * one a driver cannot skip if it wants a cursor that never holds every row:
@@ -1124,8 +1124,10 @@ static JSValue conn_transaction(JSContext *ctx, JSValueConst this_val,
 
 /* ------------------------------------------------------ what is in there */
 
-static JSValue conn_get_tables(JSContext *ctx, JSValueConst this_val)
+static JSValue conn_tables(JSContext *ctx, JSValueConst this_val,
+                           int argc, JSValueConst *argv)
 {
+    (void)argc; (void)argv;
     BtaConn *c = conn_of(ctx, this_val);
     if (!c)
         return JS_EXCEPTION;
@@ -1394,10 +1396,11 @@ static const JSCFunctionListEntry conn_props[] = {
      *   whether it still is
      */
     JS_CGETSET_DEF("Open",    conn_get_open,    NULL),
-    /* Tables -> string[]
-     *   the tables and views, ordered
+    /* Tables() -> string[]
+     *   the tables and views, ordered. A method and not a property, since
+     *   it asks the database every time
      */
-    JS_CGETSET_DEF("Tables",  conn_get_tables,  NULL),
+    JS_CFUNC_DEF("Tables",      0, conn_tables),
     /* Query(sql, [params]) -> any[]
      *   the rows a statement answers, as **plain objects** — for the report,
      *   the `GROUP BY`, the join that is not one shape

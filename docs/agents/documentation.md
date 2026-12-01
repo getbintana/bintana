@@ -120,7 +120,7 @@ the whole signal.
   what is on the global object -- so a name added in the C or the prelude is in
   it by construction -- and `Widget.Members` says whether anything public hangs
   off it. A global **with members** must be in `api.json`, and a name with none
-  (the language's builtins, the prelude's helpers, `BTA_VERSION`) is not part of
+  (the language's builtins, the prelude's helpers) is not part of
   the surface and is demanded nowhere. That moved the count from 39 to 36 and
   retired the C parse, the prelude scan and `close_hatches`' `gone[]` from this
   check together -- three readings of the same set, each with its own way to be

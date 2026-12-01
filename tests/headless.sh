@@ -861,6 +861,72 @@ for host in "$BINTANA_CORE" "$BINTANA"; do
 done
 [[ $uri_ok == 1 ]] && echo "Desktop.OpenUri refuses a main's address the same way in both hosts"
 
+# --- Application with no display -------------------------------------------
+#
+# The members that ask the desktop (Inhibit, HasIcon, Icons, Theme,
+# DecorationLayout, IconFolders, OnSecondInstance) exist in a `main` in both
+# hosts and answer what the documentation promises for no display. The core
+# used to have none of them: `Application.Inhibit(…)` was a TypeError.
+nd_ok=1
+for host in "$BINTANA_CORE" "$BINTANA"; do
+    if ! "$host" tests/headless/projects/nodisplay >"$tmp/nd.out" 2>"$tmp/nd.err" ||
+       ! diff -u tests/headless/projects/nodisplay/expected.txt "$tmp/nd.out" >"$tmp/nd.diff"; then
+        echo "Application with no display under $host is not what it should be:" >&2
+        cat "$tmp/nd.diff" "$tmp/nd.err" >&2
+        nd_ok=0
+        fail=1
+    fi
+done
+[[ $nd_ok == 1 ]] && echo "Application answers the same with no display in both hosts"
+
+# --- What the language does not have, named by check ------------------------
+#
+# Every name in Application.Replacements is reported with its replacement --
+# including a call through it (`console.log`), which check used to miss
+# because it looked the whole dotted name up. The same lines from both hosts.
+ret_ok=1
+for host in "$BINTANA_CORE" "$BINTANA"; do
+    "$host" check tests/headless/projects/retired >"$tmp/ret.out" 2>&1
+    if ! diff -u tests/headless/projects/retired/expected.txt "$tmp/ret.out" >"$tmp/ret.diff"; then
+        echo "check under $host does not name what the language lacks:" >&2
+        cat "$tmp/ret.diff" >&2
+        ret_ok=0
+        fail=1
+    fi
+done
+[[ $ret_ok == 1 ]] && echo "check names what the language lacks, and what to write instead"
+
+# --- A member that was renamed, named at run time -----------------------------
+#
+# The engine says `Text has no function Escape`; the error report reads the
+# row in Application.Replacements and adds the new spelling -- for a global's
+# member, for one of Object's, and (by the member alone) for a toast's. A
+# member nobody renamed gets the engine's sentence and nothing else.
+ren_ok=1
+for host in "$BINTANA_CORE" "$BINTANA"; do
+    for pair in "global|Text.Escape is not part of this language: use Text.EscapeMarkup(text)" \
+                "object|Object.keys is not part of this language: use Dictionary.Keys(bag)" \
+                "instance|toast.Error is not part of this language: use AsError(), on the toast: Toast.New(text).AsError() (if it is a Toast)"; do
+        which=${pair%%|*} want=${pair#*|}
+        "$host" tests/headless/projects/renamed "$which" >"$tmp/ren.out" 2>"$tmp/ren.err"
+        if ! grep -qF -- "$want" "$tmp/ren.err"; then
+            echo "$host: a renamed member ($which) is not named at run time:" >&2
+            cat "$tmp/ren.err" >&2
+            ren_ok=0
+            fail=1
+        fi
+    done
+    "$host" tests/headless/projects/renamed unknown >"$tmp/ren.out" 2>"$tmp/ren.err"
+    if ! grep -qF "Text has no function Nonsense" "$tmp/ren.err" ||
+       grep -qF "not part of this language" "$tmp/ren.err"; then
+        echo "$host: a member nobody renamed got a hint, or lost the engine's sentence:" >&2
+        cat "$tmp/ren.err" >&2
+        ren_ok=0
+        fail=1
+    fi
+done
+[[ $ren_ok == 1 ]] && echo "a renamed member is named at run time in both hosts, and an unknown one is not"
+
 # --- Console through pipes ----------------------------------------------------
 #
 # The same program in both hosts, its stdin piped in and its two streams kept

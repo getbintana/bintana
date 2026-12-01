@@ -278,6 +278,42 @@ what to keep:
   Enter written for it. The Windows half (`ReadConsoleW`, `SetConsoleMode`) is
   compiled by the Windows CI and has not been run by hand yet.
 
+### Surface the documentation promised (the 2026-12-01 audit)
+
+- **A field set in a constructor is not surface.** `Widget.Members` reads the
+  prototype, so `Timer.Delay`/`Tick` and `FormPart.Name` -- written by `.form`s
+  and documented by hand -- were absent from `api.json` and completion.
+  `tests/widgets`' `PartSurface` holds every `FormPart.Properties(type)` to an
+  accessor with a description; with `Delay` made a field again it went red.
+- **A member that holds a callback is an accessor**, never an own property
+  created by the first assignment: `Logger.Handler` is a static `JSValue` with
+  its context, dup'd across the call and freed in `bta_logger_cleanup` before
+  the runtime goes (`JS_FreeRuntime` aborts otherwise). `Application.
+  OnSecondInstance` is a plain property in C and an accessor laid over it by
+  `rad.js`, which the C's `JS_GetPropertyStr` reads through.
+- **The no-display `Application` members are in `rad.js`**, installed only
+  where the host did not: JavaScript with fixed answers, so no C; checked by
+  `tests/headless/projects/nodisplay` against one expected output in both
+  hosts -- which is what showed the graphical host taking `HasIcon(3)`.
+- **`check` looks a dotted call up twice**: the whole name (`Object.keys` is
+  a row of its own) and then its first part, or `console.log(…)` slipped past
+  a table that has `console` (`tests/headless/projects/retired`).
+- **A renamed member is a row in `bta_renamed_members`**, published with the
+  rest by `Application.Replacements` (so `check` warns on `Text.Escape(…)`
+  with no other change) and read by `reference_hint` in `bta_error.c` for an
+  uncaught `TypeError`. The engine's sentence for a missing member is a patch
+  of ours -- `"<receiver> has no function <member>"` with the receiver as
+  written (`Text`, `Desktop.Shortcut`, `t`), or plain `not a function` for a
+  receiver that is a call (`Toast.New(x).Error()`). So a rename of an instance
+  member is matched on the member alone and hinted "if it is a Toast", and a
+  hint inside a *caught* error would need a second engine hook; it was not
+  worth a patch while `check` names it before any run.
+- **A property turned into a method fails late and far away**: `db.Tables.some`
+  is `db.Tables has no function some`, and no row can catch it, since the
+  member is still there. `ConnectionPart.Tables()` called the getter as a
+  function and had always thrown (`docs/plans/odbc-plan.md`); the rule now is
+  in `docs/extending.md`.
+
 ### A privileged task is a helper, not a window
 
 - **Polkit and UAC elevate a process, never a callback.** `Privilege.Run`

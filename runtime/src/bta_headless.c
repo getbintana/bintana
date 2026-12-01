@@ -186,6 +186,8 @@ static void install_application(JSContext *ctx, JSValueConst global,
                       JS_NewString(ctx, name ? name : ""));
     JS_SetPropertyStr(ctx, application, "Version",
                       JS_NewString(ctx, version ? version : ""));
+    JS_SetPropertyStr(ctx, application, "RuntimeVersion",
+                      JS_NewString(ctx, BTA_VERSION_STRING));
 
     /* The graphical host's directories, by the same id (`bta_app_dir`). */
     char *config = bta_app_dir(g_get_user_config_dir(), id, 0700);
@@ -532,8 +534,6 @@ static int run_check(int argc, char **argv)
     }
 
     JSValue global = JS_GetGlobalObject(ctx);
-    JS_SetPropertyStr(ctx, global, "BTA_VERSION",
-                      JS_NewString(ctx, BTA_VERSION_STRING));
     /* The checker is the runtime's own tool and not a project anybody wrote,
      * so its id is the runtime's: the same one `tools/check/project.btp`
      * declares, which is what the graphical road runs it as. */
@@ -658,7 +658,7 @@ static int run_check(int argc, char **argv)
  * members and the globals with the graphical host's. */
 static const char *const DRAWING_GLOBALS[] = { "Painter", "Drawing", "Bitmap" };
 static const char *const TEXT_MEASURES[]   = {
-    "Width", "Height", "Size", "Lines", "Escape", "IndexAt", "Bounds",
+    "Width", "Height", "Measure", "Lines", "EscapeMarkup", "IndexAt", "Bounds",
     "OffsetAt", "Font",
 };
 
@@ -746,6 +746,7 @@ static void core_cleanup(void)
     bta_http_cleanup();
     bta_keyring_cleanup();
     bta_network_cleanup();
+    bta_logger_cleanup();
     bta_socket_cleanup();
     bta_serial_cleanup();
 }
@@ -924,9 +925,6 @@ static int run_project(int argc, char **argv, bool testing, bool json,
     GPtrArray *libs = NULL, *sources = NULL;
     char    *name = NULL, *version = NULL, *startup = NULL, *entry_name = NULL;
     char    *id = NULL;
-
-    JS_SetPropertyStr(ctx, global, "BTA_VERSION",
-                      JS_NewString(ctx, BTA_VERSION_STRING));
 
     cfg = JS_ParseJSON(ctx, text, len, manifest);
     if (JS_IsException(cfg)) {

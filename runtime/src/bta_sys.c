@@ -813,84 +813,6 @@ static JSValue sys_file_info_in(JSContext *ctx, JSValueConst this_val,
 }
 BTA_CANCEL_SCOPED(sys_file_info, "File.Info")
 
-/*
- * File.Open(path) -- hand it to whatever the desktop opens that kind of file
- * with.
- *
- * The answer to "the IDE cannot edit this" that is not "then you cannot look at
- * it": a `README`, a `.tar` an export left behind, an `.svg` in `icons/`. What
- * opens each of those is the user's own choice, made once in their desktop, and
- * the program that knows it is the desktop.
- *
- * `GtkFileLauncher` and not `g_app_info_launch_default_for_uri`, which is the
- * older road: the launcher goes through the desktop's portal when there is one,
- * which is what makes this work inside a sandbox -- and is the same reason the
- * file choosers here are `GtkFileDialog`.
- *
- * **It answers before the file is open.** Launching is asynchronous and the
- * program that opens it is somebody else's; what this can promise is that the
- * request was made. A file that is not there is refused *here*, because that is
- * the failure a caller can do something about; anything after that goes to the
- * log, named.
- *
- * A web address is not this: `Desktop.OpenUri` hands an address to the desktop
- * (and `LinkButton` its own), and giving a *file* verb two meanings would be the
- * wrong place to put it.
- */
-#ifndef BTA_HEADLESS
-static void on_launched(GObject *source, GAsyncResult *result, gpointer data)
-{
-    GError *error = NULL;
-    char   *path  = data;
-
-    if (!gtk_file_launcher_launch_finish(GTK_FILE_LAUNCHER(source), result, &error) &&
-        !g_error_matches(error, GTK_DIALOG_ERROR, GTK_DIALOG_ERROR_DISMISSED))
-        g_warning("cannot open %s: %s", path,
-                  error ? bta_gerror_text(error) : "no application for it");
-
-    g_clear_error(&error);
-    g_free(path);
-    g_object_unref(source);
-}
-
-static JSValue sys_file_open(JSContext *ctx, JSValueConst this_val,
-                             int argc, JSValueConst *argv)
-{
-    const char *path = argc > 0 ? bta_file_path(ctx, argv[0], "File.Open") : NULL;
-    if (!path)
-        return JS_ThrowTypeError(ctx, "File.Open(path) needs a path");
-
-    if (!g_file_test(path, G_FILE_TEST_EXISTS)) {
-        JSValue e = bta_throw_text(ctx, "there is no %s to open", path);
-        JS_FreeCString(ctx, path);
-        return e;
-    }
-
-    GFile           *file     = g_file_new_for_path(path);
-    GtkFileLauncher *launcher = gtk_file_launcher_new(file);
-
-    /* Transient for whatever window is up, so a portal's chooser is a child of
-     * the application rather than a stray dialog. */
-    BtaApp    *app    = bta_current_app();
-    GtkWindow *parent = app && app->gapp
-                            ? gtk_application_get_active_window(app->gapp) : NULL;
-
-    gtk_file_launcher_launch(launcher, parent, NULL, on_launched, g_strdup(path));
-
-    g_object_unref(file);
-    JS_FreeCString(ctx, path);
-    return JS_UNDEFINED;
-}
-#else
-static JSValue sys_file_open(JSContext *ctx, JSValueConst this_val,
-                             int argc, JSValueConst *argv)
-{
-    (void)this_val; (void)argc; (void)argv;
-    return JS_ThrowPlainError(ctx, "File.Open needs a desktop, and this is the "
-                                   "console host");
-}
-#endif
-
 /* ------------------------------------------------------------- File.Watch
  *
  * Being told when a file changes underneath, which nothing here could ask
@@ -4860,7 +4782,7 @@ static const JSCFunctionListEntry screen_props[] = {
      *   mouse's way
      */
     JS_CGETSET_DEF("Touch",  screen_get_touch,  NULL),
-    /* Monitors()
+    /* Monitors() -> { X, Y, Width, Height, Scale, Name }[]
      *   every monitor: `X`/`Y` are where it sits in the desktop's
      *   coordinates, `Width`/`Height`/`Scale` are its own, and `Name` is the
      *   connector — `"HDMI-1"`, `"eDP-1"` — **a key to remember a choice by,
@@ -6158,15 +6080,6 @@ void bta_sys_init(JSContext *ctx, JSValue global)
      *   writable folder goes
      */
     JS_SetPropertyStr(ctx, file, "Delete", JS_NewCFunction(ctx, sys_file_delete, "Delete", 1));
-    /* Open(path)
-     *   hands the file to whatever the desktop opens that kind with. **It
-     *   answers before the file is open**: launching is asynchronous and the
-     *   program that opens it is somebody else's, so what this promises is
-     *   that the request was made. A file that is not there is refused
-     *   *here*, which is the failure a caller can do something about
-     */
-    JS_SetPropertyStr(ctx, file, "Open",
-                      JS_NewCFunction(ctx, sys_file_open, "Open", 1));
     /* Info(path, [cancellable]) -> { Size, Modified, Type, Icon, IsDir }
      *   `{ Size, Modified, Type, Icon, IsDir }`, or `null`. `.Type` is a
      *   content type you can test (`"image/png"`), `.Icon` is the name the

@@ -8,7 +8,7 @@
  *     Console.Write("Saving… ");                   // stdout, no newline
  *     Console.Error("no such file: " + path);      // stderr, no prefix
  *     Console.Status(`${done} of ${total}`);       // one line, rewritten
- *     if (Console.IsTerminal) …                    // a person, or a pipe?
+ *     if (Console.OutputIsTerminal) …                    // a person, or a pipe?
  *
  * **Two things and not one.** `Console` is the program talking to the
  * terminal: its output (`WriteLine`, `Write`), what it tells the person at it
@@ -660,11 +660,11 @@ static const JSCFunctionListEntry con_props[] = {
      *   not. A word it does not know is refused either way
      */
     JS_CFUNC_DEF("Style", 2, con_style),
-    /* IsTerminal -> boolean
+    /* OutputIsTerminal -> boolean
      *   whether stdout is a terminal: a person reading, rather than a pipe or
      *   a file. What decides whether output can be decorated
      */
-    JS_CGETSET_DEF("IsTerminal", con_get_out_tty, NULL),
+    JS_CGETSET_DEF("OutputIsTerminal", con_get_out_tty, NULL),
     /* InputIsTerminal -> boolean
      *   whether stdin is a terminal -- somebody to ask -- rather than a pipe
      *   or a file to read
@@ -706,7 +706,7 @@ void bta_console_init_worker(JSContext *ctx, JSValue global)
 {
     static const char *const keep[] = {
         "WriteLine", "Write", "Error", "Style",
-        "IsTerminal", "InputIsTerminal", "ErrorIsTerminal", "Width", "Colors",
+        "OutputIsTerminal", "InputIsTerminal", "ErrorIsTerminal", "Width", "Colors",
     };
     JSValue console = JS_NewObject(ctx);
 

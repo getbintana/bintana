@@ -24,7 +24,7 @@
  *
  * And three of them are runtime features this library asked for and was given --
  * a masthead (`Painter.Image`), a band that grows to fit its text
- * (`Text.Size`, and `Height: "Auto"` over it) and a document rather than a pile
+ * (`Text.Measure`, and `Height: "Auto"` over it) and a document rather than a pile
  * of pictures (`SavePdf`). They are asserted here the same way: off the page,
  * not off the API.
  */
@@ -773,7 +773,7 @@ class ReportTest extends Form {
      *
      * `Height: "Auto"`: the band is as tall as its own contents, which cannot be
      * known without measuring text -- and text could not be measured outside a
-     * `Draw` until `Text.Size` existed.
+     * `Draw` until `Text.Measure` existed.
      */
     testAuto() {
         const short = "one line";
@@ -807,7 +807,7 @@ class ReportTest extends Form {
               marks[2] - marks[1] >= (marks[1] - marks[0]) * 2,
               JSON.stringify(marks));
 
-        /* The measurement is the drawing's: `Text.Size` decided the height and
+        /* The measurement is the drawing's: `Text.Measure` decided the height and
          * `Text.Lines` broke the run, so the lines that land in the band are the
          * ones it was measured for. */
         const lines = Text.Lines(long, Text.Font, { Width: 200 });

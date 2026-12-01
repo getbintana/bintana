@@ -140,7 +140,7 @@ function Main() {
     const release = {
         version,
         numeric,
-        /* The Flatpak BaseApp's branch is BTA_VERSION's major.minor, which is
+        /* The Flatpak BaseApp's branch is the runtime version's major.minor, which is
          * the one number `tests/pack.sh` holds the manifests and
          * docs/installing.md to. */
         branch: parts[0] + "." + parts[1],
@@ -404,7 +404,7 @@ function commitMessage(v, steps) {
         lines.push("release.");
     }
     lines.push("");
-    lines.push(`The Flatpak BaseApp follows BTA_VERSION's major.minor to ${v.branch} -- its branch,`);
+    lines.push(`The Flatpak BaseApp follows the runtime version's major.minor to ${v.branch} -- its branch,`);
     lines.push("the two applications' base-version and docs/installing.md -- and its `tag:` names");
     lines.push("this release. CHANGELOG.md has the section, from `## Unreleased`.");
     lines.push("");

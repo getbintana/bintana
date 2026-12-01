@@ -8953,7 +8953,7 @@ static const JSCFunctionListEntry widget_props[] = {
      *   with no children, its face less border and padding
      */
     JS_CFUNC_DEF("ClientBounds", 1, w_client_bounds),
-    /* PropertyOptions(name)
+    /* PropertyOptions(name) -> string[]
      *   the exact strings that property accepts, or an empty list. What fills
      *   a drop-down in the property grid, and the reason a list of values is
      *   never typed twice

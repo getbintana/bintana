@@ -82,7 +82,7 @@ static const BtaReplacement bta_replacements[] = {
     { "queueMicrotask", "Timer.After(0, tick) — the delay comes first" },
     /*
      * Annex B, and not even that any more: `escape` is a URL encoding no
-     * standard recommends, with no caller anywhere here.  `Text.Escape` is markup
+     * standard recommends, with no caller anywhere here.  `Text.EscapeMarkup` is markup
      * and `Http` builds its own query strings, so the name is free to mislead and
      * nothing else.
      */
@@ -90,6 +90,53 @@ static const BtaReplacement bta_replacements[] = {
      * Console to put it in. A line of output is a member of the terminal it
      * goes to, beside the rest of what talks to that terminal. */
     { "print", "Console.WriteLine(...values) -- Console.Write leaves the line open" },
+    /* The runtime's version was the one global in capitals with a prefix; it
+     * is read beside the project's `Application.Version`, so it is there. */
+    { "BTA_VERSION", "Application.RuntimeVersion" },
+    /*
+     * **What a hand trained on the browser or on Node types first**, none of
+     * which this language has. They were refused already -- never installed,
+     * or taken away above -- but with *is not defined* and nothing else, the
+     * silence `print` had before it got its row. A row here does not take
+     * anything away that was there; it gives the refusal its sentence, and
+     * `bintana check` the same one. `""` where there is no honest neighbour.
+     */
+    { "Promise", "a callback: every verb that waits takes onDone (and onError) -- Timer.After(0, fn) for the next turn" },
+    { "console", "Console.WriteLine for the program's output, Logger.Info/Warning/Error for its diagnosis" },
+    { "fetch",   "Http.Get(url, onDone, onError) -- Http.GetWait(url) in a console tool" },
+    { "XMLHttpRequest", "Http.Get(url, onDone, onError)" },
+    { "atob",    "Bytes.FromBase64(text).ToText()" },
+    { "btoa",    "new Bytes(text).ToBase64()" },
+    { "performance", "new Stopwatch().Start(), and .Elapsed for the milliseconds" },
+    { "require", "export what another file needs and use it by its bare name; a library is named in project.btp's uses" },
+    { "process", "Application.Arguments, Environment.Get(name), Application.Quit(code)" },
+    { "window",  "a Form -- there is no web page here" },
+    { "document", "a Form and its controls -- there is no web page here" },
+    { "navigator", "Environment and Locale" },
+    { "alert",   "Message.Info(text)" },
+    { "localStorage", "Settings.Get(key, fallback) and Settings.Set(key, value)" },
+    { "setImmediate", "Timer.After(0, tick)" },
+    { "structuredClone", "a Record's Clone(), or JSON.parse(JSON.stringify(value)) for plain data" },
+    { "ArrayBuffer", "Bytes" },
+    { "DataView", "Bytes -- At(index) reads one byte" },
+    { "Uint8Array", "Bytes" },
+    { "Uint8ClampedArray", "Bytes" },
+    { "Int8Array", "" },
+    { "Uint16Array", "" },
+    { "Int16Array", "" },
+    { "Uint32Array", "" },
+    { "Int32Array", "" },
+    { "Float32Array", "" },
+    { "Float64Array", "" },
+    { "BigInt64Array", "" },
+    { "BigUint64Array", "" },
+    { "SharedArrayBuffer", "a Task's messages are copies; Lock.Hold(name, fn) for taking turns" },
+    { "Atomics", "Lock.Hold(name, fn)" },
+    { "Proxy", "" },
+    { "WeakRef", "" },
+    { "FinalizationRegistry", "" },
+    { "TextEncoder", "new Bytes(text) -- its UTF-8" },
+    { "TextDecoder", "bytes.ToText()" },
     { "escape",   "" },
     { "unescape", "" },
 };
@@ -126,6 +173,81 @@ static const BtaReplacement bta_object_replacements[] = {
     { "Object.isSealed",          "" },
     { "Object.isExtensible",      "" },
 };
+
+/*
+ * **Members this runtime renamed**, keyed `Owner.Member` like the `Object` rows,
+ * and what they are called now.
+ *
+ * A rename with no trace costs whoever had the old name an afternoon: the
+ * engine says `Text has no function Escape`, which is true and says nothing
+ * about `EscapeMarkup`. These rows are published with the rest by
+ * `Application.Replacements`, so `bintana check` names the new spelling before
+ * a run, and `bta_member_replacement_for` lets the error report name it after
+ * one. The old member is **gone**, not kept as an alias: two names for one verb
+ * is what the renames were for removing.
+ *
+ * The 2026-12-01 audit is where these came from; `CHANGELOG.md` says why each.
+ * `Toast.Error` is an instance's member -- `Toast.New(text).Error()` -- so the
+ * engine has no receiver name to put in front of it, and the row is read by the
+ * member alone (see `bta_member_replacement_for`).
+ */
+static const BtaReplacement bta_renamed_members[] = {
+    { "Text.Escape",  "Text.EscapeMarkup(text)" },
+    { "Text.Size",    "Text.Measure(text, [font], [options])" },
+    { "Csv.Format",   "Csv.Stringify(rows, [options])" },
+    { "Csv.Load",     "File.LoadCsv(path, [options])" },
+    { "Csv.Save",     "File.SaveCsv(path, rows, [options])" },
+    { "File.Open",    "Desktop.OpenFile(path)" },
+    { "Desktop.Shortcut.Write",  "Desktop.Shortcut.Install(id, entry)" },
+    { "Desktop.Shortcut.Remove", "Desktop.Shortcut.Uninstall(id)" },
+    { "Toast.Error",  "AsError(), on the toast: Toast.New(text).AsError()" },
+};
+
+/* Members of an instance, whose receiver the engine names by the variable that
+ * held it (`t has no function Error`) or not at all. Read by member name. */
+static const char *const bta_instance_owners[] = { "Toast" };
+
+/* What to write instead of `owner.member`, for a member that went from a
+ * global object or was renamed: the row's sentence, `""` when nothing replaces
+ * it, NULL when no row names it. `owner` is the engine's expression for the
+ * receiver -- `Text`, `Desktop.Shortcut`, `t` -- and an instance's member is
+ * matched on the member alone, answered with the owner in front so the reader
+ * can tell whether it is theirs. The answer is static or `g_strdup`'d into
+ * `*owned`, which the caller frees. */
+const char *bta_member_replacement_for(const char *owner, const char *member,
+                                       char **owned)
+{
+    *owned = NULL;
+    if (!owner || !member)
+        return NULL;
+
+    char *full = g_strconcat(owner, ".", member, NULL);
+    const char *use = NULL;
+    for (size_t i = 0; !use && i < G_N_ELEMENTS(bta_object_replacements); i++)
+        if (!strcmp(full, bta_object_replacements[i].name))
+            use = bta_object_replacements[i].use;
+    for (size_t i = 0; !use && i < G_N_ELEMENTS(bta_renamed_members); i++)
+        if (!strcmp(full, bta_renamed_members[i].name))
+            use = bta_renamed_members[i].use;
+    g_free(full);
+    if (use)
+        return use;
+
+    for (size_t o = 0; o < G_N_ELEMENTS(bta_instance_owners); o++) {
+        char *row = g_strconcat(bta_instance_owners[o], ".", member, NULL);
+        for (size_t i = 0; i < G_N_ELEMENTS(bta_renamed_members); i++)
+            if (!strcmp(row, bta_renamed_members[i].name)) {
+                *owned = g_strdup_printf("%s (if it is a %s)",
+                                         bta_renamed_members[i].use,
+                                         bta_instance_owners[o]);
+                break;
+            }
+        g_free(row);
+        if (*owned)
+            return *owned;
+    }
+    return NULL;
+}
 
 /*
  * The suffix a `ReferenceError` carries for a name this language took away.
@@ -183,6 +305,9 @@ JSValue bta_application_replacements(JSContext *ctx, JSValueConst this_val,
     for (size_t i = 0; i < G_N_ELEMENTS(bta_object_replacements); i++)
         JS_SetPropertyStr(ctx, out, bta_object_replacements[i].name,
                           JS_NewString(ctx, bta_object_replacements[i].use));
+    for (size_t i = 0; i < G_N_ELEMENTS(bta_renamed_members); i++)
+        JS_SetPropertyStr(ctx, out, bta_renamed_members[i].name,
+                          JS_NewString(ctx, bta_renamed_members[i].use));
     return out;
 }
 
@@ -630,7 +755,7 @@ void bta_class_of_name_init(JSContext *ctx, JSValueConst global)
  *
  * It is deliberately **not** a curated list of the runtime's own names: the answer
  * is what is on the global object, which is also `Math`, `JSON`, `Date`, `Map`,
- * `Timer`, `Confirm` and whatever a library installed. A completion engine wants
+ * `Timer`, `File` and whatever a library installed. A completion engine wants
  * all of them, and a caller that wanted only the runtime's own can ask
  * `Application.Libraries()` beside it.
  */

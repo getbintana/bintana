@@ -8444,7 +8444,7 @@ static const JSCFunctionListEntry table_props[] = {
      *   flat table says `RemoveRow(index)`
      */
     JS_CFUNC_DEF("RemoveNode", 1, table_remove_node),
-    /* Row(index)
+    /* Row(index) -> object
      *   that row's values, as the array it was given — including any it was
      *   given beyond the columns declared. Refused on an on-demand table
      */

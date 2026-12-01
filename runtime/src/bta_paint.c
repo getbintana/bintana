@@ -684,7 +684,7 @@ static JSValue painter_set_join(JSContext *ctx, JSValueConst this_val,
  * this is the same answer where the text is *drawn* rather than packed, and it
  * is what `lib/markdown` renders a paragraph with.
  *
- * `Width` wraps (the same wrap `Text.Size` has always measured with) and `Align`
+ * `Width` wraps (the same wrap `Text.Measure` has always measured with) and `Align`
  * is what the wrapped lines are aligned to inside it -- a right-aligned column
  * of numbers, a centred caption -- which is the one thing a caller could not do
  * for itself once Pango, and not the caller, is breaking the lines.
@@ -1570,13 +1570,13 @@ static PangoLayout *metrics_prepare(JSContext *ctx, const char *who,
     return ok ? l : NULL;
 }
 
-enum { TEXT_WIDTH, TEXT_HEIGHT, TEXT_SIZE, TEXT_LINES };
+enum { TEXT_WIDTH, TEXT_HEIGHT, TEXT_MEASURE, TEXT_LINES };
 
 static JSValue js_text_measure(JSContext *ctx, JSValueConst this_val,
                                int argc, JSValueConst *argv, int magic)
 {
     static const char *const NAMES[] = { "Text.Width", "Text.Height",
-                                         "Text.Size", "Text.Lines" };
+                                         "Text.Measure", "Text.Lines" };
 
     /*
      * **`Lines` and `Markup` are refused together**, and it is not a gap.
@@ -1610,7 +1610,7 @@ static JSValue js_text_measure(JSContext *ctx, JSValueConst this_val,
     if (magic == TEXT_HEIGHT)
         return JS_NewInt32(ctx, height);
 
-    if (magic == TEXT_SIZE) {
+    if (magic == TEXT_MEASURE) {
         JSValue out = JS_NewObject(ctx);
         JS_SetPropertyStr(ctx, out, "Width",  JS_NewInt32(ctx, width));
         JS_SetPropertyStr(ctx, out, "Height", JS_NewInt32(ctx, height));
@@ -1827,7 +1827,7 @@ static JSValue js_text_escape(JSContext *ctx, JSValueConst this_val,
                               int argc, JSValueConst *argv)
 {
     if (argc < 1)
-        return JS_ThrowTypeError(ctx, "Text.Escape(text) needs the text");
+        return JS_ThrowTypeError(ctx, "Text.EscapeMarkup(text) needs the text");
 
     const char *s = JS_ToCString(ctx, argv[0]);
     if (!s)
@@ -1901,27 +1901,27 @@ static const JSCFunctionListEntry text_props[] = {
      *   how tall — one line's height, or the whole block's when it wraps
      */
     JS_CFUNC_MAGIC_DEF("Height", 3, js_text_measure, TEXT_HEIGHT),
-    /* Size(text, [font], [options]) -> { Width, Height }
+    /* Measure(text, [font], [options]) -> { Width, Height, Lines }
      *   `{ Width, Height, Lines }` in **one** measurement, which is one
      *   layout instead of three
      */
-    JS_CFUNC_MAGIC_DEF("Size",   3, js_text_measure, TEXT_SIZE),
-    /* Lines(text, [font], [options])
+    JS_CFUNC_MAGIC_DEF("Measure", 3, js_text_measure, TEXT_MEASURE),
+    /* Lines(text, [font], [options]) -> string[]
      *   the lines it breaks into, as an array — for a caller that will draw
      *   them one by one. **Refused with `Markup`** — see below
      */
     JS_CFUNC_MAGIC_DEF("Lines",  3, js_text_measure, TEXT_LINES),
-    /* Escape(text) -> string
+    /* EscapeMarkup(text) -> string
      *   the text as markup that says exactly it: `&`, `<` and `>` escaped
      */
-    JS_CFUNC_DEF("Escape", 1, js_text_escape),
+    JS_CFUNC_DEF("EscapeMarkup", 1, js_text_escape),
     /* IndexAt(text, x, y, [font], [options]) -> number
      *   which character is at that point, as an index into the text **as it
      *   was laid out** — a markup run's tags already consumed. Above the text
      *   is `0` and below it is the end
      */
     JS_CFUNC_DEF("IndexAt", 5, js_text_index_at),
-    /* Bounds(text, from, to, [font], [options])
+    /* Bounds(text, from, to, [font], [options]) -> { X, Y, Width, Height }[]
      *   the rectangles covering those characters: `{ X, Y, Width, Height }`,
      *   one per line the range crosses and more than one on a line that
      *   changes direction
@@ -2455,11 +2455,11 @@ static const JSCFunctionListEntry painter_props[] = {
      *   instead
      */
     JS_CFUNC_DEF("Image", 5, painter_image),
-    /* TextWidth(text, [options])
+    /* TextWidth(text, [options]) -> number
      *   how wide it would be, which is how a label is right-aligned
      */
     JS_CFUNC_MAGIC_DEF("TextWidth",  2, painter_measure_js, MEASURE_WIDTH),
-    /* TextHeight(text, [options])
+    /* TextHeight(text, [options]) -> number
      *   how tall it would be. A chart asking for a line's height passes
      *   `"0"`; the same options, so a wrapped or styled run measures as what
      *   it will be
@@ -3118,7 +3118,7 @@ static const JSCFunctionListEntry area_props[] = {
      *   the drawing may have changed: ask again
      */
     JS_CFUNC_DEF("Redraw", 0, area_redraw),
-    /* Dump()
+    /* Dump() -> string
      *   the last frame as text, one call per line — empty until something has
      *   been drawn
      */

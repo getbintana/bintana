@@ -78,10 +78,6 @@ const ownKeys     = Object.keys;
 const objectProto = Object.prototype;
 const hasOwn      = objectProto.hasOwnProperty;
 
-/* BTA_VERSION is set from C, out of the one number CMakeLists declares. It was
- * a literal here while `project()` had no version at all, so the two could
- * differ and nothing would ever say so. */
-
 /* ------------------------------------------------------------------------
  * localeCompare, refused by name.
  *
@@ -142,6 +138,7 @@ defineProperty(String.prototype, "localeCompare", {
  * use it over `JSON.parse(File.Load(p))` — a syntax error in *something* is not
  * an answer. A UTF-8 BOM, or a UTF-16LE/BE file a Windows editor wrote, arrives
  * as the text it looks like: `File.Load` normalizes it before this parses it
+ * @returns {any}
  */
 File.LoadJson = function (path) {
     const text = File.Load(path);
@@ -216,6 +213,7 @@ File.SaveJson = function (path, value) {
  * the file as a [`Xml`](docs/reference/globals/Xml.md) document. **The error
  * names the file**, and the document's own declaration says what encoding it is
  * in: this reads bytes, unlike `Load`
+ * @returns {XmlDocument}
  */
 File.LoadXml = function (path) {
     try {
@@ -286,8 +284,10 @@ GLOBAL.Csv = {
 
     /**
      * the rows of a CSV text, each an array of strings. `options`:
-     * `Separator` (one character; `""` or absent finds it among `,` `;` tab
-     * `|`), `Quote` (default `"`). A last line break makes no empty row
+     * `Separator` (one character; `""` or absent finds it among comma,
+     * semicolon, tab and vertical bar), `Quote` (default `"`). A last line
+     * break makes no empty row
+     * @returns {string[][]}
      */
     Parse(text, options) {
         const o = csvOptions(options, "Parse");
@@ -324,28 +324,17 @@ GLOBAL.Csv = {
     },
 
     /**
-     * the rows of a CSV file, as `Parse` reads them. **The error names the
-     * file**
-     */
-    Load(path, options) {
-        const text = File.Load(path);
-        try {
-            return Csv.Parse(text, options);
-        } catch (e) {
-            throw new SyntaxError(`${path}: ${e.message}`);
-        }
-    },
-
-    /**
-     * rows (arrays of values) as CSV text. A value is quoted when it holds
-     * the separator, the quote, a line break or space at either end;
+     * rows (arrays of values) as CSV text -- the inverse of `Parse`, named the
+     * way `JSON.stringify` and `Xml.Stringify` are. A value is quoted when it
+     * holds the separator, the quote, a line break or space at either end;
      * `null` and `undefined` are empty, and a number is written as the
      * language writes it, never in the desktop's format. `options`:
      * `Separator` (default `,`), `Quote`, `LineEnd` (default LF)
+     * @returns {string}
      */
-    Format(rows, options) {
-        const o = csvOptions(options, "Format");
-        if (!Array.isArray(rows)) throw new TypeError(`Csv.Format: rows are an array, got ${typeof rows}`);
+    Stringify(rows, options) {
+        const o = csvOptions(options, "Stringify");
+        if (!Array.isArray(rows)) throw new TypeError(`Csv.Stringify: rows are an array, got ${typeof rows}`);
         const sep = o.Separator || ",", q = o.Quote;
         const one = (v) => {
             const s = v === null || v === undefined ? "" : String(v);
@@ -354,15 +343,40 @@ GLOBAL.Csv = {
             return needs ? q + s.split(q).join(q + q) + q : s;
         };
         return rows.map((r, i) => {
-            if (!Array.isArray(r)) throw new TypeError(`Csv.Format: row ${i} is not an array`);
+            if (!Array.isArray(r)) throw new TypeError(`Csv.Stringify: row ${i} is not an array`);
             return r.map(one).join(sep);
         }).join(o.LineEnd) + (rows.length ? o.LineEnd : "");
     },
+};
 
-    /** writes rows as a CSV file, as `Format` writes them */
-    Save(path, rows, options) {
-        File.Save(path, Csv.Format(rows, options));
-    },
+/*
+ * A CSV file is read and written by `File`, beside `LoadJson` and `LoadXml`:
+ * `Csv` turns text into rows and rows into text, and a path is `File`'s. These
+ * were `Csv.Load` and `Csv.Save` until the 2026-12-01 audit -- the one format
+ * whose file verbs lived on the format -- and `Application.Replacements` says so
+ * to a program that still calls them.
+ */
+
+/**
+ * the rows of a CSV file, as [`Csv.Parse`](docs/reference/globals/Csv.md)
+ * reads them, with the same `options`. **The error names the file**
+ * @returns {string[][]}
+ */
+File.LoadCsv = function (path, options) {
+    const text = File.Load(path);
+    try {
+        return Csv.Parse(text, options);
+    } catch (e) {
+        throw new SyntaxError(`${path}: ${e.message}`);
+    }
+};
+
+/**
+ * rows as a CSV file, atomically, as `Csv.Stringify` writes them with the same
+ * `options`
+ */
+File.SaveCsv = function (path, rows, options) {
+    File.Save(path, Csv.Stringify(rows, options));
 };
 
 /* ------------------------------------------------------------------------
@@ -408,6 +422,7 @@ GLOBAL.Settings = {
     /**
      * the value under `key`, or `fallback` when there is none — which is what
      * tells a missing setting from one that is `false`
+     * @returns {any}
      */
     Get(key, fallback) {
         const all = settingsAll();
@@ -426,9 +441,15 @@ GLOBAL.Settings = {
     /* Own keys only, the same rule and for the same reason as Dictionary.Has:
      * `"toString" in {}` is true, and a settings file nobody wrote a toString
      * into must not answer about Object.prototype. */
-    /** whether there is a value under `key` */
+    /**
+     * whether there is a value under `key`
+     * @returns {boolean}
+     */
     Has(key)    { return hasOwn.call(settingsAll(), key); },
-    /** every key there is a value under */
+    /**
+     * every key there is a value under
+     * @returns {string[]}
+     */
     Keys()      { return ownKeys(settingsAll()); },
     /** forgets the value under `key`, and writes the file */
     Delete(key) { delete settingsAll()[key]; return settingsFlush(); },
@@ -470,11 +491,101 @@ const partDesigning = new WeakMap();
  * project's own part would be added by the loader that knows its class. */
 const formPartTypes = {};
 
+/*
+ * **One `Application` in every host.** The graphical host installs the members
+ * that ask the desktop -- its icons, its theme, its title bar, holding off a
+ * suspend, a second instance -- in C. A host with no display (a `main`
+ * project, a `Task`'s thread) had none of them: `Application.Inhibit` was
+ * `undefined`, a `TypeError` where the documentation promised `{ Active: false }`.
+ * They are filled in here with the answers the documentation gives for no
+ * display, and only where the host did not install them, so the graphical
+ * host's are never replaced. Arguments are still checked: a mistake should be
+ * found the same in both hosts.
+ */
+if (typeof Application !== "undefined" && typeof Application.HasIcon === "undefined") {
+    const noDisplay = {
+        Inhibit(reason, what) {
+            if (typeof reason !== "string")
+                throw new TypeError("Application.Inhibit(reason, [what]): reason is the text the desktop shows");
+            return { Active: false, By: "", Release() {} };
+        },
+        HasIcon(name) {
+            if (typeof name !== "string")
+                throw new TypeError("HasIcon(name) expects a name");
+            return false;
+        },
+        Icons(contains) {
+            if (contains !== undefined && typeof contains !== "string")
+                throw new TypeError("Application.Icons([contains]) expects text to look for");
+            return [];
+        },
+    };
+    for (const name of ownKeys(noDisplay))
+        defineProperty(Application, name, { value: noDisplay[name], writable: false,
+                                            enumerable: true, configurable: false });
+
+    let theme = "", folders = [];
+    defineProperty(Application, "Theme", {
+        enumerable: true,
+        get() { return theme; },
+        set(v) {
+            if (v !== "" && v !== "dark" && v !== "light")
+                throw new RangeError(`Application.Theme: "dark", "light" or "" -- not ${String(v)}`);
+            theme = v;
+        },
+    });
+    defineProperty(Application, "DecorationLayout", { enumerable: true, get() { return ""; } });
+    defineProperty(Application, "IconFolders", {
+        enumerable: true,
+        get() { return folders.slice(); },
+        set(v) {
+            if (!Array.isArray(v) || v.some((f) => typeof f !== "string"))
+                throw new TypeError("Application.IconFolders: expected a list of folders");
+            folders = v.slice();
+        },
+    });
+}
+
+/*
+ * `OnSecondInstance` is the same accessor in both hosts. The graphical host
+ * installs it as a plain property holding `null` -- which took a 5 as readily
+ * as a function and only found out when a second instance came -- and its C
+ * reads it with an ordinary property get, which an accessor answers.
+ */
+if (typeof Application !== "undefined") {
+    const was = ownDescriptor(Application, "OnSecondInstance");
+    if (!was || hasOwn.call(was, "value")) {
+        let second = was && typeof was.value === "function" ? was.value : null;
+        defineProperty(Application, "OnSecondInstance", {
+            enumerable: true,
+            configurable: true,
+            get() { return second; },
+            set(fn) {
+                if (fn !== null && fn !== undefined && typeof fn !== "function")
+                    throw new TypeError("Application.OnSecondInstance: expected a function, or null");
+                second = fn || null;
+            },
+        });
+    }
+}
+
 GLOBAL.FormPart = class FormPart {
 
     constructor() {
-        /** the name the form reaches it by; the prefix of its handlers */
-        this.Name = "";
+        this._name = "";
+    }
+
+    /*
+     * An accessor, as `Delay` is on `Timer`: a field set in the constructor is
+     * no part of the class's surface, so `Name` -- the first property every
+     * part has -- was missing from `Widget.Members` of every part type.
+     */
+    /** the name the form reaches it by; the prefix of its handlers */
+    get Name() { return this._name; }
+    set Name(v) {
+        if (typeof v !== "string")
+            throw new TypeError(`${this.constructor.name}.Name: expected a name, not ${typeof v}`);
+        this._name = v;
     }
 
     /** the form this part belongs to, or `null` when it is a bare object */
@@ -677,10 +788,42 @@ GLOBAL.Timer = class Timer extends FormPart {
 
     constructor(delay = 1000, tick = null) {
         super();
-        this.Delay = delay;
-        this.Tick  = tick;
         this._id   = null;
         this._enabled = false;
+        this.Delay = delay;
+        this.Tick  = tick;
+    }
+
+    /*
+     * Accessors and not fields, so they are part of the class's surface:
+     * `Widget.Members("Timer")` reads the prototype, and two fields set in the
+     * constructor were invisible to it, to `api.json` and to completion while
+     * the `.form` wrote `Delay` and the documentation described both.
+     */
+    /**
+     * milliseconds between two ticks -- or before the one tick of `Once` and
+     * `After`. A number of 0 or more, `Infinity` included (armed, and never
+     * due); anything else is refused. A running timer takes a new `Delay` at
+     * its next `Start`
+     */
+    get Delay() { return this._delay; }
+    set Delay(ms) {
+        const n = Number(ms);
+        if (typeof ms === "boolean" || ms === null || ms === "" || Number.isNaN(n) || n < 0)
+            throw new RangeError(`Timer.Delay: expected milliseconds, 0 or more -- not ${String(ms)}`);
+        this._delay = n;
+    }
+
+    /**
+     * the function called on each tick, before the `Tick` event is raised;
+     * `null` for none. A timer in a `.form` usually has none and is handled
+     * by `<Name>_Tick` instead
+     */
+    get Tick() { return this._tick; }
+    set Tick(fn) {
+        if (fn !== null && fn !== undefined && typeof fn !== "function")
+            throw new TypeError(`Timer.Tick: expected a function or null, not ${typeof fn}`);
+        this._tick = fn || null;
     }
 
     /** whether it is running; assigning starts or stops it */
@@ -700,6 +843,7 @@ GLOBAL.Timer = class Timer extends FormPart {
     /**
      * starts it, after `delay` when one is given, else after its own `Delay`;
      * answers the timer
+     * @returns {Timer}
      */
     Start(delay) {
         if (delay !== undefined) this.Delay = delay;
@@ -709,7 +853,10 @@ GLOBAL.Timer = class Timer extends FormPart {
         return this;
     }
 
-    /** stops it; answers the timer */
+    /**
+     * stops it; answers the timer
+     * @returns {Timer}
+     */
     Stop() {
         if (this._id !== null) clearTimer(this._id);
         this._id = null;
@@ -718,7 +865,10 @@ GLOBAL.Timer = class Timer extends FormPart {
     }
 
     /* Fires once and does not repeat: the other half of what timers are for. */
-    /** fire one more time and stop */
+    /**
+     * fire one more time and stop
+     * @returns {Timer}
+     */
     Once(delay) {
         if (delay !== undefined) this.Delay = delay;
         this.Stop();
@@ -749,11 +899,13 @@ GLOBAL.Timer = class Timer extends FormPart {
      * runs `tick` once after `delay` milliseconds, and answers the `Timer`, so
      * what was started can be stopped. `Timer.After(0, fn)` is how GTK is given
      * a frame
+     * @returns {Timer}
      */
     static After(delay, tick) { return new Timer(delay, Timer.ticking(tick, "After")).Once(); }
     /**
      * runs `tick` every `delay` milliseconds until it is stopped, and answers
      * the `Timer`
+     * @returns {Timer}
      */
     static Every(delay, tick) { return new Timer(delay, Timer.ticking(tick, "Every")).Start(); }
 
@@ -855,7 +1007,7 @@ GLOBAL.Toast = class Toast {
 
     /**
      * how long it stays, in seconds; `0` keeps it until its ✕, its action or
-     * `Toast.Dismiss()`. The default is 3, or 6 after `Error()`. Answers the
+     * `Toast.Dismiss()`. The default is 3, or 6 after `AsError()`. Answers the
      * toast
      */
     Duration(seconds) {
@@ -866,8 +1018,12 @@ GLOBAL.Toast = class Toast {
         return this;
     }
 
-    /** an error: an error icon before the words, and six seconds instead of three; answers the toast */
-    Error() {
+    /**
+     * the toast as an error: an error icon before the words, and six seconds
+     * instead of three; answers the toast. `As` because the builder's other
+     * verbs are settings, and `Error` read as a constructor of one
+     */
+    AsError() {
         this.error = true;
         return this;
     }
@@ -1118,7 +1274,7 @@ class ConnectionPart extends FormPart {
     /** a record class over a table: `Table("clients", Client)` */
     Table(name, of)             { return this.Db.Table(name, of); }
     /** every table name */
-    Tables()                    { return this.Db.Tables; }
+    Tables()                    { return this.Db.Tables(); }
     /** the columns of one table */
     Columns(table)              { return this.Db.Columns(table); }
     /** one transaction around `fn` */
@@ -1273,7 +1429,7 @@ class ModelPart extends FormPart {
         /* There already, under any case: `IF NOT EXISTS` is not every
          * engine's (SQL Server has none), and the catalogue is. */
         const lower = `${table}`.toLowerCase();
-        if (this.Db.Tables.some((t) => `${t}`.toLowerCase() === lower))
+        if (this.Db.Tables().some((t) => `${t}`.toLowerCase() === lower))
             return this;
 
         const columns = [];
@@ -2661,7 +2817,10 @@ GLOBAL.Stopwatch = class Stopwatch {
 
     /* Starting one that is already running is not an error and must not restart
      * it: a Start button pressed twice is one intention said twice. */
-    /** starts measuring, or goes on from where it stopped; answers the watch */
+    /**
+     * starts measuring, or goes on from where it stopped; answers the watch
+     * @returns {Stopwatch}
+     */
     Start() {
         if (!this.#on) {
             this.#from = monotonicNow();
@@ -2670,7 +2829,10 @@ GLOBAL.Stopwatch = class Stopwatch {
         return this;
     }
 
-    /** stops measuring and keeps `Elapsed`; answers the watch */
+    /**
+     * stops measuring and keeps `Elapsed`; answers the watch
+     * @returns {Stopwatch}
+     */
     Stop() {
         if (this.#on) {
             this.#held += monotonicNow() - this.#from;
@@ -2680,7 +2842,10 @@ GLOBAL.Stopwatch = class Stopwatch {
     }
 
     /* Back to zero, and stopped -- what the button next to Start means. */
-    /** back to zero, running or not; answers the watch */
+    /**
+     * back to zero, running or not; answers the watch
+     * @returns {Stopwatch}
+     */
     Reset() {
         this.#held = 0;
         this.#from = 0;
@@ -3831,13 +3996,19 @@ function dictionaryBag(bag, verb) {
 
 GLOBAL.Dictionary = {
 
-    /** the keys */
+    /**
+     * the keys
+     * @returns {string[]}
+     */
     Keys(bag) {
         const held = dictionaryBag(bag, "Keys");
         return held ? ownKeys(held) : [];
     },
 
-    /** the values */
+    /**
+     * the values
+     * @returns {any[]}
+     */
     Values(bag) {
         const held = dictionaryBag(bag, "Values");
         return held ? ownKeys(held).map((key) => held[key]) : [];
@@ -3853,14 +4024,20 @@ GLOBAL.Dictionary = {
      * The cost is that it does not destructure, and it is paid in exactly one
      * place in this repository.
      */
-    /** `[{ Key, Value }, …]` */
+    /**
+     * `[{ Key, Value }, …]`
+     * @returns {{ Key, Value }[]}
+     */
     Entries(bag) {
         const held = dictionaryBag(bag, "Entries");
         if (!held) return [];
         return ownKeys(held).map((key) => ({ Key: key, Value: held[key] }));
     },
 
-    /** how many keys */
+    /**
+     * how many keys
+     * @returns {number}
+     */
     Count(bag) {
         const held = dictionaryBag(bag, "Count");
         return held ? ownKeys(held).length : 0;
@@ -3871,7 +4048,10 @@ GLOBAL.Dictionary = {
      * a dictionary that answered that about a bag nobody put a `toString` in
      * would be answering about the prototype instead of about the data.
      */
-    /** whether that key is there */
+    /**
+     * whether that key is there
+     * @returns {boolean}
+     */
     Has(bag, key) {
         const held = dictionaryBag(bag, "Has");
         return held ? hasOwn.call(held, key) : false;
@@ -4152,21 +4332,30 @@ GLOBAL.Regex = class Regex {
     /** the pattern, as it was written */
     get Pattern() { return this.#pattern; }
 
-    /** whether it matches at all */
+    /**
+     * whether it matches at all
+     * @returns {boolean}
+     */
     IsMatch(text) {
         this.#re.lastIndex = 0;
         return this.#re.test(String(text));
     }
 
     /* The first match at or after `start`, or `null`. */
-    /** the first match at or after `start`, or `null` */
+    /**
+     * the first match at or after `start`, or `null`
+     * @returns {{ Value, Index, Length, Groups } or null}
+     */
     Match(text, start = 0) {
         this.#re.lastIndex = Math.max(0, start);
         const found = this.#re.exec(String(text));
         return found ? new Match(found) : null;
     }
 
-    /** every match, for a `for…of` */
+    /**
+     * every match, for a `for…of`
+     * @returns {{ Value, Index, Length, Groups }[]}
+     */
     Matches(text) {
         const subject = String(text);
         const out     = [];
@@ -4218,6 +4407,7 @@ GLOBAL.Regex = class Regex {
      * `m.Groups[1]`, not a second parameter -- that answers text or a number;
      * a function declaring more parameters, or answering anything else, is
      * refused
+     * @returns {string}
      */
     Replace(text, replacement, count) {
         const subject = String(text);
@@ -4254,7 +4444,10 @@ GLOBAL.Regex = class Regex {
     /* What the matches separate.  Captured groups land in the result too, which
      * is .NET's answer and the useful one: it is how a split keeps what it split
      * on. */
-    /** the pieces between the matches */
+    /**
+     * the pieces between the matches
+     * @returns {string[]}
+     */
     Split(text) {
         const subject = String(text);
         const out     = [];
@@ -4277,7 +4470,10 @@ GLOBAL.Regex = class Regex {
      * `\bButton1\b` in its source, and a control called `a.b` is a pattern that
      * matches something else, while one called `Btn(` does not compile at all.
      */
-    /** the text as a **literal** inside a pattern */
+    /**
+     * the text as a **literal** inside a pattern
+     * @returns {string}
+     */
     static Escape(text) {
         let out = "";
         for (const c of String(text)) {
@@ -4919,6 +5115,7 @@ GLOBAL.Field = {
      */
     /**
      * every kind a field can be, by name
+     * @returns {string[]}
      */
     Kinds: () => ownKeys(FIELD_KINDS).slice(),
 
@@ -5567,6 +5764,7 @@ GLOBAL.Record = class Record {
     /**
      * a plain object — **what differs from the start**, or everything with
      * `true`
+     * @returns {object}
      */
     Serialize(all) {
         const fields = this.#fields();
@@ -5669,6 +5867,7 @@ GLOBAL.Record = class Record {
     /**
      * what is wrong with what the record holds **now** — a different question,
      * and the one a form asks before saving
+     * @returns {string[]}
      */
     Validate() { return Record.#complaints(this, ""); }
 
@@ -5785,7 +5984,10 @@ GLOBAL.Record = class Record {
         return out;
     }
 
-    /** the fields, as a widget answers its properties */
+    /**
+     * the fields, as a widget answers its properties
+     * @returns {string[]}
+     */
     PropertyNames() { return ownKeys(this.#fields()); }
 
     /* The values a field accepts, or none -- the same answer a widget gives, so
@@ -5818,6 +6020,7 @@ GLOBAL.Record = class Record {
     /**
      * `{ Kind, Column, Key }`: what a field *is*, for whoever maps it onto
      * something else
+     * @returns {{ Kind, Column, Key }}
      */
     PropertyInfo(name) {
         const field = this.#fields()[name];
@@ -5832,7 +6035,7 @@ GLOBAL.Record = class Record {
     }
 
     /* One line per field, for reading with eyes rather than with a parser. */
-    /** prints what it holds */
+    /** what it holds, one field per line, as text: `Console.WriteLine(r.Dump())` shows it */
     Dump() {
         const fields = this.#fields();
         const lines  = [`${this.constructor.name}`];
@@ -5858,6 +6061,7 @@ GLOBAL.Record = class Record {
      * shape is built in code. **The file**, because it is a document like a
      * `.form`: what the tree shows and a dialog edits. Two files claiming the
      * class refuse by name
+     * @returns {string}
      */
     static File(type) {
         if (!isRecordClass(type))
@@ -5877,6 +6081,7 @@ GLOBAL.Record = class Record {
     /**
      * the type's shape as the document a `.record` file holds, ready for
      * `JSON.stringify`
+     * @returns {object}
      */
     static Shape(type) {
         if (!isRecordClass(type))
@@ -6401,7 +6606,10 @@ GLOBAL.Record = class Record {
      * with elements that are not `minOccurs="0"` needs.  A `key` is written
      * either way: identity is not a value the file may drop.
      */
-    /** a new element: what differs from the start, or every field */
+    /**
+     * a new element: what differs from the start, or every field
+     * @returns {XmlNode}
+     */
     ToXml(all) {
         const shape = Record.#xmlOf(this.constructor);
 
@@ -7186,6 +7394,7 @@ GLOBAL.Table = class Table {
      */
     /**
      * the filter is **SQL**; anything after it (`ORDER BY`, `LIMIT`) goes too
+     * @returns {Record[]}
      */
     Where(sql, ...params) {
         this.#fit();
@@ -7205,6 +7414,7 @@ GLOBAL.Table = class Table {
     /**
      * a [`Cursor`](docs/reference/globals/Database.md) over the rows a filter
      * matches, each a record; the filter is `Where`'s, `ORDER BY` included
+     * @returns {Cursor}
      */
     Cursor(sql, ...params) {
         this.#fit();
@@ -7239,7 +7449,10 @@ GLOBAL.Table = class Table {
         return rec;
     }
 
-    /** every row, as records */
+    /**
+     * every row, as records
+     * @returns {Record[]}
+     */
     All() { return this.Where(null); }
 
     /*
@@ -7249,7 +7462,10 @@ GLOBAL.Table = class Table {
      * declared -- which is the order `#keys` answers in, so the two cannot
      * disagree.
      */
-    /** one record or `null`; one value per key field, in declaration order */
+    /**
+     * one record or `null`; one value per key field, in declaration order
+     * @returns {Record or null}
+     */
     Find(...key) {
         this.#fit();
 
@@ -7272,7 +7488,10 @@ GLOBAL.Table = class Table {
 
     /* How many, which is a number and not a list of records nobody asked to
      * build. The same filter `Where` takes. */
-    /** a number, building no records */
+    /**
+     * a number, building no records
+     * @returns {number}
+     */
     Count(sql, ...params) {
         this.#fit();
 
@@ -7538,6 +7757,7 @@ if (GLOBAL.Connection) {
     /**
      * a [`Table`](docs/reference/globals/Database.md): the rows of `name` as
      * records of `Shape`
+     * @returns {Table}
      */
     GLOBAL.Connection.prototype.Table = function (name, of) {
         return new GLOBAL.Table(this, name, of);
@@ -7546,6 +7766,7 @@ if (GLOBAL.Connection) {
     /**
      * a [`Cursor`](docs/reference/globals/Database.md): the rows a statement
      * answers, counted, and read a window at a time
+     * @returns {Cursor}
      */
     GLOBAL.Connection.prototype.Cursor = function (sql, params, options) {
         return new GLOBAL.Cursor(this, sql, params, options);
@@ -7650,7 +7871,10 @@ GLOBAL.Cursor = class Cursor {
         return this.#rows[index - this.#from];
     }
 
-    /** `count` rows from `start`, fewer at the end; read in one statement */
+    /**
+     * `count` rows from `start`, fewer at the end; read in one statement
+     * @returns {object[]}
+     */
     Rows(start, count) {
         if (!Number.isInteger(start) || start < 0)
             throw new RangeError("Cursor: Rows(start, count) starts at a row, 0 or more");
@@ -7662,6 +7886,7 @@ GLOBAL.Cursor = class Cursor {
     /**
      * every row, one at a time, `fn(row)` for each; `false` from `fn` stops.
      * Answers how many were handed over. Never holds them all
+     * @returns {number}
      */
     Each(fn) {
         if (typeof fn !== "function")

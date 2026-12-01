@@ -17,7 +17,7 @@
  * the file said; this file decides what each column means.
  *
  * **`-` is stdin**, the Unix convention: `Console.ReadAll()` is the whole of
- * what was piped in, and `Csv.Parse` reads it as `Csv.Load` reads a file. It
+ * what was piped in, and `Csv.Parse` reads it as `File.LoadCsv` reads a file. It
  * is asked for by name rather than guessed from stdin not being a terminal --
  * under cron or CI stdin is often an empty pipe, and a report that read
  * nothing from it would be no report. What the program says goes to the right
@@ -104,7 +104,7 @@ function Main() {
  * 1-based row that could not be read, before anything is drawn. */
 function read(input) {
     const path = input === "-" ? "stdin" : input;
-    const rows = input === "-" ? Csv.Parse(Console.ReadAll()) : Csv.Load(input);
+    const rows = input === "-" ? Csv.Parse(Console.ReadAll()) : File.LoadCsv(input);
     if (!rows.length)
         throw new Error(`${path}: the file is empty`);
 

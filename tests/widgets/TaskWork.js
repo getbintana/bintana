@@ -300,7 +300,8 @@ class TaskWork extends Task {
          * opens in the working directory instead. */
         if (msg.mode === "dirs")
             return { id: Application.Id, config: Application.ConfigDirectory,
-                     data: Application.DataDirectory, cache: Application.CacheDirectory };
+                     data: Application.DataDirectory, cache: Application.CacheDirectory,
+                     runtime: Application.RuntimeVersion };
 
         /* Bytes cross as base64 under a tag, and come back a Bytes. */
         if (msg.mode === "bytes")

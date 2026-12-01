@@ -130,7 +130,7 @@ export class Tooltip {
     valueMarkup(word, value) {
         const text = String(value);
         const cut  = text.length > 600 ? `${text.slice(0, 600)}…` : text;
-        return `<b>${Text.Escape(word)}</b> = <tt>${Text.Escape(cut)}</tt>`;
+        return `<b>${Text.EscapeMarkup(word)}</b> = <tt>${Text.EscapeMarkup(cut)}</tt>`;
     }
 
     open(ed, x, y, word, markup) {
@@ -158,14 +158,14 @@ export class Tooltip {
      * says -- the reference's own markdown is characters to this control, and
      * a tooltip that reads `**which is not a selection**` is worse than none. */
     markup(info) {
-        const head = `<b>${Text.Escape(info.Title)}</b>` +
-                     (info.Signature ? ` ${Text.Escape(info.Signature)}` : "");
+        const head = `<b>${Text.EscapeMarkup(info.Title)}</b>` +
+                     (info.Signature ? ` ${Text.EscapeMarkup(info.Signature)}` : "");
         const doc  = (info.Doc || "")
                         .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
                         .replace(/\*\*|`/g, "");
         if (!doc)
             return head;
-        const lines = doc.split("\n").map((l) => Text.Escape(l.trim())).filter((l) => l);
+        const lines = doc.split("\n").map((l) => Text.EscapeMarkup(l.trim())).filter((l) => l);
         return `${head}\n${lines.join("<br/>")}`;
     }
 

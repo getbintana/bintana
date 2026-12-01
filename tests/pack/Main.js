@@ -145,7 +145,7 @@ function Main() {
     eq("the manifest is the application's", manifest.id, "io.github.getbintana.Notes");
     eq("built on the shared base", manifest.base, "io.github.getbintana.BaseApp");
     eq("at the runtime's own release", manifest["base-version"],
-       BTA_VERSION.split(".").slice(0, 2).join("."));
+       Application.RuntimeVersion.split(".").slice(0, 2).join("."));
     eq("running one command", manifest.command, "bintana-notes");
     check("with sandbox permissions of its own",
           Array.isArray(manifest["finish-args"]) && manifest["finish-args"].length > 0,
@@ -455,7 +455,7 @@ function checkRename(root) {
 }
 
 /* The BaseApp's branch is written by hand in the manifests and the manual,
- * and `Package` derives it from `BTA_VERSION`: the two have to agree, or a
+ * and `Package` derives it from `Application.RuntimeVersion`: the two have to agree, or a
  * package asks for a base nobody built. */
 function checkBaseVersion() {
     const tree = File.Join(Application.Directory, "..", "..");

@@ -53,8 +53,8 @@ export class CallTip {
         let at = info.Index;
         if (at >= parts.length && parts.length && parts[parts.length - 1].startsWith("..."))
             at = parts.length - 1;
-        const shown = parts.map((p, i) => i === at ? `<b>${Text.Escape(p)}</b>` : Text.Escape(p));
-        return `${Text.Escape(info.Name)}(${shown.join(", ")})`;
+        const shown = parts.map((p, i) => i === at ? `<b>${Text.EscapeMarkup(p)}</b>` : Text.EscapeMarkup(p));
+        return `${Text.EscapeMarkup(info.Name)}(${shown.join(", ")})`;
     }
 
     /* A parameter list split at its top-level commas, so `[{ A, B }]` is one. */

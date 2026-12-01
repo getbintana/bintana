@@ -226,7 +226,7 @@ time `bintana-meta --dump` writes `check/widgets.json` from the real class rows,
 their property tables, both preludes and the generated signatures;
 `runtime/js/widget-meta.js` reads that document and answers `Widget.*` from it.
 `bta_sys.c` is compiled with `BTA_HEADLESS`, which leaves `Screen`, `Dialog`,
-`Clipboard` and the GTK `File.Open` out and keeps `File`, `Directory`, `Exec`,
+`Clipboard` and the GTK launcher behind `Desktop.OpenFile` out and keeps `File`, `Directory`, `Exec`,
 `Hash` and `Environment`. **`bta_project.c` is the boot both hosts share**:
 `project.btp`, `uses`, the six-place library search and the order sources load
 in. It has no toolkit in it, so `bintana` resolves a library the same

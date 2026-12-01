@@ -7913,7 +7913,7 @@ static const JSCFunctionListEntry http_server_props[] = {
      *   `""` until `Start`, the real one after, and empty again after `Stop`
      */
     JS_CGETSET_DEF("Url",        http_server_get_url, NULL),
-    /* Start()
+    /* Start() -> Stopwatch
      *   listens; throws naming the reason (a busy port says which one). A
      *   second `Start` is refused
      */

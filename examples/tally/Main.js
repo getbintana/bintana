@@ -15,7 +15,7 @@
  *            there (`Console.InputIsTerminal`). Reading a terminal would wait
  *            for Ctrl+D, which nobody guesses.
  *   stdout   the answer, with `Console.WriteLine`: a line per word. **What it looks like
- *            depends on who reads it.** On a terminal (`Console.IsTerminal`)
+ *            depends on who reads it.** On a terminal (`Console.OutputIsTerminal`)
  *            the counts get a bar as wide as the terminal allows
  *            (`Console.Width`) and the header is bold (`Console.Style`, which
  *            does nothing where colour is not allowed). Piped or redirected,
@@ -97,7 +97,7 @@ function Main() {
         .sort((a, b) => b[1] - a[1] || Locale.Compare(a[0], b[0]))
         .slice(0, top);
 
-    if (!Console.IsTerminal) {
+    if (!Console.OutputIsTerminal) {
         for (const [w, n] of ranked) Console.WriteLine(`${n}\t${w}`);
         return;
     }

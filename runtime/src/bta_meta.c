@@ -282,8 +282,6 @@ int main(int argc, char **argv)
     JS_SetPropertyStr(ctx, console, "WriteLine",
                       JS_NewCFunction(ctx, meta_print, "WriteLine", 1));
     JS_SetPropertyStr(ctx, global, "Console", console);
-    JS_SetPropertyStr(ctx, global, "BTA_VERSION",
-                      JS_NewString(ctx, BTA_VERSION_STRING));
 
     /* The class rows and their property tables. No GtkWidget is made. */
     bta_widgets_init(ctx, global);

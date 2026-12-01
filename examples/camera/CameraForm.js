@@ -393,7 +393,7 @@ class CameraForm extends Form {
     /* The desktop's viewer or player, whichever it has for the kind. */
     BtnLast_Click() {
         if (this._last)
-            File.Open(this._last);
+            Desktop.OpenFile(this._last);
     }
 
     /* ------------------------------------------------------------ the rest */

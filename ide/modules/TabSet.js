@@ -742,7 +742,7 @@ export class TabSet {
              * taken all of what this file now says: it runs an earlier text. */
             const behind = this.ide.debugger_ && this.ide.debugger_.behind(name);
             state.label.Markup  = behind;
-            state.label.Text    = behind ? `<i>${Text.Escape(text)}</i>` : text;
+            state.label.Text    = behind ? `<i>${Text.EscapeMarkup(text)}</i>` : text;
             state.label.Tooltip = behind
                 ? Locale.Text("The running program uses an earlier version of this file; start it again to use this one")
                 : "";

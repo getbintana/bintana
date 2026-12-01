@@ -2564,7 +2564,7 @@
           "Kind": "Method",
           "Params": 0,
           "Signature": "()",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "the last frame as text, one call per line — empty until something has been drawn",
           "Native": true
         },
@@ -10095,7 +10095,7 @@
           "Kind": "Method",
           "Params": 1,
           "Signature": "(index)",
-          "Returns": "",
+          "Returns": "object",
           "Doc": "that row's values, as the array it was given — including any it was given beyond the columns declared. Refused on an on-demand table",
           "Native": true
         },
@@ -12545,7 +12545,7 @@
           "Params": 0,
           "Signature": "()",
           "Returns": "",
-          "Doc": "prints the whole subtree with the geometry GTK really allocated. **Reach for this instead of a screenshot**, in a test and while working",
+          "Doc": "the whole subtree with the geometry GTK really allocated, as text -- one control per line, indented by depth: `Console.WriteLine(w.Dump())` shows it. **Reach for this instead of a screenshot**, in a test and while working",
           "Native": false
         },
         {
@@ -12922,7 +12922,7 @@
           "Kind": "Method",
           "Params": 1,
           "Signature": "(name)",
-          "Returns": "",
+          "Returns": "string[]",
           "Doc": "the exact strings that property accepts, or an empty list. What fills a drop-down in the property grid, and the reason a list of values is never typed twice",
           "Native": true
         },
@@ -13458,7 +13458,7 @@
           "Params": 0,
           "Signature": "()",
           "Returns": "string[]",
-          "Doc": "every name on the global object: the runtime's own, the ones a library installed, and the JavaScript builtins -- `Math`, `JSON`, `Date`, `Map`, `Timer`, `Confirm`. **A top-level `class` is a lexical binding and not a property of the global object**, so a library's and a project's classes are *not* in it -- nor what a module exports, which is on the global object and left out on purpose: it is the program's and not the runtime's -- read those out of the sources, which is what the IDE does. It exists because the alternative is a hand-written list of global names, and there are a hundred and sixty-four of them",
+          "Doc": "every name on the global object: the runtime's own, the ones a library installed, and the JavaScript builtins -- `Math`, `JSON`, `Date`, `Map`, `Timer`, `File`, `Logger`. **A top-level `class` is a lexical binding and not a property of the global object**, so a library's and a project's classes are *not* in it -- nor what a module exports, which is on the global object and left out on purpose: it is the program's and not the runtime's -- read those out of the sources, which is what the IDE does. It exists because the alternative is a hand-written list of global names, and there are a hundred and sixty-four of them",
           "Native": true
         },
         {
@@ -13466,7 +13466,7 @@
           "Kind": "Method",
           "Params": 1,
           "Signature": "(name)",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "whether that program is on the PATH. **The question that does not need an exception**, since [`Exec`](docs/reference/globals/Exec.md) throws when the program is not there",
           "Native": true
         },
@@ -13475,7 +13475,7 @@
           "Kind": "Method",
           "Params": 1,
           "Signature": "(name)",
-          "Returns": "string",
+          "Returns": "boolean",
           "Doc": "whether that icon will actually **draw** something. Not whether the theme claims it: an icon that cannot be rasterised here is the same nothing as one that is missing",
           "Native": true
         },
@@ -13558,7 +13558,7 @@
           "Signature": "",
           "Returns": "",
           "Doc": "assign `(args, directory) => …`: called in the **first** instance of a project that declares `\"singleInstance\": true` when it is started again. `args` is what followed the project directory on the second command line, as `Arguments` is, and `directory` is where that run was started. The second process then exits `0`, and **the first's window is brought forward after the handler returns**, whether or not one was assigned. On Windows a local mutex and a named pipe carry the same message, so no session bus is needed. `null` until assigned",
-          "Native": true
+          "Native": false
         },
         {
           "Name": "Parts",
@@ -13574,7 +13574,7 @@
           "Kind": "Method",
           "Params": 0,
           "Signature": "()",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "refuse every new name on `Object.prototype`, so code loaded later cannot change every `for...in` in the program. Existing members can still be replaced; answers `true`, also when it was already closed",
           "Native": true
         },
@@ -13592,8 +13592,17 @@
           "Kind": "Method",
           "Params": 0,
           "Signature": "()",
-          "Returns": "",
+          "Returns": "object",
           "Doc": "every name this language takes away, and what to write instead. It is a bag keyed by the name that went: `{ setTimeout: \"Timer.After(delay, tick) — the delay comes first\", \"Object.assign\": \"{ ...a, ...b }\", … }`. **`\"\"` where there is no word for that thing here**, which is an answer rather than a gap in the table. An editor asks it of an identifier nobody can find, so a beginner meets `Timer` at the token rather than a `ReferenceError` at the next run. **The same sentence is in a caught `ReferenceError`'s `message`**, because the engine asks the table while it builds the error",
+          "Native": true
+        },
+        {
+          "Name": "RuntimeVersion",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the version of the Bintana runtime the program is running on, as `major.minor.patch`, out of the one number CMakeLists declares. A bug report wants it beside `Version`, which is the project's own",
           "Native": true
         },
         {
@@ -13629,7 +13638,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "",
-          "Doc": "what the **project** calls its release; `\"\"` when it declares none. **`BTA_VERSION` is the runtime's** and is not this — showing the wrong one is what an About box does until it knows the difference",
+          "Doc": "what the **project** calls its release; `\"\"` when it declares none. **`RuntimeVersion` is the runtime's** and is not this — showing the wrong one is what an About box does until it knows the difference",
           "Native": true
         }
       ]
@@ -14113,7 +14122,7 @@
           "Kind": "Method",
           "Params": 3,
           "Signature": "(sql, params, options)",
-          "Returns": "",
+          "Returns": "Cursor",
           "Doc": "a [`Cursor`](docs/reference/globals/Database.md): the rows a statement answers, counted, and read a window at a time",
           "Native": false
         },
@@ -14185,17 +14194,17 @@
           "Kind": "Method",
           "Params": 2,
           "Signature": "(name, of)",
-          "Returns": "",
+          "Returns": "Table",
           "Doc": "a [`Table`](docs/reference/globals/Database.md): the rows of `name` as records of `Shape`",
           "Native": false
         },
         {
           "Name": "Tables",
-          "Kind": "Property",
-          "Params": -1,
-          "Signature": "",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
           "Returns": "string[]",
-          "Doc": "the tables and views, ordered",
+          "Doc": "the tables and views, ordered. A method and not a property, since it asks the database every time",
           "Native": true
         },
         {
@@ -14249,7 +14258,7 @@
           "Native": true
         },
         {
-          "Name": "IsTerminal",
+          "Name": "OutputIsTerminal",
           "Kind": "ReadOnly",
           "Params": -1,
           "Signature": "",
@@ -14335,39 +14344,21 @@
       "Name": "Csv",
       "Members": [
         {
-          "Name": "Format",
-          "Kind": "Method",
-          "Params": 2,
-          "Signature": "(rows, options)",
-          "Returns": "",
-          "Doc": "rows (arrays of values) as CSV text. A value is quoted when it holds the separator, the quote, a line break or space at either end; `null` and `undefined` are empty, and a number is written as the language writes it, never in the desktop's format. `options`: `Separator` (default `,`), `Quote`, `LineEnd` (default LF)",
-          "Native": false
-        },
-        {
-          "Name": "Load",
-          "Kind": "Method",
-          "Params": 2,
-          "Signature": "(path, options)",
-          "Returns": "",
-          "Doc": "the rows of a CSV file, as `Parse` reads them. **The error names the file**",
-          "Native": false
-        },
-        {
           "Name": "Parse",
           "Kind": "Method",
           "Params": 2,
           "Signature": "(text, options)",
-          "Returns": "",
-          "Doc": "the rows of a CSV text, each an array of strings. `options`: `Separator` (one character; `\"\"` or absent finds it among `,` `;` tab `|`), `Quote` (default `\"`). A last line break makes no empty row",
+          "Returns": "string[][]",
+          "Doc": "the rows of a CSV text, each an array of strings. `options`: `Separator` (one character; `\"\"` or absent finds it among comma, semicolon, tab and vertical bar), `Quote` (default `\"`). A last line break makes no empty row",
           "Native": false
         },
         {
-          "Name": "Save",
+          "Name": "Stringify",
           "Kind": "Method",
-          "Params": 3,
-          "Signature": "(path, rows, options)",
-          "Returns": "",
-          "Doc": "writes rows as a CSV file, as `Format` writes them",
+          "Params": 2,
+          "Signature": "(rows, options)",
+          "Returns": "string",
+          "Doc": "rows (arrays of values) as CSV text -- the inverse of `Parse`, named the way `JSON.stringify` and `Xml.Stringify` are. A value is quoted when it holds the separator, the quote, a line break or space at either end; `null` and `undefined` are empty, and a number is written as the language writes it, never in the desktop's format. `options`: `Separator` (default `,`), `Quote`, `LineEnd` (default LF)",
           "Native": false
         }
       ]
@@ -14389,7 +14380,7 @@
           "Kind": "Method",
           "Params": 1,
           "Signature": "(fn)",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "every row, one at a time, `fn(row)` for each; `false` from `fn` stops. Answers how many were handed over. Never holds them all",
           "Native": false
         },
@@ -14416,7 +14407,7 @@
           "Kind": "Method",
           "Params": 2,
           "Signature": "(start, count)",
-          "Returns": "",
+          "Returns": "object[]",
           "Doc": "`count` rows from `start`, fewer at the end; read in one statement",
           "Native": false
         },
@@ -14621,12 +14612,21 @@
           "Native": true
         },
         {
+          "Name": "OpenFile",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(path)",
+          "Returns": "",
+          "Doc": "hands the file to whatever the desktop opens that kind with. **It answers before the file is open**: launching is asynchronous and the program that opens it is somebody else's, so what this promises is that the request was made. A file that is not there is refused *here*, which is the failure a caller can do something about; so is any file under a `main`, which has no desktop in either host",
+          "Native": true
+        },
+        {
           "Name": "OpenUri",
           "Kind": "Method",
           "Params": 1,
           "Signature": "(uri)",
           "Returns": "",
-          "Doc": "hands the address to whatever the desktop opens that kind with — a browser for `https:`, the mail program for `mailto:`. **It answers before anything is open**: the request was made, and a failure after it goes to the log. An address with no scheme is refused here, since a path is `File.Open`'s; so is any address under a `main`, which has no desktop in either host",
+          "Doc": "hands the address to whatever the desktop opens that kind with — a browser for `https:`, the mail program for `mailto:`. **It answers before anything is open**: the request was made, and a failure after it goes to the log. An address with no scheme is refused here, since a path is `OpenFile`'s; so is any address under a `main`, which has no desktop in either host",
           "Native": true
         },
         {
@@ -14726,7 +14726,16 @@
           "Params": -1,
           "Signature": "",
           "Returns": "",
-          "Doc": "the Start Menu folder the shortcuts live in, or `\"\"` where this is not Windows. The folder is made by `Write`, not at startup",
+          "Doc": "the Start Menu folder the shortcuts live in, or `\"\"` where this is not Windows. The folder is made by `Install`, not at startup",
+          "Native": true
+        },
+        {
+          "Name": "Install",
+          "Kind": "Method",
+          "Params": 2,
+          "Signature": "(id, entry)",
+          "Returns": "string",
+          "Doc": "writes `Directory/<id>.lnk` with `System.AppUserModel.ID` and answers its path. `entry` is `{ Name, Project, Target, Arguments, Icon, Description, AppId }`: `Name` and `Project` are required, `Target` defaults to this runtime's GUI executable, `Arguments` is an array of strings, and `Icon` is a `.ico` (a `.png` is turned into one by the caller). **Windows only**: elsewhere it refuses, and `Desktop.Entries` is the road",
           "Native": true
         },
         {
@@ -14748,21 +14757,12 @@
           "Native": true
         },
         {
-          "Name": "Remove",
+          "Name": "Uninstall",
           "Kind": "Method",
           "Params": 1,
           "Signature": "(id)",
           "Returns": "boolean",
           "Doc": "removes the shortcut and its record, answering whether either was there. A file that is there and cannot be removed throws",
-          "Native": true
-        },
-        {
-          "Name": "Write",
-          "Kind": "Method",
-          "Params": 2,
-          "Signature": "(id, entry)",
-          "Returns": "string",
-          "Doc": "writes `Directory/<id>.lnk` with `System.AppUserModel.ID` and answers its path. `entry` is `{ Name, Project, Target, Arguments, Icon, Description, AppId }`: `Name` and `Project` are required, `Target` defaults to this runtime's GUI executable, `Arguments` is an array of strings, and `Icon` is a `.ico` (a `.png` is turned into one by the caller). **Windows only**: elsewhere it refuses, and `Desktop.Entries` is the road",
           "Native": true
         }
       ]
@@ -14834,7 +14834,7 @@
           "Kind": "Method",
           "Params": 1,
           "Signature": "(bag)",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "how many keys",
           "Native": false
         },
@@ -14843,7 +14843,7 @@
           "Kind": "Method",
           "Params": 1,
           "Signature": "(bag)",
-          "Returns": "",
+          "Returns": "{ Key, Value }[]",
           "Doc": "`[{ Key, Value }, …]`",
           "Native": false
         },
@@ -14852,7 +14852,7 @@
           "Kind": "Method",
           "Params": 2,
           "Signature": "(bag, key)",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "whether that key is there",
           "Native": false
         },
@@ -14861,7 +14861,7 @@
           "Kind": "Method",
           "Params": 1,
           "Signature": "(bag)",
-          "Returns": "",
+          "Returns": "string[]",
           "Doc": "the keys",
           "Native": false
         },
@@ -14870,7 +14870,7 @@
           "Kind": "Method",
           "Params": 1,
           "Signature": "(bag)",
-          "Returns": "",
+          "Returns": "any[]",
           "Doc": "the values",
           "Native": false
         }
@@ -15183,7 +15183,7 @@
           "Kind": "Method",
           "Params": 0,
           "Signature": "()",
-          "Returns": "",
+          "Returns": "string[]",
           "Doc": "every kind a field can be, by name",
           "Native": false
         },
@@ -15391,11 +15391,20 @@
           "Native": true
         },
         {
+          "Name": "LoadCsv",
+          "Kind": "Method",
+          "Params": 2,
+          "Signature": "(path, options)",
+          "Returns": "string[][]",
+          "Doc": "the rows of a CSV file, as [`Csv.Parse`](docs/reference/globals/Csv.md) reads them, with the same `options`. **The error names the file**",
+          "Native": false
+        },
+        {
           "Name": "LoadJson",
           "Kind": "Method",
           "Params": 1,
           "Signature": "(path)",
-          "Returns": "",
+          "Returns": "any",
           "Doc": "the file, parsed. **The error names the file**, which is the whole reason to use it over `JSON.parse(File.Load(p))` — a syntax error in *something* is not an answer. A UTF-8 BOM, or a UTF-16LE/BE file a Windows editor wrote, arrives as the text it looks like: `File.Load` normalizes it before this parses it",
           "Native": false
         },
@@ -15404,7 +15413,7 @@
           "Kind": "Method",
           "Params": 1,
           "Signature": "(path)",
-          "Returns": "",
+          "Returns": "XmlDocument",
           "Doc": "the file as a [`Xml`](docs/reference/globals/Xml.md) document. **The error names the file**, and the document's own declaration says what encoding it is in: this reads bytes, unlike `Load`",
           "Native": false
         },
@@ -15415,15 +15424,6 @@
           "Signature": "(path)",
           "Returns": "string",
           "Doc": "`/a/b/c.js` → `c.js`",
-          "Native": true
-        },
-        {
-          "Name": "Open",
-          "Kind": "Method",
-          "Params": 1,
-          "Signature": "(path)",
-          "Returns": "",
-          "Doc": "hands the file to whatever the desktop opens that kind with. **It answers before the file is open**: launching is asynchronous and the program that opens it is somebody else's, so what this promises is that the request was made. A file that is not there is refused *here*, which is the failure a caller can do something about",
           "Native": true
         },
         {
@@ -15461,6 +15461,15 @@
           "Returns": "",
           "Doc": "those bytes, exactly; the pair of `LoadBytes`",
           "Native": true
+        },
+        {
+          "Name": "SaveCsv",
+          "Kind": "Method",
+          "Params": 3,
+          "Signature": "(path, rows, options)",
+          "Returns": "",
+          "Doc": "rows as a CSV file, atomically, as `Csv.Stringify` writes them with the same `options`",
+          "Native": false
         },
         {
           "Name": "SaveJson",
@@ -15564,6 +15573,15 @@
           "Signature": "",
           "Returns": "",
           "Doc": "the form this part belongs to, or `null` when it is a bare object",
+          "Native": false
+        },
+        {
+          "Name": "Name",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the name the form reaches it by; the prefix of its handlers",
           "Native": false
         },
         {
@@ -16141,7 +16159,7 @@
           "Kind": "Method",
           "Params": 2,
           "Signature": "(text, [options])",
-          "Returns": "",
+          "Returns": "Decimal or null",
           "Doc": "a [`Decimal`](docs/reference/globals/Decimal.md), or `null` when the text is not a number. **`null` and not a throw**: a field being typed into is not an error. The same format read backwards",
           "Native": true
         },
@@ -16159,7 +16177,7 @@
           "Kind": "Method",
           "Params": 1,
           "Signature": "(path)",
-          "Returns": "",
+          "Returns": "object[]",
           "Doc": "a catalogue as data, losing nothing: entries, contexts, plurals, comments and the fuzzy flags. What a translation editor reads",
           "Native": true
         },
@@ -16216,6 +16234,15 @@
           "Signature": "(...values)",
           "Returns": "",
           "Doc": "what failed",
+          "Native": true
+        },
+        {
+          "Name": "Handler",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "assign `(level, text) => …` to take every line over completely -- a panel, a file of the program's own format; `null` (the default) gives the lines back to `Target`. `level` is `\"Debug\"`, `\"Info\"`, `\"Warning\"` or `\"Error\"`. A handler that throws is reported once on stderr, and a line it logs itself does not come back to it",
           "Native": true
         },
         {
@@ -16739,7 +16766,7 @@
           "Kind": "Method",
           "Params": 2,
           "Signature": "(text, [options])",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "how tall it would be. A chart asking for a line's height passes `\"0\"`; the same options, so a wrapped or styled run measures as what it will be",
           "Native": true
         },
@@ -16748,7 +16775,7 @@
           "Kind": "Method",
           "Params": 2,
           "Signature": "(text, [options])",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "how wide it would be, which is how a label is right-aligned",
           "Native": true
         },
@@ -17248,7 +17275,7 @@
           "Params": 0,
           "Signature": "()",
           "Returns": "",
-          "Doc": "prints what it holds",
+          "Doc": "what it holds, one field per line, as text: `Console.WriteLine(r.Dump())` shows it",
           "Native": false
         },
         {
@@ -17256,7 +17283,7 @@
           "Kind": "Static",
           "Params": 1,
           "Signature": "(type)",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "the `.record` file that declares this type's fields, or `\"\"` when the shape is built in code. **The file**, because it is a document like a `.form`: what the tree shows and a dialog edits. Two files claiming the class refuse by name",
           "Native": false
         },
@@ -17292,7 +17319,7 @@
           "Kind": "Method",
           "Params": 1,
           "Signature": "(name)",
-          "Returns": "",
+          "Returns": "{ Kind, Column, Key }",
           "Doc": "`{ Kind, Column, Key }`: what a field *is*, for whoever maps it onto something else",
           "Native": false
         },
@@ -17301,7 +17328,7 @@
           "Kind": "Method",
           "Params": 0,
           "Signature": "()",
-          "Returns": "",
+          "Returns": "string[]",
           "Doc": "the fields, as a widget answers its properties",
           "Native": false
         },
@@ -17328,7 +17355,7 @@
           "Kind": "Method",
           "Params": 1,
           "Signature": "(all)",
-          "Returns": "",
+          "Returns": "object",
           "Doc": "a plain object — **what differs from the start**, or everything with `true`",
           "Native": false
         },
@@ -17337,7 +17364,7 @@
           "Kind": "Static",
           "Params": 1,
           "Signature": "(type)",
-          "Returns": "",
+          "Returns": "object",
           "Doc": "the type's shape as the document a `.record` file holds, ready for `JSON.stringify`",
           "Native": false
         },
@@ -17346,7 +17373,7 @@
           "Kind": "Method",
           "Params": 1,
           "Signature": "(all)",
-          "Returns": "",
+          "Returns": "XmlNode",
           "Doc": "a new element: what differs from the start, or every field",
           "Native": false
         },
@@ -17355,7 +17382,7 @@
           "Kind": "Method",
           "Params": 0,
           "Signature": "()",
-          "Returns": "",
+          "Returns": "string[]",
           "Doc": "what is wrong with what the record holds **now** — a different question, and the one a form asks before saving",
           "Native": false
         }
@@ -17369,7 +17396,7 @@
           "Kind": "Static",
           "Params": 1,
           "Signature": "(text)",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "the text as a **literal** inside a pattern",
           "Native": false
         },
@@ -17378,7 +17405,7 @@
           "Kind": "Method",
           "Params": 1,
           "Signature": "(text)",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "whether it matches at all",
           "Native": false
         },
@@ -17387,7 +17414,7 @@
           "Kind": "Method",
           "Params": 1,
           "Signature": "(text, [start])",
-          "Returns": "",
+          "Returns": "{ Value, Index, Length, Groups } or null",
           "Doc": "the first match at or after `start`, or `null`",
           "Native": false
         },
@@ -17396,7 +17423,7 @@
           "Kind": "Method",
           "Params": 1,
           "Signature": "(text)",
-          "Returns": "",
+          "Returns": "{ Value, Index, Length, Groups }[]",
           "Doc": "every match, for a `for…of`",
           "Native": false
         },
@@ -17414,7 +17441,7 @@
           "Kind": "Method",
           "Params": 3,
           "Signature": "(text, replacement, count)",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "the text with the matches replaced. **All of them** unless a count says how many. The replacement is a text (`$1`, `${name}`, `$&`, `$$`) or a function handed **one argument, the `Match`** -- a group is `m.Groups[1]`, not a second parameter -- that answers text or a number; a function declaring more parameters, or answering anything else, is refused",
           "Native": false
         },
@@ -17423,7 +17450,7 @@
           "Kind": "Method",
           "Params": 1,
           "Signature": "(text)",
-          "Returns": "",
+          "Returns": "string[]",
           "Doc": "the pieces between the matches",
           "Native": false
         }
@@ -17446,7 +17473,7 @@
           "Kind": "Method",
           "Params": 0,
           "Signature": "()",
-          "Returns": "",
+          "Returns": "{ X, Y, Width, Height, Scale, Name }[]",
           "Doc": "every monitor: `X`/`Y` are where it sits in the desktop's coordinates, `Width`/`Height`/`Scale` are its own, and `Name` is the connector — `\"HDMI-1\"`, `\"eDP-1\"` — **a key to remember a choice by, not prose to show**",
           "Native": true
         },
@@ -17758,7 +17785,7 @@
           "Kind": "Method",
           "Params": 2,
           "Signature": "(key, fallback)",
-          "Returns": "",
+          "Returns": "any",
           "Doc": "the value under `key`, or `fallback` when there is none — which is what tells a missing setting from one that is `false`",
           "Native": false
         },
@@ -17767,7 +17794,7 @@
           "Kind": "Method",
           "Params": 1,
           "Signature": "(key)",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "whether there is a value under `key`",
           "Native": false
         },
@@ -17776,7 +17803,7 @@
           "Kind": "Method",
           "Params": 0,
           "Signature": "()",
-          "Returns": "",
+          "Returns": "string[]",
           "Doc": "every key there is a value under",
           "Native": false
         },
@@ -18106,7 +18133,7 @@
           "Kind": "Method",
           "Params": 0,
           "Signature": "()",
-          "Returns": "",
+          "Returns": "Stopwatch",
           "Doc": "back to zero, running or not; answers the watch",
           "Native": false
         },
@@ -18124,7 +18151,7 @@
           "Kind": "Method",
           "Params": 0,
           "Signature": "()",
-          "Returns": "",
+          "Returns": "Stopwatch",
           "Doc": "starts measuring, or goes on from where it stopped; answers the watch",
           "Native": false
         },
@@ -18133,7 +18160,7 @@
           "Kind": "Method",
           "Params": 0,
           "Signature": "()",
-          "Returns": "",
+          "Returns": "Stopwatch",
           "Doc": "stops measuring and keeps `Elapsed`; answers the watch",
           "Native": false
         }
@@ -18147,7 +18174,7 @@
           "Kind": "Method",
           "Params": 0,
           "Signature": "()",
-          "Returns": "",
+          "Returns": "Record[]",
           "Doc": "every row, as records",
           "Native": false
         },
@@ -18165,7 +18192,7 @@
           "Kind": "Method",
           "Params": 1,
           "Signature": "(sql, ...params)",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "a number, building no records",
           "Native": false
         },
@@ -18174,7 +18201,7 @@
           "Kind": "Method",
           "Params": 1,
           "Signature": "(sql, ...params)",
-          "Returns": "",
+          "Returns": "Cursor",
           "Doc": "a [`Cursor`](docs/reference/globals/Database.md) over the rows a filter matches, each a record; the filter is `Where`'s, `ORDER BY` included",
           "Native": false
         },
@@ -18192,7 +18219,7 @@
           "Kind": "Method",
           "Params": 0,
           "Signature": "(...key)",
-          "Returns": "",
+          "Returns": "Record or null",
           "Doc": "one record or `null`; one value per key field, in declaration order",
           "Native": false
         },
@@ -18246,7 +18273,7 @@
           "Kind": "Method",
           "Params": 1,
           "Signature": "(sql, ...params)",
-          "Returns": "",
+          "Returns": "Record[]",
           "Doc": "the filter is **SQL**; anything after it (`ORDER BY`, `LIMIT`) goes too",
           "Native": false
         }
@@ -18378,12 +18405,12 @@
           "Kind": "Method",
           "Params": 5,
           "Signature": "(text, from, to, [font], [options])",
-          "Returns": "",
+          "Returns": "{ X, Y, Width, Height }[]",
           "Doc": "the rectangles covering those characters: `{ X, Y, Width, Height }`, one per line the range crosses and more than one on a line that changes direction",
           "Native": true
         },
         {
-          "Name": "Escape",
+          "Name": "EscapeMarkup",
           "Kind": "Method",
           "Params": 1,
           "Signature": "(text)",
@@ -18432,8 +18459,17 @@
           "Kind": "Method",
           "Params": 3,
           "Signature": "(text, [font], [options])",
-          "Returns": "",
+          "Returns": "string[]",
           "Doc": "the lines it breaks into, as an array — for a caller that will draw them one by one. **Refused with `Markup`** — see below",
+          "Native": true
+        },
+        {
+          "Name": "Measure",
+          "Kind": "Method",
+          "Params": 3,
+          "Signature": "(text, [font], [options])",
+          "Returns": "{ Width, Height, Lines }",
+          "Doc": "`{ Width, Height, Lines }` in **one** measurement, which is one layout instead of three",
           "Native": true
         },
         {
@@ -18443,15 +18479,6 @@
           "Signature": "(text, line, [column])",
           "Returns": "number",
           "Doc": "the **character** offset of that line and column, clamped the way an editor's `Select` clamps",
-          "Native": true
-        },
-        {
-          "Name": "Size",
-          "Kind": "Method",
-          "Params": 3,
-          "Signature": "(text, [font], [options])",
-          "Returns": "{ Width, Height }",
-          "Doc": "`{ Width, Height, Lines }` in **one** measurement, which is one layout instead of three",
           "Native": true
         },
         {
@@ -18514,7 +18541,7 @@
           "Kind": "Static",
           "Params": 2,
           "Signature": "(delay, tick)",
-          "Returns": "",
+          "Returns": "Timer",
           "Doc": "runs `tick` once after `delay` milliseconds, and answers the `Timer`, so what was started can be stopped. `Timer.After(0, fn)` is how GTK is given a frame",
           "Native": false
         },
@@ -18525,6 +18552,15 @@
           "Signature": "(properties)",
           "Returns": "",
           "Doc": "applies a property dictionary to the part, refusing a name it has not got",
+          "Native": false
+        },
+        {
+          "Name": "Delay",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "milliseconds between two ticks -- or before the one tick of `Once` and `After`. A number of 0 or more, `Infinity` included (armed, and never due); anything else is refused. A running timer takes a new `Delay` at its next `Start`",
           "Native": false
         },
         {
@@ -18577,7 +18613,7 @@
           "Kind": "Static",
           "Params": 2,
           "Signature": "(delay, tick)",
-          "Returns": "",
+          "Returns": "Timer",
           "Doc": "runs `tick` every `delay` milliseconds until it is stopped, and answers the `Timer`",
           "Native": false
         },
@@ -18588,6 +18624,15 @@
           "Signature": "",
           "Returns": "",
           "Doc": "the form this part belongs to, or `null` when it is a bare object",
+          "Native": false
+        },
+        {
+          "Name": "Name",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the name the form reaches it by; the prefix of its handlers",
           "Native": false
         },
         {
@@ -18604,7 +18649,7 @@
           "Kind": "Method",
           "Params": 1,
           "Signature": "(delay)",
-          "Returns": "",
+          "Returns": "Timer",
           "Doc": "fire one more time and stop",
           "Native": false
         },
@@ -18649,7 +18694,7 @@
           "Kind": "Method",
           "Params": 1,
           "Signature": "(delay)",
-          "Returns": "",
+          "Returns": "Timer",
           "Doc": "starts it, after `delay` when one is given, else after its own `Delay`; answers the timer",
           "Native": false
         },
@@ -18658,7 +18703,7 @@
           "Kind": "Method",
           "Params": 0,
           "Signature": "()",
-          "Returns": "",
+          "Returns": "Timer",
           "Doc": "stops it; answers the timer",
           "Native": false
         },
@@ -18669,6 +18714,15 @@
           "Signature": "()",
           "Returns": "",
           "Doc": "the properties that hold prose a person reads -- none by default, and the reason a part's values are not looked up in a catalogue",
+          "Native": false
+        },
+        {
+          "Name": "Tick",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the function called on each tick, before the `Tick` event is raised; `null` for none. A timer in a `.form` usually has none and is handled by `<Name>_Tick` instead",
           "Native": false
         }
       ],
@@ -18690,6 +18744,15 @@
           "Signature": "(label, handler)",
           "Returns": "",
           "Doc": "the one button the toast carries: `label` is prose (wrap it in `Locale.Text`) and `handler` runs when it is pressed, after the toast is gone. Answers the toast",
+          "Native": false
+        },
+        {
+          "Name": "AsError",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "the toast as an error: an error icon before the words, and six seconds instead of three; answers the toast. `As` because the builder's other verbs are settings, and `Error` read as a constructor of one",
           "Native": false
         },
         {
@@ -18716,16 +18779,7 @@
           "Params": 1,
           "Signature": "(seconds)",
           "Returns": "",
-          "Doc": "how long it stays, in seconds; `0` keeps it until its ✕, its action or `Toast.Dismiss()`. The default is 3, or 6 after `Error()`. Answers the toast",
-          "Native": false
-        },
-        {
-          "Name": "Error",
-          "Kind": "Method",
-          "Params": 0,
-          "Signature": "()",
-          "Returns": "",
-          "Doc": "an error: an error icon before the words, and six seconds instead of three; answers the toast",
+          "Doc": "how long it stays, in seconds; `0` keeps it until its ✕, its action or `Toast.Dismiss()`. The default is 3, or 6 after `AsError()`. Answers the toast",
           "Native": false
         },
         {
@@ -19684,7 +19738,7 @@
           "Kind": "Method",
           "Params": 3,
           "Signature": "(sql, params, options)",
-          "Returns": "",
+          "Returns": "Cursor",
           "Doc": "a [`Cursor`](docs/reference/globals/Database.md): the rows a statement answers, counted, and read a window at a time",
           "Native": false
         },
@@ -19756,17 +19810,17 @@
           "Kind": "Method",
           "Params": 2,
           "Signature": "(name, of)",
-          "Returns": "",
+          "Returns": "Table",
           "Doc": "a [`Table`](docs/reference/globals/Database.md): the rows of `name` as records of `Shape`",
           "Native": false
         },
         {
           "Name": "Tables",
-          "Kind": "Property",
-          "Params": -1,
-          "Signature": "",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
           "Returns": "string[]",
-          "Doc": "the tables and views, ordered",
+          "Doc": "the tables and views, ordered. A method and not a property, since it asks the database every time",
           "Native": true
         },
         {
@@ -20357,7 +20411,7 @@
           "Kind": "Method",
           "Params": 0,
           "Signature": "()",
-          "Returns": "",
+          "Returns": "Stopwatch",
           "Doc": "listens; throws naming the reason (a busy port says which one). A second `Start` is refused",
           "Native": true
         },
@@ -20718,11 +20772,11 @@
         },
         {
           "Name": "Tables",
-          "Kind": "Property",
-          "Params": -1,
-          "Signature": "",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
           "Returns": "string[]",
-          "Doc": "the tables and views, ordered, each name once whatever schema it is in; the engine's own schemas are left out",
+          "Doc": "the tables and views, ordered, each name once whatever schema it is in; the engine's own schemas are left out. A method, since it asks the driver's catalogue every time",
           "Native": true
         },
         {
@@ -22067,6 +22121,2432 @@
           "Returns": "number",
           "Doc": "writes the directory and **only now puts the archive at its path**, replacing what was there, and answers how many entries it holds. Until this the destination is untouched",
           "Native": true
+        }
+      ]
+    }
+  ],
+  "Parts": [
+    {
+      "Name": "Connection",
+      "Class": "ConnectionPart",
+      "Properties": [
+        "Name",
+        "Driver",
+        "Path",
+        "ConnectionString",
+        "User"
+      ],
+      "Events": [],
+      "Members": [
+        {
+          "Name": "Apply",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(properties)",
+          "Returns": "",
+          "Doc": "applies a property dictionary to the part, refusing a name it has not got",
+          "Native": false
+        },
+        {
+          "Name": "Close",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "closes it; the next use opens it again",
+          "Native": false
+        },
+        {
+          "Name": "Columns",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(table)",
+          "Returns": "",
+          "Doc": "the columns of one table",
+          "Native": false
+        },
+        {
+          "Name": "ConnectionString",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the ODBC connection string, `\"DSN=…\"` or `\"Driver={…};…\"`, with no password",
+          "Native": false
+        },
+        {
+          "Name": "Db",
+          "Kind": "ReadOnly",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the live `Connection`, opened on first use",
+          "Native": false
+        },
+        {
+          "Name": "Delete",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "removes it from the form it belongs to",
+          "Native": false
+        },
+        {
+          "Name": "Driver",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "`\"Sqlite\"`, a file of the project, or `\"Odbc\"`, a server through a driver",
+          "Native": false
+        },
+        {
+          "Name": "Emit",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(event, ...args)",
+          "Returns": "",
+          "Doc": "raise `event`: this part's own handler first, then the form's `<Name>_<Event>` method, with the arguments the event carries",
+          "Native": false
+        },
+        {
+          "Name": "EventNames",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "every event the class declares in `static Events`",
+          "Native": false
+        },
+        {
+          "Name": "Events",
+          "Kind": "Static",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "",
+          "Native": false
+        },
+        {
+          "Name": "Execute",
+          "Kind": "Method",
+          "Params": 2,
+          "Signature": "(sql, params)",
+          "Returns": "",
+          "Doc": "runs a statement and answers what the driver answers",
+          "Native": false
+        },
+        {
+          "Name": "Form",
+          "Kind": "ReadOnly",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the form this part belongs to, or `null` when it is a bare object",
+          "Native": false
+        },
+        {
+          "Name": "Name",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the name the form reaches it by; the prefix of its handlers",
+          "Native": false
+        },
+        {
+          "Name": "On",
+          "Kind": "Method",
+          "Params": 2,
+          "Signature": "(event, handler)",
+          "Returns": "",
+          "Doc": "assign `handler` to `event`; assigning again replaces it, the way a control's `On` does",
+          "Native": false
+        },
+        {
+          "Name": "Open",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "opens it now rather than on the first query",
+          "Native": false
+        },
+        {
+          "Name": "Password",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the ODBC password, set in code; never written to the `.form`",
+          "Native": false
+        },
+        {
+          "Name": "Path",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the sqlite file, relative to the project or absolute; `\"\"` when it is not set",
+          "Native": false
+        },
+        {
+          "Name": "Properties",
+          "Kind": "Static",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "what a `.form` may set, `Driver` first so the rest apply to it",
+          "Native": false
+        },
+        {
+          "Name": "PropertyNames",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "every settable property, `Name` first and then what the class declares in `static Properties` -- the list a property grid edits and a `.form` writes",
+          "Native": false
+        },
+        {
+          "Name": "PropertyOptions",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(name)",
+          "Returns": "",
+          "Doc": "the closed lists: `Driver` is `\"Sqlite\"` or `\"Odbc\"`",
+          "Native": false
+        },
+        {
+          "Name": "Query",
+          "Kind": "Method",
+          "Params": 2,
+          "Signature": "(sql, params)",
+          "Returns": "",
+          "Doc": "runs a query and answers its rows",
+          "Native": false
+        },
+        {
+          "Name": "Script",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(sql)",
+          "Returns": "",
+          "Doc": "runs several statements",
+          "Native": false
+        },
+        {
+          "Name": "Serialize",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "this part as a `.form` node",
+          "Native": false
+        },
+        {
+          "Name": "Stop",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "the form's close, and `RemovePart`, come through here",
+          "Native": false
+        },
+        {
+          "Name": "Table",
+          "Kind": "Method",
+          "Params": 2,
+          "Signature": "(name, of)",
+          "Returns": "",
+          "Doc": "a record class over a table: `Table(\"clients\", Client)`",
+          "Native": false
+        },
+        {
+          "Name": "Tables",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "every table name",
+          "Native": false
+        },
+        {
+          "Name": "TextProperties",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "the properties that hold prose a person reads -- none by default, and the reason a part's values are not looked up in a catalogue",
+          "Native": false
+        },
+        {
+          "Name": "Transaction",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(fn)",
+          "Returns": "",
+          "Doc": "one transaction around `fn`",
+          "Native": false
+        },
+        {
+          "Name": "User",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the ODBC user; `\"\"` leaves it to the connection string or the DSN",
+          "Native": false
+        }
+      ]
+    },
+    {
+      "Name": "HttpClient",
+      "Class": "HttpClientPart",
+      "Properties": [
+        "Name",
+        "BaseUrl",
+        "Timeout",
+        "Http1",
+        "FollowRedirects"
+      ],
+      "Events": [],
+      "Members": [
+        {
+          "Name": "Apply",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(properties)",
+          "Returns": "",
+          "Doc": "applies a property dictionary to the part, refusing a name it has not got",
+          "Native": false
+        },
+        {
+          "Name": "BaseUrl",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "what a relative path in a request is relative to",
+          "Native": false
+        },
+        {
+          "Name": "Client",
+          "Kind": "ReadOnly",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the `HttpClient` itself, made on first use",
+          "Native": false
+        },
+        {
+          "Name": "Delete",
+          "Kind": "Method",
+          "Params": 4,
+          "Signature": "(url, opts, onDone, onError)",
+          "Returns": "",
+          "Doc": "no body",
+          "Native": false
+        },
+        {
+          "Name": "Emit",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(event, ...args)",
+          "Returns": "",
+          "Doc": "raise `event`: this part's own handler first, then the form's `<Name>_<Event>` method, with the arguments the event carries",
+          "Native": false
+        },
+        {
+          "Name": "EventNames",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "every event the class declares in `static Events`",
+          "Native": false
+        },
+        {
+          "Name": "Events",
+          "Kind": "Static",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "",
+          "Native": false
+        },
+        {
+          "Name": "FollowRedirects",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "follow a `3xx`; default true",
+          "Native": false
+        },
+        {
+          "Name": "Form",
+          "Kind": "ReadOnly",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the form this part belongs to, or `null` when it is a bare object",
+          "Native": false
+        },
+        {
+          "Name": "Get",
+          "Kind": "Method",
+          "Params": 4,
+          "Signature": "(url, opts, onDone, onError)",
+          "Returns": "",
+          "Doc": "the ordinary read",
+          "Native": false
+        },
+        {
+          "Name": "Head",
+          "Kind": "Method",
+          "Params": 4,
+          "Signature": "(url, opts, onDone, onError)",
+          "Returns": "",
+          "Doc": "the headers and no body",
+          "Native": false
+        },
+        {
+          "Name": "Http1",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "ask for HTTP/1.1; see `Http.Client`'s own `Http1`",
+          "Native": false
+        },
+        {
+          "Name": "Name",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the name the form reaches it by; the prefix of its handlers",
+          "Native": false
+        },
+        {
+          "Name": "On",
+          "Kind": "Method",
+          "Params": 2,
+          "Signature": "(event, handler)",
+          "Returns": "",
+          "Doc": "assign `handler` to `event`; assigning again replaces it, the way a control's `On` does",
+          "Native": false
+        },
+        {
+          "Name": "Patch",
+          "Kind": "Method",
+          "Params": 5,
+          "Signature": "(url, body, opts, onDone, onError)",
+          "Returns": "",
+          "Doc": "change part of one",
+          "Native": false
+        },
+        {
+          "Name": "Post",
+          "Kind": "Method",
+          "Params": 5,
+          "Signature": "(url, body, opts, onDone, onError)",
+          "Returns": "",
+          "Doc": "the ordinary write",
+          "Native": false
+        },
+        {
+          "Name": "Properties",
+          "Kind": "Static",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "",
+          "Native": false
+        },
+        {
+          "Name": "PropertyNames",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "every settable property, `Name` first and then what the class declares in `static Properties` -- the list a property grid edits and a `.form` writes",
+          "Native": false
+        },
+        {
+          "Name": "PropertyOptions",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(name)",
+          "Returns": "",
+          "Doc": "the exact values a property accepts, or `null` for one written freely; a part with a closed list says it here",
+          "Native": false
+        },
+        {
+          "Name": "Put",
+          "Kind": "Method",
+          "Params": 5,
+          "Signature": "(url, body, opts, onDone, onError)",
+          "Returns": "",
+          "Doc": "replace one",
+          "Native": false
+        },
+        {
+          "Name": "Request",
+          "Kind": "Method",
+          "Params": 6,
+          "Signature": "(method, url, body, opts, onDone, onError)",
+          "Returns": "",
+          "Doc": "any method, body and options",
+          "Native": false
+        },
+        {
+          "Name": "Serialize",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "this part as a `.form` node",
+          "Native": false
+        },
+        {
+          "Name": "Stop",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "drops the session; the next request makes a new one",
+          "Native": false
+        },
+        {
+          "Name": "TextProperties",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "the properties that hold prose a person reads -- none by default, and the reason a part's values are not looked up in a catalogue",
+          "Native": false
+        },
+        {
+          "Name": "Timeout",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "milliseconds a call may take; `0` is the callback spelling's forever",
+          "Native": false
+        }
+      ]
+    },
+    {
+      "Name": "Model",
+      "Class": "ModelPart",
+      "Properties": [
+        "Name",
+        "Connection",
+        "Record",
+        "TableName"
+      ],
+      "Events": [],
+      "Members": [
+        {
+          "Name": "All",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "every row, as records",
+          "Native": false
+        },
+        {
+          "Name": "Apply",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(properties)",
+          "Returns": "",
+          "Doc": "applies a property dictionary to the part, refusing a name it has not got",
+          "Native": false
+        },
+        {
+          "Name": "Connection",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the name of the `Connection` part this model uses",
+          "Native": false
+        },
+        {
+          "Name": "ConnectionPart",
+          "Kind": "ReadOnly",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the Connection part this model names",
+          "Native": false
+        },
+        {
+          "Name": "Count",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(sql, ...params)",
+          "Returns": "",
+          "Doc": "a number, building no records",
+          "Native": false
+        },
+        {
+          "Name": "Db",
+          "Kind": "ReadOnly",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the shared `Connection` handle",
+          "Native": false
+        },
+        {
+          "Name": "Delete",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(record)",
+          "Returns": "",
+          "Doc": "deletes by key",
+          "Native": false
+        },
+        {
+          "Name": "Emit",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(event, ...args)",
+          "Returns": "",
+          "Doc": "raise `event`: this part's own handler first, then the form's `<Name>_<Event>` method, with the arguments the event carries",
+          "Native": false
+        },
+        {
+          "Name": "Ensure",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "creates the table this model needs from the record's fields when it is not there; a list or a nested record is refused because it is not a column",
+          "Native": false
+        },
+        {
+          "Name": "EventNames",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "every event the class declares in `static Events`",
+          "Native": false
+        },
+        {
+          "Name": "Events",
+          "Kind": "Static",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "",
+          "Native": false
+        },
+        {
+          "Name": "Find",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "(...key)",
+          "Returns": "",
+          "Doc": "one record by key",
+          "Native": false
+        },
+        {
+          "Name": "Form",
+          "Kind": "ReadOnly",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the form this part belongs to, or `null` when it is a bare object",
+          "Native": false
+        },
+        {
+          "Name": "Insert",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(record)",
+          "Returns": "",
+          "Doc": "inserts one record, and tells it its key",
+          "Native": false
+        },
+        {
+          "Name": "Name",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the name the form reaches it by; the prefix of its handlers",
+          "Native": false
+        },
+        {
+          "Name": "On",
+          "Kind": "Method",
+          "Params": 2,
+          "Signature": "(event, handler)",
+          "Returns": "",
+          "Doc": "assign `handler` to `event`; assigning again replaces it, the way a control's `On` does",
+          "Native": false
+        },
+        {
+          "Name": "Properties",
+          "Kind": "Static",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "",
+          "Native": false
+        },
+        {
+          "Name": "PropertyNames",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "every settable property, `Name` first and then what the class declares in `static Properties` -- the list a property grid edits and a `.form` writes",
+          "Native": false
+        },
+        {
+          "Name": "PropertyOptions",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(name)",
+          "Returns": "",
+          "Doc": "the exact values a property accepts, or `null` for one written freely; a part with a closed list says it here",
+          "Native": false
+        },
+        {
+          "Name": "Record",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the `.record` class this model maps, by name",
+          "Native": false
+        },
+        {
+          "Name": "RecordClass",
+          "Kind": "ReadOnly",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the class `Record` names, resolved on first use",
+          "Native": false
+        },
+        {
+          "Name": "Save",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(record)",
+          "Returns": "",
+          "Doc": "`Insert` or `Update`, by the record's key",
+          "Native": false
+        },
+        {
+          "Name": "Serialize",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "this part as a `.form` node",
+          "Native": false
+        },
+        {
+          "Name": "Stop",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "the form's close drops the table handle, not the shared connection",
+          "Native": false
+        },
+        {
+          "Name": "Table",
+          "Kind": "ReadOnly",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the `Table` for the record, creating its table from the shape on first use; one connection serves every model",
+          "Native": false
+        },
+        {
+          "Name": "TableName",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the table; the record's name when empty",
+          "Native": false
+        },
+        {
+          "Name": "TextProperties",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "the properties that hold prose a person reads -- none by default, and the reason a part's values are not looked up in a catalogue",
+          "Native": false
+        },
+        {
+          "Name": "Update",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(record)",
+          "Returns": "",
+          "Doc": "updates one existing row",
+          "Native": false
+        },
+        {
+          "Name": "Where",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(sql, ...params)",
+          "Returns": "",
+          "Doc": "a statement and its bound values",
+          "Native": false
+        }
+      ]
+    },
+    {
+      "Name": "SerialPort",
+      "Class": "SerialPortPart",
+      "Properties": [
+        "Name",
+        "PortName",
+        "Speed",
+        "DataBits",
+        "Parity",
+        "StopBits",
+        "FlowControl",
+        "Line",
+        "EndOfLine"
+      ],
+      "Events": [
+        "Data",
+        "Line",
+        "Error"
+      ],
+      "Members": [
+        {
+          "Name": "Apply",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(properties)",
+          "Returns": "",
+          "Doc": "applies a property dictionary to the part, refusing a name it has not got",
+          "Native": false
+        },
+        {
+          "Name": "Clear",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "discard what has arrived and anything queued; answers the part",
+          "Native": false
+        },
+        {
+          "Name": "Close",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "close it; answers the part",
+          "Native": false
+        },
+        {
+          "Name": "DataBits",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "5 to 8",
+          "Native": false
+        },
+        {
+          "Name": "Delete",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "removes it from the form it belongs to",
+          "Native": false
+        },
+        {
+          "Name": "Emit",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(event, ...args)",
+          "Returns": "",
+          "Doc": "raise `event`: this part's own handler first, then the form's `<Name>_<Event>` method, with the arguments the event carries",
+          "Native": false
+        },
+        {
+          "Name": "EndOfLine",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the separator `Line` uses, `\"\\n\"` by default",
+          "Native": false
+        },
+        {
+          "Name": "EventNames",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "every event the class declares in `static Events`",
+          "Native": false
+        },
+        {
+          "Name": "Events",
+          "Kind": "Static",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the events a serial port raises",
+          "Native": false
+        },
+        {
+          "Name": "FlowControl",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "`\"None\"`, `\"Hardware\"` or `\"Software\"`",
+          "Native": false
+        },
+        {
+          "Name": "Form",
+          "Kind": "ReadOnly",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the form this part belongs to, or `null` when it is a bare object",
+          "Native": false
+        },
+        {
+          "Name": "IsOpen",
+          "Kind": "ReadOnly",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "whether the port is open now",
+          "Native": false
+        },
+        {
+          "Name": "Line",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "`true` pushes whole lines through `Line`, not chunks through `Data`",
+          "Native": false
+        },
+        {
+          "Name": "Name",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the name the form reaches it by; the prefix of its handlers",
+          "Native": false
+        },
+        {
+          "Name": "On",
+          "Kind": "Method",
+          "Params": 2,
+          "Signature": "(event, handler)",
+          "Returns": "",
+          "Doc": "assign `handler` to `event`; assigning again replaces it, the way a control's `On` does",
+          "Native": false
+        },
+        {
+          "Name": "Open",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "open and configure it; answers the part",
+          "Native": false
+        },
+        {
+          "Name": "Parity",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "`\"None\"`, `\"Even\"`, `\"Odd\"`, `\"Mark\"` or `\"Space\"`",
+          "Native": false
+        },
+        {
+          "Name": "PortName",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the device path, `/dev/ttyUSB0` on Linux",
+          "Native": false
+        },
+        {
+          "Name": "Properties",
+          "Kind": "Static",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "what a `.form` may set: the device and how it is configured",
+          "Native": false
+        },
+        {
+          "Name": "PropertyNames",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "every settable property, `Name` first and then what the class declares in `static Properties` -- the list a property grid edits and a `.form` writes",
+          "Native": false
+        },
+        {
+          "Name": "PropertyOptions",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(name)",
+          "Returns": "",
+          "Doc": "the exact values a property accepts, or `null` for one written freely; a part with a closed list says it here",
+          "Native": false
+        },
+        {
+          "Name": "SerialPort",
+          "Kind": "ReadOnly",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the C port, made on first use with the properties below",
+          "Native": false
+        },
+        {
+          "Name": "Serialize",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "this part as a `.form` node",
+          "Native": false
+        },
+        {
+          "Name": "Speed",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the baud rate",
+          "Native": false
+        },
+        {
+          "Name": "Stop",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "the form's close, and `RemovePart`, come through here",
+          "Native": false
+        },
+        {
+          "Name": "StopBits",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "1 or 2",
+          "Native": false
+        },
+        {
+          "Name": "TextProperties",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "the properties that hold prose a person reads -- none by default, and the reason a part's values are not looked up in a catalogue",
+          "Native": false
+        },
+        {
+          "Name": "Write",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(data)",
+          "Returns": "",
+          "Doc": "queue text or `Bytes`; answers the part",
+          "Native": false
+        },
+        {
+          "Name": "WriteLine",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(data)",
+          "Returns": "",
+          "Doc": "queue it followed by `EndOfLine`; answers the part",
+          "Native": false
+        }
+      ]
+    },
+    {
+      "Name": "ServerSocket",
+      "Class": "ServerSocketPart",
+      "Properties": [
+        "Name",
+        "Host",
+        "Port",
+        "Path",
+        "Tls"
+      ],
+      "Events": [
+        "Connection",
+        "Error"
+      ],
+      "Members": [
+        {
+          "Name": "Apply",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(properties)",
+          "Returns": "",
+          "Doc": "applies a property dictionary to the part, refusing a name it has not got",
+          "Native": false
+        },
+        {
+          "Name": "Count",
+          "Kind": "ReadOnly",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the connections alive now",
+          "Native": false
+        },
+        {
+          "Name": "Delete",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "removes it from the form it belongs to",
+          "Native": false
+        },
+        {
+          "Name": "Emit",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(event, ...args)",
+          "Returns": "",
+          "Doc": "raise `event`: this part's own handler first, then the form's `<Name>_<Event>` method, with the arguments the event carries",
+          "Native": false
+        },
+        {
+          "Name": "EventNames",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "every event the class declares in `static Events`",
+          "Native": false
+        },
+        {
+          "Name": "Events",
+          "Kind": "Static",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the events a listener raises",
+          "Native": false
+        },
+        {
+          "Name": "Form",
+          "Kind": "ReadOnly",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the form this part belongs to, or `null` when it is a bare object",
+          "Native": false
+        },
+        {
+          "Name": "Host",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "`\"local\"` (loopback) or `\"any\"`",
+          "Native": false
+        },
+        {
+          "Name": "Listen",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(port)",
+          "Returns": "",
+          "Doc": "start accepting; answers the part",
+          "Native": false
+        },
+        {
+          "Name": "Listening",
+          "Kind": "ReadOnly",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "whether it is accepting now",
+          "Native": false
+        },
+        {
+          "Name": "Name",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the name the form reaches it by; the prefix of its handlers",
+          "Native": false
+        },
+        {
+          "Name": "On",
+          "Kind": "Method",
+          "Params": 2,
+          "Signature": "(event, handler)",
+          "Returns": "",
+          "Doc": "assign `handler` to `event`; assigning again replaces it, the way a control's `On` does",
+          "Native": false
+        },
+        {
+          "Name": "Path",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "a Unix socket path, instead of Host/Port",
+          "Native": false
+        },
+        {
+          "Name": "Port",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the port it listens on; 0 asks the system, and the value after `Listen` is the real one",
+          "Native": false
+        },
+        {
+          "Name": "Properties",
+          "Kind": "Static",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "what a `.form` may set: where it listens, and its certificate",
+          "Native": false
+        },
+        {
+          "Name": "PropertyNames",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "every settable property, `Name` first and then what the class declares in `static Properties` -- the list a property grid edits and a `.form` writes",
+          "Native": false
+        },
+        {
+          "Name": "PropertyOptions",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(name)",
+          "Returns": "",
+          "Doc": "the exact values a property accepts, or `null` for one written freely; a part with a closed list says it here",
+          "Native": false
+        },
+        {
+          "Name": "Serialize",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "this part as a `.form` node",
+          "Native": false
+        },
+        {
+          "Name": "ServerSocket",
+          "Kind": "ReadOnly",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the C listener, made on first use with the properties below",
+          "Native": false
+        },
+        {
+          "Name": "Stop",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "stop accepting and close every connection it holds; answers the part",
+          "Native": false
+        },
+        {
+          "Name": "TextProperties",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "the properties that hold prose a person reads -- none by default, and the reason a part's values are not looked up in a catalogue",
+          "Native": false
+        },
+        {
+          "Name": "Tls",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "`{ Cert, Key }`, or `null` for a plain listener",
+          "Native": false
+        }
+      ]
+    },
+    {
+      "Name": "SmtpClient",
+      "Class": "SmtpClientPart",
+      "Properties": [
+        "Name",
+        "Host",
+        "Port",
+        "Tls",
+        "From",
+        "Timeout"
+      ],
+      "Events": [],
+      "Members": [
+        {
+          "Name": "Apply",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(properties)",
+          "Returns": "",
+          "Doc": "applies a property dictionary to the part, refusing a name it has not got",
+          "Native": false
+        },
+        {
+          "Name": "Client",
+          "Kind": "ReadOnly",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the `SmtpClient` itself, made on first use, credentials and all",
+          "Native": false
+        },
+        {
+          "Name": "Delete",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "removes it from the form it belongs to",
+          "Native": false
+        },
+        {
+          "Name": "Emit",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(event, ...args)",
+          "Returns": "",
+          "Doc": "raise `event`: this part's own handler first, then the form's `<Name>_<Event>` method, with the arguments the event carries",
+          "Native": false
+        },
+        {
+          "Name": "EventNames",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "every event the class declares in `static Events`",
+          "Native": false
+        },
+        {
+          "Name": "Events",
+          "Kind": "Static",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "an SMTP client raises no events; `Send` answers its callbacks",
+          "Native": false
+        },
+        {
+          "Name": "Form",
+          "Kind": "ReadOnly",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the form this part belongs to, or `null` when it is a bare object",
+          "Native": false
+        },
+        {
+          "Name": "From",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the envelope sender used when the message does not name one",
+          "Native": false
+        },
+        {
+          "Name": "Host",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the SMTP server's name or address",
+          "Native": false
+        },
+        {
+          "Name": "Name",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the name the form reaches it by; the prefix of its handlers",
+          "Native": false
+        },
+        {
+          "Name": "On",
+          "Kind": "Method",
+          "Params": 2,
+          "Signature": "(event, handler)",
+          "Returns": "",
+          "Doc": "assign `handler` to `event`; assigning again replaces it, the way a control's `On` does",
+          "Native": false
+        },
+        {
+          "Name": "Password",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the AUTH LOGIN password; from `Settings` or `Keyring`, never the form",
+          "Native": false
+        },
+        {
+          "Name": "Port",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the port; 25 plain, 465 for implicit TLS",
+          "Native": false
+        },
+        {
+          "Name": "Properties",
+          "Kind": "Static",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "what a `.form` may set: no credentials",
+          "Native": false
+        },
+        {
+          "Name": "PropertyNames",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "every settable property, `Name` first and then what the class declares in `static Properties` -- the list a property grid edits and a `.form` writes",
+          "Native": false
+        },
+        {
+          "Name": "PropertyOptions",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(name)",
+          "Returns": "",
+          "Doc": "the exact values a property accepts, or `null` for one written freely; a part with a closed list says it here",
+          "Native": false
+        },
+        {
+          "Name": "Send",
+          "Kind": "Method",
+          "Params": 3,
+          "Signature": "(message, onDone, onError)",
+          "Returns": "",
+          "Doc": "send one message; answers the part",
+          "Native": false
+        },
+        {
+          "Name": "Serialize",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "this part as a `.form` node",
+          "Native": false
+        },
+        {
+          "Name": "Stop",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "stop the send in flight; answers the part",
+          "Native": false
+        },
+        {
+          "Name": "TextProperties",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "the properties that hold prose a person reads -- none by default, and the reason a part's values are not looked up in a catalogue",
+          "Native": false
+        },
+        {
+          "Name": "Timeout",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "how long one reply may take, in milliseconds",
+          "Native": false
+        },
+        {
+          "Name": "Tls",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "`\"None\"` or `\"Tls\"` (implicit), or a `Socket.Tls` trust object",
+          "Native": false
+        },
+        {
+          "Name": "User",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the AUTH LOGIN user",
+          "Native": false
+        }
+      ]
+    },
+    {
+      "Name": "Socket",
+      "Class": "SocketPart",
+      "Properties": [
+        "Name",
+        "Host",
+        "Port",
+        "Path",
+        "Timeout",
+        "Line",
+        "EndOfLine",
+        "Tls"
+      ],
+      "Events": [
+        "Connected",
+        "Data",
+        "Line",
+        "Closed",
+        "Error",
+        "Writable"
+      ],
+      "Members": [
+        {
+          "Name": "Apply",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(properties)",
+          "Returns": "",
+          "Doc": "applies a property dictionary to the part, refusing a name it has not got",
+          "Native": false
+        },
+        {
+          "Name": "Close",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "close now; answers the part",
+          "Native": false
+        },
+        {
+          "Name": "Connect",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "start connecting; answers the part",
+          "Native": false
+        },
+        {
+          "Name": "Connected",
+          "Kind": "ReadOnly",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "whether the connection is up",
+          "Native": false
+        },
+        {
+          "Name": "Delete",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "removes it from the form it belongs to",
+          "Native": false
+        },
+        {
+          "Name": "Emit",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(event, ...args)",
+          "Returns": "",
+          "Doc": "raise `event`: this part's own handler first, then the form's `<Name>_<Event>` method, with the arguments the event carries",
+          "Native": false
+        },
+        {
+          "Name": "EndOfLine",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the line separator `Line` splits on",
+          "Native": false
+        },
+        {
+          "Name": "EventNames",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "every event the class declares in `static Events`",
+          "Native": false
+        },
+        {
+          "Name": "Events",
+          "Kind": "Static",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the events a socket raises, and the handlers a `.form` may write",
+          "Native": false
+        },
+        {
+          "Name": "Form",
+          "Kind": "ReadOnly",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the form this part belongs to, or `null` when it is a bare object",
+          "Native": false
+        },
+        {
+          "Name": "Host",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the name or address to connect to",
+          "Native": false
+        },
+        {
+          "Name": "Line",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "`true` reads complete lines through `Line` instead of raw `Data`",
+          "Native": false
+        },
+        {
+          "Name": "LocalHost",
+          "Kind": "ReadOnly",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the local address once connected",
+          "Native": false
+        },
+        {
+          "Name": "LocalPort",
+          "Kind": "ReadOnly",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the local port once connected",
+          "Native": false
+        },
+        {
+          "Name": "Name",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the name the form reaches it by; the prefix of its handlers",
+          "Native": false
+        },
+        {
+          "Name": "On",
+          "Kind": "Method",
+          "Params": 2,
+          "Signature": "(event, handler)",
+          "Returns": "",
+          "Doc": "assign `handler` to `event`; assigning again replaces it, the way a control's `On` does",
+          "Native": false
+        },
+        {
+          "Name": "Path",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "a Unix socket path, instead of Host/Port",
+          "Native": false
+        },
+        {
+          "Name": "Port",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the TCP port to connect to",
+          "Native": false
+        },
+        {
+          "Name": "Properties",
+          "Kind": "Static",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "what a `.form` may set: where it connects, how it reads, and the trust",
+          "Native": false
+        },
+        {
+          "Name": "PropertyNames",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "every settable property, `Name` first and then what the class declares in `static Properties` -- the list a property grid edits and a `.form` writes",
+          "Native": false
+        },
+        {
+          "Name": "PropertyOptions",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(name)",
+          "Returns": "",
+          "Doc": "the exact values a property accepts, or `null` for one written freely; a part with a closed list says it here",
+          "Native": false
+        },
+        {
+          "Name": "RemoteHost",
+          "Kind": "ReadOnly",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the peer's address once connected",
+          "Native": false
+        },
+        {
+          "Name": "RemotePort",
+          "Kind": "ReadOnly",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the peer's port once connected",
+          "Native": false
+        },
+        {
+          "Name": "Serialize",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "this part as a `.form` node",
+          "Native": false
+        },
+        {
+          "Name": "Socket",
+          "Kind": "ReadOnly",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the C socket, made on first use with the properties below",
+          "Native": false
+        },
+        {
+          "Name": "Stop",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "the form's close, and `RemovePart`, come through here",
+          "Native": false
+        },
+        {
+          "Name": "TextProperties",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "the properties that hold prose a person reads -- none by default, and the reason a part's values are not looked up in a catalogue",
+          "Native": false
+        },
+        {
+          "Name": "Timeout",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "how long `Connect` may take, in milliseconds; 0 is none",
+          "Native": false
+        },
+        {
+          "Name": "Tls",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "`true` for the system's store, `{ Ca, Cert }` for a named one, `null` for plain",
+          "Native": false
+        },
+        {
+          "Name": "Write",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(data)",
+          "Returns": "",
+          "Doc": "queue text or `Bytes`; answers the part",
+          "Native": false
+        }
+      ]
+    },
+    {
+      "Name": "Timer",
+      "Class": "Timer",
+      "Properties": [
+        "Name",
+        "Delay",
+        "Enabled"
+      ],
+      "Events": [
+        "Tick"
+      ],
+      "Members": [
+        {
+          "Name": "After",
+          "Kind": "Static",
+          "Params": 2,
+          "Signature": "(delay, tick)",
+          "Returns": "Timer",
+          "Doc": "runs `tick` once after `delay` milliseconds, and answers the `Timer`, so what was started can be stopped. `Timer.After(0, fn)` is how GTK is given a frame",
+          "Native": false
+        },
+        {
+          "Name": "Apply",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(properties)",
+          "Returns": "",
+          "Doc": "applies a property dictionary to the part, refusing a name it has not got",
+          "Native": false
+        },
+        {
+          "Name": "Delay",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "milliseconds between two ticks -- or before the one tick of `Once` and `After`. A number of 0 or more, `Infinity` included (armed, and never due); anything else is refused. A running timer takes a new `Delay` at its next `Start`",
+          "Native": false
+        },
+        {
+          "Name": "Delete",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "removes it from the form it belongs to",
+          "Native": false
+        },
+        {
+          "Name": "Emit",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(event, ...args)",
+          "Returns": "",
+          "Doc": "raise `event`: this part's own handler first, then the form's `<Name>_<Event>` method, with the arguments the event carries",
+          "Native": false
+        },
+        {
+          "Name": "Enabled",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "whether it is running; assigning starts or stops it",
+          "Native": false
+        },
+        {
+          "Name": "EventNames",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "every event the class declares in `static Events`",
+          "Native": false
+        },
+        {
+          "Name": "Events",
+          "Kind": "Static",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the event a timer raises: `Tick`",
+          "Native": false
+        },
+        {
+          "Name": "Every",
+          "Kind": "Static",
+          "Params": 2,
+          "Signature": "(delay, tick)",
+          "Returns": "Timer",
+          "Doc": "runs `tick` every `delay` milliseconds until it is stopped, and answers the `Timer`",
+          "Native": false
+        },
+        {
+          "Name": "Form",
+          "Kind": "ReadOnly",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the form this part belongs to, or `null` when it is a bare object",
+          "Native": false
+        },
+        {
+          "Name": "Name",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the name the form reaches it by; the prefix of its handlers",
+          "Native": false
+        },
+        {
+          "Name": "On",
+          "Kind": "Method",
+          "Params": 2,
+          "Signature": "(event, handler)",
+          "Returns": "",
+          "Doc": "assign `handler` to `event`; assigning again replaces it, the way a control's `On` does",
+          "Native": false
+        },
+        {
+          "Name": "Once",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(delay)",
+          "Returns": "Timer",
+          "Doc": "fire one more time and stop",
+          "Native": false
+        },
+        {
+          "Name": "Properties",
+          "Kind": "Static",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "what a `.form` may set: how often it fires, and whether it is running",
+          "Native": false
+        },
+        {
+          "Name": "PropertyNames",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "every settable property, `Name` first and then what the class declares in `static Properties` -- the list a property grid edits and a `.form` writes",
+          "Native": false
+        },
+        {
+          "Name": "PropertyOptions",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(name)",
+          "Returns": "",
+          "Doc": "the exact values a property accepts, or `null` for one written freely; a part with a closed list says it here",
+          "Native": false
+        },
+        {
+          "Name": "Serialize",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "this part as a `.form` node",
+          "Native": false
+        },
+        {
+          "Name": "Start",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(delay)",
+          "Returns": "Timer",
+          "Doc": "starts it, after `delay` when one is given, else after its own `Delay`; answers the timer",
+          "Native": false
+        },
+        {
+          "Name": "Stop",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "Timer",
+          "Doc": "stops it; answers the timer",
+          "Native": false
+        },
+        {
+          "Name": "TextProperties",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "the properties that hold prose a person reads -- none by default, and the reason a part's values are not looked up in a catalogue",
+          "Native": false
+        },
+        {
+          "Name": "Tick",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the function called on each tick, before the `Tick` event is raised; `null` for none. A timer in a `.form` usually has none and is handled by `<Name>_Tick` instead",
+          "Native": false
+        }
+      ]
+    },
+    {
+      "Name": "UdpSocket",
+      "Class": "UdpSocketPart",
+      "Properties": [
+        "Name",
+        "Host",
+        "Port",
+        "Broadcast"
+      ],
+      "Events": [
+        "Data",
+        "Error"
+      ],
+      "Members": [
+        {
+          "Name": "Apply",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(properties)",
+          "Returns": "",
+          "Doc": "applies a property dictionary to the part, refusing a name it has not got",
+          "Native": false
+        },
+        {
+          "Name": "Bind",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(port)",
+          "Returns": "",
+          "Doc": "hold a local port and start receiving; answers the part",
+          "Native": false
+        },
+        {
+          "Name": "Bound",
+          "Kind": "ReadOnly",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "whether it holds a local port now",
+          "Native": false
+        },
+        {
+          "Name": "Broadcast",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "whether `Send` may reach a broadcast address",
+          "Native": false
+        },
+        {
+          "Name": "Close",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "release the port; answers the part",
+          "Native": false
+        },
+        {
+          "Name": "Delete",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "removes it from the form it belongs to",
+          "Native": false
+        },
+        {
+          "Name": "Emit",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(event, ...args)",
+          "Returns": "",
+          "Doc": "raise `event`: this part's own handler first, then the form's `<Name>_<Event>` method, with the arguments the event carries",
+          "Native": false
+        },
+        {
+          "Name": "EventNames",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "every event the class declares in `static Events`",
+          "Native": false
+        },
+        {
+          "Name": "Events",
+          "Kind": "Static",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the events a datagram socket raises",
+          "Native": false
+        },
+        {
+          "Name": "Form",
+          "Kind": "ReadOnly",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the form this part belongs to, or `null` when it is a bare object",
+          "Native": false
+        },
+        {
+          "Name": "Host",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "`\"local\"` (loopback) or `\"any\"`",
+          "Native": false
+        },
+        {
+          "Name": "Name",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the name the form reaches it by; the prefix of its handlers",
+          "Native": false
+        },
+        {
+          "Name": "On",
+          "Kind": "Method",
+          "Params": 2,
+          "Signature": "(event, handler)",
+          "Returns": "",
+          "Doc": "assign `handler` to `event`; assigning again replaces it, the way a control's `On` does",
+          "Native": false
+        },
+        {
+          "Name": "Port",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the local port; 0 asks the system, and the value after `Bind` is the real one",
+          "Native": false
+        },
+        {
+          "Name": "Properties",
+          "Kind": "Static",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "what a `.form` may set: where it binds, and whether it may broadcast",
+          "Native": false
+        },
+        {
+          "Name": "PropertyNames",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "every settable property, `Name` first and then what the class declares in `static Properties` -- the list a property grid edits and a `.form` writes",
+          "Native": false
+        },
+        {
+          "Name": "PropertyOptions",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(name)",
+          "Returns": "",
+          "Doc": "the exact values a property accepts, or `null` for one written freely; a part with a closed list says it here",
+          "Native": false
+        },
+        {
+          "Name": "Send",
+          "Kind": "Method",
+          "Params": 3,
+          "Signature": "(data, host, port)",
+          "Returns": "",
+          "Doc": "send one datagram, to `(host, port)` or to a `from` record; answers the part",
+          "Native": false
+        },
+        {
+          "Name": "Serialize",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "this part as a `.form` node",
+          "Native": false
+        },
+        {
+          "Name": "Stop",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "the form's close, and `RemovePart`, come through here",
+          "Native": false
+        },
+        {
+          "Name": "TextProperties",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "the properties that hold prose a person reads -- none by default, and the reason a part's values are not looked up in a catalogue",
+          "Native": false
+        },
+        {
+          "Name": "UdpSocket",
+          "Kind": "ReadOnly",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the C socket, made on first use with the properties below",
+          "Native": false
+        }
+      ]
+    },
+    {
+      "Name": "WebSocket",
+      "Class": "WebSocketPart",
+      "Properties": [
+        "Name",
+        "Url"
+      ],
+      "Events": [
+        "Open",
+        "Message",
+        "Closed",
+        "Error"
+      ],
+      "Members": [
+        {
+          "Name": "Apply",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(properties)",
+          "Returns": "",
+          "Doc": "applies a property dictionary to the part, refusing a name it has not got",
+          "Native": false
+        },
+        {
+          "Name": "Close",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "start the close handshake; answers the part",
+          "Native": false
+        },
+        {
+          "Name": "Delete",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "removes it from the form it belongs to",
+          "Native": false
+        },
+        {
+          "Name": "Emit",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(event, ...args)",
+          "Returns": "",
+          "Doc": "raise `event`: this part's own handler first, then the form's `<Name>_<Event>` method, with the arguments the event carries",
+          "Native": false
+        },
+        {
+          "Name": "EventNames",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "every event the class declares in `static Events`",
+          "Native": false
+        },
+        {
+          "Name": "Events",
+          "Kind": "Static",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the events a WebSocket raises",
+          "Native": false
+        },
+        {
+          "Name": "Form",
+          "Kind": "ReadOnly",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the form this part belongs to, or `null` when it is a bare object",
+          "Native": false
+        },
+        {
+          "Name": "Name",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the name the form reaches it by; the prefix of its handlers",
+          "Native": false
+        },
+        {
+          "Name": "On",
+          "Kind": "Method",
+          "Params": 2,
+          "Signature": "(event, handler)",
+          "Returns": "",
+          "Doc": "assign `handler` to `event`; assigning again replaces it, the way a control's `On` does",
+          "Native": false
+        },
+        {
+          "Name": "Open",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "connect; answers the part",
+          "Native": false
+        },
+        {
+          "Name": "Opened",
+          "Kind": "ReadOnly",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "whether it is open now",
+          "Native": false
+        },
+        {
+          "Name": "Properties",
+          "Kind": "Static",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "what a `.form` may set: the address to open",
+          "Native": false
+        },
+        {
+          "Name": "PropertyNames",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "every settable property, `Name` first and then what the class declares in `static Properties` -- the list a property grid edits and a `.form` writes",
+          "Native": false
+        },
+        {
+          "Name": "PropertyOptions",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(name)",
+          "Returns": "",
+          "Doc": "the exact values a property accepts, or `null` for one written freely; a part with a closed list says it here",
+          "Native": false
+        },
+        {
+          "Name": "Send",
+          "Kind": "Method",
+          "Params": 2,
+          "Signature": "(data, text)",
+          "Returns": "",
+          "Doc": "one message of text or `Bytes`; answers the part",
+          "Native": false
+        },
+        {
+          "Name": "Serialize",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "this part as a `.form` node",
+          "Native": false
+        },
+        {
+          "Name": "State",
+          "Kind": "ReadOnly",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "`\"Connecting\"`, `\"Open\"`, `\"Closing\"` or `\"Closed\"`",
+          "Native": false
+        },
+        {
+          "Name": "Stop",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "the form's close, and `RemovePart`, come through here",
+          "Native": false
+        },
+        {
+          "Name": "TextProperties",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "",
+          "Doc": "the properties that hold prose a person reads -- none by default, and the reason a part's values are not looked up in a catalogue",
+          "Native": false
+        },
+        {
+          "Name": "Url",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the `ws://` or `wss://` address",
+          "Native": false
+        },
+        {
+          "Name": "WebSocket",
+          "Kind": "ReadOnly",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the C socket, made on first use",
+          "Native": false
         }
       ]
     }

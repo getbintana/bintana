@@ -26,7 +26,7 @@
  *
  * **Three things here are runtime features this example asked for.** The logo in
  * the report header (`Painter.Image`), the detail band that grows to fit a long
- * description (`Height: "Auto"`, which needs `Text.Size` to measure text with no
+ * description (`Height: "Auto"`, which needs `Text.Measure` to measure text with no
  * frame open) and *Export PDF* (`Report.SavePdf`, one file rather than a pile of
  * numbered PNGs) were each written up as a missing capability, in the terms this
  * screen needed them, before any of them existed. The order is the point: the

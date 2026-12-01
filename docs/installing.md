@@ -191,8 +191,8 @@ caption immediately above a field, with no `For` -- and then reports what is
 left. It finds `share/bintana/tools/check` and its library one hop from the
 installed binary, so a staged or relocated prefix needs nothing.
 
-`bintana --version` is the runtime's release, which is also `BTA_VERSION` in a
-program and the `Version` of `bintana.pc`; an *application's* version is
+`bintana --version` is the runtime's release, which is also `Application.RuntimeVersion`
+in a program and the `Version` of `bintana.pc`; an *application's* version is
 `Application.Version`, out of its own `project.btp`.
 
 **Per-user is the other half**, and it is not this install at all: a project can

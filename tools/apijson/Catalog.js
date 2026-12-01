@@ -178,8 +178,7 @@ function apiWidgets(root) {
  * **A name with no members is not part of the surface**: the language's own
  * builtins (`Math`, `JSON`, `Map`) and the helpers the prelude installs
  * (`defaultsFor`) are names on the global object with nothing a
- * caller may write, and the scalar globals (`BTA_VERSION`) are not objects at
- * all.  What is left is what an application can call, and `tests/api` asks the
+ * caller may write.  What is left is what an application can call, and `tests/api` asks the
  * same question of the same list.
  */
 function apiGlobals() {
@@ -227,6 +226,30 @@ const API_TYPE_EVENTS = {
                       "in a `.form` with `Enabled: true` starts when the form " +
                       "loads; a drawing of the form does not start it" }],
 };
+
+/*
+ * **The parts**: what a `.form` can declare beside its controls (`"parts"`),
+ * each a class of the prelude's -- `ConnectionPart`, `ModelPart`, `Timer` --
+ * that is not always a global, and not the same class as the global of the
+ * same name: the `Connection` part has `Driver`, `ConnectionString` and `User`,
+ * which the `Connection` of C does not. So they are a section of their own,
+ * keyed by the name a `.form` writes, with the class that answers for it, the
+ * properties a `.form` may set (`FormPart.Properties`, `Name` first), the
+ * events it raises, and every member of the class with its description.
+ */
+function apiParts() {
+    const out = [];
+    for (const type of FormPart.Types()) {
+        const cls = FormPart.New(type).constructor.name;
+        let members = [];
+        try { members = Widget.Members(cls); } catch (e) { continue; }
+        out.push({ Name: type, Class: cls,
+                   Properties: FormPart.Properties(type),
+                   Events: FormPart.Events(type),
+                   Members: apiMemberList(members) });
+    }
+    return out;
+}
 
 /* The prototypes no global holds, named by the `type X` comment above the
  * table that declares them. */
@@ -293,11 +316,12 @@ function apiCatalog(root, commit) {
     const libraries = apiLibraries(root);
     return {
         Format:    1,
-        Version:   BTA_VERSION,
+        Version:   Application.RuntimeVersion,
         Commit:    commit || "",
         Widgets:   apiWidgets(root),
         Globals:   apiGlobals(),
         Types:     apiTypes(root),
+        Parts:     apiParts(),
         Libraries: libraries,
     };
 }

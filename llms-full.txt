@@ -557,7 +557,7 @@ the whole signal.
   what is on the global object -- so a name added in the C or the prelude is in
   it by construction -- and `Widget.Members` says whether anything public hangs
   off it. A global **with members** must be in `api.json`, and a name with none
-  (the language's builtins, the prelude's helpers, `BTA_VERSION`) is not part of
+  (the language's builtins, the prelude's helpers) is not part of
   the surface and is demanded nowhere. That moved the count from 39 to 36 and
   retired the C parse, the prelude scan and `close_hatches`' `gone[]` from this
   check together -- three readings of the same set, each with its own way to be
@@ -1108,19 +1108,19 @@ second name is ignored and the line says `[only Hash]`.
 
 **The version is one number in `CMakeLists.txt`.** `BTA_VERSION_STRING` is
 compiled from it (`bta_runtime.c`), so `bintana --version`, `api.json` and a
-program's `BTA_VERSION` all move together -- but only after a rebuild. Bumping
+program's `Application.RuntimeVersion` all move together -- but only after a rebuild. Bumping
 the file and running `tools/apijson.sh` against the previous binary writes the
 old version into `api.json` and `tests/api.sh` then fails; the order is
 **`cmake --build`, then the generators**.
 
 - **`CMakeLists.txt`** -- `project(bintana VERSION x.y.z)`.
 - **`ide/project.btp`** -- the IDE's own version, which `AboutBox` shows. It is
-  not `BTA_VERSION`.
+  not `Application.RuntimeVersion`.
 - **`ide/io.github.getbintana.Ide.metainfo.xml`** -- its `<release version>` is
   what `flatpak info` and *Installed apps* show for the packaged IDE, and
   nothing derives it from `project.btp`: it said `0.1.0` until 0.4.0.
 - **`flatpak/io.github.getbintana.BaseApp.yml`** -- `branch` is the major.minor
-  of `BTA_VERSION`, and the comment above it names the tag. `Package.defaults`
+  of the runtime's version, and the comment above it names the tag. `Package.defaults`
   derives `base-version` from the same two numbers, so a runtime bump without
   this makes every packaged application ask for a base that does not exist.
 - **`flatpak/io.github.getbintana.Hello.yml`** and **`...Ide.yml`** --
@@ -1134,7 +1134,7 @@ old version into `api.json` and `tests/api.sh` then fails; the order is
 **`tests/pack.sh` is the guard for all of the Flatpak half**: it reads the
 BaseApp branch, every other `flatpak/*.yml`'s `base-version` and
 `docs/installing.md`'s `BaseApp//` and requires them to equal
-`BTA_VERSION`'s major.minor. The generated files are `api.json`
+the runtime version's major.minor. The generated files are `api.json`
 (`tools/apijson.sh`) and `llms-full.txt` (`tools/llms.sh`); neither is edited
 by hand, and `tests/api.sh` fails while either is stale.
 
@@ -1339,8 +1339,8 @@ Both binaries are installed; `bintana-meta` is the generator and is not.
   `--gc-sections`; it is a build tool, never installed, and the shipped hosts
   are unaffected.
 - **`BTA_HEADLESS` is on the core files.** It leaves `Screen`, `Dialog`,
-  `Clipboard` and `File.Open` out of `bta_sys_init` and the icon lookup out of
-  `File.Info`; the GUI tables are unreferenced and the linker drops them.
+  `Clipboard` out of `bta_sys_init`, the launcher out of `Desktop.OpenFile`
+  and the icon lookup out of `File.Info`; the GUI tables are unreferenced and the linker drops them.
   Without it the link pulls GDK through `File.Info`.
 - **The core tables are never metadata-only.** `Locale`, `Hash`, `Xml`,
   `Network` and `File` use `JS_CGETSET_DEF`/`JS_CFUNC_DEF`; stubbing them makes
@@ -1777,6 +1777,42 @@ what to keep:
   shell, 2026-11-30): the prompt on stderr, `hunter2` typed and not echoed, the
   Enter written for it. The Windows half (`ReadConsoleW`, `SetConsoleMode`) is
   compiled by the Windows CI and has not been run by hand yet.
+
+### Surface the documentation promised (the 2026-12-01 audit)
+
+- **A field set in a constructor is not surface.** `Widget.Members` reads the
+  prototype, so `Timer.Delay`/`Tick` and `FormPart.Name` -- written by `.form`s
+  and documented by hand -- were absent from `api.json` and completion.
+  `tests/widgets`' `PartSurface` holds every `FormPart.Properties(type)` to an
+  accessor with a description; with `Delay` made a field again it went red.
+- **A member that holds a callback is an accessor**, never an own property
+  created by the first assignment: `Logger.Handler` is a static `JSValue` with
+  its context, dup'd across the call and freed in `bta_logger_cleanup` before
+  the runtime goes (`JS_FreeRuntime` aborts otherwise). `Application.
+  OnSecondInstance` is a plain property in C and an accessor laid over it by
+  `rad.js`, which the C's `JS_GetPropertyStr` reads through.
+- **The no-display `Application` members are in `rad.js`**, installed only
+  where the host did not: JavaScript with fixed answers, so no C; checked by
+  `tests/headless/projects/nodisplay` against one expected output in both
+  hosts -- which is what showed the graphical host taking `HasIcon(3)`.
+- **`check` looks a dotted call up twice**: the whole name (`Object.keys` is
+  a row of its own) and then its first part, or `console.log(…)` slipped past
+  a table that has `console` (`tests/headless/projects/retired`).
+- **A renamed member is a row in `bta_renamed_members`**, published with the
+  rest by `Application.Replacements` (so `check` warns on `Text.Escape(…)`
+  with no other change) and read by `reference_hint` in `bta_error.c` for an
+  uncaught `TypeError`. The engine's sentence for a missing member is a patch
+  of ours -- `"<receiver> has no function <member>"` with the receiver as
+  written (`Text`, `Desktop.Shortcut`, `t`), or plain `not a function` for a
+  receiver that is a call (`Toast.New(x).Error()`). So a rename of an instance
+  member is matched on the member alone and hinted "if it is a Toast", and a
+  hint inside a *caught* error would need a second engine hook; it was not
+  worth a patch while `check` names it before any run.
+- **A property turned into a method fails late and far away**: `db.Tables.some`
+  is `db.Tables has no function some`, and no row can catch it, since the
+  member is still there. `ConnectionPart.Tables()` called the getter as a
+  function and had always thrown (`docs/plans/odbc-plan.md`); the rule now is
+  in `docs/extending.md`.
 
 ### A privileged task is a helper, not a window
 
@@ -7534,7 +7570,7 @@ control; a program drawing for paper pins its ink, as `lib/report` does and
   `Index`.
 - **A `Toast`'s ground is the theme's `osd`, and red is not for it**
   (2026-11-29). The panel wears `osd` -- Adwaita's dark, translucent grey, which
-  is the theme's and stays -- and `.Error()` gave the label `error`, a red made
+  is the theme's and stays -- and `.Error()` (now `AsError()`) gave the label `error`, a red made
   for a light page: examples/notify's error toast could not be read, the
   buttons under it showing through the letters. An error is now
   `dialog-error-symbolic` before the words, which keep the `osd` colour the
@@ -9136,7 +9172,7 @@ install are too short to be worth an interruption.
   the `.conn` is read first so the project's resource names it.
 - **A missing database is not created by looking.** `Database.Sqlite(path)`
   creates a file, so the view checks `File.Exists` and says *not created*
-  instead. It also opens a connection only to read `Tables`/`Columns` and
+  instead. It also opens a connection only to read `Tables()`/`Columns` and
   closes it again; the console opens its own for a run.
   **But it is created by a statement run on purpose** (2026-11-25): the
   console refused everything on a missing file, so a new project's first table
@@ -9180,7 +9216,7 @@ install are too short to be worth an interruption.
   `resultRows` (what the last query answered); *History* puts a statement back
   in the box without running it, *Copy* puts `selectFor`'s query -- the
   preview's own, quotes and limit included -- on the clipboard, and *Export*
-  writes `resultRows` with `Csv.Save`, header first. None of the three opens a
+  writes `resultRows` with `File.SaveCsv`, header first. None of the three opens a
   connection: they are things done to what is already on screen. **The write
   is wrapped**: the chooser's callback runs inside a signal, where an
   exception is a traceback on stderr, so a folder that does not exist is a
@@ -12731,7 +12767,7 @@ rest is JavaScript over the elements API.
   first CI run that got as far as the suite (`tests/widgets`'s `Desktop`).
 - **`GtkUriLauncher` goes through the OpenURI portal outside a sandbox too**
   (GTK 4.22.5 here), so a test that calls `Desktop.OpenUri` -- or
-  `File.Open`, which is `GtkFileLauncher` -- reaches the **person's own
+  `Desktop.OpenFile`, which is `GtkFileLauncher` -- reaches the **person's own
   desktop**: the suite shares the user's session bus, and the portal behind it
   draws its chooser on the session's display, not on the Xvfb. Measured by
   running a probe under a private `dbus-run-session` started outside `try.sh`:
@@ -13990,7 +14026,7 @@ Five things cost a build cycle each when this was built, so they are here:
   Description into `<summary>`; `Metainfo.problems` refuses both now, so
   `Package.Write` cannot hand one to flatpak-builder.
 - **The BaseApp's version is written by hand in four places and derived in one.**
-  `Package` takes it from `BTA_VERSION`; the manifests, `docs/installing.md` and
+  `Package` takes it from `Application.RuntimeVersion`; the manifests, `docs/installing.md` and
   `flatpak-build.sh` spelled `0.1`. `tests/pack` compares them now, and the
   build script installs the base with `--or-update` instead of `|| true`, which
   had turned a failed install into an obscure `build-init --base` error later.
@@ -16426,6 +16462,35 @@ than looping over a table of names — a loop has nowhere to put the comment. A
 verb written in `rad.js` needs nothing: the parser reads its parameters out of
 its own source.
 
+## Property or method, and what to call it
+
+**A property is state the object already holds; a method asks.** A property is
+read the way a field is, often and without thinking, so it answers from what
+is already there and never fails: `Application.Version`, `Connection.Open`,
+`Timer.Delay`. A member that asks the system or the database, can block, can
+throw, or takes an argument is a method, even when it answers a list:
+`Connection.Tables()`, `Screen.Monitors()`, `Application.Globals()`. A setter
+that would only start an action is a method too. `Connection.Tables` was a
+read-only property until the 2026-12-01 audit, and the IDE carried a comment
+warning that it was "a property, not a verb", because every other "list what
+you have" answer here is a call. `PdfDocument.Signatures` and `Printer.Names`
+still break the rule and are left for when either is next changed.
+
+**One verb, one name, on the object it acts on.** A file read or written goes on
+`File` (`File.LoadCsv`, like `File.LoadJson`); text in and text out goes on the
+format (`Csv.Parse`, `Csv.Stringify`); handing something to the desktop goes on
+`Desktop` (`Desktop.OpenFile`, `Desktop.OpenUri`). A pair that undoes each
+other uses one pair of words everywhere (`Install`/`Uninstall` on both
+`Desktop.Entries` and `Desktop.Shortcut`). A name already used by another
+object for another act is not reused: `Text.Escape` did markup while `escape`
+meant URL encoding, so it became `Text.EscapeMarkup`.
+
+**A rename leaves a row behind.** Add `{ "Owner.Member", "the new spelling" }`
+to `bta_renamed_members` in `bta_language.c`. `Application.Replacements`
+publishes it, `bintana check` warns where the old name is written, and an
+uncaught `Text has no function Escape` names the new one. The old member is
+deleted, not kept as an alias.
+
 ## The traps that have cost time
 
 Each of these was a real bug in this repository.
@@ -17004,8 +17069,8 @@ caption immediately above a field, with no `For` -- and then reports what is
 left. It finds `share/bintana/tools/check` and its library one hop from the
 installed binary, so a staged or relocated prefix needs nothing.
 
-`bintana --version` is the runtime's release, which is also `BTA_VERSION` in a
-program and the `Version` of `bintana.pc`; an *application's* version is
+`bintana --version` is the runtime's release, which is also `Application.RuntimeVersion`
+in a program and the `Version` of `bintana.pc`; an *application's* version is
 `Application.Version`, out of its own `project.btp`.
 
 **Per-user is the other half**, and it is not this install at all: a project can
@@ -17944,7 +18009,7 @@ C and the prelude: `Application.Globals()` is what is on the global object — s
 a name added anywhere is in it by construction — and `Widget.Members` says
 whether anything public hangs off it. A global with members must be in
 `api.json`, and a name with none — the language's builtins, the prelude's
-helpers, `BTA_VERSION` — is not part of the surface and is not demanded
+helpers — is not part of the surface and is not demanded
 anywhere. That is what moved the count from 39 to 36.
 
 **The event arity is the half worth having.** A missing row is obvious the first
@@ -18600,7 +18665,8 @@ inverts, and it says so at the condition.
 
 Most of what a screenshot gets asked is a number, and a number belongs in the
 suite. `Bounds()` reports what GTK allocated (as against `Width`, which is the
-request), and `Dump()` prints a subtree with those numbers:
+request), and `Dump()` answers a subtree with those numbers, as text --
+`Console.WriteLine(w.Dump())` shows it:
 
 ```js
 eq("the dialog keeps its declared width", dlg.Bounds().Width, 640);
@@ -18781,7 +18847,7 @@ Three things it leans on, all of them recent:
   one nobody thought of. (`notes.bin` being a PNG under another name is the case
   the suite pins.)
 - **And what is not text goes to the desktop** on a double click, through
-  `File.Open` — which is the honest answer for a `.tar`, and better than either
+  `Desktop.OpenFile` — which is the honest answer for a `.tar`, and better than either
   refusing or opening it as text it is not.
 
 Both views fill the same `byKey`, so selecting, renaming and deleting work the

@@ -463,7 +463,7 @@ export class MainForm extends Form {
         } else {
             /* The welcome page says the rest; the log keeps the version,
              * which is the one thing it says that a button cannot. */
-            this.log(`Bintana ${BTA_VERSION}\n`);
+            this.log(`Bintana ${Application.RuntimeVersion}\n`);
             Pages.Current = PAGE_WELCOME;
             this.refresh();
         }
@@ -2129,7 +2129,7 @@ export class MainForm extends Form {
      * or opening it as text it is not. */
     openOutside(name) {
         try {
-            File.Open(File.Join(this.project, name));
+            Desktop.OpenFile(File.Join(this.project, name));
             this.log(Locale.Text("Opened {0} outside the IDE\n", name));
         } catch (e) {
             Message.Error("Cannot open {0}:\n{1}", name, e.message);
@@ -3992,8 +3992,8 @@ export class MainForm extends Form {
             Name: "Bintana",
             Version: Application.Version
                 ? Locale.Text("Version {0}, on Bintana {1}",
-                              Application.Version, BTA_VERSION)
-                : Locale.Text("On Bintana {0}", BTA_VERSION),
+                              Application.Version, Application.RuntimeVersion)
+                : Locale.Text("On Bintana {0}", Application.RuntimeVersion),
             Icon: "applications-engineering-symbolic",
             Summary: Locale.Text("A RAD environment in the spirit of Visual Basic and Gambas: QuickJS embedded in a GTK4 runtime. The IDE is written in Bintana and runs on it with no privileges of its own."),
             Copyright: Locale.Text("Copyright © 2026 Matias De lellis — MIT License"),

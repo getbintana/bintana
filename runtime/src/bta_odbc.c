@@ -1390,8 +1390,10 @@ static int compare_names(gconstpointer a, gconstpointer b)
  * schemas is one name here: it is what `Table(name)` will find. The engine's
  * own schemas are left out.
  */
-static JSValue odbc_get_tables(JSContext *ctx, JSValueConst this_val)
+static JSValue odbc_tables(JSContext *ctx, JSValueConst this_val,
+                           int argc, JSValueConst *argv)
 {
+    (void)argc; (void)argv;
     BtaOdbc *c = open_of(ctx, this_val);
     if (!c)
         return JS_EXCEPTION;
@@ -2090,11 +2092,12 @@ static const JSCFunctionListEntry odbc_props[] = {
      *   (0 for none); `[]` when there is no such table
      */
     JS_CFUNC_DEF("Columns",       1, odbc_columns),
-    /* Tables -> string[]
+    /* Tables() -> string[]
      *   the tables and views, ordered, each name once whatever schema it is
-     *   in; the engine's own schemas are left out
+     *   in; the engine's own schemas are left out. A method, since it asks
+     *   the driver's catalogue every time
      */
-    JS_CGETSET_DEF("Tables",      odbc_get_tables,       NULL),
+    JS_CFUNC_DEF("Tables",        0, odbc_tables),
     /* Dialect -> object
      *   what differs per engine, from `Dbms`: `Placeholder`, `Quote`,
      *   `NewKey` (`"Returning"`, `"Output"`, `"Select"` with `KeyQuery`, or

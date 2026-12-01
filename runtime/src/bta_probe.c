@@ -41,7 +41,7 @@
  *   so the workaround -- build a `Picture`, never show it, read `SourceWidth`,
  *   and store the ratio in the template -- was not available there either.
  *
- * So `Text.Size` is the model rather than `Picture.SourceWidth`: a measurement
+ * So `Text.Measure` is the model rather than `Picture.SourceWidth`: a measurement
  * that needs no frame and no display, which is what lets `lib/report` lay out
  * wrapped text in a console test.
  *

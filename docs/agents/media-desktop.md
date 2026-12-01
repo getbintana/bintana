@@ -390,7 +390,7 @@ rest is JavaScript over the elements API.
   first CI run that got as far as the suite (`tests/widgets`'s `Desktop`).
 - **`GtkUriLauncher` goes through the OpenURI portal outside a sandbox too**
   (GTK 4.22.5 here), so a test that calls `Desktop.OpenUri` -- or
-  `File.Open`, which is `GtkFileLauncher` -- reaches the **person's own
+  `Desktop.OpenFile`, which is `GtkFileLauncher` -- reaches the **person's own
   desktop**: the suite shares the user's session bus, and the portal behind it
   draws its chooser on the session's display, not on the Xvfb. Measured by
   running a probe under a private `dbus-run-session` started outside `try.sh`:

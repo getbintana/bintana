@@ -134,7 +134,7 @@ typedef struct BtaWidget BtaWidget;
 typedef struct BtaApp    BtaApp;
 
 /*
- * The runtime's own release: `Application`'s `BTA_VERSION` global, and what
+ * The runtime's own release: `Application.RuntimeVersion`, and what
  * `bintana --version` prints.  CMake defines it from the one place it is
  * declared (`project(bintana VERSION ...)`), so the binary and this header
  * cannot disagree; the fallback is for a translation unit built outside that.
@@ -957,6 +957,11 @@ void       bta_close_hatches(JSContext *ctx);
 /* What to write instead of a name the language took away: `""` when nothing
  * replaces it, NULL for a name that was never taken. */
 const char *bta_replacement_for(const char *name);
+/* The same for a member -- `Object.keys`, or one this runtime renamed
+ * (`Text.Escape`) -- given the engine's receiver and member; `*owned` is set
+ * when the answer was built, and the caller frees it. */
+const char *bta_member_replacement_for(const char *owner, const char *member,
+                                       char **owned);
 /* `Application.Replacements()`, off the same rows, for either host to install. */
 JSValue bta_application_replacements(JSContext *ctx, JSValueConst this_val,
                                      int argc, JSValueConst *argv);
@@ -1827,6 +1832,8 @@ void bta_zlib_init(JSContext *ctx, JSValue global);
 /* Console (bta_console.c): the terminal the program was started from. The
  * two hooks go around every line written to stdout or stderr -- `Logger`'s too -- so a status line is taken off and drawn again under it. */
 void bta_console_init(JSContext *ctx, JSValue global);
+/* Logger.Handler is held from C; let go before the context is. */
+void bta_logger_cleanup(void);
 /* A `Task`'s thread: WriteLine, Write, Error, Style and the facts. */
 void bta_console_init_worker(JSContext *ctx, JSValue global);
 void bta_console_cleanup(void);

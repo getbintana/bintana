@@ -745,8 +745,9 @@ Form.prototype.SerializeParts = function () {
  *     Label1  hidden
  */
 /**
- * prints the whole subtree with the geometry GTK really allocated. **Reach for
- * this instead of a screenshot**, in a test and while working
+ * the whole subtree with the geometry GTK really allocated, as text -- one
+ * control per line, indented by depth: `Console.WriteLine(w.Dump())` shows it.
+ * **Reach for this instead of a screenshot**, in a test and while working
  */
 Widget.prototype.Dump = function (indent = "") {
     const at   = this.Bounds();

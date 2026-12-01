@@ -148,7 +148,7 @@ class WizardForm extends Form {
     summary() {
         const s = this.signup;
         const row = (label, value) =>
-            `<b>${Text.Escape(Locale.Text(label))}</b>  ${Text.Escape(value || "—")}`;
+            `<b>${Text.EscapeMarkup(Locale.Text(label))}</b>  ${Text.EscapeMarkup(value || "—")}`;
         LblSummary.Text = [
             row("Name", s.Name),
             row("Email", s.Email),

@@ -773,7 +773,7 @@ const TESTS = [
     "Removal", "AddMoves", "NumericSetters", "MissingArgs", "StrictArgs",
     "Caption", "LabelWrap", "LabelEllipsize", "ChildRefs", "DragDrop", "Errors", "Component", "Namespace", "FormScope",
     "CuratedLanguage", "ReferenceHint", "NotAFunction", "LongAppend", "StringSearch", "StyleSameValue", "Dictionary", "Csv", "Regex", "Bytes", "Hash", "Cipher", "Random", "Gzip", "Zlib", "Zip", "ZipWrite", "Screen", "JsonFiles", "XmlFiles", "XmlWrite", "XmlRecord", "XmlOrder", "XmlSchema", "Keyring", "Log", "Privilege", "Apply", "TimerShorthand", "Terminal", "Console",
-    "Settings", "Parts", "Timer", "ArgumentRefusals", "Icons", "Font", "Style", "Radius", "Padding", "Shadow", "StyleRule",
+    "Settings", "Parts", "PartSurface", "Timer", "ArgumentRefusals", "Icons", "Font", "Style", "Radius", "Padding", "Shadow", "StyleRule",
     "Toast",
     "ColorButton",
     "ColorDialog", "FontDialog", "FileDialog", "Dialog", "IconList", "FormIcon", "ButtonClick",
@@ -4586,8 +4586,8 @@ class Form1 extends Form {
         `);
 
         check("Script runs several statements, which Execute will not",
-              sameJson(db.Tables, ["clients", "coded", "rich"]),
-              JSON.stringify(db.Tables));
+              sameJson(db.Tables(), ["clients", "coded", "rich"]),
+              JSON.stringify(db.Tables()));
         eq("Columns answers in a Field's words, not a PRAGMA's",
            JSON.stringify(db.Columns("clients")[1]),
            JSON.stringify({ Name: "name", Type: "TEXT", Required: true, Key: 0 }));
@@ -5308,7 +5308,7 @@ class Form1 extends Form {
 
         /* --- and handing one to the desktop ------------------------------
          *
-         * `File.Open` answers before the file is open: launching is
+         * `Desktop.OpenFile` answers before the file is open: launching is
          * asynchronous and the program that opens it is somebody else's, so
          * what it promises is that the request was made. The one failure a
          * caller can do something about -- there is no such file -- is refused
@@ -5316,15 +5316,15 @@ class Form1 extends Form {
          */
         let refused = false;
         if (Environment.OS === "Windows") {
-            Console.WriteLine("  (skipping the real File.Open: Windows would run the .js with WScript)");
+            Console.WriteLine("  (skipping the real Desktop.OpenFile: Windows would run the .js with WScript)");
         } else {
-            try { File.Open(js); } catch (e) { refused = true; }
+            try { Desktop.OpenFile(js); } catch (e) { refused = true; }
             eq("opening a file that is there is not refused", refused, false);
         }
 
         throws("one that is not there is",
-               () => File.Open(File.Join(Application.Directory, "no-such-file")));
-        throws("and so is asking for nothing", () => File.Open());
+               () => Desktop.OpenFile(File.Join(Application.Directory, "no-such-file")));
+        throws("and so is asking for nothing", () => Desktop.OpenFile());
     }
 
     /* --- the Windows Start Menu entry --------------------------------------
@@ -5339,7 +5339,7 @@ class Form1 extends Form {
             eq("the shortcut object is not available here",
                Desktop.Shortcut.Available, false);
             throws("and writing one refuses",
-                   () => Desktop.Shortcut.Write("bta-test", {}));
+                   () => Desktop.Shortcut.Install("bta-test", {}));
             return;
         }
 
@@ -5355,8 +5355,8 @@ class Form1 extends Form {
                   File.IsAbsolute(Desktop.Shortcut.Directory),
                   Desktop.Shortcut.Directory);
 
-            Desktop.Shortcut.Remove(id);
-            const lnk = Desktop.Shortcut.Write(id, {
+            Desktop.Shortcut.Uninstall(id);
+            const lnk = Desktop.Shortcut.Install(id, {
                 Name:        "Widgets Shortcut",
                 Project:     Application.Directory,
                 Target:      Application.Executable,
@@ -5375,7 +5375,7 @@ class Form1 extends Form {
             eq("the AppUserModelID", held.AppId, "org.bintana.WidgetsShortcut");
 
             eq("removing it answers that it was there",
-               Desktop.Shortcut.Remove(id), true);
+               Desktop.Shortcut.Uninstall(id), true);
             eq("and leaves nothing listed",
                Desktop.Shortcut.Installed().includes(id), false);
             eq("or on disk", File.Exists(lnk), false);
@@ -14142,7 +14142,7 @@ class Form1 extends Form {
          * They wore `error`, a red made for a light page, on the theme's dark
          * `osd` ground, and examples/notify's "The server did not answer"
          * could not be read. */
-        const failed = Toast.New("Failed").Error().Duration(0).Show();
+        const failed = Toast.New("Failed").AsError().Duration(0).Show();
         eq("an error toast opens with the error icon",
            failed.Children[0].Icon, "dialog-error-symbolic");
         eq("...the words after it", failed.Children[1].Text, "Failed");
@@ -14393,8 +14393,8 @@ class Form1 extends Form {
          * inside a column of that width, and what the lines are. */
         const long = "Design of the catalogue: cover, twenty inside pages and " +
                      "the corrections agreed at the meeting on the 9th";
-        const flat = Text.Size(long, Text.Font);
-        const box  = Text.Size(long, Text.Font, { Width: 200 });
+        const flat = Text.Measure(long, Text.Font);
+        const box  = Text.Measure(long, Text.Font, { Width: 200 });
 
         eq("unwrapped is one line", flat.Lines, 1);
         check("wrapped is several", box.Lines > 1, JSON.stringify(box));
@@ -14422,7 +14422,7 @@ class Form1 extends Form {
               JSON.stringify(word));
 
         eq("nothing measures as nothing", Text.Width(""), 0);
-        eq("and is still one line", Text.Size("").Lines, 1);
+        eq("and is still one line", Text.Measure("").Lines, 1);
 
         throws("measuring needs something to measure", () => Text.Width());
         eq("a number is measured as its digits",
@@ -14453,7 +14453,7 @@ class Form1 extends Form {
            (Text.Width(styled, Text.Font, { Markup: true }),
             Text.Width("a bold word", Text.Font)));
 
-        const wrapped = Text.Size("a <b>bold</b> word in a narrow column indeed",
+        const wrapped = Text.Measure("a <b>bold</b> word in a narrow column indeed",
                                   Text.Font, { Width: 80, Markup: true });
         check("markup wraps like anything else", wrapped.Lines > 1, JSON.stringify(wrapped));
 
@@ -14465,9 +14465,9 @@ class Form1 extends Form {
                () => Text.Lines(styled, Text.Font, { Markup: true }));
 
         eq("Escape makes a document's characters into markup that says them",
-           Text.Escape("a < b & c"), "a &lt; b &amp; c");
+           Text.EscapeMarkup("a < b & c"), "a &lt; b &amp; c");
         eq("and what it escapes measures as what it was",
-           Text.Width(Text.Escape("a < b & c"), Text.Font, { Markup: true }),
+           Text.Width(Text.EscapeMarkup("a < b & c"), Text.Font, { Markup: true }),
            Text.Width("a < b & c", Text.Font));
 
         /* The painter's side of the same surface, measured inside a real frame:
@@ -19891,6 +19891,36 @@ class Form1 extends Form {
                               "Stopwatch", "Dictionary"]
                   .filter((n) => !installed.includes(n))));
 
+        /*
+         * **The renamed members** (`Text.Escape` is `Text.EscapeMarkup`): a
+         * row keyed by the member it was, on an object this runtime has. The
+         * old member is gone -- a row about a member still there would hint
+         * at working code -- and the new spelling names a function that is
+         * here, or the hint sends the reader nowhere. A toast's row is its
+         * prototype's.
+         */
+        const owners = { Text, Csv, File, Desktop, Toast: Toast.prototype };
+        const walk = (dotted) => {
+            const [head, ...rest] = dotted.split(".");
+            let o = Dictionary.Has(owners, head) ? owners[head] : undefined;
+            for (const k of rest) o = o === undefined || o === null ? undefined : o[k];
+            return o;
+        };
+        let renamed = 0;
+        for (const row of Dictionary.Keys(replaced)) {
+            const head = row.split(".")[0];
+            if (!Dictionary.Has(owners, head) || row.indexOf(".") < 0) continue;
+            renamed++;
+            eq(`${row} is gone`, typeof walk(row), "undefined");
+            const named = replaced[row].split("(")[0];
+            const target = named.indexOf(".") < 0 ? `${head}.${named}` : named;
+            eq(`...and ${target}, which its row names, is here`,
+               typeof walk(target), "function");
+        }
+        check("the nine renamed members are all checked", renamed >= 9, String(renamed));
+        eq("the version global names its member", replaced.BTA_VERSION,
+           "Application.RuntimeVersion");
+
         /* The plurals are the half that was missed the first time: the singulars
          * were taken and `defineProperties` still wrote the accessors, while
          * `getOwnPropertyDescriptors` read what its singular could not -- enough
@@ -20448,18 +20478,23 @@ class Form1 extends Form {
         try { Csv.Parse('a,"open'); } catch (e) { threw = e.message; }
         check("an unclosed quote is refused", threw.indexOf("not closed") >= 0, threw);
 
-        const text = Csv.Format([["n", "nota"], [1.5, 'a, "b"'], [null, " lead"]]);
-        eq("Format quotes what needs it", text, 'n,nota\n1.5,"a, ""b"""\n," lead"\n');
+        const text = Csv.Stringify([["n", "nota"], [1.5, 'a, "b"'], [null, " lead"]]);
+        eq("Stringify quotes what needs it", text, 'n,nota\n1.5,"a, ""b"""\n," lead"\n');
         check("and Parse reads it back", sameJson(Csv.Parse(text), [["n", "nota"], ["1.5", 'a, "b"'], ["", " lead"]]),
               JSON.stringify(Csv.Parse(text)));
         const path = File.Join(Environment.TempDirectory, `bta-csv-${Environment.ProcessId}.csv`);
-        Csv.Save(path, [["x"], ["y"]], { LineEnd: "\r\n" });
-        eq("Save writes the line end asked for", File.Load(path), "x\r\ny\r\n");
-        eq("Load reads it", Csv.Load(path).length, 2);
+        File.SaveCsv(path, [["x"], ["y"]], { LineEnd: "\r\n" });
+        eq("File.SaveCsv writes the line end asked for", File.Load(path), "x\r\ny\r\n");
+        eq("File.LoadCsv reads it", File.LoadCsv(path).length, 2);
         File.Delete(path);
         threw = "";
-        try { Csv.Load("/nowhere/x.csv"); } catch (e) { threw = String(e.message || e); }
-        check("Load of a missing file says so", threw !== "", threw);
+        try { File.LoadCsv("/nowhere/x.csv"); } catch (e) { threw = String(e.message || e); }
+        check("LoadCsv of a missing file says so", threw !== "", threw);
+        File.Save(path, 'a,"open');
+        threw = "";
+        try { File.LoadCsv(path); } catch (e) { threw = String(e.message || e); }
+        check("...and a file that is not CSV names the file", threw.startsWith(path), threw);
+        File.Delete(path);
     }
 
     /* --- Dictionary ---------------------------------------------------------
@@ -20884,7 +20919,7 @@ function Main() {
     Console.WriteLine("rest:" + JSON.stringify(Console.ReadAll()));
     Console.Error("no such file: x.csv");
     Console.Status("never drawn");
-    Console.WriteLine("facts:" + [Console.IsTerminal, Console.InputIsTerminal, Console.ErrorIsTerminal,
+    Console.WriteLine("facts:" + [Console.OutputIsTerminal, Console.InputIsTerminal, Console.ErrorIsTerminal,
                       Console.Width, Console.Colors].join(","));
     Console.WriteLine("style:" + JSON.stringify(Console.Style("x", "bold red")));
     try { Console.Style("x", "purple"); } catch (e) { Console.WriteLine("refused:" + (e instanceof RangeError)); }
@@ -20914,7 +20949,7 @@ function Main() {
                       { id: "io.github.getbintana.test.ConsoleTty", name: "tty", main: "Main", sources: ["Main.js"] });
         File.Save(File.Join(tty, "Main.js"), `
 function Main() {
-    Console.WriteLine("facts:" + [Console.IsTerminal, Console.InputIsTerminal, Console.ErrorIsTerminal,
+    Console.WriteLine("facts:" + [Console.OutputIsTerminal, Console.InputIsTerminal, Console.ErrorIsTerminal,
                       Console.Width > 0, Console.Colors].join(","));
     Console.WriteLine("styled:" + (Console.Style("x", "bold") !== "x"));
     Console.Status("first status");
@@ -20958,6 +20993,31 @@ function Main() {
                   !screen.includes("left at exit") && !screen.includes("second"), screen);
             term.Delete();
         });
+    }
+
+    /*
+     * **What a `.form` may set on a part is a member of its class, described.**
+     * `FormPart.Properties(type)` is what the loader and the property grid
+     * use; `Widget.Members(class)` is what completion, `api.json` and the
+     * documentation are built from. They disagreed: `Timer.Delay` and `Tick`
+     * and every part's `Name` were fields set in a constructor -- written by
+     * `.form`s, documented by hand, and invisible to the manifest. A property
+     * that is not an accessor with a description is red here.
+     */
+    testPartSurface() {
+        for (const type of FormPart.Types()) {
+            const cls = FormPart.New(type).constructor.name;
+            const members = Widget.Members(cls);
+            for (const prop of FormPart.Properties(type)) {
+                const m = members.find((x) => x.Name === prop);
+                check(`${type}.${prop} is a property of ${cls}`, !!m && m.Kind === "Property",
+                      m ? m.Kind : "not a member");
+                check(`${type}.${prop} says what it is`, !!m && !!m.Doc);
+            }
+        }
+        eq("the parts are what api.json lists", JSON.stringify(FormPart.Types()),
+           JSON.stringify(File.LoadJson(File.Join(Application.Directory, "..", "..", "api.json"))
+                              .Parts.map((p) => p.Name)));
     }
 
     Term1_Link(text) { this.linked = text; }
@@ -22111,7 +22171,7 @@ function Main() {
         eq("named after the project", bare.LblName.Text, Application.Name);
         eq("and titled after it", bare.Text, `About ${Application.Name}`);
         check("saying which runtime it is on",
-              bare.LblVersion.Text.includes(BTA_VERSION), bare.LblVersion.Text);
+              bare.LblVersion.Text.includes(Application.RuntimeVersion), bare.LblVersion.Text);
         check("and which version of the program, when the project has one",
               !Application.Version
               || bare.LblVersion.Text.includes(Application.Version),
@@ -27967,7 +28027,7 @@ function Main() {
         throws("OpenUri needs an address", () => Desktop.OpenUri());
         throws("and refuses one that is not text", () => Desktop.OpenUri(5));
         throws("and the empty one", () => Desktop.OpenUri(""));
-        throws("and a path, which is File.Open's", () => Desktop.OpenUri("/etc/hosts"));
+        throws("and a path, which is Desktop.OpenFile's", () => Desktop.OpenUri("/etc/hosts"));
         throws("and a Windows path, which would read as the scheme `c`",
                () => Desktop.OpenUri("C:\\x"));
 
@@ -34548,9 +34608,16 @@ function Main() {
             finished = true;
             if (why) failures.push(why);
             srv.Stop();
-            check("Stop removes the socket file", !File.Exists(sock), sock);
-            Directory.DeleteTree(dir);
-            waiting--;
+            /* **Stop may finish later**: it waits while any server here
+             * is still writing an answer -- the counters are the runtime's,
+             * not this server's -- so in the whole suite another test's late
+             * answer kept the file a turn longer and this failed one run in
+             * a few. `Running` going false is when the file goes. */
+            until("Stop finishes", () => !srv.Running, () => {
+                check("Stop removes the socket file", !File.Exists(sock), sock);
+                Directory.DeleteTree(dir);
+                waiting--;
+            });
         };
         const watchdog = Timer.After(30000, () => done("the Unix socket test timed out"));
         const client = new Socket({ Path: sock });
@@ -35901,6 +35968,7 @@ function Main() {
                 eq("...its ConfigDirectory", r.config, Application.ConfigDirectory);
                 eq("...its DataDirectory", r.data, Application.DataDirectory);
                 eq("...and its CacheDirectory", r.cache, Application.CacheDirectory);
+                eq("...and the runtime's version", r.runtime, Application.RuntimeVersion);
                 next();
             };
             t.Start({ mode: "dirs" });

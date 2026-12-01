@@ -11,6 +11,49 @@ three controls, a handler, a run -- and what got in the way.
 
 ### Runtime and libraries
 
+- **What the documentation promised is now the surface.** `Timer.Delay` and
+  `Tick`, and every part's `Name`, are accessors rather than fields set in a
+  constructor, so completion and `api.json` see them (`Delay` refuses a
+  negative or non-number); `Logger.Handler` is a real member, `null` until
+  assigned. `api.json` has a `Parts` section: what a `.form` can declare beside
+  its controls, by the name it writes (`Connection`, `Model`, `Timer`…), with
+  the class that answers, its properties, events and members.
+- **`Application` is one object in every host.** A `main` project and a
+  `Task`'s thread had no `Inhibit`, `HasIcon`, `Icons`, `Theme`,
+  `DecorationLayout`, `IconFolders` or `OnSecondInstance`; they answer what no
+  display means now (`Inhibit` is `{ Active: false }`, as documented), with
+  their arguments checked as in a window. `HasIcon(3)` and
+  `OnSecondInstance = 5` are refused in the graphical host too.
+- **What the language does not have says what to write instead**: `Promise`,
+  `console`, `fetch`, `atob`/`btoa`, `performance`, `require`, `process`,
+  `window`, `document`, `localStorage`, the typed arrays and more have rows in
+  `Application.Replacements`, so the `ReferenceError` and `bintana check` name
+  the replacement -- `check` also for a call through one (`console.log`).
+- `HasIcon` answers a boolean, `Text.Measure` declares the `Lines` it answers,
+  `Dump()` is described as the text it answers, and 59 methods that answer
+  something declare what (`Csv.Parse`, `Dictionary.Keys`, `Regex.Match`…).
+- `Console.IsTerminal` is `Console.OutputIsTerminal`, beside
+  `InputIsTerminal` and `ErrorIsTerminal`.
+- **Seven members renamed, one verb one name** (the 2026-12-01 audit):
+  `Text.Escape` is `Text.EscapeMarkup` (`escape` is a URL encoding);
+  `Text.Size` is `Text.Measure`; `Csv.Format` is `Csv.Stringify`, like
+  `JSON.stringify` and `Xml.Stringify`; `Csv.Load`/`Csv.Save` are
+  `File.LoadCsv`/`File.SaveCsv`, beside `LoadJson` and `LoadXml`; `File.Open`
+  is `Desktop.OpenFile`, beside `OpenUri` -- it never read the file;
+  `Desktop.Shortcut.Write`/`Remove` are `Install`/`Uninstall`, like
+  `Desktop.Entries`; and a toast is made an error with `AsError()`, not
+  `Error()`. **The old names are gone**, and each has a row in
+  `Application.Replacements`: `bintana check` names the new spelling where the
+  old one is written, and an uncaught `Text has no function Escape` says
+  `use Text.EscapeMarkup(text)`. `Object.keys` and its kin get the same
+  sentence at run time now.
+- **`BTA_VERSION` is `Application.RuntimeVersion`**, beside the project's
+  `Application.Version`; the global is gone and its `ReferenceError` names the
+  member.
+- **`Connection.Tables()` is a method** (SQLite and ODBC), as the
+  `Connection` part's already was: it asks the database every time. The rule
+  -- a property is state the object holds, a method asks -- is in
+  `docs/extending.md`.
 - **`print` is gone: a line of output is `Console.WriteLine`.** `print` was
   the runtime's first line writer, a bare global from before there was a
   `Console` to put it in. A program that still calls it stops with
@@ -23,7 +66,7 @@ three controls, a handler, a run -- and what got in the way.
   -- `Write` is stdout with no newline, `Error` a line on stderr with no level
   or prefix, `Status` a progress line on stderr rewritten in place and drawn
   only on a terminal, `Style` colour that never lands in a file, and
-  `IsTerminal`, `InputIsTerminal`, `ErrorIsTerminal`, `Width` and `Colors` say
+  `OutputIsTerminal`, `InputIsTerminal`, `ErrorIsTerminal`, `Width` and `Colors` say
   what the streams are connected to. `print` stays the program's output and
   `Logger` its diagnosis; both keep a status line under what they write.
 - **`AskText.Prompt(…, { Password: true })`** (`lib/dialog`) hides what is

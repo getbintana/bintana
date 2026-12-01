@@ -101,7 +101,7 @@ export class Binding {
             try {
                 const db = Data.open({ kind: "odbc", connection: conn.connection,
                                        user: conn.user, passwordEnv: conn.password_env });
-                names = db.Tables;
+                names = db.Tables();
                 db.Close();
             } catch (e) {
                 names = [];     /* a server nobody can reach offers nothing */
@@ -121,8 +121,7 @@ export class Binding {
         let names = [];
         try {
             const db = Database.Sqlite(dbPath);
-            /* `Tables` is a **property** of the connection, not a verb. */
-            names = db.Tables;
+            names = db.Tables();
             db.Close();
         } catch (e) {
             names = [];         /* a database nobody can open offers nothing */

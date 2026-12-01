@@ -920,26 +920,26 @@ static JSValue shortcut_read(JSContext *ctx, JSValueConst this_val,
     return out;
 }
 
-static JSValue shortcut_write(JSContext *ctx, JSValueConst this_val,
+static JSValue shortcut_install(JSContext *ctx, JSValueConst this_val,
                               int argc, JSValueConst *argv)
 {
     const char *id = argc > 0 ? JS_ToCString(ctx, argv[0]) : NULL;
 
     if (!id)
         return JS_ThrowTypeError(ctx,
-            "Desktop.Shortcut.Write(id, entry) needs an id");
-    if (!shortcut_id(ctx, id, "Desktop.Shortcut.Write")) {
+            "Desktop.Shortcut.Install(id, entry) needs an id");
+    if (!shortcut_id(ctx, id, "Desktop.Shortcut.Install")) {
         JS_FreeCString(ctx, id);
         return JS_EXCEPTION;
     }
     if (argc < 2 || !JS_IsObject(argv[1])) {
         JS_FreeCString(ctx, id);
         return JS_ThrowTypeError(ctx,
-            "Desktop.Shortcut.Write(id, entry) needs the entry as an object");
+            "Desktop.Shortcut.Install(id, entry) needs the entry as an object");
     }
 
 #ifdef G_OS_WIN32
-    const char *who = "Desktop.Shortcut.Write";
+    const char *who = "Desktop.Shortcut.Install";
     char *name = NULL, *project = NULL, *target = NULL;
     char *icon = NULL, *description = NULL, *appid = NULL;
     char **args = NULL, *command = NULL;
@@ -1056,19 +1056,19 @@ done:
 #else
     JS_FreeCString(ctx, id);
     return JS_ThrowPlainError(ctx,
-        "Desktop.Shortcut.Write is Windows-only; Desktop.Entries is the Linux one");
+        "Desktop.Shortcut.Install is Windows-only; Desktop.Entries is the Linux one");
 #endif
 }
 
-static JSValue shortcut_remove(JSContext *ctx, JSValueConst this_val,
+static JSValue shortcut_uninstall(JSContext *ctx, JSValueConst this_val,
                                int argc, JSValueConst *argv)
 {
     const char *id = argc > 0 ? JS_ToCString(ctx, argv[0]) : NULL;
 
     if (!id)
         return JS_ThrowTypeError(ctx,
-            "Desktop.Shortcut.Remove(id) needs an id");
-    if (!shortcut_id(ctx, id, "Desktop.Shortcut.Remove")) {
+            "Desktop.Shortcut.Uninstall(id) needs an id");
+    if (!shortcut_id(ctx, id, "Desktop.Shortcut.Uninstall")) {
         JS_FreeCString(ctx, id);
         return JS_EXCEPTION;
     }
@@ -1107,20 +1107,20 @@ static JSValue shortcut_remove(JSContext *ctx, JSValueConst this_val,
  * kind with: a browser for `https:`, the mail program for `mailto:`.
  *
  * **There was no verb for this**, and what a program did instead was worse than
- * the gap. `File.Open` is for a file and says so; `LinkButton` opens its own
- * `Uri` and nothing else. The IDE's help, whose links are in a markdown view,
+ * the gap. `File.Open` (now `OpenFile`) was for a file and said so;
+ * `LinkButton` opens its own `Uri` and nothing else. The IDE's help, whose links are in a markdown view,
  * ran `xdg-open` and then `cmd /c start "" <uri>` -- and `cmd` reads its whole
  * command line, so an address with `&` in it was two commands. The fix the
  * IDE's rule asks for is this, which every application then has.
  *
- * `GtkUriLauncher`, for the reason `File.Open` is a `GtkFileLauncher`: it goes
+ * `GtkUriLauncher`, for the reason `OpenFile` is a `GtkFileLauncher`: it goes
  * through the desktop's portal when there is one, which is what works inside a
  * sandbox, and it is the road `LinkButton` itself takes.
  *
- * **It answers before anything is open**, as `File.Open` does: launching is
+ * **It answers before anything is open**, as `OpenFile` does: launching is
  * asynchronous and the program is somebody else's. What is refused here is
  * what a caller can do something about -- no address, or one with no scheme,
- * which is a path and `File.Open`'s. A one-letter scheme is refused too: no
+ * which is a path and `OpenFile`'s. A one-letter scheme is refused too: no
  * registered scheme has one, and `C:\x` is a Windows path that `g_uri` would
  * read as scheme `c`. Anything after the request goes to the log, named.
  *
@@ -1197,7 +1197,7 @@ static JSValue desktop_open_uri(JSContext *ctx, JSValueConst this_val,
     if (!scheme || strlen(scheme) < 2) {
         JSValue e = bta_throw_text(ctx,
             "Desktop.OpenUri: \"%s\" is not an address with a scheme "
-            "(https:, mailto: ...) -- a file is File.Open's", uri);
+            "(https:, mailto: ...) -- a file is Desktop.OpenFile's", uri);
         JS_FreeCString(ctx, uri);
         return e;
     }
@@ -1241,6 +1241,93 @@ static JSValue desktop_open_uri(JSContext *ctx, JSValueConst this_val,
     (void)this_val;
     JS_FreeCString(ctx, uri);
     return JS_ThrowPlainError(ctx, "Desktop.OpenUri needs a desktop, and a "
+                                   "project's main has none");
+#endif
+}
+
+/* ------------------------------------------------------------------ OpenFile
+ *
+ * `Desktop.OpenFile(path)` -- hand a file to whatever the desktop opens that
+ * kind of file with.
+ *
+ * The answer to "the IDE cannot edit this" that is not "then you cannot look at
+ * it": a `README`, a `.tar` an export left behind, an `.svg` in `icons/`. What
+ * opens each of those is the user's own choice, made once in their desktop, and
+ * the program that knows it is the desktop.
+ *
+ * **It was `File.Open` until the 2026-12-01 audit**, and the name read as the
+ * one thing it is not: every other `File` verb reads or writes the file, and
+ * `Open` on a file object is, in every language a reader came from, a handle to
+ * read. It goes to the desktop, so it is the desktop's -- beside `OpenUri`, the
+ * same act for an address.
+ *
+ * `GtkFileLauncher` and not `g_app_info_launch_default_for_uri`, which is the
+ * older road: the launcher goes through the desktop's portal when there is one,
+ * which is what makes this work inside a sandbox -- and is the same reason the
+ * file choosers here are `GtkFileDialog`.
+ *
+ * **It answers before the file is open.** Launching is asynchronous and the
+ * program that opens it is somebody else's; what this can promise is that the
+ * request was made. A file that is not there is refused *here*, because that is
+ * the failure a caller can do something about; anything after that goes to the
+ * log, named. A `main` has no desktop in either host, and is refused the way
+ * `OpenUri` refuses it.
+ */
+#ifndef BTA_HEADLESS
+static void on_file_launched(GObject *source, GAsyncResult *result, gpointer data)
+{
+    GError *error = NULL;
+    char   *path  = data;
+
+    if (!gtk_file_launcher_launch_finish(GTK_FILE_LAUNCHER(source), result, &error) &&
+        !g_error_matches(error, GTK_DIALOG_ERROR, GTK_DIALOG_ERROR_DISMISSED))
+        g_warning("cannot open %s: %s", path,
+                  error ? bta_gerror_text(error) : "no application for it");
+
+    g_clear_error(&error);
+    g_free(path);
+    g_object_unref(source);
+}
+#endif
+
+static JSValue desktop_open_file(JSContext *ctx, JSValueConst this_val,
+                                 int argc, JSValueConst *argv)
+{
+    (void)this_val;
+    const char *path = argc > 0 ? bta_file_path(ctx, argv[0], "Desktop.OpenFile") : NULL;
+    if (!path)
+        return JS_ThrowTypeError(ctx, "Desktop.OpenFile(path) needs a path");
+
+    if (!g_file_test(path, G_FILE_TEST_EXISTS)) {
+        JSValue e = bta_throw_text(ctx, "there is no %s to open", path);
+        JS_FreeCString(ctx, path);
+        return e;
+    }
+
+#ifndef BTA_HEADLESS
+    if (!gdk_display_get_default()) {
+        JS_FreeCString(ctx, path);
+        return JS_ThrowPlainError(ctx, "Desktop.OpenFile needs a desktop, and a "
+                                       "project's main has none");
+    }
+
+    GFile           *file     = g_file_new_for_path(path);
+    GtkFileLauncher *launcher = gtk_file_launcher_new(file);
+
+    /* Transient for whatever window is up, so a portal's chooser is a child of
+     * the application rather than a stray dialog. */
+    BtaApp    *app    = bta_current_app();
+    GtkWindow *parent = app && app->gapp
+                            ? gtk_application_get_active_window(app->gapp) : NULL;
+
+    gtk_file_launcher_launch(launcher, parent, NULL, on_file_launched, g_strdup(path));
+
+    g_object_unref(file);
+    JS_FreeCString(ctx, path);
+    return JS_UNDEFINED;
+#else
+    JS_FreeCString(ctx, path);
+    return JS_ThrowPlainError(ctx, "Desktop.OpenFile needs a desktop, and a "
                                    "project's main has none");
 #endif
 }
@@ -1334,7 +1421,7 @@ void bta_desktop_init(JSContext *ctx, JSValue global)
                       JS_NewBool(ctx, shortcut_available));
     /* Directory
      *   the Start Menu folder the shortcuts live in, or `""` where this is not
-     *   Windows. The folder is made by `Write`, not at startup
+     *   Windows. The folder is made by `Install`, not at startup
      */
     JS_SetPropertyStr(ctx, shortcut, "Directory",
                       JS_NewString(ctx, shortcut_root ? shortcut_root : ""));
@@ -1351,7 +1438,7 @@ void bta_desktop_init(JSContext *ctx, JSValue global)
      */
     JS_SetPropertyStr(ctx, shortcut, "Read",
                       JS_NewCFunction(ctx, shortcut_read, "Read", 1));
-    /* Write(id, entry) -> string
+    /* Install(id, entry) -> string
      *   writes `Directory/<id>.lnk` with `System.AppUserModel.ID` and answers
      *   its path. `entry` is `{ Name, Project, Target, Arguments, Icon,
      *   Description, AppId }`: `Name` and `Project` are required, `Target`
@@ -1360,14 +1447,14 @@ void bta_desktop_init(JSContext *ctx, JSValue global)
      *   caller). **Windows only**: elsewhere it refuses, and
      *   `Desktop.Entries` is the road
      */
-    JS_SetPropertyStr(ctx, shortcut, "Write",
-                      JS_NewCFunction(ctx, shortcut_write, "Write", 2));
-    /* Remove(id) -> boolean
+    JS_SetPropertyStr(ctx, shortcut, "Install",
+                      JS_NewCFunction(ctx, shortcut_install, "Install", 2));
+    /* Uninstall(id) -> boolean
      *   removes the shortcut and its record, answering whether either was
      *   there. A file that is there and cannot be removed throws
      */
-    JS_SetPropertyStr(ctx, shortcut, "Remove",
-                      JS_NewCFunction(ctx, shortcut_remove, "Remove", 1));
+    JS_SetPropertyStr(ctx, shortcut, "Uninstall",
+                      JS_NewCFunction(ctx, shortcut_uninstall, "Uninstall", 1));
 
     JSValue desktop = JS_NewObject(ctx);
     /* DataDirectory
@@ -1404,10 +1491,20 @@ void bta_desktop_init(JSContext *ctx, JSValue global)
      *   browser for `https:`, the mail program for `mailto:`. **It answers
      *   before anything is open**: the request was made, and a failure after
      *   it goes to the log. An address with no scheme is refused here, since a
-     *   path is `File.Open`'s; so is any address under a `main`, which has no
+     *   path is `OpenFile`'s; so is any address under a `main`, which has no
      *   desktop in either host
      */
     JS_SetPropertyStr(ctx, desktop, "OpenUri",
                       JS_NewCFunction(ctx, desktop_open_uri, "OpenUri", 1));
+    /* OpenFile(path)
+     *   hands the file to whatever the desktop opens that kind with. **It
+     *   answers before the file is open**: launching is asynchronous and the
+     *   program that opens it is somebody else's, so what this promises is
+     *   that the request was made. A file that is not there is refused
+     *   *here*, which is the failure a caller can do something about; so is
+     *   any file under a `main`, which has no desktop in either host
+     */
+    JS_SetPropertyStr(ctx, desktop, "OpenFile",
+                      JS_NewCFunction(ctx, desktop_open_file, "OpenFile", 1));
     JS_SetPropertyStr(ctx, global, "Desktop", desktop);
 }

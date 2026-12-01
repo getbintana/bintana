@@ -175,7 +175,7 @@ export class Document {
         /* A picture, an archive, a file of somebody else's: the desktop knows
          * what opens it and the IDE does not. */
         try {
-            File.Open(target);
+            Desktop.OpenFile(target);
         } catch (e) {
             this.ide.log(Locale.Text("Cannot open {0}: {1}\n", href, e.message));
         }

@@ -2698,7 +2698,7 @@ static const JSCFunctionListEntry locale_props[] = {
      *   The context is part of the key and is never shown
      */
     JS_CFUNC_DEF("Context", 2, js_locale_context),
-    /* Read(path)
+    /* Read(path) -> object[]
      *   a catalogue as data, losing nothing: entries, contexts, plurals,
      *   comments and the fuzzy flags. What a translation editor reads
      */
@@ -2727,7 +2727,7 @@ static const JSCFunctionListEntry locale_props[] = {
      *   the number in some places and after it in others
      */
     JS_CFUNC_DEF("Currency", 2, js_locale_currency),
-    /* Parse(text, [options])
+    /* Parse(text, [options]) -> Decimal or null
      *   a [`Decimal`](docs/reference/globals/Decimal.md), or `null` when the
      *   text is not a number. **`null` and not a throw**: a field being typed
      *   into is not an error. The same format read backwards

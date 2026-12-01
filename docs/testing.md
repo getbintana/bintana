@@ -1,7 +1,7 @@
 # Testing
 
 ```sh
-./tests/run.sh                          # all seven projects, 12290 assertions
+./tests/run.sh                          # all seven projects, 12416 assertions
 ./tests/run.sh widgets                  # one project
 ./tests/run.sh widgets record           # one test of it
 ./tests/run.sh ide designer             # one project, stopping after a phase of it
@@ -553,7 +553,7 @@ C and the prelude: `Application.Globals()` is what is on the global object — s
 a name added anywhere is in it by construction — and `Widget.Members` says
 whether anything public hangs off it. A global with members must be in
 `api.json`, and a name with none — the language's builtins, the prelude's
-helpers, `BTA_VERSION` — is not part of the surface and is not demanded
+helpers — is not part of the surface and is not demanded
 anywhere. That is what moved the count from 39 to 36.
 
 **The event arity is the half worth having.** A missing row is obvious the first
@@ -900,6 +900,23 @@ good one because a `main` has no desktop -- `bintana-gui` runs a `main` without
 initialising GTK, and the guard is what keeps the address from reaching a
 launcher with no display.
 
+**`Application` has the same members with no display**
+(`tests/headless/projects/nodisplay`): `Inhibit`, `HasIcon`, `Icons`, `Theme`,
+`DecorationLayout`, `IconFolders` and `OnSecondInstance` answer what the
+documentation promises in a `main` of either host, and refuse a wrong argument
+there as in a window.
+
+**What the language lacks or renamed is named**, before a run and during one.
+`bintana check tests/headless/projects/retired` gives one line per row of
+`Application.Replacements` the fixture uses -- a bare call, a call through a
+missing object (`console.log`), `Object.keys`, a renamed member (`Text.Escape`),
+a moved one (`File.Open`) and a name read rather than called (`BTA_VERSION`) --
+and nothing for the class methods named `alert` and `fetch`; both hosts give
+the same lines. `tests/headless/projects/renamed` makes one mistake per run,
+uncaught, and the error report names the new spelling for a global's member,
+for one of `Object`'s and, by the member alone, for a toast's; a member nobody
+renamed keeps the engine's sentence and gets no hint.
+
 **The drawing plugin spike** is built and run in the same script: a temporary
 `drawing.so` carrying cairo draws a PDF, and the script prints its time beside
 the same loop through the linked `Drawing`. It is a measurement, not an
@@ -1209,7 +1226,8 @@ inverts, and it says so at the condition.
 
 Most of what a screenshot gets asked is a number, and a number belongs in the
 suite. `Bounds()` reports what GTK allocated (as against `Width`, which is the
-request), and `Dump()` prints a subtree with those numbers:
+request), and `Dump()` answers a subtree with those numbers, as text --
+`Console.WriteLine(w.Dump())` shows it:
 
 ```js
 eq("the dialog keeps its declared width", dlg.Bounds().Width, 640);

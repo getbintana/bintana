@@ -45,7 +45,7 @@ class NotifyForm extends Form {
         Timer.After(1500, () => {
             Spn.Active   = false;
             Busy.Visible = false;
-            Toast.New("The server did not answer").Error().Show(this);
+            Toast.New("The server did not answer").AsError().Show(this);
         });
     }
 }

@@ -267,7 +267,7 @@ install are too short to be worth an interruption.
   the `.conn` is read first so the project's resource names it.
 - **A missing database is not created by looking.** `Database.Sqlite(path)`
   creates a file, so the view checks `File.Exists` and says *not created*
-  instead. It also opens a connection only to read `Tables`/`Columns` and
+  instead. It also opens a connection only to read `Tables()`/`Columns` and
   closes it again; the console opens its own for a run.
   **But it is created by a statement run on purpose** (2026-11-25): the
   console refused everything on a missing file, so a new project's first table
@@ -311,7 +311,7 @@ install are too short to be worth an interruption.
   `resultRows` (what the last query answered); *History* puts a statement back
   in the box without running it, *Copy* puts `selectFor`'s query -- the
   preview's own, quotes and limit included -- on the clipboard, and *Export*
-  writes `resultRows` with `Csv.Save`, header first. None of the three opens a
+  writes `resultRows` with `File.SaveCsv`, header first. None of the three opens a
   connection: they are things done to what is already on screen. **The write
   is wrapped**: the chooser's callback runs inside a signal, where an
   exception is a traceback on stderr, so a folder that does not exist is a

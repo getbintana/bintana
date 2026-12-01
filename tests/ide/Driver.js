@@ -680,7 +680,7 @@ function* p_welcome(ide) {
     const about = ide.about;
     check("the about dialog opens", !!about);
     check("it says which version this is",
-          about.LblVersion.Text.includes(BTA_VERSION), about.LblVersion.Text);
+          about.LblVersion.Text.includes(Application.RuntimeVersion), about.LblVersion.Text);
     check("...and which version the IDE itself is, which is the other question",
           about.LblVersion.Text.includes(Application.Version),
           `${about.LblVersion.Text} / ${Application.Version}`);
@@ -6575,7 +6575,7 @@ function* p_sounds(ide) {
     /* Selecting opens nothing -- the arrow keys walk a tree, so a player per
      * row walked through would be the catalogue's mistake one turn worse --
      * and the remembering is what the double click reads. The double click
-     * itself stops here like `p_views`' `.bin`: `File.Open` hands the file to
+     * itself stops here like `p_views`' `.bin`: `Desktop.OpenFile` hands the file to
      * the desktop, and what this test can hold is the road up to it. */
     const openTabs = ide.Tabs.Count;
     ide.FileTree.Key = ding;
@@ -12953,15 +12953,15 @@ function* p_settings(ide) {
      * --- the version, which is two answers and not one -----------------------
      *
      * `Application.Version` is what *this* project declares, read out of its
-     * project.btp by the runtime; `BTA_VERSION` is the runtime's own, out of the
+     * project.btp by the runtime; `RuntimeVersion` is the runtime's own, out of the
      * one place CMakeLists declares it. Confusing them is what the About dialog
      * did until there was a field to read.
      */
     eq("the runtime reads the project's declared version",
        Application.Version, "9.9.9");
     check("which is not the runtime's own",
-          Application.Version !== BTA_VERSION,
-          `${Application.Version} vs ${BTA_VERSION}`);
+          Application.Version !== Application.RuntimeVersion,
+          `${Application.Version} vs ${Application.RuntimeVersion}`);
 
     /* --- the project's own settings ----------------------------------------- */
     ide.MnuProjectSettings.Click();

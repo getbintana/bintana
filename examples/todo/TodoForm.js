@@ -35,7 +35,7 @@
  * `Label.Markup = true` says `Text` is markup, and Pango's is `<s>...</s>`.
  * The catch is that markup that does not parse **leaves the old text alone and
  * warns on the console** -- no exception, no blank line in a log -- so a task
- * called `R&D <urgent>` would draw a tick and no words at all.  `Text.Escape`
+ * called `R&D <urgent>` would draw a tick and no words at all.  `Text.EscapeMarkup`
  * is what keeps a person's own `<` and `&` from being read as tags.
  *
  * ## A row built in code hears its events through `On`
@@ -206,7 +206,7 @@ class TodoForm extends Form {
     /* What a task looks like right now: the sentence, struck through when the
      * task is done. */
     showTask(task, words) {
-        const said = Text.Escape(task.Text);
+        const said = Text.EscapeMarkup(task.Text);
         words.Markup = true;
         words.Text = task.Done ? `<s>${said}</s>` : said;
     }

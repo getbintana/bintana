@@ -1036,7 +1036,7 @@ control; a program drawing for paper pins its ink, as `lib/report` does and
   `Index`.
 - **A `Toast`'s ground is the theme's `osd`, and red is not for it**
   (2026-11-29). The panel wears `osd` -- Adwaita's dark, translucent grey, which
-  is the theme's and stays -- and `.Error()` gave the label `error`, a red made
+  is the theme's and stays -- and `.Error()` (now `AsError()`) gave the label `error`, a red made
   for a light page: examples/notify's error toast could not be read, the
   buttons under it showing through the letters. An error is now
   `dialog-error-symbolic` before the words, which keep the `osd` colour the

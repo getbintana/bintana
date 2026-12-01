@@ -59,7 +59,7 @@ Three things it leans on, all of them recent:
   one nobody thought of. (`notes.bin` being a PNG under another name is the case
   the suite pins.)
 - **And what is not text goes to the desktop** on a double click, through
-  `File.Open` — which is the honest answer for a `.tar`, and better than either
+  `Desktop.OpenFile` — which is the honest answer for a `.tar`, and better than either
   refusing or opening it as text it is not.
 
 Both views fill the same `byKey`, so selecting, renaming and deleting work the

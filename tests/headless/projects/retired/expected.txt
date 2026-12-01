@@ -1,0 +1,9 @@
+Main.js:11: warning: fetch is not part of this language: use Http.Get(url, onDone, onError) -- Http.GetWait(url) in a console tool
+Main.js:12: warning: console is not part of this language: use Console.WriteLine for the program's output, Logger.Info/Warning/Error for its diagnosis
+Main.js:13: warning: process is not part of this language: use Application.Arguments, Environment.Get(name), Application.Quit(code)
+Main.js:14: warning: Promise is not part of this language: use a callback: every verb that waits takes onDone (and onError) -- Timer.After(0, fn) for the next turn
+Main.js:15: warning: Object.keys is not part of this language: use Dictionary.Keys(bag)
+Main.js:16: warning: print is not part of this language: use Console.WriteLine(...values) -- Console.Write leaves the line open
+Main.js:17: warning: Text.Escape is not part of this language: use Text.EscapeMarkup(text)
+Main.js:18: warning: File.Open is not part of this language: use Desktop.OpenFile(path)
+Main.js:19: warning: BTA_VERSION is not part of this language: use Application.RuntimeVersion

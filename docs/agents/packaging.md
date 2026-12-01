@@ -92,7 +92,7 @@ Five things cost a build cycle each when this was built, so they are here:
   Description into `<summary>`; `Metainfo.problems` refuses both now, so
   `Package.Write` cannot hand one to flatpak-builder.
 - **The BaseApp's version is written by hand in four places and derived in one.**
-  `Package` takes it from `BTA_VERSION`; the manifests, `docs/installing.md` and
+  `Package` takes it from `Application.RuntimeVersion`; the manifests, `docs/installing.md` and
   `flatpak-build.sh` spelled `0.1`. `tests/pack` compares them now, and the
   build script installs the base with `--or-update` instead of `|| true`, which
   had turned a failed install into an obscure `build-init --base` error later.

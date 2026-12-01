@@ -313,7 +313,7 @@ class Files extends Form {
         /* A folder is entered; anything else is the desktop's business -- it is
          * the program that remembers what opens a .png. */
         if (file.info.IsDir) this.open(file.path);
-        else                 File.Open(file.path);
+        else                 Desktop.OpenFile(file.path);
     }
 
     BtnUp_Click() {

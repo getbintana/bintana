@@ -504,7 +504,10 @@ void bta_task_worker_host(JSContext *ctx, JSValueConst global)
 static JSValue js_has_icon(JSContext *ctx, JSValueConst this_val,
                            int argc, JSValueConst *argv)
 {
-    const char *name = argc > 0 ? JS_ToCString(ctx, argv[0]) : NULL;
+    /* A name, and nothing converted into one: `HasIcon(3)` asked about an
+     * icon called "3" and answered false, where the host with no display
+     * refuses it. */
+    const char *name = argc > 0 && JS_IsString(argv[0]) ? JS_ToCString(ctx, argv[0]) : NULL;
     if (!name)
         return JS_ThrowTypeError(ctx, "HasIcon(name) expects a name");
 
@@ -1088,16 +1091,6 @@ static bool install_globals(BtaApp *app)
                       JS_NewCFunction(ctx, js_toast_hide, "__toastHide", 1));
 
     /*
-     * The runtime's own version, out of the one place it is declared:
-     * `project()` in CMakeLists. It used to be a literal in rad.js while that
-     * line carried no version at all, so the two could differ and nothing would
-     * ever say so. An application's own version is `Application.Version`, which
-     * is a different question with a different answer.
-     */
-    JS_SetPropertyStr(ctx, global, "BTA_VERSION",
-                      JS_NewString(ctx, BTA_VERSION_STRING));
-
-    /*
      * The profiler an application marks its own work with -- `Profile.Begin`,
      * `End`, `Mark` and `Active`.  Installed here and in a worker's own boot
      * (`task_build_worker`), because a `Task` computing on a thread is exactly
@@ -1116,17 +1109,32 @@ static bool install_globals(BtaApp *app)
     JS_SetPropertyStr(ctx, application, "Name", JS_NewString(ctx, app->name));
     /*
      * What the *application* calls its release, out of its own project.btp --
-     * not the runtime's, which is `BTA_VERSION`. Every program that shows a
+     * not the runtime's, which is `RuntimeVersion`. Every program that shows a
      * version had nowhere to read one from and had to write it down a second
      * time in its own source, which is the copy that goes stale. "" when the
      * project declares none: a version is optional, and absent is not an error.
      */
     /* Version
      *   what the **project** calls its release; `""` when it declares none.
-     *   **`BTA_VERSION` is the runtime's** and is not this — showing the
+     *   **`RuntimeVersion` is the runtime's** and is not this — showing the
      *   wrong one is what an About box does until it knows the difference
      */
     JS_SetPropertyStr(ctx, application, "Version", JS_NewString(ctx, app->version));
+    /*
+     * The runtime's own version, out of the one place it is declared:
+     * `project()` in CMakeLists. It used to be a literal in rad.js while that
+     * line carried no version at all, so the two could differ and nothing would
+     * ever say so. It was the global `BTA_VERSION` until the 2026-12-01 audit:
+     * the one global in capitals with a prefix, beside the `Version` it is
+     * always read with.
+     */
+    /* RuntimeVersion
+     *   the version of the Bintana runtime the program is running on, as
+     *   `major.minor.patch`, out of the one number CMakeLists declares. A bug
+     *   report wants it beside `Version`, which is the project's own
+     */
+    JS_SetPropertyStr(ctx, application, "RuntimeVersion",
+                      JS_NewString(ctx, BTA_VERSION_STRING));
     /* Id
      *   from `project.btp`: the application's identity in reverse DNS —
      *   `io.github.you.App`. **Every project that runs declares one**, and a
@@ -1238,7 +1246,7 @@ static bool install_globals(BtaApp *app)
     /* Whether the desktop has an icon by that name.  Only whoever picks the
      * name can choose a fallback, and an icon the theme lacks is dropped
      * silently -- which on an icon-only button leaves nothing at all. */
-    /* HasIcon(name) -> string
+    /* HasIcon(name) -> boolean
      *   whether that icon will actually **draw** something. Not whether the
      *   theme claims it: an icon that cannot be rasterised here is the same
      *   nothing as one that is missing
@@ -1286,7 +1294,7 @@ static bool install_globals(BtaApp *app)
     /* And whether an external program is installed, which is the same question
      * about a different kind of name -- `Exec` throws when it is not, so this is
      * what lets a caller choose among the tools a desktop happens to have. */
-    /* HasCommand(name)
+    /* HasCommand(name) -> boolean
      *   whether that program is on the PATH. **The question that does not
      *   need an exception**, since [`Exec`](docs/reference/globals/Exec.md)
      *   throws when the program is not there
@@ -1440,7 +1448,7 @@ static bool install_globals(BtaApp *app)
     /* Globals() -> string[]
      *   every name on the global object: the runtime's own, the ones a
      *   library installed, and the JavaScript builtins -- `Math`, `JSON`,
-     *   `Date`, `Map`, `Timer`, `Confirm`. **A top-level `class` is a lexical
+     *   `Date`, `Map`, `Timer`, `File`, `Logger`. **A top-level `class` is a lexical
      *   binding and not a property of the global object**, so a library's and
      *   a project's classes are *not* in it -- nor what a module exports, which
      *   is on the global object and left out on purpose: it is the program's
@@ -1463,7 +1471,7 @@ static bool install_globals(BtaApp *app)
      */
     JS_SetPropertyStr(ctx, application, "Parts",
                       JS_NewCFunction(ctx, bta_application_parts, "Parts", 0));
-    /* ProtectPrototype()
+    /* ProtectPrototype() -> boolean
      *   refuse every new name on `Object.prototype`, so code loaded later
      *   cannot change every `for...in` in the program. Existing members can
      *   still be replaced; answers `true`, also when it was already closed
@@ -1472,7 +1480,7 @@ static bool install_globals(BtaApp *app)
                       JS_NewCFunction(ctx, bta_application_protect_prototype,
                                       "ProtectPrototype", 0));
 
-    /* Replacements()
+    /* Replacements() -> object
      *   every name this language takes away, and what to write instead. It is
      *   a bag keyed by the name that went: `{ setTimeout: "Timer.After(delay,
      *   tick) — the delay comes first", "Object.assign": "{ ...a, ...b }", … }`.
@@ -1862,6 +1870,7 @@ void bta_app_free(BtaApp *app)
     bta_printer_cleanup();
     bta_keyring_cleanup();
     bta_network_cleanup();
+    bta_logger_cleanup();
     bta_socket_cleanup();
     bta_serial_cleanup();
     bta_tray_cleanup();

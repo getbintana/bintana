@@ -1247,7 +1247,7 @@ static JSValue task_log(JSContext *ctx, JSValueConst this_val,
 /* A verb that would hang a callback off the main loop, which is the one thing
  * a worker can never do: the source fires on the main thread holding this
  * context, and two threads in one runtime is not an error, it is corruption. */
-static const char *const task_loopers[] = { "File.Watch", "File.Open" };
+static const char *const task_loopers[] = { "File.Watch" };
 
 static JSValue task_no_loop(JSContext *ctx, JSValueConst this_val,
                             int argc, JSValueConst *argv, int magic)
@@ -1365,8 +1365,6 @@ static bool task_build_worker(JSContext *ctx, BtaTaskJob *job)
     JSValue r;
 
     bta_console_init_worker(ctx, global);
-    JS_SetPropertyStr(ctx, global, "BTA_VERSION",
-                      JS_NewString(ctx, BTA_VERSION_STRING));
 
     JSValue logger = JS_NewObject(ctx);
     static const char *const levels[] = { "Debug", "Info", "Warning", "Error" };
@@ -1386,11 +1384,16 @@ static bool task_build_worker(JSContext *ctx, BtaTaskJob *job)
     JS_SetPropertyStr(ctx, application, "Name", JS_NewString(ctx, job->app_name));
     /* Version
      *   what the **project** calls its release; `""` when it declares none.
-     *   **`BTA_VERSION` is the runtime's** and is not this — showing the
+     *   **`RuntimeVersion` is the runtime's** and is not this — showing the
      *   wrong one is what an About box does until it knows the difference
      */
     JS_SetPropertyStr(ctx, application, "Version",
                       JS_NewString(ctx, job->app_version));
+    /* RuntimeVersion
+     *   the version of the Bintana runtime, as the main thread's
+     */
+    JS_SetPropertyStr(ctx, application, "RuntimeVersion",
+                      JS_NewString(ctx, BTA_VERSION_STRING));
     /* Directory
      *   the project directory, absolute. What a relative path in a project
      *   resolves against — an image a report draws, a document a viewer

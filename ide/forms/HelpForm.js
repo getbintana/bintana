@@ -69,7 +69,7 @@ const SECTIONS = [
  * on `&`. The IDE has no privileged API, so the cure was the runtime's.
  *
  * Answers whether the request was made. It says nothing about the page opening:
- * that is somebody else's program, as `File.Open` says of a file.
+ * that is somebody else's program, as `Desktop.OpenFile` says of a file.
  */
 function openAddress(href) {
     try {
