@@ -3556,7 +3556,11 @@ static JSValue member_of_proto(JSContext *ctx, JSValueConst start,
         if (found == 1) {
             const char *kind = "Property";
 
-            if (JS_IsFunction(ctx, d.getter) || JS_IsFunction(ctx, d.setter)) {
+            /* A renamed property's refusal is not a member: `""`, as for a
+             * name the class never had (bta_retire_properties). */
+            if (bta_is_retired_accessor(ctx, d.getter, d.setter))
+                kind = "";
+            else if (JS_IsFunction(ctx, d.getter) || JS_IsFunction(ctx, d.setter)) {
                 if (!JS_IsFunction(ctx, d.setter))
                     kind = "ReadOnly";
             } else if (JS_IsFunction(ctx, d.value)) {
@@ -3806,6 +3810,7 @@ static JSValue meta_property_names(JSContext *ctx, JSValueConst start)
                 if (JS_GetOwnProperty(ctx, &d, proto, tab[i].atom) == 1) {
                     if (JS_IsFunction(ctx, d.getter) &&
                         JS_IsFunction(ctx, d.setter) &&
+                        !bta_is_retired_accessor(ctx, d.getter, d.setter) &&
                         !g_str_equal(name, "Caption"))
                         g_ptr_array_add(out, g_strdup(name));
                     JS_FreeValue(ctx, d.value);
@@ -4402,8 +4407,11 @@ static void take_members_of_resolved(JSContext *ctx, JSValueConst klass,
                      * (`fire`, `ticking`) and the runtime's bookkeeping
                      * (`__children`, `__menus`) out of a list whose whole
                      * purpose is what a caller may write. */
+                    /* A renamed property's refusal is no member: it is
+                     * never offered, listed or documented. */
                     if (nm && *nm && (all || g_ascii_isupper(nm[0])) &&
-                        !g_str_equal(nm, "constructor")) {
+                        !g_str_equal(nm, "constructor") &&
+                        !bta_is_retired_accessor(ctx, d.getter, d.setter)) {
                         uint32_t was = *n;
                         if (JS_IsFunction(ctx, d.value)) {
                             char *sig = declared_signature(ctx, at, type, nm);
@@ -7991,10 +7999,10 @@ static JSValue w_set_span(JSContext *ctx, JSValueConst this_val, JSValueConst va
         return JS_EXCEPTION;
 
     int32_t n;
-    if (!bta_to_int(ctx, val, "ColumnSpan", &n))
+    if (!bta_to_int(ctx, val, "GridColumnSpan", &n))
         return JS_EXCEPTION;
     if (n < 1)
-        return JS_ThrowRangeError(ctx, "ColumnSpan: %d is not a number of columns", n);
+        return JS_ThrowRangeError(ctx, "GridColumnSpan: %d is not a number of columns", n);
 
     w->span = n;
     /* The children after it move, so the whole grid is re-flowed rather than
@@ -8052,7 +8060,7 @@ static JSValue w_set_grid_pos(JSContext *ctx, JSValueConst this_val, JSValueCons
 }
 
 /*
- * How many rows of a Grid this control takes.  The companion of `ColumnSpan`,
+ * How many rows of a Grid this control takes.  The companion of `GridColumnSpan`,
  * and meaningful with an explicit `GridRow` or in the flow: a cell that runs
  * down two rows keeps the row under it from being filled by the next child.
  */
@@ -8684,10 +8692,11 @@ static const JSCFunctionListEntry widget_props[] = {
      *   because those are ours
      */
     JS_CGETSET_DEF("Direction", w_get_direction, w_set_direction),
-    /* ColumnSpan
-     *   how many columns of a `Grid` it runs under. `1`
+    /* GridColumnSpan
+     *   how many columns of a `Grid` it runs under. `1`. Was `ColumnSpan`,
+     *   beside a `GridRowSpan` and a `GridColumn` that had the prefix
      */
-    JS_CGETSET_DEF("ColumnSpan", w_get_span, w_set_span),
+    JS_CGETSET_DEF("GridColumnSpan", w_get_span, w_set_span),
     /* GridRow
      *   which row of a `Grid` it sits in; `-1` follows the order. `Row` is
      *   already a `TableView` method, so the grid's own word has the prefix
@@ -11015,6 +11024,8 @@ void bta_widgets_init(JSContext *ctx, JSValue global)
              * they were own properties. */
             JS_SetPropertyFunctionList(ctx, proto, widget_notes,
                                        G_N_ELEMENTS(widget_notes));
+            /* And the renamed properties' refusals (`ColumnSpan`). */
+            bta_retire_properties(ctx, proto, "Widget");
         }
 
         JS_SetPropertyStr(ctx, global, cls->name, JS_DupValue(ctx, ctor));

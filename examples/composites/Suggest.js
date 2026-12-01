@@ -142,7 +142,7 @@ class Suggest extends Component {
         this.needle = Txt.Text.trim();
 
         this.shown = this.items.map(
-            (text) => this.needle === "" || Locale.Matches(text, this.needle));
+            (text) => this.needle === "" || Locale.Contains(text, this.needle));
         this.visible = this.shown.filter(Boolean).length;
 
         this.list.Lst.Refilter();

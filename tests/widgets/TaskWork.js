@@ -132,7 +132,7 @@ class TaskWork extends Task {
                  * `Start`.  Neither reads the main thread's table. */
                 locale:      typeof Locale,
                 localeCmp:   Locale.Compare("Ana", "Bruno"),
-                localeFold:  Locale.Matches("Córdoba", "cordoba"),
+                localeFold:  Locale.Contains("Córdoba", "cordoba"),
                 localeText:  typeof Locale.Text,
                 localeRead:  typeof Locale.Read,
                 localeWrite: typeof Locale.Write,

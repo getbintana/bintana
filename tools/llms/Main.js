@@ -66,7 +66,7 @@ function Main() {
     const args  = Application.Arguments;
     const check = args.includes("--check");
     const root  = args.find((a) => !a.startsWith("--")) ||
-                  File.Directory(File.Directory(Application.Directory));
+                  File.Parent(File.Parent(Application.Directory));
     const path  = File.Join(root, "llms-full.txt");
     const want  = llmsText(root);
 

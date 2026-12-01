@@ -123,7 +123,7 @@ class Viewer extends Form {
             return;
         }
 
-        this.open(File.Directory(first));
+        this.open(File.Parent(first));
 
         const at = this.files.indexOf(File.Name(first));
         if (at >= 0) this.showAt(at);
@@ -183,7 +183,7 @@ class Viewer extends Form {
     BtnUndo_Click() { this.show(this.original); }
 
     BtnSave_Click() {
-        const name = File.BaseName(this.files[this.at]);
+        const name = File.Stem(this.files[this.at]);
         Dialog.SaveFile(Locale.Text("Save a copy"),
                         { Folder: this.folder, Name: `${name}-edited.png`,
                           Filters: [[Locale.Text("PNG images"), "*.png"]] },
@@ -198,7 +198,7 @@ class Viewer extends Form {
             return;
         }
         Toast.New(Locale.Text("Saved {0}", File.Name(path))).Show();
-        if (File.Directory(path) === this.folder) {
+        if (File.Parent(path) === this.folder) {
             const shown = this.at;
             this.open(this.folder);
             this.showAt(shown);

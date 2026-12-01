@@ -137,7 +137,7 @@ export class SymbolForm extends Form {
          * one name apart, so it is matched too -- `main.greet` narrows what
          * `greet` does not. */
         if (this.project)
-            return Locale.Matches(`${symbol.name} ${symbol.file}`, text);
+            return Locale.Contains(`${symbol.name} ${symbol.file}`, text);
 
         /* Digits are a line, so nothing in the list matches them. */
         if (/^\d+$/.test(text)) return false;

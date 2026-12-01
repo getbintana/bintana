@@ -167,6 +167,23 @@ refuseLocale(Array.prototype, "toLocaleString",
 refuseLocale(objectProto, "toLocaleString",
              "String(value), or Locale.Number / Locale.Date for what it holds");
 
+/*
+ * **A property this runtime renamed, refused under its old name**: the half of
+ * `bta_retire_properties` (bta_language.c) for a class written here. A read of
+ * a property that is gone is `undefined`, and `if (ws.Opened)` would be false
+ * for ever with nothing said; this throws the row's sentence on a read or an
+ * assignment instead. One function as both getter and setter is the mark the
+ * member lists and the serialiser skip, so the refusal is never offered,
+ * documented or saved.
+ */
+function retireProperty(klass, old, use) {
+    const refuse = function () {
+        throw new TypeError(`${klass.name.replace(/Part$/, "")}.${old} is not part ` +
+                            `of this language: use ${use}`);
+    };
+    defineProperty(klass.prototype, old, { configurable: true, get: refuse, set: refuse });
+}
+
 /* ------------------------------------------------------------------------
  * JSON files, which is what JSON is for here.
  *
@@ -2314,8 +2331,8 @@ class WebSocketPart extends FormPart {
         this._drop();
     }
 
-    /** whether it is open now */
-    get Opened() { return this._socket ? this._socket.Opened : false; }
+    /** whether it is open now. Was `Opened` */
+    get IsOpen() { return this._socket ? this._socket.IsOpen : false; }
     /** `"Connecting"`, `"Open"`, `"Closing"` or `"Closed"` */
     get State() { return this._socket ? this._socket.State : "Closed"; }
 
@@ -2335,6 +2352,7 @@ class WebSocketPart extends FormPart {
 }
 
 formPartTypes.WebSocket = WebSocketPart;
+retireProperty(WebSocketPart, "Opened", "WebSocket.IsOpen");
 
 /* ------------------------------------------------------------------------
  * SmtpClient -- one message, over the Socket and its TLS.
@@ -2514,7 +2532,7 @@ class SmtpClient {
         if (typeof a === "string") a = { Path: a };
         if (!a || typeof a !== "object")
             throw new TypeError("SmtpClient.Send: an attachment is a path or { Name, Path|Bytes, Type }");
-        const name = a.Name !== undefined ? String(a.Name) : (a.Path ? File.BaseName(a.Path) : "");
+        const name = a.Name !== undefined ? String(a.Name) : (a.Path ? File.Stem(a.Path) : "");
         if (!name || /[\r\n"]/.test(name))
             throw new TypeError("SmtpClient.Send: an attachment needs a name without quotes or newlines");
         let bytes;

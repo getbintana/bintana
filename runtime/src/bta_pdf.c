@@ -1325,10 +1325,12 @@ static const JSCFunctionListEntry pdfdoc_props[] = {
      *   the file it was opened from
      */
     JS_CGETSET_DEF("Path",  pdfdoc_get_path,  NULL),
-    /* Open -> boolean
-     *   whether it still is
+    /* IsOpen -> boolean
+     *   whether it still is. Was `Open`, a state named like the `Open()` other
+     *   resources open with; `IsOpen` is the one word for it, as on a
+     *   `SerialPort` and a `WebSocket`
      */
-    JS_CGETSET_DEF("Open",  pdfdoc_get_open,  NULL),
+    JS_CGETSET_DEF("IsOpen",  pdfdoc_get_open,  NULL),
     /* Pages -> number
      *   how many pages, numbered from 1 as `DrawPage` numbers them
      */
@@ -1470,6 +1472,7 @@ void bta_pdf_init(JSContext *ctx, JSValue global)
 
     JSValue proto = JS_NewObject(ctx);
     JS_SetPropertyFunctionList(ctx, proto, pdfdoc_props, G_N_ELEMENTS(pdfdoc_props));
+    bta_retire_properties(ctx, proto, "PdfDocument");
     JS_SetClassProto(ctx, pdfdoc_class_id, proto);
 
     JSValue ctor = JS_NewCFunction2(ctx, pdfdoc_construct, "PdfDocument", 0,

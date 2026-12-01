@@ -20,7 +20,7 @@
 
 /* <repo>/tests/runner -> <repo>.  Asked of the project and not of the working
  * directory: the answer is the same wherever it was started from. */
-const ROOT  = File.Directory(File.Directory(Application.Directory));
+const ROOT  = File.Parent(File.Parent(Application.Directory));
 const TESTS = File.Join(ROOT, "tests");
 
 /*
@@ -40,7 +40,7 @@ const BINTANA = Application.Executable;
  * it somewhere else, the same variable the core itself honours.
  */
 const BINTANA_GUI = Environment.Get("BINTANA_GUI") ||
-                    File.Join(File.Directory(BINTANA),
+                    File.Join(File.Parent(BINTANA),
                               Environment.OS === "Windows" ? "bintana-gui.exe"
                                                            : "bintana-gui");
 
@@ -476,7 +476,7 @@ function warnIfStale() {
     const ext = Environment.OS === "Windows" ? "dll" : "so";
     const binaries = [BINTANA, BINTANA_GUI,
         ...["bintana-drawing", "bintana-media", "bintana-gui-media"]
-            .map((part) => File.Join(File.Directory(BINTANA), `${part}.${ext}`))]
+            .map((part) => File.Join(File.Parent(BINTANA), `${part}.${ext}`))]
         .filter((path, i, all) => File.Exists(path) && all.indexOf(path) === i);
 
     /* Everything a binary is made of: the C, the headers, and rad.js, which is

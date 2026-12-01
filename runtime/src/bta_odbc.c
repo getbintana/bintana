@@ -2040,10 +2040,12 @@ out:
 
 /* type OdbcConnection */
 static const JSCFunctionListEntry odbc_props[] = {
-    /* Open -> boolean
-     *   whether it still is
+    /* IsOpen -> boolean
+     *   whether it still is. Was `Open`, a state named like the `Open()` other
+     *   resources open with; `IsOpen` is the one word for it, as on a
+     *   `SerialPort` and a `WebSocket`
      */
-    JS_CGETSET_DEF("Open",        odbc_get_open,         NULL),
+    JS_CGETSET_DEF("IsOpen",        odbc_get_open,         NULL),
     /* Dbms -> string
      *   the engine, as the driver names it: `"PostgreSQL"`, `"SQLite"`,
      *   `"Microsoft SQL Server"`. Still answers after `Close`
@@ -2124,6 +2126,7 @@ void bta_odbc_init(JSContext *ctx, JSValue global)
     JS_FreeValue(ctx, base);
 
     JS_SetPropertyFunctionList(ctx, proto, odbc_props, G_N_ELEMENTS(odbc_props));
+    bta_retire_properties(ctx, proto, "OdbcConnection");
     JS_SetClassProto(ctx, bta_odbc_class_id, proto);
 
     /* Odbc(connection, [options]) -> OdbcConnection

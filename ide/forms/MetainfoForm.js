@@ -114,7 +114,7 @@ export class MetainfoForm extends Form {
 
         /* The file's name follows the id -- a metainfo called something else
          * is one nothing looks for. */
-        const wanted = File.Join(File.Directory(this.path),
+        const wanted = File.Join(File.Parent(this.path),
                                  Metainfo.fileName(this.config.Id));
 
         const problems = Metainfo.problems(this.doc, wanted, this.config);

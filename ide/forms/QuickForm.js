@@ -23,7 +23,7 @@
  * than hidden: *where did Save go* is a worse answer than a row that says why by
  * being dim.
  *
- * Matching is `Locale.Matches`, which folds accents -- this project's own answer
+ * Matching is `Locale.Contains`, which folds accents -- this project's own answer
  * to *should a search for this find that*, and the reason a file called
  * `Facturación.js` is found by typing `factura`.
  */
@@ -193,7 +193,7 @@ export class QuickForm extends Form {
 
             const aside = new Label();
             aside.Text   = this.commanding ? (entry.shortcut || entry.path)
-                                           : File.Directory(entry);
+                                           : File.Parent(entry);
             aside.Style  = "dim-label";
             aside.HAlign = "End";
             row.Add(aside);
@@ -220,8 +220,8 @@ export class QuickForm extends Form {
         if (needle === "") return true;
 
         return this.commanding
-            ? Locale.Matches(`${entry.path} ${entry.text}`, needle)
-            : Locale.Matches(entry, needle);
+            ? Locale.Contains(`${entry.path} ${entry.text}`, needle)
+            : Locale.Contains(entry, needle);
     }
 
     firstShowing() {

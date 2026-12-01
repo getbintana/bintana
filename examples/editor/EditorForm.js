@@ -317,7 +317,7 @@ class EditorForm extends Form {
 
     name() { return this.path ? File.Name(this.path) : Locale.Text("Untitled"); }
 
-    folder() { return this.path ? File.Directory(this.path) : Application.Directory; }
+    folder() { return this.path ? File.Parent(this.path) : Application.Directory; }
 
     /* --- what it remembers ------------------------------------------------- */
 

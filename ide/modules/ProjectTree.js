@@ -516,7 +516,7 @@ export class ProjectTree {
                  * that is what `startup` has to name to be found. */
                 const starts = this.ide.startupClass &&
                                this.ide.qualifiedName(form) === this.ide.startupClass;
-                this.addFile(group, File.BaseName(form), cat.key,
+                this.addFile(group, File.Stem(form), cat.key,
                                   this.icon(starts ? "startup" : "form"));
                 this.byKey[group] = form;
                 this.tip(group, form);

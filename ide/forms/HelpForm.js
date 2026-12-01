@@ -31,21 +31,21 @@
  */
 function candidates() {
     const ide = Application.Directory;
-    const bin = File.Directory(Application.Executable);
+    const bin = File.Parent(Application.Executable);
 
     return [
         /* the IDE running from the source tree: <repo>/ide -> <repo>/docs.
          * Empty once the reference lives in `bintana-docs`, and kept for the
          * checkouts and installs that still carry it there. */
-        File.Join(File.Directory(ide), "docs", "reference"),
+        File.Join(File.Parent(ide), "docs", "reference"),
         /* one hop from the binary, which is the same tree from anywhere else in
          * it: <repo>/build/bintana -> <repo>/docs. It is what makes the help
          * findable from a project that is not the IDE, and from the suite */
-        File.Join(File.Directory(bin), "docs", "reference"),
+        File.Join(File.Parent(bin), "docs", "reference"),
         /* installed: the `bintana-docs` package. The runtime installs no
          * `docs/` of its own any more, so `share/doc/bintana` is not asked. */
-        File.Join(File.Directory(File.Directory(ide)), "doc", "bintana-docs", "docs", "reference"),
-        File.Join(File.Directory(bin), "share", "doc", "bintana-docs", "docs", "reference"),
+        File.Join(File.Parent(File.Parent(ide)), "doc", "bintana-docs", "docs", "reference"),
+        File.Join(File.Parent(bin), "share", "doc", "bintana-docs", "docs", "reference"),
         "/usr/share/doc/bintana-docs/docs/reference",
     ];
 }
@@ -262,7 +262,7 @@ export class HelpForm extends Form {
                            "folder-documents-symbolic");
 
             for (const path of Directory.Files(dir, "*.md"))
-                Pages.Add(path, File.BaseName(path), `cat:${section.key}`,
+                Pages.Add(path, File.Stem(path), `cat:${section.key}`,
                                "text-x-generic-symbolic");
         }
         Pages.ExpandAll();
@@ -289,7 +289,7 @@ export class HelpForm extends Form {
 
         Doc.Load(path);
         LblWhere.Text = File.Name(path);
-        this.Text = Locale.Text("Reference -- {0}", File.BaseName(path));
+        this.Text = Locale.Text("Reference -- {0}", File.Stem(path));
 
         if (Pages.Exists(path)) {
             this.muted = true;
@@ -376,7 +376,7 @@ export class HelpForm extends Form {
             return true;
         }
 
-        const target = File.Absolute(File.Join(File.Directory(Doc.Path),
+        const target = File.Absolute(File.Join(File.Parent(Doc.Path),
                                                href.replace(/#.*$/, "")));
         if (File.Exists(target) && File.IsExtension(target, "md"))
             return this.go(target);

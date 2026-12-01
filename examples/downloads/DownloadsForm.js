@@ -105,7 +105,7 @@ class DownloadsForm extends Form {
 
         this.made++;
         /* Counted once it is running: a `Start` that throws -- over
-         * `Task.Max`, say -- owes no answer, and a count taken before it
+         * `Task.Limit`, say -- owes no answer, and a count taken before it
          * would keep Clear disabled for a download that never began. */
         try {
             t.Start({ url, stall, path: File.Join(this.dir, nameOf(url, this.made)) },

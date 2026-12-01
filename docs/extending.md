@@ -538,7 +538,7 @@ its own source.
 
 **A property is state the object already holds; a method asks.** A property is
 read the way a field is, often and without thinking, so it answers from what
-is already there and never fails: `Application.Version`, `Connection.Open`,
+is already there and never fails: `Application.Version`, `Connection.IsOpen`,
 `Timer.Delay`. A member that asks the system or the database, can block, can
 throw, or takes an argument is a method, even when it answers a list:
 `Connection.Tables()`, `Screen.Monitors()`, `Application.Globals()`. A setter
@@ -547,7 +547,19 @@ read-only property until the 2026-12-01 audit, and the IDE carried a comment
 warning that it was "a property, not a verb", because every other "list what
 you have" answer here is a call. `PdfDocument.Signatures()`, `Printer.Names()`
 and `Printer.Default()` went the same way: each verifies or asks the print
-system at every call. `Printer.Papers` stays a property, a fixed table.
+system at every call. `Printer.Papers` stays a property, a fixed table. And the
+other way: `Task.Max([limit])` read with no argument and wrote with one, which
+is a property spelled as a method, so it is `Task.Limit`.
+
+**A state is named for what it is now.** Whether a resource is open is
+`IsOpen` everywhere -- `SerialPort`, `WebSocket`, a `Connection`, a
+`PdfDocument`, a `Key` -- as .NET says it: a property called `Open` sat beside
+`Open()` methods, and `Opened` reads as *was opened*. A name says what it
+answers: `File.Stem` is the name without its extension (`BaseName` is the name
+*with* it everywhere else), `File.Parent` the folder it is in (`File.Directory`
+read as the `Directory` global), `Locale.Contains` a boolean (beside a
+`Regex.Matches` that answers a list), `GridColumnSpan` the partner of
+`GridRowSpan`.
 
 **One verb, one name, on the object it acts on.** A file read or written goes on
 `File` (`File.LoadCsv`, like `File.LoadJson`); text in and text out goes on the
@@ -569,6 +581,21 @@ to `bta_renamed_members` in `bta_language.c`. `Application.Replacements`
 publishes it, `bintana check` warns where the old name is written, and an
 uncaught `Text has no function Escape` names the new one. The old member is
 deleted, not kept as an alias.
+
+**A renamed property leaves a refusal too, because a row alone does not catch
+it.** A call to a member that is gone throws, and the report reads the row; a
+*read* of one is `undefined`, and `if (ws.Opened)` is then false for ever with
+nothing said. So a property goes in `bta_renamed_properties` (`{ "Owner",
+"Old", "Owner.New" }`) and its class calls `bta_retire_properties(ctx, proto,
+"Owner")` beside `JS_SetClassProto`: the old name becomes one native function
+as getter and setter, which throws the row's sentence on a read or an
+assignment. A class written in `rad.js` does the same with
+`retireProperty(Class, "Old", "Owner.New")`. **One function as both halves is
+the mark**: `Widget.Members`, `Member`, `PropertyNames` and the serialiser skip
+it, so the refusal is never offered, documented, designed or saved. A `.form`
+that still says the old name fails to load with that sentence, and
+`bintana check` says it first (`Button.ColumnSpan was renamed: write
+GridColumnSpan`).
 
 ## The traps that have cost time
 

@@ -68,7 +68,7 @@ export class Installer {
             /* Beside the project: the build context is a temporary directory,
              * so starting inside it would be offering a folder whose contents
              * do not matter. */
-            Folder:  File.Directory(File.Absolute(ide.project)),
+            Folder:  File.Parent(File.Absolute(ide.project)),
             Name:    suggested,
             Filters: [[Locale.Text("Windows installers"), "*.exe"],
                       [Locale.Text("All files"), "*"]],

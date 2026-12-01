@@ -5,7 +5,7 @@
  * `Zone.List()` is the places a person picks -- some four hundred, sorted --
  * and `Zone.Info(id)` says where each one is: its country's English name and
  * the table's note on what it covers. The search runs over the city, the
- * country and the note with `Locale.Matches`, so `sao paulo` finds
+ * country and the note with `Locale.Contains`, so `sao paulo` finds
  * `America/Sao_Paulo` and `brasil` finds nothing while `brazil` does.
  *
  * Local time is the empty id, always first and never taken out: a desk clock
@@ -37,7 +37,7 @@ class CitiesForm extends Form {
 
     refill() {
         const needle = TxtFind.Text.trim();
-        this.shown = this.all.filter((z) => !needle || Locale.Matches(z.search, needle));
+        this.shown = this.all.filter((z) => !needle || Locale.Contains(z.search, needle));
         LstAll.Items = this.shown.map((z) => z.label);
     }
 

@@ -491,7 +491,7 @@ export class Git {
 
         this.ide.log(`> git clone ${url}\n`);
         this.job = Exec(["git", "clone", "--", url, where],
-                        { Directory: File.Directory(where), Environment: NO_PROMPT },
+                        { Directory: File.Parent(where), Environment: NO_PROMPT },
                         (line) => this.ide.log(`${line}\n`),
                         (code) => {
                             this.job = null;

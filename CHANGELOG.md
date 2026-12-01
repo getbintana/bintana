@@ -65,6 +65,27 @@ three controls, a handler, a run -- and what got in the way.
   `isFinite(" ")` converted text first and answered `true`; the `Number`
   versions answer about the value. (`Number.parseInt` is the same function
   the global was, so that pair is one spelling, not a stricter answer.)
+- **Renamed, so the name says what it answers** (the old names are gone, and
+  each says the new one when it is used):
+  - `File.BaseName` is `File.Stem` (`/a/c.js` → `c`): a base name is the name
+    *with* its extension everywhere else. `File.Directory` is `File.Parent`,
+    which no longer reads as the `Directory` global.
+  - `Locale.Matches` is `Locale.Contains`: it answers whether the text
+    contains every word typed, folded, beside a `Regex.Matches` that answers a
+    list.
+  - `Task.Max([limit])` is the property `Task.Limit` (`Task.Limit = 4`): it
+    read with no argument and wrote with one.
+  - Whether a resource is open is `IsOpen` everywhere: `Connection`,
+    `OdbcConnection`, `PdfDocument` and `Key` called it `Open` (beside `Open()`
+    methods elsewhere) and `WebSocket` called it `Opened`. `SerialPort` already
+    said `IsOpen`.
+  - `ColumnSpan` is `GridColumnSpan`, beside `GridRowSpan`; a `.form` that
+    still says `ColumnSpan` fails to load naming the new one, and
+    `bintana check` says so first.
+
+  **A renamed property is refused under its old name** rather than read as
+  `undefined`: `db.Open` throws *Connection.Open is not part of this language:
+  use Connection.IsOpen*, where `if (db.Open)` used to be false for ever.
 - **Plain objects no longer carry `hasOwnProperty`, `isPrototypeOf` or
   `propertyIsEnumerable`**: `Dictionary.Has(bag, key)` and `instanceof` are
   the words, and an uncaught call names them. `Array.fromAsync` has a row too.

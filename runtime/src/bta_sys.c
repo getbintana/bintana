@@ -301,7 +301,7 @@ static JSValue sys_file_is_absolute(JSContext *ctx, JSValueConst this_val,
  * `expected identifier before numeric constant` and every constant after it is
  * never declared.  Ours are ours.
  */
-enum { BTA_PATH_NAME, BTA_PATH_DIR, BTA_PATH_EXT, BTA_PATH_BASENAME };
+enum { BTA_PATH_NAME, BTA_PATH_DIR, BTA_PATH_EXT, BTA_PATH_STEM };
 
 /*
  * What follows the last dot of the *name* and not of a directory: `/x.y/z` has
@@ -6211,11 +6211,12 @@ void bta_sys_init(JSContext *ctx, JSValue global)
     JS_SetPropertyStr(ctx, file, "Name",
                       JS_NewCFunctionMagic(ctx, sys_path_part, "Name", 1,
                                            JS_CFUNC_generic_magic, BTA_PATH_NAME));
-    /* Directory(path) -> string
-     *   `/a/b/c.js` → `/a/b`
+    /* Parent(path) -> string
+     *   `/a/b/c.js` → `/a/b`: the folder the path is in. Was
+     *   `File.Directory`, which read as the `Directory` global
      */
-    JS_SetPropertyStr(ctx, file, "Directory",
-                      JS_NewCFunctionMagic(ctx, sys_path_part, "Directory", 1,
+    JS_SetPropertyStr(ctx, file, "Parent",
+                      JS_NewCFunctionMagic(ctx, sys_path_part, "Parent", 1,
                                            JS_CFUNC_generic_magic, BTA_PATH_DIR));
     /* Extension(path) -> string
      *   `js` — no dot, `""` when there is none
@@ -6223,12 +6224,13 @@ void bta_sys_init(JSContext *ctx, JSValue global)
     JS_SetPropertyStr(ctx, file, "Extension",
                       JS_NewCFunctionMagic(ctx, sys_path_part, "Extension", 1,
                                            JS_CFUNC_generic_magic, BTA_PATH_EXT));
-    /* BaseName(path) -> string
-     *   `/a/b/c.js` → `c`
+    /* Stem(path) -> string
+     *   `/a/b/c.js` → `c`: the name without its extension. Was
+     *   `File.BaseName`, which everywhere else is the name *with* it
      */
-    JS_SetPropertyStr(ctx, file, "BaseName",
-                      JS_NewCFunctionMagic(ctx, sys_path_part, "BaseName", 1,
-                                           JS_CFUNC_generic_magic, BTA_PATH_BASENAME));
+    JS_SetPropertyStr(ctx, file, "Stem",
+                      JS_NewCFunctionMagic(ctx, sys_path_part, "Stem", 1,
+                                           JS_CFUNC_generic_magic, BTA_PATH_STEM));
     JS_SetPropertyStr(ctx, global, "File", file);
 
     JSValue hash = JS_NewObject(ctx);

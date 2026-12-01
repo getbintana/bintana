@@ -51,7 +51,7 @@
  *   - **it resizes**, and nothing in this file does anything about that.  The
  *     window is a vertical box holding the display and a homogeneous `Grid` of
  *     four columns; every key says `HExpand`/`VExpand` and `=` says
- *     `ColumnSpan: 2`.  No coordinates, no anchors, no resize handler.  A
+ *     `GridColumnSpan: 2`.  No coordinates, no anchors, no resize handler.  A
  *     `Fixed` surface would have needed all three -- and would still have
  *     latched its design size from the first allocation, which is what breaks a
  *     window that is first shown at a size other than the one it was drawn at.

@@ -567,7 +567,7 @@ class TestForm extends Form {
              * `Application.Executable` alone, this stayed green with the file
              * gone. */
             const exe  = Application.Executable;
-            const core = File.Join(File.Directory(exe),
+            const core = File.Join(File.Parent(exe),
                                    Environment.OS === "Windows" ? "bintana.exe" : "bintana");
             const hosts = [exe];
             if (core !== exe && File.Exists(core)) hosts.push(core);

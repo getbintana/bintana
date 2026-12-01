@@ -156,7 +156,7 @@ export class FormFiles {
      * that the one caller needing the name read back out of. */
     writeForm(where, kind = "Form", useNamespace) {
         const folder = folderOf(where);
-        const name   = File.BaseName(where);
+        const name   = File.Stem(where);
 
         if (!CLASS_NAME.IsMatch(name)) {
             Message.Error("\"{0}\" is not usable as a class name.", name);
@@ -291,7 +291,7 @@ export class FormFiles {
      */
     writeModule(where, useNamespace) {
         const folder = folderOf(where);
-        const name   = File.BaseName(where);
+        const name   = File.Stem(where);
 
         if (!CLASS_NAME.IsMatch(name)) {
             Message.Error("\"{0}\" is not usable as a class name.", name);
@@ -384,7 +384,7 @@ export class FormFiles {
             this.ide.renamePrompt = AskForm.prompt(
                 Locale.Text("Rename form"),
                 Locale.Text("New class name (a folder moves it):"),
-                File.BaseName(file),
+                File.Stem(file),
                 (name) => this.renameForm(this.ide.qualifiedName(file), name));
         } else {
             this.ide.renamePrompt = AskForm.prompt(
@@ -409,11 +409,11 @@ export class FormFiles {
         /* Everything below works on the short name -- what the class is called
          * in its own file -- and on the qualified one, which is what a .form
          * and project.btp use for it. */
-        const oldName = File.BaseName(oldFormFile);
+        const oldName = File.Stem(oldFormFile);
 
         /* A bare name renames in place; one with a folder moves the pair as
          * well, which is the only sane reading of typing a path in there. */
-        const newName   = File.BaseName(target);
+        const newName   = File.Stem(target);
         const newFolder = target.includes("/") ? folderOf(target)
                                                : folderOf(oldFormFile);
 
@@ -589,7 +589,7 @@ export class FormFiles {
         const pattern = new Regex(`\\b${Regex.Escape(oldName)}\\b`);
         const guilty  = this.ide.files.filter((f) =>
             File.IsExtension(f, "js") &&
-            File.BaseName(f) !== oldName &&
+            File.Stem(f) !== oldName &&
             pattern.IsMatch(File.Load(File.Join(this.ide.project, f))));
 
         if (guilty.length) {
@@ -663,7 +663,7 @@ export class FormFiles {
                 const folder = this.ide.components.some((c) => c.file === file)
                     ? COMPONENT_DIR : FORM_DIR;
                 plan.push({ file, pair: true,
-                            to: inFolder(folder, File.BaseName(file)) });
+                            to: inFolder(folder, File.Stem(file)) });
             } else if (ext === "js" &&
                        !this.ide.files.includes(sibling(file, "form"))) {
                 plan.push({ file, pair: false,
@@ -835,8 +835,8 @@ export class FormFiles {
      * suffix is still a single word with no `_` in it, which no event has.
      */
     renameHandlers(formPath, oldName, newName, events) {
-        const jsPath = File.Join(File.Directory(formPath),
-                                 `${File.BaseName(formPath)}.js`);
+        const jsPath = File.Join(File.Parent(formPath),
+                                 `${File.Stem(formPath)}.js`);
         if (!File.Exists(jsPath)) return 0;
 
         const quoted  = Regex.Escape(oldName);
@@ -901,7 +901,7 @@ export class FormFiles {
         walk(root.children);
         walk(root.components);
         return {
-            Class: typeof root.class === "string" ? root.class : File.BaseName(formPath),
+            Class: typeof root.class === "string" ? root.class : File.Stem(formPath),
             Names: names,
         };
     }
@@ -990,7 +990,7 @@ export class FormFiles {
     openHandler(controlName, eventName) {
         if (!this.ide.designing || !this.ide.activeFile) return false;
 
-        const base   = File.BaseName(this.ide.activeFile);   /* the class's name */
+        const base   = File.Stem(this.ide.activeFile);   /* the class's name */
         const jsName = sibling(this.ide.activeFile, "js");
         const jsPath = File.Join(this.ide.project, jsName);
 

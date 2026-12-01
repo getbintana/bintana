@@ -627,7 +627,7 @@ class Board extends Form {
     shows(t) {
         if (this.priFilter !== 0 && t.Priority !== this.priNames[this.priFilter - 1])
             return false;
-        return Locale.Matches(t.Title + " " + t.Notes, this.needle);
+        return Locale.Contains(t.Title + " " + t.Notes, this.needle);
     }
 
     /* Filtering hides cards instead of rebuilding them, so the selection

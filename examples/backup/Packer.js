@@ -40,7 +40,7 @@ class Packer extends Task {
             let   packed = 0;
 
             try {
-                Directory.Make(File.Directory(out));
+                Directory.Make(File.Parent(out));
                 packed = Gzip.CompressFile(path, out);
                 ok = this.readBack(path, out);
             } catch (e) {

@@ -317,10 +317,10 @@
           "type": "Button",
           "name": "BtnEquals",
           "properties": {
-            "ColumnSpan": 2,
             "Default": true,
             "Expand": true,
             "Focusable": false,
+            "GridColumnSpan": 2,
             "HAlign": "Fill",
             "Shortcut": "equal",
             "Style": "suggested-action",

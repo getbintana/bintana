@@ -128,7 +128,7 @@
 static GMutex task_lock;
 static GList *task_rts;
 static GList *task_jobs;
-/* The live-task ceiling, `Task.Max`; 0 is no limit.  Main thread only. */
+/* The live-task ceiling, `Task.Limit`; 0 is no limit.  Main thread only. */
 static gint task_limit;
 
 /* Signalled by a worker on its way out, waited on by teardown.  `g_thread_join`
@@ -421,56 +421,62 @@ static const JSCFunctionListEntry task_props[] = {
     JS_CGETSET_DEF("Stopping", task_get_stopping, NULL),
 };
 
-static JSValue task_max(JSContext *ctx, JSValueConst this_val,
-                        int argc, JSValueConst *argv)
+static JSValue task_get_limit(JSContext *ctx, JSValueConst this_val)
 {
-    if (argc > 0 && !JS_IsUndefined(argv[0]) && !JS_IsNull(argv[0])) {
-        double n;
-
-        /*
-         * **Whole, finite and in range, or refused.**  `JS_ToInt32` made a
-         * number of anything that was one: `NaN`, `Infinity` and `-0.5` became
-         * 0 -- which here is *no limit* -- and `4294967297` wrapped to a limit
-         * of 1.  A fraction is refused rather than truncated for the same
-         * reason: `0.5` truncated is the ceiling taken away.
-         */
-        if (!JS_IsNumber(argv[0]))
-            return JS_ThrowTypeError(ctx, "Task.Max is a whole number of tasks, "
-                                          "0 for no limit");
-        if (!bta_to_number(ctx, argv[0], "Task.Max", &n))
-            return JS_EXCEPTION;
-        if (n < 0)
-            return JS_ThrowRangeError(ctx, "Task.Max cannot be negative; 0 "
-                                           "means no limit");
-        if (n != floor(n) || n > (double)INT32_MAX) {
-            /* Said the way the program wrote it: `Infinity`, `10000000000`. */
-            const char *had = JS_ToCString(ctx, argv[0]);
-            JSValue     e   = n != floor(n)
-                ? JS_ThrowRangeError(ctx, "Task.Max: %s is not a whole number "
-                                          "of tasks; 0 means no limit",
-                                     had ? had : "?")
-                : JS_ThrowRangeError(ctx, "Task.Max: %s is more tasks than a "
-                                          "limit holds; 0 means no limit",
-                                     had ? had : "?");
-
-            JS_FreeCString(ctx, had);
-            return e;
-        }
-        task_limit = (int)n;
-    }
+    (void)ctx; (void)this_val;
     return JS_NewInt32(ctx, task_limit);
 }
 
+static JSValue task_set_limit(JSContext *ctx, JSValueConst this_val,
+                              JSValueConst val)
+{
+    double n;
+
+    (void)this_val;
+    /*
+     * **Whole, finite and in range, or refused.**  `JS_ToInt32` made a number
+     * of anything that was one: `NaN`, `Infinity` and `-0.5` became 0 -- which
+     * here is *no limit* -- and `4294967297` wrapped to a limit of 1.  A
+     * fraction is refused rather than truncated for the same reason: `0.5`
+     * truncated is the ceiling taken away.
+     */
+    if (!JS_IsNumber(val))
+        return JS_ThrowTypeError(ctx, "Task.Limit is a whole number of tasks, "
+                                      "0 for no limit");
+    if (!bta_to_number(ctx, val, "Task.Limit", &n))
+        return JS_EXCEPTION;
+    if (n < 0)
+        return JS_ThrowRangeError(ctx, "Task.Limit cannot be negative; 0 "
+                                       "means no limit");
+    if (n != floor(n) || n > (double)INT32_MAX) {
+        /* Said the way the program wrote it: `Infinity`, `10000000000`. */
+        const char *had = JS_ToCString(ctx, val);
+        JSValue     e   = n != floor(n)
+            ? JS_ThrowRangeError(ctx, "Task.Limit: %s is not a whole number "
+                                      "of tasks; 0 means no limit",
+                                 had ? had : "?")
+            : JS_ThrowRangeError(ctx, "Task.Limit: %s is more tasks than a "
+                                      "limit holds; 0 means no limit",
+                                 had ? had : "?");
+
+        JS_FreeCString(ctx, had);
+        return e;
+    }
+    task_limit = (int)n;
+    return JS_UNDEFINED;
+}
+
 static const JSCFunctionListEntry task_statics[] = {
-    /* Max([limit]) -> number
+    /* Limit
      *   the most tasks alive at once, `0` (the default) for no limit. A `Start`
      *   over it is refused rather than queued; the program waits for an answer
-     *   or raises it. With no argument it answers the ceiling; with one it sets
-     *   it and answers the new value — **a whole number**: a fraction, `NaN`,
-     *   `Infinity` or a count past 2³¹ is refused and the ceiling stays. One
-     *   thread and one runtime per task is what makes a ceiling worth having
+     *   or raises it. **A whole number**: a fraction, `NaN`, `Infinity` or a
+     *   count past 2³¹ is refused and the ceiling stays. One thread and one
+     *   runtime per task is what makes a ceiling worth having. Was
+     *   `Task.Max([limit])`, a method that read with no argument and wrote
+     *   with one
      */
-    JS_CFUNC_DEF("Max", 1, task_max),
+    JS_CGETSET_DEF("Limit", task_get_limit, task_set_limit),
 };
 
 static JSValue task_construct(JSContext *ctx, JSValueConst new_target,
@@ -2126,7 +2132,7 @@ static JSValue task_start(JSContext *ctx, JSValueConst this_val,
         g_mutex_unlock(&task_lock);
         if (live >= (guint)task_limit)
             return JS_ThrowRangeError(ctx, "Task: %u tasks are already running "
-                                           "-- Task.Max is %d; wait for an "
+                                           "-- Task.Limit is %d; wait for an "
                                            "answer or raise it", live, task_limit);
     }
 

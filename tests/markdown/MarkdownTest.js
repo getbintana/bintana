@@ -874,7 +874,7 @@ class MarkdownTest extends Form {
      * library's shop window should not be the one thing nothing reads.
      */
     theGuide() {
-        const guide = File.Join(File.Directory(File.Directory(Application.Directory)),
+        const guide = File.Join(File.Parent(File.Parent(Application.Directory)),
                                 "examples/markdown/Guide.md");
         if (!File.Exists(guide)) {
             failures.push(`the example's Guide.md is not at ${guide}`);

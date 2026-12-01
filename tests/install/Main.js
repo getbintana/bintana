@@ -36,12 +36,12 @@
 
 /* <repo>/tests/install -> <repo>, asked of the project rather than of the
  * working directory, so it is the same answer wherever this was started. */
-const ROOT = File.Directory(File.Directory(Application.Directory));
+const ROOT = File.Parent(File.Parent(Application.Directory));
 
 /* The build to install *from* is the one this binary came out of: `BINTANA=<path>`
  * has already chosen it by the time anything here runs, exactly as in
  * `tests/runner`. Nothing is passed down and nothing can disagree. */
-const BUILD = File.Directory(Application.Executable);
+const BUILD = File.Parent(Application.Executable);
 
 /* GTK's portal and D-Bus chatter, and Mesa on a display with no GPU. The same
  * three the suite filters, and for the same reason: none of them says anything
@@ -356,7 +356,7 @@ function pluginDev(prefix, work) {
     }
 
     const flags = Exec.Wait(["pkg-config", "--cflags", "bintana"],
-                            { Environment: { PKG_CONFIG_PATH: File.Directory(pcs[0]) },
+                            { Environment: { PKG_CONFIG_PATH: File.Parent(pcs[0]) },
                               Timeout: 20000, Stderr: "separate" });
     check("pkg-config finds the installed bintana", flags.ExitCode === 0,
           flags.Errors || flags.Output);

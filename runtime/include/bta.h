@@ -975,6 +975,13 @@ const char *bta_member_replacement_for(const char *owner, const char *member,
 /* `Application.Replacements()`, off the same rows, for either host to install. */
 JSValue bta_application_replacements(JSContext *ctx, JSValueConst this_val,
                                      int argc, JSValueConst *argv);
+/* A renamed property's old name, left on `proto` as a refusal that names the
+ * new one (bta_language.c); each class calls it beside `JS_SetClassProto`. */
+void bta_retire_properties(JSContext *ctx, JSValueConst proto, const char *owner);
+/* Whether an accessor is one of those refusals: one function as getter and
+ * setter, which nothing else is. Whatever lists a class's members skips it. */
+bool bta_is_retired_accessor(JSContext *ctx, JSValueConst getter,
+                             JSValueConst setter);
 /* `Application.LibraryPath` and `Application.Libraries` (bta_project.c): the
  * search `uses` resolves with, from the running project when none is named. */
 JSValue bta_application_library_path(JSContext *ctx, JSValueConst this_val,

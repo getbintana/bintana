@@ -775,7 +775,7 @@ const TESTS = [
     "RowList", "RowFilter", "Reveal", "PropertyOptions", "CssNode", "TabAction", "Popover", "Image", "Switcher", "Reorder", "Aspect",
     "Removal", "AddMoves", "NumericSetters", "MissingArgs", "StrictArgs",
     "Caption", "LabelWrap", "LabelEllipsize", "ChildRefs", "DragDrop", "Errors", "Component", "Namespace", "FormScope",
-    "CuratedLanguage", "ReferenceHint", "NotAFunction", "LongAppend", "StringSearch", "StyleSameValue", "StyleIsLocal", "StyleNoAccumulation", "Dictionary", "Csv", "Regex", "Bytes", "Hash", "Cipher", "Random", "Gzip", "Zlib", "Zip", "ZipWrite", "Screen", "JsonFiles", "XmlFiles", "XmlWrite", "XmlRecord", "XmlOrder", "XmlSchema", "Keyring", "Log", "Privilege", "Apply", "TimerShorthand", "Terminal", "Console",
+    "CuratedLanguage", "RenamedProperties", "ReferenceHint", "NotAFunction", "LongAppend", "StringSearch", "StyleSameValue", "StyleIsLocal", "StyleNoAccumulation", "Dictionary", "Csv", "Regex", "Bytes", "Hash", "Cipher", "Random", "Gzip", "Zlib", "Zip", "ZipWrite", "Screen", "JsonFiles", "XmlFiles", "XmlWrite", "XmlRecord", "XmlOrder", "XmlSchema", "Keyring", "Log", "Privilege", "Apply", "TimerShorthand", "Terminal", "Console",
     "Settings", "Parts", "PartSurface", "Timer", "ArgumentRefusals", "Icons", "Font", "Style", "Radius", "Padding", "Shadow", "StyleRule",
     "Toast",
     "ColorButton",
@@ -1572,7 +1572,7 @@ class WidgetsForm extends Form {
 
         throws("X refuses a word",          () => { l.X = "left"; });
         throws("TabIndex refuses a word",   () => { l.TabIndex = "first"; });
-        throws("ColumnSpan refuses a word", () => { l.ColumnSpan = "two"; });
+        throws("GridColumnSpan refuses a word", () => { l.GridColumnSpan = "two"; });
 
         /* These two check a range, and a range check is not a type check: NaN
          * fails both comparisons, so before this they let a word through. */
@@ -4433,7 +4433,7 @@ class Form1 extends Form {
         let refused = "";
         db.Each("SELECT 1 AS x", () => { try { db.Close(); } catch (e) { refused = e.message; } });
         check("Close is refused while Each reads", refused.includes("Each"), refused);
-        eq("...and the connection stays open", db.Open, true);
+        eq("...and the connection stays open", db.IsOpen, true);
         eq("a write inside Each is allowed",
            db.Each("SELECT id FROM t WHERE id <= 2", (r) => { db.Execute("UPDATE t SET city = 'x' WHERE id = ?", [r.id]); }), 2);
         eq("...and done", db.Query("SELECT count(*) AS n FROM t WHERE city = 'x'")[0].n, 2);
@@ -4569,7 +4569,7 @@ class Form1 extends Form {
            typeof Connection.Open, "undefined");
 
         eq("a database in memory reports its path", db.Path, ":memory:");
-        eq("and is open",                           db.Open, true);
+        eq("and is open",                           db.IsOpen, true);
         eq("the dialect is what a Table, a Cursor and a Model cannot assume",
            JSON.stringify(db.Dialect),
            JSON.stringify({ Placeholder: "?", Quote: "\"", NewKey: "LastId",
@@ -5077,7 +5077,7 @@ class Form1 extends Form {
            null);
 
         db.Close();
-        eq("Close closes it", db.Open, false);
+        eq("Close closes it", db.IsOpen, false);
         throws("using it afterwards", () => db.Query("SELECT 1"));
         db.Close();
         check("closing twice is not an error", true);
@@ -5788,6 +5788,74 @@ class Form1 extends Form {
         check("...and Csv splits", out.includes('csv=[["a","b"]]'), out);
         check("...and a Record still serialises", out.includes('record={"name":"x"}'), out);
         Directory.DeleteTree(dir);
+    }
+
+    /* --- RenamedProperties --------------------------------------------------
+     *
+     * A method that was renamed throws when it is called, and the error names
+     * the new spelling from its row. A *property* that is gone reads as
+     * `undefined`, and `if (ws.Opened)` would be false for ever: so a renamed
+     * property leaves a refusal under its old name, one function as getter and
+     * setter, that throws the row's sentence -- and is no member: not listed,
+     * not a designable property, not saved in a `.form`.
+     */
+    testRenamedProperties() {
+        const l = new Label();
+        this.Fixed1.Add(l);
+        const said = (f) => { try { f(); return "nothing"; } catch (e) { return `${e.name}: ${e.message}`; } };
+
+        eq("reading ColumnSpan says what it is now", said(() => l.ColumnSpan),
+           "TypeError: Widget.ColumnSpan is not part of this language: use Widget.GridColumnSpan");
+        eq("...and so does assigning it", said(() => { l.ColumnSpan = 2; }),
+           "TypeError: Widget.ColumnSpan is not part of this language: use Widget.GridColumnSpan");
+        eq("GridColumnSpan is the property", l.GridColumnSpan, 1);
+
+        eq("Member answers that the class has no ColumnSpan", Widget.Member("Label", "ColumnSpan"), "");
+        check("Members does not list it",
+              !Widget.Members("Label").some((m) => m.Name === "ColumnSpan"));
+        check("PropertyNames does not either",
+              !Widget.PropertyNames("Label").includes("ColumnSpan") &&
+              !l.PropertyNames().includes("ColumnSpan"));
+        l.GridColumnSpan = 2;
+        const props = l.Serialize().properties;
+        check("a .form saves the new name and never reads the old one",
+              props.GridColumnSpan === 2 && !Dictionary.Has(props, "ColumnSpan"),
+              JSON.stringify(props));
+
+        /* `IsOpen` is the one word for the state: a `SerialPort` had it, a
+         * connection, a document and a key called it `Open` beside an `Open()`
+         * elsewhere, and a `WebSocket` said `Opened`, which reads as *was
+         * opened*. */
+        const db = Database.Sqlite(":memory:");
+        eq("a connection's Open names IsOpen", said(() => db.Open),
+           "TypeError: Connection.Open is not part of this language: use Connection.IsOpen");
+        eq("...and IsOpen answers", db.IsOpen, true);
+        db.Close();
+        eq("...and follows Close", db.IsOpen, false);
+        const ws = new WebSocket({ Url: "ws://127.0.0.1:9/" });
+        eq("a WebSocket's Opened names IsOpen", said(() => ws.Opened),
+           "TypeError: WebSocket.Opened is not part of this language: use WebSocket.IsOpen");
+        eq("...and IsOpen answers", ws.IsOpen, false);
+        eq("SerialPort keeps IsOpen", new SerialPort().IsOpen, false);
+        check("and a refusal is no member of a C class either",
+              !Widget.Members("WebSocket").some((m) => m.Name === "Opened") &&
+              Widget.Members("WebSocket").some((m) => m.Name === "IsOpen"));
+
+        const rows = Application.Replacements();
+        for (const [row, use] of [["Connection.Open", "Connection.IsOpen"],
+                                  ["OdbcConnection.Open", "OdbcConnection.IsOpen"],
+                                  ["PdfDocument.Open", "PdfDocument.IsOpen"],
+                                  ["Key.Open", "Key.IsOpen"],
+                                  ["WebSocket.Opened", "WebSocket.IsOpen"],
+                                  ["Widget.ColumnSpan", "Widget.GridColumnSpan"],
+                                  ["File.BaseName", "File.Stem(path)"],
+                                  ["File.Directory", "File.Parent(path)"],
+                                  ["Locale.Matches", "Locale.Contains(text, needle)"]])
+            eq(`${row} has its row`, rows[row], use);
+        eq("File.Stem is the name without its extension", File.Stem("/a/b/c.tar.gz"), "c.tar");
+        eq("File.Parent is the folder it is in", File.Parent("/a/b/c.js"), "/a/b");
+        eq("Locale.Contains finds every word, folded", Locale.Contains("Álvarez, María", "maria alv"), true);
+        l.Delete();
     }
 
     testClosedPrototype() {
@@ -6707,7 +6775,7 @@ class Form1 extends Form {
             const dir = File.Join(SCRATCH, "import-" + name);
             Directory.Make(dir);
             for (const f of Dictionary.Keys(files)) {
-                Directory.Make(File.Directory(File.Join(dir, f)));
+                Directory.Make(File.Parent(File.Join(dir, f)));
                 File.Save(File.Join(dir, f), files[f]);
             }
             File.SaveJson(File.Join(dir, "project.btp"), { id: "io.github.getbintana.test.Import" + name,
@@ -7216,7 +7284,7 @@ class Form1 extends Form {
                             name: "record" + name, main: "Main", sources,
                             ...(project || {}) });
             for (const f of Dictionary.Keys(files)) {
-                Directory.Make(File.Directory(File.Join(dir, f)));
+                Directory.Make(File.Parent(File.Join(dir, f)));
                 File.Save(File.Join(dir, f), files[f]);
             }
             return Exec.Wait([Application.Executable, dir], { Timeout: 30000 });
@@ -7771,7 +7839,7 @@ class Form1 extends Form {
     }
 
     testExampleSales() {
-        const dir = File.Join(File.Directory(Application.Directory), "..", "examples", "sales");
+        const dir = File.Join(File.Parent(Application.Directory), "..", "examples", "sales");
         if (!File.Exists(File.Join(dir, "project.btp"))) {
             Console.WriteLine("ExampleSales: examples/sales is not beside this suite; skipped");
             return;
@@ -9630,7 +9698,7 @@ class Spike extends Form {
         Directory.Make(SCRATCH);
 
         const libs  = File.Join(SCRATCH, "plugpath");
-        const built = File.Join(File.Directory(Application.Executable), "testlibs");
+        const built = File.Join(File.Parent(Application.Executable), "testlibs");
         const mine  = File.Join(libs, "testplug");
         const ext   = Environment.OS === "Windows" ? ".dll" : ".so";
         const from  = File.Join(built, "testplug", "testplug" + ext);
@@ -10464,7 +10532,7 @@ function Main() {
         eq("...and for one that is not a PDF", Probe.Pdf(File.Join(Application.Directory, "project.btp")), null);
         throws("...and refuses a path that is not text", () => Probe.Pdf(undefined));
 
-        eq("PdfDocument reads the pages", `${d.Pages} ${d.Open} ${d instanceof PdfDocument}`, "3 true true");
+        eq("PdfDocument reads the pages", `${d.Pages} ${d.IsOpen} ${d instanceof PdfDocument}`, "3 true true");
         eq("...each page's size in points", JSON.stringify(d.PageSize(2)), '{"Width":595,"Height":842}');
         eq("...its text, in reading order, accents and all", d.Text(2), "Hola página 2\nÑandú y café");
         eq("...what is not in the file is \"\"", d.Title, "");
@@ -10491,7 +10559,7 @@ function Main() {
         check("...and refuses a painter whose frame is over", over.includes("frame is over"), over);
         throws("...or something that is not a painter", () => d.Draw({}, 1));
         d.Close();
-        eq("Close lets it go", d.Open, false);
+        eq("Close lets it go", d.IsOpen, false);
         throws("...and a closed one says so", () => d.Pages);
         area.Delete();
 
@@ -27544,9 +27612,9 @@ function Main() {
         eq("the dir is a dir", File.IsDir(SCRATCH), true);
 
         eq("Name", File.Name("/x/y/z.js"), "z.js");
-        eq("Dir", File.Directory("/x/y/z.js"), "/x/y");
+        eq("Dir", File.Parent("/x/y/z.js"), "/x/y");
         eq("Ext", File.Extension("/x/y/z.js"), "js");
-        eq("BaseName", File.BaseName("/x/y/z.js"), "z");
+        eq("Stem", File.Stem("/x/y/z.js"), "z");
         eq("Ext of an extensionless name", File.Extension("/x/y/z"), "");
         eq("a dotted directory does not fake an extension",
            File.Extension("/x.y/z"), "");
@@ -29380,7 +29448,7 @@ export class FileChild extends Form {
         throws("an option it does not have is refused", () => Locale.Duration(5, { Hours: true }));
     }
 
-    /* --- Locale.Compare and Locale.Matches ----------------------------------
+    /* --- Locale.Compare and Locale.Contains ----------------------------------
      *
      * The order this desktop puts names in, and what it thinks a search finds.
      *
@@ -29494,26 +29562,26 @@ export class FileChild extends Form {
          * alphabet with no ASCII to be transliterated to stays searchable.
          */
         check("what was typed is found in the middle of a word",
-              Locale.Matches("Echeverría, Nahuel", "ver"));
+              Locale.Contains("Echeverría, Nahuel", "ver"));
         check("an accent typed without it still finds the name",
-              Locale.Matches("García, Andrés", "garcia"));
-        check("and the tilde too", Locale.Matches("Núñez, Facundo", "nunez"));
+              Locale.Contains("García, Andrés", "garcia"));
+        check("and the tilde too", Locale.Contains("Núñez, Facundo", "nunez"));
         check("and an umlaut, in any locale",
-              Locale.Matches("Öztürk, Kerem", "ozturk"));
+              Locale.Contains("Öztürk, Kerem", "ozturk"));
         check("case is not part of the question",
-              Locale.Matches("ZAPATA", "zapata"));
+              Locale.Contains("ZAPATA", "zapata"));
         check("nor is it for the accented letters",
-              Locale.Matches("Larrañaga, Valentina", "RAÑA"));
+              Locale.Contains("Larrañaga, Valentina", "RAÑA"));
 
         /* The full fold and not `tolower`: these two are one-to-many, and a
          * casefold is the only thing that gets them. */
-        check("ß folds to ss", Locale.Matches("Straße 5", "strasse"));
-        check("and Turkish İ to i", Locale.Matches("İzmir", "izmir"));
+        check("ß folds to ss", Locale.Contains("Straße 5", "strasse"));
+        check("and Turkish İ to i", Locale.Contains("İzmir", "izmir"));
 
         /* Marks are dropped rather than transliterated, so this reaches an
          * alphabet that has no ASCII to be turned into. */
         check("an alphabet that is not Latin is still searchable",
-              Locale.Matches("Москва", "оск"));
+              Locale.Contains("Москва", "оск"));
 
         /*
          * The needle is split on its spaces and every word has to be somewhere,
@@ -29521,15 +29589,15 @@ export class FileChild extends Form {
          * whichever way round the list writes the two halves.
          */
         check("every word typed has to be found",
-              Locale.Matches("Álvarez, María", "maria alv"));
+              Locale.Contains("Álvarez, María", "maria alv"));
         check("...so a word that is nowhere in it answers no",
-              !Locale.Matches("Álvarez, María", "maria zapata"));
+              !Locale.Contains("Álvarez, María", "maria zapata"));
 
         /* Nothing typed is a real state of a search field, and it matches
          * everything -- so a filter needs no guard of its own. */
-        check("an empty search finds everything", Locale.Matches("Zapata", ""));
+        check("an empty search finds everything", Locale.Contains("Zapata", ""));
         check("and so does one that is only spaces",
-              Locale.Matches("Zapata", "   "));
+              Locale.Contains("Zapata", "   "));
 
         for (const [what, fn] of [
             ["one string", () => Locale.Compare("a")],
@@ -29541,13 +29609,13 @@ export class FileChild extends Form {
                   complaint.includes("Locale.Compare"), complaint);
         }
         for (const [what, fn] of [
-            ["only the text", () => Locale.Matches("a")],
-            ["nothing at all", () => Locale.Matches()],
+            ["only the text", () => Locale.Contains("a")],
+            ["nothing at all", () => Locale.Contains()],
         ]) {
             let complaint = "";
             try { fn(); } catch (e) { complaint = e.message; }
-            check(`Locale.Matches refuses ${what}`,
-                  complaint.includes("Locale.Matches"), complaint);
+            check(`Locale.Contains refuses ${what}`,
+                  complaint.includes("Locale.Contains"), complaint);
         }
 
         /* --- and the two orders, from children whose locale we chose --- */
@@ -30202,7 +30270,7 @@ export class FileChild extends Form {
      * cells that are simply absent, text in runs with a phonetic reading beside it.
      */
     testExampleSheets() {
-        const src = File.Join(File.Directory(Application.Directory), "..", "examples", "sheets", "SheetReader.js");
+        const src = File.Join(File.Parent(Application.Directory), "..", "examples", "sheets", "SheetReader.js");
 
         if (!File.Exists(src)) {
             Console.WriteLine("ExampleSheets: examples/sheets is not beside this suite; skipped");
@@ -30219,7 +30287,7 @@ export class FileChild extends Form {
             Directory.DeleteTree(dir);
         Directory.Make(dir);
         File.Save(File.Join(dir, "SheetReader.js"), File.Load(src));
-        File.Save(File.Join(dir, "SheetParts.js"), File.Load(File.Join(File.Directory(src), "SheetParts.js")));
+        File.Save(File.Join(dir, "SheetParts.js"), File.Load(File.Join(File.Parent(src), "SheetParts.js")));
         File.SaveJson(File.Join(dir, "project.btp"),
                       { id: "io.github.getbintana.test.SheetProbe", name: "sheetprobe", main: "Main", version: "1.0", sources: ["SheetReader.js", "Main.js"] });
         File.Save(File.Join(dir, "Main.js"),
@@ -30350,7 +30418,7 @@ export class FileChild extends Form {
      * either side of a leap day, and a decimal that must not become text.
      */
     testExampleExcel() {
-        const base   = File.Join(File.Directory(Application.Directory), "..", "examples");
+        const base   = File.Join(File.Parent(Application.Directory), "..", "examples");
         const sheets = File.Join(base, "sheets", "SheetReader.js");
 
         if (!File.Exists(sheets)) {
@@ -30368,7 +30436,7 @@ export class FileChild extends Form {
             Directory.DeleteTree(dir);
         Directory.Make(dir);
         File.Save(File.Join(dir, "SheetReader.js"), File.Load(sheets));
-        File.Save(File.Join(dir, "SheetParts.js"), File.Load(File.Join(File.Directory(sheets), "SheetParts.js")));
+        File.Save(File.Join(dir, "SheetParts.js"), File.Load(File.Join(File.Parent(sheets), "SheetParts.js")));
         /* The writer is the library, not a copy of it: the scratch project
          * declares it, which is the whole point of the move. */
         File.SaveJson(File.Join(dir, "project.btp"),
@@ -30560,7 +30628,7 @@ export class FileChild extends Form {
      * had a hand in, through a spreadsheet program that did not write it either.
      */
     testExampleClientsExport() {
-        const example = File.Join(File.Directory(Application.Directory), "..", "examples", "clients");
+        const example = File.Join(File.Parent(Application.Directory), "..", "examples", "clients");
 
         if (!File.IsDir(example) || !Application.HasCommand("soffice") || typeof Database.Sqlite !== "function" ||
             !Xml.Available) {
@@ -30642,7 +30710,7 @@ export class FileChild extends Form {
      * the six come back 200 and the status is 1 (measured, and put back).
      */
     testExampleWebhook() {
-        const dir = File.Join(File.Directory(Application.Directory), "..", "examples", "webhook");
+        const dir = File.Join(File.Parent(Application.Directory), "..", "examples", "webhook");
 
         if (!File.IsDir(dir)) {
             Console.WriteLine("ExampleWebhook: examples/webhook is not beside this suite; skipped");
@@ -30669,7 +30737,7 @@ export class FileChild extends Form {
      * stops arriving turns it red.
      */
     testExampleHttp() {
-        const dir = File.Join(File.Directory(Application.Directory), "..", "examples", "http");
+        const dir = File.Join(File.Parent(Application.Directory), "..", "examples", "http");
 
         if (!File.IsDir(dir)) {
             Console.WriteLine("ExampleHttp: examples/http is not beside this suite; skipped");
@@ -30689,7 +30757,7 @@ export class FileChild extends Form {
     /* The uptime monitor, on a server of its own: two rounds, three sites
      * each, and the failure is a row like the successes. */
     testExampleUptime() {
-        const dir = File.Join(File.Directory(Application.Directory), "..", "examples", "uptime");
+        const dir = File.Join(File.Parent(Application.Directory), "..", "examples", "uptime");
 
         if (!File.IsDir(dir)) {
             Console.WriteLine("ExampleUptime: examples/uptime is not beside this suite; skipped");
@@ -30714,7 +30782,7 @@ export class FileChild extends Form {
      * before the window goes. It prints `editor: ok` or what was wrong.
      */
     testExampleEditor() {
-        const dir = File.Join(File.Directory(Application.Directory), "..", "examples", "editor");
+        const dir = File.Join(File.Parent(Application.Directory), "..", "examples", "editor");
 
         if (!File.IsDir(dir)) {
             Console.WriteLine("ExampleEditor: examples/editor is not beside this suite; skipped");
@@ -30732,7 +30800,7 @@ export class FileChild extends Form {
      * keyring is not asked: on a Linux desktop it is the person's own.
      */
     testExampleVault() {
-        const dir = File.Join(File.Directory(Application.Directory), "..", "examples", "vault");
+        const dir = File.Join(File.Parent(Application.Directory), "..", "examples", "vault");
 
         if (!File.IsDir(dir)) {
             Console.WriteLine("ExampleVault: examples/vault is not beside this suite; skipped");
@@ -30755,7 +30823,7 @@ export class FileChild extends Form {
      * without it.
      */
     testExamplePdf() {
-        const dir = File.Join(File.Directory(Application.Directory), "..", "examples", "pdf");
+        const dir = File.Join(File.Parent(Application.Directory), "..", "examples", "pdf");
 
         if (!File.IsDir(dir)) {
             Console.WriteLine("ExamplePdf: examples/pdf is not beside this suite; skipped");
@@ -30777,7 +30845,7 @@ export class FileChild extends Form {
      * must find the other over UDP, and a line must cross over TCP each way.
      */
     testExampleChat() {
-        const dir = File.Join(File.Directory(Application.Directory), "..", "examples", "chat");
+        const dir = File.Join(File.Parent(Application.Directory), "..", "examples", "chat");
 
         if (!File.IsDir(dir)) {
             Console.WriteLine("ExampleChat: examples/chat is not beside this suite; skipped");
@@ -30796,7 +30864,7 @@ export class FileChild extends Form {
      * temporary file -- the person's menu is never touched.
      */
     testExampleLauncher() {
-        const dir = File.Join(File.Directory(Application.Directory), "..", "examples", "launcher");
+        const dir = File.Join(File.Parent(Application.Directory), "..", "examples", "launcher");
 
         if (!File.IsDir(dir)) {
             Console.WriteLine("ExampleLauncher: examples/launcher is not beside this suite; skipped");
@@ -30816,7 +30884,7 @@ export class FileChild extends Form {
      * the record at the end -- to a temporary file.
      */
     testExampleWizard() {
-        const dir = File.Join(File.Directory(Application.Directory), "..", "examples", "wizard");
+        const dir = File.Join(File.Parent(Application.Directory), "..", "examples", "wizard");
 
         if (!File.IsDir(dir)) {
             Console.WriteLine("ExampleWizard: examples/wizard is not beside this suite; skipped");
@@ -30835,7 +30903,7 @@ export class FileChild extends Form {
      * on every distance; each says which half answered.
      */
     testExampleExtend() {
-        const dir = File.Join(File.Directory(Application.Directory), "..", "examples", "extend");
+        const dir = File.Join(File.Parent(Application.Directory), "..", "examples", "extend");
 
         if (!File.IsDir(dir)) {
             Console.WriteLine("ExampleExtend: examples/extend is not beside this suite; skipped");
@@ -30859,7 +30927,7 @@ export class FileChild extends Form {
         eq("the library runs in JavaScript alone", js.ExitCode, 0);
         check("and says so", js.Output.includes("extend: ok (javascript)"), js.Output);
 
-        const built = File.Join(File.Directory(Application.Executable), "testlibs", "fuzzy",
+        const built = File.Join(File.Parent(Application.Executable), "testlibs", "fuzzy",
                                 `fuzzy${ext}`);
         if (!File.Exists(built)) {
             Console.WriteLine(`  (skipping the native half: no fuzzy${ext} beside the binary)`);
@@ -30878,7 +30946,7 @@ export class FileChild extends Form {
      * which also pauses it.
      */
     testExampleCatch() {
-        const dir = File.Join(File.Directory(Application.Directory), "..", "examples", "catch");
+        const dir = File.Join(File.Parent(Application.Directory), "..", "examples", "catch");
 
         if (!File.IsDir(dir)) {
             Console.WriteLine("ExampleCatch: examples/catch is not beside this suite; skipped");
@@ -30896,7 +30964,7 @@ export class FileChild extends Form {
      * is the city drawn.
      */
     testExampleClock() {
-        const dir = File.Join(File.Directory(Application.Directory), "..", "examples", "clock");
+        const dir = File.Join(File.Parent(Application.Directory), "..", "examples", "clock");
 
         if (!File.IsDir(dir)) {
             Console.WriteLine("ExampleClock: examples/clock is not beside this suite; skipped");
@@ -30914,7 +30982,7 @@ export class FileChild extends Form {
      * which is what caught a `Picture` built in code coming out 0 x 0.
      */
     testExampleViewer() {
-        const dir = File.Join(File.Directory(Application.Directory), "..", "examples", "viewer");
+        const dir = File.Join(File.Parent(Application.Directory), "..", "examples", "viewer");
 
         if (!File.IsDir(dir)) {
             Console.WriteLine("ExampleViewer: examples/viewer is not beside this suite; skipped");
@@ -30932,7 +31000,7 @@ export class FileChild extends Form {
      * names line by line while the lenient reader still draws its points.
      */
     testExampleGpx() {
-        const dir = File.Join(File.Directory(Application.Directory), "..", "examples", "gpx");
+        const dir = File.Join(File.Parent(Application.Directory), "..", "examples", "gpx");
 
         if (!File.IsDir(dir)) {
             Console.WriteLine("ExampleGpx: examples/gpx is not beside this suite; skipped");
@@ -30956,7 +31024,7 @@ export class FileChild extends Form {
      * refuses the flag, and the example then runs plain.
      */
     testExampleUsage() {
-        const dir = File.Join(File.Directory(Application.Directory), "..", "examples", "usage");
+        const dir = File.Join(File.Parent(Application.Directory), "..", "examples", "usage");
 
         if (!File.IsDir(dir)) {
             Console.WriteLine("ExampleUsage: examples/usage is not beside this suite; skipped");
@@ -30995,7 +31063,7 @@ export class FileChild extends Form {
      * option its class declares.
      */
     testExampleFactory() {
-        const dir = File.Join(File.Directory(Application.Directory), "..", "examples", "factory");
+        const dir = File.Join(File.Parent(Application.Directory), "..", "examples", "factory");
 
         if (!File.IsDir(dir)) {
             Console.WriteLine("ExampleFactory: examples/factory is not beside this suite; skipped");
@@ -31015,7 +31083,7 @@ export class FileChild extends Form {
      * says how to use it and ends with 2 instead of waiting for Ctrl+D.
      */
     testExampleTally() {
-        const dir = File.Join(File.Directory(Application.Directory), "..", "examples", "tally");
+        const dir = File.Join(File.Parent(Application.Directory), "..", "examples", "tally");
 
         if (!File.IsDir(dir)) {
             Console.WriteLine("ExampleTally: examples/tally is not beside this suite; skipped");
@@ -31062,7 +31130,7 @@ export class FileChild extends Form {
     /* A project class that extends a control: the runtime builds the real
      * class, and the designer draws the base it extends. */
     testExampleSubclass() {
-        const dir = File.Join(File.Directory(Application.Directory), "..",
+        const dir = File.Join(File.Parent(Application.Directory), "..",
                               "examples", "subclass");
 
         if (!File.IsDir(dir)) {
@@ -36141,25 +36209,29 @@ function Main() {
         throws("Report is refused on the handle", () => new TaskWork().Report(1));
 
         /* A ceiling refuses rather than queueing: the program waits for an
-         * answer or raises it. `Task.Max(0)` is no limit. */
-        const wasMax = Task.Max();
-        Task.Max(0);
+         * answer or raises it. `Task.Limit = 0` is no limit. */
+        const wasLimit = Task.Limit;
+        Task.Limit = 0;
         const first = new TaskWork();
         first.Done = first.Error = () => {};
         first.Start({ mode: "spin" });
-        Task.Max(1);
-        throws("a task over Task.Max is refused", () => new TaskWork().Start({}));
+        Task.Limit = 1;
+        throws("a task over Task.Limit is refused", () => new TaskWork().Start({}));
         first.Stop({ KillAfter: 0 });
 
         /* **A number that is not a count is refused, and the ceiling stays.**
          * `JS_ToInt32` read NaN, Infinity and -0.5 as 0 -- no limit at all --
          * and wrapped 4294967297 to a limit of one. */
-        Task.Max(3);
-        for (const v of [NaN, Infinity, -0.5, 0.5, 2.5, 4294967297, 1e10]) {
-            throws(`Task.Max(${v}) is refused`, () => Task.Max(v));
-            eq("...and the ceiling is as it was", Task.Max(), 3);
+        Task.Limit = 3;
+        for (const v of [NaN, Infinity, -0.5, 0.5, 2.5, 4294967297, 1e10, "3", null]) {
+            throws(`Task.Limit = ${v} is refused`, () => { Task.Limit = v; });
+            eq("...and the ceiling is as it was", Task.Limit, 3);
         }
-        Task.Max(wasMax);
+        Task.Limit = wasLimit;
+        /* It was a method that read with no argument and wrote with one. */
+        eq("Task.Max is gone", typeof Task.Max, "undefined");
+        eq("...and its row names the property",
+           Application.Replacements()["Task.Max"], "Task.Limit, a property: Task.Limit = 4");
 
         /* A token is a value: idempotent, and refused where a task expects it. */
         const token = new Cancellable();
@@ -37945,11 +38017,11 @@ function Main() {
         const field1 = put("TextBox", "", { HExpand: true, HAlign: "Fill" });
         const long   = put("Label", "A considerably longer caption", { HAlign: "End" });
         const field2 = put("TextBox", "", { HExpand: true, HAlign: "Fill" });
-        const note   = put("Label", "One that runs the whole width", { ColumnSpan: 2 });
+        const note   = put("Label", "One that runs the whole width", { GridColumnSpan: 2 });
 
-        eq("a control takes one column unless it says otherwise", field1.ColumnSpan, 1);
-        eq("and says so when it does", note.ColumnSpan, 2);
-        throws("a span of nothing is refused", () => { note.ColumnSpan = 0; });
+        eq("a control takes one column unless it says otherwise", field1.GridColumnSpan, 1);
+        eq("and says so when it does", note.GridColumnSpan, 2);
+        throws("a span of nothing is refused", () => { note.GridColumnSpan = 0; });
 
         until("the grid lays out", () => g.Bounds().Width > 1, () => {
             const at = (c) => c.Bounds(g);
@@ -38044,7 +38116,7 @@ function Main() {
 
         a.GridRow = 0;       a.GridColumn = 0;
         b.GridRow = 0;       b.GridColumn = 2;
-        wide.GridRow = 1;    wide.GridColumn = 0;  wide.ColumnSpan = 3;
+        wide.GridRow = 1;    wide.GridColumn = 0;  wide.GridColumnSpan = 3;
         tall.GridRow = 3;    tall.GridColumn = 0;  tall.GridRowSpan = 2;
         tall.VAlign = "Fill";
         beside.GridRow = 3;  beside.GridColumn = 1;

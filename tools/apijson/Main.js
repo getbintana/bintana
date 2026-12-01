@@ -22,7 +22,7 @@ function Main() {
         if (!root) root = args[i];
     }
     if (!root)
-        root = File.Directory(File.Directory(Application.Directory));
+        root = File.Parent(File.Parent(Application.Directory));
 
     const path = out || File.Join(root, "api.json");
 

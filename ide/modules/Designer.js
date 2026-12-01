@@ -1911,7 +1911,7 @@ export class Designer {
         const out = {
             ...root,
             format: "bintana-form/1",
-            class: root.class || File.BaseName(this.path || ""),
+            class: root.class || File.Stem(this.path || ""),
             properties: root.properties || {},
         };
 

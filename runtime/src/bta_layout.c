@@ -1511,7 +1511,7 @@ static const JSCFunctionListEntry rowlist_props[] = {
  * unless a child names a cell with `GridRow` and `GridColumn`, which is how a
  * table-like layout says *this field is in row 1, column 2* without nesting a
  * grid per row.  The two are one place: both have to be set, and the flow walks
- * around the cells a placed child took.  `ColumnSpan` and `GridRowSpan` are the
+ * around the cells a placed child took.  `GridColumnSpan` and `GridRowSpan` are the
  * sizes of the cell it fills.
  *
  * **And there is no new vocabulary for sizing.** A column is as wide as its

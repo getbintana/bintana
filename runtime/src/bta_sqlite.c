@@ -1392,10 +1392,12 @@ static const JSCFunctionListEntry conn_props[] = {
      *   the file this connection is
      */
     JS_CGETSET_DEF("Path",    conn_get_path,    NULL),
-    /* Open -> boolean
-     *   whether it still is
+    /* IsOpen -> boolean
+     *   whether it still is. Was `Open`, a state named like the `Open()` other
+     *   resources open with; `IsOpen` is the one word for it, as on a
+     *   `SerialPort` and a `WebSocket`
      */
-    JS_CGETSET_DEF("Open",    conn_get_open,    NULL),
+    JS_CGETSET_DEF("IsOpen",    conn_get_open,    NULL),
     /* Tables() -> string[]
      *   the tables and views, ordered. A method and not a property, since
      *   it asks the database every time
@@ -1456,6 +1458,7 @@ void bta_sqlite_init(JSContext *ctx, JSValue global)
 
     JS_SetPropertyFunctionList(ctx, proto, conn_props,
                                G_N_ELEMENTS(conn_props));
+    bta_retire_properties(ctx, proto, "Connection");
     JS_SetClassProto(ctx, bta_sqlite_class_id, proto);
 
     /* Sqlite(path) -> Connection

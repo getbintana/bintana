@@ -94,7 +94,7 @@ function Main() {
         ] },
     };
     report.Data = rows;
-    Directory.Make(File.Directory(File.Absolute(out)));
+    Directory.Make(File.Parent(File.Absolute(out)));
     report.SavePdf(out);
 
     Console.WriteLine(`wrote ${out}: ${report.PageCount} page(s), ${rows.length} rows`);

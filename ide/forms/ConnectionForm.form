@@ -133,7 +133,7 @@
               "type": "Label",
               "name": "LblConnState",
               "properties": {
-                "ColumnSpan": 2,
+                "GridColumnSpan": 2,
                 "HAlign": "Fill",
                 "Style": "dim-label",
                 "Wrap": true

@@ -712,10 +712,12 @@ static const JSCFunctionListEntry key_props[] = {
      *   `pkcs11:` URI on its token
      */
     JS_CGETSET_DEF("Source",      key_get_source,      NULL),
-    /* Open -> boolean
-     *   whether it still is
+    /* IsOpen -> boolean
+     *   whether it still is. Was `Open`, a state named like the `Open()` other
+     *   resources open with; `IsOpen` is the one word for it, as on a
+     *   `SerialPort` and a `WebSocket`
      */
-    JS_CGETSET_DEF("Open",        key_get_open,        NULL),
+    JS_CGETSET_DEF("IsOpen",        key_get_open,        NULL),
     /* Algorithm -> string
      *   `RSA`, `ECDSA`, `Ed25519` or `Ed448`
      */
@@ -762,6 +764,7 @@ void bta_key_init(JSContext *ctx, JSValue global)
                                sizeof key_props / sizeof key_props[0]);
     JSValue ctor = JS_NewCFunction2(ctx, key_ctor, "Key", 0, JS_CFUNC_constructor, 0);
     JS_SetConstructor(ctx, ctor, proto);
+    bta_retire_properties(ctx, proto, "Key");
     JS_SetClassProto(ctx, key_class_id, proto);
 
     /* Load(source, [pin]) -> Key

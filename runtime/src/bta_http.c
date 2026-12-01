@@ -5845,10 +5845,11 @@ static const JSCFunctionListEntry websocket_props[] = {
      *   `"Connecting"`, `"Open"`, `"Closing"` or `"Closed"`
      */
     JS_CGETSET_DEF("State", websocket_get_state, NULL),
-    /* Opened
-     *   whether it can `Send` now
+    /* IsOpen
+     *   whether it can `Send` now. Was `Opened`, which reads as *was opened*;
+     *   `IsOpen` is the one word for the state, as on a `SerialPort`
      */
-    JS_CGETSET_DEF("Opened", websocket_get_opened, NULL),
+    JS_CGETSET_DEF("IsOpen", websocket_get_opened, NULL),
     /* OnOpen
      *   assign `() => …`: the handshake finished and `Send` is allowed. On a
      *   server-side connection the handler itself is the open event
@@ -5897,6 +5898,7 @@ static void websocket_init(JSContext *ctx, JSValue global)
     JS_NewClass(rt, websocket_class_id, &websocket_def);
     proto = JS_NewObject(ctx);
     JS_SetPropertyFunctionList(ctx, proto, websocket_props, G_N_ELEMENTS(websocket_props));
+    bta_retire_properties(ctx, proto, "WebSocket");
     JS_SetClassProto(ctx, websocket_class_id, proto);
     ctor = JS_NewCFunction2(ctx, websocket_construct, "WebSocket", 0,
                             JS_CFUNC_constructor, 0);

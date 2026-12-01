@@ -669,7 +669,7 @@ export class MainForm extends Form {
 
         /* The project's name and, dimmer, the folder it lives in: two projects
          * can share a name, and the name alone is not enough to choose. */
-        const entries = this.recent.map((d) => `${File.Name(d)}  —  ${File.Directory(d)}`);
+        const entries = this.recent.map((d) => `${File.Name(d)}  —  ${File.Parent(d)}`);
 
         this.MnuRecent.Items   = empty ? [Locale.Text("(none yet)")] : entries;
         this.MnuRecent.Enabled = !empty;
@@ -844,7 +844,7 @@ export class MainForm extends Form {
      * answer -- the examples', which a project opened from there would
      * otherwise make the place its copies are written into. */
     projectsBase(avoid) {
-        let base = this.project ? File.Directory(this.project) : "";
+        let base = this.project ? File.Parent(this.project) : "";
         if (base && avoid && File.Within(File.Absolute(base), avoid)) base = "";
         if (!base) {
             const saved = Settings.Get(NEW_BASE_KEY, "");
@@ -3762,7 +3762,7 @@ export class MainForm extends Form {
      * arrives before anything runs.
      */
     cloneInto(url, into) {
-        const name  = File.BaseName(url.replace(/\/+$/, ""));
+        const name  = File.Stem(url.replace(/\/+$/, ""));
         const where = File.Join(into, name);
 
         if (File.Exists(where)) {

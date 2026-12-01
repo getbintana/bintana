@@ -161,7 +161,7 @@ class Tiles {
                 this.states[key] = "ok";
                 this.checked++;
             } else if (r.Status === 200) {
-                Directory.Make(File.Directory(path));
+                Directory.Make(File.Parent(path));
                 File.SaveBytes(path, r.Body);
                 File.SaveJson(this.meta(z, x, y), {
                     Etag:    r.Headers["etag"] || "",

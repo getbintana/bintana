@@ -2604,12 +2604,12 @@ static char *fold_for_search(const char *s)
 }
 
 /*
- * Locale.Matches(text, needle) -- should a search for `needle` find `text`?
+ * Locale.Contains(text, needle) -- should a search for `needle` find `text`?
  *
- *     Locale.Matches("Echeverría, Nahuel", "ver")        // true
- *     Locale.Matches("García, Andrés", "garcia")         // true
- *     Locale.Matches("Álvarez, María", "maria alv")      // true
- *     Locale.Matches("Álvarez, María", "maria zapata")   // false
+ *     Locale.Contains("Echeverría, Nahuel", "ver")        // true
+ *     Locale.Contains("García, Andrés", "garcia")         // true
+ *     Locale.Contains("Álvarez, María", "maria alv")      // true
+ *     Locale.Contains("Álvarez, María", "maria zapata")   // false
  *
  * Two rules, and the first is the one everybody already expects: **a word of
  * `needle` matches anywhere in `text`**, the way `includes` does, so a fragment
@@ -2632,12 +2632,12 @@ static char *fold_for_search(const char *s)
  * of somebody using it, because `ver` did not find *Echeverría* and there is no
  * reading of a search box under which that is the right answer.
  */
-static JSValue js_locale_matches(JSContext *ctx, JSValueConst this_val,
+static JSValue js_locale_contains(JSContext *ctx, JSValueConst this_val,
                                  int argc, JSValueConst *argv)
 {
     if (argc < 2)
         return JS_ThrowTypeError(ctx,
-            "Locale.Matches(text, needle) needs a text and what was typed");
+            "Locale.Contains(text, needle) needs a text and what was typed");
 
     const char *text = JS_ToCString(ctx, argv[0]);
     if (!text)
@@ -2739,12 +2739,14 @@ static const JSCFunctionListEntry locale_props[] = {
      *   compares code units and puts `Álvarez` after `Zapata`
      */
     JS_CFUNC_DEF("Compare", 2, js_locale_compare),
-    /* Matches(text, needle) -> boolean
-     *   whether a search for `needle` should find `text`, **accents folded**:
-     *   `cordoba` finds `Córdoba` and `ver` finds `Echeverría`.
-     *   `toLowerCase().includes()` does neither
+    /* Contains(text, needle) -> boolean
+     *   whether `text` contains every word of `needle`, in any order, **accents
+     *   and case folded** -- whether a search for `needle` should find `text`:
+     *   `cordoba` finds `Córdoba`, `ver` finds `Echeverría` and `maria alv`
+     *   finds `Álvarez, María`. `toLowerCase().includes()` does none of them.
+     *   Was `Locale.Matches`, beside a `Regex.Matches` that answers a list
      */
-    JS_CFUNC_DEF("Matches", 2, js_locale_matches),
+    JS_CFUNC_DEF("Contains", 2, js_locale_contains),
     /* DecimalPoint
      *   the character a decimal is written with here, for the rare case that
      *   has to parse one back

@@ -122,8 +122,8 @@ class VaultForm extends Form {
     refill() {
         const needle = TxtFilter.Text.trim();
         const shown  = this.entries
-            .filter((e) => !needle || Locale.Matches(e.Name, needle) ||
-                           Locale.Matches(e.User, needle) || Locale.Matches(e.Url, needle))
+            .filter((e) => !needle || Locale.Contains(e.Name, needle) ||
+                           Locale.Contains(e.User, needle) || Locale.Contains(e.Url, needle))
             .sort((a, b) => Locale.Compare(a.Name, b.Name));
 
         LstEntries.Clear();

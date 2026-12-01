@@ -131,7 +131,7 @@ function Main() {
      * connection string, and the file the driver makes has that name. */
     const path = File.Join(dir, "año €.db");
     const db = Database.Odbc(`Driver=${sqlite};Database=${path}`);
-    check("connects through sqliteodbc", db.Open);
+    check("connects through sqliteodbc", db.IsOpen);
     check("Dbms names the engine", db.Dbms === "SQLite", db.Dbms);
     check("DbmsVersion is the engine's", db.DbmsVersion.length > 0 && "0123456789".includes(db.DbmsVersion.charAt(0)), db.DbmsVersion);
     check("Driver is the driver's file", db.Driver.includes("sqlite3odbc"), db.Driver);
@@ -139,7 +139,7 @@ function Main() {
     check("the path's ñ and € reach the driver intact", File.Exists(path),
           Directory.Files(dir, "*.db").join(", "));
     db.Close();
-    check("Close closes", !db.Open);
+    check("Close closes", !db.IsOpen);
     db.Close();
     ok("Close twice is not an error");
     check("Dbms still answers after Close", db.Dbms === "SQLite", db.Dbms);
@@ -157,7 +157,7 @@ function Main() {
     const viaDsn = caught(() => {
         const d = Database.Odbc(`DSN=${dsn}`,
                                 { User: " a}b;c ", Password: "p;w}", Timeout: 500 });
-        check("a DSN connects, with credentials that need braces", d.Open);
+        check("a DSN connects, with credentials that need braces", d.IsOpen);
         d.Close();
     });
     check("...and nothing threw", viaDsn === null, viaDsn && viaDsn.message);
@@ -192,7 +192,7 @@ function postgres() {
 
     const pg = caught(() => {
         const db = Database.Odbc(cs, { User: "postgres", Password: pw, Timeout: 10000 });
-        check("a password with ; and } connects", db.Open);
+        check("a password with ; and } connects", db.IsOpen);
         check("Dbms is PostgreSQL", db.Dbms === "PostgreSQL", db.Dbms);
         check("Driver is psqlODBC's", db.Driver.toLowerCase().includes("psqlodbc"), db.Driver);
         db.Close();
@@ -320,7 +320,7 @@ function statements(sqlite, dir) {
         refused("Close inside its own Transaction says there was nothing to commit",
                 () => d2.Transaction(() => { d2.Execute("INSERT INTO z (a) VALUES (1)"); d2.Close(); }),
                 TypeError);
-        check("...and the connection is closed", !d2.Open);
+        check("...and the connection is closed", !d2.IsOpen);
         /* sqliteodbc refuses to disconnect inside a transaction and keeps the
          * connection -- and its write lock. A write from a new connection,
          * with a short busy timeout, is what tells a rollback from a leak. */
@@ -466,7 +466,7 @@ function eachChecks(db, who) {
     check(`${who}: a throw in fn is the caller's`, thrown && thrown.message === "from fn",
           thrown && thrown.message);
     refused(`${who}: Close inside Each`, () => db.Each("SELECT a FROM w", () => { db.Close(); }), TypeError);
-    check(`${who}: ...and the connection is still open`, db.Open);
+    check(`${who}: ...and the connection is still open`, db.IsOpen);
     check(`${who}: the connection works after all of that`,
           db.Query("SELECT count(*) AS c FROM w")[0].c === 2000);
     refused(`${who}: Each without fn`, () => db.Each("SELECT 1"), TypeError);

@@ -390,7 +390,7 @@ export class Data {
             }
             let db = found.get(id);
             if (!db) {
-                db = { name: name || File.BaseName(abs), path: abs, id,
+                db = { name: name || File.Stem(abs), path: abs, id,
                        kind, file: file || "",
                        connection: spec.connection || "", user: spec.user || "",
                        passwordEnv: spec.passwordEnv || "",
@@ -424,7 +424,7 @@ export class Data {
             try { doc = File.LoadJson(File.Join(project, file)); }
             catch (e) { doc = null; }
             if (!doc) continue;
-            add(File.BaseName(file), { kind: doc.kind, path: doc.path,
+            add(File.Stem(file), { kind: doc.kind, path: doc.path,
                                        connection: doc.connection, user: doc.user,
                                        passwordEnv: doc.password_env }, file);
         }
@@ -453,7 +453,7 @@ export class Data {
 
                 db.models.push({
                     part:   part.name || "",
-                    form:   form.doc.class || File.BaseName(form.file),
+                    form:   form.doc.class || File.Stem(form.file),
                     record: props.Record || "",
                     table:  props.TableName || props.Record || "",
                 });
@@ -465,7 +465,7 @@ export class Data {
         for (const file of ide.classes.files) {
             const ext = File.Extension(file).toLowerCase();
             if (!SQLITE_EXTENSIONS.includes(ext)) continue;
-            add(File.BaseName(file), { kind: "sqlite", path: file }, file);
+            add(File.Stem(file), { kind: "sqlite", path: file }, file);
         }
 
         this.databases.sort((a, b) => Locale.Compare(a.name, b.name));
@@ -818,7 +818,7 @@ export class Data {
                 return;
             }
             try {
-                Directory.Make(File.Directory(db.path));
+                Directory.Make(File.Parent(db.path));
             } catch (e) {
                 this.say(e.message || String(e), true);
                 return;
@@ -912,7 +912,7 @@ export class Data {
         if (!this.resultRows.length) return;
 
         Dialog.SaveFile(Locale.Text("Export rows"), {
-            Folder:  File.Directory(File.Absolute(this.ide.project)),
+            Folder:  File.Parent(File.Absolute(this.ide.project)),
             Name:    "rows.csv",
             Filters: [[Locale.Text("All files"), "*"]],
         }, (path) => {

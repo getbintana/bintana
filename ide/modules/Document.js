@@ -153,7 +153,7 @@ export class Document {
 
         /* Relative to the document and then made relative to the project, which
          * is the name every other part of the IDE calls a file by. */
-        const target = File.Absolute(File.Join(File.Directory(this.path),
+        const target = File.Absolute(File.Join(File.Parent(this.path),
                                                href.replace(/#.*$/, "")));
         if (!File.Exists(target)) {
             this.ide.log(Locale.Text("{0}: {1} is not here\n", text, href));

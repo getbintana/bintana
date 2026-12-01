@@ -221,7 +221,7 @@ const APPEARANCE = ["Background", "Foreground", "Font", "FontScale", "Opacity",
                     "Style", "Border", "Radius", "Shadow", "Padding"];
 
 const LAYOUT = ["X", "Y", "Width", "Height", "MinWidth", "MinHeight",
-                "Margin", "ColumnSpan",
+                "Margin", "GridColumnSpan",
                 "HAlign", "VAlign", "Expand", "HExpand", "VExpand"];
 
 /*
@@ -537,7 +537,7 @@ export class PropertyGrid {
     }
 
     /* What the filter lets through: the property's own name, matched anywhere
-     * in it, so `col` finds both `Columns` and `ColumnSpan`. */
+     * in it, so `col` finds both `Columns` and `GridColumnSpan`. */
     matches(key) {
         return !this.filter || key.toLowerCase().includes(this.filter);
     }

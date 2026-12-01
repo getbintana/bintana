@@ -320,8 +320,13 @@ function settableProperties(widget) {
             const ok = [];
             for (const key of names) {
                 const d = ownDescriptor(p, key);
+                /* `d.get !== d.set`: one function as both halves is a renamed
+                 * property's refusal (`ColumnSpan`), which throws on a read
+                 * and is never designed or saved -- see
+                 * `bta_retire_properties`. */
                 ok.push(!!(d && typeof d.get === "function" &&
                            typeof d.set === "function" &&
+                           d.get !== d.set &&
                            !key.startsWith("__")));
             }
             entry = { count: names.length, names, ok };

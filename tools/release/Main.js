@@ -30,7 +30,7 @@
 
 /* <repo>/tools/release -> <repo>, asked of the project and not of the working
  * directory, so `tools/release.sh` can be started from anywhere. */
-const ROOT = File.Directory(File.Directory(Application.Directory));
+const ROOT = File.Parent(File.Parent(Application.Directory));
 const SITE = "https://github.com/getbintana/bintana";
 
 function fail(why) {

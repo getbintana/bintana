@@ -66,7 +66,7 @@ export class ConnectionForm extends Form {
 
         /* The name is the file's, and renaming a file is the tree's verb: the
          * forms that name it by its old name are what a rename has to find. */
-        dlg.TxtConnName.Text     = file ? File.BaseName(file) : "";
+        dlg.TxtConnName.Text     = file ? File.Stem(file) : "";
         dlg.TxtConnName.Enabled  = !file;
         dlg.CmbConnKind.Index    = CONN_KINDS.indexOf(kind);
         const text = (key) => typeof dlg.doc[key] === "string" ? dlg.doc[key] : "";
@@ -226,7 +226,7 @@ export class ConnectionForm extends Form {
         if (this.kind !== "sqlite") return;
         const typed = TxtConnPath.Text.trim();
         const abs   = File.IsAbsolute(typed) ? typed : File.Join(this.project, typed);
-        const dir   = typed ? File.Directory(abs) : this.project;
+        const dir   = typed ? File.Parent(abs) : this.project;
 
         Dialog.OpenFile(Locale.Text("Choose a database"),
             { Folder: File.IsDir(dir) ? dir : this.project,

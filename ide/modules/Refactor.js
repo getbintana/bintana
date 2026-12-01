@@ -697,8 +697,8 @@ export class Refactor {
          * the kind of half a person finds a week later. Refused before anything
          * is written, so a name that cannot move cannot leave a half rename
          * behind; `renameFile` is the IDE's own road for the move. */
-        const movesFile = decl.Decl === "Class" && File.BaseName(decl.File) === word;
-        const folder    = File.Directory(decl.File);
+        const movesFile = decl.Decl === "Class" && File.Stem(decl.File) === word;
+        const folder    = File.Parent(decl.File);
         const movedTo   = folder === "." ? `${to}.js` : File.Join(folder, `${to}.js`);
         if (movesFile && File.Exists(File.Join(this.ide.project, movedTo)))
             return { Refused: `${movedTo} already exists.` };

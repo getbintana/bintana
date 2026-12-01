@@ -676,6 +676,9 @@ function checkGlobalSignatures(root, problems) {
         try { members = Widget.Members(name); } catch (e) { continue; }
         for (const m of members) {
             if (m.Kind !== "Method" && m.Kind !== "Static") continue;
+            /* A static *accessor* (`Task.Limit`) has no parameters to
+             * declare: `Params` is -1 for it, as for any property. */
+            if (m.Kind === "Static" && m.Params === -1) continue;
             checked++;
             if (!m.Signature)
                 problems.push(`${name}.${m.Name} declares no signature -- a ` +
@@ -796,7 +799,7 @@ function checkLinks(root, problems) {
 
     for (const path of files) {
         const text = CODE.Replace(File.Load(path), "");
-        const dir  = File.Directory(path);
+        const dir  = File.Parent(path);
 
         for (const m of LINK.Matches(text)) {
             /* The fragment is the heading and not the file; an address with a
@@ -857,7 +860,7 @@ function uncatchable(root, path, src, problems) {
 }
 
 function Main() {
-    const root = Application.Arguments[0] || File.Directory(Application.Directory);
+    const root = Application.Arguments[0] || File.Parent(Application.Directory);
     const problems = [];
     const members  = [];          /* { name, kind, table } */
     const events   = {};          /* name -> arity */

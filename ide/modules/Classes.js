@@ -224,7 +224,7 @@ function ownThenInherited(own, inherited) {
  * both exist: everything here is compared by string.
  */
 export function folderOf(file) {
-    const dir = File.Directory(file);
+    const dir = File.Parent(file);
     return (dir === "." || dir === "/" || dir === file) ? "" : dir;
 }
 
@@ -236,7 +236,7 @@ export function inFolder(folder, name) {
  * design.  Both live in the same folder, always -- that is what makes them a
  * pair rather than two files that happen to share a name. */
 export function sibling(file, ext) {
-    return inFolder(folderOf(file), `${File.BaseName(file)}.${ext}`);
+    return inFolder(folderOf(file), `${File.Stem(file)}.${ext}`);
 }
 
 export class Classes {
@@ -334,7 +334,7 @@ export class Classes {
         for (const file of this.files) {
             if (!File.IsExtension(file, "form")) continue;
 
-            const name = File.BaseName(file);
+            const name = File.Stem(file);
             (seen[name] = seen[name] || []).push(file);
         }
 
@@ -455,7 +455,7 @@ export class Classes {
         const exact = forms.find((f) => this.qualifiedName(f) === name);
         if (exact) return exact;
 
-        const bare = forms.filter((f) => File.BaseName(f) === name);
+        const bare = forms.filter((f) => File.Stem(f) === name);
         return bare.length === 1 ? bare[0] : null;
     }
 
@@ -481,7 +481,7 @@ export class Classes {
         const ns   = dot < 0 ? "" : name.slice(0, dot);
         const base = dot < 0 ? name : name.slice(dot + 1);
 
-        const mine = sources.filter((f) => File.BaseName(f) === base &&
+        const mine = sources.filter((f) => File.Stem(f) === base &&
                                            this.namespaceOf(f) === ns);
         return mine.length === 1 ? mine[0] : null;
     }
@@ -495,7 +495,7 @@ export class Classes {
      * that names a namespace but assigns the class plainly is not in it.
      */
     qualifiedName(file) {
-        const base = File.BaseName(file);
+        const base = File.Stem(file);
         const js   = File.Join(this.ide.project, sibling(file, "js"));
         if (!File.Exists(js)) return base;
 
@@ -658,7 +658,7 @@ export class Classes {
             /* The file belongs to the namespace when what it puts there is its
              * own class.  A file that merely writes into one -- as any caller
              * may -- is not a member of it. */
-            if (said.names.includes(File.BaseName(file))) of[file] = said.ns;
+            if (said.names.includes(File.Stem(file))) of[file] = said.ns;
         }
 
         /*
@@ -769,7 +769,7 @@ export class Classes {
              * and editing it is allowed. It is simply not the project's class. */
             if (this.inLibrary(file)) continue;
 
-            const base = File.BaseName(file);
+            const base = File.Stem(file);
             const js   = File.Join(this.ide.project, sibling(file, "js"));
             if (!File.Exists(js)) continue;
 
@@ -908,8 +908,8 @@ export class Classes {
         for (const { name: library, dir } of libraries) {
             for (const path of Directory.Files(dir, { Pattern: "*.form",
                                                       Recursive: true })) {
-                const base = File.BaseName(path);
-                const js   = File.Join(File.Directory(path), `${base}.js`);
+                const base = File.Stem(path);
+                const js   = File.Join(File.Parent(path), `${base}.js`);
                 if (!File.Exists(js)) continue;
 
                 const declares = new Regex(

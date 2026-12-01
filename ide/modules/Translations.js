@@ -201,7 +201,7 @@ export class Translations {
      * predictable if one ever is not.
      */
     createFrom(template, then) {
-        const have = Directory.List(this.dir, "*.po").map((n) => File.BaseName(n));
+        const have = Directory.List(this.dir, "*.po").map((n) => File.Stem(n));
         const hint = have.length ? ` Already here: ${have.join(", ")}.` : "";
 
         this.ide.newTranslationAsk =

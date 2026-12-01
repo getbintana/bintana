@@ -29,9 +29,9 @@ export class ExampleForm extends Form {
 
     /* The examples folder this installation has, or `""`. */
     static folder() {
-        const places = [File.Join(File.Directory(Application.Directory), "examples")];
+        const places = [File.Join(File.Parent(Application.Directory), "examples")];
         const lib = Application.LibraryPath("dialog");
-        if (lib) places.push(File.Join(File.Directory(File.Directory(lib)), "examples"));
+        if (lib) places.push(File.Join(File.Parent(File.Parent(lib)), "examples"));
 
         for (const dir of places)
             if (File.IsDir(dir) && ExampleForm.list(dir).length) return File.Absolute(dir);

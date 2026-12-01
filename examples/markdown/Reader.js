@@ -62,7 +62,7 @@ class Reader extends Form {
      * document on its own -- which is why there is no case for one here.
      */
     Doc_Link(href, text) {
-        const beside = File.Join(File.Directory(Doc.Path), href);
+        const beside = File.Join(File.Parent(Doc.Path), href);
 
         if (File.IsExtension(href, "md") && File.Exists(beside)) {
             this.show(beside);                 /* the next document, in place */
@@ -115,7 +115,7 @@ class Reader extends Form {
     /* The document as a document. `SavePdf` answers how many pages it wrote,
      * which is the only interesting thing to say about it afterwards. */
     BtnPdf_Click() {
-        Dialog.SaveFile(Locale.Text("Export as PDF"), { Name: `${File.BaseName(Doc.Path)}.pdf` },
+        Dialog.SaveFile(Locale.Text("Export as PDF"), { Name: `${File.Stem(Doc.Path)}.pdf` },
             (path) => {
                 const pages = Doc.SavePdf(path);
                 LblWhere.Text = Locale.Plural("{0} page to {1}", "{0} pages to {1}",

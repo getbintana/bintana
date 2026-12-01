@@ -418,7 +418,7 @@ what to keep:
   `.js` sees the global the `.so` installed).
 - **The test plugins are built by CMake and are not installed.** They land in
   `<build>/testlibs/<name>/<name>.so`, and `tests/widgets` copies one from beside
-  the running binary -- `File.Directory(Application.Executable)` -- into a scratch
+  the running binary -- `File.Parent(Application.Executable)` -- into a scratch
   library directory, which is what makes the test follow `BINTANA=<other-build>`.
   A shared object that is *there* and cannot be used stops the program, while a
   directory with no `.so` at all is an ordinary JavaScript library and says

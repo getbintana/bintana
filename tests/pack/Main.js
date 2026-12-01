@@ -226,7 +226,7 @@ function Main() {
                    () => Package.Write(badId, out), "not an application id");
             check(`and writes nothing for ${JSON.stringify(id)}`,
                   !File.Exists(out) && !File.Exists(File.Join(root, "escaped.desktop")) &&
-                  !File.Exists(File.Join(File.Directory(root), "escaped.desktop")));
+                  !File.Exists(File.Join(File.Parent(root), "escaped.desktop")));
         }
     }
     throws("an id that is not text is refused",
@@ -694,7 +694,7 @@ function checkNsis(root) {
     /* --- the payload, out of a pointed-at tree ------------------------------ */
     const prefix = File.Join(root, "prefix");
     const put = (rel, text) => {
-        Directory.Make(File.Directory(File.Join(prefix, rel)));
+        Directory.Make(File.Parent(File.Join(prefix, rel)));
         File.Save(File.Join(prefix, rel), text);
     };
     put(File.Join("bin", "bintana.exe"), "MZ");

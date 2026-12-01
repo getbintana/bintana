@@ -1623,7 +1623,7 @@ function* p_designer(ide) {
           missing.join(", "));
 
     for (const entry of forms) {
-        const file = File.BaseName(entry);
+        const file = File.Stem(entry);
         const node = JSON.parse(File.Load(File.Join(ideDir, entry)));
 
         (function walk(n) {
@@ -3185,7 +3185,7 @@ function* p_palette(ide) {
     const wasEditor = editor(ide, "Text");
     const yOf       = (key) => editor(ide, key).Bounds(ide.PropGrid).Y;
     const wasTextY  = yOf("Text");
-    const wasSpanY  = yOf("ColumnSpan");
+    const wasSpanY  = yOf("GridColumnSpan");
 
     ide.PropFind.Text = "col";
     ide.PropFind_Change();
@@ -3198,10 +3198,10 @@ function* p_palette(ide) {
           shown.every((keys) => keys.some((k) => k.toLowerCase().includes("col"))),
           JSON.stringify(shown));
     check("which is a whole word of neither of them",
-          shown.some((keys) => keys.includes("ColumnSpan")),
+          shown.some((keys) => keys.includes("GridColumnSpan")),
           JSON.stringify(shown));
     check("the heading over it comes along, so the row is not orphaned",
-          shown.some((keys) => keys.length > 1 && keys.includes("ColumnSpan")),
+          shown.some((keys) => keys.length > 1 && keys.includes("GridColumnSpan")),
           JSON.stringify(shown));
 
     eq("nothing was rebuilt: the grid still holds every row it had",
@@ -3209,7 +3209,7 @@ function* p_palette(ide) {
     check("and they are the same editors, not new ones",
           editor(ide, "Text") === wasEditor);
     check("what matched rises to the top, which is what hiding the rest means",
-          yOf("ColumnSpan") < wasSpanY, `${yOf("ColumnSpan")} from ${wasSpanY}`);
+          yOf("GridColumnSpan") < wasSpanY, `${yOf("GridColumnSpan")} from ${wasSpanY}`);
 
     ide.PropFind.Text = "";
     ide.PropFind_Change();
@@ -14271,7 +14271,7 @@ function* p_export(ide) {
     /* Beside the project, because `write` refuses inside it: opening there
      * would be offering a folder it will not accept. */
     eq("opening beside the project, not inside it",
-       asked.opts.Folder, File.Directory(File.Absolute(TMP)));
+       asked.opts.Folder, File.Parent(File.Absolute(TMP)));
     eq("and the first filter is the one it writes",
        asked.opts.Filters[0][1], "*.tar");
 
@@ -14403,11 +14403,11 @@ function* p_export(ide) {
     check("with application info the item reaches the folder chooser",
           folderAsked !== null);
     eq("opening beside the project",
-       folderAsked && folderAsked.opts.Folder, File.Directory(File.Absolute(TMP)));
+       folderAsked && folderAsked.opts.Folder, File.Parent(File.Absolute(TMP)));
 
     const realPackage = Package.Write;
     let wrote = null;
-    const manifest = File.Join(File.Directory(File.Absolute(TMP)),
+    const manifest = File.Join(File.Parent(File.Absolute(TMP)),
                                `${File.Name(TMP)}-flatpak`, "manifest.json");
     Package.Write = (project, out) => {
         wrote = { project, out };
@@ -14417,7 +14417,7 @@ function* p_export(ide) {
     const logged  = [];
     ide.log = (text) => { logged.push(String(text)); realLog(text); };
     try {
-        if (folderAsked) folderAsked.cb(File.Directory(File.Absolute(TMP)));
+        if (folderAsked) folderAsked.cb(File.Parent(File.Absolute(TMP)));
     } finally {
         Package.Write = realPackage;
         ide.log       = realLog;
@@ -14433,7 +14433,7 @@ function* p_export(ide) {
     eq("from the project's absolute path", wrote && wrote.project, File.Absolute(TMP));
     eq("into a folder named after the project beside it",
        wrote && wrote.out,
-       File.Join(File.Directory(File.Absolute(TMP)), `${File.Name(TMP)}-flatpak`));
+       File.Join(File.Parent(File.Absolute(TMP)), `${File.Name(TMP)}-flatpak`));
     check("and the Output says how to build it",
           logged.some((line) => line.includes("flatpak-builder") &&
                                 line.includes(manifest)),
@@ -14517,7 +14517,7 @@ function* p_export(ide) {
         const withIt = `${TMP}-bsdtar.tar`;
         if (File.Exists(withIt)) File.Delete(withIt);
         const args = Exporter.tar(bsdtar).concat(
-            ["-cf", withIt, "-C", File.Directory(File.Absolute(TMP)), File.Name(TMP)]);
+            ["-cf", withIt, "-C", File.Parent(File.Absolute(TMP)), File.Name(TMP)]);
         const r = Exec.Wait(args, { Timeout: 60000 });
         check("Windows' own tar writes the archive with the arguments Export gives it",
               r.ExitCode === 0, `${r.ExitCode}: ${String(r.Output).slice(0, 300)}`);
@@ -19367,7 +19367,7 @@ function* p_debug(ide) {
      * coming back puts this one's back from the session.
      */
     const twin = `${TMP}-twin`;
-    Directory.Make(File.Join(twin, File.Directory(js) || "."));
+    Directory.Make(File.Join(twin, File.Parent(js) || "."));
     File.Save(File.Join(twin, "project.btp"),
               JSON.stringify({ name: "twin", id: "io.github.getbintana.test.Twin",
                                startup: startup, sources: [js] }));
@@ -21109,7 +21109,7 @@ function* p_exampleforms(ide) {
             if (text !== File.Load(File.Join(dir, rel))) {
                 differ.push(`${name}/${rel}`);
                 const to = File.Join(out, name, rel);
-                Directory.Make(File.Directory(to));
+                Directory.Make(File.Parent(to));
                 File.Save(to, text);
             }
         }

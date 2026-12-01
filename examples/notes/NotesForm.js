@@ -186,7 +186,7 @@ class NotesForm extends Form {
         this.notes = [];
         for (const kind of KINDS)
             for (const path of Directory.Files(this.folder, `*.${kind}`))
-                this.notes.push({ path, title: File.BaseName(File.Name(path)) });
+                this.notes.push({ path, title: File.Stem(File.Name(path)) });
 
         this.notes.sort((a, b) => Locale.Compare(a.title, b.title));
 

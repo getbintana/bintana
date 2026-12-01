@@ -12441,15 +12441,6 @@
           "Native": true
         },
         {
-          "Name": "ColumnSpan",
-          "Kind": "Property",
-          "Params": -1,
-          "Signature": "",
-          "Returns": "",
-          "Doc": "how many columns of a `Grid` it runs under. `1`",
-          "Native": true
-        },
-        {
           "Name": "CssNode",
           "Kind": "Method",
           "Params": 0,
@@ -12681,6 +12672,15 @@
           "Signature": "",
           "Returns": "",
           "Doc": "which column of a `Grid` it sits in; `-1` follows the order. There is no `Column` for it to take: `Editor` answers one",
+          "Native": true
+        },
+        {
+          "Name": "GridColumnSpan",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "how many columns of a `Grid` it runs under. `1`. Was `ColumnSpan`, beside a `GridRowSpan` and a `GridColumn` that had the prefix",
           "Native": true
         },
         {
@@ -14145,12 +14145,12 @@
           "Native": true
         },
         {
-          "Name": "Open",
+          "Name": "IsOpen",
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
           "Returns": "boolean",
-          "Doc": "whether it still is",
+          "Doc": "whether it still is. Was `Open`, a state named like the `Open()` other resources open with; `IsOpen` is the one word for it, as on a `SerialPort` and a `WebSocket`",
           "Native": true
         },
         {
@@ -15256,15 +15256,6 @@
           "Native": true
         },
         {
-          "Name": "BaseName",
-          "Kind": "Method",
-          "Params": 1,
-          "Signature": "(path)",
-          "Returns": "string",
-          "Doc": "`/a/b/c.js` → `c`",
-          "Native": true
-        },
-        {
           "Name": "Copy",
           "Kind": "Method",
           "Params": 3,
@@ -15280,15 +15271,6 @@
           "Signature": "(path)",
           "Returns": "",
           "Doc": "a file, or an **empty** directory. Throws on failure. On Windows a delete refused because another program holds the path a moment -- the antivirus or OneDrive right after it was written -- is tried again for up to a second; a read-only file or directory is refused at once, and a directory that is not empty is never taken. Elsewhere the folder's permission decides, as `unlink` does: a read-only file in a writable folder goes",
-          "Native": true
-        },
-        {
-          "Name": "Directory",
-          "Kind": "Method",
-          "Params": 1,
-          "Signature": "(path)",
-          "Returns": "string",
-          "Doc": "`/a/b/c.js` → `/a/b`",
           "Native": true
         },
         {
@@ -15418,6 +15400,15 @@
           "Native": true
         },
         {
+          "Name": "Parent",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(path)",
+          "Returns": "string",
+          "Doc": "`/a/b/c.js` → `/a/b`: the folder the path is in. Was `File.Directory`, which read as the `Directory` global",
+          "Native": true
+        },
+        {
           "Name": "Relative",
           "Kind": "Method",
           "Params": 2,
@@ -15479,6 +15470,15 @@
           "Returns": "",
           "Doc": "the canonical XML shape, atomically, honouring neither locale nor encoding guesses",
           "Native": false
+        },
+        {
+          "Name": "Stem",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(path)",
+          "Returns": "string",
+          "Doc": "`/a/b/c.js` → `c`: the name without its extension. Was `File.BaseName`, which everywhere else is the name *with* it",
+          "Native": true
         },
         {
           "Name": "Trash",
@@ -15965,21 +15965,21 @@
           "Native": true
         },
         {
+          "Name": "IsOpen",
+          "Kind": "ReadOnly",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "boolean",
+          "Doc": "whether it still is. Was `Open`, a state named like the `Open()` other resources open with; `IsOpen` is the one word for it, as on a `SerialPort` and a `WebSocket`",
+          "Native": true
+        },
+        {
           "Name": "Load",
           "Kind": "Static",
           "Params": 2,
           "Signature": "(source, [pin])",
           "Returns": "Key",
           "Doc": "a private key, from a `pkcs11:` URI -- a smart card, a USB token, a software token, as `Tokens()` or `p11tool --list-all` names it -- or from a file: PKCS#12 (`.p12`, `.pfx`), or a PEM or DER key, encrypted PKCS#8 included. `pin` is the token's PIN or the file's password. A URI that names only a token takes its one key, and refuses listing them when there are more. Throws, saying which: no such file, not a key, protected and no password, the wrong one, the PIN wanted or refused",
-          "Native": true
-        },
-        {
-          "Name": "Open",
-          "Kind": "ReadOnly",
-          "Params": -1,
-          "Signature": "",
-          "Returns": "boolean",
-          "Doc": "whether it still is",
           "Native": true
         },
         {
@@ -16083,6 +16083,15 @@
           "Native": true
         },
         {
+          "Name": "Contains",
+          "Kind": "Method",
+          "Params": 2,
+          "Signature": "(text, needle)",
+          "Returns": "boolean",
+          "Doc": "whether `text` contains every word of `needle`, in any order, **accents and case folded** -- whether a search for `needle` should find `text`: `cordoba` finds `Córdoba`, `ver` finds `Echeverría` and `maria alv` finds `Álvarez, María`. `toLowerCase().includes()` does none of them. Was `Locale.Matches`, beside a `Regex.Matches` that answers a list",
+          "Native": true
+        },
+        {
           "Name": "Context",
           "Kind": "Method",
           "Params": 2,
@@ -16135,15 +16144,6 @@
           "Returns": "string",
           "Doc": "a length of time as a clock shows it: `\"0:07\"`, `\"4:05\"`, `\"1:02:03\"` -- minutes and seconds, and hours only when there are some. Rounded to the second; `{ Hundredths: true }` keeps two decimals with this desktop's decimal mark (`\"4:05,27\"`), cut rather than rounded, as a stopwatch reads. A negative length keeps its sign",
           "Native": false
-        },
-        {
-          "Name": "Matches",
-          "Kind": "Method",
-          "Params": 2,
-          "Signature": "(text, needle)",
-          "Returns": "boolean",
-          "Doc": "whether a search for `needle` should find `text`, **accents folded**: `cordoba` finds `Córdoba` and `ver` finds `Echeverría`. `toLowerCase().includes()` does neither",
-          "Native": true
         },
         {
           "Name": "Number",
@@ -16884,6 +16884,15 @@
           "Native": true
         },
         {
+          "Name": "IsOpen",
+          "Kind": "ReadOnly",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "boolean",
+          "Doc": "whether it still is. Was `Open`, a state named like the `Open()` other resources open with; `IsOpen` is the one word for it, as on a `SerialPort` and a `WebSocket`",
+          "Native": true
+        },
+        {
           "Name": "Keywords",
           "Kind": "ReadOnly",
           "Params": -1,
@@ -16908,15 +16917,6 @@
           "Signature": "",
           "Returns": "Date",
           "Doc": "when the file says it was last changed, a `Date`; `null` when it says nothing",
-          "Native": true
-        },
-        {
-          "Name": "Open",
-          "Kind": "ReadOnly",
-          "Params": -1,
-          "Signature": "",
-          "Returns": "boolean",
-          "Doc": "whether it still is",
           "Native": true
         },
         {
@@ -18301,12 +18301,12 @@
       "Name": "Task",
       "Members": [
         {
-          "Name": "Max",
+          "Name": "Limit",
           "Kind": "Static",
-          "Params": 1,
-          "Signature": "([limit])",
-          "Returns": "number",
-          "Doc": "the most tasks alive at once, `0` (the default) for no limit. A `Start` over it is refused rather than queued; the program waits for an answer or raises it. With no argument it answers the ceiling; with one it sets it and answers the new value — **a whole number**: a fraction, `NaN`, `Infinity` or a count past 2³¹ is refused and the ceiling stays. One thread and one runtime per task is what makes a ceiling worth having",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the most tasks alive at once, `0` (the default) for no limit. A `Start` over it is refused rather than queued; the program waits for an answer or raises it. **A whole number**: a fraction, `NaN`, `Infinity` or a count past 2³¹ is refused and the ceiling stays. One thread and one runtime per task is what makes a ceiling worth having. Was `Task.Max([limit])`, a method that read with no argument and wrote with one",
           "Native": true
         },
         {
@@ -19163,6 +19163,15 @@
           "Native": true
         },
         {
+          "Name": "IsOpen",
+          "Kind": "ReadOnly",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "whether it can `Send` now. Was `Opened`, which reads as *was opened*; `IsOpen` is the one word for the state, as on a `SerialPort`",
+          "Native": true
+        },
+        {
           "Name": "OnClosed",
           "Kind": "Property",
           "Params": -1,
@@ -19205,15 +19214,6 @@
           "Signature": "()",
           "Returns": "",
           "Doc": "connect a client; answers the socket",
-          "Native": true
-        },
-        {
-          "Name": "Opened",
-          "Kind": "ReadOnly",
-          "Params": -1,
-          "Signature": "",
-          "Returns": "",
-          "Doc": "whether it can `Send` now",
           "Native": true
         },
         {
@@ -19788,12 +19788,12 @@
           "Native": true
         },
         {
-          "Name": "Open",
+          "Name": "IsOpen",
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
           "Returns": "boolean",
-          "Doc": "whether it still is",
+          "Doc": "whether it still is. Was `Open`, a state named like the `Open()` other resources open with; `IsOpen` is the one word for it, as on a `SerialPort` and a `WebSocket`",
           "Native": true
         },
         {
@@ -20547,21 +20547,21 @@
           "Native": true
         },
         {
+          "Name": "IsOpen",
+          "Kind": "ReadOnly",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "boolean",
+          "Doc": "whether it still is. Was `Open`, a state named like the `Open()` other resources open with; `IsOpen` is the one word for it, as on a `SerialPort` and a `WebSocket`",
+          "Native": true
+        },
+        {
           "Name": "Load",
           "Kind": "Static",
           "Params": 2,
           "Signature": "(source, [pin])",
           "Returns": "Key",
           "Doc": "a private key, from a `pkcs11:` URI -- a smart card, a USB token, a software token, as `Tokens()` or `p11tool --list-all` names it -- or from a file: PKCS#12 (`.p12`, `.pfx`), or a PEM or DER key, encrypted PKCS#8 included. `pin` is the token's PIN or the file's password. A URI that names only a token takes its one key, and refuses listing them when there are more. Throws, saying which: no such file, not a key, protected and no password, the wrong one, the PIN wanted or refused",
-          "Native": true
-        },
-        {
-          "Name": "Open",
-          "Kind": "ReadOnly",
-          "Params": -1,
-          "Signature": "",
-          "Returns": "boolean",
-          "Doc": "whether it still is",
           "Native": true
         },
         {
@@ -20762,12 +20762,12 @@
           "Native": true
         },
         {
-          "Name": "Open",
+          "Name": "IsOpen",
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
           "Returns": "boolean",
-          "Doc": "whether it still is",
+          "Doc": "whether it still is. Was `Open`, a state named like the `Open()` other resources open with; `IsOpen` is the one word for it, as on a `SerialPort` and a `WebSocket`",
           "Native": true
         },
         {
@@ -20925,6 +20925,15 @@
           "Native": true
         },
         {
+          "Name": "IsOpen",
+          "Kind": "ReadOnly",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "boolean",
+          "Doc": "whether it still is. Was `Open`, a state named like the `Open()` other resources open with; `IsOpen` is the one word for it, as on a `SerialPort` and a `WebSocket`",
+          "Native": true
+        },
+        {
           "Name": "Keywords",
           "Kind": "ReadOnly",
           "Params": -1,
@@ -20949,15 +20958,6 @@
           "Signature": "",
           "Returns": "Date",
           "Doc": "when the file says it was last changed, a `Date`; `null` when it says nothing",
-          "Native": true
-        },
-        {
-          "Name": "Open",
-          "Kind": "ReadOnly",
-          "Params": -1,
-          "Signature": "",
-          "Returns": "boolean",
-          "Doc": "whether it still is",
           "Native": true
         },
         {
@@ -21702,6 +21702,15 @@
           "Native": true
         },
         {
+          "Name": "IsOpen",
+          "Kind": "ReadOnly",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "whether it can `Send` now. Was `Opened`, which reads as *was opened*; `IsOpen` is the one word for the state, as on a `SerialPort`",
+          "Native": true
+        },
+        {
           "Name": "OnClosed",
           "Kind": "Property",
           "Params": -1,
@@ -21744,15 +21753,6 @@
           "Signature": "()",
           "Returns": "",
           "Doc": "connect a client; answers the socket",
-          "Native": true
-        },
-        {
-          "Name": "Opened",
-          "Kind": "ReadOnly",
-          "Params": -1,
-          "Signature": "",
-          "Returns": "",
-          "Doc": "whether it can `Send` now",
           "Native": true
         },
         {
@@ -24441,6 +24441,15 @@
           "Native": false
         },
         {
+          "Name": "IsOpen",
+          "Kind": "ReadOnly",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "whether it is open now. Was `Opened`",
+          "Native": false
+        },
+        {
           "Name": "Name",
           "Kind": "Property",
           "Params": -1,
@@ -24465,15 +24474,6 @@
           "Signature": "()",
           "Returns": "",
           "Doc": "connect; answers the part",
-          "Native": false
-        },
-        {
-          "Name": "Opened",
-          "Kind": "ReadOnly",
-          "Params": -1,
-          "Signature": "",
-          "Returns": "",
-          "Doc": "whether it is open now",
           "Native": false
         },
         {

@@ -124,8 +124,8 @@
               "type": "Label",
               "name": "LblHint",
               "properties": {
-                "ColumnSpan": 2,
                 "Ellipsize": true,
+                "GridColumnSpan": 2,
                 "HAlign": "Fill",
                 "Text": ""
               }

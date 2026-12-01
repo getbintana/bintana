@@ -61,7 +61,7 @@ function Main() {
             const own = new Set();
             for (const dir of Directory.Folders(WHERE, { Pattern: "icons", Recursive: true }))
                 for (const file of Directory.Files(dir))
-                    own.add(File.BaseName(File.Name(file)));
+                    own.add(File.Stem(File.Name(file)));
             for (const name of own) names.add(name);
 
             Console.WriteLine(`theme: ${themes.join(" -> ")}`);
@@ -144,7 +144,7 @@ function collectImages(dir, into, where) {
 
     for (const pattern of ["*.svg", "*.png", "*.xpm"])
         for (const path of Directory.Files(dir, { Pattern: pattern, Recursive: true })) {
-            const name = File.BaseName(File.Name(path));
+            const name = File.Stem(File.Name(path));
 
             into.add(name);
             if (where) remember(where, name, path);
@@ -264,7 +264,7 @@ function embeddedNames(into, then) {
     Exec(["gresource", "list", lib],
          (line) => {
              if (!line.includes("/icons/")) return;
-             into.add(File.BaseName(File.Name(line.trim())));
+             into.add(File.Stem(File.Name(line.trim())));
              found++;
          },
          () => then(found));

@@ -122,7 +122,7 @@ class Files extends Form {
 
         this.folder = folder;
         LblPath.Text = folder;
-        BtnUp.Enabled = File.Directory(folder) !== folder;
+        BtnUp.Enabled = File.Parent(folder) !== folder;
 
         List.Clear();
         this.files = [];
@@ -213,10 +213,10 @@ class Files extends Form {
         if (!this.hidden && file.name.startsWith(".")) return false;
         if (this.kind !== KIND_ANY && file.kind !== this.kind) return false;
 
-        /* `Locale.Matches` and not `includes` on a lowercased name: `toLowerCase`
+        /* `Locale.Contains` and not `includes` on a lowercased name: `toLowerCase`
          * leaves an accent where it is, so `cordoba` never found `Córdoba`. It
          * matches anywhere in the name, folded. See `examples/contacts`. */
-        return Locale.Matches(file.name, this.needle);
+        return Locale.Contains(file.name, this.needle);
     }
 
     readFilters() {
@@ -301,7 +301,7 @@ class Files extends Form {
     }
 
     BtnUp_Click() {
-        this.open(File.Directory(this.folder));
+        this.open(File.Parent(this.folder));
     }
 
     BtnFolder_Click() {

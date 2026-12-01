@@ -125,7 +125,7 @@
                   "type": "TextBox",
                   "name": "TxtName",
                   "properties": {
-                    "ColumnSpan": 3,
+                    "GridColumnSpan": 3,
                     "HAlign": "Fill",
                     "HExpand": true
                   }
@@ -150,7 +150,7 @@
                   "type": "CheckButton",
                   "name": "ChkActive",
                   "properties": {
-                    "ColumnSpan": 2,
+                    "GridColumnSpan": 2,
                     "HAlign": "Start",
                     "Text": "Active"
                   }
@@ -201,7 +201,7 @@
                   "name": "TxtBalance",
                   "properties": {
                     "Alignment": "Right",
-                    "ColumnSpan": 3,
+                    "GridColumnSpan": 3,
                     "HAlign": "Start",
                     "Placeholder": "0.00",
                     "Purpose": "Number",

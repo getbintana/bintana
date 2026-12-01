@@ -246,7 +246,86 @@ static const BtaReplacement bta_renamed_members[] = {
     /* Not renamed but done: the runtime closes `Object.prototype` itself,
      * before any project or library runs, so there is nothing left to ask. */
     { "Application.ProtectPrototype", "" },
+    /*
+     * The second audit's renames (2026-12-01): a name that says what it
+     * answers. `BaseName` is a base name *with* its extension everywhere else
+     * (POSIX, Node, .NET's GetFileName), and `File.Directory` read beside the
+     * `Directory` global as if it were one. `Locale.Matches` answered a
+     * boolean where `Regex.Matches` answers a list. `Task.Max` read with no
+     * argument and wrote with one; a state is a property.
+     */
+    { "File.BaseName",  "File.Stem(path)" },
+    { "File.Directory", "File.Parent(path)" },
+    { "Locale.Matches", "Locale.Contains(text, needle)" },
+    { "Task.Max",       "Task.Limit, a property: Task.Limit = 4" },
 };
+
+/*
+ * **Properties this runtime renamed**, which a row alone cannot catch: a call
+ * to a member that is gone throws and the error report reads the row, but a
+ * *read* of one is `undefined`, and `if (port.IsOpen)` is then false for ever
+ * with nothing said. So each of these leaves a refusal on the prototype under
+ * the old name (`bta_retire_properties`): one native function as both getter
+ * and setter, which throws this row's sentence on a read or an assignment.
+ *
+ * **Getter and setter being the same function is the mark**, and nothing else
+ * has it -- an ordinary accessor's two halves are two functions. Whatever
+ * lists what a class has (`Widget.Members`, `Member`, `PropertyNames`, the
+ * serialiser's walk in forms.js) skips a pair that is one function
+ * (`bta_is_retired_accessor`), so a refusal is never offered, documented,
+ * designed or saved. Published by `Application.Replacements` as
+ * `Owner.Old`, the same key a method's row has.
+ *
+ * `IsOpen` is the one word for "this resource is open now", as .NET and a
+ * `SerialPort` say it: a property called `Open` beside methods called
+ * `Open()`, and a `WebSocket`'s `Opened` -- which reads as *was opened* -- were
+ * the other two spellings. `ColumnSpan` sat beside
+ * `GridRowSpan` and `GridColumn`.
+ */
+typedef struct { const char *owner, *old, *use; } BtaRenamedProperty;
+
+static const BtaRenamedProperty bta_renamed_properties[] = {
+    { "Connection",     "Open",       "Connection.IsOpen" },
+    { "OdbcConnection", "Open",       "OdbcConnection.IsOpen" },
+    { "PdfDocument",    "Open",       "PdfDocument.IsOpen" },
+    { "Key",            "Open",       "Key.IsOpen" },
+    { "WebSocket",      "Opened",     "WebSocket.IsOpen" },
+    { "Widget",         "ColumnSpan", "Widget.GridColumnSpan" },
+};
+
+static JSValue retired_property(JSContext *ctx, JSValueConst this_val,
+                                int argc, JSValueConst *argv, int magic)
+{
+    (void)this_val; (void)argc; (void)argv;
+    const BtaRenamedProperty *r = &bta_renamed_properties[magic];
+    return JS_ThrowTypeError(ctx, "%s.%s is not part of this language: use %s",
+                             r->owner, r->old, r->use);
+}
+
+/* Leave the refusal of every renamed property of `owner` on its prototype.
+ * Called by each class beside `JS_SetClassProto`, so a class a host does not
+ * build gets nothing, and a module loaded later brings its own. */
+void bta_retire_properties(JSContext *ctx, JSValueConst proto, const char *owner)
+{
+    for (size_t i = 0; i < G_N_ELEMENTS(bta_renamed_properties); i++) {
+        const BtaRenamedProperty *r = &bta_renamed_properties[i];
+        if (strcmp(r->owner, owner) != 0)
+            continue;
+        JSValue fn   = JS_NewCFunctionMagic(ctx, retired_property, r->old, 1,
+                                            JS_CFUNC_generic_magic, (int)i);
+        JSAtom  atom = JS_NewAtom(ctx, r->old);
+        /* Takes both halves; the one function is both. */
+        JS_DefinePropertyGetSet(ctx, proto, atom, JS_DupValue(ctx, fn), fn,
+                                JS_PROP_CONFIGURABLE);
+        JS_FreeAtom(ctx, atom);
+    }
+}
+
+bool bta_is_retired_accessor(JSContext *ctx, JSValueConst getter,
+                             JSValueConst setter)
+{
+    return JS_IsFunction(ctx, getter) && JS_IsStrictEqual(ctx, getter, setter);
+}
 
 /* Members of an instance, whose receiver the engine names by the variable that
  * held it (`t has no function Error`) or not at all. Read by member name. */
@@ -363,6 +442,13 @@ JSValue bta_application_replacements(JSContext *ctx, JSValueConst this_val,
                                 bta_prototype_replacements[i].name, NULL);
         JS_SetPropertyStr(ctx, out, key,
                           JS_NewString(ctx, bta_prototype_replacements[i].use));
+        g_free(key);
+    }
+    for (size_t i = 0; i < G_N_ELEMENTS(bta_renamed_properties); i++) {
+        char *key = g_strconcat(bta_renamed_properties[i].owner, ".",
+                                bta_renamed_properties[i].old, NULL);
+        JS_SetPropertyStr(ctx, out, key,
+                          JS_NewString(ctx, bta_renamed_properties[i].use));
         g_free(key);
     }
     return out;

@@ -15,12 +15,12 @@
  * the fix and changes nothing, which is worse than not having it.
  *
  * Bintana has [`Locale.Compare`](https://github.com/getbintana/bintana-docs/blob/main/docs/runtime-api.md#locale), which is the
- * desktop's own order, and [`Locale.Matches`](https://github.com/getbintana/bintana-docs/blob/main/docs/runtime-api.md#locale),
+ * desktop's own order, and [`Locale.Contains`](https://github.com/getbintana/bintana-docs/blob/main/docs/runtime-api.md#locale),
  * which is the desktop's own idea of what a search finds.  Between them the whole
  * of this file's logic is two lines:
  *
  *     .sort((a, b) => Locale.Compare(a.Name, b.Name))
- *     Locale.Matches(contact.Name, this.needle)
+ *     Locale.Contains(contact.Name, this.needle)
  *
  * **This window makes no argument about any of that, and that is deliberate.**
  * The calculator does not show what a `double` would have answered beside its own
@@ -164,8 +164,8 @@ class Contacts extends Form {
     shows(contact) {
         if (!contact) return true;      /* a row we know nothing about is shown */
 
-        return Locale.Matches(contact.Name, this.needle) ||
-               Locale.Matches(contact.City, this.needle);
+        return Locale.Contains(contact.Name, this.needle) ||
+               Locale.Contains(contact.City, this.needle);
     }
 
     /*

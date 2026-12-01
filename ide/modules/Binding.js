@@ -64,7 +64,7 @@ export class Binding {
         for (const file of this.ide.classes.files) {
             if (!File.IsExtension(file, "conn")) continue;
 
-            const name = File.BaseName(file);
+            const name = File.Stem(file);
             for (const table of this.tablesOf(file))
                 out.push(`${name}.${table}`);
         }
@@ -150,7 +150,7 @@ export class Binding {
             const doc = this.shapeIn(file);
             if (!doc) continue;
 
-            const name = doc.class || File.BaseName(file);
+            const name = doc.class || File.Stem(file);
             if (seen.includes(name)) continue;
             seen.push(name);
             /* `Dictionary.Keys` and not `Object.keys`: the latter is a hatch,

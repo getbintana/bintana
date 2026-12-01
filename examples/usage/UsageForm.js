@@ -129,7 +129,7 @@ class UsageForm extends Form {
 
         this.folder = File.Absolute(folder);
         LblPath.Text  = this.folder;
-        BtnUp.Enabled = File.Directory(this.folder) !== this.folder;
+        BtnUp.Enabled = File.Parent(this.folder) !== this.folder;
 
         this.found = [];
         this.total = 0;
@@ -197,7 +197,7 @@ class UsageForm extends Form {
         LblStatus.Text  = Locale.Text("Stopped.");
         Profile.Mark("Stop");
     }
-    BtnUp_Click()     { this.open(File.Directory(this.folder)); }
+    BtnUp_Click()     { this.open(File.Parent(this.folder)); }
 
     BtnChoose_Click() {
         Dialog.SelectFolder(Locale.Text("Which folder to measure"),

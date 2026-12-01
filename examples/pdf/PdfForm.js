@@ -19,7 +19,7 @@
  * ## The search
  *
  * The text of every page is read once, when the file opens, and kept as
- * lines; a search is then `Locale.Matches` over them -- accents folded, so
+ * lines; a search is then `Locale.Contains` over them -- accents folded, so
  * `cafe` finds `café` -- and a hit is a row whose key is its page.
  * Selecting the row turns the viewer to it. What a line *means* is the
  * program's: `Text(page)` is the library's reading order, nothing more.
@@ -230,7 +230,7 @@ class PdfForm extends Form {
         if (needle) {
             for (let page = 1; page < this.lines.length; page++) {
                 for (const line of this.lines[page]) {
-                    if (!Locale.Matches(line, needle)) continue;
+                    if (!Locale.Contains(line, needle)) continue;
                     if (++found <= HITS_MAX)
                         LstHits.Add(Locale.Text("p. {0}: {1}", page, line.trim()), String(page));
                 }
@@ -279,8 +279,8 @@ class PdfForm extends Form {
     protect(password) {
         const doc  = Viewer.Document;
         const from = doc.Path;
-        const out  = File.Join(File.Directory(from),
-                               `${File.BaseName(from)}-protected.pdf`);
+        const out  = File.Join(File.Parent(from),
+                               `${File.Stem(from)}-protected.pdf`);
         try {
             doc.Encrypt(out, { Password: password, Permissions: ["Print"] });
         } catch (e) {

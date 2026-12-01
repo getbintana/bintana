@@ -61,7 +61,7 @@ export class Exporter {
         Dialog.SaveFile(Locale.Text("Export project"), {
             /* Beside the project and not inside it: `write` refuses inside, so
              * starting there would be offering a folder it will not accept. */
-            Folder:  File.Directory(File.Absolute(ide.project)),
+            Folder:  File.Parent(File.Absolute(ide.project)),
             Name:    `${this.name}.tar`,
             Filters: [[Locale.Text("tar archives"), "*.tar"],
                       [Locale.Text("All files"), "*"]],
@@ -105,7 +105,7 @@ export class Exporter {
         ide.saveAllDirty();
 
         Dialog.SelectFolder(Locale.Text("Package for Flatpak"), {
-            Folder: File.Directory(File.Absolute(ide.project)),
+            Folder: File.Parent(File.Absolute(ide.project)),
         }, (dir) => this.writePackage(dir));
     }
 
@@ -141,7 +141,7 @@ export class Exporter {
      */
     write(chosen) {
         const project = File.Absolute(this.ide.project);
-        const parent  = File.Directory(project);
+        const parent  = File.Parent(project);
 
         /* A name with no extension gets the one the filter promised: an archive
          * not called `.tar` is a file nothing recognises. An extension somebody
