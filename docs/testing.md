@@ -1,7 +1,7 @@
 # Testing
 
 ```sh
-./tests/run.sh                          # all seven projects, 12488 assertions
+./tests/run.sh                          # all seven projects, 12529 assertions
 ./tests/run.sh widgets                  # one project
 ./tests/run.sh widgets record           # one test of it
 ./tests/run.sh ide designer             # one project, stopping after a phase of it
@@ -1010,8 +1010,7 @@ GTK's 595x842, 612x792 and 420x595.
 `Database`, `Task`, `Zip`, `Gzip`, `Random`, `Cipher`, `Socket`, `Keyring`,
 `Lock`, `Cancellable`, `Profile`, `Message` and `Desktop`; what `Logger`
 answers for `Level`, `Target` and a `Handler`; `Application.Id` and
-`Application.ProtectPrototype()`, after which `Object.prototype` refuses a new
-name; that `Application.Quit("fail")` and `Text.LineOf(text, "two")` refuse
+`Application.Replacements()`; that `Application.Quit("fail")` and `Text.LineOf(text, "two")` refuse
 the word instead of reading 0; that `CheckSource` answers the right line and
 column while the program has its own `Error.prepareStackTrace` (the core's copy
 answered `0:0`); that the hatches are

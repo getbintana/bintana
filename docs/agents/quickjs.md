@@ -2,11 +2,11 @@
 
 The traps and decisions of this area, each with what it cost and the rule it left. [`AGENTS.md`](../../AGENTS.md) states the rules that apply to every change; this file is the evidence behind them and the detail that only matters here.
 
-## The twenty-seven patches in vendor/
+## The twenty-eight patches in vendor/
 
 `vendor/quickjs` is a **submodule** of
 [`getbintana/quickjs`](https://github.com/getbintana/quickjs), branch `bintana`:
-upstream **v0.18.0** plus the twenty-seven patches below, one commit each (the eighth
+upstream **v0.18.0** plus the twenty-eight patches below, one commit each (the eighth
 carries a fix as a second commit until it is squashed into it). The fork's
 `BINTANA.md` is the recipe; what follows is what each patch does and what
 dropping it costs.
@@ -99,12 +99,13 @@ git push --force-with-lease origin bintana
 git submodule update --remote vendor/quickjs              # and commit the pin
 ```
 
-Then the suite. All twenty-seven are marked `Bintana patch` in the source, and
+Then the suite. All twenty-eight are marked `Bintana patch` in the source, and
 **dropping one does not fail to build** -- that is the property they share and
 the reason `tests/widgets` asserts each of them (`Decimal`, `JsonFiles`,
 `strictChecks`, `testDebugger`, `testCuratedLanguage`, `ReferenceHint`,
 `refs`, `LongAppend`, `StringSearch`, `Modules`, `Imports`, `NotAFunction`) -- the
-fifth of which carries the seventh, the eighth, the ninth and the thirteenth,
+fifth of which carries the seventh, the eighth, the ninth, the thirteenth and
+the twenty-eighth,
 the sixth the nineteenth, the seventh the twentieth, and the last two the
 fourteenth to the eighteenth. Grep the fork for the
 marker after a rebase; there is no build-time check that they survived.
@@ -1039,6 +1040,38 @@ names for both classes. `tests/widgets`' namespace test is the one that says so:
 the root class names `Down` and the namespaced one `Bump`, and with the file
 ignored the root's setter answers *ReferenceError: Down is not defined*.
 
+### 28. `==`, `__proto__` and `using` are refused where they are written
+
+`JS_SetCuratedSyntax(rt, true)`, which `bta_new_context` calls, turns on three
+guards in the parser, each a `SyntaxError` at the column of the word:
+
+- **`==` and `!=`**, in `js_parse_expr_binary` while the operator is still the
+  token: `0 == ""` and `null == undefined` are true, and `Decimal` was the
+  repository's own case (D4 of the October audit: two equal decimals answered
+  `a != b` true). The message names `===`/`!==`. Nothing in this tree wrote
+  either outside a string; the one test that did asserted the trap.
+- **`__proto__`** as an object literal's non-computed key -- `{ __proto__: p }`
+  and `{ "__proto__": p }` compile to `OP_set_proto`, which is
+  `setPrototypeOf` by syntax and survived the accessor's deletion -- reported
+  on the key by seeking back to it, and after `.` or `?.`, where a read answered
+  `undefined` and a write made an own key called `__proto__`. A computed key and
+  `JSON.parse` make an own key and are untouched.
+- **A `using` declaration**, in `is_using`, which every road to one asks: the
+  syntax compiled, but nothing the runtime hands out is disposable and, with
+  `Symbol` gone, a program could not make anything that is. `using` as a name
+  is still a name; `DisposableStack`, `AsyncDisposableStack` and
+  `SuppressedError` went from the global object with rows.
+
+**A switch and not unconditional, unlike patches 5 and 13**, because `==` is in
+nearly every one of upstream's own tests: unconditional, the fork's `make test`
+would stop being a check on a rebase. Off, the parser is upstream's. On the
+runtime and not the context, so `CheckSource`, a debugger expression and a
+worker's code are the same language.
+
+**Dropping it does not fail to build**: the three spellings compile again.
+`tests/widgets`' `CuratedLanguage` asserts each refusal with its line and column
+and the spellings that still compile; with the switch off it is red on eleven.
+
 ## The language: what the curation took and what it left
 
 - **A worker gets the whole `Locale`, in a catalogue of its own.** The
@@ -1145,17 +1178,25 @@ ignored the root's setter answers *ReferenceError: Down is not defined*.
   answers `[a]` -- `toString` and its siblings are reachable (`"toString" in {}`
   is `true`) and simply **non-enumerable**, which is the engine's doing and has
   nothing to do with emptying `Object`. So the safety is real and would survive
-  any further curation. But `Object.prototype.x = 1` still works, and from then
-  on `for...in` recites `x` over every bag in the program.
-  **And the program cannot defend itself**: `freeze`, `seal`,
-  `preventExtensions` and `isExtensible` all went with `Object`'s statics, so
-  there is no way to lock the prototype and no way to ask whether anything wrote
-  to it. That makes the old sentence not merely false but unfalsifiable from
-  inside the language. It stays a small risk only because an import reaches only
-  the project and its `uses` libraries: the only code that can do it is the project's own and its `uses` libraries.
-  **`Dictionary.Keys` is immune** -- it is the `Object.keys` `rad.js` captured,
-  own and enumerable -- which is the strongest argument for it and was written
-  down nowhere.
+  any further curation. But `Object.prototype.x = 1` worked, and from then on
+  `for...in` recited `x` over every bag in the program -- and the program could
+  not defend itself, since `freeze`, `seal`, `preventExtensions` and
+  `isExtensible` all went with `Object`'s statics. There was a verb for it,
+  `Application.ProtectPrototype()`, which nothing called.
+  **The runtime closes it now** (2026-12-01): `bta_close_hatches` ends with
+  `JS_PreventExtensions(Object.prototype)`, in every host and every worker,
+  after the prelude has replaced what it replaces and before any project or
+  library runs; project code is strict, so the assignment throws a `TypeError`
+  where it is written, and the verb went with a row. Not `freeze`: an existing
+  member can still be replaced. **And the third road was syntax**: the
+  `__proto__` accessor's deletion never reached `{ __proto__: p }`, which the
+  parser compiles to `OP_set_proto` -- a plain object with a prototype of the
+  program's choosing, whose enumerable keys `for...in` recited, closed
+  prototype or not. Fork patch 28 refuses it, and `.__proto__` with it.
+  `tests/formfuzz`'s `proto` mutation had been written that way and so never
+  put a `__proto__` key in a `.form` at all; it uses `JSON.parse` now.
+  **`Dictionary.Keys` is immune** to all of it -- it is the `Object.keys`
+  `rad.js` captured, own and enumerable.
   Do not file this under the `in`-operator trap above: that one is about
   **non-enumerable** inherited names, which `for...in` never sees. Two different
   mechanisms, and confusing them is how somebody fixes the sentence and leaves
@@ -1222,7 +1263,8 @@ ignored the root's setter answers *ReferenceError: Down is not defined*.
   value on the way in.
 - **`key in bag` asks the prototype, and the curation did not take
   `Object.prototype` away.** Every plain object still inherits `toString`,
-  `constructor`, `valueOf` and `hasOwnProperty`, so `Settings.Has("toString")`
+  `constructor` and `valueOf` (and `hasOwnProperty`, until it went with a row
+  on 2026-12-01), so `Settings.Has("toString")`
   answered **true**, `Settings.Get("toString")` answered a **function** for a
   name nothing ever set, and `Record.Load` silently **dropped** an unknown key
   called `toString` or `constructor` -- breaking the documented promise that a

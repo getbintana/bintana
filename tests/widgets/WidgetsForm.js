@@ -655,8 +655,8 @@ const TESTS = [
     /* Blocking too: a child that runs a display library's tests in this host,
      * under the test host's id. */
     "LibraryTestHost",
-    /* Blocking too: a child that closes Object.prototype and tries to add. */
-    "ProtectPrototype",
+    /* Blocking too: a console child that tries to add to Object.prototype. */
+    "ClosedPrototype",
     /* Blocking too: a child that declares the prelude's own names. */
     "PreludeSealed",
     /* Blocking too: the key that signs a PDF is openssl's, a child awaited
@@ -5734,15 +5734,14 @@ class Form1 extends Form {
         pic.Delete();
     }
 
-    /* --- ProtectPrototype ---------------------------------------------------
+    /* --- ClosedPrototype ----------------------------------------------------
      *
-     * `Object.prototype` is shared by every object, so a plugin that polyfills
-     * a name changes every `for...in` in the host. The runtime has no
-     * `Object.preventExtensions`; this is the verb that closes it.
-     *
-     * **A child process, and not this one.** Closing the prototype cannot be
-     * undone, and a later test in this same process writes a probe onto it on
-     * purpose (see `testCuratedLanguage`). The child says what happened.
+     * `Object.prototype` is shared by every object, so a library that
+     * polyfills a name changes every `for...in` in the program. The runtime
+     * closes it to new names before a project's first line, in
+     * `bta_close_hatches`, which every host and every worker runs; this asserts
+     * two of them, this one and a console child. `ProtectPrototype`, the verb a
+     * host used to have to remember, is gone with a row.
      */
     /*
      * **The prelude's helpers are its own.** rad.js was a script, so every
@@ -5791,39 +5790,41 @@ class Form1 extends Form {
         Directory.DeleteTree(dir);
     }
 
-    testProtectPrototype() {
-        const dir = File.Join(SCRATCH, "protect-proto");
-        Directory.Make(dir);
+    testClosedPrototype() {
+        /* Here, in the graphical host. */
+        let refused = "";
+        try { Object.prototype.polluted = 1; } catch (e) { refused = e.name; }
+        eq("a new name on Object.prototype is refused where it is written",
+           refused, "TypeError");
+        eq("...and the prototype did not grow", ({}).polluted, undefined);
+        let n = 0;
+        for (const k in { a: 1 }) n++;
+        eq("...and for...in recites the bag's own name", n, 1);
+        eq("ProtectPrototype is gone, with nothing to call instead",
+           typeof Application.ProtectPrototype, "undefined");
+        eq("...and its row says so", Application.Replacements()["Application.ProtectPrototype"], "");
 
+        /* A console host, which closes it in its own boot. */
+        const dir = File.Join(SCRATCH, "closed-proto");
+        Directory.Make(dir);
         File.Save(File.Join(dir, "project.btp"), JSON.stringify({
-            id: "io.github.getbintana.test.Protect",
-            name: "protect", main: "Main", sources: ["Main.js"],
+            id: "io.github.getbintana.test.ClosedPrototype",
+            name: "closed", main: "Main", sources: ["Main.js"],
         }));
         File.Save(File.Join(dir, "Main.js"),
             'function Main() {\n' +
-            '    Console.WriteLine("first=" + Application.ProtectPrototype());\n' +
-            '    let assign = false;\n' +
-            '    try { Object.prototype.polluted = 1; } catch (e) { assign = true; }\n' +
-            '    Console.WriteLine("assign=" + (assign ? "refused" : "allowed"));\n' +
-            '    Console.WriteLine("added=" + (({}).polluted !== undefined));\n' +
-            '    let define = false;\n' +
-            '    try { Object.defineProperty(Object.prototype, "polluted2", { value: 1 }); }\n' +
-            '    catch (e) { define = true; }\n' +
-            '    Console.WriteLine("define=" + (define ? "refused" : "allowed"));\n' +
-            '    Console.WriteLine("second=" + Application.ProtectPrototype());\n' +
+            '    let assign = "allowed";\n' +
+            '    try { Object.prototype.polluted = 1; } catch (e) { assign = e.name; }\n' +
+            '    Console.WriteLine("assign=" + assign);\n' +
             '    let n = 0; for (const k in { a: 1 }) n++;\n' +
             '    Console.WriteLine("forin=" + n);\n' +
             '}\n');
-
         const ran = Exec.Wait([Application.Executable, dir], { Timeout: 30000 });
         const out = ran.Output || "";
-
-        check("a program can close Object.prototype", ran.ExitCode === 0, out);
-        check("...and a new name is refused", out.includes("assign=refused"), out);
-        check("...and the prototype did not grow", out.includes("added=false"), out);
-        check("...and defineProperty is refused too", out.includes("define=refused"), out);
-        check("...and it is harmless twice", out.includes("second=true"), out);
-        check("...and for...in is one name again", out.includes("forin=1"), out);
+        check("a console program cannot add to Object.prototype either",
+              ran.ExitCode === 0 && out.includes("assign=TypeError"), out);
+        check("...and for...in is one name there too", out.includes("forin=1"), out);
+        Directory.DeleteTree(dir);
     }
 
     /* --- Video and AudioPlayer ----------------------------------------------
@@ -8392,7 +8393,7 @@ class Form1 extends Form {
             Console.WriteLine("  (skipping the Windows app mode: the registry does not say)");
             return;
         }
-        const desktopDark = parseInt(out.substring(at + 9).trim(), 16) === 0;
+        const desktopDark = Number.parseInt(out.substring(at + 9).trim(), 16) === 0;
 
         /* Synchronous, and listed before `testThemeForced`: that test forces
          * the other variant in a tail of its own, and a wait here would be
@@ -13256,7 +13257,7 @@ class Form1 extends Form {
         eq("Concat joins",
            new Bytes("a").Concat(new Bytes("b"), new Bytes("c")).ToText(), "abc");
 
-        /* `==` compares two objects by identity, so two files read separately
+        /* `===` compares two objects by identity, so two files read separately
          * would never be equal without this. */
         check("Equals is byte for byte",
               hello.Equals(new Bytes("hola ñandú")) &&
@@ -19497,8 +19498,11 @@ class Form1 extends Form {
         /*
          * And the idiom underneath it.  `for...in` is a footgun in JavaScript
          * because an object can inherit enumerable properties; here it cannot --
-         * Object.create, setPrototypeOf and __proto__ are all gone -- so it is
-         * simply how a dictionary is read.
+         * the builtins are not enumerable, Object.prototype is closed to new
+         * names, and nothing chooses a plain object's prototype (Object.create
+         * and setPrototypeOf are gone, and the parser refuses `__proto__`) --
+         * so it is simply how a dictionary is read.  testCuratedLanguage holds
+         * each half.
          */
         const seen = [];
         for (const key in { a: 1, b: 2 }) seen.push(key);
@@ -20064,18 +20068,61 @@ class Form1 extends Form {
          * Leaving those while taking the statics would have been theatre, which
          * is the reason __proto__ went with getPrototypeOf.
          */
-        eq("__proto__ does not reach the prototype", ({}).__proto__, undefined);
+        eq("__proto__ does not reach the prototype", ({})["__proto__"], undefined);
         for (const hatch of ["__defineGetter__", "__defineSetter__",
                              "__lookupGetter__", "__lookupSetter__"]) {
             eq(`nor ${hatch}`, typeof ({})[hatch], "undefined");
         }
 
-        /* What asks about an object rather than rewriting it stays -- and the
-         * last two are how a value becomes a string at all. */
-        for (const kept of ["hasOwnProperty", "isPrototypeOf",
-                            "propertyIsEnumerable", "toString", "valueOf"]) {
-            eq(`${kept} is still there`, typeof ({})[kept], "function");
+        /*
+         * **And `__proto__` as syntax, which the accessor's deletion never
+         * reached** (fork patch 28). `{ __proto__: p }` set the literal's
+         * prototype -- `setPrototypeOf` by another spelling, after which
+         * `for...in` recited `p`'s keys -- and `o.__proto__ = p` made an own
+         * key called `__proto__` and changed nothing. Both are refused where
+         * they are written. A computed key and JSON.parse make an own key, which
+         * is what they always made.
+         */
+        const at = (src) => {
+            const r = Application.CheckSource(src);
+            return r ? `${r.Line}:${r.Column} ${r.Message}` : "compiles";
+        };
+        check("a __proto__ key is refused at the key",
+              at('const o = { a: 1, __proto__: {} };').startsWith("1:19 SyntaxError: a __proto__ key"),
+              at('const o = { a: 1, __proto__: {} };'));
+        check("...quoted too",
+              at('const o = { "__proto__": {} };').startsWith("1:13 SyntaxError: a __proto__ key"),
+              at('const o = { "__proto__": {} };'));
+        check("...and a member, read or written, at the word",
+              at('const o = {};\no.__proto__ = {};').startsWith("2:3 SyntaxError: __proto__ is not available"),
+              at('const o = {};\no.__proto__ = {};'));
+        check("...after ?. as well",
+              at('const o = {}; o?.__proto__;').startsWith("1:18 SyntaxError: __proto__"),
+              at('const o = {}; o?.__proto__;'));
+        eq("a computed key is an own key, and compiles",
+           at('const o = { ["__proto__"]: 1 };'), "compiles");
+        const parsed = JSON.parse('{ "__proto__": { "Evil": 1 } }');
+        eq("...as JSON.parse's is", Dictionary.Keys(parsed).join(), "__proto__");
+        eq("...and it reaches no prototype", parsed.Evil, undefined);
+
+        /*
+         * **What a plain object still carries is what turns it into text or a
+         * number.** `hasOwnProperty` was `Dictionary.Has` by a second name, and
+         * `isPrototypeOf`/`propertyIsEnumerable` reflection, which is what the
+         * statics went for; each has a row. `toLocaleString` is refused with its
+         * family (testLocaleOrder), and `constructor` stays: a class's instances
+         * read their class there, and a plain object's answer is `Object`.
+         */
+        for (const gone of ["hasOwnProperty", "isPrototypeOf", "propertyIsEnumerable"]) {
+            eq(`${gone} is gone from every plain object`, typeof ({})[gone], "undefined");
+            check(`...and has a row`,
+                  Dictionary.Has(replaced, `Object.prototype.${gone}`), gone);
         }
+        eq("hasOwnProperty's row names Dictionary.Has",
+           replaced["Object.prototype.hasOwnProperty"], "Dictionary.Has(bag, key)");
+        for (const kept of ["toString", "valueOf"])
+            eq(`${kept} is still there`, typeof ({})[kept], "function");
+        eq("and a plain object's constructor is Object", ({}).constructor, Object);
 
         /* What replaced them, and what was never in question. */
         check("PropertyNames still answers for a control",
@@ -20093,40 +20140,30 @@ class Form1 extends Form {
         /*
          * **Why `for...in` is safe, said correctly.**
          *
-         * `llm/language.md` justified it with *nothing can put anything on a
-         * prototype any more*, which was three claims in a row and only one of
-         * them true. The safety is real and is the **engine's**: `toString` and
-         * its siblings are non-enumerable and always were, so emptying `Object`
-         * had nothing to do with it. What emptying `Object` did do is take away
-         * `freeze`, `seal` and `preventExtensions`, so a program can neither
-         * lock `Object.prototype` nor ask whether anything wrote to it -- and an
-         * ordinary assignment there still works and *is* recited.
-         *
-         * `Dictionary` is immune to both, which is the better argument for it
-         * and was written down nowhere.
+         * Two facts, and the first is the **engine's**: `toString` and its
+         * siblings are non-enumerable and always were, so emptying `Object` had
+         * nothing to do with it. The second is the runtime's: an ordinary
+         * `Object.prototype.x = 1` used to work and *was* recited by every
+         * loop in the program, and `freeze`/`preventExtensions` went with the
+         * rest of `Object`, so nothing a program could call would stop it.
+         * `bta_close_hatches` closes the prototype now, before any project
+         * runs, and the assignment throws where it is written
+         * (testClosedPrototype). The third road, giving a plain object a
+         * prototype of its own, is the parser's refusal above.
          */
         const recite = (o) => { const k = []; for (const x in o) k.push(x); return k.join(); };
 
         check("what an object inherits is reachable", "toString" in {});
         eq("...and for...in walks past it, because it is not enumerable",
            recite({ a: 1 }), "a");
+        throws("an enumerable name cannot be put there",
+               () => { Object.prototype.auditProbe = 1; });
+        eq("...so for...in still recites the bag alone", recite({ a: 1 }), "a");
 
-        Object.prototype.auditProbe = 1;
-        try {
-            eq("an enumerable one put there *is* recited",
-               recite({ a: 1 }), "a,auditProbe");
-            eq("...and Dictionary.Keys is immune, being own keys only",
-               Dictionary.Keys({ a: 1 }).join(), "a");
-        } finally {
-            delete Object.prototype.auditProbe;
-        }
-        eq("and the probe left nothing behind", recite({ a: 1 }), "a");
-
-        /* Nothing published could have stopped it: the four that would are gone
-         * with the rest of Object's statics. */
+        /* The program still has no lock of its own: the four that would be one
+         * went with the rest of Object's statics. The runtime's is enough. */
         for (const lock of ["freeze", "seal", "preventExtensions", "isExtensible"])
-            eq(`Object.${lock} is gone, so a prototype cannot be locked`,
-               typeof Object[lock], "undefined");
+            eq(`Object.${lock} is gone`, typeof Object[lock], "undefined");
 
         /*
          * **Every name the runtime looks something up by is ASCII**, which is
@@ -20164,11 +20201,65 @@ class Form1 extends Form {
          * surface. `WeakMap` is the load-bearing one -- `forms.js` keeps its
          * notes about a widget in one rather than on it.
          */
-        for (const there of ["BigInt", "WeakMap", "WeakSet", "Iterator",
-                             "DisposableStack"]) {
+        for (const there of ["BigInt", "WeakMap", "WeakSet", "Iterator"]) {
             eq(`${there} is installed and documented`,
                typeof this.globalNamed(there), "function");
         }
+
+        /*
+         * **`using` is refused, and what it disposes through is gone** (fork
+         * patch 28). The syntax compiled, but nothing the runtime hands out is
+         * disposable and, with `Symbol` gone, a program could not make anything
+         * that is: `using r = port` answered *value is not disposable* at run
+         * time. A resource is closed with its `Close()`. `using` as a plain
+         * name is still a name.
+         */
+        check("a using declaration is refused at the word",
+              at('function f(r) {\n    using x = r;\n}').startsWith("2:5 SyntaxError: using is not available"),
+              at('function f(r) {\n    using x = r;\n}'));
+        check("...in a for...of head too",
+              at('for (using x of []) {}').startsWith("1:6 SyntaxError: using"),
+              at('for (using x of []) {}'));
+        eq("...and `using` is still a name", at("const using = 1; using + 1;"), "compiles");
+        for (const gone of ["DisposableStack", "AsyncDisposableStack", "SuppressedError"]) {
+            eq(`${gone} is gone`, typeof this.globalNamed(gone), "undefined");
+            eq("...with a row that says nothing replaces it", replaced[gone], "");
+        }
+
+        /*
+         * **And `==`/`!=`, which convert before comparing** (fork patch 28):
+         * `0 == ""` and `null == undefined` are true. Refused on the operator,
+         * the message naming the strict spelling; nothing in this tree wrote
+         * either outside a string.
+         */
+        check("== is refused on the operator",
+              at("let a = 1;\nif (a == 2) {}").startsWith("2:7 SyntaxError: '==' converts its operands"),
+              at("let a = 1;\nif (a == 2) {}"));
+        check("...and names ===", at("let a = 1; a == 2;").endsWith("write ==="),
+              at("let a = 1; a == 2;"));
+        check("!= names !==", at("let a = 1; a != 2;").endsWith("write !=="),
+              at("let a = 1; a != 2;"));
+        eq("=== and !== compile", at("let a = 1; a === 2 || a !== 3;"), "compiles");
+        eq("...and == inside a string is text", at('const p = "n == 1";'), "compiles");
+
+        /*
+         * **The global number readers, which converted text first**:
+         * `isNaN("x")` was true and `isFinite(" ")` true. `Number.isNaN` and
+         * `Number.isFinite` answer about the value. `parseInt`/`parseFloat` are
+         * the same functions as `Number.parseInt`/`parseFloat` -- the engine
+         * installs one object under both names -- so their rows buy one
+         * spelling, not a stricter answer.
+         */
+        for (const name of ["isNaN", "isFinite", "parseInt", "parseFloat"]) {
+            eq(`${name} is gone`, typeof this.globalNamed(name), "undefined");
+            check(`...and its row names Number.${name}`,
+                  (replaced[name] || "").startsWith(`Number.${name}(`), replaced[name]);
+            eq(`...which is here`, typeof Number[name], "function");
+        }
+        eq("Number.isNaN does not convert text", Number.isNaN("x"), false);
+        eq("Number.isFinite does not either", Number.isFinite(" "), false);
+        eq("Array.fromAsync has a row now",
+           replaced["Array.fromAsync"], "Array.from(items) -- nothing here waits on a promise");
 
         /* Generators themselves keep working -- the tests are written in them,
          * and iterating one never needed Symbol by name. */
@@ -20573,8 +20664,19 @@ class Form1 extends Form {
         case "WeakMap":     return typeof WeakMap     === "undefined" ? undefined : WeakMap;
         case "WeakSet":     return typeof WeakSet     === "undefined" ? undefined : WeakSet;
         case "Iterator":    return typeof Iterator    === "undefined" ? undefined : Iterator;
+        /* Gone with `using` and the coercing number readers -- see
+         * testCuratedLanguage. Each must be a real lookup, or the default below
+         * makes "is gone" true of anything. */
         case "DisposableStack":
             return typeof DisposableStack === "undefined" ? undefined : DisposableStack;
+        case "AsyncDisposableStack":
+            return typeof AsyncDisposableStack === "undefined" ? undefined : AsyncDisposableStack;
+        case "SuppressedError":
+            return typeof SuppressedError === "undefined" ? undefined : SuppressedError;
+        case "isNaN":       return typeof isNaN       === "undefined" ? undefined : isNaN;
+        case "isFinite":    return typeof isFinite    === "undefined" ? undefined : isFinite;
+        case "parseInt":    return typeof parseInt    === "undefined" ? undefined : parseInt;
+        case "parseFloat":  return typeof parseFloat  === "undefined" ? undefined : parseFloat;
         case "Logger":      return Logger;
         case "Namespace":   return Namespace;
         case "Widget":      return Widget;
@@ -28629,14 +28731,16 @@ export class FileChild extends Form {
               !(new Decimal("1.00") === new Decimal("1.00")));
 
         /*
-         * **`==` is identity too, and `!=` was the loud half of the trap**:
-         * two equal values answered `a != b` as true while `a <= b && a >= b`
-         * said they were the same number (D4 of the October audit).
+         * **`==` was identity too, and `!=` the loud half of the trap**: two
+         * equal values answered `a != b` as true while `a <= b && a >= b` said
+         * they were the same number (D4 of the October audit). The parser
+         * refuses both now (fork patch 28), so the trap has no spelling left.
          * `Equals` is the comparison -- exact, across scales, and reading a
          * number or machine text as the operators do.
          */
-        check("== is identity, as for every object",
-              !(new Decimal("1.00") == new Decimal("1.00")));
+        check("== between decimals does not compile",
+              (Application.CheckSource('new Decimal("1") == new Decimal("1.0");') || {})
+                  .Message.includes("write ==="));
         check("while Equals is the comparison",
               new Decimal("1.00").Equals(new Decimal("1.0")));
         check("...across a declared scale",
@@ -29316,6 +29420,8 @@ export class FileChild extends Form {
             ["toLocaleDateString", () => new Date(0).toLocaleDateString(), "Locale.Date(when)"],
             ["toLocaleTimeString", () => new Date(0).toLocaleTimeString(), '"Time"'],
             ["an array's toLocaleString", () => [1, 2].toLocaleString(), "Locale.Number"],
+            /* It answered `[object Object]`, under the same promise. */
+            ["a plain object's toLocaleString", () => ({ a: 1 }).toLocaleString(), "String(value)"],
         ]) {
             const message = said(f);
             check(`${what} is refused, naming ${use}`, message.includes(use), message);

@@ -244,9 +244,6 @@ static void install_application(JSContext *ctx, JSValueConst global,
     JS_SetPropertyStr(ctx, application, "Replacements",
                       JS_NewCFunction(ctx, bta_application_replacements,
                                       "Replacements", 0));
-    JS_SetPropertyStr(ctx, application, "ProtectPrototype",
-                      JS_NewCFunction(ctx, bta_application_protect_prototype,
-                                      "ProtectPrototype", 0));
 
     JS_SetPropertyStr(ctx, global, "Application", application);
 }

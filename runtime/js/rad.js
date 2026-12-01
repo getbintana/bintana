@@ -161,6 +161,11 @@ refuseLocale(Date.prototype, "toLocaleDateString", "Locale.Date(when)");
 refuseLocale(Date.prototype, "toLocaleTimeString", 'Locale.Date(when, "Time")');
 refuseLocale(Array.prototype, "toLocaleString",
              "the items written with Locale.Number or Locale.Date, then join");
+/* And the one every plain object inherited, which answered `[object Object]`
+ * under a name that promises the desktop's format. Replaced before
+ * `bta_close_hatches` closes `Object.prototype`, which still allows it. */
+refuseLocale(objectProto, "toLocaleString",
+             "String(value), or Locale.Number / Locale.Date for what it holds");
 
 /* ------------------------------------------------------------------------
  * JSON files, which is what JSON is for here.
@@ -1669,7 +1674,7 @@ class HttpClientPart extends FormPart {
     /** milliseconds a call may take; `0` is the callback spelling's forever */
     get Timeout() { return this._timeout; }
     set Timeout(value) {
-        if (typeof value !== "number" || !isFinite(value))
+        if (typeof value !== "number" || !Number.isFinite(value))
             throw new TypeError("HttpClient.Timeout: expected milliseconds");
         this._timeout = value;
         this._client  = null;
@@ -1817,7 +1822,7 @@ class SocketPart extends FormPart {
     /** the TCP port to connect to */
     get Port() { return this._port; }
     set Port(value) {
-        if (typeof value !== "number" || !isFinite(value) || Math.floor(value) !== value)
+        if (typeof value !== "number" || !Number.isFinite(value) || Math.floor(value) !== value)
             throw new TypeError("Socket.Port: expected a whole number");
         if (value < 0 || value > 65535)
             throw new RangeError("Socket.Port: 0 to 65535");
@@ -1837,7 +1842,7 @@ class SocketPart extends FormPart {
     /** how long `Connect` may take, in milliseconds; 0 is none */
     get Timeout() { return this._timeout; }
     set Timeout(value) {
-        if (typeof value !== "number" || !isFinite(value) || value < 0)
+        if (typeof value !== "number" || !Number.isFinite(value) || value < 0)
             throw new TypeError("Socket.Timeout: expected milliseconds");
         this._timeout = value;
         this._drop();
@@ -1949,7 +1954,7 @@ class ServerSocketPart extends FormPart {
     /** the port it listens on; 0 asks the system, and the value after `Listen` is the real one */
     get Port() { return this._server ? this._server.Port : this._port; }
     set Port(value) {
-        if (typeof value !== "number" || !isFinite(value) || Math.floor(value) !== value)
+        if (typeof value !== "number" || !Number.isFinite(value) || Math.floor(value) !== value)
             throw new TypeError("ServerSocket.Port: expected a whole number");
         if (value < 0 || value > 65535)
             throw new RangeError("ServerSocket.Port: 0 to 65535");
@@ -2044,7 +2049,7 @@ class UdpSocketPart extends FormPart {
     /** the local port; 0 asks the system, and the value after `Bind` is the real one */
     get Port() { return this._socket ? this._socket.Port : this._port; }
     set Port(value) {
-        if (typeof value !== "number" || !isFinite(value) || Math.floor(value) !== value)
+        if (typeof value !== "number" || !Number.isFinite(value) || Math.floor(value) !== value)
             throw new TypeError("UdpSocket.Port: expected a whole number");
         if (value < 0 || value > 65535)
             throw new RangeError("UdpSocket.Port: 0 to 65535");
@@ -2160,7 +2165,7 @@ class SerialPortPart extends FormPart {
     /** the baud rate */
     get Speed() { return this._speed; }
     set Speed(value) {
-        if (typeof value !== "number" || !isFinite(value) || Math.floor(value) !== value)
+        if (typeof value !== "number" || !Number.isFinite(value) || Math.floor(value) !== value)
             throw new TypeError("SerialPort.Speed: expected a whole number");
         if (value < 1 || value > 4000000)
             throw new RangeError("SerialPort.Speed: 1 to 4000000");
@@ -2402,7 +2407,7 @@ class SmtpClient {
     /** the port; 25 plain, 465 for implicit TLS */
     get Port() { return this._port; }
     set Port(value) {
-        if (typeof value !== "number" || !isFinite(value) || Math.floor(value) !== value)
+        if (typeof value !== "number" || !Number.isFinite(value) || Math.floor(value) !== value)
             throw new TypeError("SmtpClient.Port: expected a whole number");
         if (value < 1 || value > 65535)
             throw new RangeError("SmtpClient.Port: 1 to 65535");
@@ -2448,7 +2453,7 @@ class SmtpClient {
     /** how long one reply may take, in milliseconds; 0 waits for ever */
     get Timeout() { return this._timeout; }
     set Timeout(value) {
-        if (typeof value !== "number" || !isFinite(value) || value < 0)
+        if (typeof value !== "number" || !Number.isFinite(value) || value < 0)
             throw new TypeError("SmtpClient.Timeout: expected milliseconds");
         this._timeout = value;
     }
@@ -2837,7 +2842,7 @@ class SmtpClientPart extends FormPart {
     /** the port; 25 plain, 465 for implicit TLS */
     get Port() { return this._port; }
     set Port(value) {
-        if (typeof value !== "number" || !isFinite(value) || Math.floor(value) !== value)
+        if (typeof value !== "number" || !Number.isFinite(value) || Math.floor(value) !== value)
             throw new TypeError("SmtpClient.Port: expected a whole number");
         if (value < 1 || value > 65535)
             throw new RangeError("SmtpClient.Port: 1 to 65535");
@@ -2867,7 +2872,7 @@ class SmtpClientPart extends FormPart {
     /** how long one reply may take, in milliseconds */
     get Timeout() { return this._timeout; }
     set Timeout(value) {
-        if (typeof value !== "number" || !isFinite(value) || value < 0)
+        if (typeof value !== "number" || !Number.isFinite(value) || value < 0)
             throw new TypeError("SmtpClient.Timeout: expected milliseconds");
         this._timeout = value;
         this._drop();

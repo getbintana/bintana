@@ -99,7 +99,7 @@ function withAlpha(colour, a) {
 
     const hex = colour.match(/^#([0-9a-f]{6})$/i);
     if (hex) {
-        const n = parseInt(hex[1], 16);
+        const n = Number.parseInt(hex[1], 16);
         return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`;
     }
     return colour;

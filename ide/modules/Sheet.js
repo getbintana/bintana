@@ -175,7 +175,7 @@ export class Sheet {
                 /* Per cent is the relative size a class usually wants -- it is
                  * how every one of the theme's own headings is written -- and it
                  * is a factor here, not part of the font. */
-                if (value.endsWith("%")) props.FontScale = parseFloat(value) / 100;
+                if (value.endsWith("%")) props.FontScale = Number.parseFloat(value) / 100;
                 else                     font.size = value;
                 break;
             case "font-weight":      font.weight = value; break;
@@ -188,7 +188,7 @@ export class Sheet {
          * shape is a *weight* and nothing else, and one that read back as
          * nothing would fail its own round trip and be called hand-written. */
         if (font.family || font.size || font.weight || font.style) {
-            const weight = WEIGHTS[parseInt(font.weight, 10)] || "";
+            const weight = WEIGHTS[Number.parseInt(font.weight, 10)] || "";
             const italic = font.style === "italic" ? "Italic" : "";
             const size   = String(font.size || "").replace("pt", "");
 

@@ -184,7 +184,11 @@ const MUTATORS = [
     function proto(rng, bag) {
         const n = pickNode(rng, bag.doc);
         if (!n) return "no node";
-        n.properties = { "__proto__": { Evil: 1 } };
+        /* Through JSON.parse, which makes `__proto__` an own key -- the file a
+         * hostile .form would be. A literal `{ "__proto__": … }` set the bag's
+         * prototype instead, so this mutation wrote `"properties": {}`, and the
+         * parser refuses that spelling now. */
+        n.properties = JSON.parse('{ "__proto__": { "Evil": 1 } }');
         return "proto";
     },
     function selfContained(rng, bag) {

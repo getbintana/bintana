@@ -107,7 +107,7 @@ the whole signal.
   list -- neither *what is here* nor *what is not*. `tests/api.sh` could not catch
   this, because it compared the globals the runtime *registers* against
   `library.md`; a name QuickJS installs of its own accord is invisible to it.
-  Three were removed and five documented. If you add an `JS_AddIntrinsic*` call,
+  Three were removed and five documented; `DisposableStack` went later (2026-12-01) with `using`, which the parser refuses. If you add an `JS_AddIntrinsic*` call,
   the names it brings are yours to list.
 - **`tests/api.sh` asked whether what is *declared* is documented, and could not
   ask whether what is *installed* is declared.** Those are different questions

@@ -1471,14 +1471,6 @@ static bool install_globals(BtaApp *app)
      */
     JS_SetPropertyStr(ctx, application, "Parts",
                       JS_NewCFunction(ctx, bta_application_parts, "Parts", 0));
-    /* ProtectPrototype() -> boolean
-     *   refuse every new name on `Object.prototype`, so code loaded later
-     *   cannot change every `for...in` in the program. Existing members can
-     *   still be replaced; answers `true`, also when it was already closed
-     */
-    JS_SetPropertyStr(ctx, application, "ProtectPrototype",
-                      JS_NewCFunction(ctx, bta_application_protect_prototype,
-                                      "ProtectPrototype", 0));
 
     /* Replacements() -> object
      *   every name this language takes away, and what to write instead. It is

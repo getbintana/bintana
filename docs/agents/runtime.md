@@ -1336,20 +1336,27 @@ target's own icon); `Apps.uninstall` removes that generated `.ico`, and only
 that one. `tests/widgets`' `DesktopShortcut` and `tests/ide`'s `apps` phase
 hold the two halves.
 
-## `ProtectPrototype` and the prototype every object inherits
+## The prototype every object inherits is closed at boot
 
-`Application.ProtectPrototype()` is `JS_PreventExtensions` on `Object.prototype`
-and nothing else: **not `freeze`**, so an existing member can still be replaced,
-and **irreversible**, so the runtime never calls it for a program. The caller is
-a host about to load code it did not write, and the thing it buys is that
-`for...in` cannot start reciting a polyfill's key.
+`bta_close_hatches` ends with `JS_PreventExtensions` on `Object.prototype`, in
+every host and every worker: **not `freeze`**, so an existing member can still
+be replaced, and **irreversible**. It runs after the prelude (which replaces
+`toLocaleString` there first) and before any project or library, so the one
+thing it refuses is a program or a library adding a name -- the polyfill whose
+key every `for...in` in the program would then recite. Project code is strict,
+so the assignment throws where it is written.
 
-**The test runs in a child process.** `tests/widgets` has a later test that puts
-a probe on `Object.prototype` on purpose (the curated-language table), and a
-closed prototype cannot be opened again -- so `testProtectPrototype` writes a
-`main` project into the scratch directory and runs it with `Exec.Wait`, the way
-the ApplicationId and module tests run theirs. A test that called it in the
-suite's own process would pass and take a later test down with it.
+**It used to be a verb, `Application.ProtectPrototype()`, and nothing called
+it.** The reasoning was that an irreversible step belonged to a host about to
+load code it did not write; but the language already has no way for a program
+to lock or reopen the prototype, and no code in the tree wrote to it, so the
+only caller the verb could have was every program. The verb went with a row
+(2026-12-01).
+
+**A test that writes a probe onto `Object.prototype` cannot exist any more**,
+which is the point. `testCuratedLanguage` asserts the write throws, and
+`testClosedPrototype` asserts it in this process and in a console child, the
+way the ApplicationId and module tests run theirs.
 
 ## The prelude is one scope
 

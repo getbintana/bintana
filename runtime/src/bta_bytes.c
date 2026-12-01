@@ -310,7 +310,7 @@ static JSValue bytes_concat(JSContext *ctx, JSValueConst this_val,
     return out;
 }
 
-/* Byte for byte. `==` compares two objects by identity, so two files read
+/* Byte for byte. `===` compares two objects by identity, so two files read
  * separately would never be equal without this -- which is the whole of what
  * comparing bytes is for. */
 static JSValue bytes_equals(JSContext *ctx, JSValueConst this_val,
@@ -552,7 +552,7 @@ static const JSCFunctionListEntry bytes_proto_funcs[] = {
      */
     JS_CFUNC_DEF("Concat",   1, bytes_concat),
     /* Equals(other) -> boolean
-     *   byte for byte. `==` compares two objects by identity, so **this is
+     *   byte for byte. `===` compares two objects by identity, so **this is
      *   the only comparison there is**
      */
     JS_CFUNC_DEF("Equals",   1, bytes_equals),

@@ -918,13 +918,15 @@ done
 #
 # The engine says `Text has no function Escape`; the error report reads the
 # row in Application.Replacements and adds the new spelling -- for a global's
-# member, for one of Object's, and (by the member alone) for a toast's. A
-# member nobody renamed gets the engine's sentence and nothing else.
+# member, for one of Object's, by the member alone for a toast's, and for one
+# every plain object used to inherit, whatever the bag is called. A member
+# nobody renamed gets the engine's sentence and nothing else.
 ren_ok=1
 for host in "$BINTANA_CORE" "$BINTANA"; do
     for pair in "global|Text.Escape is not part of this language: use Text.EscapeMarkup(text)" \
                 "object|Object.keys is not part of this language: use Dictionary.Keys(bag)" \
-                "instance|toast.Error is not part of this language: use AsError(), on the toast: Toast.New(text).AsError() (if it is a Toast)"; do
+                "instance|toast.Error is not part of this language: use AsError(), on the toast: Toast.New(text).AsError() (if it is a Toast)" \
+                "prototype|bag.hasOwnProperty is not part of this language: use Dictionary.Has(bag, key)"; do
         which=${pair%%|*} want=${pair#*|}
         "$host" tests/headless/projects/renamed "$which" >"$tmp/ren.out" 2>"$tmp/ren.err"
         if ! grep -qF -- "$want" "$tmp/ren.err"; then

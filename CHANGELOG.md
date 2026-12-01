@@ -43,6 +43,30 @@ three controls, a handler, a run -- and what got in the way.
   `Locale.Date`. With no `Intl` they wrote the engine's format whatever the
   desktop -- `1234.5` with no grouping, `12/31/1969`, `09:00:00 PM` on a
   Spanish one -- and their `timeZone` option answered local time in silence.
+  A plain object's `toLocaleString`, which answered `[object Object]`, is
+  refused too.
+- **`==` and `!=` are syntax errors**, at the operator, naming `===` and
+  `!==`: they converted before comparing (`0 == ""` was true, and two equal
+  `Decimal`s were `!=`). `bintana check` and the editor report them.
+- **`for...in` over a plain object recites only what was put in it, now for
+  certain.** `Object.prototype` is closed to new names before a project runs,
+  so `Object.prototype.x = 1` throws instead of adding `x` to every loop in the
+  program; `Application.ProtectPrototype()`, which did that on request, is
+  gone. And `{ __proto__: p }`, which gave a literal a prototype of the
+  program's choosing, is a syntax error, as is `obj.__proto__`. `JSON.parse`
+  and a computed `["__proto__"]` key still make an ordinary key.
+- **`using` is a syntax error**, and `DisposableStack`, `AsyncDisposableStack`
+  and `SuppressedError` are gone: nothing the runtime hands out was
+  disposable, so `using r = port` failed at run time. Close a resource with
+  its `Close()`.
+- **`isNaN`, `isFinite`, `parseInt` and `parseFloat` are gone as globals**;
+  their rows name `Number.isNaN` and the rest. The global `isNaN("x")` and
+  `isFinite(" ")` converted text first and answered `true`; the `Number`
+  versions answer about the value. (`Number.parseInt` is the same function
+  the global was, so that pair is one spelling, not a stricter answer.)
+- **Plain objects no longer carry `hasOwnProperty`, `isPrototypeOf` or
+  `propertyIsEnumerable`**: `Dictionary.Has(bag, key)` and `instanceof` are
+  the words, and an uncaught call names them. `Array.fromAsync` has a row too.
 - **A program may use any name**: the runtime's own helpers are no longer
   names of the program. A project that declared `function regexFlags` broke
   every `Regex`, one with `function csvDetect` made `Csv.Parse` stop

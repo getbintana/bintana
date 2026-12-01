@@ -9,6 +9,7 @@ function Main() {
     if (which === "global")   Text.Escape("a < b");
     if (which === "object")   Object.keys({});
     if (which === "instance") { const toast = Toast.New("Saved"); toast.Error(); }
+    if (which === "prototype") { const bag = { a: 1 }; bag.hasOwnProperty("a"); }
     if (which === "unknown")  Text.Nonsense("a");
     Console.WriteLine(`nothing called for ${which}`);
 }

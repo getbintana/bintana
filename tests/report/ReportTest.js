@@ -1526,7 +1526,7 @@ class ReportTest extends Form {
         c.Type   = "Line";
         c.Series = [{ Values: [1, 2, null, 4, "x", undefined, 7, ""] }];
         check("null, undefined and non-numeric text are gaps",
-              c.Series[0].Values.filter((v) => isNaN(v)).length === 4,
+              c.Series[0].Values.filter((v) => Number.isNaN(v)).length === 4,
               JSON.stringify(c.Series[0].Values));
         eq("...and numeric text is still a number", (c.Series = [{ Values: ["3"] }], c.Series[0].Values[0]), 3);
         c.Series = [{ Values: [1, 2, null, 4, "x", undefined, 7] }];

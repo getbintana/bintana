@@ -31,7 +31,7 @@ function language() {
     } catch (e) {
         Console.WriteLine(`File.Load: ${e.message.replace(dir, "<dir>")}`);
     }
-    Console.WriteLine(`Application: ${Application.Id} ${Application.ProtectPrototype()}`);
+    Console.WriteLine(`Application: ${Application.Id} ${typeof Application.Replacements()}`);
     for (const [what, call] of [["Quit", () => Application.Quit("fail")],
                                 ["LineOf", () => Text.LineOf("a\nb", "two")]]) {
         try {

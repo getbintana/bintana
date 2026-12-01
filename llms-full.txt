@@ -38,7 +38,7 @@ says which file to open for which kind of change.
 | `ide/` | the IDE, itself a Bintana project: `ide/forms/` (a `.form` beside its `.js`) and `ide/modules/` |
 | `tests/` | the suite: Bintana projects, plus console tools driven by their `.sh` |
 | `tools/` | generators and desk tools (`apijson.sh`, `llms.sh`, `pack.sh`, …), also Bintana projects |
-| `vendor/quickjs` | submodule: quickjs-ng plus twenty-seven patches of ours, on the fork [`getbintana/quickjs`](https://github.com/getbintana/quickjs), branch `bintana` |
+| `vendor/quickjs` | submodule: quickjs-ng plus twenty-eight patches of ours, on the fork [`getbintana/quickjs`](https://github.com/getbintana/quickjs), branch `bintana` |
 | `examples/` | example applications, read in the order of `examples/tour.json` (chapters, each basic to advanced); several are run by the suite |
 | `api.json` | the public surface as data, generated — never edited by hand |
 | `docs/` | technical documentation for working on the runtime |
@@ -344,7 +344,7 @@ Each of these was paid for; the evidence is in the linked file.
   either is private, and a global is published by assignment. What crosses goes
   through `__prelude__`, `preludeHooks` and `formsHooks`; see
   [`architecture.md`](docs/architecture.md#what-radjs-keeps-for-itself).
-- The twenty-seven patches in `vendor/` **do not fail to build when dropped**;
+- The twenty-eight patches in `vendor/` **do not fail to build when dropped**;
   `tests/widgets` asserts each of them. A patch goes in a checkout of the fork
   on branch `bintana`, and the submodule moves to the resulting commit. Fetch
   before trusting a remote-tracking ref in the submodule.
@@ -550,7 +550,7 @@ the whole signal.
   list -- neither *what is here* nor *what is not*. `tests/api.sh` could not catch
   this, because it compared the globals the runtime *registers* against
   `library.md`; a name QuickJS installs of its own accord is invisible to it.
-  Three were removed and five documented. If you add an `JS_AddIntrinsic*` call,
+  Three were removed and five documented; `DisposableStack` went later (2026-12-01) with `using`, which the parser refuses. If you add an `JS_AddIntrinsic*` call,
   the names it brings are yours to list.
 - **`tests/api.sh` asked whether what is *declared* is documented, and could not
   ask whether what is *installed* is declared.** Those are different questions
@@ -2842,20 +2842,27 @@ target's own icon); `Apps.uninstall` removes that generated `.ico`, and only
 that one. `tests/widgets`' `DesktopShortcut` and `tests/ide`'s `apps` phase
 hold the two halves.
 
-## `ProtectPrototype` and the prototype every object inherits
+## The prototype every object inherits is closed at boot
 
-`Application.ProtectPrototype()` is `JS_PreventExtensions` on `Object.prototype`
-and nothing else: **not `freeze`**, so an existing member can still be replaced,
-and **irreversible**, so the runtime never calls it for a program. The caller is
-a host about to load code it did not write, and the thing it buys is that
-`for...in` cannot start reciting a polyfill's key.
+`bta_close_hatches` ends with `JS_PreventExtensions` on `Object.prototype`, in
+every host and every worker: **not `freeze`**, so an existing member can still
+be replaced, and **irreversible**. It runs after the prelude (which replaces
+`toLocaleString` there first) and before any project or library, so the one
+thing it refuses is a program or a library adding a name -- the polyfill whose
+key every `for...in` in the program would then recite. Project code is strict,
+so the assignment throws where it is written.
 
-**The test runs in a child process.** `tests/widgets` has a later test that puts
-a probe on `Object.prototype` on purpose (the curated-language table), and a
-closed prototype cannot be opened again -- so `testProtectPrototype` writes a
-`main` project into the scratch directory and runs it with `Exec.Wait`, the way
-the ApplicationId and module tests run theirs. A test that called it in the
-suite's own process would pass and take a later test down with it.
+**It used to be a verb, `Application.ProtectPrototype()`, and nothing called
+it.** The reasoning was that an irreversible step belonged to a host about to
+load code it did not write; but the language already has no way for a program
+to lock or reopen the prototype, and no code in the tree wrote to it, so the
+only caller the verb could have was every program. The verb went with a row
+(2026-12-01).
+
+**A test that writes a probe onto `Object.prototype` cannot exist any more**,
+which is the point. `testCuratedLanguage` asserts the write throws, and
+`testClosedPrototype` asserts it in this process and in a console child, the
+way the ApplicationId and module tests run theirs.
 
 ## The prelude is one scope
 
@@ -3305,11 +3312,11 @@ The traps and decisions of this area, each with what it cost and the rule it lef
 
 The traps and decisions of this area, each with what it cost and the rule it left. [`AGENTS.md`](../../AGENTS.md) states the rules that apply to every change; this file is the evidence behind them and the detail that only matters here.
 
-## The twenty-seven patches in vendor/
+## The twenty-eight patches in vendor/
 
 `vendor/quickjs` is a **submodule** of
 [`getbintana/quickjs`](https://github.com/getbintana/quickjs), branch `bintana`:
-upstream **v0.18.0** plus the twenty-seven patches below, one commit each (the eighth
+upstream **v0.18.0** plus the twenty-eight patches below, one commit each (the eighth
 carries a fix as a second commit until it is squashed into it). The fork's
 `BINTANA.md` is the recipe; what follows is what each patch does and what
 dropping it costs.
@@ -3402,12 +3409,13 @@ git push --force-with-lease origin bintana
 git submodule update --remote vendor/quickjs              # and commit the pin
 ```
 
-Then the suite. All twenty-seven are marked `Bintana patch` in the source, and
+Then the suite. All twenty-eight are marked `Bintana patch` in the source, and
 **dropping one does not fail to build** -- that is the property they share and
 the reason `tests/widgets` asserts each of them (`Decimal`, `JsonFiles`,
 `strictChecks`, `testDebugger`, `testCuratedLanguage`, `ReferenceHint`,
 `refs`, `LongAppend`, `StringSearch`, `Modules`, `Imports`, `NotAFunction`) -- the
-fifth of which carries the seventh, the eighth, the ninth and the thirteenth,
+fifth of which carries the seventh, the eighth, the ninth, the thirteenth and
+the twenty-eighth,
 the sixth the nineteenth, the seventh the twentieth, and the last two the
 fourteenth to the eighteenth. Grep the fork for the
 marker after a rebase; there is no build-time check that they survived.
@@ -4342,6 +4350,38 @@ names for both classes. `tests/widgets`' namespace test is the one that says so:
 the root class names `Down` and the namespaced one `Bump`, and with the file
 ignored the root's setter answers *ReferenceError: Down is not defined*.
 
+### 28. `==`, `__proto__` and `using` are refused where they are written
+
+`JS_SetCuratedSyntax(rt, true)`, which `bta_new_context` calls, turns on three
+guards in the parser, each a `SyntaxError` at the column of the word:
+
+- **`==` and `!=`**, in `js_parse_expr_binary` while the operator is still the
+  token: `0 == ""` and `null == undefined` are true, and `Decimal` was the
+  repository's own case (D4 of the October audit: two equal decimals answered
+  `a != b` true). The message names `===`/`!==`. Nothing in this tree wrote
+  either outside a string; the one test that did asserted the trap.
+- **`__proto__`** as an object literal's non-computed key -- `{ __proto__: p }`
+  and `{ "__proto__": p }` compile to `OP_set_proto`, which is
+  `setPrototypeOf` by syntax and survived the accessor's deletion -- reported
+  on the key by seeking back to it, and after `.` or `?.`, where a read answered
+  `undefined` and a write made an own key called `__proto__`. A computed key and
+  `JSON.parse` make an own key and are untouched.
+- **A `using` declaration**, in `is_using`, which every road to one asks: the
+  syntax compiled, but nothing the runtime hands out is disposable and, with
+  `Symbol` gone, a program could not make anything that is. `using` as a name
+  is still a name; `DisposableStack`, `AsyncDisposableStack` and
+  `SuppressedError` went from the global object with rows.
+
+**A switch and not unconditional, unlike patches 5 and 13**, because `==` is in
+nearly every one of upstream's own tests: unconditional, the fork's `make test`
+would stop being a check on a rebase. Off, the parser is upstream's. On the
+runtime and not the context, so `CheckSource`, a debugger expression and a
+worker's code are the same language.
+
+**Dropping it does not fail to build**: the three spellings compile again.
+`tests/widgets`' `CuratedLanguage` asserts each refusal with its line and column
+and the spellings that still compile; with the switch off it is red on eleven.
+
 ## The language: what the curation took and what it left
 
 - **A worker gets the whole `Locale`, in a catalogue of its own.** The
@@ -4448,17 +4488,25 @@ ignored the root's setter answers *ReferenceError: Down is not defined*.
   answers `[a]` -- `toString` and its siblings are reachable (`"toString" in {}`
   is `true`) and simply **non-enumerable**, which is the engine's doing and has
   nothing to do with emptying `Object`. So the safety is real and would survive
-  any further curation. But `Object.prototype.x = 1` still works, and from then
-  on `for...in` recites `x` over every bag in the program.
-  **And the program cannot defend itself**: `freeze`, `seal`,
-  `preventExtensions` and `isExtensible` all went with `Object`'s statics, so
-  there is no way to lock the prototype and no way to ask whether anything wrote
-  to it. That makes the old sentence not merely false but unfalsifiable from
-  inside the language. It stays a small risk only because an import reaches only
-  the project and its `uses` libraries: the only code that can do it is the project's own and its `uses` libraries.
-  **`Dictionary.Keys` is immune** -- it is the `Object.keys` `rad.js` captured,
-  own and enumerable -- which is the strongest argument for it and was written
-  down nowhere.
+  any further curation. But `Object.prototype.x = 1` worked, and from then on
+  `for...in` recited `x` over every bag in the program -- and the program could
+  not defend itself, since `freeze`, `seal`, `preventExtensions` and
+  `isExtensible` all went with `Object`'s statics. There was a verb for it,
+  `Application.ProtectPrototype()`, which nothing called.
+  **The runtime closes it now** (2026-12-01): `bta_close_hatches` ends with
+  `JS_PreventExtensions(Object.prototype)`, in every host and every worker,
+  after the prelude has replaced what it replaces and before any project or
+  library runs; project code is strict, so the assignment throws a `TypeError`
+  where it is written, and the verb went with a row. Not `freeze`: an existing
+  member can still be replaced. **And the third road was syntax**: the
+  `__proto__` accessor's deletion never reached `{ __proto__: p }`, which the
+  parser compiles to `OP_set_proto` -- a plain object with a prototype of the
+  program's choosing, whose enumerable keys `for...in` recited, closed
+  prototype or not. Fork patch 28 refuses it, and `.__proto__` with it.
+  `tests/formfuzz`'s `proto` mutation had been written that way and so never
+  put a `__proto__` key in a `.form` at all; it uses `JSON.parse` now.
+  **`Dictionary.Keys` is immune** to all of it -- it is the `Object.keys`
+  `rad.js` captured, own and enumerable.
   Do not file this under the `in`-operator trap above: that one is about
   **non-enumerable** inherited names, which `for...in` never sees. Two different
   mechanisms, and confusing them is how somebody fixes the sentence and leaves
@@ -4525,7 +4573,8 @@ ignored the root's setter answers *ReferenceError: Down is not defined*.
   value on the way in.
 - **`key in bag` asks the prototype, and the curation did not take
   `Object.prototype` away.** Every plain object still inherits `toString`,
-  `constructor`, `valueOf` and `hasOwnProperty`, so `Settings.Has("toString")`
+  `constructor` and `valueOf` (and `hasOwnProperty`, until it went with a row
+  on 2026-12-01), so `Settings.Has("toString")`
   answered **true**, `Settings.Get("toString")` answered a **function** for a
   name nothing ever set, and `Record.Load` silently **dropped** an unknown key
   called `toString` or `constructor` -- breaking the documented promise that a
@@ -11279,14 +11328,14 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   a thousand, from a file the serialiser had written correctly. Machine text
   first, locale second, and only text that is not machine-readable falls
   through.
-- **A decimal is an object, so `==` and `!=` between two decimals are identity
-  -- and the inequalities are not.** `new Decimal("1") == new Decimal("1.0")`
-  is `false` and `!=` is `true`, while `a <= b && a >= b` answers the
-  operators' way; `==` against a plain number reads the decimal's text, which
-  is the accident that makes the trap quiet. Hooking `==` is a change to the
-  engine patch that gives this type its operators, left open; `Equals` is the
-  comparison -- exact, across scales, and reading a number or machine text as
-  the operators do. D4 of the October audit.
+- **A decimal is an object, so equality between two decimals was identity --
+  and the inequalities are not.** `new Decimal("1") == new Decimal("1.0")` was
+  `false` and `!=` `true`, while `a <= b && a >= b` answers the operators' way;
+  `==` against a plain number read the decimal's text, which is the accident
+  that made the trap quiet (D4 of the October audit). The parser refuses `==`
+  and `!=` now (fork patch 28), so what is left is `===`, which is identity for
+  every object and is not hooked; `Equals` is the comparison -- exact, across
+  scales, and reading a number or machine text as the operators do.
 - **A record's shape may live in a file, and the file is read *through* the
   `Field` constructors.** `Customer.record` (format `bta-record/1`: `class`,
   an optional `naming`, and `fields`) is the declarative half of the data plan;
@@ -15563,7 +15612,7 @@ runtime/js/rad.js the JS half, baked into the binary
 
 `vendor/quickjs` is a submodule of
 [`getbintana/quickjs`](https://github.com/getbintana/quickjs), branch `bintana`
--- quickjs-ng **v0.18.0** plus **twenty-seven local patches**,
+-- quickjs-ng **v0.18.0** plus **twenty-eight local patches**,
 among them the
 arithmetic hook that gives `Decimal` its operators, `js_atod` so `JSON.parse`
 does not read the locale's decimal comma, the refusal message that names the
@@ -15571,8 +15620,8 @@ property it would not add, the debugger's hook with its six readers, the
 refusal of `async` where it is written, and the parser's symbol report behind
 `Application.Symbols`, then string speed, modules, the hint a caught
 `ReferenceError` carries, class fields as members, and the name of what a
-failed call was calling. The fork's `BINTANA.md` is how it is rebased; all twenty-seven are
-in [`docs/agents/quickjs.md`](agents/quickjs.md#the-twenty-seven-patches-in-vendor), each with what
+failed call was calling, and the refusal of `==`, `__proto__` and `using`. The fork's `BINTANA.md` is how it is rebased; all twenty-eight are
+in [`docs/agents/quickjs.md`](agents/quickjs.md#the-twenty-eight-patches-in-vendor), each with what
 dropping it costs. GTK4 (4.10 or newer) and GtkSourceView 5 come from pkg-config and are
 required; sqlite3, libsystemd, libsoup-3.0, gstreamer-1.0, VTE (Linux) and
 libvterm (Windows) come from pkg-config and are not.
@@ -17171,7 +17220,7 @@ under [A downloadable build](#a-downloadable-build); macOS is not started yet
 | **GLib, GIO, GModule** | come with GTK. GModule is the plugin loader, `gio-unix-2.0` is `Exec`'s third stream |
 | **a C11 compiler** | gcc or clang |
 | **CMake 3.16+** and **pkg-config** | the build |
-| **QuickJS** | **not a dependency to install**: quickjs-ng v0.18.0, plus the twenty-seven patches of ours, is vendored in `vendor/quickjs` as a git submodule ([docs/agents/quickjs.md](agents/quickjs.md#the-twenty-seven-patches-in-vendor)) |
+| **QuickJS** | **not a dependency to install**: quickjs-ng v0.18.0, plus the twenty-eight patches of ours, is vendored in `vendor/quickjs` as a git submodule ([docs/agents/quickjs.md](agents/quickjs.md#the-twenty-eight-patches-in-vendor)) |
 
 The optional dependencies are listed below, and CMake prints what it found
 either way. Without each the runtime builds and the thing itself says which
@@ -17735,7 +17784,7 @@ and a TagLib wrapper worked through.
 # Testing
 
 ```sh
-./tests/run.sh                          # all seven projects, 12488 assertions
+./tests/run.sh                          # all seven projects, 12529 assertions
 ./tests/run.sh widgets                  # one project
 ./tests/run.sh widgets record           # one test of it
 ./tests/run.sh ide designer             # one project, stopping after a phase of it
@@ -18744,8 +18793,7 @@ GTK's 595x842, 612x792 and 420x595.
 `Database`, `Task`, `Zip`, `Gzip`, `Random`, `Cipher`, `Socket`, `Keyring`,
 `Lock`, `Cancellable`, `Profile`, `Message` and `Desktop`; what `Logger`
 answers for `Level`, `Target` and a `Handler`; `Application.Id` and
-`Application.ProtectPrototype()`, after which `Object.prototype` refuses a new
-name; that `Application.Quit("fail")` and `Text.LineOf(text, "two")` refuse
+`Application.Replacements()`; that `Application.Quit("fail")` and `Text.LineOf(text, "two")` refuse
 the word instead of reading 0; that `CheckSource` answers the right line and
 column while the program has its own `Error.prepareStackTrace` (the core's copy
 answered `0:0`); that the hatches are

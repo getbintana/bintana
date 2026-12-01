@@ -975,9 +975,6 @@ const char *bta_member_replacement_for(const char *owner, const char *member,
 /* `Application.Replacements()`, off the same rows, for either host to install. */
 JSValue bta_application_replacements(JSContext *ctx, JSValueConst this_val,
                                      int argc, JSValueConst *argv);
-/* `Application.ProtectPrototype()`, the same verb in either host. */
-JSValue bta_application_protect_prototype(JSContext *ctx, JSValueConst this_val,
-                                          int argc, JSValueConst *argv);
 /* `Application.LibraryPath` and `Application.Libraries` (bta_project.c): the
  * search `uses` resolves with, from the running project when none is named. */
 JSValue bta_application_library_path(JSContext *ctx, JSValueConst this_val,

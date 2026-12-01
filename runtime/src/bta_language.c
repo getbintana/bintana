@@ -139,6 +139,28 @@ static const BtaReplacement bta_replacements[] = {
     { "TextDecoder", "bytes.ToText()" },
     { "escape",   "" },
     { "unescape", "" },
+    /*
+     * **The global number readers, which answer for text they converted
+     * first**: `isNaN("x")` is true and `isFinite(" ")` is true, while
+     * `Number.isNaN` and `Number.isFinite` answer about the value they are
+     * given. `parseInt` and `parseFloat` are the very functions
+     * `Number.parseInt` and `Number.parseFloat` are (the engine installs one
+     * object under both names), so those two rows buy one spelling rather than
+     * a different answer.
+     */
+    { "isNaN",      "Number.isNaN(value) -- it does not convert text first" },
+    { "isFinite",   "Number.isFinite(value) -- it does not convert text first" },
+    { "parseInt",   "Number.parseInt(text, [radix])" },
+    { "parseFloat", "Number.parseFloat(text)" },
+    /*
+     * What `using` disposes through. The parser refuses `using` (fork patch
+     * 28): nothing the runtime hands out is disposable, and with `Symbol` gone a
+     * program cannot make anything that is -- `using r = port` answered *value
+     * is not disposable*. A resource is closed with its `Close()`.
+     */
+    { "DisposableStack",      "" },
+    { "AsyncDisposableStack", "" },
+    { "SuppressedError",      "" },
 };
 
 /*
@@ -164,14 +186,34 @@ static const BtaReplacement bta_object_replacements[] = {
     { "Object.assign",   "{ ...a, ...b }" },
     { "Object.defineProperty", "a get/set pair declared in a class" },
     /* Nothing in this language can be locked, and saying so is the answer:
-     * there are no imports, so the only code that could write to
-     * Object.prototype is the project's own and its libraries'. */
+     * the one object every other inherits from, `Object.prototype`, is closed
+     * by the runtime before a project's first line (`bta_close_hatches`). */
     { "Object.freeze",            "" },
     { "Object.seal",              "" },
     { "Object.preventExtensions", "" },
     { "Object.isFrozen",          "" },
     { "Object.isSealed",          "" },
     { "Object.isExtensible",      "" },
+    /* And one of `Array`'s, deleted beside them for its own reason (see
+     * `bta_close_hatches`): it waits on a promise. */
+    { "Array.fromAsync",          "Array.from(items) -- nothing here waits on a promise" },
+};
+
+/*
+ * **What `Object.prototype` gave up**, which every plain object carried.
+ * Matched on the member alone, since the receiver is whatever bag the program
+ * named, and published as `Object.prototype.<member>`.
+ *
+ * `toString` and `valueOf` stay: they are how a value becomes text or a number
+ * at all. `constructor` stays: a class's instances read their own class there
+ * (the serialiser, the property grid), and a plain object's answer is `Object`,
+ * which is true. `toLocaleString` stays as a refusal, with the rest of its
+ * family in `rad.js`.
+ */
+static const BtaReplacement bta_prototype_replacements[] = {
+    { "hasOwnProperty",       "Dictionary.Has(bag, key)" },
+    { "isPrototypeOf",        "value instanceof Class" },
+    { "propertyIsEnumerable", "" },
 };
 
 /*
@@ -201,6 +243,9 @@ static const BtaReplacement bta_renamed_members[] = {
     { "Desktop.Shortcut.Write",  "Desktop.Shortcut.Install(id, entry)" },
     { "Desktop.Shortcut.Remove", "Desktop.Shortcut.Uninstall(id)" },
     { "Toast.Error",  "AsError(), on the toast: Toast.New(text).AsError()" },
+    /* Not renamed but done: the runtime closes `Object.prototype` itself,
+     * before any project or library runs, so there is nothing left to ask. */
+    { "Application.ProtectPrototype", "" },
 };
 
 /* Members of an instance, whose receiver the engine names by the variable that
@@ -232,6 +277,11 @@ const char *bta_member_replacement_for(const char *owner, const char *member,
     g_free(full);
     if (use)
         return use;
+
+    /* Whatever the receiver, a member every plain object used to carry. */
+    for (size_t i = 0; i < G_N_ELEMENTS(bta_prototype_replacements); i++)
+        if (!strcmp(member, bta_prototype_replacements[i].name))
+            return bta_prototype_replacements[i].use;
 
     for (size_t o = 0; o < G_N_ELEMENTS(bta_instance_owners); o++) {
         char *row = g_strconcat(bta_instance_owners[o], ".", member, NULL);
@@ -308,6 +358,13 @@ JSValue bta_application_replacements(JSContext *ctx, JSValueConst this_val,
     for (size_t i = 0; i < G_N_ELEMENTS(bta_renamed_members); i++)
         JS_SetPropertyStr(ctx, out, bta_renamed_members[i].name,
                           JS_NewString(ctx, bta_renamed_members[i].use));
+    for (size_t i = 0; i < G_N_ELEMENTS(bta_prototype_replacements); i++) {
+        char *key = g_strconcat("Object.prototype.",
+                                bta_prototype_replacements[i].name, NULL);
+        JS_SetPropertyStr(ctx, out, key,
+                          JS_NewString(ctx, bta_prototype_replacements[i].use));
+        g_free(key);
+    }
     return out;
 }
 
@@ -499,9 +556,11 @@ void bta_close_hatches(JSContext *ctx)
      * would be theatre -- they reach the same prototype -- which is the reason
      * __proto__ went with getPrototypeOf in the first place.
      *
-     * hasOwnProperty, isPrototypeOf, propertyIsEnumerable, toString and valueOf
-     * stay: they ask about an object rather than rewriting it, and the last two
-     * are how a value becomes a string at all.
+     * `hasOwnProperty`, `isPrototypeOf` and `propertyIsEnumerable` go too, with
+     * rows (`bta_prototype_replacements`): the first is `Dictionary.Has` by a
+     * second name, and the other two are reflection, which is what the statics
+     * went for. rad.js captured `hasOwnProperty` before this runs. `toString`
+     * and `valueOf` stay, because they are how a value becomes text or a number.
      */
     JSValue object_proto = JS_GetPropertyStr(ctx, object, "prototype");
     static const char *proto_hatches[] = {
@@ -511,6 +570,32 @@ void bta_close_hatches(JSContext *ctx)
     };
     for (size_t i = 0; i < G_N_ELEMENTS(proto_hatches); i++)
         delete_named(ctx, object_proto, proto_hatches[i]);
+    for (size_t i = 0; i < G_N_ELEMENTS(bta_prototype_replacements); i++)
+        delete_named(ctx, object_proto, bta_prototype_replacements[i].name);
+
+    /*
+     * **And the prototype is closed to new names**, which is what makes
+     * `for...in` over a plain object safe: it recites inherited enumerable
+     * properties, and the builtins are not enumerable, so the only way one
+     * could appear is a program or a library writing `Object.prototype.x = 1`
+     * -- after which every loop in the program recited `x`. Project code is
+     * strict, so that write now throws a `TypeError` where it is written.
+     *
+     * `preventExtensions` and not `freeze`: an existing member can still be
+     * replaced (`rad.js` replaced `toLocaleString` before this, with the
+     * refusal its family has). Done for every program and every worker, which
+     * is why `Application.ProtectPrototype()` -- the same thing as a verb a
+     * host had to remember -- is gone. The other half of the promise is the
+     * parser's: `{ __proto__: p }` gave a plain object a prototype of the
+     * program's choosing, and fork patch 28 refuses it.
+     */
+    int closed = JS_PreventExtensions(ctx, object_proto);
+    if (closed <= 0) {
+        fprintf(stderr, "bintana: Object.prototype could not be closed -- "
+                        "for...in can recite what a program adds to it\n");
+        if (closed < 0)
+            JS_FreeValue(ctx, JS_GetException(ctx));
+    }
     JS_FreeValue(ctx, object_proto);
     JS_FreeValue(ctx, object);
 
@@ -625,6 +710,11 @@ JSContext *bta_new_context(JSRuntime *rt)
         return NULL;
 
     JS_SetReferenceHintHandler(rt, bta_reference_hint, NULL);
+    /* `==`/`!=`, a `__proto__` key or member, and `using` are SyntaxErrors
+     * on this runtime: fork patch 28, off in a bare QuickJS so its own tests
+     * still parse. On the runtime and not the context, so `CheckSource`, the
+     * debugger's expressions and a worker's code are the same language. */
+    JS_SetCuratedSyntax(rt, true);
 
     if (JS_AddIntrinsicBaseObjects(ctx) ||
         JS_AddIntrinsicEval(ctx) ||        /* the compiler, not the global */
@@ -637,51 +727,6 @@ JSContext *bta_new_context(JSRuntime *rt)
         return NULL;
     }
     return ctx;
-}
-
-/*
- * ProtectPrototype(): close `Object.prototype` to new names.
- *
- * `for...in` recites the prototype chain, so a plugin that polyfills
- * `Object.prototype.currency` changes every enumeration in the host -- the
- * total of an invoice among them. The language has no `Object.preventExtensions`
- * (it went with the rest of `Object`), so the defence is a runtime verb: after
- * this, an assignment or a `defineProperty` that would add a name to
- * `Object.prototype` is refused, and the program's own `for...in` loops are
- * stable again.
- *
- * **Existing members can still be replaced**: this is `preventExtensions`, not
- * `freeze`. A host that wants the stronger promise can say so later; a plugin
- * that patches `toString` is a different problem from one that adds a key.
- * Calling it twice is harmless, and it answers `true` both times.
- */
-JSValue bta_application_protect_prototype(JSContext *ctx, JSValueConst this_val,
-                                         int argc, JSValueConst *argv)
-{
-    (void)this_val;
-    (void)argc;
-    (void)argv;
-
-    JSValue global = JS_GetGlobalObject(ctx);
-    JSValue object = JS_GetPropertyStr(ctx, global, "Object");
-    JS_FreeValue(ctx, global);
-
-    if (JS_IsException(object))
-        return object;
-
-    JSValue proto = JS_GetPropertyStr(ctx, object, "prototype");
-    JS_FreeValue(ctx, object);
-
-    if (JS_IsException(proto))
-        return proto;
-
-    int ok = JS_PreventExtensions(ctx, proto);
-    JS_FreeValue(ctx, proto);
-
-    if (!ok)
-        return JS_ThrowPlainError(ctx,
-            "ProtectPrototype: Object.prototype is not an object");
-    return JS_TRUE;
 }
 
 /* ------------------------------------------------ names, as the language binds them */

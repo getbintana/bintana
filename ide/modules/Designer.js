@@ -135,7 +135,7 @@ function formLookDefault(key) {
 /* A `Padding` as CSS spells it -- one to four sizes -- as the four sides. */
 function paddingSides(v) {
     const n = String(v === undefined || v === null ? "" : v).split(/[\s,]+/)
-        .filter((x) => x !== "").map((x) => parseFloat(x) || 0);
+        .filter((x) => x !== "").map((x) => Number.parseFloat(x) || 0);
     if (n.length === 0) return { t: 0, r: 0, b: 0, l: 0 };
     const [t, r = t, b = t, l = r] = n;
     return { t, r, b, l };
@@ -155,7 +155,7 @@ function sidesText(s) {
 function borderWidth(v) {
     for (const x of String(v === undefined || v === null ? "" : v).split(/\s+/)) {
         const m = /^(\d+)(px)?$/.exec(x);
-        if (m) return parseInt(m[1], 10);
+        if (m) return Number.parseInt(m[1], 10);
     }
     return 0;
 }
@@ -490,7 +490,7 @@ export class Designer {
 
     formMargin() {
         const p = (this.root && this.root.properties) || {};
-        return Math.max(0, parseFloat(p.Margin) || 0);
+        return Math.max(0, Number.parseFloat(p.Margin) || 0);
     }
 
     /* The width of the form's `Border`, which insets like the padding does. */
