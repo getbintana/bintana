@@ -648,6 +648,7 @@ const TESTS = [
     /* Beside it, and for the same reason: an `Exec.Wait` up front, then a
      * child whose handler lands on a later turn, which `waiting` counts. */
     "DesktopOpenUri",
+    "DesktopOpenFile",
     /* Blocking too, and in the same group: it runs children with `Exec.Wait`
      * to see a project's own id answered, and a bad one refused. */
     "ApplicationId",
@@ -5309,21 +5310,12 @@ class Form1 extends Form {
 
         /* --- and handing one to the desktop ------------------------------
          *
-         * `Desktop.OpenFile` answers before the file is open: launching is
-         * asynchronous and the program that opens it is somebody else's, so
-         * what it promises is that the request was made. The one failure a
-         * caller can do something about -- there is no such file -- is refused
-         * here; anything after that goes to the log, named.
+         * Only the refusals here, which throw before anything is launched. The
+         * launch itself is `DesktopOpenFile`'s, in a child with no session
+         * bus: from this process it reached the person's own desktop, and
+         * opened this file in their editor at every run.
          */
-        let refused = false;
-        if (Environment.OS === "Windows") {
-            Console.WriteLine("  (skipping the real Desktop.OpenFile: Windows would run the .js with WScript)");
-        } else {
-            try { Desktop.OpenFile(js); } catch (e) { refused = true; }
-            eq("opening a file that is there is not refused", refused, false);
-        }
-
-        throws("one that is not there is",
+        throws("a file that is not there is refused before anything is launched",
                () => Desktop.OpenFile(File.Join(Application.Directory, "no-such-file")));
         throws("and so is asking for nothing", () => Desktop.OpenFile());
     }
@@ -28116,6 +28108,91 @@ export class UriChild extends Form {
     }
 
     /*
+     * **A file handed to the desktop reaches the program the desktop opens
+     * that kind with** -- in a child that cannot reach the person's desktop:
+     * no session bus (so no portal, and the runtime's own no-bus road),
+     * `GDK_DEBUG=no-portals`, and XDG directories of its own where the only
+     * handler for `text/plain` is a script that writes down what it was given.
+     * The suite's own process shares the person's session bus, and this test
+     * used to launch from it: `WidgetsForm.js` opened in their editor, on their
+     * screen, at every run (GNOME Builder, D-Bus-activated, 2026-12-01).
+     */
+    testDesktopOpenFile() {
+        if (Environment.OS === "Windows") {
+            Console.WriteLine("  (skipping the OpenFile round trip: the handler is an XDG desktop entry)");
+            return;
+        }
+
+        const root   = File.Join(SCRATCH, "openfile");
+        const data   = File.Join(root, "data");
+        const config = File.Join(root, "config");
+        const proj   = File.Join(root, "child");
+        const said   = File.Join(root, "said.txt");
+        const script = File.Join(root, "handler.sh");
+        const probe  = File.Join(root, "a note with spaces.txt");
+        if (File.IsDir(root)) Directory.DeleteTree(root);
+        Directory.Make(config);
+        Directory.Make(proj);
+        File.Save(probe, "hello\n");
+
+        File.Save(script, "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"" + said + "\"\n");
+        Exec.Wait(["chmod", "+x", script], { Timeout: 20000 });
+
+        Desktop.Entries.Write(File.Join(data, "applications", "bta-file-probe.desktop"), {
+            "Desktop Entry": {
+                Type:      "Application",
+                Name:      "Bta file probe",
+                Exec:      Desktop.Entries.Exec([script]) + " %f",
+                MimeType:  "text/plain;",
+                NoDisplay: "true",
+            },
+        });
+        File.Save(File.Join(config, "mimeapps.list"),
+                  "[Default Applications]\ntext/plain=bta-file-probe.desktop\n");
+
+        File.SaveJson(File.Join(proj, "project.btp"),
+                      { name: "FileChild", id: "io.github.getbintana.FileChild",
+                        startup: "FileChild" });
+        File.Save(File.Join(proj, "FileChild.js"), `"use strict";
+export class FileChild extends Form {
+    Form_Open() {
+        this.Visible = false;
+        Desktop.OpenFile(${JSON.stringify(probe)});
+        Console.WriteLine("requested");
+        /* The launch is asynchronous: stay until the handler has written. */
+        let left = 1000;
+        const wait = () => {
+            if (File.Exists(${JSON.stringify(said)}) || --left <= 0) Application.Quit(0);
+            else Timer.After(10, wait);
+        };
+        wait();
+    }
+}
+`);
+
+        const lines = [];
+        Exec([Application.Executable, proj],
+             { Environment: { XDG_DATA_HOME: data, XDG_CONFIG_HOME: config,
+                              GDK_DEBUG: "no-portals",
+                              DBUS_SESSION_BUS_ADDRESS: "unix:path=" + File.Join(root, "no-bus") },
+               Timeout: 30000 },
+             (line) => lines.push(line),
+             (code) => {
+                 eq("a program that opens a file runs", code, 0);
+                 check("the request was made, not refused",
+                       lines.includes("requested"), lines.join("\n"));
+                 check("the desktop's handler for its type ran",
+                       File.Exists(said), lines.join("\n"));
+                 if (File.Exists(said))
+                     eq("and it was given the file, spaces and all", File.Load(said),
+                        probe + "\n");
+                 if (File.IsDir(root)) Directory.DeleteTree(root);
+                 waiting--;
+             });
+        waiting++;
+    }
+
+    /*
      * **A button's caption can give up its tail instead of widening it.** Its
      * natural width is its words, and placed by position nothing caps them:
      * examples/camera's link to the last file, a timestamped name, made the
@@ -38713,7 +38790,12 @@ function Main() {
      * The run held its callback until `done`, which never comes when the
      * program ends first, so `JS_FreeRuntime` found the callback alive and
      * aborted: exit 134, after the program had done everything it meant to.
-     * A child, because the question is how a process ends.
+     * A child, because the question is how a process ends -- **and a child
+     * with no session bus**: on the suite's bus, which is the person's, the
+     * print portal drew the dialog on their screen for the 300 ms it lived
+     * (`xdg-desktop-portal-gtk`'s "Failed to associate portal window" in their
+     * journal at every run, 2026-12-01). With no bus and no portals GTK draws
+     * its own, on the virtual display the child inherits.
      */
     testPrintAtQuit() {
         if (Environment.OS === "Windows") {
@@ -38746,7 +38828,10 @@ class PQ extends Form {
         const said = [];
 
         waiting++;
-        Exec([Application.Executable, proj], { Timeout: 20000 },
+        Exec([Application.Executable, proj],
+             { Timeout: 20000,
+               Environment: { GDK_DEBUG: "no-portals",
+                              DBUS_SESSION_BUS_ADDRESS: "unix:path=" + File.Join(proj, "no-bus") } },
              (line) => said.push(line),
              (code) => {
                  waiting--;

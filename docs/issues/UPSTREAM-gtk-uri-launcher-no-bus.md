@@ -17,6 +17,9 @@ there is no portal to go through, so the address goes to
 context -- which is what a GTK that does not crash does in that case. With a
 bus, `GtkUriLauncher` as before, so a sandbox still goes through the portal.
 
+`Desktop.OpenFile` takes the same road with the file's URI: outside a portal
+GTK's file launcher goes through `gtk_show_uri_full` too.
+
 It works, but it is a second road: the GIO branch is the one the suite
 round-trips (its child has no bus, so no portal on the shared session bus can
 draw on the person's own display), and the `GtkUriLauncher` branch is not

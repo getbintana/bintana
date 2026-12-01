@@ -1133,7 +1133,7 @@ static JSValue shortcut_uninstall(JSContext *ctx, JSValueConst this_val,
  * `g_app_info_launch_default_for_uri_async` directly, which is what a GTK that
  * does not crash does in that case. Found on CI's `no-libxml` job (Ubuntu
  * 24.04, no session bus) and reproduced in that image under gdb;
- * `docs/issues/ISSUE-gtk-uri-launcher-no-bus.md` keeps it until the GTK floor
+ * `docs/issues/UPSTREAM-gtk-uri-launcher-no-bus.md` keeps it until the GTK floor
  * passes the fix.
  */
 #ifndef BTA_HEADLESS
@@ -1272,6 +1272,14 @@ static JSValue desktop_open_uri(JSContext *ctx, JSValueConst this_val,
  * the failure a caller can do something about; anything after that goes to the
  * log, named. A `main` has no desktop in either host, and is refused the way
  * `OpenUri` refuses it.
+ *
+ * **With no session bus it does not go near GTK either**, for `OpenUri`'s
+ * reason: outside a portal GTK's launcher goes through `gtk_show_uri_full`,
+ * which is where 4.14 crashes with no bus. The file's URI goes to
+ * `g_app_info_launch_default_for_uri_async` directly. That is also the road
+ * `tests/widgets`' `DesktopOpenFile` round-trips, in a child with no bus --
+ * the suite's own process shares the person's bus, and a launch from it opened
+ * the test's own source in their editor on their screen at every run.
  */
 #ifndef BTA_HEADLESS
 static void on_file_launched(GObject *source, GAsyncResult *result, gpointer data)
@@ -1310,6 +1318,23 @@ static JSValue desktop_open_file(JSContext *ctx, JSValueConst this_val,
         return JS_ThrowPlainError(ctx, "Desktop.OpenFile needs a desktop, and a "
                                        "project's main has none");
     }
+
+#ifndef G_OS_WIN32
+    /* No bus, no portal -- and GTK 4.14 crashes looking for one. */
+    if (!session_bus_reachable()) {
+        GdkAppLaunchContext *launch =
+            gdk_display_get_app_launch_context(gdk_display_get_default());
+        GFile *local = g_file_new_for_path(path);
+        char  *uri   = g_file_get_uri(local);   /* on_uri_launched_gio frees it */
+
+        g_app_info_launch_default_for_uri_async(uri, G_APP_LAUNCH_CONTEXT(launch),
+                                                NULL, on_uri_launched_gio, uri);
+        g_object_unref(local);
+        g_object_unref(launch);
+        JS_FreeCString(ctx, path);
+        return JS_UNDEFINED;
+    }
+#endif
 
     GFile           *file     = g_file_new_for_path(path);
     GtkFileLauncher *launcher = gtk_file_launcher_new(file);

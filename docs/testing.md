@@ -1,7 +1,7 @@
 # Testing
 
 ```sh
-./tests/run.sh                          # all seven projects, 12424 assertions
+./tests/run.sh                          # all seven projects, 12427 assertions
 ./tests/run.sh widgets                  # one project
 ./tests/run.sh widgets record           # one test of it
 ./tests/run.sh ide designer             # one project, stopping after a phase of it
@@ -905,6 +905,11 @@ launcher with no display.
 `DecorationLayout`, `IconFolders` and `OnSecondInstance` answer what the
 documentation promises in a `main` of either host, and refuse a wrong argument
 there as in a window.
+
+**A file handed to the desktop reaches its handler** (`tests/widgets`'
+`DesktopOpenFile`), in a child with no session bus and a private `text/plain`
+handler that writes down the path it was given -- spaces and all -- so nothing
+opens on the person's desktop.
 
 **A global's method read as a property is named** by `bintana check
 tests/headless/projects/methodread`, in both hosts: `Printer.Names.length`, an

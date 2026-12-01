@@ -405,6 +405,26 @@ rest is JavaScript over the elements API.
   never launched by the suite. The same holds for `Document.follow` in the
   IDE, which only logs an address because `tests/ide` follows
   `https://example.org` through it.
+- **`Desktop.OpenFile` from the suite's own process opened the person's
+  editor**, the paragraph above notwithstanding: `testFileInfo` handed
+  `WidgetsForm.js` to it, from the process that shares their bus, and GNOME
+  Builder was D-Bus-activated on their screen at every run of `tests/widgets`
+  (seven times in one day, 2026-12-01, found in `journalctl --user`). The launch
+  is `testDesktopOpenFile`'s now, in a child built like `testDesktopOpenUri`'s
+  with a private `text/plain` handler; `FileInfo` keeps only the refusals,
+  which throw before anything launches. **The check that it holds is the
+  journal**: count `Started dbus-:1.2-org.gnome.Builder` (or whatever opens the
+  type) before and after a run. And `OpenFile` takes `OpenUri`'s no-bus road
+  too -- GTK's file launcher goes through the same `gtk_show_uri_full`.
+- **A child is no better than the suite if it keeps the bus.**
+  `testPrintAtQuit` ran its child on a virtual display and still showed a
+  print dialog on the person's screen: the child inherited the session bus,
+  and the print portal draws where *its* display is
+  (`xdg-desktop-portal-gtk: Failed to associate portal window with parent
+  window`, at every run). A child that opens a dialog, a chooser or a launcher
+  gets `DBUS_SESSION_BUS_ADDRESS` at a socket that is not there and
+  `GDK_DEBUG=no-portals`. Counted the same day: one run of `tests/widgets`
+  reached the desktop twice before, none after.
 - **And with no session bus, GTK 4.14's launcher crashes.** The first push of
   `Desktop.OpenUri` was red on CI's `no-libxml` job: the child exited -1 with
   nothing printed. Reproduced in `ubuntu:24.04` with that job's packages

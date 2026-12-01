@@ -34,6 +34,10 @@ three controls, a handler, a run -- and what got in the way.
   something declare what (`Csv.Parse`, `Dictionary.Keys`, `Regex.Match`…).
 - `Console.IsTerminal` is `Console.OutputIsTerminal`, beside
   `InputIsTerminal` and `ErrorIsTerminal`.
+- **`Desktop.OpenFile` with no session bus goes to GIO directly**, as
+  `OpenUri` already did: GTK 4.14's launcher crashes looking for the portal
+  there. And the suite no longer opens its own source in the developer's
+  editor: the launch is a test of its own, in a child with no bus.
 - **`bintana check` names a method read as a property** on a global:
   `Printer.Names.length`, `Screen.Monitors[0]`, `for (… of
   Application.Globals)` -- "is a method: write Printer.Names()". The call,
