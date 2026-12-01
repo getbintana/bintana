@@ -538,8 +538,9 @@ throw, or takes an argument is a method, even when it answers a list:
 that would only start an action is a method too. `Connection.Tables` was a
 read-only property until the 2026-12-01 audit, and the IDE carried a comment
 warning that it was "a property, not a verb", because every other "list what
-you have" answer here is a call. `PdfDocument.Signatures` and `Printer.Names`
-still break the rule and are left for when either is next changed.
+you have" answer here is a call. `PdfDocument.Signatures()`, `Printer.Names()`
+and `Printer.Default()` went the same way: each verifies or asks the print
+system at every call. `Printer.Papers` stays a property, a fixed table.
 
 **One verb, one name, on the object it acts on.** A file read or written goes on
 `File` (`File.LoadCsv`, like `File.LoadJson`); text in and text out goes on the

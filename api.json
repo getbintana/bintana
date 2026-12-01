@@ -16957,11 +16957,11 @@
         },
         {
           "Name": "Signatures",
-          "Kind": "ReadOnly",
-          "Params": -1,
-          "Signature": "",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
           "Returns": "object[]",
-          "Doc": "the signatures in it, **verified**: `{ Field, Signer, Issuer, Time, Signature, Certificate }` each -- the signer's and the issuer's common names, and when it was signed. `Signature` is whether the signed bytes are intact -- `Valid`, `Altered` (changed after signing), `Invalid`, `Unreadable`, `Missing` (an empty field, with `Time` null), `NotVerified`, `Error`; `Certificate` is whether this machine trusts the signer -- `Trusted`, `UntrustedIssuer` (self-signed, or a CA the system store lacks), `UnknownIssuer`, `Revoked`, `Expired`, `NotVerified` (an altered signature's is not looked at), `Error`. No OCSP: nothing goes over the network unasked. Needs poppler 23.07 (`CanRead`); an older one says so",
+          "Doc": "the signatures in it, **verified**, and verified again at every call (a method, since it checks the bytes and the certificates): `{ Field, Signer, Issuer, Time, Signature, Certificate }` each -- the signer's and the issuer's common names, and when it was signed. `Signature` is whether the signed bytes are intact -- `Valid`, `Altered` (changed after signing), `Invalid`, `Unreadable`, `Missing` (an empty field, with `Time` null), `NotVerified`, `Error`; `Certificate` is whether this machine trusts the signer -- `Trusted`, `UntrustedIssuer` (self-signed, or a CA the system store lacks), `UnknownIssuer`, `Revoked`, `Expired`, `NotVerified` (an altered signature's is not looked at), `Error`. No OCSP: nothing goes over the network unasked. Needs poppler 23.07 (`CanRead`); an older one says so",
           "Native": true
         },
         {
@@ -17030,20 +17030,20 @@
       "Members": [
         {
           "Name": "Default",
-          "Kind": "ReadOnly",
-          "Params": -1,
-          "Signature": "",
-          "Returns": "",
-          "Doc": "the one it would use. `\"\"` when none is marked, **`null`** when it cannot ask",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "string",
+          "Doc": "the one it would use. `\"\"` when none is marked, **`null`** when it cannot ask. A method, asking as `Names()` does",
           "Native": true
         },
         {
           "Name": "Names",
-          "Kind": "ReadOnly",
-          "Params": -1,
-          "Signature": "",
-          "Returns": "",
-          "Doc": "the printers this session can reach. `[]` for a machine with none, **`null`** for a session that cannot ask",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "string[]",
+          "Doc": "the printers this session can reach. `[]` for a machine with none, **`null`** for a session that cannot ask. A method: it asks the print system (CUPS, the spooler) every time, and waits for the answer",
           "Native": true
         },
         {
@@ -20989,11 +20989,11 @@
         },
         {
           "Name": "Signatures",
-          "Kind": "ReadOnly",
-          "Params": -1,
-          "Signature": "",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
           "Returns": "object[]",
-          "Doc": "the signatures in it, **verified**: `{ Field, Signer, Issuer, Time, Signature, Certificate }` each -- the signer's and the issuer's common names, and when it was signed. `Signature` is whether the signed bytes are intact -- `Valid`, `Altered` (changed after signing), `Invalid`, `Unreadable`, `Missing` (an empty field, with `Time` null), `NotVerified`, `Error`; `Certificate` is whether this machine trusts the signer -- `Trusted`, `UntrustedIssuer` (self-signed, or a CA the system store lacks), `UnknownIssuer`, `Revoked`, `Expired`, `NotVerified` (an altered signature's is not looked at), `Error`. No OCSP: nothing goes over the network unasked. Needs poppler 23.07 (`CanRead`); an older one says so",
+          "Doc": "the signatures in it, **verified**, and verified again at every call (a method, since it checks the bytes and the certificates): `{ Field, Signer, Issuer, Time, Signature, Certificate }` each -- the signer's and the issuer's common names, and when it was signed. `Signature` is whether the signed bytes are intact -- `Valid`, `Altered` (changed after signing), `Invalid`, `Unreadable`, `Missing` (an empty field, with `Time` null), `NotVerified`, `Error`; `Certificate` is whether this machine trusts the signer -- `Trusted`, `UntrustedIssuer` (self-signed, or a CA the system store lacks), `UnknownIssuer`, `Revoked`, `Expired`, `NotVerified` (an altered signature's is not looked at), `Error`. No OCSP: nothing goes over the network unasked. Needs poppler 23.07 (`CanRead`); an older one says so",
           "Native": true
         },
         {

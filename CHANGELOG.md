@@ -51,9 +51,12 @@ three controls, a handler, a run -- and what got in the way.
   `Application.Version`; the global is gone and its `ReferenceError` names the
   member.
 - **`Connection.Tables()` is a method** (SQLite and ODBC), as the
-  `Connection` part's already was: it asks the database every time. The rule
-  -- a property is state the object holds, a method asks -- is in
-  `docs/extending.md`.
+  `Connection` part's already was: it asks the database every time. So are
+  `PdfDocument.Signatures()`, which verifies the bytes and the certificates at
+  every call, and `Printer.Names()` and `Printer.Default()`, which ask the
+  print system and wait. Code that read them as properties now holds a
+  function: `doc.Signatures.length` is `undefined`. The rule -- a property is
+  state the object holds, a method asks -- is in `docs/extending.md`.
 - **`print` is gone: a line of output is `Console.WriteLine`.** `print` was
   the runtime's first line writer, a bare global from before there was a
   `Console` to put it in. A program that still calls it stops with

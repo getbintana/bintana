@@ -253,7 +253,7 @@ class PdfForm extends Form {
      * certificate it carries. Whether that certificate is one to trust is
      * another question, and not one a file can answer about itself. */
     signatures(doc) {
-        const list = doc.Signatures;
+        const list = doc.Signatures();
         LstSigns.Clear();
         for (const s of list) {
             const state = s.Signature === "Valid" ? Locale.Text("intact") : String(s.Signature);

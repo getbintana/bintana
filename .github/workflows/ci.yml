@@ -247,7 +247,7 @@ jobs:
         run: ./tests/run.sh
 
   # A fourth job, and the second optional half of an optional dependency:
-  # `Printer.Names` and `Printer.Default` without GTK's Unix print backend.
+  # `Printer.Names()` and `Printer.Default()` without GTK's Unix print backend.
   # Printing itself is core GTK and works either way; those two questions are
   # `gtk4-unix-print`, and a build without it refuses them with a sentence rather
   # than answering an empty list that cannot be told apart from a machine with no

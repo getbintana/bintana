@@ -959,7 +959,7 @@ disagree.
   guards in `CMakeLists.txt` -- plus `runtime/src/bta_desktop.c`, which compiles
   there and means nothing there, and `BTA_HAVE_UNIX_PRINT` in
   `runtime/src/bta_printer.c`, which is off there: printing itself works through
-  GTK's Win32 backend, and `Printer.Names`/`Printer.Default` ask Win32's
+  GTK's Win32 backend, and `Printer.Names()`/`Default()` ask Win32's
   `EnumPrintersW`/`GetDefaultPrinterW`; the Unix module is the `GtkPrinter`
   enumeration road only. They compile on a Windows machine with the MSYS2
   UCRT64 tree [`tools/windows-build-tree.sh`](../../tools/windows-build-tree.sh)
@@ -1808,6 +1808,13 @@ what to keep:
   member is matched on the member alone and hinted "if it is a Toast", and a
   hint inside a *caught* error would need a second engine hook; it was not
   worth a patch while `check` names it before any run.
+- **A row for a common word reports the program's own variables** unless
+  `check` asks about scope: `document` became a row and bintana-draw's
+  `const document = new Document(); document.names.push(…)` was reported.
+  `curated` now reports a bare retired name only on a line where
+  `Application.FreeNames` says it is free (a dotted row's head is a global the
+  runtime has, never free, so those skip the question); `unresolved` reports
+  one that is read and not called. The fixture has both shapes.
 - **A property turned into a method fails late and far away**: `db.Tables.some`
   is `db.Tables has no function some`, and no row can catch it, since the
   member is still there. `ConnectionPart.Tables()` called the getter as a
@@ -16473,8 +16480,9 @@ throw, or takes an argument is a method, even when it answers a list:
 that would only start an action is a method too. `Connection.Tables` was a
 read-only property until the 2026-12-01 audit, and the IDE carried a comment
 warning that it was "a property, not a verb", because every other "list what
-you have" answer here is a call. `PdfDocument.Signatures` and `Printer.Names`
-still break the rule and are left for when either is next changed.
+you have" answer here is a call. `PdfDocument.Signatures()`, `Printer.Names()`
+and `Printer.Default()` went the same way: each verifies or asks the print
+system at every call. `Printer.Papers` stays a property, a fixed table.
 
 **One verb, one name, on the object it acts on.** A file read or written goes on
 `File` (`File.LoadCsv`, like `File.LoadJson`); text in and text out goes on the
@@ -17457,7 +17465,7 @@ and a TagLib wrapper worked through.
 # Testing
 
 ```sh
-./tests/run.sh                          # all seven projects, 12290 assertions
+./tests/run.sh                          # all seven projects, 12416 assertions
 ./tests/run.sh widgets                  # one project
 ./tests/run.sh widgets record           # one test of it
 ./tests/run.sh ide designer             # one project, stopping after a phase of it
@@ -18355,6 +18363,23 @@ nothing.
 good one because a `main` has no desktop -- `bintana-gui` runs a `main` without
 initialising GTK, and the guard is what keeps the address from reaching a
 launcher with no display.
+
+**`Application` has the same members with no display**
+(`tests/headless/projects/nodisplay`): `Inhibit`, `HasIcon`, `Icons`, `Theme`,
+`DecorationLayout`, `IconFolders` and `OnSecondInstance` answer what the
+documentation promises in a `main` of either host, and refuse a wrong argument
+there as in a window.
+
+**What the language lacks or renamed is named**, before a run and during one.
+`bintana check tests/headless/projects/retired` gives one line per row of
+`Application.Replacements` the fixture uses -- a bare call, a call through a
+missing object (`console.log`), `Object.keys`, a renamed member (`Text.Escape`),
+a moved one (`File.Open`) and a name read rather than called (`BTA_VERSION`) --
+and nothing for the class methods named `alert` and `fetch`; both hosts give
+the same lines. `tests/headless/projects/renamed` makes one mistake per run,
+uncaught, and the error report names the new spelling for a global's member,
+for one of `Object`'s and, by the member alone, for a toast's; a member nobody
+renamed keeps the engine's sentence and gets no hint.
 
 **The drawing plugin spike** is built and run in the same script: a temporary
 `drawing.so` carrying cairo draws a PDF, and the script prints its time beside

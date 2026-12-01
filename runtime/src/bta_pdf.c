@@ -5,7 +5,7 @@
  *     doc.Pages; doc.Text(1); doc.Draw(painter, 1, w, h);      // reading
  *     doc.AddFields([...]); doc.Encrypt("out.pdf", { ... });     // writing
  *     doc.Sign("signed.pdf", { Certificate, Signer });           // signing
- *     doc.Signatures;                                            // verifying
+ *     doc.Signatures();                                          // verifying
  *
  * **Reading, generically, and nothing that pretends to understand a
  * document.** What a page *says* is its text in reading order, which is
@@ -400,8 +400,10 @@ void bta_pdf_cleanup(void) {}
  * a certificate was revoked goes over the network, and a program reading
  * signatures does not do that unasked. poppler verifies; nothing here does.
  */
-static JSValue pdfdoc_get_signatures(JSContext *ctx, JSValueConst this_val)
+static JSValue pdfdoc_signatures(JSContext *ctx, JSValueConst this_val,
+                                 int argc, JSValueConst *argv)
 {
+    (void)argc; (void)argv;
     PdfDoc *d = doc_of(ctx, this_val);
     if (!d)
         return JS_EXCEPTION;
@@ -1364,8 +1366,9 @@ static const JSCFunctionListEntry pdfdoc_props[] = {
      *   nothing
      */
     JS_CGETSET_MAGIC_DEF("Modified", pdfdoc_get_when, NULL, WHEN_MODIFIED),
-    /* Signatures -> object[]
-     *   the signatures in it, **verified**: `{ Field, Signer, Issuer, Time,
+    /* Signatures() -> object[]
+     *   the signatures in it, **verified**, and verified again at every call
+     *   (a method, since it checks the bytes and the certificates): `{ Field, Signer, Issuer, Time,
      *   Signature, Certificate }` each -- the signer's and the issuer's
      *   common names, and when it was signed. `Signature` is whether the
      *   signed bytes are intact -- `Valid`, `Altered` (changed after
@@ -1377,7 +1380,7 @@ static const JSCFunctionListEntry pdfdoc_props[] = {
      *   looked at), `Error`. No OCSP: nothing goes over the network unasked.
      *   Needs poppler 23.07 (`CanRead`); an older one says so
      */
-    JS_CGETSET_DEF("Signatures", pdfdoc_get_signatures, NULL),
+    JS_CFUNC_DEF("Signatures", 0, pdfdoc_signatures),
     /* PageSize(page) -> { Width, Height }
      *   that page's size in **points**, 72 to the inch; pages need not all be
      *   one size

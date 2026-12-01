@@ -117,7 +117,7 @@ endif()
 # (`poppler_document_get_creation_date_time`); Ubuntu 24.04 has 24.02.
 pkg_check_modules(POPPLER IMPORTED_TARGET poppler-glib>=22.02)
 
-# Optional: `Printer.Names` and `Printer.Default` -- the list of printers and
+# Optional: `Printer.Names()` and `Printer.Default()` -- the list of printers and
 # which one is the default.  It is GTK's **Unix** print backend and ships as a
 # pkg-config module of its own; on Windows GTK opens the system's dialog and
 # publishes no list at all.  Without it `Printer.Send` and `Printer.ToFile`
@@ -592,9 +592,9 @@ endif()
 if(UNIXPRINT_FOUND)
     target_link_libraries(${BTA_GUI_TARGET} PRIVATE PkgConfig::UNIXPRINT)
     target_compile_definitions(${BTA_GUI_TARGET} PRIVATE BTA_HAVE_UNIX_PRINT=1)
-    message(STATUS "gtk4-unix-print ${UNIXPRINT_VERSION}: Printer.Names and Printer.Default can answer")
+    message(STATUS "gtk4-unix-print ${UNIXPRINT_VERSION}: Printer.Names() and Printer.Default() can answer")
 else()
-    message(STATUS "no gtk4-unix-print: Printer.Names and Printer.Default will say so; printing itself is unaffected")
+    message(STATUS "no gtk4-unix-print: Printer.Names() and Printer.Default() will say so; printing itself is unaffected")
 endif()
 
 if(SOUP_FOUND)

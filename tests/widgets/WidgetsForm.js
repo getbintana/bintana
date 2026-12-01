@@ -10585,13 +10585,13 @@ function Main() {
             eq("built without poppler, Sign still signs, calling the Signer once",
                `${calls.join()} ${File.LoadBytes(out).Length > File.LoadBytes(src).Length}`, "32 SHA256 true");
             let said = "";
-            try { w.Signatures; } catch (e) { said = e.message; }
+            try { w.Signatures(); } catch (e) { said = e.message; }
             check("...and reading signatures says which package", said.includes("poppler"), said);
             w.Close();
             return;
         }
         const d = PdfDocument.Load(src);
-        eq("a PDF nobody signed has no signatures", JSON.stringify(d.Signatures), "[]");
+        eq("a PDF nobody signed has no signatures", JSON.stringify(d.Signatures()), "[]");
 
         throws("Sign wants a Signer that is a function",
                () => d.Sign(out, { Certificate: pem }));
@@ -10606,13 +10606,16 @@ function Main() {
         eq("Sign calls the Signer once, with a SHA-256 digest as Bytes",
            calls.join(), "32 SHA256");
         eq("...and leaves the document it was opened from as it was",
-           JSON.stringify(d.Signatures), "[]");
+           JSON.stringify(d.Signatures()), "[]");
         d.Close();
 
         const s = PdfDocument.Load(out);
-        const one = s.Signatures[0] || {};
+        const signed = s.Signatures();
+        const one = signed[0] || {};
         eq("the signed copy has one signature, verified by poppler",
-           `${s.Signatures.length} ${one.Field} ${one.Signature}`, "1 Signature Valid");
+           `${signed.length} ${one.Field} ${one.Signature}`, "1 Signature Valid");
+        eq("Signatures is a method: it verifies at every call",
+           typeof s.Signatures, "function");
         eq("...whose signer and issuer are the certificate's",
            `${one.Signer}/${one.Issuer}`, "Bintana Test/Bintana Test");
         eq("...and whose certificate nobody vouches for: it signed itself",
@@ -10626,14 +10629,14 @@ function Main() {
         s.Sign(out, { Certificate: pem, Signer: signer, Field: "Second",
                       Rect: { Page: 2, X: 300, Y: 80, Width: 200, Height: 50 } });
         eq("a second signature into its own file keeps the object reading it, and both hold",
-           s.Signatures.map((x) => `${x.Field}:${x.Signature}`).join(), "Signature:Valid,Second:Valid");
+           s.Signatures().map((x) => `${x.Field}:${x.Signature}`).join(), "Signature:Valid,Second:Valid");
         let said = "";
         try { s.Sign(out, { Certificate: pem, Signer: signer, Field: "Signature" }); }
         catch (e) { said = e.message; }
         check("a field signed already is never signed over", said.includes("signed already"), said);
         s.Sign(out, { Certificate: pem, Signer: signer });
         eq("...and with no Field named, a third signature takes the next free name, all holding",
-           s.Signatures.map((x) => `${x.Field}:${x.Signature}`).join(),
+           s.Signatures().map((x) => `${x.Field}:${x.Signature}`).join(),
            "Signature:Valid,Second:Valid,Signature2:Valid");
         throws("a Rect on a page that is not there is refused",
                () => s.Sign(out, { Certificate: pem, Signer: signer, Field: "Second2", Rect: { Page: 9, X: 1, Y: 1, Width: 1, Height: 1 } }));
@@ -10648,7 +10651,7 @@ function Main() {
         File.SaveBytes(tampered, bytes.Slice(0, at).Concat(Bytes.FromHex("63"))
                                       .Concat(bytes.Slice(at + 1, bytes.Length)));
         const t = PdfDocument.Load(tampered);
-        eq("a byte changed under a signature reads as Altered", t.Signatures[0].Signature, "Altered");
+        eq("a byte changed under a signature reads as Altered", t.Signatures()[0].Signature, "Altered");
         t.Close();
 
         /* poppler frees, with a closed document, a certificate NSS still
@@ -10662,11 +10665,11 @@ function Main() {
         o.Close();
         const second = PdfDocument.Load(by2);
         eq("another signer's document reads as its own",
-           second.Signatures.map((x) => `${x.Signer}:${x.Certificate}`).join(), "Bintana Test2:UntrustedIssuer");
+           second.Signatures().map((x) => `${x.Signer}:${x.Certificate}`).join(), "Bintana Test2:UntrustedIssuer");
         second.Close();
         const later = PdfDocument.Load(out);
         eq("a certificate read again in a later document answers as it did the first time",
-           later.Signatures.map((x) => x.Certificate).join(), "UntrustedIssuer,UntrustedIssuer,UntrustedIssuer");
+           later.Signatures().map((x) => x.Certificate).join(), "UntrustedIssuer,UntrustedIssuer,UntrustedIssuer");
         later.Close();
 
         /* A report's flow: the field is made empty, then signed by name. */
@@ -10677,14 +10680,14 @@ function Main() {
         f.AddFields([{ Page: 1, Name: "firma", Type: "Signature",
                        Rect: { X: 300, Y: 80, Width: 200, Height: 50 } }]);
         eq("an empty signature field is Missing, with no time and no signer",
-           JSON.stringify(f.Signatures[0]),
+           JSON.stringify(f.Signatures()[0]),
            '{"Field":"firma","Signer":"","Issuer":"","Time":null,"Signature":"Missing","Certificate":"NotVerified"}');
         throws("a field that is not a signature's is refused by name",
                () => { f.AddFields([{ Page: 1, Name: "who", Type: "Text", Rect: { X: 40, Y: 600, Width: 200, Height: 20 } }]);
                        f.Sign(form, { Certificate: pem, Signer: signer, Field: "who" }); });
         f.Sign(form, { Certificate: pem, Signer: signer, Field: "firma" });
         eq("...and signing it by name fills that field, in place",
-           f.Signatures.map((x) => `${x.Field}:${x.Signature}`).join(), "firma:Valid");
+           f.Signatures().map((x) => `${x.Field}:${x.Signature}`).join(), "firma:Valid");
 
         /* The Signer's own failure is the answer, and nothing is left. */
         const refused = File.Join(dir, "refused.pdf");
@@ -10800,14 +10803,14 @@ function Main() {
             d.Sign(at("by-key.pdf"), { Key: p12, Reason: "Key" });
             const s = PdfDocument.Load(at("by-key.pdf"));
             eq("PdfDocument.Sign with a Key signs with it and its certificate",
-               s.Signatures.map((x) => `${x.Signer}:${x.Signature}`).join(), "File Signer:Valid");
+               s.Signatures().map((x) => `${x.Signer}:${x.Signature}`).join(), "File Signer:Valid");
             s.Close();
             said = "";
             try { d.Sign(at("x.pdf"), { Key: Key.Load(at("key.pem")) }); } catch (e) { said = e.message; }
             check("...and a Key with no certificate asks for one beside it", said.includes("needs it given"), said);
             d.Sign(at("by-key2.pdf"), { Key: Key.Load(at("key.pem")), Certificate: File.Load(at("cert.pem")) });
             const s2 = PdfDocument.Load(at("by-key2.pdf"));
-            eq("...which then signs", s2.Signatures.map((x) => x.Signature).join(), "Valid");
+            eq("...which then signs", s2.Signatures().map((x) => x.Signature).join(), "Valid");
             s2.Close();
             d.Close();
         }
@@ -11215,20 +11218,24 @@ function Main() {
          * which is the control flow `Video.Available` exists to prevent. `null`
          * is the third value the argument for throwing was really asking for.
          */
-        const names = Printer.Names;
+        /* Methods since the rule about properties was written: each asks the
+         * print system and waits, which a property read must never do. */
+        eq("Printer.Names and Default are methods",
+           `${typeof Printer.Names} ${typeof Printer.Default}`, "function function");
+        const names = Printer.Names();
+        const chosen = Printer.Default();
 
         if (names === null) {
             check("a build that cannot ask answers null, and says so once",
-                  Printer.Default === null, JSON.stringify(Printer.Default));
+                  chosen === null, JSON.stringify(chosen));
         } else {
-            check("Printer.Names is a list", Array.isArray(names),
+            check("Printer.Names() is a list", Array.isArray(names),
                   JSON.stringify(names));
             check("of names", names.every((n) => typeof n === "string"),
                   JSON.stringify(names));
-            check("and Default is one of them, or the empty string",
-                  typeof Printer.Default === "string" &&
-                  (Printer.Default === "" || names.includes(Printer.Default)),
-                  `${JSON.stringify(Printer.Default)} against ${JSON.stringify(names)}`);
+            check("and Default() is one of them, or the empty string",
+                  typeof chosen === "string" && (chosen === "" || names.includes(chosen)),
+                  `${JSON.stringify(chosen)} against ${JSON.stringify(names)}`);
         }
 
         /*

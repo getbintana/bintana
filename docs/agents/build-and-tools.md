@@ -311,7 +311,7 @@ disagree.
   guards in `CMakeLists.txt` -- plus `runtime/src/bta_desktop.c`, which compiles
   there and means nothing there, and `BTA_HAVE_UNIX_PRINT` in
   `runtime/src/bta_printer.c`, which is off there: printing itself works through
-  GTK's Win32 backend, and `Printer.Names`/`Printer.Default` ask Win32's
+  GTK's Win32 backend, and `Printer.Names()`/`Default()` ask Win32's
   `EnumPrintersW`/`GetDefaultPrinterW`; the Unix module is the `GtkPrinter`
   enumeration road only. They compile on a Windows machine with the MSYS2
   UCRT64 tree [`tools/windows-build-tree.sh`](../../tools/windows-build-tree.sh)

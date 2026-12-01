@@ -27,8 +27,8 @@
  *   every helper the prelude installs. `Desktop.Entries` and
  *   `Desktop.Shortcut` are the nested owners and they are declared below,
  *   because finding them would mean reading a property -- and a property may
- *   run code: `Printer.Names` enumerates printers through GTK, which a project
- *   with a `main` does not have.
+ *   run code: `Printer.Names` enumerated printers through GTK, which a project
+ *   with a `main` does not have, until it became a method.
  * - **Libraries** are read out of the repository's own `lib/`, through
  *   `Sources`, so the manifest does not depend on which libraries a machine
  *   happens to have installed. Their events come from the code that raises

@@ -42,7 +42,7 @@
  *
  * ## Asking about the machine
  *
- * `Names` and `Default` use GTK's Unix print backend on Linux
+ * `Names()` and `Default()` use GTK's Unix print backend on Linux
  * (`gtk_enumerate_printers`) and Win32's `EnumPrintersW`/`GetDefaultPrinterW`
  * on Windows. GTK's Windows backend opens the system's own dialog and publishes
  * no `GtkPrinter` list, which is why the Win32 calls are here and not in GTK.
@@ -1078,8 +1078,10 @@ static JSValue printer_win32_default(JSContext *ctx)
  * something. The suite had to, and a `try` around a capability question is the
  * control flow `Video.Available` exists to prevent.
  */
-static JSValue printer_get_names(JSContext *ctx, JSValueConst this_val)
+static JSValue printer_names(JSContext *ctx, JSValueConst this_val,
+                             int argc, JSValueConst *argv)
 {
+    (void)this_val; (void)argc; (void)argv;
 #if defined(BTA_HAVE_UNIX_PRINT)
     Enumeration e = { ctx, JS_NewArray(ctx), NULL, 0 };
 
@@ -1098,8 +1100,10 @@ static JSValue printer_get_names(JSContext *ctx, JSValueConst this_val)
  * can be asked and has nothing marked as the one to use is a different answer
  * from a machine that cannot be asked.
  */
-static JSValue printer_get_default(JSContext *ctx, JSValueConst this_val)
+static JSValue printer_default(JSContext *ctx, JSValueConst this_val,
+                               int argc, JSValueConst *argv)
 {
+    (void)this_val; (void)argc; (void)argv;
 #if defined(BTA_HAVE_UNIX_PRINT)
     Enumeration e = { ctx, JS_UNDEFINED, NULL, 0 };
 
@@ -1107,7 +1111,7 @@ static JSValue printer_get_default(JSContext *ctx, JSValueConst this_val)
 
     /* `""` and not null: there is a machine, and it has no printer set as the
      * one to use. A program that wants to know whether there is any asks
-     * `Names`. */
+     * `Names()`. */
     JSValue r = JS_NewString(ctx, e.chosen ? e.chosen : "");
     g_free(e.chosen);
     return r;
@@ -1137,11 +1141,12 @@ static JSValue printer_get_papers(JSContext *ctx, JSValueConst this_val)
 }
 
 static const JSCFunctionListEntry printer_props[] = {
-    /* Names
+    /* Names() -> string[]
      *   the printers this session can reach. `[]` for a machine with none,
-     *   **`null`** for a session that cannot ask
+     *   **`null`** for a session that cannot ask. A method: it asks the print
+     *   system (CUPS, the spooler) every time, and waits for the answer
      */
-    JS_CGETSET_DEF("Names",   printer_get_names,   NULL),
+    JS_CFUNC_DEF("Names",   0, printer_names),
     /* Papers
      *   `{ A4: { Width, Height }, Letter: …, A5: … }`, in whole **points** --
      *   the standard sizes, the same table in every host, so a document
@@ -1149,11 +1154,11 @@ static const JSCFunctionListEntry printer_props[] = {
      *   the handler here
      */
     JS_CGETSET_DEF("Papers",  printer_get_papers,  NULL),
-    /* Default
+    /* Default() -> string
      *   the one it would use. `""` when none is marked, **`null`** when it
-     *   cannot ask
+     *   cannot ask. A method, asking as `Names()` does
      */
-    JS_CGETSET_DEF("Default", printer_get_default, NULL),
+    JS_CFUNC_DEF("Default", 0, printer_default),
     /* Send(area, [setup], cb)
      *   the print dialog, then a printer. **Async**: it returns at once and
      *   `cb({ Copies, From, To })` arrives when something was printed. The
