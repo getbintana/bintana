@@ -4308,6 +4308,9 @@ class Match {
 GLOBAL.Regex = class Regex {
 
     #re;
+    #sticky;      /* the same pattern anchored, for IsMatchAt; made when asked */
+    #source;
+    #flags;
     #pattern;
     #unicode;
 
@@ -4324,6 +4327,8 @@ GLOBAL.Regex = class Regex {
              * failed to compile is not the text anyone can go and look at. */
             throw new SyntaxError(`Regex: ${e.message} -- in ${JSON.stringify(written)}`);
         }
+        this.#source  = source;
+        this.#flags   = flags;
         this.#pattern = written;
         this.#unicode = flags.includes("u");
     }
@@ -4339,6 +4344,41 @@ GLOBAL.Regex = class Regex {
     IsMatch(text) {
         this.#re.lastIndex = 0;
         return this.#re.test(String(text));
+    }
+
+    /*
+     * Whether the pattern matches **starting exactly at** `index`.
+     *
+     * The question a scanner asks beside a name -- "is what follows `.length`
+     * or `[`", "is what comes before `of `" -- and the one the rest of `Regex`
+     * could not answer without a copy: `Match(text, start)` searches *from*
+     * `start`, and anchoring meant `^` on `text.slice(index)` or `$` on
+     * `text.slice(0, index)`, a copy and a scan of the file per question.
+     * `bintana check` did exactly that at every use of a global's method and
+     * took six minutes over a 40 000-line file (docs/agents/profiling.md).
+     * This is RegExp's sticky flag, on a second compiled copy made the first
+     * time it is asked, so nothing is copied; what comes *before* `index` is a
+     * lookbehind -- `(?<=\bof[ \t]+)` matches empty at the place it is asked.
+     *
+     * `index` is a position as `Match.Index` gives one (a UTF-16 offset); one
+     * outside the text answers false, and one that is not a whole number is
+     * refused rather than read as 0.
+     */
+    /**
+     * whether it matches starting exactly at `index` -- the text is not copied,
+     * and what must come before is a lookbehind: `(?<=\bof )`
+     * @returns {boolean}
+     */
+    IsMatchAt(text, index) {
+        if (typeof index !== "number" || !Number.isInteger(index))
+            throw new TypeError(`Regex.IsMatchAt: the index is a whole number, not ${
+                index === undefined ? "missing" : JSON.stringify(index)}`);
+        const subject = String(text);
+        if (index < 0 || index > subject.length) return false;
+
+        if (!this.#sticky) this.#sticky = new RegularExpression(this.#source, `${this.#flags}y`);
+        this.#sticky.lastIndex = index;
+        return this.#sticky.test(subject);
     }
 
     /* The first match at or after `start`, or `null`. */

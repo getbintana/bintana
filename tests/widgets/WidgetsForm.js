@@ -773,7 +773,7 @@ const TESTS = [
     "RowList", "RowFilter", "Reveal", "PropertyOptions", "CssNode", "TabAction", "Popover", "Image", "Switcher", "Reorder", "Aspect",
     "Removal", "AddMoves", "NumericSetters", "MissingArgs", "StrictArgs",
     "Caption", "LabelWrap", "LabelEllipsize", "ChildRefs", "DragDrop", "Errors", "Component", "Namespace", "FormScope",
-    "CuratedLanguage", "ReferenceHint", "NotAFunction", "LongAppend", "StringSearch", "StyleSameValue", "StyleIsLocal", "Dictionary", "Csv", "Regex", "Bytes", "Hash", "Cipher", "Random", "Gzip", "Zlib", "Zip", "ZipWrite", "Screen", "JsonFiles", "XmlFiles", "XmlWrite", "XmlRecord", "XmlOrder", "XmlSchema", "Keyring", "Log", "Privilege", "Apply", "TimerShorthand", "Terminal", "Console",
+    "CuratedLanguage", "ReferenceHint", "NotAFunction", "LongAppend", "StringSearch", "StyleSameValue", "StyleIsLocal", "StyleNoAccumulation", "Dictionary", "Csv", "Regex", "Bytes", "Hash", "Cipher", "Random", "Gzip", "Zlib", "Zip", "ZipWrite", "Screen", "JsonFiles", "XmlFiles", "XmlWrite", "XmlRecord", "XmlOrder", "XmlSchema", "Keyring", "Log", "Privilege", "Apply", "TimerShorthand", "Terminal", "Console",
     "Settings", "Parts", "PartSurface", "Timer", "ArgumentRefusals", "Icons", "Font", "Style", "Radius", "Padding", "Shadow", "StyleRule",
     "Toast",
     "ColorButton",
@@ -19733,6 +19733,44 @@ class Form1 extends Form {
               crowded < quiet * 3 + 20, `${crowded} ms among them against ${quiet} ms alone`);
     }
 
+    /*
+     * **The hundredth time costs what the first did.** A styled tree built,
+     * shown and dropped, over and over: the late rounds must cost about what
+     * the early ones did. Not a test of one mechanism but of the shape every
+     * process-wide table keyed by a widget can take -- filled when a control
+     * is made, emptied only when the collector finalises it, and a dropped
+     * control is a cycle with its form that only the cycle collector frees.
+     * The appearance stylesheet was that (2896 rules after one `tests/ide`
+     * phase, reloaded whole at each change); it showed only as a phase taking
+     * four times as long late in a run as alone. Here it is one test.
+     */
+    testStyleNoAccumulation() {
+        /* A form of its own each round, never shown, and dropped: its
+         * controls point at it and it holds them, so what is dropped is a
+         * cycle -- the designer's case. A panel added to this form and removed
+         * again is not: its controls point at a form that is alive, and
+         * reference counting frees them at once, so with that shape this test
+         * passed on the runtime that had the bug. */
+        const round = () => {
+            const t = Date.now();
+            const form = new Form();
+            for (let i = 0; i < 20; i++) {
+                const l = new Label();
+                form.Add(l);
+                l.Background = `rgb(${i}, 10, 20)`;
+                l.Foreground = "rgb(250, 250, 250)";
+            }
+            return Date.now() - t;
+        };
+        const times = [];
+        for (let i = 0; i < 40; i++) times.push(round());
+        const sum   = (a) => a.reduce((s, v) => s + v, 0);
+        const early = sum(times.slice(3, 9));
+        const late  = sum(times.slice(34, 40));
+        check("the last rounds of a styled form cost what the first ones did",
+              late < early * 2 + 40, `rounds 35-40 ${late} ms against rounds 4-9 ${early} ms`);
+    }
+
     /* --- a string search, the twelfth fork patch ------------------------------
      *
      * indexOf and includes compared the needle at every position, and the
@@ -20702,6 +20740,31 @@ class Form1 extends Form {
 
         eq("Match can be told where to start",
            new Regex("a").Match("aXa", 1).Index, 2);
+
+        /* --- IsMatchAt: at a place, not from it, and with nothing copied --- */
+        const x = new Regex("x");
+        check("IsMatchAt answers at the place", x.IsMatchAt("ax", 1));
+        check("...and not from it, which is Match's job", !x.IsMatchAt("xa", 1) && !x.IsMatchAt("ax", 0));
+        check("what comes before is a lookbehind",
+              new Regex("(?<=\\bof[ \\t]+)").IsMatchAt("for (p of  X)", 10) &&
+              !new Regex("(?<=\\bof[ \\t]+)").IsMatchAt("for (p in X)", 10));
+        check("a place outside the text is no match",
+              !x.IsMatchAt("x", -1) && !x.IsMatchAt("x", 2));
+        check("the end of the text is a place", new Regex("$").IsMatchAt("ab", 2));
+        throws("an index that is not a whole number is refused", () => x.IsMatchAt("x", "0"));
+        throws("...and so is none", () => x.IsMatchAt("x"));
+        check("it leaves Match where it was", x.Match("axax", 2).Index === 3 && x.IsMatchAt("axax", 1));
+        /* Nothing copied: asking at the head of a long text costs what asking
+         * at the head of a short one does. Held by ratio. */
+        const askAt = (text) => {
+            const t = Date.now();
+            for (let i = 0; i < 3000; i++) x.IsMatchAt(text, i % 50);
+            return Date.now() - t;
+        };
+        const shortAsk = askAt("a".repeat(100));
+        const longAsk  = askAt("a".repeat(1000000));
+        check("asking at a place does not read the rest of the text",
+              longAsk < shortAsk * 4 + 30, `${longAsk} ms on 1 MB against ${shortAsk} ms on 100 bytes`);
 
         /* --- Replace --- */
         const pair = new Regex("(?<key>\\w+)=(\\d+)");

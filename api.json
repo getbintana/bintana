@@ -17410,6 +17410,15 @@
           "Native": false
         },
         {
+          "Name": "IsMatchAt",
+          "Kind": "Method",
+          "Params": 2,
+          "Signature": "(text, index)",
+          "Returns": "boolean",
+          "Doc": "whether it matches starting exactly at `index` -- the text is not copied, and what must come before is a lookbehind: `(?<=\\bof )`",
+          "Native": false
+        },
+        {
           "Name": "Match",
           "Kind": "Method",
           "Params": 1,

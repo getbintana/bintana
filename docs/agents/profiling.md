@@ -233,12 +233,29 @@ tests/runner`). What the start-up costs is in
   `File.Load(`, so the pass was quadratic. `bintana check tests/widgets` (40 000
   lines) took **5 min 51 s**, 340 s of it in that pass, and `tests/headless.sh`
   about 15 minutes; `Live` runs the same pass on the file being typed in. A
-  window of 256 characters each side (`AROUND`) gives the same 13 findings
-  over `tests/widgets` and takes **18.6 s**; `headless.sh` is 91 s. Found by
-  wrapping each pass in a timer -- and **a generator pass times at 0 ms**
-  unless the wrapper drains it, since the work happens while the caller
-  iterates. `tests/ide`'s `modules` phase holds it by ratio (4x the text,
-  red at 271 s against 17 s on the old pass).
+  window of 256 characters each side gave the same 13 findings over
+  `tests/widgets` in **18.6 s**; `headless.sh` is 91 s. The window was the
+  first fix; **`Regex.IsMatchAt(text, index)`** is the one that stays -- the
+  runtime could not ask "does this match *here*" without a copy, so the
+  natural code was the quadratic one. The shapes are asked at the place now,
+  what comes before is a lookbehind (`(?<=\bof[ \t]+)`), and `wordBefore`
+  walks back over the word instead of `$` on the whole prefix; same output,
+  same 18.6 s. Found by wrapping each pass in a timer -- and **a generator
+  pass times at 0 ms** unless the wrapper drains it, since the work happens
+  while the caller iterates. `tests/ide`'s `modules` phase holds it by ratio
+  (4x the text, red at 271 s against 17 s on the old pass), and
+  `testRegex` holds that `IsMatchAt` reads nothing past the place (1 MB of
+  text against 100 bytes).
+- **What a process accumulates is held by one test, whatever the
+  mechanism**: `testStyleNoAccumulation` builds a form of twenty styled
+  controls forty times and drops it, and the last rounds must cost about
+  what the first did. **The shape matters**: a panel added to the test's
+  form and removed again passed on the runtime with the bug, because its
+  controls point at a form that is alive and reference counting frees them
+  at once; a *dropped form* is a cycle (it holds its controls, they point at
+  it) that waits for the cycle collector, which is the designer's case. On
+  the runtime before the per-control providers it fails in 13 s, 3356 ms
+  for rounds 35-40 against 199 ms for rounds 4-9.
 
 - **Each control's appearance is a style provider of its own now, and the
   display-wide sheet the next two paragraphs describe is gone** (2026-12-01).

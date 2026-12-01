@@ -38,6 +38,11 @@ three controls, a handler, a run -- and what got in the way.
   `OpenUri` already did: GTK 4.14's launcher crashes looking for the portal
   there. And the suite no longer opens its own source in the developer's
   editor: the launch is a test of its own, in a child with no bus.
+- **`Regex.IsMatchAt(text, index)`**: whether a match starts exactly at
+  `index`, without copying the text -- the question a scanner asks beside a
+  name, which before meant `^` on `text.slice(index)`, a copy and a scan per
+  question. What must come before a place is a lookbehind, `(?<=\bof )`.
+  `bintana check` asks it that way now.
 - **A control's appearance is its own stylesheet**, so changing one
   control's `Background`, `Foreground`, `Font`, `Padding`, `Radius`,
   `Shadow` or `Border` no longer reloads every styled control's on the
