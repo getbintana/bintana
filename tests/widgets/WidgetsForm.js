@@ -657,6 +657,8 @@ const TESTS = [
     "LibraryTestHost",
     /* Blocking too: a child that closes Object.prototype and tries to add. */
     "ProtectPrototype",
+    /* Blocking too: a child that declares the prelude's own names. */
+    "PreludeSealed",
     /* Blocking too: the key that signs a PDF is openssl's, a child awaited
      * from inside Sign, which calls the Signer while it writes. */
     "PdfSign",
@@ -5742,6 +5744,53 @@ class Form1 extends Form {
      * undone, and a later test in this same process writes a probe onto it on
      * purpose (see `testCuratedLanguage`). The child says what happened.
      */
+    /*
+     * **The prelude's helpers are its own.** rad.js was a script, so every
+     * helper it declared was a name of the program's: a project with a
+     * `function regexFlags` broke every `Regex`, one with a `function
+     * csvDetect` made `Csv.Parse` stop splitting, one with a `const GLOBAL`
+     * did not load ("redeclaration of 'GLOBAL'"), and a project of tests with
+     * a `function runTests` replaced the runner. It is one block now, as
+     * forms.js is. A child declares those names and uses what they used to
+     * break; and here, no helper is among the globals completion is offered.
+     */
+    testPreludeSealed() {
+        for (const helper of ["regexFlags", "csvOptions", "plainData", "sameValue",
+                              "runTests", "localeAmount", "GLOBAL", "ConnectionPart"])
+            check(`${helper} is not a global of the program`,
+                  !Application.Globals().includes(helper));
+
+        const dir = File.Join(SCRATCH, "prelude-sealed");
+        Directory.Make(dir);
+        File.Save(File.Join(dir, "project.btp"), JSON.stringify({
+            id: "io.github.getbintana.test.PreludeSealed",
+            name: "sealed", main: "Main", sources: ["Main.js"],
+        }));
+        File.Save(File.Join(dir, "Main.js"),
+            'const GLOBAL = "mine";\n' +
+            'function regexFlags() { return "zz"; }\n' +
+            'function csvDetect() { return ";"; }\n' +
+            'function plainData() { return null; }\n' +
+            'function runTests() { return "mine"; }\n' +
+            'class Item extends Record { static Fields = { name: Field.Text() }; }\n' +
+            'function Main() {\n' +
+            '    Console.WriteLine("global=" + GLOBAL);\n' +
+            '    Console.WriteLine("regex=" + new Regex("a+").IsMatch("caab"));\n' +
+            '    Console.WriteLine("csv=" + JSON.stringify(Csv.Parse("a,b\\n")));\n' +
+            '    const it = new Item(); it.name = "x";\n' +
+            '    Console.WriteLine("record=" + JSON.stringify(it.Serialize()));\n' +
+            '}\n');
+
+        const ran = Exec.Wait([Application.Executable, dir], { Timeout: 30000 });
+        const out = ran.Output || "";
+        check("a program may declare a name the prelude uses inside", ran.ExitCode === 0, out);
+        check("...a const included", out.includes("global=mine"), out);
+        check("...and Regex is still the runtime's", out.includes("regex=true"), out);
+        check("...and Csv splits", out.includes('csv=[["a","b"]]'), out);
+        check("...and a Record still serialises", out.includes('record={"name":"x"}'), out);
+        Directory.DeleteTree(dir);
+    }
+
     testProtectPrototype() {
         const dir = File.Join(SCRATCH, "protect-proto");
         Directory.Make(dir);
@@ -6402,8 +6451,10 @@ class Form1 extends Form {
            names("function f() { totl = 3; }\n"), "1:totl");
         eq("typeof asks whether a name exists, and is not a use",
            names("function f() { return typeof Later; }\n"), "");
-        eq("the prelude's top-level lexical names are the runtime's (hasOwn)",
-           names("function f(o) { return hasOwn.call(o, 'x'); }\n"), "");
+        /* The prelude is one block now: its helpers are not the program's, so a
+         * program that reaches for one is told, as for any undeclared name. */
+        eq("the prelude's helpers are its own, not the program's (hasOwn)",
+           names("function f(o) { return hasOwn.call(o, 'x'); }\n"), "1:hasOwn");
         eq("a name the language took away is not answered",
            names("function f() { setTimeout(() => 0, 1); }\n"), "1:setTimeout");
         eq("in a script, the file's own top-level names are free",
@@ -12394,7 +12445,7 @@ class Form1 extends Form {
         /* The order is the person's, not the form's: never written down. */
         const node = t.Serialize(true);
         eq("a .form carries Reorderable", node.properties.Reorderable, true);
-        eq("and not the order", hasOwn.call(node.properties, "ColumnOrder"), false);
+        eq("and not the order", Dictionary.Has(node.properties, "ColumnOrder"), false);
         t.Delete();
     }
 
@@ -21110,8 +21161,11 @@ function Main() {
      */
     testPartSurface() {
         for (const type of FormPart.Types()) {
-            const cls = FormPart.New(type).constructor.name;
-            const members = Widget.Members(cls);
+            /* The class itself: the parts are the prelude's own and no global
+             * holds them, so asking by name has nothing to resolve. */
+            const klass   = FormPart.New(type).constructor;
+            const cls     = klass.name;
+            const members = Widget.Members(klass);
             for (const prop of FormPart.Properties(type)) {
                 const m = members.find((x) => x.Name === prop);
                 check(`${type}.${prop} is a property of ${cls}`, !!m && m.Kind === "Property",
@@ -21119,6 +21173,10 @@ function Main() {
                 check(`${type}.${prop} says what it is`, !!m && !!m.Doc);
             }
         }
+        eq("Members of a class given is Members of its name",
+           JSON.stringify(Widget.Members(Timer).map((m) => m.Name)),
+           JSON.stringify(Widget.Members("Timer").map((m) => m.Name)));
+        throws("...and a class with no name is refused", () => Widget.Members(class {}));
         eq("the parts are what api.json lists", JSON.stringify(FormPart.Types()),
            JSON.stringify(File.LoadJson(File.Join(Application.Directory, "..", "..", "api.json"))
                               .Parts.map((p) => p.Name)));
@@ -21334,7 +21392,7 @@ function Main() {
               part && part.type === "Timer", JSON.stringify(node.components));
         eq("with the delay that differs", part.properties.Delay, 250);
         check("and not the default Enabled",
-              !hasOwn.call(part.properties, "Enabled"), JSON.stringify(part.properties));
+              !Dictionary.Has(part.properties, "Enabled"), JSON.stringify(part.properties));
 
         const extra = new Timer(5);
         extra.Name = "Extra";

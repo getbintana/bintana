@@ -1622,11 +1622,12 @@ static bool install_globals(BtaApp *app)
      * language and forms.js is everything about widgets.  A Task builds a
      * runtime of its own and evaluates only the first, because
      * `bta_widgets_init` keeps each class's prototype and constructor in a
-     * process-global table that a second runtime would overwrite.  They share
-     * the global lexical scope, so forms.js still sees rad.js's captures --
-     * which is why the order is this one and both run before the hatches
-     * close.  See docs/notes/task-threads.md.
+     * process-global table that a second runtime would overwrite.  Each file
+     * is one block; rad.js hands forms.js its captures through `__prelude__`
+     * and C its test run through `preludeHooks` -- which is why the order is
+     * this one and both run before the hatches close.  See docs/notes/task-threads.md.
      */
+    bta_prelude_hooks_install(ctx, global);
     JSValue r = JS_Eval(ctx, bta_prelude_js, strlen(bta_prelude_js),
                         "<rad.js>", JS_EVAL_TYPE_GLOBAL | JS_EVAL_FLAG_STRICT);
     if (JS_IsException(r))
@@ -1880,6 +1881,7 @@ void bta_app_free(BtaApp *app)
     bta_popover_cleanup();
     bta_forms_cleanup();
     forms_hooks_cleanup(app->ctx);
+    bta_prelude_hooks_free();
     bta_locale_cleanup();
     bta_widgets_cleanup(app->ctx);
     bta_form_scope_clear(app->ctx);
@@ -2148,7 +2150,7 @@ static bool run_tests(BtaApp *app)
     g_ptr_array_free(files, TRUE);
 
     JSValue global = JS_GetGlobalObject(ctx);
-    JSValue fn     = JS_GetPropertyStr(ctx, global, "runTests");
+    JSValue fn     = bta_prelude_hook(ctx, "runTests");
     bool    ok     = JS_IsFunction(ctx, fn);
 
     if (ok) {

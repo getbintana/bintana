@@ -959,6 +959,11 @@ const char *bta_error_plain(void);
  * file, so a `main` under `bintana` and under `bintana-gui` is one language. */
 JSContext *bta_new_context(JSRuntime *rt);
 void       bta_close_hatches(JSContext *ctx);
+/* rad.js's door to C (`preludeHooks`): installed by the hosts that run tests,
+ * read by name, freed before the context goes. bta_language.c. */
+void       bta_prelude_hooks_install(JSContext *ctx, JSValueConst global);
+JSValue    bta_prelude_hook(JSContext *ctx, const char *name);
+void       bta_prelude_hooks_free(void);
 /* What to write instead of a name the language took away: `""` when nothing
  * replaces it, NULL for a name that was never taken. */
 const char *bta_replacement_for(const char *name);

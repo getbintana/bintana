@@ -406,6 +406,9 @@ static bool load_prelude(JSContext *ctx)
 {
     /* The language only. `forms.js` is the widget half, and the console host
      * does not have widgets until `check` loads the metadata document. */
+    JSValue global = JS_GetGlobalObject(ctx);
+    bta_prelude_hooks_install(ctx, global);
+    JS_FreeValue(ctx, global);
     return eval_script(ctx, bta_prelude_js, strlen(bta_prelude_js), "<rad.js>");
 }
 
@@ -543,6 +546,7 @@ static int run_check(int argc, char **argv)
     JS_FreeValue(ctx, global);
 
     if (!load_prelude(ctx)) {
+        bta_prelude_hooks_free();
         JS_FreeContext(ctx);
         JS_FreeRuntime(rt);
         g_ptr_array_unref(libs);
@@ -559,6 +563,7 @@ static int run_check(int argc, char **argv)
     if (!data.meta) {
         fprintf(stderr, "bintana: the check metadata is not installed "
                         "(WidgetMeta.js and widgets.json)\n");
+        bta_prelude_hooks_free();
         JS_FreeContext(ctx);
         JS_FreeRuntime(rt);
         g_ptr_array_unref(libs);
@@ -577,6 +582,7 @@ static int run_check(int argc, char **argv)
     g_free(data.meta);
     g_free(data.data);
     if (!meta_ok) {
+        bta_prelude_hooks_free();
         JS_FreeContext(ctx);
         JS_FreeRuntime(rt);
         g_ptr_array_unref(libs);
@@ -628,6 +634,7 @@ static int run_check(int argc, char **argv)
 
     core_cleanup();
     bta_modules_forget(ctx);
+    bta_prelude_hooks_free();
     JS_FreeContext(ctx);
     JS_FreeRuntime(rt);
     g_ptr_array_unref(libs);
@@ -739,6 +746,7 @@ static int core_pending(void)
  * on their own threads. */
 static void core_cleanup(void)
 {
+    bta_prelude_hooks_free();
     bta_task_cleanup();
     bta_sys_cleanup();
     bta_console_cleanup();
@@ -843,7 +851,7 @@ static bool run_tests_here(JSContext *ctx, const char *dir,
     g_ptr_array_free(files, TRUE);
 
     JSValue global = JS_GetGlobalObject(ctx);
-    JSValue fn     = JS_GetPropertyStr(ctx, global, "runTests");
+    JSValue fn     = bta_prelude_hook(ctx, "runTests");
 
     bool ok = JS_IsFunction(ctx, fn);
     if (ok) {
@@ -1172,6 +1180,7 @@ out:
     JS_FreeValue(ctx, cfg);
     JS_FreeValue(ctx, global);
     bta_modules_forget(ctx);
+    bta_prelude_hooks_free();
     JS_FreeContext(ctx);
     JS_FreeRuntime(rt);
     /* The contract says a plugin's cleanup runs after the context is gone and

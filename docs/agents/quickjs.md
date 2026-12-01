@@ -1237,7 +1237,8 @@ ignored the root's setter answers *ReferenceError: Down is not defined*.
   the reasoning written above it; `Settings` and `Record` are the two that did
   not reach for it, and `Settings` disagreed with itself -- `Keys()` used the
   captured `ownKeys` while `Has` and `Get` beside it used `in`. **Own keys or
-  the prototype answers: `hasOwn.call(bag, key)`, never `key in bag`.**
+  the prototype answers: `hasOwn.call(bag, key)` inside the prelude,
+  `Dictionary.Has(bag, key)` outside it, never `key in bag`.**
   `rad.js` itself had three more, found last: `regexFlags` accepted
   `new Regex("x", { constructor: true })` because `"constructor" in REGEX_FLAGS`
   is true and then appended the inherited *function* to the flags string, so the

@@ -122,7 +122,9 @@ patch 18's `typeof` flag, less what the runtime answers before the program:
 the photograph (`take_runtime_names`) plus the prelude's top-level lexical
 names, which no photograph of the global object can see -- `hasOwn` is a
 `const` of `rad.js`, and the first sweep reported it in every file that wrote
-it. That set is the prelude's own free names (a script's top level is free in
+it. (Since rad.js became one block, 2026-12-01, its helpers are not top-level
+names any more and the set holds only what it publishes; `hasOwn` in a
+program is reported now, rightly -- `testFreeNames` says so.) That set is the prelude's own free names (a script's top level is free in
 it, a local never is), compiled on first use -- 13 ms (Debug), against 29 ms of
 `Symbols` over both files at every start and in every `Task` -- and confirmed
 per context with `lexical_has` (`bta_module_runtime_binds`). What is left is

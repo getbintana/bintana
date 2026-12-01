@@ -5773,9 +5773,35 @@ static JSValue lookup_beside_sources(JSContext *ctx, const char *name,
 static JSValue w_members_by_type(JSContext *ctx, JSValueConst this_val,
                                  int argc, JSValueConst *argv)
 {
-    const char *type = argc > 0 ? JS_ToCString(ctx, argv[0]) : NULL;
-    if (!type)
-        return JS_ThrowTypeError(ctx, "Members(type) expects a type name");
+    /*
+     * **A class itself answers too**, not only a name that resolves to one.
+     * A class nothing holds by name has members all the same: the prelude's
+     * parts (`FormPart.New("Connection").constructor` is `ConnectionPart`) were
+     * global only because rad.js leaked every name it declared, and once it
+     * kept them to itself `Members("ConnectionPart")` had nothing to resolve.
+     * Given a function, it is the class; its `name` is still what the
+     * descriptions are catalogued under. No `Sources` walk and no menu class:
+     * both are ways of *finding* a class, and this one has been found.
+     */
+    JSValue given = JS_UNDEFINED;
+    const char *type;
+    if (argc > 0 && JS_IsFunction(ctx, argv[0])) {
+        given = JS_DupValue(ctx, argv[0]);
+        JSValue nm = JS_GetPropertyStr(ctx, argv[0], "name");
+        type = JS_ToCString(ctx, nm);
+        JS_FreeValue(ctx, nm);
+        if (type && !*type) {
+            JS_FreeCString(ctx, type);
+            JS_FreeValue(ctx, given);
+            return JS_ThrowTypeError(ctx, "Members(class) expects a class with a name");
+        }
+    } else {
+        type = argc > 0 ? JS_ToCString(ctx, argv[0]) : NULL;
+    }
+    if (!type) {
+        JS_FreeValue(ctx, given);
+        return JS_ThrowTypeError(ctx, "Members(type) expects a type name or a class");
+    }
 
     JSValue    out   = JS_NewArray(ctx);
     GPtrArray *names = g_ptr_array_new();
@@ -5815,6 +5841,7 @@ static JSValue w_members_by_type(JSContext *ctx, JSValueConst this_val,
     }
     if (refused) {
         JS_FreeCString(ctx, type);
+        JS_FreeValue(ctx, given);
         g_strfreev(sources);
         JS_FreeValue(ctx, out);
         g_ptr_array_free(names, TRUE);
@@ -5824,7 +5851,7 @@ static JSValue w_members_by_type(JSContext *ctx, JSValueConst this_val,
     /* The two classes with no global constructor answer from the synthetic
      * class `bta_menu_class_value` builds.  With `Sources` the source walk is
      * the one that knows the class being written, and this does not apply. */
-    if (!sources) {
+    if (!sources && JS_IsUndefined(given)) {
         JSValue menu = bta_menu_class_value(ctx, type);
 
         if (!JS_IsUndefined(menu)) {
@@ -5839,7 +5866,7 @@ static JSValue w_members_by_type(JSContext *ctx, JSValueConst this_val,
             return out;
         }
     }
-    if (sources) {
+    if (sources && JS_IsUndefined(given)) {
         index = decl_index_build(ctx, sources, g_strv_length(sources));
         DeclClass *own = g_hash_table_lookup(index, type);
         if (own) {
@@ -5884,8 +5911,9 @@ static JSValue w_members_by_type(JSContext *ctx, JSValueConst this_val,
      * class of rad.js, a global that is a bag of functions. The resolution
      * without the guard -- `class_proto_in` refuses a class that is not a
      * widget, and this question does not care. */
-    if (!sources || !g_hash_table_contains(index, type)) {
-        JSValue klass = lookup_beside_sources(ctx, type, sources);
+    if (!JS_IsUndefined(given) || !sources || !g_hash_table_contains(index, type)) {
+        JSValue klass = !JS_IsUndefined(given) ? JS_DupValue(ctx, given)
+                                               : lookup_beside_sources(ctx, type, sources);
         /* **A qualified name nothing holds resolves to `undefined`**, where a
          * bare one throws: `Gadgets.Stepper` in a process that never ran the
          * file declaring `Gadgets` walked to nothing and answered `[]` -- a
@@ -5917,7 +5945,8 @@ static JSValue w_members_by_type(JSContext *ctx, JSValueConst this_val,
             else
                 JS_ThrowTypeError(ctx, "Members: '%s' is not a class", type);
             JS_FreeCString(ctx, type);
-            if (sources) g_hash_table_destroy(index);
+            JS_FreeValue(ctx, given);
+            if (index) g_hash_table_destroy(index);
             g_strfreev(sources);
             g_strfreev(forms);
             JS_FreeValue(ctx, out);
@@ -5931,7 +5960,8 @@ static JSValue w_members_by_type(JSContext *ctx, JSValueConst this_val,
     }
 
     JS_FreeCString(ctx, type);
-    if (sources) g_hash_table_destroy(index);
+    JS_FreeValue(ctx, given);
+    if (index) g_hash_table_destroy(index);
     g_strfreev(sources);
     g_strfreev(forms);
 
@@ -10825,7 +10855,9 @@ void bta_widgets_init(JSContext *ctx, JSValue global)
                               JS_NewCFunction(ctx, w_methods_by_type,
                                               "Methods", 1));
             /* Members(type, [options]) -> { Name, Kind, Params, Signature, Returns, Doc, Native }[]
-             *   **every** public member of anything the name resolves to,
+             *   **every** public member of anything the name resolves to --
+             *   or of the class itself, given instead of a name: one no global
+             *   holds, such as a part's (`FormPart.New("Model").constructor`) --
              *   each `{ Name, Kind, Params, Signature, Returns, Doc, Native }`,
              *   **`Doc` what the member is for** — the description written
              *   beside it in the C, or the JSDoc comment above it in

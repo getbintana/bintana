@@ -365,6 +365,56 @@ static void delete_named(JSContext *ctx, JSValueConst obj, const char *name)
     }
 }
 
+/*
+ * The functions rad.js hands C, because C calls them by name: today the test
+ * run (`runTests`). rad.js is one block, like forms.js, so nothing it declares
+ * is a global a program could call, replace or collide with -- a project of
+ * tests with a `function runTests` of its own replaced the runner, and one
+ * with a `const GLOBAL` did not load at all. What C needs comes through this
+ * door, which `bta_close_hatches` takes away.
+ *
+ * **Only the two hosts that run tests install it** (the graphical one and the
+ * console one). A `Task` evaluates rad.js too, on its own thread, and finds no
+ * door -- so the main thread's hooks are never replaced by a worker's, and the
+ * storage can be one per process. Held as a value of the runtime it came
+ * from, and freed by `bta_prelude_hooks_free` before that context goes, or
+ * `JS_FreeRuntime` aborts on it.
+ */
+static JSValue    prelude_hooks;
+static JSRuntime *prelude_rt;
+
+static JSValue js_prelude_hooks(JSContext *ctx, JSValueConst this_val,
+                                int argc, JSValueConst *argv)
+{
+    (void)this_val;
+    if (argc < 1 || !JS_IsObject(argv[0]))
+        return JS_ThrowTypeError(ctx, "preludeHooks expects an object");
+    bta_prelude_hooks_free();
+    prelude_hooks = JS_DupValue(ctx, argv[0]);
+    prelude_rt    = JS_GetRuntime(ctx);
+    return JS_UNDEFINED;
+}
+
+void bta_prelude_hooks_install(JSContext *ctx, JSValueConst global)
+{
+    JS_SetPropertyStr(ctx, global, "preludeHooks",
+                      JS_NewCFunction(ctx, js_prelude_hooks, "preludeHooks", 1));
+}
+
+JSValue bta_prelude_hook(JSContext *ctx, const char *name)
+{
+    if (!prelude_rt)
+        return JS_UNDEFINED;
+    return JS_GetPropertyStr(ctx, prelude_hooks, name);
+}
+
+void bta_prelude_hooks_free(void)
+{
+    if (prelude_rt)
+        JS_FreeValueRT(prelude_rt, prelude_hooks);
+    prelude_rt = NULL;
+}
+
 void bta_close_hatches(JSContext *ctx)
 {
     JSValue global = JS_GetGlobalObject(ctx);
@@ -533,6 +583,10 @@ void bta_close_hatches(JSContext *ctx)
     delete_named(ctx, global, "classOfName");
     delete_named(ctx, global, "strictSeal");
     delete_named(ctx, global, "formsHooks");
+    /* rad.js's door to C, and what it hands forms.js: both are read by the
+     * time the hatches close, and neither is a name a program should see. */
+    delete_named(ctx, global, "preludeHooks");
+    delete_named(ctx, global, "__prelude__");
 
     JS_FreeValue(ctx, global);
 }

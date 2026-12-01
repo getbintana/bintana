@@ -38,6 +38,16 @@ three controls, a handler, a run -- and what got in the way.
   `OpenUri` already did: GTK 4.14's launcher crashes looking for the portal
   there. And the suite no longer opens its own source in the developer's
   editor: the launch is a test of its own, in a child with no bus.
+- **A program may use any name**: the runtime's own helpers are no longer
+  names of the program. A project that declared `function regexFlags` broke
+  every `Regex`, one with `function csvDetect` made `Csv.Parse` stop
+  splitting columns, one with `const GLOBAL` did not load ("redeclaration of
+  'GLOBAL'"), and a project of tests with its own `function runTests`
+  replaced the test runner -- some fifty helpers were exposed that way, and
+  completion offered them. `hasOwn` is one of them: use `Dictionary.Has(bag,
+  key)`.
+- **`Widget.Members` takes a class as well as a name**, for a class no
+  global holds: `Widget.Members(FormPart.New("Model").constructor)`.
 - **`Locale.Size(bytes)` and `Locale.Duration(seconds)`**: `"1,5 MB"` and
   `"1:02:03"`, with this desktop's decimal mark. `Size` counts in 1000s as
   file managers do (`{ Binary: true }` for `KiB`, `{ Decimals: n }`);

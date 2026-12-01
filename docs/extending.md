@@ -443,6 +443,13 @@ free it, or `JS_FreeRuntime` will abort on it at exit.
 Prefer JS: if it can go in `runtime/js/rad.js`, it should. Serialisation lives
 there for that reason, and so does every prototype convenience.
 
+**A global written in rad.js is published by assignment, never by declaring
+it**: `GLOBAL.Csv = { … }`, `Locale.Size = function …`. The file is one block,
+so a `function`, `const` or `class` at its top level is a private helper -- a
+program can declare the same name and neither notices. A helper forms.js needs
+joins `__prelude__` at the end of rad.js; one C calls by name joins
+`preludeHooks`. See [architecture.md](architecture.md#what-radjs-keeps-for-itself).
+
 **And add a line to `GLOBAL_TABLES` (or `GLOBAL_VARS`) in `tests/api/Check.js`**,
 naming the heading it is documented under in `llm/library.md`. That list is
 explicit rather than inferred, because the same `JS_SetPropertyStr` shape builds

@@ -9,11 +9,12 @@
  * evaluable without `Widget` existing, and that is exactly what this file is
  * not.
  *
- * Evaluated straight after rad.js and before the hatches close, so the
- * captures at the top of rad.js (`defineProperty`, `prototypeOf`, `ownNames`,
- * `ownDescriptor`, `objectProto`, `hasOwn`) are still in scope: two
- * JS_EVAL_TYPE_GLOBAL evaluations share the global lexical scope, which is
- * the same fact `bta_lookup_global` exists for.
+ * Evaluated straight after rad.js and before the hatches close, and it builds
+ * on the captures at the top of rad.js (`defineProperty`, `prototypeOf`,
+ * `ownNames`, `ownDescriptor`, `objectProto`, `hasOwn`). They used to reach it
+ * through the global lexical scope two JS_EVAL_TYPE_GLOBAL evaluations share --
+ * which a program shares too -- and they come through `__prelude__` now, at the
+ * top of the block below.
  *
  * `defaultsFor` and `sameValue` stayed in rad.js rather than coming here:
  * `Record` uses both, and neither is about widgets -- one is a bare instance
@@ -35,6 +36,13 @@
  * history for a brace.
  */
 {
+/* What rad.js hands this file: the reflection it captured before the hatches
+ * close, and the record helpers it shares. Its own block keeps them from the
+ * program, so they come through `__prelude__`, which the hatches delete. */
+const { defineProperty, prototypeOf, ownNames, ownDescriptor, objectProto,
+        hasOwn, defaultsFor, sameValue, savableValue,
+        namespaces } = globalThis.__prelude__;
+
 /*
  * A control's own bookkeeping, kept **off** the control.
  *

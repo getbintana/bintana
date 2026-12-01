@@ -328,8 +328,12 @@ Each of these was paid for; the evidence is in the linked file.
 
 - Most of `Object` is gone (`Object.assign`, `keys`, `freeze` …), as are
   `RegExp` (use `Regex`), `Promise`, `async`, `await`, `import()` and
-  `localeCompare` (use `Locale.Compare`). Use `Dictionary` and `hasOwn`, never
-  `key in bag`, which answers for `toString`.
+  `localeCompare` (use `Locale.Compare`). Use `Dictionary.Has(bag, key)` (inside
+  the prelude, `hasOwn.call`), never `key in bag`, which answers for `toString`.
+- **The prelude is two blocks** (`rad.js`, `forms.js`): a helper declared in
+  either is private, and a global is published by assignment. What crosses goes
+  through `__prelude__`, `preludeHooks` and `formsHooks`; see
+  [`architecture.md`](docs/architecture.md#what-radjs-keeps-for-itself).
 - The twenty-seven patches in `vendor/` **do not fail to build when dropped**;
   `tests/widgets` asserts each of them. A patch goes in a checkout of the fork
   on branch `bintana`, and the submodule moves to the resulting commit. Fetch

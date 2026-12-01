@@ -242,7 +242,9 @@ function apiParts() {
     for (const type of FormPart.Types()) {
         const cls = FormPart.New(type).constructor.name;
         let members = [];
-        try { members = Widget.Members(cls); } catch (e) { continue; }
+        /* The class itself and not its name: the parts are the prelude's own
+         * and no global holds them. */
+        try { members = Widget.Members(FormPart.New(type).constructor); } catch (e) { continue; }
         out.push({ Name: type, Class: cls,
                    Properties: FormPart.Properties(type),
                    Events: FormPart.Events(type),

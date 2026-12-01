@@ -109,6 +109,21 @@ names.
 
 ### What rad.js keeps for itself
 
+**Both halves of the prelude are one block each** (`{` after `"use strict"`, `}`
+at the end, the body not indented), so nothing they declare is a name of the
+program's: in strict code a `function`, `const`, `let` or `class` inside a block
+is the block's. What a file publishes it publishes by assignment
+(`GLOBAL.Regex = …`, `Widget.prototype.Serialize = …`). What crosses between the
+two files and C goes through three doors, each deleted by `close_hatches()`:
+`__prelude__` (rad.js's captures and record helpers, read by forms.js at the top
+of its block), `preludeHooks` (what C calls by name in rad.js -- `runTests`;
+installed only by the hosts that run tests, so a `Task`'s rad.js hands nothing
+over) and `formsHooks` (the same for forms.js). **A helper added to either file
+stays inside the block**; if the other file needs it, it joins `__prelude__`,
+and if C does, the hooks. Before rad.js was sealed (2026-12-01), a program with
+a `function regexFlags` broke `Regex`, one with `const GLOBAL` did not load,
+and fifty helpers were in `Application.Globals()`.
+
 `rad.js` runs **before** `close_hatches()`, and it holds on to the reflection that
 is about to be taken away:
 

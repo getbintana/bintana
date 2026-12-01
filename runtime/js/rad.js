@@ -8,6 +8,22 @@
 "use strict";
 
 /*
+ * **The whole file is one block**, as forms.js is, and that is what keeps its
+ * helpers to itself. In strict code a `function`, `const`, `let` or `class`
+ * inside a block is the block's. Before, every helper here was a name of the
+ * program's: a project that declared `function regexFlags` broke every
+ * `Regex`, one with `function csvDetect` made `Csv.Parse` stop splitting, one
+ * with a `const GLOBAL` did not load ("redeclaration of 'GLOBAL'"), and fifty
+ * helpers -- `plainData`, `sameValue`, `runTests` -- were in
+ * `Application.Globals()` for completion to offer. What this file publishes it
+ * publishes by assignment (`GLOBAL.Regex = ...`); what forms.js uses of it
+ * goes through `__prelude__` and what C calls through `preludeHooks`, both at
+ * the end, and the hatches delete both names. The body is not indented one
+ * level for the block: it would rewrite every line's history for a brace.
+ */
+{
+
+/*
  * The global object, held before the name is taken away.
  *
  * `globalThis` is not part of the language a Bintana project sees: it is the
@@ -8061,3 +8077,25 @@ GLOBAL.Cursor = class Cursor {
             this.#params.concat([count, from]));
     }
 };
+
+/*
+ * What leaves the block.
+ *
+ * forms.js is the other half of the prelude and is evaluated next, before the
+ * hatches close: it builds on the reflection captured at the top of this file
+ * and on the record helpers, and it reads them from here -- the two files used
+ * to share them through the global lexical scope, which is the scope a program
+ * shares too. `__prelude__` is not enumerable and is deleted with the hatches;
+ * a `Task` evaluates this file and not forms.js, and its hatches delete it all
+ * the same.
+ *
+ * C calls the test run by name, through the door the hosts that run tests
+ * install. A worker's thread has none, so its rad.js hands nothing over.
+ */
+defineProperty(GLOBAL, "__prelude__", {
+    configurable: true,
+    value: { defineProperty, prototypeOf, ownNames, ownDescriptor, objectProto,
+             hasOwn, defaultsFor, sameValue, savableValue, namespaces },
+});
+if (typeof preludeHooks === "function") preludeHooks({ runTests });
+}

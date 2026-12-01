@@ -12,8 +12,9 @@ class Item extends Record {
 }
 
 /* A Model that takes the connection it is handed, so `Ensure` runs over any
- * driver without a form or a `Connection` part (that is stage 5). */
-class HandedModel extends ModelPart {
+ * driver without a form or a `Connection` part (that is stage 5). The part's
+ * class is the prelude's and no global holds it, so it is asked of a part. */
+class HandedModel extends FormPart.New("Model").constructor {
     get Db() { return this._handed; }
 }
 

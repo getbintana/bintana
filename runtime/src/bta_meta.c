@@ -33,27 +33,33 @@
 /*
  * The captures `forms.js` expects from `rad.js`.
  *
- * `rad.js` is the language and `forms.js` is the widgets; they share one global
- * lexical scope, and the second uses ten captures the first makes. The metadata
- * host does not need the language -- no project source runs here -- so it
- * publishes those ten and evaluates `forms.js` alone. The names that matter to
- * a class's metadata are the reflection (`defineProperty`, `prototypeOf`,
- * `ownNames`, `ownDescriptor`, `objectProto`, `hasOwn`), the namespace list
- * `Widget.TypeName` reads, and the three comparisons the serialiser's functions
- * mention but this host never calls.
+ * `rad.js` is the language and `forms.js` is the widgets; each is one block,
+ * and the second reads what it uses of the first from `__prelude__` (the end of
+ * rad.js). The metadata host does not need the language -- no project source
+ * runs here -- so it publishes that object itself and evaluates `forms.js`
+ * alone. The names that matter to a class's metadata are the reflection
+ * (`defineProperty`, `prototypeOf`, `ownNames`, `ownDescriptor`, `objectProto`,
+ * `hasOwn`), the namespace list `Widget.TypeName` reads, and the three
+ * comparisons the serialiser's functions mention but this host never calls.
+ * **Keep the keys in step with rad.js's `__prelude__`**: forms.js destructures
+ * them, and one missing here is `undefined` there -- a metadata build that
+ * fails with "Cannot convert undefined or null to object" when the object is
+ * missing altogether, which is how this shim was found stale.
  */
 static const char meta_prelude_shim[] =
-    "const defineProperty = Object.defineProperty;\n"
-    "const prototypeOf    = Object.getPrototypeOf;\n"
-    "const ownNames       = Object.getOwnPropertyNames;\n"
-    "const ownDescriptor  = Object.getOwnPropertyDescriptor;\n"
-    "const objectProto    = Object.prototype;\n"
-    "const hasOwn         = objectProto.hasOwnProperty;\n"
-    "const namespaces     = [];\n"
+    "globalThis.__prelude__ = {\n"
+    "    defineProperty: Object.defineProperty,\n"
+    "    prototypeOf:    Object.getPrototypeOf,\n"
+    "    ownNames:       Object.getOwnPropertyNames,\n"
+    "    ownDescriptor:  Object.getOwnPropertyDescriptor,\n"
+    "    objectProto:    Object.prototype,\n"
+    "    hasOwn:         Object.prototype.hasOwnProperty,\n"
+    "    namespaces:     [],\n"
+    "    defaultsFor()      { return {}; },\n"
+    "    sameValue(a, b)    { return a === b; },\n"
+    "    savableValue()     { return true; },\n"
+    "};\n"
     "class FormPart {}\n"
-    "function defaultsFor() { return {}; }\n"
-    "function sameValue(a, b) { return a === b; }\n"
-    "function plainData() { return true; }\n"
     "function formsHooks() {}\n";
 
 /* ------------------------------------------------------ what the rows reach */
