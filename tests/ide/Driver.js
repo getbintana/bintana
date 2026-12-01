@@ -16411,6 +16411,26 @@ function* p_modules(ide) {
     eq("...nor one declared in the file itself",
        strays("class Task { static Load() {} }\nTask.Load(1);\n").length, 0);
 
+    /* **Linear in the file.** It asked its shapes of the whole rest of the
+     * text at every use of a global's method, and `bintana check tests/widgets`
+     * took 5 min 51 s, 340 s of them here -- `Live` runs it on the file being
+     * typed in. Four times the text must cost about four times the time, not
+     * sixteen; and the shapes still fire at the end of a long file. */
+    const uses = (n) => 'File.Exists("x"); Console.WriteLine(Text.Measure("y").Width);\n'.repeat(n);
+    const timed = (text) => {
+        const t = Date.now();
+        const out = strays(text);
+        return { ms: Date.now() - t, out };
+    };
+    const small = timed(uses(1500));
+    const large = timed(uses(6000) + "const n = Printer.Names.length;\n");
+    check("the pass over a file is linear in it",
+          large.ms < small.ms * 8 + 50, `${large.ms} ms for 4x the text against ${small.ms} ms`);
+    eq("...and a method read as a property at its end is still found",
+       large.out.map((s) => s.replace(/^\d+:/, "")).join("|"),
+       "11:13 Printer.Names is a method: write Printer.Names() " +
+       "-- without the call this is the function, not what it answers");
+
     /* The live pass, which is where a person meets it: a row in Problems and
      * the word underlined, on the tab being written. */
     ide.openInTab("ModTypo.js");

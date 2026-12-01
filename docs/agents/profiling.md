@@ -226,6 +226,20 @@ tests/runner`). What the start-up costs is in
 
 ## What things cost, measured
 
+- **A check that looks around a match looks at a window, never the rest of
+  the file.** `Names.globalUses` (lib/check) took `code.slice(end)` and
+  `code.slice(0, start)` at every use of a global's method and ran a
+  `$`-anchored `Regex` over the prefix: two copies and a scan of the file per
+  `File.Load(`, so the pass was quadratic. `bintana check tests/widgets` (40 000
+  lines) took **5 min 51 s**, 340 s of it in that pass, and `tests/headless.sh`
+  about 15 minutes; `Live` runs the same pass on the file being typed in. A
+  window of 256 characters each side (`AROUND`) gives the same 13 findings
+  over `tests/widgets` and takes **18.6 s**; `headless.sh` is 91 s. Found by
+  wrapping each pass in a timer -- and **a generator pass times at 0 ms**
+  unless the wrapper drains it, since the work happens while the caller
+  iterates. `tests/ide`'s `modules` phase holds it by ratio (4x the text,
+  red at 271 s against 17 s on the old pass).
+
 - **Each control's appearance is a style provider of its own now, and the
   display-wide sheet the next two paragraphs describe is gone** (2026-12-01).
   The hold and the same-value check made one form's load and one drag cheap;
