@@ -227,7 +227,7 @@ class ChartsForm extends Form {
                                  String(this.readings.length),
                                  ChkReduce.Active ? Locale.Text("decimated")
                                                        : Locale.Text("every point"),
-                                 fps.toFixed(1), (Load.Document.drawn || 0).toFixed(1)));
+                                 Locale.Number(fps, 1), Locale.Number(Load.Document.drawn || 0, 1)));
         });
     }
 

@@ -135,6 +135,33 @@ defineProperty(String.prototype, "localeCompare", {
     },
 });
 
+/*
+ * **And the `toLocale…String` family, for the same reason**: the engine has no
+ * `Intl`, so each answers in the engine's own format whatever the desktop is.
+ * Measured on a desktop in `es_AR`: `(1234.5).toLocaleString()` is `1234.5`
+ * (no grouping, a point where the window writes a comma),
+ * `toLocaleDateString()` is `12/31/1969` (US order) and `toLocaleTimeString()`
+ * is `09:00:00 PM`. They look localised and are not, which is the trap
+ * `localeCompare` was; `Locale` is what writes these the desktop's way.
+ * `toLocaleUpperCase`/`LowerCase` are left alone: they answer right (`ñ` is
+ * `Ñ`), and a case mapping is not a format.
+ */
+const refuseLocale = (proto, name, use) => defineProperty(proto, name, {
+    configurable: true,
+    writable:     true,
+    value() {
+        throw new TypeError(`${name} writes the engine's format, not this desktop's, ` +
+                            `so it is refused -- use ${use}`);
+    },
+});
+refuseLocale(Number.prototype, "toLocaleString", "Locale.Number(value)");
+refuseLocale(BigInt.prototype, "toLocaleString", "Locale.Number(value)");
+refuseLocale(Date.prototype, "toLocaleString", 'Locale.Date(when, "DateTime")');
+refuseLocale(Date.prototype, "toLocaleDateString", "Locale.Date(when)");
+refuseLocale(Date.prototype, "toLocaleTimeString", 'Locale.Date(when, "Time")');
+refuseLocale(Array.prototype, "toLocaleString",
+             "the items written with Locale.Number or Locale.Date, then join");
+
 /* ------------------------------------------------------------------------
  * JSON files, which is what JSON is for here.
  *

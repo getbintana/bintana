@@ -72,10 +72,10 @@ class VideoForm extends Form {
     }
 
     tick() {
-        const pos = Vid.Position.toFixed(1);
+        const pos = Locale.Duration(Vid.Position);
         const dur = Vid.Duration;
 
-        LblPos.Text = dur < 0 ? `${pos} / live` : `${pos} / ${dur.toFixed(1)}`;
+        LblPos.Text = dur < 0 ? `${pos} / live` : `${pos} / ${Locale.Duration(dur)}`;
 
         /* Nothing says "loaded" either: the clip has arrived when the position
          * moves, and "Loading…" stayed under a picture that was playing. */

@@ -188,16 +188,18 @@ class UptimeForm extends Form {
             return;
         }
 
-        const started = Date.now();
+        /* A Stopwatch and not the wall clock: an NTP step during a request is
+         * not a slow site. */
+        const watch = new Stopwatch().Start();
         Api.Get(site.Url, {}, (res) => {
             const error = res.Status >= 400
                 ? (res.Reason || `HTTP ${res.Status}`) : "";
-            this.record(site, res.Status, Date.now() - started, error);
+            this.record(site, res.Status, Math.round(watch.Elapsed), error);
             this.next();
         }, (message) => {
             const text = message && typeof message.Message === "string"
                 ? message.Message : String(message);
-            this.record(site, 0, Date.now() - started, text);
+            this.record(site, 0, Math.round(watch.Elapsed), text);
             this.next();
         });
     }

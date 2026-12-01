@@ -549,7 +549,7 @@ class GpxForm extends Form {
         g.A1      = turn;
         g.DX      = dx;
         g.DY      = dy;
-        g.Start   = Date.now();
+        g.Watch   = new Stopwatch().Start();
         this.warm(g);
         g.Timer = Timer.Every(16, () => this.settle());
     }
@@ -561,7 +561,7 @@ class GpxForm extends Form {
         const g = this.pinch;
         if (!g) return;
 
-        const t = Math.min(1, (Date.now() - g.Start) / SETTLE_MS);
+        const t = Math.min(1, g.Watch.Elapsed / SETTLE_MS);
         const e = 1 - Math.pow(1 - t, 3);
 
         g.Live = { S: g.From * Math.pow(g.To / g.From, e),
@@ -696,10 +696,10 @@ class GpxForm extends Form {
 
         const from = this.bearing;
         const by   = ((target - from) % 360 + 540) % 360 - 180;
-        const t0   = Date.now();
+        const watch = new Stopwatch().Start();
 
         this.turning = Timer.Every(16, () => {
-            const t = Math.min(1, (Date.now() - t0) / 220);
+            const t = Math.min(1, watch.Elapsed / 220);
             const e = 1 - Math.pow(1 - t, 3);
 
             this.bearing = t < 1 ? from + by * e : target;

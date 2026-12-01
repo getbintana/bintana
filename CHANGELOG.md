@@ -38,6 +38,11 @@ three controls, a handler, a run -- and what got in the way.
   `OpenUri` already did: GTK 4.14's launcher crashes looking for the portal
   there. And the suite no longer opens its own source in the developer's
   editor: the launch is a test of its own, in a child with no bus.
+- **`toLocaleString`, `toLocaleDateString` and `toLocaleTimeString` are
+  refused**, as `localeCompare` is, and the message names `Locale.Number` or
+  `Locale.Date`. With no `Intl` they wrote the engine's format whatever the
+  desktop -- `1234.5` with no grouping, `12/31/1969`, `09:00:00 PM` on a
+  Spanish one -- and their `timeZone` option answered local time in silence.
 - **A program may use any name**: the runtime's own helpers are no longer
   names of the program. A project that declared `function regexFlags` broke
   every `Regex`, one with `function csvDetect` made `Csv.Parse` stop

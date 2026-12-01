@@ -29306,6 +29306,22 @@ export class FileChild extends Form {
         check("...and the refusal names Locale.Compare",
               refused.includes("Locale.Compare"), refused);
 
+        /* The toLocale…String family is the same trap: no Intl, so the
+         * engine's format whatever the desktop -- `1234.5`, `12/31/1969`. */
+        const said = (f) => { try { f(); return "NOT REFUSED"; } catch (e) { return e.message; } };
+        for (const [what, f, use] of [
+            ["a number's toLocaleString", () => (1234.5).toLocaleString(), "Locale.Number"],
+            ["a BigInt's toLocaleString", () => (5n).toLocaleString(), "Locale.Number"],
+            ["a date's toLocaleString", () => new Date(0).toLocaleString(), "Locale.Date"],
+            ["toLocaleDateString", () => new Date(0).toLocaleDateString(), "Locale.Date(when)"],
+            ["toLocaleTimeString", () => new Date(0).toLocaleTimeString(), '"Time"'],
+            ["an array's toLocaleString", () => [1, 2].toLocaleString(), "Locale.Number"],
+        ]) {
+            const message = said(f);
+            check(`${what} is refused, naming ${use}`, message.includes(use), message);
+        }
+        eq("toLocaleUpperCase answers right and stays", "ñ".toLocaleUpperCase(), "Ñ");
+
         /*
          * **And the bare sort is the one that stays silent**, which is why the
          * refusal above is not the whole answer. `sort()` with no comparator

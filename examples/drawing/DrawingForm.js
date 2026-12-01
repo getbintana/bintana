@@ -130,7 +130,7 @@ class DrawingForm extends Form {
             p.Arc(hx, hy, 3, 0, 360);
             p.Fill();
 
-            const said = `#${this.hover}: ${this.data[this.hover].toFixed(2)}`;
+            const said = `#${this.hover}: ${Locale.Number(this.data[this.hover], 2)}`;
             const w    = p.TextWidth(said);
             p.Text(said, Math.min(hx + 6, width - pad - w), Math.max(hy - 18, 0));
         }
@@ -313,7 +313,7 @@ class DrawingForm extends Form {
             String(this.points),
             this.rough ? Locale.Text("jagged") : Locale.Text("smooth"),
             ChkSmooth.Active ? Locale.Text("on") : Locale.Text("off"),
-            (this.lineCost || 0).toFixed(2));
+            Locale.Number(this.lineCost || 0, 2));
 
         if (!this.rate) { LblCost.Text = said; return; }
 
@@ -324,6 +324,6 @@ class DrawingForm extends Form {
             : "";
 
         LblCost.Text = Locale.Text("{0} · {1} frames/s{2}",
-                                        said, this.rate.toFixed(1), hint);
+                                        said, Locale.Number(this.rate, 1), hint);
     }
 }
