@@ -308,6 +308,13 @@ what to keep:
   member is matched on the member alone and hinted "if it is a Toast", and a
   hint inside a *caught* error would need a second engine hook; it was not
   worth a patch while `check` names it before any run.
+- **A row for a common word reports the program's own variables** unless
+  `check` asks about scope: `document` became a row and bintana-draw's
+  `const document = new Document(); document.names.push(…)` was reported.
+  `curated` now reports a bare retired name only on a line where
+  `Application.FreeNames` says it is free (a dotted row's head is a global the
+  runtime has, never free, so those skip the question); `unresolved` reports
+  one that is read and not called. The fixture has both shapes.
 - **A property turned into a method fails late and far away**: `db.Tables.some`
   is `db.Tables has no function some`, and no row can catch it, since the
   member is still there. `ConnectionPart.Tables()` called the getter as a

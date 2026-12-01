@@ -5,7 +5,8 @@
  * and what this runtime renamed: a member, a file verb that moved to another
  * object, and the version global.
  * The class at the end declares methods with two of those names, which are
- * the class's own and are not reported.
+ * the class's own and are not reported; so is a local named `document` and
+ * called through, which is the program's and not the browser's.
  */
 function Main() {
     fetch("https://example.org");
@@ -22,4 +23,10 @@ function Main() {
 class Mailbox {
     alert(text) { return text; }
     fetch(done) { done(); }
+}
+
+function pages() {
+    const document = { names: [] };
+    document.names.push("one");
+    return document;
 }
