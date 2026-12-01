@@ -47,19 +47,6 @@
  */
 "use strict";
 
-function size(n) {
-    if (!(n > 0)) return "0 B";
-
-    const units = ["B", "kB", "MB", "GB"];
-    let   v = n, at = 0;
-
-    while (v >= 1000 && at < units.length - 1) {
-        v /= 1000;
-        at++;
-    }
-    return at === 0 ? `${v} B` : `${Locale.Number(v, 1)} ${units[at]}`;
-}
-
 /* A file name out of the URL's last segment, numbered so two downloads of one
  * name do not overwrite each other; letters, digits and `._-` only, so a name
  * that is data cannot climb out of the folder. */
@@ -111,7 +98,7 @@ class DownloadsForm extends Form {
         t.Progress = (p) => this.moved(row, p);
         t.Done  = (r) => this.ended(row, r.stalled
             ? Locale.Text("stalled: nothing arrived for {0} s", SpnTimeout.Value)
-            : Locale.Text("done, {0}", size(r.size)), !r.stalled);
+            : Locale.Text("done, {0}", Locale.Size(r.size)), !r.stalled);
         t.Error = (m) => this.ended(row,
             t.Cancelled ? Locale.Text("cancelled") :
                           Locale.Text("failed: {0}", m), false);
@@ -171,10 +158,10 @@ class DownloadsForm extends Form {
     moved(row, p) {
         if (p.total > 0) {
             row.bar.Value  = p.received * 100 / p.total;
-            row.state.Text = Locale.Text("{0} of {1}", size(p.received), size(p.total));
+            row.state.Text = Locale.Text("{0} of {1}", Locale.Size(p.received), Locale.Size(p.total));
         } else {
             row.bar.Pulse();
-            row.state.Text = size(p.received);
+            row.state.Text = Locale.Size(p.received);
         }
     }
 

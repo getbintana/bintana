@@ -74,10 +74,10 @@ function Main() {
             Width:        width || undefined,
             Overwrite:    overwrite,
             OnProgress: (at, total) =>
-                Console.Status(`${clock(at)} of ${clock(total)}  (${Math.round(100 * at / total)}%)`),
+                Console.Status(`${Locale.Duration(at)} of ${Locale.Duration(total)}  (${Math.round(100 * at / total)}%)`),
             OnDone: (r) => {
                 Console.Status();
-                Console.WriteLine(`${r.Output}: ${(r.Bytes / 1048576).toFixed(1)} MB in ${r.Seconds.toFixed(1)} s`);
+                Console.WriteLine(`${r.Output}: ${Locale.Size(r.Bytes)} in ${Locale.Number(r.Seconds, 1)} s`);
             },
             OnError: (message) => {
                 Console.Status();
@@ -138,9 +138,4 @@ function parse(args) {
         throw new UsageError("give one file to read and one to write");
 
     return { input: files[0], output: files[1], kbps, videoKbps, at, width, overwrite };
-}
-
-function clock(seconds) {
-    const s = Math.max(0, Math.round(seconds));
-    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }

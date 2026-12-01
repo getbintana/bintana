@@ -144,7 +144,7 @@ class StopwatchForm extends Form {
     /* --- what is on screen -------------------------------------------------- */
 
     show() {
-        LblTime.Text = clock(this.watch.Elapsed);
+        LblTime.Text = Locale.Duration(this.watch.Elapsed / 1000, { Hundredths: true });
     }
 
     row(number, split, total) {
@@ -160,13 +160,13 @@ class StopwatchForm extends Form {
         row.Add(which);
 
         const lap = new Label();
-        lap.Text      = clock(split);
+        lap.Text      = Locale.Duration(split / 1000, { Hundredths: true });
         lap.Alignment = "Right";
         lap.HExpand   = true;
         row.Add(lap);
 
         const at = new Label();
-        at.Text      = clock(total);
+        at.Text      = Locale.Duration(total / 1000, { Hundredths: true });
         at.Alignment = "Right";
         at.Width     = 110;
         at.Style     = "dim-label";
@@ -175,34 +175,4 @@ class StopwatchForm extends Form {
         return row;
     }
 
-}
-
-/*
- * Milliseconds as a person reads a stopwatch: `9,84`, `1:07,20`, `2:15:00,05`.
- *
- * **Written here and not asked of `Locale`, on purpose.**  A duration is not a
- * time of day — `Locale.Date(x, "Time")` would answer *what o'clock*, which is a
- * different question with a different answer for the same number — and the
- * colons and the leading zeros of a stopwatch are the same in every language.
- * The one part that is *not* is the mark before the hundredths, which is the
- * decimal separator this desktop writes: a comma here, a period elsewhere. That
- * one comes from `Locale`, and it is the whole of what a locale has to say about
- * this string.
- *
- * The unit that is dropped when it is zero is the hour and never the minute:
- * `0:09,84` reads as a stopwatch and `9,84` reads as a number.
- */
-function clock(ms) {
-    const total    = Math.max(0, Math.floor(ms / 10));   /* hundredths */
-    const hundreds = total % 100;
-    const seconds  = Math.floor(total / 100) % 60;
-    const minutes  = Math.floor(total / 6000) % 60;
-    const hours    = Math.floor(total / 360000);
-
-    const two  = (n) => `${n}`.padStart(2, "0");
-    const mark = Locale.DecimalPoint;
-
-    return hours
-        ? `${hours}:${two(minutes)}:${two(seconds)}${mark}${two(hundreds)}`
-        : `${minutes}:${two(seconds)}${mark}${two(hundreds)}`;
 }

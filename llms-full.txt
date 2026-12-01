@@ -4489,6 +4489,14 @@ ignored the root's setter answers *ReferenceError: Down is not defined*.
   `refresh()` touches has to be declared as a class field (which is what the note on
   those fields says), and the driver now calls `ide.refresh()` on the welcome page
   to cover it.
+- **`Regex.IsMatchAt` is the sticky flag on a second compiled copy**, made
+  the first time it is asked, because `#re` is compiled with `g` for
+  `Matches` and a `y` on it would change what every other method answers.
+  It exists because the rest of `Regex` could not ask "does this match
+  *here*" without `slice` + `^`, which made `bintana check` quadratic
+  (docs/agents/profiling.md); lookbehind (`(?<=…)`) is in QuickJS's
+  `libregexp` and is the way to ask what comes before a place. `^` under
+  `IsMatchAt` is still the start of the text, not of the place.
 - **`Regex.Replace` hands its function one argument, and JavaScript's habit is
   three.** `(m, g1) => "x" + g1` wrote `xundefined` per match with nothing
   said, and `(m) => {}` wrote `undefined`; the contract lived in a comment.
@@ -17585,7 +17593,7 @@ and a TagLib wrapper worked through.
 # Testing
 
 ```sh
-./tests/run.sh                          # all seven projects, 12430 assertions
+./tests/run.sh                          # all seven projects, 12440 assertions
 ./tests/run.sh widgets                  # one project
 ./tests/run.sh widgets record           # one test of it
 ./tests/run.sh ide designer             # one project, stopping after a phase of it

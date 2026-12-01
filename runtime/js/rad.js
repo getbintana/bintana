@@ -380,6 +380,100 @@ File.SaveCsv = function (path, rows, options) {
 };
 
 /* ------------------------------------------------------------------------
+ * Locale.Size and Locale.Duration -- a count of bytes and a length of time,
+ * written the way a person reads them.
+ *
+ * **Every example that showed either wrote its own**: five byte formatters
+ * (`size` in downloads, backup and recorder, `bytes` in files and usage) and
+ * four clocks (convert, camera, recorder, stopwatch), copied from one another
+ * -- and one had already drifted, `toFixed(1)` writing "1.5 MB" in a Spanish
+ * window where the others wrote "1,5 MB". In JavaScript over `Locale.Number`,
+ * which is where the desktop's decimal comma already is.
+ */
+
+/* An options bag of known keys, or a refusal naming the verb. */
+function localeOptions(options, verb, known) {
+    if (options === undefined || options === null) return {};
+    if (typeof options !== "object" || Array.isArray(options))
+        throw new TypeError(`Locale.${verb}: the options are an object, such as { ${known[0]}: true }`);
+    for (const key of ownKeys(options)) {
+        if (!known.includes(key))
+            throw new RangeError(`Locale.${verb}: '${key}' is not one of its options (${known.join(", ")})`);
+    }
+    return options;
+}
+
+function localeAmount(value, verb, what) {
+    if (typeof value !== "number" || !Number.isFinite(value))
+        throw new TypeError(`Locale.${verb}: ${what} is a number, not ${
+            value === undefined ? "missing"
+            : typeof value === "number" ? String(value)      /* NaN, not JSON's "null" */
+            : JSON.stringify(value)}`);
+    return value;
+}
+
+const SIZE_UNITS   = ["kB", "MB", "GB", "TB", "PB", "EB"];
+const BINARY_UNITS = ["KiB", "MiB", "GiB", "TiB", "PiB", "EiB"];
+
+/**
+ * a count of bytes as a person reads it: `"0 B"`, `"512 B"`, `"1,5 MB"`, with
+ * this desktop's decimal comma and one decimal. Units of 1000 (`kB`, `MB` --
+ * what file managers show); `{ Binary: true }` is units of 1024 (`KiB`,
+ * `MiB`); `{ Decimals: n }` another precision
+ * @returns {string}
+ */
+Locale.Size = function (bytes, options) {
+    localeAmount(bytes, "Size", "the size");
+    if (bytes < 0) throw new RangeError(`Locale.Size: a size is not negative, got ${bytes}`);
+    const o        = localeOptions(options, "Size", ["Binary", "Decimals"]);
+    const base     = o.Binary ? 1024 : 1000;
+    const units    = o.Binary ? BINARY_UNITS : SIZE_UNITS;
+    const decimals = o.Decimals === undefined ? 1 : o.Decimals;
+    if (!Number.isInteger(decimals) || decimals < 0 || decimals > 6)
+        throw new RangeError(`Locale.Size: Decimals is a whole number from 0 to 6, got ${JSON.stringify(decimals)}`);
+
+    /* Bare digits, never grouped: under 1024 there are four at most, and an
+     * Argentine "1.023 B" beside "1,0 KiB" reads as a fraction of a byte. */
+    if (Math.round(bytes) < base) return `${Math.round(bytes)} B`;
+
+    let value = bytes / base, at = 0;
+    while (value >= base && at < units.length - 1) { value /= base; at++; }
+    /* 999 950 bytes is 999.95 kB, which rounds to "1000,0 kB": the unit is
+     * chosen after the rounding, so it reads "1,0 MB". */
+    const step = 10 ** decimals;
+    if (Math.round(value * step) / step >= base && at < units.length - 1) { value /= base; at++; }
+    return `${Locale.Number(value, decimals)} ${units[at]}`;
+};
+
+/**
+ * a length of time as a clock shows it: `"0:07"`, `"4:05"`, `"1:02:03"` --
+ * minutes and seconds, and hours only when there are some. Rounded to the
+ * second; `{ Hundredths: true }` keeps two decimals with this desktop's
+ * decimal mark (`"4:05,27"`), cut rather than rounded, as a stopwatch reads.
+ * A negative length keeps its sign
+ * @returns {string}
+ */
+Locale.Duration = function (seconds, options) {
+    localeAmount(seconds, "Duration", "the length in seconds");
+    const o    = localeOptions(options, "Duration", ["Hundredths"]);
+    const two  = (n) => String(n).padStart(2, "0");
+
+    /* Hundredths are counted whole, so 0.999 s is 0:00,99 and never 0:00,100;
+     * the 1e-9 keeps 0.29 s from being 28.999... of them. */
+    const hundredths = o.Hundredths ? Math.floor(Math.abs(seconds) * 100 + 1e-9)
+                                    : Math.round(Math.abs(seconds)) * 100;
+    /* A length that rounds to nothing has no sign: "-0:00" is not a time. */
+    const sign = seconds < 0 && hundredths > 0 ? "-" : "";
+    const whole = Math.floor(hundredths / 100);
+    const h = Math.floor(whole / 3600);
+    const m = Math.floor((whole % 3600) / 60);
+    const s = whole % 60;
+
+    const clock = h ? `${h}:${two(m)}:${two(s)}` : `${m}:${two(s)}`;
+    return sign + clock + (o.Hundredths ? `${Locale.DecimalPoint}${two(hundredths % 100)}` : "");
+};
+
+/* ------------------------------------------------------------------------
  * Settings -- what an application remembers between runs.
  *
  * Application.ConfigDirectory is a directory; this is the file everybody was going to

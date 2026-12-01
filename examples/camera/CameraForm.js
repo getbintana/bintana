@@ -40,16 +40,6 @@
  */
 "use strict";
 
-/* m:ss, and h:mm:ss only once there is an hour to say. */
-function clock(seconds) {
-    const s  = Math.max(0, Math.round(seconds));
-    const h  = Math.floor(s / 3600);
-    const mm = h ? String(Math.floor((s % 3600) / 60)).padStart(2, "0")
-                 : String(Math.floor(s / 60));
-
-    return `${h ? h + ":" : ""}${mm}:${String(s % 60).padStart(2, "0")}`;
-}
-
 /* The largest mode no wider than 1280, as caps a `capsfilter` takes -- or
  * `null`, which lets the camera choose. Only modes with one width and one
  * height count (a list or a range is a family, not a size), and a raw one
@@ -310,7 +300,7 @@ class CameraForm extends Form {
     tick() {
         if (this._rec)
             LblStatus.Text = Locale.Text("Recording… {0}",
-                                              clock(this._rec.watch.Elapsed / 1000));
+                                              Locale.Duration(this._rec.watch.Elapsed / 1000));
     }
 
     /* Not `State = "Null"`: the muxer writes its index when the stream ends,

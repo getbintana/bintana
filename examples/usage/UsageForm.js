@@ -82,22 +82,6 @@ function taskGroups(roots) {
     return groups.filter((g) => g.length);
 }
 
-/* kB and not KiB, because this sits next to the desktop's own file manager and
- * that is the number it shows. */
-function bytes(n) {
-    if (!(n > 0)) return "0 B";
-
-    const units = ["B", "kB", "MB", "GB", "TB"];
-    let   size  = n;
-    let   at    = 0;
-
-    while (size >= 1000 && at < units.length - 1) {
-        size /= 1000;
-        at++;
-    }
-    return at === 0 ? `${size} B` : `${Locale.Number(size, 1)} ${units[at]}`;
-}
-
 class UsageForm extends Form {
 
     /* Where we are. Empty until something has been measured. */
@@ -289,10 +273,10 @@ class UsageForm extends Form {
         this.fill();
 
         LblStatus.Text = this.errors === 0
-            ? Locale.Text("{0} in {1}", bytes(this.total),
+            ? Locale.Text("{0} in {1}", Locale.Size(this.total),
                           Locale.Plural("{0} folder", "{0} folders", this.found.length))
             : Locale.Text("{0} in {1} — and some of it could not be read",
-                          bytes(this.total),
+                          Locale.Size(this.total),
                           Locale.Plural("{0} folder", "{0} folders", this.found.length));
     }
 
@@ -330,7 +314,7 @@ class UsageForm extends Form {
         row.Add(name);
 
         const size = new Label();
-        size.Text      = bytes(one.size);
+        size.Text      = Locale.Size(one.size);
         size.Alignment = "Right";
         size.Width     = 100;
         size.Style     = "dim-label";

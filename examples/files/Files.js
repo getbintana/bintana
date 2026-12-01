@@ -66,22 +66,6 @@ function kindOf(info) {
     return KIND_OTHER;
 }
 
-/* kB and not KiB, because this list sits next to the desktop's own file manager
- * and that is the number it shows. */
-function bytes(n) {
-    if (!(n > 0)) return "0 B";
-
-    const units = ["B", "kB", "MB", "GB", "TB"];
-    let   size  = n;
-    let   at    = 0;
-
-    while (size >= 1000 && at < units.length - 1) {
-        size /= 1000;
-        at++;
-    }
-    return at === 0 ? `${size} B` : `${size.toFixed(1)} ${units[at]}`;
-}
-
 class Files extends Form {
 
     /*
@@ -196,7 +180,7 @@ class Files extends Form {
         row.Add(label);
 
         const size = new Label();
-        size.Text  = info.IsDir ? "" : bytes(info.Size);
+        size.Text  = info.IsDir ? "" : Locale.Size(info.Size);
         size.Style = "dim-label";
         row.Add(size);
     }

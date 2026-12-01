@@ -38,6 +38,12 @@ three controls, a handler, a run -- and what got in the way.
   `OpenUri` already did: GTK 4.14's launcher crashes looking for the portal
   there. And the suite no longer opens its own source in the developer's
   editor: the launch is a test of its own, in a child with no bus.
+- **`Locale.Size(bytes)` and `Locale.Duration(seconds)`**: `"1,5 MB"` and
+  `"1:02:03"`, with this desktop's decimal mark. `Size` counts in 1000s as
+  file managers do (`{ Binary: true }` for `KiB`, `{ Decimals: n }`);
+  `Duration` shows hours only when there are some, and `{ Hundredths: true }`
+  reads like a stopwatch (`"4:05,27"`). Nine examples had written their own,
+  and one wrote `1.5 MB` in a Spanish window; they use these now.
 - **`Regex.IsMatchAt(text, index)`**: whether a match starts exactly at
   `index`, without copying the text -- the question a scanner asks beside a
   name, which before meant `^` on `text.slice(index)`, a copy and a scan per

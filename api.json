@@ -16137,6 +16137,15 @@
           "Native": true
         },
         {
+          "Name": "Duration",
+          "Kind": "Method",
+          "Params": 2,
+          "Signature": "(seconds, options)",
+          "Returns": "string",
+          "Doc": "a length of time as a clock shows it: `\"0:07\"`, `\"4:05\"`, `\"1:02:03\"` -- minutes and seconds, and hours only when there are some. Rounded to the second; `{ Hundredths: true }` keeps two decimals with this desktop's decimal mark (`\"4:05,27\"`), cut rather than rounded, as a stopwatch reads. A negative length keeps its sign",
+          "Native": false
+        },
+        {
           "Name": "Matches",
           "Kind": "Method",
           "Params": 2,
@@ -16180,6 +16189,15 @@
           "Returns": "object[]",
           "Doc": "a catalogue as data, losing nothing: entries, contexts, plurals, comments and the fuzzy flags. What a translation editor reads",
           "Native": true
+        },
+        {
+          "Name": "Size",
+          "Kind": "Method",
+          "Params": 2,
+          "Signature": "(bytes, options)",
+          "Returns": "string",
+          "Doc": "a count of bytes as a person reads it: `\"0 B\"`, `\"512 B\"`, `\"1,5 MB\"`, with this desktop's decimal comma and one decimal. Units of 1000 (`kB`, `MB` -- what file managers show); `{ Binary: true }` is units of 1024 (`KiB`, `MiB`); `{ Decimals: n }` another precision",
+          "Native": false
         },
         {
           "Name": "Text",

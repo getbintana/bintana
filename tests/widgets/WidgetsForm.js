@@ -778,7 +778,7 @@ const TESTS = [
     "Toast",
     "ColorButton",
     "ColorDialog", "FontDialog", "FileDialog", "Dialog", "IconList", "FormIcon", "ButtonClick",
-    "Available", "TextProperties", "ClassIntrospection", "LibraryEvents", "Signatures", "Locale", "LocaleRead", "TranslatedForm", "Fill", "DesignValues",
+    "Available", "TextProperties", "ClassIntrospection", "LibraryEvents", "Signatures", "Locale", "LocaleRead", "LocaleSizeDuration", "TranslatedForm", "Fill", "DesignValues",
     "Grid", "GridCells",
     "File", "Dir", "Trash", "Environment",
     /* Async too: its answers land on later turns of the loop, like Exec's,
@@ -29165,6 +29165,49 @@ export class FileChild extends Form {
              * clock has and this one cannot. */
             check("a reading is never negative", watch.Elapsed >= 0);
         });
+    }
+
+    /* --- Locale.Size and Locale.Duration ------------------------------------
+     *
+     * What nine copies in the examples wrote by hand, one of them with a
+     * point where the window wanted a comma. The decimal mark is the
+     * locale's, so the expected text is built with `Locale.DecimalPoint` and
+     * holds in whatever locale the suite runs.
+     */
+    testLocaleSizeDuration() {
+        const d = Locale.DecimalPoint;
+
+        eq("a size under a kilobyte is bytes", Locale.Size(512), "512 B");
+        eq("...zero included", Locale.Size(0), "0 B");
+        eq("a kilobyte is a thousand, as file managers count", Locale.Size(1500), `1${d}5 kB`);
+        eq("and a megabyte a thousand of those", Locale.Size(1536000), `1${d}5 MB`);
+        eq("the unit is chosen after rounding: never 1000,0 kB",
+           Locale.Size(999950), `1${d}0 MB`);
+        eq("Binary counts in 1024s, with the units that say so",
+           Locale.Size(1536, { Binary: true }), `1${d}5 KiB`);
+        eq("...and 1023 bytes is still bytes", Locale.Size(1023, { Binary: true }), "1023 B");
+        eq("Decimals is the precision", Locale.Size(1234567, { Decimals: 2 }), `1${d}23 MB`);
+        eq("...none included", Locale.Size(1234567, { Decimals: 0 }), "1 MB");
+        throws("a negative size is refused", () => Locale.Size(-1));
+        throws("so is text", () => Locale.Size("5"));
+        throws("and NaN", () => Locale.Size(NaN));
+        throws("an option it does not have is refused", () => Locale.Size(5, { Binari: true }));
+        throws("options are an object", () => Locale.Size(5, 2));
+
+        eq("a duration is minutes and seconds", Locale.Duration(245), "4:05");
+        eq("...from zero", Locale.Duration(7), "0:07");
+        eq("rounded to the second", Locale.Duration(59.6), "1:00");
+        eq("hours appear when there are some", Locale.Duration(3723), "1:02:03");
+        eq("...and are not wrapped into days", Locale.Duration(360000), "100:00:00");
+        eq("a negative keeps its sign", Locale.Duration(-65), "-1:05");
+        eq("but nothing has none", Locale.Duration(-0.2), "0:00");
+        eq("Hundredths keeps two decimals with the locale's mark",
+           Locale.Duration(245.27, { Hundredths: true }), `4:05${d}27`);
+        eq("...cut, not rounded, as a stopwatch reads",
+           Locale.Duration(0.999, { Hundredths: true }), `0:00${d}99`);
+        eq("...and 0.29 is 29 of them, not 28", Locale.Duration(0.29, { Hundredths: true }), `0:00${d}29`);
+        throws("a duration is a number", () => Locale.Duration("5"));
+        throws("an option it does not have is refused", () => Locale.Duration(5, { Hours: true }));
     }
 
     /* --- Locale.Compare and Locale.Matches ----------------------------------

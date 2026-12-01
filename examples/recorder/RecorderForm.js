@@ -50,30 +50,6 @@
  */
 "use strict";
 
-/* kB and not KiB, as the desktop's own file manager says it. */
-function size(n) {
-    if (!(n > 0)) return "0 B";
-
-    const units = ["B", "kB", "MB", "GB", "TB"];
-    let   v = n, at = 0;
-
-    while (v >= 1000 && at < units.length - 1) {
-        v /= 1000;
-        at++;
-    }
-    return at === 0 ? `${v} B` : `${Locale.Number(v, 1)} ${units[at]}`;
-}
-
-/* m:ss, and h:mm:ss only once there is an hour to say. */
-function clock(seconds) {
-    const s  = Math.max(0, Math.round(seconds));
-    const h  = Math.floor(s / 3600);
-    const mm = h ? String(Math.floor((s % 3600) / 60)).padStart(2, "0")
-                 : String(Math.floor(s / 60));
-
-    return `${h ? h + ":" : ""}${mm}:${String(s % 60).padStart(2, "0")}`;
-}
-
 /* The seconds inside the WAV `wavenc` just wrote: RIFF's own arithmetic --
  * the byte rate out of `fmt `, the bytes out of `data`, one division. It is
  * exact because `Eos` was what made the header true; before that the two
@@ -223,7 +199,7 @@ class RecorderForm extends Form {
      * of ticks: a timer asked for 200 ms fires a little late every time. */
     tick() {
         LblStatus.Text =
-            Locale.Text("Recording… {0}", clock(this._watch.Elapsed / 1000));
+            Locale.Text("Recording… {0}", Locale.Duration(this._watch.Elapsed / 1000));
     }
 
     BtnStop_Click() {
@@ -336,7 +312,7 @@ class RecorderForm extends Form {
         BtnPlay.Tooltip = this._path;
         BtnPlay.AccessibleName =
             Locale.Text("Play {0}", File.Name(this._path));
-        LblInfo.Text    = `${clock(wavSeconds(this._path))} · ${size(info.Size)}`;
+        LblInfo.Text    = `${Locale.Duration(wavSeconds(this._path))} · ${Locale.Size(info.Size)}`;
     }
 
     /* One place decides what each button can do: four handlers and the two

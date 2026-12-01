@@ -41,20 +41,6 @@
  */
 "use strict";
 
-/* kB and not KiB, as the desktop's own file manager says it. */
-function size(n) {
-    if (!(n > 0)) return "0 B";
-
-    const units = ["B", "kB", "MB", "GB", "TB"];
-    let   v = n, at = 0;
-
-    while (v >= 1000 && at < units.length - 1) {
-        v /= 1000;
-        at++;
-    }
-    return at === 0 ? `${v} B` : `${Locale.Number(v, 1)} ${units[at]}`;
-}
-
 class BackupForm extends Form {
 
     /* The run in flight, and the counter that says which run answers belong to. */
@@ -177,7 +163,7 @@ class BackupForm extends Form {
         const problems = r.bad.length;
         const saved    = r.bytesIn > 0 ? Math.round((1 - r.bytesOut / r.bytesIn) * 100) : 0;
         const summary  = Locale.Text("{0} files, {1} → {2} ({3}% smaller)",
-                                     r.files - problems, size(r.bytesIn), size(r.bytesOut), saved);
+                                     r.files - problems, Locale.Size(r.bytesIn), Locale.Size(r.bytesOut), saved);
 
         LblStatus.Text = problems
             ? Locale.Text("{0} The copies of {1} files did not read back and were removed.", summary, problems)
