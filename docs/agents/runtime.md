@@ -254,6 +254,12 @@ what to keep:
 - **`Colors` wants both stdout and stderr to be terminals.** A per-stream answer
   was the alternative, and then a styled string built for one stream and
   printed to the other lands its escapes in a file.
+- **A terminal resized while a status line is up re-wraps it**, and the erase
+  (one row of spaces) leaves the rest behind. VTE reflows on resize, as most
+  terminals do; it is the same for every tool with a progress line. It showed
+  in the suite as a row of x's in a full run and never alone: the child had
+  measured `Width` before the `Terminal` control was allocated and its pty
+  resized. The test starts the child once the control has its size.
 - **A pty for the suite is a `Terminal` control.** `tests/widgets`' `Console`
   runs the child with `Terminal.Run` and reads the screen with `Text` -- no
   `script`, no `expect`, nothing outside the runtime. What it cannot do is type:

@@ -34,6 +34,13 @@
  *     `Probe.Media`; and what only converting shows -- a file damaged
  *     halfway -- arrives at `OnError`, after which the half written output is
  *     already gone.
+ *   - **What a person reads goes to the terminal, not to a log.** The usage
+ *     line and a refusal are `Console.Error`: stderr, with the program's name
+ *     in front the way a Unix tool says it, and no `Error:` level -- a typo on
+ *     a command line is not a diagnosis. The progress is `Console.Status`, one
+ *     line rewritten in place on stderr and nothing at all when stderr is not
+ *     a terminal, so `convert … > log.txt` keeps the log to the one line that
+ *     says what was written.
  *   - **The program does not wait.** `Main` returns as soon as the conversion
  *     has started; a playing pipeline is something the console program is
  *     owed an answer by, so it does not end until `OnDone` or `OnError`.
@@ -43,10 +50,9 @@ function Main() {
     try {
         options = parse(Application.Arguments);
     } catch (e) {
-        Logger.Error(e.message);
+        Console.Error(`convert: ${e.message}`);
         if (e instanceof UsageError)
-            Logger.Error("usage: bintana examples/convert [-i] in out [-ss 12.5] [-w 640] " +
-                         "[-b 192k] [-b:v 2000k] [-y]");
+            Console.Error("usage: bintana examples/convert [-i] in out [-ss 12.5] [-w 640] [-b 192k] [-b:v 2000k] [-y]");
         Application.Quit(2);
         return;
     }
@@ -56,7 +62,7 @@ function Main() {
     /* `Start` would refuse it too, in the library's words (`Overwrite`); a
      * person at a shell typed `-y`. */
     if (File.Exists(output) && !overwrite) {
-        Logger.Error(`${output} is already there -- -y writes over it`);
+        Console.Error(`convert: ${output} is already there -- -y writes over it`);
         Application.Quit(1);
         return;
     }
@@ -68,17 +74,19 @@ function Main() {
             Width:        width || undefined,
             Overwrite:    overwrite,
             OnProgress: (at, total) =>
-                print(`  ${clock(at)} of ${clock(total)}  (${Math.round(100 * at / total)}%)`),
-            OnDone: (r) =>
-                print(`${r.Output}: ${(r.Bytes / 1048576).toFixed(1)} MB in ` +
-                      `${r.Seconds.toFixed(1)} s`),
+                Console.Status(`${clock(at)} of ${clock(total)}  (${Math.round(100 * at / total)}%)`),
+            OnDone: (r) => {
+                Console.Status();
+                print(`${r.Output}: ${(r.Bytes / 1048576).toFixed(1)} MB in ${r.Seconds.toFixed(1)} s`);
+            },
             OnError: (message) => {
-                Logger.Error(message);
+                Console.Status();
+                Console.Error(`convert: ${message}`);
                 Application.Quit(1);
             },
         });
     } catch (e) {
-        Logger.Error(e.message);
+        Console.Error(`convert: ${e.message}`);
         Application.Quit(1);
         return;
     }

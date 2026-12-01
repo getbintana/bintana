@@ -4,6 +4,7 @@
  * A console report: a CSV in, a PDF out, no display.
  *
  *     bintana examples/ledger [data/expenses.csv] [expenses.pdf]
+ *     cat expenses.csv | bintana examples/ledger - expenses.pdf
  *
  * It is the smallest application that needs the whole headless path: the core
  * reads and validates the data, `ChartDocument` draws a bar chart into bytes,
@@ -14,6 +15,15 @@
  * is a report somebody has to correct by hand. `Csv.Parse` keeps every value as
  * text on purpose, so a postal code or an amount with two decimals stays what
  * the file said; this file decides what each column means.
+ *
+ * **`-` is stdin**, the Unix convention: `Console.ReadAll()` is the whole of
+ * what was piped in, and `Csv.Parse` reads it as `Csv.Load` reads a file. It
+ * is asked for by name rather than guessed from stdin not being a terminal --
+ * under cron or CI stdin is often an empty pipe, and a report that read
+ * nothing from it would be no report. What the program says goes to the right
+ * place: the line that says what was written is its output (`print`), and a
+ * refusal is a line for the person at the terminal (`Console.Error`), with the
+ * program's name in front and no log level.
  */
 function Main() {
     const args  = Application.Arguments;
@@ -25,14 +35,15 @@ function Main() {
     for (let i = 0; i < args.length; i++) {
         if (args[i] === "--title") {
             title = args[++i] || title;
-        } else if (!haveIn && /\.csv$/i.test(args[i])) {
+        } else if (!haveIn && (args[i] === "-" || /\.csv$/i.test(args[i]))) {
             input = args[i];
             haveIn = true;
         } else if (!haveOut) {
             out = args[i];
             haveOut = true;
         } else {
-            Logger.Error(`unexpected argument "${args[i]}"`);
+            Console.Error(`ledger: unexpected argument "${args[i]}"`);
+            Console.Error("usage: bintana examples/ledger [file.csv | -] [out.pdf] [--title text]");
             Application.Quit(2);
             return;
         }
@@ -42,12 +53,12 @@ function Main() {
     try {
         rows = read(input);
     } catch (e) {
-        Logger.Error(e.message);
+        Console.Error(`ledger: ${e.message}`);
         Application.Quit(1);
         return;
     }
     if (!rows.length) {
-        Logger.Error(`${input}: no expense rows`);
+        Console.Error(`ledger: ${input === "-" ? "stdin" : input}: no expense rows`);
         Application.Quit(1);
         return;
     }
@@ -89,10 +100,11 @@ function Main() {
     print(`wrote ${out}: ${report.PageCount} page(s), ${rows.length} rows`);
 }
 
-/* The CSV is the boundary: every failure names the file and the 1-based row
- * that could not be read, before anything is drawn. */
-function read(path) {
-    const rows = Csv.Load(path);
+/* The CSV is the boundary: every failure names the file (or `stdin`) and the
+ * 1-based row that could not be read, before anything is drawn. */
+function read(input) {
+    const path = input === "-" ? "stdin" : input;
+    const rows = input === "-" ? Csv.Parse(Console.ReadAll()) : Csv.Load(input);
     if (!rows.length)
         throw new Error(`${path}: the file is empty`);
 

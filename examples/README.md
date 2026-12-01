@@ -57,12 +57,13 @@ Records, exact money and tables: a form bound to a record, a sign-up checked ste
 
 ## 4. Files and documents
 
-Folders, text, pictures and documents: a directory listed and filtered, notes that are never lost, Markdown, a banded report to PDF, a PDF read, searched and protected, a report from the command line, and a spreadsheet read out of its zip.
+Folders, text, pictures and documents: a directory listed and filtered, a filter on the command line, notes that are never lost, Markdown, a banded report to PDF, a PDF read, searched and protected, a report from the command line, and a spreadsheet read out of its zip.
 
 | example | level | what it shows |
 |---|---|---|
 | [files](files/) | basic | A directory listed into a RowList, and filtered without rebuilding a row |
 | [viewer](viewer/) | basic | A folder of images, shown one at a time: fit, zoom and pan -- and the picture as a Bitmap, turned, mirrored, cropped and saved, with a strip of thumbnails |
+| [tally](tally/) | basic, console | A filter on the command line: the words most used in what is piped in or in the files named, with Console reading stdin, a progress line, and bars and colour only for a person at a terminal |
 | [notes](notes/) | intermediate | A folder of notes: the file name is the title, and nothing is ever lost |
 | [markdown](markdown/) | intermediate | A Markdown reader: a document drawn at a readable measure, its headings as a table of contents, and the whole thing out as one PDF |
 | [report](report/) | intermediate | A banded report: the Crystal Reports model, grouped and totalled, with a masthead, rows that grow, and the whole document out as one PDF |

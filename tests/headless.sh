@@ -361,6 +361,23 @@ else
     fail=1
 fi
 
+# The same report from stdin (`-`), and a refusal said as a person reads it:
+# stderr, the program's name in front, no log level, status 1.
+piped="$tmp/ledger-stdin.pdf"
+if BINTANA_LIB_PATH="$PWD/lib" "$BINTANA_CORE" examples/ledger - "$piped" \
+        <examples/ledger/data/expenses.csv >"$tmp/ledger2.out" 2>"$tmp/ledger2.err" &&
+   [[ $(head -c 4 "$piped") == "%PDF" ]] &&
+   ! printf 'Date,Category,Detail,Amount\n2026-01-01,Food,x,abc\n' |
+       BINTANA_LIB_PATH="$PWD/lib" "$BINTANA_CORE" examples/ledger - "$tmp/no.pdf" \
+       >/dev/null 2>"$tmp/ledger3.err" &&
+   [[ $(cat "$tmp/ledger3.err") == 'ledger: stdin:2: "abc" is not an amount' ]]; then
+    echo "the ledger example reads its CSV from stdin, and says a bad row plainly"
+else
+    echo "the ledger example did not read stdin, or said a bad row otherwise:" >&2
+    cat "$tmp/ledger2.out" "$tmp/ledger2.err" "$tmp/ledger3.err" >&2
+    fail=1
+fi
+
 # `examples/dash`: a page, its API and a WebSocket on one `Http.Server`, the
 # upgrade handed over by a `Request` that leaves it unanswered, driven by the
 # example's own `--selftest` with no browser -- the page, `/api/state` and

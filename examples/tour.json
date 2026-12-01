@@ -56,12 +56,13 @@
     {
       "title": { "en": "Files and documents", "es": "Archivos y documentos" },
       "about": {
-        "en": "Folders, text, pictures and documents: a directory listed and filtered, notes that are never lost, Markdown, a banded report to PDF, a PDF read, searched and protected, a report from the command line, and a spreadsheet read out of its zip.",
-        "es": "Carpetas, texto, imágenes y documentos: un directorio listado y filtrado, notas que nunca se pierden, Markdown, un informe por bandas a PDF, un PDF leído, buscado y protegido, un informe desde la línea de comandos y una planilla leída desde su zip."
+        "en": "Folders, text, pictures and documents: a directory listed and filtered, a filter on the command line, notes that are never lost, Markdown, a banded report to PDF, a PDF read, searched and protected, a report from the command line, and a spreadsheet read out of its zip.",
+        "es": "Carpetas, texto, imágenes y documentos: un directorio listado y filtrado, un filtro de línea de comandos, notas que nunca se pierden, Markdown, un informe por bandas a PDF, un PDF leído, buscado y protegido, un informe desde la línea de comandos y una planilla leída desde su zip."
       },
       "examples": [
         { "name": "files", "level": "basic" },
         { "name": "viewer", "level": "basic" },
+        { "name": "tally", "level": "basic" },
         { "name": "notes", "level": "intermediate" },
         { "name": "markdown", "level": "intermediate" },
         { "name": "report", "level": "intermediate" },

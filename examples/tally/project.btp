@@ -1,0 +1,8 @@
+{
+  "id": "io.github.getbintana.Tally",
+  "name": "tally",
+  "main": "Main",
+  "version": "1.0",
+  "description": "A filter on the command line: the words most used in what is piped in or in the files named, with Console reading stdin, a progress line, and bars and colour only for a person at a terminal",
+  "sources": ["Main.js"]
+}

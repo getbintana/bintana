@@ -441,6 +441,14 @@ three controls, a handler, a run -- and what got in the way.
 
 ### Examples
 
+- **`tally`**, a filter: the words most used in what is piped in or in the
+  files named. stdin through `Console.ReadAll`, a usage line instead of a wait
+  when nothing is piped, a progress line on stderr, and bars and bold only for
+  a person at a terminal -- `count<TAB>word` for the next program in a pipe.
+- **`convert` and `ledger` speak to the terminal through `Console`**: their
+  usage and refusals are `Console.Error` (no `Error:` level in front), the
+  conversion's progress is one line rewritten in place, and `ledger -` reads
+  its CSV from stdin.
 - **`factory` has an inspector**: a click on a sample's caption puts the
   control in a `PropertyGrid` (`lib/propertygrid`) beside the samples, and an
   edit there changes the running control. Its `--selftest` puts every control

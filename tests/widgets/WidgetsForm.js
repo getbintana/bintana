@@ -738,6 +738,8 @@ const TESTS = [
     "ExampleUsage",
     /* Every control of the runtime through lib/propertygrid, and edits live. */
     "ExampleFactory",
+    /* A filter: piped text, files, and a terminal with nothing piped. */
+    "ExampleTally",
     /* A project class that extends a control, run as a child. */
     "ExampleSubclass",
     /* And the sheet reader, a Task, in a child project of its own. */
@@ -20929,9 +20931,15 @@ function Main() {
         this.Fixed1.Add(term);
         let code = null;
         term.On("Exit", (c) => { code = c; });
-        term.Run([Application.Executable, tty]);
 
+        /* **Started once the control has its size**: a pty is resized when
+         * VTE is allocated, and a child that measured `Width` before that
+         * drew a status line for the old width, which VTE then re-wrapped --
+         * the erase left a row of x's behind (seen in a full run, never
+         * alone). That is a terminal resized mid-status, not a cut that failed. */
         const colours = !Environment.Get("NO_COLOR");
+        until("Console: the terminal has its size", () => term.Bounds().Width > 0,
+              () => Timer.After(50, () => term.Run([Application.Executable, tty])));
         until("Console: the child on the pty ends", () => code !== null, () => {
             const screen = term.Text;
             const lines  = screen.split("\n").map((l) => l.trimEnd());
@@ -30516,6 +30524,59 @@ export class UriChild extends Form {
         const ran = Exec.Wait([Application.Executable, dir, "--selftest"], { Timeout: 60000 });
         eq("the factory inspects every control and exits 0", ran.ExitCode, 0);
         check("with nothing wrong", ran.Output.includes("factory: ok"), ran.Output);
+    }
+
+    /*
+     * `examples/tally`, the filter: text piped in comes out as
+     * `count<TAB>word` -- plain, because stdout is a pipe -- with ties in the
+     * desktop's order; named files are read instead of stdin and `--top`
+     * holds; a refusal is one line on stderr with the program's name and a
+     * status; and on a terminal with nothing piped (a `Terminal`'s pty) it
+     * says how to use it and ends with 2 instead of waiting for Ctrl+D.
+     */
+    testExampleTally() {
+        const dir = File.Join(File.Directory(Application.Directory), "..", "examples", "tally");
+
+        if (!File.IsDir(dir)) {
+            print("ExampleTally: examples/tally is not beside this suite; skipped");
+            return;
+        }
+        const piped = Exec.Wait([Application.Executable, dir],
+                                { Input: "The cat and the dog.\nThe end, and the cat's tail.\n",
+                                  Stderr: "separate", Timeout: 20000 });
+        eq("piped text is counted, plainly, ties in order", piped.Output,
+           "4\tthe\n2\tand\n1\tcat\n1\tcat's\n1\tdog\n1\tend\n1\ttail\n");
+        eq("and stderr has nothing to say", piped.Errors || "", "");
+
+        Directory.Make(SCRATCH);
+        const a = File.Join(SCRATCH, "tally-a.txt"), b = File.Join(SCRATCH, "tally-b.txt");
+        File.Save(a, "uno dos dos");
+        File.Save(b, "Dos tres ÑANDÚ ñandú");
+        const named = Exec.Wait([Application.Executable, dir, a, b, "--top", "2"],
+                                { Input: "ignored", Stderr: "separate", Timeout: 20000 });
+        eq("named files are read instead of stdin, --top holds, accents and case fold",
+           named.Output, "3\tdos\n2\tñandú\n");
+
+        const bad = Exec.Wait([Application.Executable, dir, "--top", "x"],
+                              { Input: "", Stderr: "separate", Timeout: 20000 });
+        eq("a refusal ends with 2", bad.ExitCode, 2);
+        eq("said on stderr with the program's name and no level",
+           (bad.Errors || "").trim(), 'tally: --top takes a whole number, not "x"');
+
+        if (!Widget.Available("Terminal")) return;
+        const term = new Terminal();
+        term.Width = 520;
+        term.Height = 120;
+        this.Fixed1.Add(term);
+        let code = null;
+        term.On("Exit", (c) => { code = c; });
+        term.Run([Application.Executable, dir]);
+        until("ExampleTally: the child on the pty ends", () => code !== null, () => {
+            eq("on a terminal with nothing piped it does not wait: status 2", code, 2);
+            check("it says how to use it", term.Text.includes("usage: bintana examples/tally"),
+                  term.Text);
+            term.Delete();
+        });
     }
 
     /* A project class that extends a control: the runtime builds the real
