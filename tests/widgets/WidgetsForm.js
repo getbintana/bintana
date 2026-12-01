@@ -773,7 +773,7 @@ const TESTS = [
     "RowList", "RowFilter", "Reveal", "PropertyOptions", "CssNode", "TabAction", "Popover", "Image", "Switcher", "Reorder", "Aspect",
     "Removal", "AddMoves", "NumericSetters", "MissingArgs", "StrictArgs",
     "Caption", "LabelWrap", "LabelEllipsize", "ChildRefs", "DragDrop", "Errors", "Component", "Namespace", "FormScope",
-    "CuratedLanguage", "ReferenceHint", "NotAFunction", "LongAppend", "StringSearch", "StyleSameValue", "Dictionary", "Csv", "Regex", "Bytes", "Hash", "Cipher", "Random", "Gzip", "Zlib", "Zip", "ZipWrite", "Screen", "JsonFiles", "XmlFiles", "XmlWrite", "XmlRecord", "XmlOrder", "XmlSchema", "Keyring", "Log", "Privilege", "Apply", "TimerShorthand", "Terminal", "Console",
+    "CuratedLanguage", "ReferenceHint", "NotAFunction", "LongAppend", "StringSearch", "StyleSameValue", "StyleIsLocal", "Dictionary", "Csv", "Regex", "Bytes", "Hash", "Cipher", "Random", "Gzip", "Zlib", "Zip", "ZipWrite", "Screen", "JsonFiles", "XmlFiles", "XmlWrite", "XmlRecord", "XmlOrder", "XmlSchema", "Keyring", "Log", "Privilege", "Apply", "TimerShorthand", "Terminal", "Console",
     "Settings", "Parts", "PartSurface", "Timer", "ArgumentRefusals", "Icons", "Font", "Style", "Radius", "Padding", "Shadow", "StyleRule",
     "Toast",
     "ColorButton",
@@ -19690,6 +19690,47 @@ class Form1 extends Form {
         check("setting the value a control already has reloads nothing",
               same * 4 < Math.max(changing, 20), `${same} ms against ${changing} ms`);
         host.Remove();
+    }
+
+    /*
+     * **A control's appearance is its own**: changing one costs the same with
+     * three hundred other styled controls about as with none. It used to be one
+     * stylesheet for the display, reloaded whole at each change -- 4.5 ms an
+     * assignment with 300 styled controls, and a closed form's rules stayed in
+     * it until the collector came, so the IDE's designer slowed down for the
+     * whole session (docs/agents/profiling.md). Each control has a provider of
+     * its own now. Held by ratio, against the same loop with nobody else
+     * styled; that the provider is what GTK reads is `testDrawing`'s
+     * *a drawing takes its ink from the control's Foreground*.
+     */
+    testStyleIsLocal() {
+        const loop = (one) => {
+            const t = Date.now();
+            for (let i = 0; i < 200; i++) one.Background = i % 2 ? "rgb(4,5,6)" : "rgb(1,2,3)";
+            return Date.now() - t;
+        };
+
+        const alone = new Panel();
+        this.Add(alone);
+        const solo = new Label();
+        alone.Add(solo);
+        const quiet = loop(solo);
+        alone.Remove();
+
+        const host = new Panel();
+        this.Add(host);
+        for (let i = 0; i < 300; i++) {
+            const l = new Label();
+            l.Background = `rgb(${i % 256}, 10, 20)`;
+            host.Add(l);
+        }
+        const crowd = new Label();
+        host.Add(crowd);
+        const crowded = loop(crowd);
+        host.Remove();
+
+        check("a change costs about the same among 300 styled controls as alone",
+              crowded < quiet * 3 + 20, `${crowded} ms among them against ${quiet} ms alone`);
     }
 
     /* --- a string search, the twelfth fork patch ------------------------------

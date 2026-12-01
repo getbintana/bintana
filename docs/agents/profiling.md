@@ -226,8 +226,35 @@ tests/runner`). What the start-up costs is in
 
 ## What things cost, measured
 
+- **Each control's appearance is a style provider of its own now, and the
+  display-wide sheet the next two paragraphs describe is gone** (2026-12-01).
+  The hold and the same-value check made one form's load and one drag cheap;
+  they could not make a *session* cheap, because a rule left the sheet only
+  when the JavaScript collector finalised its widget, and a closed form is a
+  cycle (controls point at their form) that only the cycle collector frees --
+  which, in a big heap, seldom runs. `tests/ide`'s `exampleforms` (67 example
+  forms opened in the designer, Debug build) measured it: the sheet grew from
+  9 rules to **2896** and never shrank, was reloaded **5816** times, and the
+  reloads were **78 s of the phase's 92**; `perf` put the phase 46 % in GLib's
+  hash tables and 31 % in GTK, `subdivide_infos` and the restyle walk on top,
+  and the bintana binary -- the interpreter included -- at 4.8 %. In a whole
+  run the same phase took **355 s**, since the 56 phases before it had left
+  their forms in the sheet too; that one phase was half of `tests/ide`. A
+  `JS_RunGC` forced before each change (an experiment, not a fix) held the
+  sheet under 594 rules and the phase to 37 s, which is what said the closed
+  forms were garbage rather than a leak. With a provider per control the phase
+  is **13.6 s** and opening a form in the designer **110 ms instead of 1.3 s**.
+  The API (`gtk_style_context_add_provider`) is deprecated since 4.10; a value
+  chosen at run time has no other per-widget road. `testStyleIsLocal` holds it
+  by ratio: 200 changes among 300 styled controls against the same alone.
+  **What to take from it**: a cost that grows with what the *process* has
+  done, rather than with what is on screen, hides from every measurement of
+  one form and shows up only as a suite that slows down along its narrative --
+  compare a phase alone with the same phase late in a run.
 - **The appearance stylesheet is read back, which is why its rebuild can only be
-  held for a stretch with no JavaScript in it.** Every `Font`, `Padding`,
+  held for a stretch with no JavaScript in it.** (History: the sheet is gone,
+  see above; the reading-back is still true of each control's provider, which
+  is why it loads synchronously.) Every `Font`, `Padding`,
   `Radius`, `Shadow`, `Color`, `Border`, `Scale` or `Opacity` reloads the whole
   accumulated sheet, so loading a `.form` was quadratic in its styled controls:
   **50 → 112 ms, 100 → 667 ms, 200 → 2392 ms**, measured, against 5 ms for the

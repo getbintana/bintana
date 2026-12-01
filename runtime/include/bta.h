@@ -369,9 +369,14 @@ struct BtaWidget {
      * A space separated list of CSS class names, NULL for none. */
     char      *style;
 
-    /* Colours, applied through a CSS class unique to this widget. Allocated
-     * lazily: most widgets never set one. */
-    char      *style_class;
+    /* Colours, applied through a CSS class unique to this widget and a style
+     * provider of its own that holds the one rule for that class (see
+     * `bta_widget_style_apply`). Allocated lazily: most widgets never set
+     * one. `style_body` is the rule last loaded, so the same one is not
+     * loaded twice. */
+    char           *style_class;
+    GtkCssProvider *style_provider;
+    char           *style_body;
     char      *background;
     char      *foreground;
     char      *font;        /* a Pango description, re-serialised; NULL for none */
@@ -1259,16 +1264,6 @@ void       bta_forms_remember_all(void);
 BtaWidget *bta_widget_of(JSValueConst v);
 /* Unwraps `this`, throwing a TypeError when it is not a widget. */
 BtaWidget *bta_this(JSContext *ctx, JSValueConst this_val);
-/*
- * Hold the appearance stylesheet's rebuild while a whole tree is built, and
- * rebuild once on release.  Counted, so a component with a `.form` of its own
- * nests.  **Only for a stretch with no JavaScript in it**: the sheet is read
- * back -- a DrawingArea takes its ink from its control's style context -- so a
- * hold that is open when something draws answers with the theme's colour.
- */
-void       bta_widget_styles_hold(void);
-void       bta_widget_styles_release(void);
-
 /* A path argument: a string, or a TypeError naming `who`. `JS_ToCString` would
  * turn `undefined` into a file called `./undefined` -- which `Directory.Make`
  * created and `Database.Sqlite` opened. Every verb that touches the disk with a

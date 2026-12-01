@@ -1899,87 +1899,40 @@ static JSValue w_set_style(JSContext *ctx, JSValueConst this_val, JSValueConst v
 }
 
 /*
- * Background/Foreground go through one display-wide stylesheet, with a CSS
- * class per widget that uses them.  Colours are parsed and re-serialised
- * rather than pasted in, so a value can never escape into the stylesheet as
- * extra rules.
+ * Background, Foreground and the other appearance properties go through a CSS
+ * class unique to the widget (`bta-s<n>`) and **a style provider of the
+ * widget's own** holding the one rule for it. Colours are parsed and
+ * re-serialised rather than pasted in, so a value can never escape into the
+ * rule as extra rules.
+ *
+ * **It used to be one stylesheet for the whole display**, every styled
+ * widget's rule in one string, reloaded whole at each change -- and that was
+ * the slowest thing in the IDE. Loading a sheet is O(rules) and restyles every
+ * widget on the display; a rule only left it when the JavaScript collector
+ * finalised its widget, and a closed form waits for the cycle collector,
+ * which in a big heap seldom runs. Measured on 2026-12-01 (Debug build,
+ * `tests/ide`'s `exampleforms`, 67 example forms opened in the designer):
+ * the sheet grew from 9 rules to 2896 and never shrank, was reloaded 5816
+ * times, and those reloads were 78 s of the phase's 92 -- 355 s in a whole
+ * run, where the phases before had left more behind. A hold around
+ * `bta_form_build` had already taken the quadratic out of one form's load
+ * (2.4 s for two hundred styled controls); it could not take it out of a
+ * session.
+ *
+ * A provider per widget is O(1) per change, restyles only that widget, and
+ * goes when the widget goes. **Its API is deprecated since GTK 4.10** with
+ * "use style classes instead", which is what a class *name* is; a *value* the
+ * program chose at run time has no other per-widget road, the same position
+ * as `GtkEntryCompletion`. The selector stays the class, not `*`: a widget's
+ * internal CSS nodes ask their parent for a provider, so `*` would paint a
+ * Scale's slider and trough with the Scale's background.
+ *
+ * Synchronous, like the sheet was, and for the same reason: the style is read
+ * back -- a `DrawingArea` takes its ink from its control's style context and
+ * `Save()` draws in the same turn, so a deferred load answers with the
+ * theme's colour.
  */
-static GtkCssProvider *style_provider;
-static GHashTable     *style_rules;    /* class name -> rule body */
-static guint           style_serial;
-
-static void styles_rebuild(void)
-{
-    GString       *css = g_string_new(NULL);
-    GHashTableIter it;
-    gpointer       key, value;
-
-    g_hash_table_iter_init(&it, style_rules);
-    while (g_hash_table_iter_next(&it, &key, &value))
-        g_string_append_printf(css, ".%s { %s }\n", (char *)key, (char *)value);
-
-    /* `load_from_string` is 4.12 and the floor is 4.10; `load_from_data` is the
-     * same call with a length, and is what the older GTK has. */
-#if GTK_CHECK_VERSION(4, 12, 0)
-    gtk_css_provider_load_from_string(style_provider, css->str);
-#else
-    gtk_css_provider_load_from_data(style_provider, css->str, -1);
-#endif
-    g_string_free(css, TRUE);
-}
-
-/*
- * **One rebuild per form, not one per property -- and only while a form is
- * being built.**
- *
- * The sheet is every styled widget's rule in one string, so loading it is
- * O(rules), and doing that after each assignment made loading a form O(rules²).
- * Measured on a `.form` of plain `Label`s with two appearance properties each:
- * **50 controls 112 ms, 100 controls 667 ms, 200 controls 2392 ms**, against
- * 5 ms for the same form with no appearance at all. Two seconds to open a
- * window is not a cost to weigh against something, it is a form that looks
- * broken.
- *
- * **Coalescing on an idle was tried first and is wrong**, which is worth
- * writing down because it reads as obviously safe: the sheet *is* read back.
- * A `DrawingArea` takes its ink from its control's style context, and `Save()`
- * draws **synchronously** -- so a program that sets `Foreground` and saves a
- * PNG in the same turn got the theme's colour instead of its own, and
- * `tests/widgets` says so (*a drawing takes its ink from the control's
- * Foreground*). Two of `tests/ide`'s designer assertions went the same way.
- *
- * So the hold is scoped to the one place the quadratic actually happens --
- * `bta_form_build`, which raises it around a whole tree and drops it once --
- * and every other path rebuilds when it writes, exactly as before. A hold that
- * is open when something asks to draw is not a case that exists: nothing runs
- * JavaScript between the loader's first node and its last.
- */
-static int  style_hold;            /* >0 while a form is being built */
-static bool style_dirty;
-
-static void styles_touch(void)
-{
-    if (style_hold > 0) {
-        style_dirty = true;
-        return;
-    }
-    styles_rebuild();
-}
-
-void bta_widget_styles_hold(void)
-{
-    style_hold++;
-}
-
-void bta_widget_styles_release(void)
-{
-    if (style_hold > 0 && --style_hold == 0 && style_dirty) {
-        style_dirty = false;
-        styles_rebuild();
-    }
-}
-
-static void widget_style_write(BtaWidget *w, GString *body);
+static guint style_serial;
 
 /*
  * The CSS this widget's own appearance comes to.
@@ -1991,6 +1944,8 @@ static void widget_style_write(BtaWidget *w, GString *body);
  * read from it -- rather than a second, JavaScript, spelling of the same rules
  * that would drift the first time one of them was fixed.
  */
+static void widget_style_write(BtaWidget *w, GString *body);
+
 static char *widget_style_body(BtaWidget *w)
 {
     GString *body = g_string_new(NULL);
@@ -2001,44 +1956,51 @@ static char *widget_style_body(BtaWidget *w)
 
 void bta_widget_style_apply(BtaWidget *w)
 {
-    if (!style_provider) {
-        style_provider = gtk_css_provider_new();
-        style_rules    = g_hash_table_new_full(g_str_hash, g_str_equal,
-                                               g_free, g_free);
-        /* One above the application's stylesheet, which is loaded at
-         * PRIORITY_APPLICATION: a colour set on a control by hand is the
-         * exception, and an exception that lost to the sheet would be no use. */
-        gtk_style_context_add_provider_for_display(
-            gdk_display_get_default(), GTK_STYLE_PROVIDER(style_provider),
-            GTK_STYLE_PROVIDER_PRIORITY_APPLICATION + 1);
+    GString *body = g_string_new(NULL);
+    widget_style_write(w, body);
+
+    /*
+     * **A rule that comes out the same is not loaded again**, and nothing is
+     * made for a widget that has never had one. The commonest assignment is
+     * the value a control already has: the IDE's designer gives its
+     * selection outline and its eight grips their colour on every relayout
+     * -- every click and every step of a drag.
+     */
+    if (g_strcmp0(w->style_body, body->str) == 0 ||
+        (!w->style_body && body->len == 0)) {
+        g_string_free(body, TRUE);
+        return;
     }
 
     if (!w->style_class) {
         w->style_class = g_strdup_printf("bta-s%u", ++style_serial);
         gtk_widget_add_css_class(w->gtk, w->style_class);
     }
-
-    GString *body = g_string_new(NULL);
-    widget_style_write(w, body);
-
-    /*
-     * **A rule that comes out the same is not written again.** Reloading the
-     * sheet restyles every widget on the display, and the commonest assignment
-     * is the value a control already has: the IDE's designer gave its selection
-     * outline and its eight grips their colour on every relayout -- every click
-     * and every step of a drag -- and `styles_rebuild` was 13 % of a designer
-     * session, measured with `perf` (docs/agents/profiling.md). Nothing reads
-     * the sheet for a rule that did not change.
-     */
-    const char *had = g_hash_table_lookup(style_rules, w->style_class);
-    if (had && !strcmp(had, body->str)) {
-        g_string_free(body, TRUE);
-        return;
+    if (!w->style_provider) {
+        w->style_provider = gtk_css_provider_new();
+        /* One above the application's stylesheet, which is loaded at
+         * PRIORITY_APPLICATION: a colour set on a control by hand is the
+         * exception, and an exception that lost to the sheet would be no
+         * use. */
+        G_GNUC_BEGIN_IGNORE_DEPRECATIONS
+        gtk_style_context_add_provider(gtk_widget_get_style_context(w->gtk),
+                                       GTK_STYLE_PROVIDER(w->style_provider),
+                                       GTK_STYLE_PROVIDER_PRIORITY_APPLICATION + 1);
+        G_GNUC_END_IGNORE_DEPRECATIONS
     }
 
-    g_hash_table_insert(style_rules, g_strdup(w->style_class),
-                        g_string_free(body, FALSE));
-    styles_touch();
+    char *css = g_strdup_printf(".%s { %s }\n", w->style_class, body->str);
+    /* `load_from_string` is 4.12 and the floor is 4.10; `load_from_data` is the
+     * same call with a length, and is what the older GTK has. */
+#if GTK_CHECK_VERSION(4, 12, 0)
+    gtk_css_provider_load_from_string(w->style_provider, css);
+#else
+    gtk_css_provider_load_from_data(w->style_provider, css, -1);
+#endif
+    g_free(css);
+
+    g_free(w->style_body);
+    w->style_body = g_string_free(body, FALSE);
 }
 
 static void widget_style_write(BtaWidget *w, GString *body)
@@ -10325,11 +10287,11 @@ static void widget_finalizer(JSRuntime *rt, JSValue val)
 
     JS_FreeValueRT(rt, w->form);
 
-    if (w->style_class) {
-        if (style_rules)
-            g_hash_table_remove(style_rules, w->style_class);
-        g_free(w->style_class);
-    }
+    /* The widget's style context holds the provider too, and lets it go with
+     * the widget; this is our reference. */
+    g_clear_object(&w->style_provider);
+    g_free(w->style_body);
+    g_free(w->style_class);
     g_free(w->style);
     g_free(w->background);
     g_free(w->foreground);

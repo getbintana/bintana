@@ -38,6 +38,13 @@ three controls, a handler, a run -- and what got in the way.
   `OpenUri` already did: GTK 4.14's launcher crashes looking for the portal
   there. And the suite no longer opens its own source in the developer's
   editor: the launch is a test of its own, in a child with no bus.
+- **A control's appearance is its own stylesheet**, so changing one
+  control's `Background`, `Foreground`, `Font`, `Padding`, `Radius`,
+  `Shadow` or `Border` no longer reloads every styled control's on the
+  display, and a closed form's styles go with it rather than when the
+  collector gets to them. A program that opens and closes many styled forms
+  stops slowing down as it goes: the IDE's designer opens a form in 110 ms
+  where it had reached 1.3 s, and `tests/ide` takes 195 s instead of 688.
 - **The suite runs every project on a session bus of its own**, with no
   service to activate, so nothing it does can reach the developer's desktop
   through a portal, a launcher or a notification -- whether or not the test
