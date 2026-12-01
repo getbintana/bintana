@@ -800,6 +800,7 @@ const TESTS = [
     /* Async: a handler that answers and then stops its own server -- the shape
      * of every `/shutdown` endpoint. */
     "HttpServerStop",
+    "HttpServerStopOther",
     "HttpProxy",
     "AbsoluteSources",
     "RenameHeld",
@@ -33095,6 +33096,84 @@ export class UriChild extends Form {
     }
 
     /*
+     * **A `Stop` waits for its own server's traffic and nobody else's.** It
+     * defers while one of *its* handlers is on the stack or one of *its* late
+     * answers is still going out -- and it counted every server's: an API
+     * stopped while a webhook beside it streamed a slow answer stayed
+     * `Running`, its port held, until the other client finished reading. Found
+     * as the Unix-socket test failing one run in a few under the whole suite.
+     *
+     * Four servers: B's handler stops A (another server's handler is on the
+     * stack), B answers a held request late and stops C in the same breath
+     * (another server's answer is in flight), and D's own late answer still
+     * defers D's own `Stop`. `Running` is read right after the call: a stop
+     * that is not deferred is done when `Stop` returns.
+     */
+    testHttpServerStopOther() {
+        let a = null, b = null, c = null, d = null;
+        try {
+            a = Http.Server({ Port: 0 }); b = Http.Server({ Port: 0 });
+            c = Http.Server({ Port: 0 }); d = Http.Server({ Port: 0 });
+        } catch (e) { return; }   /* no libsoup */
+
+        const got = {};
+        /* What a timer callback throws is a failure here, not an uncaught
+         * error that leaves the chain below waiting for the run's timeout. */
+        const guarded = (fn) => () => { try { fn(); } catch (e) { failures.push(`StopOther: ${e.message}`); } };
+
+        a.Request = (req) => req.Answer(200, "a");
+        c.Request = (req) => req.Answer(200, "c");
+        b.Request = (req) => {
+            if (req.Path === "/stop-a") {
+                a.Stop();
+                got.otherHandler = a.Running;
+                req.Answer(200, "stopped a");
+                return;
+            }
+            const held = req.Hold();
+            Timer.After(20, guarded(() => {
+                held.Answer(200, "b, late");
+                c.Stop();
+                got.otherLate = c.Running;
+            }));
+        };
+        d.Request = (req) => {
+            const held = req.Hold();
+            Timer.After(20, guarded(() => {
+                held.Answer(200, "d");
+                d.Stop();
+                got.ownLate = d.Running;
+            }));
+        };
+        for (const s of [a, b, c, d]) s.Start();
+
+        waiting++;
+        const api = Http.Client({ Timeout: LOOPBACK });
+        const done = (why) => {
+            for (const s of [a, b, c, d]) s.Stop();
+            if (why) failures.push(why);
+            waiting--;
+        };
+        api.Get(b.Url + "stop-a", (r) => {
+            eq("a server stopped from another server's handler answers there",
+               r.Body.ToText(), "stopped a");
+            eq("...and is stopped when Stop returns, not after that handler",
+               got.otherHandler, false);
+            api.Get(b.Url + "late", (r2) => {
+                eq("a late answer is sent", r2.Body.ToText(), "b, late");
+                eq("another server's late answer does not hold a Stop back",
+                   got.otherLate, false);
+                api.Get(d.Url + "own", (r3) => {
+                    eq("a server's own late answer is sent before its Stop",
+                       r3.Body.ToText(), "d");
+                    eq("...which is deferred for it, as it always was", got.ownLate, true);
+                    until("and the server stops once it is out", () => !d.Running, () => done());
+                }, (e) => done(`the own late request errored: ${e.Message}`));
+            }, (e) => done(`the late request errored: ${e.Message}`));
+        }, (e) => done(`the stop request errored: ${e.Message}`));
+    }
+
+    /*
      * **Which proxy a request asks, in a child of its own** -- the variables
      * are the process's, and the tests overlap.
      *
@@ -34615,11 +34694,12 @@ function Main() {
             finished = true;
             if (why) failures.push(why);
             srv.Stop();
-            /* **Stop may finish later**: it waits while any server here
-             * is still writing an answer -- the counters are the runtime's,
-             * not this server's -- so in the whole suite another test's late
-             * answer kept the file a turn longer and this failed one run in
-             * a few. `Running` going false is when the file goes. */
+            /* **Stop may finish later**: it waits while this server is still
+             * writing an answer. It used to wait for every server's, so in the
+             * whole suite another test's late answer kept the file a turn
+             * longer and this failed one run in a few (`HttpServerStopOther`
+             * is that bug's test). `Running` going false is when the file
+             * goes. */
             until("Stop finishes", () => !srv.Running, () => {
                 check("Stop removes the socket file", !File.Exists(sock), sock);
                 Directory.DeleteTree(dir);

@@ -242,8 +242,13 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   dispatch -- `req.Answer(200, "bye"); srv.Stop();`, which is every `/shutdown`
   endpoint -- answered the client with a closed connection. The disconnect is
   an idle now, `Running` stays true until it runs (the port is still held,
-  which is the truth about the socket), and the counter is **global** because
-  it is decremented after a call that may have freed the server it belongs to.
+  which is the truth about the socket). **What it waits for is its own
+  server's** (`s->in_handler`, which keeps the struct through the call). The
+  counter was global, "because it is decremented after a call that may have
+  freed the server", and that cost every other server's traffic: a server
+  stopped while another one's handler ran or another one's answer streamed
+  stayed `Running`, its port held. `HttpServerStopOther` (2026-12-01) is red
+  on the global counters.
   **And the finaliser is the second door to the same disconnect.** A handler
   that lets go of the last reference (`srv = null` after the `Answer`) has the
   server finalised inside the dispatch, and `http_server_free` disconnected at
@@ -328,8 +333,12 @@ one exit every ending goes through.
   `Answer` says `false` for those, and `true` means *handed to the
   connection*.
 - **A `Stop` after a late `Answer` waits for it**, the way it waits for a
-  handler on the stack: `http_late_inflight` counts unpaused messages until
-  `finished` or `disconnected`, and the stop idle looks again every 10 ms.
+  handler on the stack: unpaused messages are counted on **their own**
+  `SoupServer` (`HTTP_LATE_COUNT`, as object data) until `finished` or
+  `disconnected`, each message holding a reference to the server so the count
+  outlives a finalised struct, and the stop idle looks again every 10 ms --
+  also while the server's own handler is still on the stack, since an idle
+  runs inside a nested loop too.
   Without it the `/shutdown`-answered-later case got *connection refused*
   (`HttpServerHold` goes red that way).
 - **A test whose callback throws hangs instead of failing**: the chain ends

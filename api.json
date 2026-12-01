@@ -20421,7 +20421,7 @@
           "Params": 0,
           "Signature": "()",
           "Returns": "boolean",
-          "Doc": "`true` while something was listening, `false` after — like signalling a reaped child. **From inside a handler it waits for the handler**: `Answer` fills the message in and soup sends it when the handler returns, so `req.Answer(200, \"bye\"); srv.Stop();` answers first and disconnects after. `Running` stays true until the deferred disconnect runs",
+          "Doc": "`true` while something was listening, `false` after — like signalling a reaped child. **From inside its own handler it waits for the handler**: `Answer` fills the message in and soup sends it when the handler returns, so `req.Answer(200, \"bye\"); srv.Stop();` answers first and disconnects after; so does an answer it gave late that is still being written. `Running` stays true until the deferred disconnect runs. **Another server's traffic never delays it**: a `Stop` from inside another server's handler disconnects at once",
           "Native": true
         },
         {

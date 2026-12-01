@@ -5939,12 +5939,6 @@ static void on_server_websocket(SoupServer *server, SoupServerMessage *msg,
     bta_drain_jobs(JS_GetRuntime(s->ctx));
 }
 
-/* Handlers on the stack, nested loops included -- global because the counter
- * is decremented after a call that may have freed the server it belongs to,
- * and nothing after that call may read it. Any handler dispatching is reason
- * enough to defer a disconnect. */
-static int http_dispatching;
-
 static JSClassID http_server_class_id;
 /* Every live server: what teardown disconnects the listening ones from. A
  * finalizer is too late for that -- the port would outlive the program by
@@ -5965,6 +5959,7 @@ static GList *http_servers;
  */
 typedef struct {
     SoupServerMessage *msg;  /* our ref while the handler runs or while held */
+    SoupServer        *server; /* our ref: whose answer it is, once sent late */
     bool               answered;
     bool               dispatching; /* its handler is on the stack */
     bool               held;        /* Hold() was asked */
@@ -5974,11 +5969,39 @@ typedef struct {
     gulong             gone_id;     /* `disconnected`, while paused */
 } HttpReqData;
 
-/* Messages answered after their handler and not yet sent: a `Stop` waits for
- * them as it waits for a handler on the stack, or the disconnect cuts the
- * answer that was just unpaused. Global for the reason `http_dispatching` is. */
-static int http_late_inflight;
-#define HTTP_LATE_KEY "bta-http-late"
+/*
+ * **What a `Stop` waits for is its own server's**: a handler of its own on the
+ * stack (`in_handler`, nested loops included) and an answer of its own given
+ * after the handler and still being written -- or the disconnect cuts the
+ * answer that was just unpaused.
+ *
+ * Both were global counters, "because the counter is decremented after a call
+ * that may have freed the server". That was answered since by `in_handler`
+ * keeping the struct through the call; what the global cost was every other
+ * server's traffic: a program with an API and a webhook that stopped one while
+ * the other streamed a slow answer kept the stopped one `Running`, its port or
+ * socket held, until somebody else's client finished reading -- found as the
+ * Unix-socket test failing one run in a few under the whole suite (2026-12-01).
+ *
+ * The late answers are counted on the `SoupServer` they go out through, which
+ * each one holds a reference to until soup is done with it: the server's own
+ * struct may be finalised first, and the disconnect that waits (`HttpLateStop`)
+ * holds the same object.
+ */
+#define HTTP_LATE_KEY   "bta-http-late"        /* on a message: its server, ref'd */
+#define HTTP_LATE_COUNT "bta-http-late-count"  /* on a server: answers in flight */
+
+static int http_late_count(SoupServer *server)
+{
+    return server ? GPOINTER_TO_INT(g_object_get_data(G_OBJECT(server), HTTP_LATE_COUNT))
+                  : 0;
+}
+
+static void http_late_add(SoupServer *server, int delta)
+{
+    g_object_set_data(G_OBJECT(server), HTTP_LATE_COUNT,
+                      GINT_TO_POINTER(http_late_count(server) + delta));
+}
 
 static JSClassID http_request_class_id;
 
@@ -6006,7 +6029,7 @@ static gboolean http_late_stop(gpointer data)
 
     /* An answer given after its handler is still being written: look again
      * shortly rather than cut it. */
-    if (http_late_inflight > 0) {
+    if (http_late_count(late->server) > 0) {
         g_timeout_add(10, http_late_stop, late);
         return G_SOURCE_REMOVE;
     }
@@ -6043,7 +6066,7 @@ static void http_server_free(JSRuntime *rt, HttpServerData *s)
      * call (see `in_handler`); the socket and the gate go on an idle that owns
      * them.
      */
-    if ((http_dispatching > 0 || http_late_inflight > 0) && s->server && s->running) {
+    if ((s->in_handler > 0 || http_late_count(s->server) > 0) && s->server && s->running) {
         HttpLateStop *late = g_new0(HttpLateStop, 1);
 
         /*
@@ -6184,10 +6207,14 @@ static void http_server_gc_mark(JSRuntime *rt, JSValueConst v, JS_MarkFunc *mark
  * counted once. Connected with no data, so nothing here outlives a wrapper. */
 static void http_late_done(SoupServerMessage *msg, gpointer data)
 {
+    SoupServer *server = g_object_get_data(G_OBJECT(msg), HTTP_LATE_KEY);
+
     (void)data;
-    if (g_object_get_data(G_OBJECT(msg), HTTP_LATE_KEY)) {
+    if (server) {
+        /* Counted down before the key goes: clearing it drops the message's
+         * reference, which may be the last one on the server. */
+        http_late_add(server, -1);
         g_object_set_data(G_OBJECT(msg), HTTP_LATE_KEY, NULL);
-        http_late_inflight--;
     }
 }
 
@@ -6208,6 +6235,7 @@ static void http_req_release(HttpReqData *r)
         r->gone_id = 0;
     }
     g_clear_object(&r->msg);
+    g_clear_object(&r->server);
 }
 
 /* A paused message answered and sent on its way: unpaused, counted in flight
@@ -6217,8 +6245,9 @@ static void http_req_send_late(HttpReqData *r)
 {
     SoupServerMessage *msg = r->msg;
 
-    g_object_set_data(G_OBJECT(msg), HTTP_LATE_KEY, GINT_TO_POINTER(1));
-    http_late_inflight++;
+    g_object_set_data_full(G_OBJECT(msg), HTTP_LATE_KEY, g_object_ref(r->server),
+                           g_object_unref);
+    http_late_add(r->server, 1);
     g_signal_connect(msg, "finished", G_CALLBACK(http_late_done), NULL);
     g_signal_connect(msg, "disconnected", G_CALLBACK(http_late_done), NULL);
     soup_server_message_unpause(msg);
@@ -6661,7 +6690,6 @@ static void on_server_request(SoupServer *server, SoupServerMessage *msg,
 {
     HttpServerData *s = data;
 
-    (void)server;
     (void)path;
     /* The gate runs before anything is built: a refused remote never reaches
      * the handler, and answering it is soup's shape, not the handler's. */
@@ -6735,6 +6763,7 @@ static void on_server_request(SoupServer *server, SoupServerMessage *msg,
     }
     r = g_new0(HttpReqData, 1);
     r->msg = g_object_ref(msg);
+    r->server = g_object_ref(server);
     JS_SetOpaque(req, r);
 
     JS_SetPropertyStr(s->ctx, req, "Method",
@@ -6789,9 +6818,7 @@ static void on_server_request(SoupServer *server, SoupServerMessage *msg,
         JSValue fn  = JS_DupValue(ctx, s->handler);
 
         r->dispatching = true;
-        http_dispatching++;
         JSValue ret = JS_Call(ctx, fn, JS_UNDEFINED, 1, &req);
-        http_dispatching--;
         r->dispatching = false;
 
         if (JS_IsException(ret)) {
@@ -7743,9 +7770,10 @@ static gboolean http_server_stop_idle(gpointer data)
     s->stop_idle = 0;
     if (!s->stopping)
         return G_SOURCE_REMOVE;
-    /* A held request answered late is still being written: wait for it the
-     * way a handler on the stack is waited for, a little at a time. */
-    if (http_late_inflight > 0) {
+    /* Its own handler still on the stack -- an idle runs inside a nested loop
+     * as readily as outside one -- or its own late answer still being written:
+     * wait, a little at a time. */
+    if (s->in_handler > 0 || http_late_count(s->server) > 0) {
         s->stop_idle = g_timeout_add(10, http_server_stop_idle, s);
         return G_SOURCE_REMOVE;
     }
@@ -7764,7 +7792,9 @@ static JSValue http_server_stop(JSContext *ctx, JSValueConst this_val,
         return JS_FALSE;
 
     /*
-     * **A Stop from inside a handler waits for the handler.** Disconnecting
+     * **A Stop from inside its own handler waits for the handler** -- its
+     * own: another server's handler, or another server's answer still going
+     * out, is no reason to keep this one's port. Disconnecting
      * now cut the response the handler had already written -- `Answer` only
      * fills the message in; soup sends it when the handler returns -- so the
      * client of a `/shutdown` endpoint saw a closed connection instead of the
@@ -7772,7 +7802,7 @@ static JSValue http_server_stop(JSContext *ctx, JSValueConst this_val,
      * still held: it is the truth about the socket and not a promise about the
      * call.
      */
-    if (http_dispatching > 0 || http_late_inflight > 0) {
+    if (s->in_handler > 0 || http_late_count(s->server) > 0) {
         if (!s->stopping) {
             s->stopping  = true;
             s->stop_idle = g_idle_add_full(G_PRIORITY_DEFAULT_IDLE,
@@ -7920,11 +7950,13 @@ static const JSCFunctionListEntry http_server_props[] = {
     JS_CFUNC_DEF("Start", 0, http_server_start),
     /* Stop() -> boolean
      *   `true` while something was listening, `false` after — like signalling
-     *   a reaped child. **From inside a handler it waits for the handler**:
-     *   `Answer` fills the message in and soup sends it when the handler
-     *   returns, so `req.Answer(200, "bye"); srv.Stop();` answers first and
-     *   disconnects after. `Running` stays true until the deferred disconnect
-     *   runs
+     *   a reaped child. **From inside its own handler it waits for the
+     *   handler**: `Answer` fills the message in and soup sends it when the
+     *   handler returns, so `req.Answer(200, "bye"); srv.Stop();` answers
+     *   first and disconnects after; so does an answer it gave late that is
+     *   still being written. `Running` stays true until the deferred
+     *   disconnect runs. **Another server's traffic never delays it**: a
+     *   `Stop` from inside another server's handler disconnects at once
      */
     JS_CFUNC_DEF("Stop",  0, http_server_stop),
 };

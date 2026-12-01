@@ -34,6 +34,11 @@ three controls, a handler, a run -- and what got in the way.
   something declare what (`Csv.Parse`, `Dictionary.Keys`, `Regex.Match`…).
 - `Console.IsTerminal` is `Console.OutputIsTerminal`, beside
   `InputIsTerminal` and `ErrorIsTerminal`.
+- **`Http.Server.Stop` waits for its own server's traffic only.** It
+  defers while one of its handlers runs or one of its late answers is still
+  going out -- and it used to count every server's, so a server stopped while
+  another one handled a request or streamed a held answer stayed `Running`,
+  its port or socket held until somebody else's client finished.
 - **Seven members renamed, one verb one name** (the 2026-12-01 audit):
   `Text.Escape` is `Text.EscapeMarkup` (`escape` is a URL encoding);
   `Text.Size` is `Text.Measure`; `Csv.Format` is `Csv.Stringify`, like
