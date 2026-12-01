@@ -495,9 +495,9 @@ BINTANA_PROFILE=/tmp/caps ./tests/run.sh    # one /tmp/caps/<project>.syscap eac
 
 ```sh
 # Fedora
-sudo dnf install xorg-x11-server-Xvfb xdotool python3 openssl
+sudo dnf install xorg-x11-server-Xvfb dbus-daemon xdotool python3 openssl
 # Debian / Ubuntu
-sudo apt install xvfb xdotool python3 openssl
+sudo apt install xvfb dbus-daemon xdotool python3 openssl
 
 # the media test generates its clips with gst-launch-1.0:
 #   Fedora         gstreamer1

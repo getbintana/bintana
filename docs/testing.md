@@ -33,6 +33,23 @@ same conclusion first, and both now export `HEADLESS=${HEADLESS-1}`: with `-`
 rather than `:-`, so that an explicitly empty one survives and the way back
 works.
 
+**And each project gets a session bus of its own**, started inside `xvfb-run`
+from a configuration with no service directories (`privateBus` in
+`tests/runner/Main.js`). A virtual display is not a private session: the
+portals, the launcher behind `Desktop.OpenFile` and the notification daemon
+are all reached over the session bus, and on the developer's bus they draw on
+the developer's screen. On 2026-12-01 the journal showed `tests/widgets`
+D-Bus-activating GNOME Builder at every run and a print-portal dialog on the
+real desktop, from two tests that had been told to isolate themselves and had
+not. Now nothing on the bus can be activated: a call to the portal fails at
+once and GTK draws its own dialog on the virtual display, which is what CI,
+with no desktop at all, always did. What a project *owns* on the bus still
+works (`singleInstance`). The runner refuses to start without
+`dbus-run-session` rather than fall back to the developer's bus. GTK's own
+settings live in memory for the run (`GSETTINGS_BACKEND=memory`): the file
+chooser and the colour chooser used to write the developer's dconf, through
+a service the private bus does not have.
+
 **Windows has no `xvfb-run`.** There `run.sh` honours `HEADLESS=1` with a
 private `CreateDesktop` desktop instead (see
 [Windows](#windows-where-the-suite-gets-a-desktop) below), and falls back to the real

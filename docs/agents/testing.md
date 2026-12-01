@@ -262,6 +262,31 @@ desktop on 2026-11-28. `tests/try.sh` now does it in the right order by itself
 `XDG_RUNTIME_DIR` and `HOME` first, then start the bus, and read
 `/proc/<dbus-daemon>/environ` once to be sure.
 
+**The suite's projects get an empty bus, not try.sh's.** `tests/runner` puts
+`env -u WAYLAND_DISPLAY dbus-run-session --config-file=<no servicedir>`
+inside `xvfb-run` before each project, so nothing can be activated at all --
+no portal, no notification daemon, no editor. That is stricter than
+`try.sh`, which keeps the system's services for the probe that wants a real
+portal on its private display. Checked on 2026-12-01: the child's
+`/proc/<pid>/environ` names `DISPLAY=:99` and a `/tmp/dbus-…` address, no
+test clears its environment (without `DBUS_SESSION_BUS_ADDRESS`, GLib
+falls back to `$XDG_RUNTIME_DIR/bus`, which is the person's again), and the
+runner itself -- a console project, outside the private bus -- touches the
+person's bus only for GIO's `gvfs` client (`StartServiceByName
+org.gtk.vfs.Daemon`, `ListMountableInfo`). A test that needs a service on
+the bus starts its own (`testNotification`'s `dbus-monitor`).
+
+**The journal is a noisy witness.** A desktop in use writes portal lines on
+its own: on this machine `Inhibiting other than idle not supported` and
+`org.freedesktop.ScreenSaver` failures arrived every few seconds during a
+run, and `dbus-monitor` put every `Inhibit` on Firefox's pid. A
+`Started dbus-:1.2-<app>` line is the useful one, and even that needs a
+sender: watch `dbus-monitor --session` during the run, keep the method calls
+whose destination is the app's name **or the unique name that owns it**
+(GDBus talks to `:1.x` after the first call), and resolve each sender with
+`GetConnectionUnixProcessID` *only for a hit* -- a watcher that resolves
+every new connection makes connections itself and feeds on them.
+
 
 Some things the suite cannot see: rendering, real key and pointer delivery,
 focus, window management. Checking them has repeatedly found what the tests

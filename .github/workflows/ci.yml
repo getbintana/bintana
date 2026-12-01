@@ -29,7 +29,7 @@ jobs:
             unixodbc-dev libsqliteodbc odbc-postgresql \
             libgstreamer1.0-dev gstreamer1.0-plugins-base gstreamer1.0-plugins-good \
             gstreamer1.0-x gstreamer1.0-tools \
-            xvfb xdotool desktop-file-utils \
+            xvfb dbus-daemon xdotool desktop-file-utils \
             softhsm2 gnutls-bin openssl \
             librsvg2-common fonts-cantarell
 
@@ -177,7 +177,7 @@ jobs:
             libsqlite3-dev libsoup-3.0-dev libxml2-dev libpoppler-glib-dev \
             libgstreamer1.0-dev gstreamer1.0-plugins-base gstreamer1.0-plugins-good \
             gstreamer1.0-tools \
-            xvfb \
+            xvfb dbus-daemon \
             librsvg2-common fonts-cantarell
           sudo apt-get install -y --no-install-recommends gstreamer1.0-gtk4 \
             || echo "no gstreamer1.0-gtk4: the media test will skip the video half"
@@ -224,7 +224,7 @@ jobs:
             libsqlite3-dev libsoup-3.0-dev libxml2-dev libpoppler-glib-dev \
             libgstreamer1.0-dev gstreamer1.0-plugins-base gstreamer1.0-plugins-good \
             gstreamer1.0-tools \
-            xvfb \
+            xvfb dbus-daemon \
             librsvg2-common fonts-cantarell
           sudo apt-get install -y --no-install-recommends gstreamer1.0-gtk4 \
             || echo "no gstreamer1.0-gtk4: the media test will skip the video half"
@@ -284,7 +284,7 @@ jobs:
             build-essential cmake pkg-config \
             libgtk-4-dev libgtksourceview-5-dev \
             libsqlite3-dev libsoup-3.0-dev libxml2-dev libpoppler-glib-dev \
-            xvfb \
+            xvfb dbus-daemon \
             librsvg2-common fonts-cantarell
 
       - name: Build with gtk4-unix-print hidden
@@ -382,7 +382,7 @@ jobs:
             build-essential cmake pkg-config \
             libgtk-4-dev libgtksourceview-5-dev \
             libsqlite3-dev libsoup-3.0-dev \
-            xvfb \
+            xvfb dbus-daemon \
             librsvg2-common fonts-cantarell
 
       - name: Build with libxml2 hidden
@@ -440,7 +440,7 @@ jobs:
             build-essential cmake pkg-config \
             libgtk-4-dev libgtksourceview-5-dev \
             libsqlite3-dev libsoup-3.0-dev \
-            xvfb \
+            xvfb dbus-daemon \
             librsvg2-common fonts-cantarell
 
       - name: Build with libsecret hidden
@@ -492,7 +492,7 @@ jobs:
             build-essential cmake pkg-config \
             libgtk-4-dev libgtksourceview-5-dev \
             libsqlite3-dev libsoup-3.0-dev libpoppler-glib-dev \
-            xvfb \
+            xvfb dbus-daemon \
             librsvg2-common fonts-cantarell
 
       - name: Build with poppler-glib hidden
@@ -542,7 +542,7 @@ jobs:
             build-essential cmake pkg-config \
             libgtk-4-dev libgtksourceview-5-dev \
             libsqlite3-dev libsoup-3.0-dev \
-            xvfb \
+            xvfb dbus-daemon \
             librsvg2-common fonts-cantarell
 
       - name: Build with GStreamer hidden
@@ -597,7 +597,7 @@ jobs:
             build-essential cmake pkg-config \
             libgtk-4-dev libgtksourceview-5-dev \
             libsqlite3-dev libsoup-3.0-dev \
-            xvfb \
+            xvfb dbus-daemon \
             librsvg2-common fonts-cantarell
 
       - name: Build with sysprof-capture hidden

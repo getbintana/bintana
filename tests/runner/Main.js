@@ -168,7 +168,8 @@ function Main() {
 
     const wrap = display();
     if (!wrap) {
-        Logger.Error("no display and no xvfb-run -- install xorg-x11-server-Xvfb (or xvfb)");
+        if (wrap === null)
+            Logger.Error("no display and no xvfb-run -- install xorg-x11-server-Xvfb (or xvfb)");
         Application.Quit(2);
         return;
     }
@@ -298,7 +299,7 @@ function run(projects, wrap, extra, i, failed) {
  * the one question that needs a real icon theme.
  *
  * Answers null when there is no display and no xvfb-run, which is the one case
- * with nothing to offer.
+ * with nothing to offer, and false when there is no private bus to put it on.
  */
 function display() {
     const forced = (Environment.Get("HEADLESS") || "") !== "";
@@ -309,14 +310,80 @@ function display() {
     if (!Application.HasCommand("xvfb-run"))
         return null;
 
+    const bus = privateBus();
+    if (!bus)
+        return false;            /* said already, by privateBus */
+
     return {
-        argv: ["xvfb-run", "-a", "--server-args=-screen 0 1280x1024x24"],
+        argv: ["xvfb-run", "-a", "--server-args=-screen 0 1280x1024x24", ...bus],
         /* A GL context is what a virtual display is least likely to have, and
          * the tests do not need one: the cairo renderer draws the same widgets. */
         env: { BINTANA_TEST: "1",
                GDK_BACKEND: "x11",
-               GSK_RENDERER: Environment.Get("GSK_RENDERER") || "cairo" },
+               GSK_RENDERER: Environment.Get("GSK_RENDERER") || "cairo",
+               /* GTK's own settings -- the file chooser's last folder and
+                * sort, the colour chooser's custom colours -- went to the
+                * developer's dconf, and were read from it: the suite wrote
+                * the person's preferences and its dialogs started from
+                * them. dconf writes through a service on the bus, which the
+                * private bus below does not have, so they failed with a
+                * warning instead. In memory, they are the run's alone. */
+               GSETTINGS_BACKEND: "memory" },
     };
+}
+
+/*
+ * **A virtual display is not a private session**, and the projects get a bus
+ * of their own as well: what goes before each one's argv, inside `xvfb-run`.
+ *
+ * The display moved and the D-Bus session did not, and everything a desktop
+ * does for a program arrives over that bus -- the portals that draw file
+ * choosers and print dialogs, the launcher behind `Desktop.OpenFile`, the
+ * notification daemon, the tray's watcher. Each test that could reach one was
+ * told to isolate itself, and two forgot: on 2026-12-01 the journal showed
+ * GNOME Builder D-Bus-activated by `tests/widgets` at every run and a print
+ * portal dialog on the developer's screen (docs/agents/media-desktop.md).
+ * "Remember to" is not a mechanism; this is.
+ *
+ * **An empty bus, not a bare `dbus-run-session`.** The default configuration
+ * names the system's service directories, so the private bus *activates the
+ * real services* -- the portal, the notification daemon, the settings daemon
+ * -- and those draw wherever their own environment says. A `<busconfig>` with
+ * no `<servicedir>` owns nothing and starts nothing: a call to a name nobody
+ * holds fails at once, and GTK takes its own dialogs, on the virtual display.
+ * It is still a bus, so what a project *owns* there works: `singleInstance`'s
+ * GApplication, a test's own `dbus-monitor`. And it is what CI always had,
+ * which has no desktop at all -- the suite now asserts the same thing on a
+ * developer's machine as there.
+ *
+ * `WAYLAND_DISPLAY` goes too: GTK prefers it when it is set, and only
+ * `GDK_BACKEND=x11` stood between a child that dropped that and the real
+ * screen. Answers null, with the sentence said, when there is no
+ * `dbus-run-session`: falling back to the person's bus would be the thing
+ * this exists to stop.
+ */
+function privateBus() {
+    if (!Application.HasCommand("dbus-run-session")) {
+        Logger.Error("no dbus-run-session for the projects' private bus -- install dbus-daemon");
+        return null;
+    }
+    const conf = File.Join(SUITE_DIR, "bus.conf");
+    Directory.Make(SUITE_DIR);
+    File.Save(conf,
+        '<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"\n' +
+        ' "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">\n' +
+        '<busconfig>\n' +
+        '  <type>session</type>\n' +
+        `  <listen>unix:tmpdir=${Environment.TempDirectory}</listen>\n` +
+        '  <auth>EXTERNAL</auth>\n' +
+        '  <policy context="default">\n' +
+        '    <allow send_destination="*" eavesdrop="true"/>\n' +
+        '    <allow eavesdrop="true"/>\n' +
+        '    <allow own="*"/>\n' +
+        '  </policy>\n' +
+        '</busconfig>\n');
+    return ["env", "-u", "WAYLAND_DISPLAY",
+            "dbus-run-session", `--config-file=${conf}`, "--"];
 }
 
 /* Every test project, in the order the directory gives, which is sorted. */

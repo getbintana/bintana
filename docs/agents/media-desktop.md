@@ -391,8 +391,8 @@ rest is JavaScript over the elements API.
 - **`GtkUriLauncher` goes through the OpenURI portal outside a sandbox too**
   (GTK 4.22.5 here), so a test that calls `Desktop.OpenUri` -- or
   `Desktop.OpenFile`, which is `GtkFileLauncher` -- reaches the **person's own
-  desktop**: the suite shares the user's session bus, and the portal behind it
-  draws its chooser on the session's display, not on the Xvfb. Measured by
+  desktop**: the suite shared the user's session bus (until the runner gave
+  each project an empty one, 2026-12-01), and the portal behind it draws its chooser on the session's display, not on the Xvfb. Measured by
   running a probe under a private `dbus-run-session` started outside `try.sh`:
   `xdg-desktop-portal-gtk` was activated with the shell's `DISPLAY=:0.0` and
   tried to put an application chooser there. `GDK_DEBUG=no-portals` sends GTK
@@ -509,11 +509,13 @@ What bit and what to know:
   trip was measured on Windows 11 (2026-11-10): `Provider=CredentialManager`,
   Store → Lookup `s3cr3t-✓` → Delete → `null` → Delete `false`.
 
-## Notification: the suite shares the user's session bus
+## Notification: watched on a bus of its own
 
-**`Notification.Send` from `tests/widgets`' own process would put a toast on the
-developer's desktop.** The runner moves `XDG_DATA_HOME` and the display, and not
-the D-Bus session, and a notification daemon is listening on it -- the same shape
+**`Notification.Send` from `tests/widgets`' own process used to put a toast on the
+developer's desktop.** The runner moved `XDG_DATA_HOME` and the display, and not
+the D-Bus session, and a notification daemon was listening on it (the runner
+gives every project an empty bus now, docs/testing.md; the test still keeps
+its sending to a child, which it needs anyway for `dbus-monitor`) -- the same shape
 as every "the suite opened a window over somebody's work" note here, from a
 direction nobody had a rule for. So `testNotification` only calls what refuses
 before it sends, and the sending is a **child on a private bus**

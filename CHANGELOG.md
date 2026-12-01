@@ -38,6 +38,11 @@ three controls, a handler, a run -- and what got in the way.
   `OpenUri` already did: GTK 4.14's launcher crashes looking for the portal
   there. And the suite no longer opens its own source in the developer's
   editor: the launch is a test of its own, in a child with no bus.
+- **The suite runs every project on a session bus of its own**, with no
+  service to activate, so nothing it does can reach the developer's desktop
+  through a portal, a launcher or a notification -- whether or not the test
+  remembered to isolate itself. `tests/run.sh` needs `dbus-run-session` now
+  (the `dbus-daemon` package).
 - **`bintana check` names a method read as a property** on a global:
   `Printer.Names.length`, `Screen.Monitors[0]`, `for (… of
   Application.Globals)` -- "is a method: write Printer.Names()". The call,
