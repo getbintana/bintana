@@ -896,6 +896,24 @@ for host in "$BINTANA_CORE" "$BINTANA"; do
 done
 [[ $ret_ok == 1 ]] && echo "check names what the language lacks, and what to write instead"
 
+# --- A method read as if it were a property, named by check -------------------
+#
+# `Printer.Names.length`, `Screen.Monitors[0]`, `for (… of Application.Globals)`:
+# the member is there, so nothing else said a word, and the line held the
+# function. The call, the method handed on, its `call` and a property are not
+# reported. The same lines from both hosts.
+mr_ok=1
+for host in "$BINTANA_CORE" "$BINTANA"; do
+    "$host" check tests/headless/projects/methodread >"$tmp/mr.out" 2>&1
+    if ! diff -u tests/headless/projects/methodread/expected.txt "$tmp/mr.out" >"$tmp/mr.diff"; then
+        echo "check under $host does not name a method read as a property:" >&2
+        cat "$tmp/mr.diff" >&2
+        mr_ok=0
+        fail=1
+    fi
+done
+[[ $mr_ok == 1 ]] && echo "check names a global's method read as a property, and nothing else"
+
 # --- A member that was renamed, named at run time -----------------------------
 #
 # The engine says `Text has no function Escape`; the error report reads the

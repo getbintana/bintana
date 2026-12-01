@@ -906,6 +906,11 @@ launcher with no display.
 documentation promises in a `main` of either host, and refuse a wrong argument
 there as in a window.
 
+**A global's method read as a property is named** by `bintana check
+tests/headless/projects/methodread`, in both hosts: `Printer.Names.length`, an
+index, a `for…of` over it -- and not the call, the method handed on
+(`map(Text.EscapeMarkup)`), its own `call`, or a property.
+
 **What the language lacks or renamed is named**, before a run and during one.
 `bintana check tests/headless/projects/retired` gives one line per row of
 `Application.Replacements` the fixture uses -- a bare call, a call through a

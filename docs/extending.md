@@ -551,6 +551,12 @@ other uses one pair of words everywhere (`Install`/`Uninstall` on both
 object for another act is not reused: `Text.Escape` did markup while `escape`
 meant URL encoding, so it became `Text.EscapeMarkup`.
 
+A property that becomes a method fails late: the member is still there, and
+`Printer.Names.length` is the length of a function. `bintana check` names that
+for a **global's** member -- a member of the function, an index, a `for…of` --
+from `Widget.Members`' `Kind`; for an instance (`doc.Signatures`) it cannot
+know the type, so the CHANGELOG says it.
+
 **A rename leaves a row behind.** Add `{ "Owner.Member", "the new spelling" }`
 to `bta_renamed_members` in `bta_language.c`. `Application.Replacements`
 publishes it, `bintana check` warns where the old name is written, and an

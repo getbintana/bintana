@@ -34,6 +34,10 @@ three controls, a handler, a run -- and what got in the way.
   something declare what (`Csv.Parse`, `Dictionary.Keys`, `Regex.Match`…).
 - `Console.IsTerminal` is `Console.OutputIsTerminal`, beside
   `InputIsTerminal` and `ErrorIsTerminal`.
+- **`bintana check` names a method read as a property** on a global:
+  `Printer.Names.length`, `Screen.Monitors[0]`, `for (… of
+  Application.Globals)` -- "is a method: write Printer.Names()". The call,
+  the method handed on and a property are left alone.
 - **`Http.Server.Stop` waits for its own server's traffic only.** It
   defers while one of its handlers runs or one of its late answers is still
   going out -- and it used to count every server's, so a server stopped while
