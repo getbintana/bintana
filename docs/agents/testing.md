@@ -99,6 +99,18 @@ until something is true instead of counting frames by hand. A text change
 re-measures on a frame of GTK's choosing, and a machine under a sanitizer takes
 more of them -- counting is what made two of these tests flaky.
 
+**A delay is a frame count in milliseconds, and an example's `--selftest` is a
+test.** `examples/invoices` started its steps with `Timer.After(100)` and the
+first step measured the status line: in `tests/odbc.sh` it failed two runs in
+three whenever something else was running ("got 0"), on HEAD as well as on the
+change that was being checked -- which made it look unrelated, and it was. With
+every core loaded it failed four in four, the whole window 0x0 at 100 ms; idle,
+ten passes in ten. It waits for the form to have a width now, bounded, and
+passed twelve in twelve under the same load. **To tell a flake from a bug,
+load the machine** (`sh -c 'while :; do :; done'` once per core) **rather than
+re-running and hoping**; and kill the load by PID, since `pkill -f` on that
+text also matches the shell that started it.
+
 **And a settle that waits for a value to stop changing is waiting for a
 convergence, and a convergence has steps.** A wrapped text is re-wrapped over
 several frames, and the editor's scroll range walks up to its settled value in

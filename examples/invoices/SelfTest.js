@@ -25,10 +25,26 @@ export class SelfTest {
         this.active = active;
     }
 
+    /*
+     * **After the window is laid out, not after a delay.** It was
+     * `Timer.After(100)`, and the first step measures the status line: on a
+     * busy machine the window was still 0x0 at 100 ms -- the line, the form,
+     * everything -- and the run failed "the status line has room to be read
+     * -- got 0". Measured with every core loaded: four failures in four; idle,
+     * ten passes in ten; and it was failing two runs in three in `tests/odbc.sh`
+     * whenever something else was running. A frame is not a promise, so this
+     * waits for the thing itself -- the form having a width -- with a bound,
+     * after which the steps run anyway and say what they found.
+     */
     start() {
         if (!this.active) return;
-        /* After the window is up: the grid has to exist to be asked. */
-        Timer.After(100, () => this.run());
+        const waited = new Stopwatch().Start();
+        const poll = Timer.Every(50, () => {
+            if (this.form.Bounds().Width > 0 || waited.Elapsed > 15000) {
+                poll.Stop();
+                this.run();
+            }
+        });
     }
 
     run() {
