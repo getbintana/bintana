@@ -5855,6 +5855,11 @@ static JSValue w_members_by_type(JSContext *ctx, JSValueConst this_val,
         JS_FreeValue(ctx, given);
         return JS_ThrowTypeError(ctx, "Members(type) expects a type name or a class");
     }
+    if (argc > 1 && !bta_options_refuse(ctx, argv[1], "Widget", "Members")) {
+        JS_FreeCString(ctx, type);
+        JS_FreeValue(ctx, given);
+        return JS_EXCEPTION;
+    }
 
     JSValue    out   = JS_NewArray(ctx);
     GPtrArray *names = g_ptr_array_new();
@@ -6043,6 +6048,10 @@ static DeclClass *decl_class_from_options(JSContext *ctx, JSValueConst options,
     *sources_out = NULL;
     *refused     = false;
 
+    if (!bta_options_refuse(ctx, options, "Widget", who)) {
+        *refused = true;
+        return NULL;
+    }
     if (!JS_IsObject(options))
         return NULL;
 

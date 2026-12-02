@@ -1885,7 +1885,7 @@ static bool locale_opts_places(JSContext *ctx, JSValueConst v, const char *who,
 }
 
 static bool locale_opts(JSContext *ctx, JSValueConst v, const char *who,
-                        LocaleNumOpts *o)
+                        const char *member, LocaleNumOpts *o)
 {
     bta_number_fmt_default(&o->fmt);
 
@@ -1898,6 +1898,9 @@ static bool locale_opts(JSContext *ctx, JSValueConst v, const char *who,
 
     if (!JS_IsObject(v) || JS_IsArray(v) || JS_IsFunction(ctx, v))
         return locale_opts_places(ctx, v, who, &o->fmt.places);
+
+    if (!bta_options_refuse(ctx, v, "Locale", member))
+        return false;
 
     JSValue p = JS_GetPropertyStr(ctx, v, "Decimals");
     if (!JS_IsUndefined(p) && !JS_IsNull(p) &&
@@ -1983,7 +1986,8 @@ static JSValue js_locale_number(JSContext *ctx, JSValueConst this_val,
 
     LocaleNumOpts o;
 
-    if (!locale_opts(ctx, argc > 1 ? argv[1] : JS_UNDEFINED, "Locale.Number", &o))
+    if (!locale_opts(ctx, argc > 1 ? argv[1] : JS_UNDEFINED,
+                     "Locale.Number", "Number", &o))
         return JS_EXCEPTION;
 
     char *shown = bta_locale_format_number(ctx, argv[0], &o.fmt);
@@ -2414,7 +2418,8 @@ static JSValue js_locale_currency(JSContext *ctx, JSValueConst this_val,
 
     LocaleNumOpts o;
 
-    if (!locale_opts(ctx, argc > 1 ? argv[1] : JS_UNDEFINED, "Locale.Currency", &o))
+    if (!locale_opts(ctx, argc > 1 ? argv[1] : JS_UNDEFINED,
+                     "Locale.Currency", "Currency", &o))
         return JS_EXCEPTION;
 
     /*
@@ -2459,7 +2464,8 @@ static JSValue js_locale_parse(JSContext *ctx, JSValueConst this_val,
 
     LocaleNumOpts o;
 
-    if (!locale_opts(ctx, argc > 1 ? argv[1] : JS_UNDEFINED, "Locale.Parse", &o))
+    if (!locale_opts(ctx, argc > 1 ? argv[1] : JS_UNDEFINED,
+                     "Locale.Parse", "Parse", &o))
         return JS_EXCEPTION;
 
     const char *text = JS_ToCString(ctx, argv[0]);

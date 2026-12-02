@@ -2129,6 +2129,8 @@ static JSValue task_start(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
     if (argc > 1 && !bta_cancellable_not_option(ctx, argv[1], "Task.Start"))
         return JS_EXCEPTION;
+    if (argc > 1 && !bta_options_refuse(ctx, argv[1], "Task", "Start"))
+        return JS_EXCEPTION;
     if (argc > 1 && !task_opt_timeout(ctx, argv[1], &timeout))
         return JS_EXCEPTION;
 
@@ -2271,6 +2273,9 @@ static JSValue task_stop(JSContext *ctx, JSValueConst this_val,
     if (bta_task_is_worker(ctx))
         return JS_ThrowTypeError(ctx, "Task: a task stops itself by returning "
                                       "-- read this.Stopping and come back");
+
+    if (argc > 0 && !bta_options_refuse(ctx, argv[0], "Task", "Stop"))
+        return JS_EXCEPTION;
 
     if (argc > 0 && JS_IsObject(argv[0])) {
         JSValue v = JS_GetPropertyStr(ctx, argv[0], "KillAfter");

@@ -775,7 +775,7 @@ const TESTS = [
     "RowList", "RowFilter", "Reveal", "PropertyOptions", "CssNode", "TabAction", "Popover", "Image", "Switcher", "Reorder", "Aspect",
     "Removal", "AddMoves", "NumericSetters", "MissingArgs", "StrictArgs",
     "Caption", "LabelWrap", "LabelEllipsize", "ChildRefs", "DragDrop", "Errors", "Component", "Namespace", "FormScope",
-    "CuratedLanguage", "RenamedProperties", "OptionsDeclared", "ReferenceHint", "NotAFunction", "LongAppend", "StringSearch", "StyleSameValue", "StyleIsLocal", "StyleNoAccumulation", "Dictionary", "Csv", "Regex", "Bytes", "Hash", "Cipher", "Random", "Gzip", "Zlib", "Zip", "ZipWrite", "Screen", "JsonFiles", "XmlFiles", "XmlWrite", "XmlRecord", "XmlOrder", "XmlSchema", "Keyring", "Log", "Privilege", "Apply", "TimerShorthand", "Terminal", "Console",
+    "CuratedLanguage", "RenamedProperties", "OptionsDeclared", "OptionsRefused", "ReferenceHint", "NotAFunction", "LongAppend", "StringSearch", "StyleSameValue", "StyleIsLocal", "StyleNoAccumulation", "Dictionary", "Csv", "Regex", "Bytes", "Hash", "Cipher", "Random", "Gzip", "Zlib", "Zip", "ZipWrite", "Screen", "JsonFiles", "XmlFiles", "XmlWrite", "XmlRecord", "XmlOrder", "XmlSchema", "Keyring", "Log", "Privilege", "Apply", "TimerShorthand", "Terminal", "Console",
     "Settings", "Parts", "PartSurface", "Timer", "ArgumentRefusals", "Icons", "Font", "Style", "Radius", "Padding", "Shadow", "StyleRule",
     "Toast",
     "ColorButton",
@@ -5820,6 +5820,59 @@ class Form1 extends Form {
         const csv = Widget.Members("Csv").find((m) => m.Name === "Parse");
         check("a member written in JavaScript publishes them too",
               csv && (csv.Options || []).includes("Separator"), JSON.stringify(csv && csv.Options));
+    }
+
+    /* --- OptionsRefused -----------------------------------------------------
+     *
+     * The same list is what a call is held to: a key the verb does not take is
+     * refused before it does anything, with `bintana check`'s sentence -- the
+     * nearest key when one is close, the list when none is. Native verbs are
+     * held to the generated table; a verb written in JavaScript to the
+     * `@options` its own source declares as it loads.
+     */
+    testOptionsRefused() {
+        const says = (fn, want) => {
+            const why = refusal(fn);
+            check(`refused: ${want}`, why !== null && why.includes(want), why);
+        };
+
+        says(() => Exec.Wait(["true"], { Timout: 1 }),
+             "Exec.Wait has no option Timout: did you mean Timeout?");
+        says(() => Locale.Number(1, { Decimls: 2 }),
+             "Locale.Number has no option Decimls: did you mean Decimals?");
+        says(() => Directory.Files(Application.Directory, { Recursiv: true }),
+             "Directory.Files has no option Recursiv: did you mean Recursive?");
+        says(() => Text.Width("x", undefined, { Widht: 1 }),
+             "Text.Width has no option Widht: did you mean Width?");
+        says(() => Widget.Members("Exec", { Nope: 1 }),
+             "Widget.Members has no option Nope: its options are Sources, Forms, All, Own");
+
+        says(() => Http.GetWait("http://127.0.0.1:9/", { Timout: 1 }),
+             "Http.GetWait has no option Timout: did you mean Timeout?");
+        says(() => Http.Client({ Nope: 1 }),
+             "Http.Client has no option Nope");
+        says(() => Dialog.OpenFile("t", { Nope: 1 }, () => {}),
+             "Dialog.OpenFile has no option Nope");
+        says(() => Widget.EventDoc("Button", "Click", { Nope: 1 }),
+             "Widget.EventDoc has no option Nope");
+
+        says(() => Csv.Parse("a,b", { Separatr: "," }),
+             "Csv.Parse has no option Separatr: did you mean Separator?");
+        says(() => File.LoadCsv(Path.Join(SCRATCH, "no-such.csv"), { Nope: 1 }),
+             "File.LoadCsv has no option Nope: its options are Separator, Quote");
+        says(() => QrCode.Encode("x", { Nope: 1 }),
+             "QrCode.Encode has no option Nope: its options are Ecc, MinVersion, MaxVersion, Mask");
+        says(() => AskText.Prompt("x", () => {}, { Nope: 1 }),
+             "AskText.Prompt has no option Nope: its options are Title, Initial, Option, Password");
+        says(() => Confirm.Ask("x", () => {}, { Nope: 1 }),
+             "Confirm.Ask has no option Nope: its options are Title, Accept, Cancel");
+        const probe = new Test();
+        says(() => probe.Until(() => true, () => {}, { Nope: 1 }),
+             "Test.Until has no option Nope: its options are Ms, What");
+
+        check("the learned keys and their door are not globals",
+              !Runtime.Globals().includes("__bta_options") &&
+              !Runtime.Globals().includes("__bta_refuse"));
     }
 
     /* --- RenamedProperties --------------------------------------------------
@@ -31765,8 +31818,10 @@ export class FileChild extends Form {
                 eq(`Exec throws what the ${key} getter threw, before it starts anything`,
                    refusal(() => Exec.Run(["sh", "-c", "exit 0"], boom(key))), `${key} getter boom`);
             }
-            eq("Exec.Wait takes no Control and does not read one",
-               Exec.Wait(["sh", "-c", "exit 0"], boom("Control")).ExitCode, 0);
+            eq("Exec.Wait takes no Control and says so",
+               refusal(() => Exec.Wait(["sh", "-c", "exit 0"], boom("Control"))),
+               "Exec.Wait has no option Control: its options are Directory, Environment, " +
+               "Timeout, KillAfter, Stderr, Input");
             eq("...and for a getter inside Environment",
                refusal(() => Exec.Wait(["sh", "-c", "exit 0"], { Environment: boom("BTA_GETTER") })),
                "BTA_GETTER getter boom");
@@ -36458,8 +36513,8 @@ function Main() {
         throws("Exec.Wait refuses a Cancellable given as an option",
                () => Exec.Wait(["true"], { Cancellable: token }));
         /* ...and anywhere but last, where it was taken for the options and
-         * never heard; a trailing `undefined` does not hide it, and `null`
-         * as an option is the absent value it always was. */
+         * never heard; a trailing `undefined` does not hide it. `null` is no
+         * token, and `Cancellable` is still not a key the options have. */
         eq("a Cancellable before the options is refused",
            refusal(() => Exec.Wait(["true"], token, { Timeout: 1000 })),
            "Exec.Wait: a Cancellable is the last argument, after the options");
@@ -36469,8 +36524,10 @@ function Main() {
         check("a trailing undefined does not hide the token",
               String(refusal(() => Exec.Wait(["sleep", "3"], {}, token, undefined))).includes("cancelled"),
               String(refusal(() => Exec.Wait(["sleep", "3"], {}, token, undefined))));
-        eq("{ Cancellable: null } is no token, and no refusal",
-           Exec.Wait(["true"], { Cancellable: null }).ExitCode, 0);
+        eq("{ Cancellable: null } is no token, and still not an option",
+           refusal(() => Exec.Wait(["true"], { Cancellable: null })),
+           "Exec.Wait has no option Cancellable: its options are Directory, Environment, " +
+           "Timeout, KillAfter, Stderr, Input");
 
         const sh = ["/bin/sh", "-c", "sleep 5"];
         for (const [how, fn] of [

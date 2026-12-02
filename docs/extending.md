@@ -545,6 +545,17 @@ happens to mention: a key kept in a table only to be refused (`Http`'s
 `Cancellable`) is not one. `tests/api.sh` fails on a member whose signature has
 an `options` parameter and no `@options`.
 
+**The same list is what the call is held to at run time.** A native verb calls
+`bta_options_refuse(ctx, options, "Owner", "Member")` before reading them; a
+verb written in JavaScript calls `__bta_refuse(options, "Owner", "Member")`,
+whose keys the runtime learned from that file's own JSDoc as it loaded. Both
+answer the key it does not take with `bintana check`'s sentence -- the nearest
+key when there is one, the list otherwise -- so what is offered, what is
+flagged and what is accepted cannot disagree. (A verb that already refused in
+its own words keeps them; the list is the same.) A verb called with something
+that is not an options object is left to its own refusal, since only the verb
+knows what it expected.
+
 The extractor works out the owner itself, by following the variable to the
 `JS_SetPropertyStr(ctx, global, "File", file)` that installs it, so nothing else
 names it; the IDE's completion shows `Load(path)`, and `tests/api.sh` fails on a

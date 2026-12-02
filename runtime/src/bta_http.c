@@ -3206,6 +3206,13 @@ static bool http_build(JSContext *ctx, HttpClientData *c, const char *method,
     *out_msg = NULL;
     *out_url = NULL;
 
+    /* `Cancellable` is an argument and not an option, and the sentence that
+     * says so is this one's, before the list that does not name it. */
+    if (!bta_cancellable_not_option(ctx, opts, who))
+        return false;
+    if (!bta_options_refuse_who(ctx, opts, who))
+        return false;
+
     char *joined = http_resolve_url(c, url);
     char *full = http_with_query(ctx, joined, opts);
 
@@ -4499,6 +4506,8 @@ static JSValue js_http_client(JSContext *ctx, JSValueConst this_val,
                 "a BaseUrl goes in one, as { BaseUrl: \"...\" }");
         opts = argv[0];
     }
+    if (!bta_options_refuse_who(ctx, opts, "Http.Client"))
+        return JS_EXCEPTION;
 
     if (JS_IsObject(opts)) {
         /* Constructor-only, like soup's own: read before either session
@@ -6432,6 +6441,8 @@ static JSValue http_request_answer(JSContext *ctx, JSValueConst this_val,
     }
     if (argc > 3)
         return JS_ThrowTypeError(ctx, "Answer: too many arguments");
+    if (!bta_options_refuse(ctx, opts, "HttpRequest", "Answer"))
+        return JS_EXCEPTION;
 
     if (!http_answer_bytes(ctx, body, opts, &ctype, &ctype_free, "Answer", &b))
         return JS_EXCEPTION;
@@ -8013,6 +8024,8 @@ static JSValue js_http_server(JSContext *ctx, JSValueConst this_val,
                 "a port goes in one, as { Port: 8080 }");
         opts = argv[0];
     }
+    if (!bta_options_refuse_who(ctx, opts, "Http.Server"))
+        return JS_EXCEPTION;
     proto = JS_GetClassProto(ctx, http_server_class_id);
     obj = JS_NewObjectProtoClass(ctx, proto, http_server_class_id);
     JS_FreeValue(ctx, proto);

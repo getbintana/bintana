@@ -1288,6 +1288,8 @@ static JSValue sys_dir_copy_in(JSContext *ctx, JSValueConst this_val,
             return JS_ThrowTypeError(ctx, "Directory.Copy(from, to, options): the "
                                           "options are an object, like "
                                           "{ FollowLinks: true }");
+        if (!bta_options_refuse(ctx, argv[2], "Directory", "Copy"))
+            return JS_EXCEPTION;
         JSValue f = JS_GetPropertyStr(ctx, argv[2], "FollowLinks");
         int     b = JS_IsUndefined(f) ? 0 : JS_ToBool(ctx, f);
         JS_FreeValue(ctx, f);
@@ -1826,6 +1828,12 @@ static JSValue sys_dir_walk(JSContext *ctx, JSValueConst this_val,
 
     if (!bta_cancellable_arg(ctx, &argc, argv, 1,
                              magic ? "Directory.Folders" : "Directory.Files", &cancel))
+        return JS_EXCEPTION;
+
+    /* A bare string is the pattern; only an object is the options. */
+    if (argc > 1 && JS_IsObject(argv[1]) &&
+        !bta_options_refuse(ctx, argv[1], "Directory",
+                            magic ? "Folders" : "Files"))
         return JS_EXCEPTION;
 
     const char *path = argc > 0 ? bta_file_path(ctx, argv[0], magic ? "Directory.Folders" : "Directory.Files") : NULL;
@@ -3656,6 +3664,8 @@ static JSValue sys_exec(JSContext *ctx, JSValueConst this_val,
         opts = argv[1];
         cb   = 2;
     }
+    if (!bta_options_refuse(ctx, opts, "Exec", "Run"))
+        return JS_EXCEPTION;
 
     GPtrArray *args = exec_build_argv(ctx, argv[0], "Exec.Run");
     if (!args)
@@ -4066,7 +4076,8 @@ static JSValue sys_exec_wait(JSContext *ctx, JSValueConst this_val,
             "object -- Wait takes no callbacks, it answers with a record");
     }
 
-    if (!bta_cancellable_not_option(ctx, opts, "Exec.Wait"))
+    if (!bta_cancellable_not_option(ctx, opts, "Exec.Wait") ||
+        !bta_options_refuse(ctx, opts, "Exec", "Wait"))
         return JS_EXCEPTION;
 
     GBytes *input = NULL;
@@ -5310,6 +5321,13 @@ static JSValue sys_dialog(JSContext *ctx, JSValueConst this_val,
     if (!JS_IsFunction(ctx, cb)) {
         JS_FreeCString(ctx, title);
         return JS_ThrowTypeError(ctx, "a callback is required: the dialog is async");
+    }
+    static const char *const DIALOG_NAMES[] = {
+        "OpenFolder", "OpenFile", "SaveFile", "OpenFiles"
+    };
+    if (!bta_options_refuse(ctx, opts, "Dialog", DIALOG_NAMES[magic])) {
+        JS_FreeCString(ctx, title);
+        return JS_EXCEPTION;
     }
 
     GtkFileDialog *dlg = gtk_file_dialog_new();

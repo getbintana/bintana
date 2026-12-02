@@ -1178,6 +1178,8 @@ static JSModuleDef *load_file(JSContext *ctx, ModState *st, const char *path,
 
     bool    is_module;
     JSValue r = bta_compile(ctx, src, len, path, &is_module);
+    if (!JS_IsException(r))
+        bta_options_learn(ctx, src);
     g_free(src);
     if (JS_IsException(r)) {
         g_free(file);
@@ -1399,6 +1401,8 @@ int bta_eval_file_keep(JSContext *ctx, const char *path)
     /* A file with `export` is a module (bta_module.c): compiled, shown to the
      * debugger like a script, then evaluated and its exports handed out. */
     r = bta_compile(ctx, src, len, name, &is_module);
+    if (!JS_IsException(r))
+        bta_options_learn(ctx, src);
     g_free(src);
     if (!JS_IsException(r)) {
         bta_debug_compiled(ctx, name, r);

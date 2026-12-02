@@ -6267,6 +6267,9 @@ static JSValue table_add(JSContext *ctx, JSValueConst this_val,
     if (argc < 1)
         return JS_ThrowTypeError(ctx, "Add(values) expects the row's cells");
 
+    if (argc > 1 && !bta_options_refuse(ctx, argv[1], "TableView", "Add"))
+        return JS_EXCEPTION;
+
     /* `{ Key, Parent }` is what makes this a node. Read first, because
      * everything about the call depends on whether it is there. */
     if (argc > 1 && JS_IsObject(argv[1]) && !JS_IsArray(argv[1])) {
@@ -6444,6 +6447,8 @@ static JSValue table_add_nodes(JSContext *ctx, BtaWidget *w, JSValueConst rows,
             JS_ThrowTypeError(ctx, "AddRows: nodes[%u] is { Key, Parent, Icon }", i);
             bad = true;
         }
+        if (!bad && !bta_options_refuse(ctx, o, "TableView", "Add"))
+            bad = true;
         if (!bad) {
             key        = node_option(ctx, o, "Key", &bad);
             in[i].pkey = bad ? NULL : node_option(ctx, o, "Parent", &bad);

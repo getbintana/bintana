@@ -981,6 +981,9 @@ static JSValue painter_measure_js(JSContext *ctx, JSValueConst this_val,
 
     if (argc < 1)
         return JS_ThrowTypeError(ctx, "%s(text, [options]) needs text", where);
+    if (!bta_options_refuse(ctx, argc > 1 ? argv[1] : JS_UNDEFINED,
+                            "Painter", where))
+        return JS_EXCEPTION;
     if (!painter_measure(ctx, p, argv[0],
                          argc > 1 ? argv[1] : JS_UNDEFINED,
                          where, &w, &h))
@@ -1001,6 +1004,10 @@ static JSValue painter_text(JSContext *ctx, JSValueConst this_val,
     double x   = arg_num(ctx, argv[1], "Text", &bad);
     double y   = arg_num(ctx, argv[2], "Text", &bad);
     if (bad)
+        return JS_EXCEPTION;
+
+    if (!bta_options_refuse(ctx, argc > 3 ? argv[3] : JS_UNDEFINED,
+                            "Painter", "Text"))
         return JS_EXCEPTION;
 
     TextOpts o;
@@ -1535,6 +1542,13 @@ static PangoLayout *metrics_prepare(JSContext *ctx, const char *who,
         g_free(chosen);
         chosen = fallback;
         fallback = NULL;
+    }
+
+    if (!bta_options_refuse_who(ctx, argc > 2 ? argv[2] : JS_UNDEFINED, who)) {
+        JS_FreeCString(ctx, text);
+        g_free(chosen);
+        g_free(fallback);
+        return NULL;
     }
 
     TextOpts o;

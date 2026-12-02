@@ -356,6 +356,7 @@ GLOBAL.Csv = {
      * @returns {string[][]}
      */
     Parse(text, options = undefined) {
+        __bta_refuse(options, "Csv", "Parse");
         const o = csvOptions(options, "Parse");
         let t = String(text === undefined || text === null ? "" : text);
         if (t.charCodeAt(0) === 0xFEFF) t = t.slice(1);
@@ -400,6 +401,7 @@ GLOBAL.Csv = {
      * @returns {string}
      */
     Stringify(rows, options = undefined) {
+        __bta_refuse(options, "Csv", "Stringify");
         const o = csvOptions(options, "Stringify");
         if (!Array.isArray(rows)) throw new TypeError(`Csv.Stringify: rows are an array, got ${typeof rows}`);
         const sep = o.Separator || ",", q = o.Quote;
@@ -431,6 +433,7 @@ GLOBAL.Csv = {
  * @returns {string[][]}
  */
 File.LoadCsv = function (path, options = undefined) {
+    __bta_refuse(options, "File", "LoadCsv");
     const text = File.Load(path);
     try {
         return Csv.Parse(text, options);
@@ -445,6 +448,7 @@ File.LoadCsv = function (path, options = undefined) {
  * @options Separator, Quote, LineEnd
  */
 File.SaveCsv = function (path, rows, options = undefined) {
+    __bta_refuse(options, "File", "SaveCsv");
     File.Save(path, Csv.Stringify(rows, options));
 };
 
@@ -3936,6 +3940,7 @@ GLOBAL.Test = class Test {
      * @param {{Ms?: number, What?: string}} [options]
      */
     Until(cond, callback, options = undefined) {
+        __bta_refuse(options, "Test", "Until");
         const run = testCurrent;
         if (!run) throw new Error("Test.Until: called outside a running test");
         const opts  = options || {};
@@ -8156,6 +8161,7 @@ if (GLOBAL.Connection) {
      * @returns {Cursor}
      */
     GLOBAL.Connection.prototype.Cursor = function (sql, params = undefined, options = undefined) {
+        __bta_refuse(options, "Connection", "Cursor");
         return new GLOBAL.Cursor(this, sql, params, options);
     };
 }

@@ -291,6 +291,9 @@ static JSValue privilege_launch(JSContext *ctx, int argc, JSValueConst *argv,
     if (argc < 1)
         return JS_ThrowTypeError(ctx, "%s(helper, [args], [options]): a helper "
                                       "project is required", who);
+    if (argc > 2 && !bta_options_refuse(ctx, argv[2], "Privilege",
+                                        wait ? "Wait" : "Run"))
+        return JS_EXCEPTION;
     if (!app)
         return JS_ThrowTypeError(ctx, "%s: there is no application", who);
 

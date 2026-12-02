@@ -1265,6 +1265,21 @@ void    bta_split_doc(const char *doc, char **text, char **returns, char **optio
 /* A C member's description with its `@options A, B` taken off the end: the
  * text before it and the names after it, each NULL when absent. */
 void    bta_doc_take_options(const char *doc, char **text, char **options);
+/* The keys a native verb's `@options` declares ("A, B"), or NULL. */
+const char *bta_options_declared(const char *owner, const char *member);
+/* Refuse a key `opts` has that `owner.member`'s `@options` does not name, in
+ * `bintana check`'s words; true when there is none, or `opts` is no plain
+ * object, or the verb declares no options. A verb written in JavaScript has
+ * its keys learned from its own source (bta_options_learn). bta_language.c. */
+bool    bta_options_refuse(JSContext *ctx, JSValueConst opts, const char *owner,
+                           const char *member);
+/* The same for a who spelled `Owner.Member`, which is how the runtime names a
+ * verb in its own refusals. */
+bool    bta_options_refuse_who(JSContext *ctx, JSValueConst opts, const char *who);
+/* Reads the `@options` of every declaration in a source text already loaded,
+ * so a verb written in JavaScript is held to the same list as a native one.
+ * `bta_close_hatches` learns the preludes; the loader learns each file. */
+void    bta_options_learn(JSContext *ctx, const char *src);
 /* `"A, B, C"` as a JS array of names; an empty array for NULL or "". */
 JSValue bta_options_array(JSContext *ctx, const char *options);
 

@@ -12,9 +12,17 @@
  * language.
  */
 #include "bta.h"
+#include "bta_option_keys.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+
+#ifndef BTA_META_ONLY
+static JSValue js_refuse_options(JSContext *ctx, JSValueConst this_val,
+                                 int argc, JSValueConst *argv);
+static void    options_learn_prelude(JSContext *ctx);
+#endif
 
 /*
  * **The names this language took away, and what to write instead.**
@@ -633,6 +641,12 @@ void bta_prelude_hooks_free(void)
 
 void bta_close_hatches(JSContext *ctx)
 {
+#ifndef BTA_META_ONLY
+    /* The preludes have run: what their verbs declared by `@options` is the
+     * list they are held to from here on, in this context and every other. */
+    options_learn_prelude(ctx);
+#endif
+
     JSValue global = JS_GetGlobalObject(ctx);
 
     JSValue fn = JS_GetPropertyStr(ctx, global, "Function");
@@ -885,6 +899,21 @@ JSContext *bta_new_context(JSRuntime *rt)
         JS_FreeContext(ctx);
         return NULL;
     }
+#ifndef BTA_META_ONLY
+    /* The keys a verb written in JavaScript declares, and the door it holds
+     * them to. Internal names, so `Runtime.Globals` leaves them out and the
+     * documentation surface is not asked to describe them. */
+    {
+        JSValue global = JS_GetGlobalObject(ctx);
+
+        JS_DefinePropertyValueStr(ctx, global, "__bta_options",
+                                  JS_NewObject(ctx), 0);
+        JS_DefinePropertyValueStr(ctx, global, "__bta_refuse",
+                                  JS_NewCFunction(ctx, js_refuse_options,
+                                                  "__bta_refuse", 3), 0);
+        JS_FreeValue(ctx, global);
+    }
+#endif
     return ctx;
 }
 
@@ -1030,8 +1059,11 @@ JSValue bta_application_globals(JSContext *ctx, JSValueConst this_val,
         for (uint32_t i = 0; i < len; i++) {
             const char *name = JS_AtomToCString(ctx, tab[i].atom);
             /* `globalThis` went with the hatches, and so did every name they
-             * took: what is left here is what a program may actually write. */
-            if (name && *name && !bta_module_exported(ctx, name))
+             * took: what is left here is what a program may actually write.
+             * `__bta_` is the runtime's own door (the learned option keys),
+             * not a name the language offers. */
+            if (name && *name && !g_str_has_prefix(name, "__bta_") &&
+                !bta_module_exported(ctx, name))
                 JS_SetPropertyUint32(ctx, out, n++, JS_NewString(ctx, name));
             if (name) JS_FreeCString(ctx, name);
         }
@@ -1039,5 +1071,371 @@ JSValue bta_application_globals(JSContext *ctx, JSValueConst this_val,
     }
     JS_FreeValue(ctx, global);
     return out;
+}
+#endif /* !BTA_META_ONLY */
+
+/* ------------------------------------------------------------------------
+ * **A key a verb's options do not have is refused, by every verb and in one
+ * sentence.** The keys are the verb's own `@options` line: the C ones
+ * generated into `bta_option_keys`, and the JavaScript ones learned from the
+ * source as it loads (`bta_options_learn`) -- both the list the IDE offers
+ * inside the `{ }` and the one `bintana check` holds a written key to, so what
+ * is offered, what is flagged and what is accepted are one list. Before this
+ * it was each verb's business: `Exec`, `Gzip` or `Notification` refused, each
+ * in its own words, and `Directory.Files`, a dialog or a `TableView.Add` ran
+ * on without the key nobody read, and `{ Recursiv: true }` listed one folder.
+ *
+ * The sentence is `bintana check`'s: `Exec.Wait has no option Timout: did you
+ * mean Timeout?`, or the keys it has when nothing is close. Own enumerable
+ * string keys only: a symbol is nobody's option, and an inherited key is not
+ * the object's. Answers true when the options are fine -- or are not an
+ * object at all, which the verb itself refuses or reads otherwise.
+ * ---------------------------------------------------------------------- */
+
+/* How many single edits apart, case folded, capped: a typo is one or two, and
+ * a swap of two neighbours is one edit -- `Widht` is `Width`. The same count
+ * `bintana check`'s `nearest` makes, so the runtime and the check name the same
+ * key for the same mistake. */
+static int key_distance(const char *a, const char *b)
+{
+    size_t la = strlen(a), lb = strlen(b);
+    if (la > 40 || lb > 40)
+        return 99;
+    int prev2[41], prev[41], cur[41];
+    for (size_t j = 0; j <= lb; j++) prev[j] = (int)j;
+    for (size_t i = 1; i <= la; i++) {
+        cur[0] = (int)i;
+        for (size_t j = 1; j <= lb; j++) {
+            int cost = g_ascii_tolower(a[i - 1]) == g_ascii_tolower(b[j - 1]) ? 0 : 1;
+            int best = prev[j] + 1;
+            if (cur[j - 1] + 1 < best) best = cur[j - 1] + 1;
+            if (prev[j - 1] + cost < best) best = prev[j - 1] + cost;
+            if (i > 1 && j > 1 &&
+                g_ascii_tolower(a[i - 1]) == g_ascii_tolower(b[j - 2]) &&
+                g_ascii_tolower(a[i - 2]) == g_ascii_tolower(b[j - 1]) &&
+                prev2[j - 2] + 1 < best)
+                best = prev2[j - 2] + 1;
+            cur[j] = best;
+        }
+        for (size_t j = 0; j <= lb; j++) {
+            prev2[j] = prev[j];
+            prev[j]  = cur[j];
+        }
+    }
+    return prev[lb];
+}
+
+const char *bta_options_declared(const char *owner, const char *member)
+{
+    for (size_t i = 0; i < G_N_ELEMENTS(bta_option_keys); i++)
+        if (!strcmp(bta_option_keys[i].owner, owner) &&
+            !strcmp(bta_option_keys[i].member, member))
+            return bta_option_keys[i].keys;
+    return NULL;
+}
+
+/* The keys a JavaScript verb declares, as `"A, B"`, or NULL. They live on the
+ * context's global object (`__bta_options`, below) so a worker has its own
+ * and nothing is shared between threads. */
+static char *options_learned(JSContext *ctx, const char *owner,
+                             const char *member)
+{
+    JSValue global = JS_GetGlobalObject(ctx);
+    JSValue table  = JS_GetPropertyStr(ctx, global, "__bta_options");
+    char   *out    = NULL;
+
+    if (JS_IsObject(table)) {
+        char *key = g_strdup_printf("%s.%s", owner, member);
+        JSValue arr = JS_GetPropertyStr(ctx, table, key);
+
+        if (JS_IsArray(arr)) {
+            JSValue  lv = JS_GetPropertyStr(ctx, arr, "length");
+            uint32_t len = 0;
+
+            JS_ToUint32(ctx, &len, lv);
+            JS_FreeValue(ctx, lv);
+            GString *keys = g_string_new(NULL);
+            for (uint32_t i = 0; i < len; i++) {
+                JSValue     v = JS_GetPropertyUint32(ctx, arr, i);
+                const char *s = JS_ToCString(ctx, v);
+
+                if (s) {
+                    if (keys->len)
+                        g_string_append(keys, ", ");
+                    g_string_append(keys, s);
+                    JS_FreeCString(ctx, s);
+                } else {
+                    JS_FreeValue(ctx, JS_GetException(ctx));
+                }
+                JS_FreeValue(ctx, v);
+            }
+            if (keys->len)
+                out = g_string_free(keys, false);
+            else
+                g_string_free(keys, true);
+        }
+        JS_FreeValue(ctx, arr);
+        g_free(key);
+    }
+    JS_FreeValue(ctx, table);
+    JS_FreeValue(ctx, global);
+    return out;
+}
+
+bool bta_options_refuse(JSContext *ctx, JSValueConst opts, const char *owner,
+                        const char *member)
+{
+    if (!JS_IsObject(opts) || JS_IsArray(opts) || JS_IsFunction(ctx, opts))
+        return true;
+    const char *native = bta_options_declared(owner, member);
+    char       *learned = native ? NULL : options_learned(ctx, owner, member);
+    const char *keys = native ? native : learned;
+    if (!keys)
+        return true;
+
+    JSPropertyEnum *tab = NULL;
+    uint32_t        len = 0;
+    /* A property name that cannot be read -- a getter on the options object,
+     * an out-of-memory -- leaves its exception pending for the caller. */
+    if (JS_GetOwnPropertyNames(ctx, &tab, &len, opts,
+                               JS_GPN_STRING_MASK | JS_GPN_ENUM_ONLY) < 0) {
+        g_free(learned);
+        return false;
+    }
+
+    char **known = g_strsplit(keys, ",", -1);
+    for (char **k = known; *k; k++) g_strstrip(*k);
+
+    bool ok = true;
+    for (uint32_t i = 0; ok && i < len; i++) {
+        const char *name = JS_AtomToCString(ctx, tab[i].atom);
+        if (!name) { ok = false; break; }
+        bool found = false;
+        for (char **k = known; *k && !found; k++)
+            found = !strcmp(*k, name);
+        if (!found) {
+            /* `bintana check`'s rule: one edit for a short word and two from
+             * five letters on, and a tie says nothing rather than guessing. */
+            const char *near = NULL;
+            int         best = strlen(name) >= 5 ? 3 : 2;
+            bool        tie  = false;
+
+            if (strlen(name) >= 3) {
+                for (char **k = known; *k; k++) {
+                    if (g_str_equal(*k, name) ||
+                        abs((int)strlen(*k) - (int)strlen(name)) >= best)
+                        continue;
+                    int d = key_distance(name, *k);
+                    if (d < best) {
+                        best = d;
+                        near = *k;
+                        tie  = false;
+                    } else if (d == best && near && !g_str_equal(*k, near)) {
+                        tie = true;
+                    }
+                }
+            }
+            if (tie)
+                near = NULL;
+            char *text = near
+                ? g_strdup_printf("%s.%s has no option %s: did you mean %s?",
+                                  owner, member, name, near)
+                : g_strdup_printf("%s.%s has no option %s: its options are %s",
+                                  owner, member, name, keys);
+            bta_throw_text(ctx, "%s", text);
+            g_free(text);
+            ok = false;
+        }
+        JS_FreeCString(ctx, name);
+    }
+    g_strfreev(known);
+    JS_FreePropertyEnum(ctx, tab, len);
+    g_free(learned);
+    return ok;
+}
+
+bool bta_options_refuse_who(JSContext *ctx, JSValueConst opts, const char *who)
+{
+    const char *dot = who ? strrchr(who, '.') : NULL;
+
+    if (!dot)
+        return true;
+    char *owner = g_strndup(who, (gsize)(dot - who));
+    bool  ok    = bta_options_refuse(ctx, opts, owner, dot + 1);
+
+    g_free(owner);
+    return ok;
+}
+
+#ifndef BTA_META_ONLY
+/* `GLOBAL.Connection.prototype.Cursor` -> `Connection.Cursor`; a class method
+ * comes with its `Parent` already. */
+static char *option_key_of(const char *name, const char *parent)
+{
+    char *key = parent && *parent ? g_strdup_printf("%s.%s", parent, name)
+                                  : g_strdup(name);
+
+    if (g_str_has_prefix(key, "GLOBAL."))
+        memmove(key, key + strlen("GLOBAL."),
+                strlen(key + strlen("GLOBAL.")) + 1);
+    char *proto = strstr(key, ".prototype.");
+    if (proto)
+        memmove(proto + 1, proto + strlen(".prototype."),
+                strlen(proto + strlen(".prototype.")) + 1);
+    return key;
+}
+
+/* Every declaration in `src` that names its options, as key -> "A, B". */
+static void learn_rows(JSContext *ctx, const char *src, GHashTable *rows)
+{
+    if (!src || !strstr(src, "@options"))
+        return;
+
+    JSValue list = bta_symbols(ctx, src);
+    if (JS_IsException(list)) {
+        JS_FreeValue(ctx, JS_GetException(ctx));
+        return;
+    }
+    JSValue  lv  = JS_GetPropertyStr(ctx, list, "length");
+    uint32_t len = 0;
+
+    JS_ToUint32(ctx, &len, lv);
+    JS_FreeValue(ctx, lv);
+
+    for (uint32_t i = 0; i < len; i++) {
+        JSValue     sym = JS_GetPropertyUint32(ctx, list, i);
+        JSValue     opt = JS_GetPropertyStr(ctx, sym, "Options");
+        JSValue     ovl = JS_GetPropertyStr(ctx, opt, "length");
+        uint32_t    n   = 0;
+
+        JS_ToUint32(ctx, &n, ovl);
+        JS_FreeValue(ctx, ovl);
+        if (n) {
+            JSValue     nv = JS_GetPropertyStr(ctx, sym, "Name");
+            JSValue     pv = JS_GetPropertyStr(ctx, sym, "Parent");
+            const char *name   = JS_ToCString(ctx, nv);
+            const char *parent = JS_ToCString(ctx, pv);
+
+            if (!name)
+                JS_FreeValue(ctx, JS_GetException(ctx));
+            if (!parent)
+                JS_FreeValue(ctx, JS_GetException(ctx));
+            if (name) {
+                char *key = option_key_of(name, parent);
+                GString *keys = g_string_new(NULL);
+
+                for (uint32_t k = 0; k < n; k++) {
+                    JSValue     v = JS_GetPropertyUint32(ctx, opt, k);
+                    const char *s = JS_ToCString(ctx, v);
+
+                    if (s) {
+                        if (keys->len)
+                            g_string_append(keys, ", ");
+                        g_string_append(keys, s);
+                        JS_FreeCString(ctx, s);
+                    } else {
+                        JS_FreeValue(ctx, JS_GetException(ctx));
+                    }
+                    JS_FreeValue(ctx, v);
+                }
+                if (keys->len)
+                    g_hash_table_replace(rows, key,
+                                         g_string_free(keys, false));
+                else {
+                    g_string_free(keys, true);
+                    g_free(key);
+                }
+                JS_FreeCString(ctx, name);
+            }
+            if (parent) JS_FreeCString(ctx, parent);
+            JS_FreeValue(ctx, nv);
+            JS_FreeValue(ctx, pv);
+        }
+        JS_FreeValue(ctx, opt);
+        JS_FreeValue(ctx, sym);
+    }
+    JS_FreeValue(ctx, list);
+}
+
+/* The preludes are the binary's, so their rows are read once for the process
+ * and copied into each context -- a `Task` worker would otherwise compile
+ * rad.js a second time just to learn what it already knows. */
+static GHashTable *prelude_rows;
+static GMutex      prelude_rows_lock;
+
+static GHashTable *prelude_option_rows(JSContext *ctx)
+{
+    g_mutex_lock(&prelude_rows_lock);
+    if (!prelude_rows) {
+        prelude_rows = g_hash_table_new_full(g_str_hash, g_str_equal,
+                                             g_free, g_free);
+        const char *rad, *forms;
+
+        bta_prelude_sources(&rad, &forms);
+        learn_rows(ctx, rad, prelude_rows);
+        learn_rows(ctx, forms, prelude_rows);
+    }
+    g_mutex_unlock(&prelude_rows_lock);
+    return prelude_rows;
+}
+
+static void options_rows_apply(JSContext *ctx, GHashTable *rows)
+{
+    JSValue global = JS_GetGlobalObject(ctx);
+    JSValue table  = JS_GetPropertyStr(ctx, global, "__bta_options");
+
+    if (JS_IsObject(table)) {
+        GHashTableIter it;
+        gpointer       key, val;
+
+        g_hash_table_iter_init(&it, rows);
+        while (g_hash_table_iter_next(&it, &key, &val))
+            JS_SetPropertyStr(ctx, table, key,
+                              bta_options_array(ctx, val));
+    }
+    JS_FreeValue(ctx, table);
+    JS_FreeValue(ctx, global);
+}
+
+void bta_options_learn(JSContext *ctx, const char *src)
+{
+    if (!src || !strstr(src, "@options"))
+        return;
+    GHashTable *rows = g_hash_table_new_full(g_str_hash, g_str_equal,
+                                             g_free, g_free);
+
+    learn_rows(ctx, src, rows);
+    options_rows_apply(ctx, rows);
+    g_hash_table_destroy(rows);
+}
+
+static void options_learn_prelude(JSContext *ctx)
+{
+    options_rows_apply(ctx, prelude_option_rows(ctx));
+}
+
+/* `__bta_refuse(options, owner, member)` -- the door a verb written in
+ * JavaScript uses. It is internal: `Runtime.Globals` leaves the `__bta_`
+ * names out. */
+static JSValue js_refuse_options(JSContext *ctx, JSValueConst this_val,
+                                 int argc, JSValueConst *argv)
+{
+    (void)this_val;
+    if (argc < 3)
+        return JS_UNDEFINED;
+
+    const char *owner = JS_ToCString(ctx, argv[1]);
+    if (!owner)
+        return JS_EXCEPTION;
+    const char *member = JS_ToCString(ctx, argv[2]);
+    if (!member) {
+        JS_FreeCString(ctx, owner);
+        return JS_EXCEPTION;
+    }
+    bool ok = bta_options_refuse(ctx, argv[0], owner, member);
+
+    JS_FreeCString(ctx, owner);
+    JS_FreeCString(ctx, member);
+    return ok ? JS_UNDEFINED : JS_EXCEPTION;
 }
 #endif /* !BTA_META_ONLY */

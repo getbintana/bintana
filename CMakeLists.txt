@@ -279,11 +279,16 @@ add_custom_command(
 # declaration is in one place -- next to the thing it documents.
 file(GLOB RUNTIME_C_SOURCES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/runtime/src/*.c)
 set(SIGNATURES_H ${CMAKE_BINARY_DIR}/generated/bta_signatures.h)
+# ...and the keys each verb's `@options` names, the table every host holds a
+# call's options to -- the console host included, which links no
+# `bta_widget.c` and so has no copy of the table above.
+set(OPTIONS_H ${CMAKE_BINARY_DIR}/generated/bta_option_keys.h)
 add_custom_command(
-    OUTPUT ${SIGNATURES_H}
+    OUTPUT ${SIGNATURES_H} ${OPTIONS_H}
     COMMAND ${CMAKE_COMMAND}
             -DSRC_DIR=${CMAKE_SOURCE_DIR}/runtime/src
             -DOUTPUT=${SIGNATURES_H}
+            -DOPTIONS_OUTPUT=${OPTIONS_H}
             -P ${CMAKE_SOURCE_DIR}/tools/extract_signatures.cmake
     DEPENDS ${RUNTIME_C_SOURCES} ${CMAKE_SOURCE_DIR}/tools/extract_signatures.cmake
     COMMENT "Extracting member signatures"
@@ -449,6 +454,7 @@ add_executable(${BTA_GUI_TARGET}
     ${FORMS_H}
     ${BASE_CSS_H}
     ${SIGNATURES_H}
+    ${OPTIONS_H}
 )
 bta_add_version_resource(${BTA_GUI_TARGET} "Bintana graphical host" "bintana-gui.exe")
 
@@ -751,6 +757,7 @@ set(BTA_META_SOURCES
     ${PRELUDE_H}
     ${FORMS_H}
     ${SIGNATURES_H}
+    ${OPTIONS_H}
 )
 if(WIN32)
     # MinGW keeps the class structs and their vfuncs, so the bodies below the
@@ -870,6 +877,7 @@ set(BTA_HEADLESS_SOURCES
         runtime/src/bta_desktop.c
         ${BTA_NOTIFICATION_SOURCE}
         ${PRELUDE_H}
+        ${OPTIONS_H}
     )
     if(WIN32)
         # `Desktop.Shortcut` and `Notification` share one WinRT/COM backend;

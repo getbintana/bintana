@@ -112,6 +112,13 @@ three controls, a handler, a run -- and what got in the way.
   completion offers the keys not yet written; `bintana check` says
   `Exec.Wait has no option Timout: did you mean Timeout?`. `tests/api.sh`
   fails on a member whose signature takes options and declares none.
+- **Every verb refuses a key its options do not have.** `Csv.Parse({ Separatr:
+  "," })`, a dialog's unknown option and a `TableView.Add` node used to run on
+  with the key nobody read; now the runtime holds them to the very `@options`
+  list the completion offers and `bintana check` flags -- in check's own
+  sentence, so `{ Recursiv: true }` says `did you mean Recursive?` instead of
+  listing one folder. The verbs that already had a sentence of their own keep
+  it.
 - **A match's groups have one door: `Group(n)` or `Group("name")`.** The
   `Groups` array beside it answered the numbered ones too, and the tree used
   both by who wrote the line; reading `Groups` now says to use `Group`, and
