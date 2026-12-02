@@ -1697,7 +1697,7 @@ function markErrors(form) {
  * **Every page is drawn by the control's own `DrawPage`**, through
  * `Painter.Render` -- the code that prints it, on a white sheet with black ink
  * as paper is, scaled to the screen. *Print…* closes this and opens
- * `Printer.Send`'s dialog on the same setup, handing it the program's `cb`.
+ * `Printer.Send`'s dialog on the same setup, handing it the program's `callback`.
  * The words are not translated: a prose position the runtime owns has no
  * catalogue to look in, as the error window's.
  * ------------------------------------------------------------------- */

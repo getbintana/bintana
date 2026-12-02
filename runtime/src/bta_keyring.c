@@ -2,9 +2,9 @@
  * Keyring -- the system's secret store, so a token is not a plain file.
  *
  *     Keyring.Provider
- *     Keyring.Store(service, key, value, cb)     // cb(ok)
- *     Keyring.Lookup(service, key, cb)           // cb(value)  text or null
- *     Keyring.Delete(service, key, cb)           // cb(ok)
+ *     Keyring.Store(service, key, value, callback)     // callback(ok)
+ *     Keyring.Lookup(service, key, callback)           // callback(value)  text or null
+ *     Keyring.Delete(service, key, callback)           // callback(ok)
  *
  * `service` names the program and `key` the thing within it, so one
  * application may hold one secret per server: a Zabbix token is stored as
@@ -750,18 +750,18 @@ void bta_keyring_cleanup(void)
 static const JSCFunctionListEntry keyring_props[] = {
     /* Store(service, key, value, callback)
      *   puts `value` in the provider's vault under `service` and `key`, and
-     *   calls `cb(ok)` when it answers -- `false` when it could not store it.
+     *   calls `callback(ok)` when it answers -- `false` when it could not store it.
      *   The names are percent-encoded for the provider's own key; each is
      *   refused past 255 bytes encoded, and `value` past 2560 bytes
      */
     JS_CFUNC_DEF("Store", 4, keyring_store),
     /* Lookup(service, key, callback)
-     *   reads what `Store` saved, and calls `cb(value)` -- the text, or `null`
+     *   reads what `Store` saved, and calls `callback(value)` -- the text, or `null`
      *   when nothing is stored **or** the provider cannot be asked
      */
     JS_CFUNC_DEF("Lookup", 3, keyring_lookup),
     /* Delete(service, key, callback)
-     *   forgets it, and calls `cb(ok)`: `false` when there was nothing under
+     *   forgets it, and calls `callback(ok)`: `false` when there was nothing under
      *   those names or the provider could not be asked. Deleting what is not
      *   there is not an error
      */

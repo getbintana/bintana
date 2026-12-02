@@ -6146,7 +6146,7 @@ void bta_sys_init(JSContext *ctx, JSValue global)
     JS_SetPropertyStr(ctx, file, "Info",
                       JS_NewCFunction(ctx, sys_file_info, "Info", 2));
     /* Watch(path, callback) -> { Stop }
-     *   `cb(event, path)` — `"Changed"`, `"Created"`, `"Deleted"` — and
+     *   `callback(event, path)` — `"Changed"`, `"Created"`, `"Deleted"` — and
      *   answers something with a `Stop()`. A save is reported once as
      *   `"Changed"`: a deletion the monitor reports before a replacement is
      *   held for a moment and becomes that one change -- as does a `Created`
@@ -6535,7 +6535,7 @@ void bta_sys_init(JSContext *ctx, JSValue global)
     JS_SetPropertyStr(ctx, clipboard, "Copy",
                       JS_NewCFunction(ctx, sys_clip_copy, "Copy", 1));
     /* Paste(callback)
-     *   `cb(text)` — **a callback, and it has to be**
+     *   `callback(text)` — **a callback, and it has to be**
      */
     JS_SetPropertyStr(ctx, clipboard, "Paste",
                       JS_NewCFunction(ctx, sys_clip_paste, "Paste", 1));
@@ -6547,7 +6547,7 @@ void bta_sys_init(JSContext *ctx, JSValue global)
     JS_SetPropertyStr(ctx, clipboard, "CopyImage",
                       JS_NewCFunction(ctx, sys_clip_copy_image, "CopyImage", 1));
     /* PasteImage(callback)
-     *   `cb(bytes)` with a PNG as [`Bytes`](docs/reference/globals/Bytes.md),
+     *   `callback(bytes)` with a PNG as [`Bytes`](docs/reference/globals/Bytes.md),
      *   or `null` when the clipboard holds no image
      */
     JS_SetPropertyStr(ctx, clipboard, "PasteImage",

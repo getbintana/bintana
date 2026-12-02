@@ -792,7 +792,7 @@ static gboolean on_print_preview(GtkPrintOperation *op,
 /*
  * `Printer.Preview(area, [setup], [cb])` -- the pages on the screen before
  * paper. The setup is `Send`'s; *Print…* in the window opens `Send`'s dialog
- * with it and hands it `cb`, which is called as `Send` calls it.
+ * with it and hands it `callback`, which is called as `Send` calls it.
  */
 static JSValue printer_preview(JSContext *ctx, JSValueConst this_val,
                                int argc, JSValueConst *argv)
@@ -842,7 +842,7 @@ static JSValue printer_preview(JSContext *ctx, JSValueConst this_val,
  * **The callback is required, and it is the same bargain `Dialog` makes.** The
  * dialog is the person's to answer in their own time, so the operation runs
  * asynchronously and this returns at once: the call cannot hand back what was
- * printed because nothing has been yet. `cb({ Copies, From, To })` is called
+ * printed because nothing has been yet. `callback({ Copies, From, To })` is called
  * when something was, and **is not called when it was cancelled** -- so no
  * caller has to tell *cancelled* from *printed nothing*, which is the test
  * every caller forgets once.
@@ -1161,7 +1161,7 @@ static const JSCFunctionListEntry printer_props[] = {
     JS_CFUNC_DEF("Default", 0, printer_default),
     /* Send(area, [setup], callback)
      *   the print dialog, then a printer. **Async**: it returns at once and
-     *   `cb({ Copies, From, To })` arrives when something was printed. The
+     *   `callback({ Copies, From, To })` arrives when something was printed. The
      *   setup is what the dialog **opens on**
      */
     JS_CFUNC_DEF("Send",   2, printer_send),
@@ -1170,7 +1170,7 @@ static const JSCFunctionListEntry printer_props[] = {
      *   of this runtime's, with
      *   every page drawn by the control's own `DrawPage`, a zoom, and
      *   *Print…*, which opens `Send`'s dialog with the same setup and hands
-     *   it `cb`. Also what the print dialog's own *Preview* button opens --
+     *   it `callback`. Also what the print dialog's own *Preview* button opens --
      *   GTK4 has none and handed a PDF to Evince or Papers, failing without
      *   them
      */
