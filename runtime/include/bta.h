@@ -1416,6 +1416,9 @@ GtkWidget *bta_slot_first_child(GtkWidget *slot);
  * itself: `index`, then optional text and style. */
 JSValue    bta_list_header(JSContext *ctx, BtaWidget *w, GtkListBox *lb,
                            int argc, JSValueConst *argv);
+/* The list's update-header function, which is the only place GTK lets a row
+ * header be parented. Both list classes call this when they build. */
+void       bta_list_headers_init(GtkListBox *lb);
 bool       bta_list_homogeneous_get(GtkWidget *slot);
 void       bta_list_homogeneous_set(GtkWidget *slot, bool on);
 /* The hook a list's own insertion path calls after GTK wraps a child in a

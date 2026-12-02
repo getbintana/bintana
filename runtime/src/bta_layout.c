@@ -823,8 +823,6 @@ static gboolean rowlist_filter(GtkListBoxRow *row, gpointer user_data)
  * change. This is the whole of the API on this side, and it is `Refilter` and not
  * `Invalidate` because what one wants is the verb, not GTK's word for the cache.
  */
-static void list_headers_reapply(GtkListBox *lb);
-
 static JSValue rowlist_refilter(JSContext *ctx, JSValueConst this_val,
                                 int argc, JSValueConst *argv)
 {
@@ -833,7 +831,7 @@ static JSValue rowlist_refilter(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
 
     gtk_list_box_invalidate_filter(GTK_LIST_BOX(w->slot));
-    list_headers_reapply(GTK_LIST_BOX(w->slot));
+    gtk_list_box_invalidate_headers(GTK_LIST_BOX(w->slot));
     return JS_UNDEFINED;
 }
 
@@ -849,24 +847,24 @@ static JSValue rowlist_refilter(JSContext *ctx, JSValueConst this_val,
 #define LIST_HOMOGENEOUS_KEY "bta-list-homogeneous"
 #define LIST_HEADER_TEXT      "bta-list-header-text"
 #define LIST_HEADER_STYLE     "bta-list-header-style"
-#define LIST_HEADER_WIDGET    "bta-list-header-widget"
 
-/* GTK drops a row's header when its filter is invalidated, so the text and
- * style are kept on the row and the widget is made again from them. The
- * widget is held here as well as given to GTK: `gtk_list_box_row_set_header`
- * stores it without taking the floating reference every widget is born with.
- */
-static void list_header_apply(GtkListBoxRow *row)
+/* The header of a row, made from the text and style kept on it. **GTK calls
+ * this**, through the list's update-header function: `set_header` is only
+ * allowed from inside one, and a header set from outside is stored and
+ * measured but never parented -- an empty band. */
+static void list_header_func(GtkListBoxRow *row, GtkListBoxRow *before,
+                             gpointer user_data)
 {
-    gtk_list_box_row_set_header(row, NULL);
-    g_object_set_data(G_OBJECT(row), LIST_HEADER_WIDGET, NULL);
+    (void) before;
+    (void) user_data;
 
     const char *text = g_object_get_data(G_OBJECT(row), LIST_HEADER_TEXT);
-    if (!text || !*text)
+    if (!text || !*text) {
+        gtk_list_box_row_set_header(row, NULL);
         return;
+    }
 
     GtkWidget *label = gtk_label_new(text);
-    g_object_ref_sink(label);
     gtk_label_set_xalign(GTK_LABEL(label), 0.0f);
     gtk_widget_set_hexpand(label, TRUE);
     gtk_widget_set_margin_start(label, 12);
@@ -883,18 +881,12 @@ static void list_header_apply(GtkListBoxRow *row)
         g_strfreev(classes);
     }
 
-    g_object_set_data_full(G_OBJECT(row), LIST_HEADER_WIDGET, label, g_object_unref);
     gtk_list_box_row_set_header(row, label);
 }
 
-static void list_headers_reapply(GtkListBox *lb)
+void bta_list_headers_init(GtkListBox *lb)
 {
-    int n = 0;
-    GtkListBoxRow *row;
-
-    while ((row = gtk_list_box_get_row_at_index(lb, n++)))
-        if (g_object_get_data(G_OBJECT(row), LIST_HEADER_TEXT))
-            list_header_apply(row);
+    gtk_list_box_set_header_func(lb, list_header_func, NULL, NULL);
 }
 
 JSValue bta_list_header(JSContext *ctx, BtaWidget *w, GtkListBox *lb,
@@ -914,9 +906,11 @@ JSValue bta_list_header(JSContext *ctx, BtaWidget *w, GtkListBox *lb,
     /* `argc` is padded to the function's length, so the missing text is
      * `undefined` and not a smaller count. */
     if (JS_IsUndefined(argv[1])) {
-        const char *text = row
-            ? g_object_get_data(G_OBJECT(row), LIST_HEADER_TEXT) : NULL;
-        return JS_NewString(ctx, text ? text : "");
+        /* The label is made by the update-header function, so this answers
+         * only when GTK really took it: an empty band is an empty answer. */
+        GtkWidget *head = row ? gtk_list_box_row_get_header(row) : NULL;
+        return JS_NewString(ctx, GTK_IS_LABEL(head)
+                                    ? gtk_label_get_text(GTK_LABEL(head)) : "");
     }
     if (!row)
         return JS_ThrowRangeError(ctx, "Header: there is no row %d", i);
@@ -924,7 +918,7 @@ JSValue bta_list_header(JSContext *ctx, BtaWidget *w, GtkListBox *lb,
     if (JS_IsNull(argv[1]) || JS_IsUndefined(argv[1])) {
         g_object_set_data(G_OBJECT(row), LIST_HEADER_TEXT, NULL);
         g_object_set_data(G_OBJECT(row), LIST_HEADER_STYLE, NULL);
-        list_header_apply(row);
+        gtk_list_box_row_changed(row);
         return JS_UNDEFINED;
     }
 
@@ -952,7 +946,7 @@ JSValue bta_list_header(JSContext *ctx, BtaWidget *w, GtkListBox *lb,
         g_object_set_data(G_OBJECT(row), LIST_HEADER_TEXT, NULL);
     g_object_set_data_full(G_OBJECT(row), LIST_HEADER_STYLE, style, g_free);
     JS_FreeCString(ctx, text);
-    list_header_apply(row);
+    gtk_list_box_row_changed(row);
     return JS_UNDEFINED;
 }
 
@@ -1043,6 +1037,7 @@ static void build_rowlist(BtaWidget *w)
     /* One click is where the highlight goes and two are a decision -- the same
      * default `ListBox` sets, and GTK's own is the other one. */
     gtk_list_box_set_activate_on_single_click(GTK_LIST_BOX(w->inner), FALSE);
+    bta_list_headers_init(GTK_LIST_BOX(w->inner));
 
     w->gtk = gtk_scrolled_window_new();
     gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(w->gtk),

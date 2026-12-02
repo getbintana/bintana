@@ -637,17 +637,14 @@ row and across the list: it is not selectable, a click never reaches a row, and
 on the first row each group still shows after a filter; the band's colour is
 `ide/app.css`'s `.prop-group`, and the geometry is GTK's.
 
-Two traps shape this:
-
-- **`gtk_list_box_invalidate_filter` drops every header.** `RowList.Refilter`
-  therefore keeps the text and style on the row and builds the header again
-  after the invalidation (`list_headers_reapply`). A caller that sets a header
-  and then filters must not be surprised by an empty `Header(index)`.
-- **`gtk_list_box_row_set_header` does not take the floating reference every
-  GTK widget is born with.** The header widget is held in the row's own object
-  data with `g_object_unref` as the destroy notify; without that it is gone by
-  the next frame, and the getter answers `""` while a debug read inside the
-  setter still works.
+**`gtk_list_box_row_set_header` may only be called from the list's
+update-header function.** Called from outside, GTK stores the widget and
+measures its height -- so the row moves down -- but never parents it: the result
+is an empty band, with `Header(index)` answering the text correctly. Both list
+classes install `list_header_func` at build (`bta_list_headers_init`); the text
+and style live on the row and `gtk_list_box_row_changed` asks GTK to run it.
+`RowList.Refilter` calls `gtk_list_box_invalidate_headers` after invalidating
+the filter for the same reason.
 
 **`Homogeneous` is a vertical `GtkSizeGroup`** kept on the list box's object
 data, never exposed: `ListBox` and `RowList` add each row as it arrives (the

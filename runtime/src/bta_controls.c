@@ -4204,6 +4204,7 @@ static void build_listbox(BtaWidget *w)
     /* A double click, like every other list here: one click is where the
      * highlight goes and two are a decision. */
     gtk_list_box_set_activate_on_single_click(GTK_LIST_BOX(w->inner), FALSE);
+    bta_list_headers_init(GTK_LIST_BOX(w->inner));
 
     w->gtk = gtk_scrolled_window_new();
     gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(w->gtk),
