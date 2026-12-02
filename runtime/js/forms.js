@@ -183,6 +183,24 @@ class FormMembers {
         return out;
     }
 
+    /**
+     * the control bound to the form by that name, or `null`. **The way to a
+     * control without a coordinate**: `this.Control("Rows").Capture()` in a
+     * probe, or `this.Control("BtnSave").Text` from code
+     */
+    Control(name) {
+        if (typeof name !== "string" || !name) return null;
+        const walk = (node) => {
+            for (const child of node.Children || []) {
+                if (child.Name === name) return child;
+                const found = walk(child);
+                if (found) return found;
+            }
+            return null;
+        };
+        return walk(this);
+    }
+
     /*
      * Menus, as the .form declared them.  Read-only on purpose: it is the spec
      * the loader was given, not the live GMenu, and a getter with no setter is
@@ -559,6 +577,7 @@ Widget.Signatures = {
 };
 
 Form.Signatures     = { Serialize: "()", SaveForm: "(path)", Bind: "(record)",
+                        Control: "(name)",
                         Rows: "(record)", Reload: "()",
                         BuildParts: "(root)", AddPart: "(part)",
                         RemovePart: "(part)", ClearParts: "()",

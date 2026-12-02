@@ -1265,14 +1265,15 @@ its content box as a PNG, rendered by its own window -- no screen capture, no cr
 and no window manager:
 
 ```js
-File.SaveBytes("/tmp/rows.png", this.Rows.Capture());
+File.SaveBytes("/tmp/rows.png", this.Control("Rows").Capture());
 ```
 
-`Capture()` answers `Bytes` and refuses a control that is hidden or not yet laid
-out; `Container.PickAt(x, y)` finds the one under a point. It is the fastest way
-to answer *does this row, list or dialog body look right*, and it saves the
-screenshot and the coordinates. A screenshot is still the tool for a menu, a drag
-icon or the window's own furniture, which are not controls.
+`Form.Control(name)` finds a control by its `Name` through the whole containment
+tree, including one nested in panels or built in code; `Capture()` answers
+`Bytes` and refuses a control that is hidden or not yet laid out. It is the
+fastest way to answer *does this row, list or dialog body look right*, and it
+saves the screenshot and the coordinates. A screenshot is still the tool for a
+menu, a drag icon or the window's own furniture, which are not controls.
 
 **An ad-hoc probe is a project, and `tests/try.sh <dir>` runs one** without
 putting it on anybody's screen. It is `xvfb-run` around a session bus of its own

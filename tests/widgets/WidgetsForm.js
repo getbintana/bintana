@@ -3625,11 +3625,17 @@ class Form1 extends Form {
      */
     testCapture() {
         const panel = new Panel();
+        panel.Name = "CapturePanel";
         panel.Arrangement = "Horizontal";
         panel.Style = "frame";
         panel.Move(20, 20);
         panel.Resize(140, 80);
         this.Fixed1.Add(panel);
+
+        eq("Control finds a bound control by name",
+           this.Control("CapturePanel"), panel);
+        eq("...and answers null for a name nothing has",
+           this.Control("NoSuchControl"), null);
 
         const label = new Label();
         label.Text = "captured";

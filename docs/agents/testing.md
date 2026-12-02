@@ -330,10 +330,14 @@ Until 2026-11-28 `Bounds()` was the content box and a 110x34 `Button` answered
 external capture, no crop:
 
 ```js
-File.SaveBytes("/tmp/rows.png", this.Rows.Capture());
-const hit = this.PickAt(x, y);                 // Container: the deepest control there
-File.SaveBytes("/tmp/hit.png", hit.Capture());
+File.SaveBytes("/tmp/rows.png", this.Control("Rows").Capture());
 ```
+
+**By name, not by point.** `Form.Control(name)` walks the form's containment
+tree and answers the control with that `Name`, or `null`; it reaches one nested
+in panels and one built in code, so the probe only has to say which control it
+wants. `PickAt(x, y)` stays for the case with no name -- a header, a part of a
+control -- and is the only one that needs a coordinate.
 
 `Capture()` renders the control's content box with the window's renderer and
 answers `Bytes`; it refuses one that is hidden or not laid out. That is what to

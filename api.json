@@ -3927,6 +3927,15 @@
           "Native": false
         },
         {
+          "Name": "Control",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(name)",
+          "Returns": "",
+          "Doc": "the control bound to the form by that name, or `null`. **The way to a control without a coordinate**: `this.Control(\"Rows\").Capture()` in a probe, or `this.Control(\"BtnSave\").Text` from code",
+          "Native": false
+        },
+        {
           "Name": "Controls",
           "Kind": "ReadOnly",
           "Params": -1,

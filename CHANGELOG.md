@@ -37,10 +37,12 @@ three controls, a handler, a run -- and what got in the way.
   names whose verbs refuse with "report it and let the main thread do it"
   instead of `ReferenceError`s, and `tests/headless/projects/globals` prints
   what a task sees in both hosts.
-- **A control can answer its own PNG.** `Widget.Capture()` renders the control
-  at the content box GTK allocated and answers `Bytes`, so a test or a tool
-  needs no screenshot, crop coordinates or desktop: it refuses a control that
-  is hidden or not yet laid out.
+- **A control can answer its own PNG, and the form finds it by name.**
+  `Widget.Capture()` renders the control at the content box GTK allocated and
+  answers `Bytes`, so a test or a tool needs no screenshot, crop coordinates or
+  desktop: it refuses a control that is hidden or not yet laid out.
+  `Form.Control(name)` walks the containment tree and answers that control, or
+  `null` -- the one line a probe needs: `this.Control("Rows").Capture()`.
 - **A list has headers, and rows can be made equal.** `ListBox.Header(index,
   text, [style])` and `RowList.Header(...)` put a band above a row using GTK's
   own header -- across the list, not selectable, outside `Count` -- and
