@@ -228,7 +228,14 @@ static JSValue bytes_at(JSContext *ctx, JSValueConst this_val,
 }
 
 /*
- * `Slice(from, [count])` -- **clamped, the way a string's is**.
+ * `Slice(from, [count])` -- **a count and not an end**, and clamped.
+ *
+ * The second argument is how many, the way .NET's `Span.Slice(start, length)`
+ * reads it, and every call in the tree uses it so (`b.Slice(12, 4)` is a PNG's
+ * chunk type). A string's `slice(12, 4)` is an end and answers nothing there;
+ * the description says it in so many words because the name invites that
+ * reading, and `Slice(0, n)` -- where the two agree -- is the common call that
+ * would never show the difference.
  *
  * A slice past the end answers what there is rather than throwing: reading the
  * first eight bytes of a file that turned out to be four is a question with an
@@ -543,8 +550,10 @@ static const JSCFunctionListEntry bytes_proto_funcs[] = {
      */
     JS_CFUNC_DEF("At",       1, bytes_at),
     /* Slice(from, [count]) -> Bytes
-     *   a new `Bytes`; **clamped** like a string's, and a negative `from`
-     *   counts from the end
+     *   a new `Bytes` of `count` bytes from `from` -- **a count, not an end**
+     *   (`Slice(12, 4)` is bytes 12 to 15, as .NET's `Span.Slice` reads it,
+     *   and not a string's `slice(12, 4)`). Clamped: past the end answers what
+     *   there is. A negative `from` counts from the end; no `count` is the rest
      */
     JS_CFUNC_DEF("Slice",    2, bytes_slice),
     /* Concat(...others) -> Bytes

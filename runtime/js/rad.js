@@ -354,7 +354,7 @@ GLOBAL.Csv = {
      * break makes no empty row
      * @returns {string[][]}
      */
-    Parse(text, options) {
+    Parse(text, options = undefined) {
         const o = csvOptions(options, "Parse");
         let t = String(text === undefined || text === null ? "" : text);
         if (t.charCodeAt(0) === 0xFEFF) t = t.slice(1);
@@ -397,7 +397,7 @@ GLOBAL.Csv = {
      * `Separator` (default `,`), `Quote`, `LineEnd` (default LF)
      * @returns {string}
      */
-    Stringify(rows, options) {
+    Stringify(rows, options = undefined) {
         const o = csvOptions(options, "Stringify");
         if (!Array.isArray(rows)) throw new TypeError(`Csv.Stringify: rows are an array, got ${typeof rows}`);
         const sep = o.Separator || ",", q = o.Quote;
@@ -427,7 +427,7 @@ GLOBAL.Csv = {
  * reads them, with the same `options`. **The error names the file**
  * @returns {string[][]}
  */
-File.LoadCsv = function (path, options) {
+File.LoadCsv = function (path, options = undefined) {
     const text = File.Load(path);
     try {
         return Csv.Parse(text, options);
@@ -440,7 +440,7 @@ File.LoadCsv = function (path, options) {
  * rows as a CSV file, atomically, as `Csv.Stringify` writes them with the same
  * `options`
  */
-File.SaveCsv = function (path, rows, options) {
+File.SaveCsv = function (path, rows, options = undefined) {
     File.Save(path, Csv.Stringify(rows, options));
 };
 
@@ -487,7 +487,7 @@ const BINARY_UNITS = ["KiB", "MiB", "GiB", "TiB", "PiB", "EiB"];
  * `MiB`); `{ Decimals: n }` another precision
  * @returns {string}
  */
-Locale.Size = function (bytes, options) {
+Locale.Size = function (bytes, options = undefined) {
     localeAmount(bytes, "Size", "the size");
     if (bytes < 0) throw new RangeError(`Locale.Size: a size is not negative, got ${bytes}`);
     const o        = localeOptions(options, "Size", ["Binary", "Decimals"]);
@@ -518,7 +518,7 @@ Locale.Size = function (bytes, options) {
  * A negative length keeps its sign
  * @returns {string}
  */
-Locale.Duration = function (seconds, options) {
+Locale.Duration = function (seconds, options = undefined) {
     localeAmount(seconds, "Duration", "the length in seconds");
     const o    = localeOptions(options, "Duration", ["Hundredths"]);
     const two  = (n) => String(n).padStart(2, "0");
@@ -1719,32 +1719,32 @@ class HttpClientPart extends FormPart {
     }
 
     /** the ordinary read */
-    Get(url, opts, onDone, onError) {
-        return this.Client.Get(url, opts, onDone, onError);
+    Get(url, options = undefined, onDone, onError = undefined) {
+        return this.Client.Get(url, options, onDone, onError);
     }
     /** the ordinary write */
-    Post(url, body, opts, onDone, onError) {
-        return this.Client.Post(url, body, opts, onDone, onError);
+    Post(url, body, options = undefined, onDone, onError = undefined) {
+        return this.Client.Post(url, body, options, onDone, onError);
     }
     /** replace one */
-    Put(url, body, opts, onDone, onError) {
-        return this.Client.Put(url, body, opts, onDone, onError);
+    Put(url, body, options = undefined, onDone, onError = undefined) {
+        return this.Client.Put(url, body, options, onDone, onError);
     }
     /** change part of one */
-    Patch(url, body, opts, onDone, onError) {
-        return this.Client.Patch(url, body, opts, onDone, onError);
+    Patch(url, body, options = undefined, onDone, onError = undefined) {
+        return this.Client.Patch(url, body, options, onDone, onError);
     }
     /** no body */
-    Delete(url, opts, onDone, onError) {
-        return this.Client.Delete(url, opts, onDone, onError);
+    Delete(url, options = undefined, onDone, onError = undefined) {
+        return this.Client.Delete(url, options, onDone, onError);
     }
     /** the headers and no body */
-    Head(url, opts, onDone, onError) {
-        return this.Client.Head(url, opts, onDone, onError);
+    Head(url, options = undefined, onDone, onError = undefined) {
+        return this.Client.Head(url, options, onDone, onError);
     }
     /** any method, body and options */
-    Request(method, url, body, opts, onDone, onError) {
-        return this.Client.Request(method, url, body, opts, onDone, onError);
+    Request(method, url, body, options = undefined, onDone, onError = undefined) {
+        return this.Client.Request(method, url, body, options, onDone, onError);
     }
 
     /** drops the session; the next request makes a new one */
@@ -3867,14 +3867,14 @@ GLOBAL.Test = class Test {
     }
 
     /**
-     * waits: asks `cond` every 10 ms and runs `then` once it holds. The test
+     * waits: asks `cond` every 10 ms and runs `callback` once it holds. The test
      * is not over until it has; if it never holds within `ms` (default
      * `5000`) the test fails, saying `what`
      * @param {function} cond
-     * @param {function} then
+     * @param {function} callback
      * @param {{Ms?: number, What?: string}} [options]
      */
-    Until(cond, then, options) {
+    Until(cond, callback, options = undefined) {
         const run = testCurrent;
         if (!run) throw new Error("Test.Until: called outside a running test");
         const opts  = options || {};
@@ -3895,7 +3895,7 @@ GLOBAL.Test = class Test {
                 run.fail(e);
                 return run.waited();
             }
-            try { then(); } catch (e) { run.fail(e); }
+            try { callback(); } catch (e) { run.fail(e); }
             run.waited();
         };
         Timer.After(0, step);
@@ -4053,13 +4053,21 @@ if (typeof Network !== "undefined") {
  * 204) or `"None"` with `Why` the `Http` error kind (`Dns`, `Timeout`,
  * `Refused`…). A plain-HTTP request to `Url` (default Google's
  * `generate_204`), which must answer `204`; `Timeout` in ms, default `5000`.
- * Needs `Http`
- * @param {function} callback
+ * Needs `Http`. The options come before the callback, as everywhere
  * @param {{Url?: string, Timeout?: number}} [options]
+ * @param {function} callback
  */
-Network.Probe = function (callback, options) {
+Network.Probe = function (options = undefined, callback) {
+    /* `Probe(callback)` alone, or `Probe(options, callback)`. The old order --
+     * the callback first -- was this verb's alone, and is refused by name. */
+    if (callback === undefined && typeof options === "function") {
+        callback = options;
+        options  = undefined;
+    } else if (typeof options === "function" && typeof callback !== "function") {
+        throw new TypeError("Network.Probe([options], callback): the options come before the callback");
+    }
     if (typeof callback !== "function")
-        throw new TypeError("Network.Probe(callback, [options]): callback is a function");
+        throw new TypeError("Network.Probe([options], callback): callback is a function");
     const opts = options === undefined ? {} : options;
     if (opts === null || typeof opts !== "object")
         throw new TypeError("Network.Probe: options is an object, { Url, Timeout }");
@@ -5305,6 +5313,14 @@ function fieldValue(field, name, v, mayBeEmpty, notes) {
     }
 }
 
+/*
+ * **A field's option keys are lower case** (`required`, `max`, `def`, `as`),
+ * where every other options bag of the runtime is PascalCase. On purpose: they
+ * are the `.record` file's own keys, and `Field.Spec` reads a file's entry
+ * through these very constructors, so a shape in code and one in a file are
+ * one vocabulary and move between the two untranslated. Asked in the second
+ * language audit (2026-12-01) and kept.
+ */
 GLOBAL.Field = {
     /*
      * The kinds a field can be, by the name a `.record` file spells: `text`,
@@ -5332,9 +5348,9 @@ GLOBAL.Field = {
     Spec: (spec) => fieldOfSpec(spec, "Field.Spec"),
 
     /** a string. Options: `required`, `max` (characters) */
-    Text:     (opts) => makeField("text",     opts),
+    Text:     (options = undefined) => makeField("text",     options),
     /** a whole number. Options: `required`, `min`, `max` */
-    Int:      (opts) => makeField("int",      opts),
+    Int:      (options = undefined) => makeField("int",      options),
     /**
      * a number. Options: `required`, `min`, `max`, `decimals`. **`decimals`
      * rounds the double**, as `Math.round(v * 10^n) / 10^n` does, so a value
@@ -5342,22 +5358,22 @@ GLOBAL.Field = {
      * `8.575` comes out `8.57`, where `Decimal("1.005").Round(2)` is `1.01`. An
      * amount that has to round the way it is written is a `Field.Decimal`
      */
-    Number:   (opts) => makeField("number",   opts),
+    Number:   (options = undefined) => makeField("number",   options),
     /** `"YYYY-MM-DD"`, checked against the calendar. Options: `required` */
-    Date:     (opts) => makeField("date",     opts),
+    Date:     (options = undefined) => makeField("date",     options),
     /** `"HH:MM"` or `"HH:MM:SS"`. Options: `required`, `min`, `max` */
-    Time:     (opts) => makeField("time",     opts),
+    Time:     (options = undefined) => makeField("time",     options),
     /**
      * `"YYYY-MM-DDTHH:MM"` or `"...:SS"` — a date and a time — with `Z` or
      * `+HH:MM` when the moment has a zone, kept as written. Options:
      * `required`, `min`, `max` (local time only)
      */
-    DateTime: (opts) => makeField("datetime", opts),
+    DateTime: (options = undefined) => makeField("datetime", options),
     /**
      * a [`Bytes`](docs/reference/globals/Bytes.md) — a file in a record.
      * Options: `required`, `max` (bytes)
      */
-    Bytes:    (opts) => makeField("bytes",    opts),
+    Bytes:    (options = undefined) => makeField("bytes",    options),
 
     /*
      * The default may come first, because it is the whole of what a boolean
@@ -5374,31 +5390,31 @@ GLOBAL.Field = {
      * argument (`Field.Bool(true)`) or an option (`Field.Bool({ def: true })`),
      * not both
      */
-    Bool: (def, opts) => {
+    Bool: (def = undefined, options = undefined) => {
         if (def !== null && typeof def === "object" && !Array.isArray(def) &&
-            opts === undefined) {
-            opts = def;
+            options === undefined) {
+            options = def;
             def = undefined;
         }
         if (def !== undefined && typeof def !== "boolean")
             throw new TypeError("Field.Bool: the default is true or false -- " +
                                 "Field.Bool(true), or Field.Bool({ def: true, ... })");
-        if (opts && opts.def !== undefined) {
+        if (options && options.def !== undefined) {
             if (def !== undefined)
                 throw new TypeError("Field.Bool: the default is given twice, " +
                                     "first and as 'def'");
-            if (typeof opts.def !== "boolean")
+            if (typeof options.def !== "boolean")
                 throw new TypeError("Field.Bool: 'def' is true or it is false");
-            def = opts.def;
+            def = options.def;
         }
-        return makeField("bool", opts, { def: def === true });
+        return makeField("bool", options, { def: def === true });
     },
 
     /* The values it accepts, which is also what PropertyOptions hands to
      * whoever is editing it -- the same thing BTA_CLASS_ENUM does in C, and for
      * the same reason: the list cannot drift from what the setter takes. */
     /** one of `values`, starting at `def`. Options: `required` */
-    Enum: (values, def, opts) => {
+    Enum: (values, def = undefined, options = undefined) => {
         if (!Array.isArray(values) || values.length === 0)
             throw new TypeError("Field.Enum: expected a list of values");
         /* A default outside the list is a field nothing can read without
@@ -5406,7 +5422,7 @@ GLOBAL.Field = {
         if (def !== undefined && !values.includes(def))
             throw new RangeError(`Field.Enum: '${def}' is not one of ` +
                                  `${values.join(", ")}`);
-        return makeField("enum", opts, {
+        return makeField("enum", options, {
             options: values.slice(),
             def: def !== undefined ? def : values[0],
         });
@@ -5433,12 +5449,12 @@ GLOBAL.Field = {
      * has 3 decimal places, the field 2 -- rounded to 20.00`), since the next
      * save writes the rounded value over the file's
      */
-    Decimal: (opts) => {
-        const places = opts && opts.decimals !== undefined ? opts.decimals : 2;
+    Decimal: (options = undefined) => {
+        const places = options && options.decimals !== undefined ? options.decimals : 2;
         const rest   = {};
 
-        for (const key in opts || {})
-            if (key !== "decimals" && key !== "def") rest[key] = opts[key];
+        for (const key in options || {})
+            if (key !== "decimals" && key !== "def") rest[key] = options[key];
 
         /*
          * `def` is what it starts from, at its own scale, like every other
@@ -5448,8 +5464,8 @@ GLOBAL.Field = {
          * with a zero -- and a `.record` file with a decimal default is what
          * needed it.
          */
-        const def = opts && opts.def !== undefined
-                  ? new Decimal(opts.def, places)
+        const def = options && options.def !== undefined
+                  ? new Decimal(options.def, places)
                   : new Decimal("0", places);
 
         const field = makeField("decimal", rest, { places, def });
@@ -5479,8 +5495,8 @@ GLOBAL.Field = {
      * another record: the class, or `() => the class` for a shape that contains
      * itself. Starts at `null`. Options: `required`
      */
-    Record: (of, opts) => {
-        const field = makeField("record", opts);
+    Record: (of, options = undefined) => {
+        const field = makeField("record", options);
 
         if (isRecordClass(of))             field.of   = of;
         else if (typeof of === "function") field.make = of;
@@ -5494,7 +5510,7 @@ GLOBAL.Field = {
      * an array, each entry through `item` — a `Field` or a `Record` class.
      * Options: `required`, `max`
      */
-    List: (item, opts) => {
+    List: (item, options = undefined) => {
         /*
          * A Record class is accepted where a field is expected, so a detail is
          * `Field.List(Line)` and not `Field.List(Field.Record(Line))`.  The
@@ -5507,7 +5523,7 @@ GLOBAL.Field = {
         if (!item || item.__field !== true)
             throw new TypeError("Field.List: expected a Field or a Record " +
                                 "class for its entries");
-        return makeField("list", opts, { item });
+        return makeField("list", options, { item });
     },
 };
 
@@ -7968,7 +7984,7 @@ if (GLOBAL.Connection) {
      * answers, counted, and read a window at a time
      * @returns {Cursor}
      */
-    GLOBAL.Connection.prototype.Cursor = function (sql, params, options) {
+    GLOBAL.Connection.prototype.Cursor = function (sql, params = undefined, options = undefined) {
         return new GLOBAL.Cursor(this, sql, params, options);
     };
 }

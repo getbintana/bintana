@@ -1008,11 +1008,12 @@ static const JSCFunctionListEntry dec_proto_funcs[] = {
      *   its magnitude
      */
     JS_CFUNC_DEF("Abs",      0, dec_abs),
-    /* Number() -> number
+    /* ToNumber() -> number
      *   the nearest double, asked for **by name**: for a chart, a width, a
-     *   percentage — anywhere the value stops being money
+     *   percentage — anywhere the value stops being money. Was `Number()`;
+     *   a conversion is `To…`, as `Bytes.ToText()` and `ToHex()` are
      */
-    JS_CFUNC_DEF("Number",   0, dec_number),
+    JS_CFUNC_DEF("ToNumber", 0, dec_number),
     /* Equals(other) -> boolean
      *   whether the two are the same number. **`===` compares two objects by
      *   identity** — `new Decimal("1") === new Decimal("1.0")` is `false`,

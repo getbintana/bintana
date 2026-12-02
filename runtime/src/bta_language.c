@@ -258,6 +258,9 @@ static const BtaReplacement bta_renamed_members[] = {
     { "File.Directory", "File.Parent(path)" },
     { "Locale.Matches", "Locale.Contains(text, needle)" },
     { "Task.Max",       "Task.Limit, a property: Task.Limit = 4" },
+    /* A conversion is `To…` (`Bytes.ToText`, `ToHex`); an instance's member,
+     * so read by the member alone, like `Toast.Error`. */
+    { "Decimal.Number", "ToNumber(), on the decimal: d.ToNumber()" },
 };
 
 /*
@@ -329,7 +332,7 @@ bool bta_is_retired_accessor(JSContext *ctx, JSValueConst getter,
 
 /* Members of an instance, whose receiver the engine names by the variable that
  * held it (`t has no function Error`) or not at all. Read by member name. */
-static const char *const bta_instance_owners[] = { "Toast" };
+static const char *const bta_instance_owners[] = { "Toast", "Decimal" };
 
 /* What to write instead of `owner.member`, for a member that went from a
  * global object or was renamed: the row's sentence, `""` when nothing replaces

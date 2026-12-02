@@ -196,7 +196,7 @@ class QuoteForm extends Form {
 
         TxtCustomer.Text     = this.quote.Customer;
         PckDate.Value        = this.quote.Date;
-        SpnDiscount.Value    = this.quote.Discount.Number();
+        SpnDiscount.Value    = this.quote.Discount.ToNumber();
         CmbTax.Text          = this.quote.Tax;
         SpnInstalments.Value = this.quote.Instalments;
 

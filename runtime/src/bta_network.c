@@ -429,23 +429,37 @@ static void on_reach_portal(GObject *src, GAsyncResult *res, gpointer data)
 static JSValue net_reach(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv)
 {
     if (argc < 3 || !JS_IsString(argv[0]))
-        return JS_ThrowTypeError(ctx, "Network.Reach(host, port, callback, [options]): host is a name or an address");
+        return JS_ThrowTypeError(ctx, "Network.Reach(host, port, [options], callback): host is a name or an address");
 
     int32_t port = 0;
     if (!bta_to_int(ctx, argv[1], "Network.Reach", &port))
         return JS_EXCEPTION;
     if (port < 1 || port > 65535)
         return JS_ThrowRangeError(ctx, "Network.Reach: port is 1 to 65535, got %d", port);
-    if (!JS_IsFunction(ctx, argv[2]))
-        return JS_ThrowTypeError(ctx, "Network.Reach(host, port, callback): callback is a function");
+    /*
+     * **The options come before the callback**, as in every other verb that
+     * answers later (`Http.Get(url, [options], onDone)`, `Dialog.OpenFile`).
+     * The other order was this verb's alone until 2026-12-01, so it is refused
+     * by name rather than read: a callback first and an object after it.
+     */
+    JSValueConst options = JS_UNDEFINED, callback = argv[2];
+    if (argc > 3) {
+        if (JS_IsFunction(ctx, argv[2]) && !JS_IsFunction(ctx, argv[3]))
+            return JS_ThrowTypeError(ctx, "Network.Reach(host, port, [options], callback): "
+                                          "the options come before the callback");
+        options  = argv[2];
+        callback = argv[3];
+    }
+    if (!JS_IsFunction(ctx, callback))
+        return JS_ThrowTypeError(ctx, "Network.Reach(host, port, [options], callback): callback is a function");
 
     int32_t timeout = 5000;
-    if (argc > 3 && !JS_IsUndefined(argv[3])) {
-        if (!JS_IsObject(argv[3]))
+    if (!JS_IsUndefined(options)) {
+        if (!JS_IsObject(options))
             return JS_ThrowTypeError(ctx, "Network.Reach: options is an object, { Timeout }");
         JSPropertyEnum *props = NULL;
         uint32_t        n = 0;
-        if (JS_GetOwnPropertyNames(ctx, &props, &n, argv[3], JS_GPN_STRING_MASK) < 0)
+        if (JS_GetOwnPropertyNames(ctx, &props, &n, options, JS_GPN_STRING_MASK) < 0)
             return JS_EXCEPTION;
         bool bad = false;
         for (uint32_t i = 0; i < n && !bad; i++) {
@@ -458,7 +472,7 @@ static JSValue net_reach(JSContext *ctx, JSValueConst this_val, int argc, JSValu
         JS_FreePropertyEnum(ctx, props, n);
         if (bad)
             return JS_EXCEPTION;
-        JSValue t = JS_GetPropertyStr(ctx, argv[3], "Timeout");
+        JSValue t = JS_GetPropertyStr(ctx, options, "Timeout");
         bool    ok = JS_IsUndefined(t) || bta_to_int(ctx, t, "Network.Reach Timeout", &timeout);
         JS_FreeValue(ctx, t);
         if (!ok)
@@ -477,7 +491,7 @@ static JSValue net_reach(JSContext *ctx, JSValueConst this_val, int argc, JSValu
 
     ReachJob *job = g_new0(ReachJob, 1);
     job->ctx    = ctx;
-    job->cb     = JS_DupValue(ctx, argv[2]);
+    job->cb     = JS_DupValue(ctx, callback);
     job->cancel = g_cancellable_new();
     job->timer  = g_timeout_add(timeout, on_reach_timeout, job);
     reach_jobs  = g_list_prepend(reach_jobs, job);
@@ -535,15 +549,15 @@ static const JSCFunctionListEntry network_props[] = {
      *   rather than only waiting for this
      */
     JS_CGETSET_DEF("OnChange", net_get_onchange, net_set_onchange),
-    /* Reach(host, port, callback, [options])
+    /* Reach(host, port, [options], callback)
      *   whether `host` answers on `port`, which no global property can say:
      *   calls `callback(ok, why)` with `why` `""`, `"NotFound"` (the name did
      *   not resolve), `"Refused"`, `"Unreachable"`, `"Timeout"`,
      *   `"NotAllowed"` or `"Error"`. A real connection, closed at once --
      *   inside a sandbox the desktop portal asks instead. `{ Timeout }` in ms,
-     *   default `5000`
+     *   default `5000`. The options come before the callback, as everywhere
      */
-    JS_CFUNC_DEF("Reach", 3, net_reach),
+    JS_CFUNC_DEF("Reach", 4, net_reach),
 };
 
 guint bta_network_pending(void)

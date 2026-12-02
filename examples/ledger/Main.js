@@ -72,7 +72,7 @@ function Main() {
     chart.Type   = "Bar";
     chart.Title  = `${title} by category`;
     chart.Labels = categories;
-    chart.Series = [{ Name: "Amount", Values: categories.map((c) => totals.get(c).Number()) }];
+    chart.Series = [{ Name: "Amount", Values: categories.map((c) => totals.get(c).ToNumber()) }];
 
     const image = chart.ToPng(560, 220);
     const report = new ReportDocument();

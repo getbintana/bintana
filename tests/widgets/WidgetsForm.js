@@ -20530,6 +20530,16 @@ class Form1 extends Form {
            nested("Second").Params, "(three)");
         eq("a function whose list breaks is still listed, with what was read",
            nested("Broken").Params, "(a, b)");
+        /* **`[name]` is a parameter with its own default** (fork patch 8, a
+         * later commit), not every one after the first that has one: an
+         * optional `options` before a callback that is required is
+         * `([options], callback)`, which is what completion must offer. */
+        const own = Application.Symbols("function Probe(options = undefined, callback) {}\n" +
+                                         "function Get(url, options = {}, onDone, onError = null) {}\n");
+        eq("a parameter after a defaulted one is not optional on its own account",
+           own.find((x) => x.Name === "Probe").Params, "([options], callback)");
+        eq("...and each one says only what it is",
+           own.find((x) => x.Name === "Get").Params, "(url, [options], onDone, [onError])");
         /* **A static accessor is the class's, not the instance's.** It was a
          * plain `Getter`, which put `static get Fields()` -- the one thing a
          * `Record` subclass declares that way -- on the instance. */
@@ -22246,7 +22256,13 @@ function Main() {
 
     testFontDialog() {
         throws("Dialog.Font needs a callback, being async",
-               () => Dialog.Font("t", "Cantarell 12"));
+               () => Dialog.Font("t", { Current: "Cantarell 12" }));
+        /* `(title, [options], callback)`, the shape of every dialog: what it opens on
+         * is `{ Current }`, and the old second argument is refused by name. */
+        const why = (f) => { try { f(); return ""; } catch (e) { return e.message; } };
+        check("a description as the second argument is refused, naming Current",
+              why(() => Dialog.Font("t", "Cantarell 12", () => {})).includes("{ Current }"));
+        throws("and an option it does not have", () => Dialog.Font("t", { Size: 12 }, () => {}));
 
         /* **The chooser is modal and nothing in JS can close it**, so it stays
          * up until the run ends. It runs on Windows too: it was once skipped
@@ -22257,14 +22273,18 @@ function Main() {
 
         /* A starting description that is not a font is what a form with no
          * font set yet has; it must open rather than refuse. */
-        Dialog.Font("t", "not a font", () => {});
-        Dialog.Font("t", "", () => {});
+        Dialog.Font("t", { Current: "not a font" }, () => {});
+        Dialog.Font("t", () => {});
         check("and opens whatever it is started from", true);
     }
 
     testColorDialog() {
         throws("Dialog.Color needs a callback, being async",
-               () => Dialog.Color("t", "#204060"));
+               () => Dialog.Color("t", { Current: "#204060" }));
+        const why = (f) => { try { f(); return ""; } catch (e) { return e.message; } };
+        check("a colour as the second argument is refused, naming Current",
+              why(() => Dialog.Color("t", "#204060", () => {})).includes("{ Current }"));
+        throws("and Current is text", () => Dialog.Color("t", { Current: 3 }, () => {}));
 
         /* Opening it must survive a starting colour that does not parse: that
          * is a form with no colour set yet, which is the common case.  The
@@ -22274,8 +22294,8 @@ function Main() {
         if (Environment.OS === "Windows") {
             Console.WriteLine("  (skipping the colour chooser: modal and left open)");
         } else {
-            Dialog.Color("t", "not-a-colour", () => {});
-            Dialog.Color("t", "", () => {});
+            Dialog.Color("t", { Current: "not-a-colour" }, () => {});
+            Dialog.Color("t", () => {});
             check("and opens whatever it is started from", true);
         }
 
@@ -28900,7 +28920,11 @@ export class FileChild extends Form {
         eq("JSON writes the digits, not an empty object",
            JSON.stringify({ p }), '{"p":"19.99"}');
         eq("and the double is asked for by name, never by accident",
-           p.Number(), 19.99);
+           p.ToNumber(), 19.99);
+        /* `ToNumber`, as `Bytes.ToText`: a conversion is `To…`. */
+        eq("Number() is gone", typeof p.Number, "undefined");
+        eq("...and its row names ToNumber",
+           Application.Replacements()["Decimal.Number"], "ToNumber(), on the decimal: d.ToNumber()");
     }
 
     /* --- Field.Decimal ------------------------------------------------------ */
@@ -34266,10 +34290,19 @@ function Main() {
         throws("and a port that is one", () => Network.Reach("h", 70000, () => {}));
         throws("and a callback", () => Network.Reach("h", 80));
         throws("and refuses an option it does not have",
-               () => Network.Reach("h", 80, () => {}, { Timout: 5 }));
+               () => Network.Reach("h", 80, { Timout: 5 }, () => {}));
         throws("Probe needs a callback", () => Network.Probe());
         throws("and a plain http address, since a portal cannot answer https",
-               () => Network.Probe(() => {}, { Url: "https://x/" }));
+               () => Network.Probe({ Url: "https://x/" }, () => {}));
+        /* The options come before the callback, as in every verb that answers
+         * later; the other order was these two's alone and is refused by name. */
+        const order = (f) => { try { f(); return ""; } catch (e) { return e.message; } };
+        check("Reach refuses the callback before the options, saying which comes first",
+              order(() => Network.Reach("h", 80, () => {}, { Timeout: 5 }))
+                  .endsWith("the options come before the callback"));
+        check("...and so does Probe",
+              order(() => Network.Probe(() => {}, { Timeout: 5 }))
+                  .endsWith("the options come before the callback"));
 
         let server = null;
         try {
@@ -34299,11 +34332,11 @@ function Main() {
          */
         const LONG = 60000;
         const got = {};
-        Network.Reach("127.0.0.1", server.Port, (ok, why) => { got.open = [ok, why]; }, { Timeout: LONG });
-        Network.Reach("127.0.0.1", 1, (ok, why) => { got.closed = [ok, why]; }, { Timeout: LONG });
-        Network.Reach("no-such-host.invalid", 80, (ok, why) => { got.nameless = [ok, why]; }, { Timeout: LONG });
+        Network.Reach("127.0.0.1", server.Port, { Timeout: LONG }, (ok, why) => { got.open = [ok, why]; });
+        Network.Reach("127.0.0.1", 1, { Timeout: LONG }, (ok, why) => { got.closed = [ok, why]; });
+        Network.Reach("no-such-host.invalid", 80, { Timeout: LONG }, (ok, why) => { got.nameless = [ok, why]; });
         for (const path of ["204", "go", "page", "500"])
-            Network.Probe((r) => { got[path] = r; }, { Url: `${base}/${path}`, Timeout: LONG });
+            Network.Probe({ Url: `${base}/${path}`, Timeout: LONG }, (r) => { got[path] = r; });
 
         until("every answer arrived",
               () => ["open", "closed", "nameless", "204", "go", "page", "500"].every((k) => got[k]), () => {
@@ -34321,9 +34354,9 @@ function Main() {
              * `Error` (a reset) rather than `Refused`, which is what the test
              * is about; port 1 is one nobody listens on and `Reach` above
              * already proved answers `Refused` on this machine. */
-            Network.Probe((r) => {
+            Network.Probe({ Url: "http://127.0.0.1:1/204", Timeout: LONG }, (r) => {
                 got.down = r;
-            }, { Url: "http://127.0.0.1:1/204", Timeout: LONG });
+            });
             until("a probe with nobody listening answers", () => got.down, () => {
                 eq("...None, with the Http kind", `${got.down.Connectivity} ${got.down.Why}`, "None Refused");
             }, 6000);

@@ -245,7 +245,7 @@ static KeyringJob *keyring_prepare(JSContext *ctx, const char *who, int argc,
                                    bool with_value)
 {
     if (argc <= cb_index || !JS_IsFunction(ctx, argv[cb_index])) {
-        JS_ThrowTypeError(ctx, "%s(service, key%s, cb) needs the callback: the "
+        JS_ThrowTypeError(ctx, "%s(service, key%s, callback) needs the callback: the "
                                "vault is asynchronous", who,
                            with_value ? ", value" : "");
         return NULL;
@@ -748,19 +748,19 @@ void bta_keyring_cleanup(void)
 }
 
 static const JSCFunctionListEntry keyring_props[] = {
-    /* Store(service, key, value, cb)
+    /* Store(service, key, value, callback)
      *   puts `value` in the provider's vault under `service` and `key`, and
      *   calls `cb(ok)` when it answers -- `false` when it could not store it.
      *   The names are percent-encoded for the provider's own key; each is
      *   refused past 255 bytes encoded, and `value` past 2560 bytes
      */
     JS_CFUNC_DEF("Store", 4, keyring_store),
-    /* Lookup(service, key, cb)
+    /* Lookup(service, key, callback)
      *   reads what `Store` saved, and calls `cb(value)` -- the text, or `null`
      *   when nothing is stored **or** the provider cannot be asked
      */
     JS_CFUNC_DEF("Lookup", 3, keyring_lookup),
-    /* Delete(service, key, cb)
+    /* Delete(service, key, callback)
      *   forgets it, and calls `cb(ok)`: `false` when there was nothing under
      *   those names or the provider could not be asked. Deleting what is not
      *   there is not an error

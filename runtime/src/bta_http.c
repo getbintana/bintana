@@ -3490,8 +3490,8 @@ static JSValue http_start(JSContext *ctx, HttpClientData *c, SoupSession *sess,
 }
 
 /*
- * Split (url, [body], [opts], onDone, [onError]) for Request/Get/Post -- and
- * (url, [body], [opts], onLine, [onDone], [onError]) when `stream` is set, one
+ * Split (url, [body], [options], onDone, [onError]) for Request/Get/Post -- and
+ * (url, [body], [options], onLine, [onDone], [onError]) when `stream` is set, one
  * callback further along. One splitter and not two, so that the
  * body-or-options rule, the Multipart refusal and the too-many-arguments
  * answer cannot drift between `Stream` and `Post`.
@@ -3511,8 +3511,8 @@ static JSValue http_call(JSContext *ctx, HttpClientData *c, SoupSession *sess,
 
     if (argc < 1)
         return JS_ThrowTypeError(ctx, stream
-            ? "%s(url, [body], [opts], onLine, [onDone], [onError]): needs a URL"
-            : "%s(url, [body], [opts], onDone, [onError]): needs a URL", who);
+            ? "%s(url, [body], [options], onLine, [onDone], [onError]): needs a URL"
+            : "%s(url, [body], [options], onDone, [onError]): needs a URL", who);
     {
         const char *s = JS_ToCString(ctx, argv[0]);
 
@@ -3576,7 +3576,7 @@ static JSValue http_call(JSContext *ctx, HttpClientData *c, SoupSession *sess,
     if (stream && !JS_IsFunction(ctx, on_line)) {
         g_free(url_free);
         return JS_ThrowTypeError(ctx,
-            "%s(method, url, [body], [opts], onLine, [onDone], [onError]): "
+            "%s(method, url, [body], [options], onLine, [onDone], [onError]): "
             "the line callback is what streaming is for", who);
     }
 
@@ -3627,7 +3627,7 @@ static JSValue http_client_request(JSContext *ctx, JSValueConst this_val,
         return JS_ThrowTypeError(ctx, "Request: not an Http client");
     if (argc < 1)
         return JS_ThrowTypeError(ctx,
-            "Request(method, url, [body], [opts], onDone, [onError]): needs a method");
+            "Request(method, url, [body], [options], onDone, [onError]): needs a method");
     char *method = http_verb_arg(ctx, argv[0], "Http.Request");
 
     if (!method)
@@ -3651,7 +3651,7 @@ static JSValue http_client_stream(JSContext *ctx, JSValueConst this_val,
         return JS_ThrowTypeError(ctx, "Stream: not an Http client");
     if (argc < 1)
         return JS_ThrowTypeError(ctx,
-            "Stream(method, url, [body], [opts], onLine, [onDone], [onError]): "
+            "Stream(method, url, [body], [options], onLine, [onDone], [onError]): "
             "needs a method");
     char *method = http_verb_arg(ctx, argv[0], "Http.Stream");
 
@@ -4023,18 +4023,18 @@ static JSValue http_wait(JSContext *ctx, HttpClientData *c, SoupSession *sess,
     return res;
 }
 
-/* Wait argument split: (url, [body], [opts]) and no callbacks allowed. */
+/* Wait argument split: (url, [body], [options]) and no callbacks allowed. */
 static JSValue http_wait_call(JSContext *ctx, HttpClientData *c, SoupSession *sess,
                               const char *method, bool takes_body,
                               int argc, JSValueConst *argv, const char *who)
 {
-    /* `(url, [body], [opts], [cancellable])`: borrowed, argv holds it. */
+    /* `(url, [body], [options], [cancellable])`: borrowed, argv holds it. */
     GCancellable *cancel;
 
     if (!bta_cancellable_arg(ctx, &argc, argv, 1, who, &cancel))
         return JS_EXCEPTION;
     if (argc < 1)
-        return JS_ThrowTypeError(ctx, "%s(url, [body], [opts]): needs a URL", who);
+        return JS_ThrowTypeError(ctx, "%s(url, [body], [options]): needs a URL", who);
     for (int i = 0; i < argc; i++) {
         if (JS_IsFunction(ctx, argv[i]))
             return JS_ThrowTypeError(ctx,
@@ -4183,7 +4183,7 @@ static JSValue http_client_requestwait(JSContext *ctx, JSValueConst this_val,
     if (!c)
         return JS_ThrowTypeError(ctx, "RequestWait: not an Http client");
     if (argc < 1)
-        return JS_ThrowTypeError(ctx, "RequestWait(method, url, [body], [opts]): needs a method");
+        return JS_ThrowTypeError(ctx, "RequestWait(method, url, [body], [options]): needs a method");
     char *method = http_verb_arg(ctx, argv[0], "Http.RequestWait");
 
     if (!method)
@@ -4315,12 +4315,12 @@ static const JSCFunctionListEntry http_client_props[] = {
     JS_CGETSET_DEF("SocketPath",      http_client_get_socketpath, http_client_set_const),
     /* Arities match the shorthands on `Http` for the same verbs: the same
      * call written two ways reports the same `length`. */
-    /* Request(method, url, [body], [opts], onDone, [onError]) -> { Running, TimedOut, Url, Method, Stop }
+    /* Request(method, url, [body], [options], onDone, [onError]) -> { Running, TimedOut, Url, Method, Stop }
      *   any verb: `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`; anything
      *   else is refused, in the blocking spelling too
      */
     JS_CFUNC_DEF("Request",     5, http_client_request),
-    /* Get(url, [opts], onDone, [onError]) -> { Running, TimedOut, Url, Method, Stop }
+    /* Get(url, [options], onDone, [onError]) -> { Running, TimedOut, Url, Method, Stop }
      *   the ordinary read. **`{ SaveTo: path }` writes the answer to that file as it
      *   arrives**, one block in memory whatever its size: the record then has
      *   `Saved` (the path) and `Length` (the bytes written) and an empty
@@ -4335,29 +4335,29 @@ static const JSCFunctionListEntry http_client_props[] = {
      *   may hold: past it the answer is `Kind: "TooLarge"`
      */
     JS_CFUNC_DEF("Get",         4, http_client_get),
-    /* Post(url, body, [opts], onDone, [onError]) -> { Running, TimedOut, Url, Method, Stop }
+    /* Post(url, body, [options], onDone, [onError]) -> { Running, TimedOut, Url, Method, Stop }
      *   `body` is text, [`Bytes`](docs/reference/globals/Bytes.md), an object
      *   (canonical JSON, `application/json`) or a
      *   [`Multipart`](docs/reference/globals/Http.md#uploads)
      */
     JS_CFUNC_DEF("Post",        5, http_client_post),
-    /* Put(url, body, [opts], onDone, [onError]) -> { Running, TimedOut, Url, Method, Stop }
+    /* Put(url, body, [options], onDone, [onError]) -> { Running, TimedOut, Url, Method, Stop }
      *   the same, for a replacement
      */
     JS_CFUNC_DEF("Put",         5, http_client_put),
-    /* Patch(url, body, [opts], onDone, [onError]) -> { Running, TimedOut, Url, Method, Stop }
+    /* Patch(url, body, [options], onDone, [onError]) -> { Running, TimedOut, Url, Method, Stop }
      *   the same, for part of one
      */
     JS_CFUNC_DEF("Patch",       5, http_client_patch),
-    /* Delete(url, [opts], onDone, [onError]) -> { Running, TimedOut, Url, Method, Stop }
+    /* Delete(url, [options], onDone, [onError]) -> { Running, TimedOut, Url, Method, Stop }
      *   no body, like `Get`
      */
     JS_CFUNC_DEF("Delete",      4, http_client_delete),
-    /* Head(url, [opts], onDone, [onError]) -> { Running, TimedOut, Url, Method, Stop }
+    /* Head(url, [options], onDone, [onError]) -> { Running, TimedOut, Url, Method, Stop }
      *   the headers and no body, for *is it there* and *has it changed*
      */
     JS_CFUNC_DEF("Head",        4, http_client_head),
-    /* Stream(method, url, [body], [opts], onLine, [onDone], [onError]) -> { Running, TimedOut, Url, Method, Stop }
+    /* Stream(method, url, [body], [options], onLine, [onDone], [onError]) -> { Running, TimedOut, Url, Method, Stop }
      *   the answer **as it arrives**: `onLine(line, handle)` once per text
      *   line, the newline stripped, blank lines included. Method-first like
      *   `Request`, so a `POST` whose answer comes in pieces needs no second
@@ -4366,7 +4366,7 @@ static const JSCFunctionListEntry http_client_props[] = {
      *   2xx is read into `Body` up to `MaxSize`
      */
     JS_CFUNC_DEF("Stream",      6, http_client_stream),
-    /* RequestWait(method, url, [body], [opts], [cancellable]) -> { Status, Reason, Headers, Body, Url }
+    /* RequestWait(method, url, [body], [options], [cancellable]) -> { Status, Reason, Headers, Body, Url }
      *   the blocking spelling: answers with the record, **throws** on
      *   transport failure — and what it throws carries the same `Kind` and
      *   `Status` the callback would have been handed. **With no `Timeout` it
@@ -4375,7 +4375,7 @@ static const JSCFunctionListEntry http_client_props[] = {
      *   `this.Cancellable` is how `Stop` reaches it
      */
     JS_CFUNC_DEF("RequestWait", 5, http_client_requestwait),
-    /* GetWait(url, [opts], [cancellable]) -> { Status, Reason, Headers, Body, Url }
+    /* GetWait(url, [options], [cancellable]) -> { Status, Reason, Headers, Body, Url }
      *   the blocking `Get`. **With no `Timeout` it gives up after 30 s**, and
      *   `{ Timeout: 0 }` waits forever. `SaveTo` and `Progress` as on `Get`: the
      *   download goes to the file, `Progress` is called on this thread --
@@ -4383,27 +4383,27 @@ static const JSCFunctionListEntry http_client_props[] = {
      *   then 30 s with nothing arriving
      */
     JS_CFUNC_DEF("GetWait",     3, http_client_getwait),
-    /* PostWait(url, body, [opts], [cancellable]) -> { Status, Reason, Headers, Body, Url }
+    /* PostWait(url, body, [options], [cancellable]) -> { Status, Reason, Headers, Body, Url }
      *   the blocking `Post`. **With no `Timeout` it gives up after 30 s**, and
      *   `{ Timeout: 0 }` waits forever
      */
     JS_CFUNC_DEF("PostWait",    4, http_client_postwait),
-    /* PutWait(url, body, [opts], [cancellable]) -> { Status, Reason, Headers, Body, Url }
+    /* PutWait(url, body, [options], [cancellable]) -> { Status, Reason, Headers, Body, Url }
      *   the blocking `Put`. **With no `Timeout` it gives up after 30 s**, and
      *   `{ Timeout: 0 }` waits forever
      */
     JS_CFUNC_DEF("PutWait",     4, http_client_putwait),
-    /* PatchWait(url, body, [opts], [cancellable]) -> { Status, Reason, Headers, Body, Url }
+    /* PatchWait(url, body, [options], [cancellable]) -> { Status, Reason, Headers, Body, Url }
      *   the blocking `Patch`. **With no `Timeout` it gives up after 30 s**, and
      *   `{ Timeout: 0 }` waits forever
      */
     JS_CFUNC_DEF("PatchWait",   4, http_client_patchwait),
-    /* DeleteWait(url, [opts], [cancellable]) -> { Status, Reason, Headers, Body, Url }
+    /* DeleteWait(url, [options], [cancellable]) -> { Status, Reason, Headers, Body, Url }
      *   the blocking `Delete`. **With no `Timeout` it gives up after 30 s**,
      *   and `{ Timeout: 0 }` waits forever
      */
     JS_CFUNC_DEF("DeleteWait",  3, http_client_deletewait),
-    /* HeadWait(url, [opts], [cancellable]) -> { Status, Reason, Headers, Body, Url }
+    /* HeadWait(url, [options], [cancellable]) -> { Status, Reason, Headers, Body, Url }
      *   the blocking `Head`. **With no `Timeout` it gives up after 30 s**, and
      *   `{ Timeout: 0 }` waits forever
      */
@@ -4649,7 +4649,7 @@ static JSValue js_http_request(JSContext *ctx, JSValueConst this_val,
 {
     if (argc < 1)
         return JS_ThrowTypeError(ctx,
-            "Http.Request(method, url, [body], [opts], onDone, [onError]): needs a method");
+            "Http.Request(method, url, [body], [options], onDone, [onError]): needs a method");
     char *method = http_verb_arg(ctx, argv[0], "Http.Request");
 
     if (!method)
@@ -4666,7 +4666,7 @@ static JSValue js_http_stream(JSContext *ctx, JSValueConst this_val,
 {
     if (argc < 1)
         return JS_ThrowTypeError(ctx,
-            "Http.Stream(method, url, [body], [opts], onLine, [onDone], [onError]): "
+            "Http.Stream(method, url, [body], [options], onLine, [onDone], [onError]): "
             "needs a method");
     char *method = http_verb_arg(ctx, argv[0], "Http.Stream");
 
@@ -4695,7 +4695,7 @@ static JSValue js_http_requestwait(JSContext *ctx, JSValueConst this_val,
                                    int argc, JSValueConst *argv)
 {
     if (argc < 1)
-        return JS_ThrowTypeError(ctx, "Http.RequestWait(method, url, [body], [opts]): needs a method");
+        return JS_ThrowTypeError(ctx, "Http.RequestWait(method, url, [body], [options]): needs a method");
     char *method = http_verb_arg(ctx, argv[0], "Http.RequestWait");
 
     if (!method)
@@ -4821,7 +4821,7 @@ static JSValue js_http_server(JSContext *ctx, JSValueConst this_val,
                                int argc, JSValueConst *argv);
 
 static const JSCFunctionListEntry http_props[] = {
-    /* Client([opts]) -> HttpClient
+    /* Client([options]) -> HttpClient
      *   a client with its own session: `BaseUrl`, `Headers`, `Timeout` (ms,
      *   `0` waits forever for the callback verbs), `FollowRedirects` (default
      *   `true`), `Http1` (default `false`), `Language`,
@@ -4830,18 +4830,18 @@ static const JSCFunctionListEntry http_props[] = {
      *   unless asked). The options are an object — a bare URL is refused
      */
     JS_CFUNC_DEF("Client",      1, js_http_client),
-    /* Server([opts]) -> HttpServer
+    /* Server([options]) -> HttpServer
      *   a listener of its own, for a static file server, a local API, a
      *   callback endpoint. Everything about it is on
      *   [`HttpServer`](docs/reference/globals/HttpServer.md)
      */
     JS_CFUNC_DEF("Server",      1, js_http_server),
-    /* Request(method, url, [body], [opts], onDone, [onError]) -> { Running, TimedOut, Url, Method, Stop }
+    /* Request(method, url, [body], [options], onDone, [onError]) -> { Running, TimedOut, Url, Method, Stop }
      *   any verb: `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`; anything
      *   else is refused, in the blocking spelling too
      */
     JS_CFUNC_DEF("Request",     5, js_http_request),
-    /* Get(url, [opts], onDone, [onError]) -> { Running, TimedOut, Url, Method, Stop }
+    /* Get(url, [options], onDone, [onError]) -> { Running, TimedOut, Url, Method, Stop }
      *   the ordinary read. **`{ SaveTo: path }` writes the answer to that file as it
      *   arrives**, one block in memory whatever its size: the record then has
      *   `Saved` (the path) and `Length` (the bytes written) and an empty
@@ -4856,29 +4856,29 @@ static const JSCFunctionListEntry http_props[] = {
      *   may hold: past it the answer is `Kind: "TooLarge"`
      */
     JS_CFUNC_DEF("Get",         4, js_http_get),
-    /* Post(url, body, [opts], onDone, [onError]) -> { Running, TimedOut, Url, Method, Stop }
+    /* Post(url, body, [options], onDone, [onError]) -> { Running, TimedOut, Url, Method, Stop }
      *   `body` is text, [`Bytes`](docs/reference/globals/Bytes.md), an object
      *   (canonical JSON, `application/json`) or a
      *   [`Multipart`](docs/reference/globals/Http.md#uploads)
      */
     JS_CFUNC_DEF("Post",        5, js_http_post),
-    /* Put(url, body, [opts], onDone, [onError]) -> { Running, TimedOut, Url, Method, Stop }
+    /* Put(url, body, [options], onDone, [onError]) -> { Running, TimedOut, Url, Method, Stop }
      *   the same, for a replacement
      */
     JS_CFUNC_DEF("Put",         5, js_http_put),
-    /* Patch(url, body, [opts], onDone, [onError]) -> { Running, TimedOut, Url, Method, Stop }
+    /* Patch(url, body, [options], onDone, [onError]) -> { Running, TimedOut, Url, Method, Stop }
      *   the same, for part of one
      */
     JS_CFUNC_DEF("Patch",       5, js_http_patch),
-    /* Delete(url, [opts], onDone, [onError]) -> { Running, TimedOut, Url, Method, Stop }
+    /* Delete(url, [options], onDone, [onError]) -> { Running, TimedOut, Url, Method, Stop }
      *   no body, like `Get`
      */
     JS_CFUNC_DEF("Delete",      4, js_http_delete),
-    /* Head(url, [opts], onDone, [onError]) -> { Running, TimedOut, Url, Method, Stop }
+    /* Head(url, [options], onDone, [onError]) -> { Running, TimedOut, Url, Method, Stop }
      *   the headers and no body, for *is it there* and *has it changed*
      */
     JS_CFUNC_DEF("Head",        4, js_http_head),
-    /* Stream(method, url, [body], [opts], onLine, [onDone], [onError]) -> { Running, TimedOut, Url, Method, Stop }
+    /* Stream(method, url, [body], [options], onLine, [onDone], [onError]) -> { Running, TimedOut, Url, Method, Stop }
      *   the answer **as it arrives**: `onLine(line, handle)` once per text
      *   line, the newline stripped, blank lines included. Method-first like
      *   `Request`, so a `POST` whose answer comes in pieces needs no second
@@ -4887,7 +4887,7 @@ static const JSCFunctionListEntry http_props[] = {
      *   2xx is read into `Body` up to `MaxSize`
      */
     JS_CFUNC_DEF("Stream",      6, js_http_stream),
-    /* RequestWait(method, url, [body], [opts], [cancellable]) -> { Status, Reason, Headers, Body, Url }
+    /* RequestWait(method, url, [body], [options], [cancellable]) -> { Status, Reason, Headers, Body, Url }
      *   the blocking spelling: answers with the record, **throws** on
      *   transport failure — and what it throws carries the same `Kind` and
      *   `Status` the callback would have been handed. A `Cancellable` last
@@ -4895,28 +4895,28 @@ static const JSCFunctionListEntry http_props[] = {
      *   `Stop` reaches it
      */
     JS_CFUNC_DEF("RequestWait", 5, js_http_requestwait),
-    /* GetWait(url, [opts], [cancellable]) -> { Status, Reason, Headers, Body, Url }
+    /* GetWait(url, [options], [cancellable]) -> { Status, Reason, Headers, Body, Url }
      *   the blocking `Get`. `SaveTo` and `Progress` as on `Get`; in a task,
      *   `Progress` runs on the worker and `this.Report` hands it on
      */
     JS_CFUNC_DEF("GetWait",     3, js_http_getwait),
-    /* PostWait(url, body, [opts], [cancellable]) -> { Status, Reason, Headers, Body, Url }
+    /* PostWait(url, body, [options], [cancellable]) -> { Status, Reason, Headers, Body, Url }
      *   the blocking `Post`
      */
     JS_CFUNC_DEF("PostWait",    4, js_http_postwait),
-    /* PutWait(url, body, [opts], [cancellable]) -> { Status, Reason, Headers, Body, Url }
+    /* PutWait(url, body, [options], [cancellable]) -> { Status, Reason, Headers, Body, Url }
      *   the blocking `Put`
      */
     JS_CFUNC_DEF("PutWait",     4, js_http_putwait),
-    /* PatchWait(url, body, [opts], [cancellable]) -> { Status, Reason, Headers, Body, Url }
+    /* PatchWait(url, body, [options], [cancellable]) -> { Status, Reason, Headers, Body, Url }
      *   the blocking `Patch`
      */
     JS_CFUNC_DEF("PatchWait",   4, js_http_patchwait),
-    /* DeleteWait(url, [opts], [cancellable]) -> { Status, Reason, Headers, Body, Url }
+    /* DeleteWait(url, [options], [cancellable]) -> { Status, Reason, Headers, Body, Url }
      *   the blocking `Delete`
      */
     JS_CFUNC_DEF("DeleteWait",  3, js_http_deletewait),
-    /* HeadWait(url, [opts], [cancellable]) -> { Status, Reason, Headers, Body, Url }
+    /* HeadWait(url, [options], [cancellable]) -> { Status, Reason, Headers, Body, Url }
      *   the blocking `Head`
      */
     JS_CFUNC_DEF("HeadWait",    3, js_http_headwait),
@@ -6377,7 +6377,7 @@ static JSValue http_request_answer(JSContext *ctx, JSValueConst this_val,
         return JS_ThrowTypeError(ctx, "Answer: the request already ended");
     }
     if (argc < 1)
-        return JS_ThrowTypeError(ctx, "Answer(status, [body], [opts]): needs a status");
+        return JS_ThrowTypeError(ctx, "Answer(status, [body], [options]): needs a status");
     if (!bta_to_int(ctx, argv[0], "Answer", &status))
         return JS_EXCEPTION;
     if (status < 100 || status > 599)
@@ -6561,7 +6561,7 @@ static JSValue http_request_multipart(JSContext *ctx, JSValueConst this_val,
 
 /* type HttpRequest */
 static const JSCFunctionListEntry http_request_props[] = {
-    /* Answer(status, [body], [opts]) -> boolean
+    /* Answer(status, [body], [options]) -> boolean
      *   `body` follows the client's rules — an object serialises as canonical
      *   JSON — and `opts` carries `Headers` and `ContentType`. **The second
      *   argument is always the body and the third always the options**.

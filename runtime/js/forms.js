@@ -1335,7 +1335,7 @@ function asNumber(v) {
     if (typeof v === "number")  return v;
     if (typeof v === "string")  return Number(v);
     if (typeof v === "boolean") return v ? 1 : 0;
-    if (v instanceof Decimal)     return v.Number();
+    if (v instanceof Decimal)     return v.ToNumber();
     return NaN;
 }
 

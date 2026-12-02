@@ -4907,7 +4907,7 @@ static JSValue sys_clip_paste(JSContext *ctx, JSValueConst this_val,
 {
     if (argc < 1 || !JS_IsFunction(ctx, argv[0]))
         return JS_ThrowTypeError(ctx,
-            "Clipboard.Paste(cb) needs a callback: reading is asynchronous");
+            "Clipboard.Paste(callback) needs a callback: reading is asynchronous");
 
     GdkClipboard *clip = clipboard_of();
     if (!clip)
@@ -4996,7 +4996,7 @@ static JSValue sys_clip_paste_image(JSContext *ctx, JSValueConst this_val,
 {
     if (argc < 1 || !JS_IsFunction(ctx, argv[0]))
         return JS_ThrowTypeError(ctx,
-            "Clipboard.PasteImage(cb) needs a callback: reading is asynchronous");
+            "Clipboard.PasteImage(callback) needs a callback: reading is asynchronous");
 
     GdkClipboard *clip = clipboard_of();
     if (!clip)
@@ -5356,7 +5356,75 @@ static JSValue sys_dialog(JSContext *ctx, JSValueConst this_val,
 }
 
 /*
- * Dialog.Color(title, current, cb) -- the desktop's colour chooser.
+ * `(title, [options], cb)` for the colour and font choosers, the shape every
+ * dialog here has: the callback is the argument that is a function, and what
+ * the chooser opens on is `{ Current }`. Until 2026-12-01 it was the second
+ * argument itself (`Dialog.Color(title, "#204060", cb)`), the one dialog shape
+ * of its own; a text there is refused by name rather than read. `*current` is
+ * a C string to free with `JS_FreeCString`, or NULL. Answers false with an
+ * exception pending.
+ */
+static bool chooser_args(JSContext *ctx, int argc, JSValueConst *argv,
+                         const char *verb, JSValueConst *cb,
+                         const char **current)
+{
+    *current = NULL;
+    int          i    = 1;
+    JSValueConst opts = JS_UNDEFINED;
+    if (argc > i && !JS_IsFunction(ctx, argv[i]))
+        opts = argv[i++];
+    *cb = argc > i ? argv[i] : JS_UNDEFINED;
+
+    if (JS_IsString(opts)) {
+        JS_ThrowTypeError(ctx, "%s(title, [options], callback): what it opens on is "
+                               "{ Current }, not a second argument", verb);
+        return false;
+    }
+    if (!JS_IsFunction(ctx, *cb)) {
+        JS_ThrowTypeError(ctx, "%s(title, [options], callback) needs a callback: it is async",
+                          verb);
+        return false;
+    }
+    if (JS_IsUndefined(opts))
+        return true;
+    if (!JS_IsObject(opts)) {
+        JS_ThrowTypeError(ctx, "%s: options is an object, { Current }", verb);
+        return false;
+    }
+
+    JSPropertyEnum *props = NULL;
+    uint32_t        n     = 0;
+    if (JS_GetOwnPropertyNames(ctx, &props, &n, opts, JS_GPN_STRING_MASK) < 0)
+        return false;
+    bool bad = false;
+    for (uint32_t k = 0; k < n && !bad; k++) {
+        const char *key = JS_AtomToCString(ctx, props[k].atom);
+        bad = !key || strcmp(key, "Current") != 0;
+        if (bad && key)
+            JS_ThrowTypeError(ctx, "%s: no option called '%s'; the one there is is Current",
+                              verb, key);
+        JS_FreeCString(ctx, key);
+    }
+    JS_FreePropertyEnum(ctx, props, n);
+    if (bad)
+        return false;
+
+    JSValue v = JS_GetPropertyStr(ctx, opts, "Current");
+    if (JS_IsException(v))
+        return false;
+    if (!JS_IsUndefined(v) && !JS_IsNull(v) && !JS_IsString(v)) {
+        JS_FreeValue(ctx, v);
+        JS_ThrowTypeError(ctx, "%s: Current is text", verb);
+        return false;
+    }
+    if (JS_IsString(v))
+        *current = JS_ToCString(ctx, v);
+    JS_FreeValue(ctx, v);
+    return true;
+}
+
+/*
+ * Dialog.Color(title, [options], cb) -- the desktop's colour chooser.
  *
  * This one cannot be a Bintana form the way AskForm and the icon chooser are:
  * a colour wheel is not something the widget set can be talked into being. So
@@ -5395,19 +5463,12 @@ static void on_color_done(GObject *src, GAsyncResult *res, gpointer user_data)
 static JSValue sys_color_dialog(JSContext *ctx, JSValueConst this_val,
                                 int argc, JSValueConst *argv)
 {
-    const char *title   = argc > 0 && JS_IsString(argv[0])
-                              ? JS_ToCString(ctx, argv[0]) : NULL;
-    const char *current = argc > 1 && JS_IsString(argv[1])
-                              ? JS_ToCString(ctx, argv[1]) : NULL;
-
-    JSValueConst cb = argc > 2 ? argv[2] : JS_UNDEFINED;
-
-    if (!JS_IsFunction(ctx, cb)) {
-        JS_FreeCString(ctx, title);
-        JS_FreeCString(ctx, current);
-        return JS_ThrowTypeError(ctx,
-            "Dialog.Color(title, current, cb) needs a callback: it is async");
-    }
+    JSValueConst cb;
+    const char  *current;
+    if (!chooser_args(ctx, argc, argv, "Dialog.Color", &cb, &current))
+        return JS_EXCEPTION;
+    const char *title = argc > 0 && JS_IsString(argv[0])
+                            ? JS_ToCString(ctx, argv[0]) : NULL;
 
     GtkColorDialog *dlg = gtk_color_dialog_new();
     if (title)
@@ -5439,7 +5500,7 @@ static JSValue sys_color_dialog(JSContext *ctx, JSValueConst this_val,
 }
 
 /*
- * Dialog.Font(title, [current], cb) -- the desktop's font chooser.
+ * Dialog.Font(title, [options], cb) -- the desktop's font chooser.
  *
  * The same road as Dialog.Color: a font list is not a Bintana form, GTK4 has
  * no modal answer to give, and the callback is the answer. What comes back is
@@ -5474,19 +5535,12 @@ static void on_font_done(GObject *src, GAsyncResult *res, gpointer user_data)
 static JSValue sys_font_dialog(JSContext *ctx, JSValueConst this_val,
                                int argc, JSValueConst *argv)
 {
-    const char *title   = argc > 0 && JS_IsString(argv[0])
-                              ? JS_ToCString(ctx, argv[0]) : NULL;
-    const char *current = argc > 1 && JS_IsString(argv[1])
-                              ? JS_ToCString(ctx, argv[1]) : NULL;
-
-    JSValueConst cb = argc > 2 ? argv[2] : JS_UNDEFINED;
-
-    if (!JS_IsFunction(ctx, cb)) {
-        JS_FreeCString(ctx, title);
-        JS_FreeCString(ctx, current);
-        return JS_ThrowTypeError(ctx,
-            "Dialog.Font(title, current, cb) needs a callback: it is async");
-    }
+    JSValueConst cb;
+    const char  *current;
+    if (!chooser_args(ctx, argc, argv, "Dialog.Font", &cb, &current))
+        return JS_EXCEPTION;
+    const char *title = argc > 0 && JS_IsString(argv[0])
+                            ? JS_ToCString(ctx, argv[0]) : NULL;
 
     GtkFontDialog *dlg = gtk_font_dialog_new();
     if (title)
@@ -6091,7 +6145,7 @@ void bta_sys_init(JSContext *ctx, JSValue global)
      */
     JS_SetPropertyStr(ctx, file, "Info",
                       JS_NewCFunction(ctx, sys_file_info, "Info", 2));
-    /* Watch(path, cb) -> { Stop }
+    /* Watch(path, callback) -> { Stop }
      *   `cb(event, path)` — `"Changed"`, `"Created"`, `"Deleted"` — and
      *   answers something with a `Stop()`. A save is reported once as
      *   `"Changed"`: a deletion the monitor reports before a replacement is
@@ -6425,19 +6479,19 @@ void bta_sys_init(JSContext *ctx, JSValue global)
 
 #ifndef BTA_HEADLESS
     JSValue dialog = JS_NewObject(ctx);
-    /* SelectFolder(title, [options], cb)
+    /* SelectFolder(title, [options], callback)
      *   for a directory
      */
     JS_SetPropertyStr(ctx, dialog, "SelectFolder",
                       JS_NewCFunctionMagic(ctx, sys_dialog, "SelectFolder", 2,
                                            JS_CFUNC_generic_magic, DLG_FOLDER));
-    /* OpenFile(title, [options], cb)
+    /* OpenFile(title, [options], callback)
      *   the file chooser, for something that exists
      */
     JS_SetPropertyStr(ctx, dialog, "OpenFile",
                       JS_NewCFunctionMagic(ctx, sys_dialog, "OpenFile", 2,
                                            JS_CFUNC_generic_magic, DLG_FILE));
-    /* OpenFiles(title, [options], cb)
+    /* OpenFiles(title, [options], callback)
      *   the file chooser letting several be picked at once: the callback is
      *   handed **an array of paths**, and is not called when the person
      *   cancels. The same options as `OpenFile`
@@ -6445,23 +6499,24 @@ void bta_sys_init(JSContext *ctx, JSValue global)
     JS_SetPropertyStr(ctx, dialog, "OpenFiles",
                       JS_NewCFunctionMagic(ctx, sys_dialog, "OpenFiles", 2,
                                            JS_CFUNC_generic_magic, DLG_FILES));
-    /* SaveFile(title, [options], cb)
+    /* SaveFile(title, [options], callback)
      *   the same, for somewhere to write
      */
     JS_SetPropertyStr(ctx, dialog, "SaveFile",
                       JS_NewCFunctionMagic(ctx, sys_dialog, "SaveFile", 2,
                                            JS_CFUNC_generic_magic, DLG_SAVE));
-    /* Color(title, current, cb)
-     *   the desktop's colour chooser, opening on `current`. Answers an
+    /* Color(title, [options], callback)
+     *   the desktop's colour chooser, opening on `{ Current }` (a CSS colour)
+     *   when given -- the shape every dialog here has. Answers an
      *   `rgb(…)`/`rgba(…)` string — **exactly what
      *   [`Background`](docs/reference/widgets/Widget.md#how-it-looks) and
      *   `Painter.Color` take**
      */
     JS_SetPropertyStr(ctx, dialog, "Color",
                       JS_NewCFunction(ctx, sys_color_dialog, "Color", 3));
-    /* Font(title, [current], cb)
-     *   the desktop's font chooser, opening on `current` (a Pango
-     *   description). Answers a Pango description — **exactly what
+    /* Font(title, [options], callback)
+     *   the desktop's font chooser, opening on `{ Current }` (a Pango
+     *   description) when given. Answers a Pango description — **exactly what
      *   [`Font`](docs/reference/widgets/Widget.md#how-it-looks) takes** — or
      *   nothing when the person cancels
      */
@@ -6479,7 +6534,7 @@ void bta_sys_init(JSContext *ctx, JSValue global)
      */
     JS_SetPropertyStr(ctx, clipboard, "Copy",
                       JS_NewCFunction(ctx, sys_clip_copy, "Copy", 1));
-    /* Paste(cb)
+    /* Paste(callback)
      *   `cb(text)` — **a callback, and it has to be**
      */
     JS_SetPropertyStr(ctx, clipboard, "Paste",
@@ -6491,7 +6546,7 @@ void bta_sys_init(JSContext *ctx, JSValue global)
      */
     JS_SetPropertyStr(ctx, clipboard, "CopyImage",
                       JS_NewCFunction(ctx, sys_clip_copy_image, "CopyImage", 1));
-    /* PasteImage(cb)
+    /* PasteImage(callback)
      *   `cb(bytes)` with a PNG as [`Bytes`](docs/reference/globals/Bytes.md),
      *   or `null` when the clipboard holds no image
      */

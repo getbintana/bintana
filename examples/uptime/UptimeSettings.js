@@ -14,10 +14,10 @@ class UptimeSettings extends Component {
 
     _sites = [];
 
-    get Interval() { return SpinInterval.Value.Number(); }
+    get Interval() { return SpinInterval.Value.ToNumber(); }
     set Interval(value) { SpinInterval.Value = value; }
 
-    get Timeout() { return SpinTimeout.Value.Number(); }
+    get Timeout() { return SpinTimeout.Value.ToNumber(); }
     set Timeout(value) { SpinTimeout.Value = value; }
 
     get Sites() { return this._sites; }

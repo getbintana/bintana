@@ -859,7 +859,7 @@ static JSValue printer_send(JSContext *ctx, JSValueConst this_val,
                             int argc, JSValueConst *argv)
 {
     if (argc < 1)
-        return JS_ThrowTypeError(ctx, "Printer.Send(area, [setup], cb) needs "
+        return JS_ThrowTypeError(ctx, "Printer.Send(area, [setup], callback) needs "
                                       "the control that draws");
 
     /* The callback is the last argument, so that `setup` may be left out. */
@@ -868,7 +868,7 @@ static JSValue printer_send(JSContext *ctx, JSValueConst this_val,
 
     if (argc < 2 || !JS_IsFunction(ctx, cb))
         return JS_ThrowTypeError(ctx,
-            "Printer.Send(area, [setup], cb) needs a callback: it is async, and "
+            "Printer.Send(area, [setup], callback) needs a callback: it is async, and "
             "it is not called when the dialog is cancelled");
 
     PrintRun          *run = NULL;
@@ -1159,13 +1159,13 @@ static const JSCFunctionListEntry printer_props[] = {
      *   cannot ask. A method, asking as `Names()` does
      */
     JS_CFUNC_DEF("Default", 0, printer_default),
-    /* Send(area, [setup], cb)
+    /* Send(area, [setup], callback)
      *   the print dialog, then a printer. **Async**: it returns at once and
      *   `cb({ Copies, From, To })` arrives when something was printed. The
      *   setup is what the dialog **opens on**
      */
     JS_CFUNC_DEF("Send",   2, printer_send),
-    /* Preview(area, [setup], [cb]) -> Form
+    /* Preview(area, [setup], [callback]) -> Form
      *   the pages on the screen before paper, and the window they are in: one
      *   of this runtime's, with
      *   every page drawn by the control's own `DrawPage`, a zoom, and

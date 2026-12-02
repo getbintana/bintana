@@ -2118,7 +2118,7 @@ static JSValue task_start(JSContext *ctx, JSValueConst this_val,
                                       "one for the next job");
     if (argc < 1)
         return JS_ThrowTypeError(ctx, "Task.Start needs the message to send");
-    /* `Start(msg, [opts], [cancellable])`: the token is the last argument. */
+    /* `Start(msg, [options], [cancellable])`: the token is the last argument. */
     if (!bta_cancellable_arg(ctx, &argc, argv, 1, "Task.Start", &given))
         return JS_EXCEPTION;
     if (argc > 1 && !bta_cancellable_not_option(ctx, argv[1], "Task.Start"))

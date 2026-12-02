@@ -83,6 +83,21 @@ three controls, a handler, a run -- and what got in the way.
     still says `ColumnSpan` fails to load naming the new one, and
     `bintana check` says so first.
 
+  - `Decimal.Number()` is `Decimal.ToNumber()`: a conversion is `To…`, as
+    `Bytes.ToText()` is.
+- **The options come before the callback, everywhere.** `Network.Probe` and
+  `Network.Reach` took them after (`Reach(host, port, callback, { Timeout })`);
+  they are `Probe([options], callback)` and
+  `Reach(host, port, [options], callback)` now, and the old order is refused
+  saying which comes first. `Dialog.Color` and `Dialog.Font` took what they
+  open on as a second argument; they are `(title, [options], callback)` like
+  every dialog, with `{ Current }`.
+- **Signatures say what is optional and call a callback `callback`.** An
+  optional `options` of a verb written in JavaScript showed as required
+  (`File.LoadCsv(path, options)`); it is `[options]` now, and `[opts]`,
+  `cb` and `then` became `[options]` and `callback` throughout `api.json` and
+  completion.
+
   **A renamed property is refused under its old name** rather than read as
   `undefined`: `db.Open` throws *Connection.Open is not part of this language:
   use Connection.IsOpen*, where `if (db.Open)` used to be false for ever.

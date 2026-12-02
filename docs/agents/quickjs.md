@@ -7,7 +7,9 @@ The traps and decisions of this area, each with what it cost and the rule it lef
 `vendor/quickjs` is a **submodule** of
 [`getbintana/quickjs`](https://github.com/getbintana/quickjs), branch `bintana`:
 upstream **v0.18.0** plus the twenty-eight patches below, one commit each (the eighth
-carries a fix as a second commit until it is squashed into it). The fork's
+carries a fix as a second commit until it is squashed into it, and a third that
+reports a parameter optional only for its own default; the twenty-eighth a
+second, which made `==` compile as `===` instead of refusing it). The fork's
 `BINTANA.md` is the recipe; what follows is what each patch does and what
 dropping it costs.
 
@@ -495,6 +497,15 @@ an arrow in the body, a function in a getter, an arrow in a default, two
 top-level functions in a row. The same commit gave a `static get`/`set` kinds of
 its own (`StaticGetter`/`StaticSetter`) -- it was reported as an instance
 getter.
+
+**`[name]` is a parameter with a default of its own** (a later commit,
+2026-12-01). It was every parameter after the first that had one -- where
+`Function.length` stops -- so `Probe(options = undefined, callback)` reported
+`([options], [callback])`, and `api.json` and completion offered to leave out a
+callback that is required. Seven of the HTTP part's verbs read
+`(url, [options], [onDone], [onError])` the same way. A rest is still
+`...name`; a destructuring parameter keeps the old rule, since it is reported
+before its initializer is read. `testCuratedLanguage` holds both spellings.
 
 **Dropping it does not fail to build** either, and the fallback is the seventh
 patch's answer with no kinds: a member's name and nothing else. `tests/widgets`

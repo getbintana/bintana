@@ -13959,7 +13959,7 @@
           "Params": 2,
           "Signature": "(from, [count])",
           "Returns": "Bytes",
-          "Doc": "a new `Bytes`; **clamped** like a string's, and a negative `from` counts from the end",
+          "Doc": "a new `Bytes` of `count` bytes from `from` -- **a count, not an end** (`Slice(12, 4)` is bytes 12 to 15, as .NET's `Span.Slice` reads it, and not a string's `slice(12, 4)`). Clamped: past the end answers what there is. A negative `from` counts from the end; no `count` is the rest",
           "Native": true
         },
         {
@@ -14071,7 +14071,7 @@
           "Name": "Paste",
           "Kind": "Method",
           "Params": 1,
-          "Signature": "(cb)",
+          "Signature": "(callback)",
           "Returns": "",
           "Doc": "`cb(text)` — **a callback, and it has to be**",
           "Native": true
@@ -14080,7 +14080,7 @@
           "Name": "PasteImage",
           "Kind": "Method",
           "Params": 1,
-          "Signature": "(cb)",
+          "Signature": "(callback)",
           "Returns": "",
           "Doc": "`cb(bytes)` with a PNG as [`Bytes`](docs/reference/globals/Bytes.md), or `null` when the clipboard holds no image",
           "Native": true
@@ -14111,8 +14111,8 @@
         {
           "Name": "Cursor",
           "Kind": "Method",
-          "Params": 3,
-          "Signature": "(sql, params, options)",
+          "Params": 1,
+          "Signature": "(sql, [params], [options])",
           "Returns": "Cursor",
           "Doc": "a [`Cursor`](docs/reference/globals/Database.md): the rows a statement answers, counted, and read a window at a time",
           "Native": false
@@ -14337,8 +14337,8 @@
         {
           "Name": "Parse",
           "Kind": "Method",
-          "Params": 2,
-          "Signature": "(text, options)",
+          "Params": 1,
+          "Signature": "(text, [options])",
           "Returns": "string[][]",
           "Doc": "the rows of a CSV text, each an array of strings. `options`: `Separator` (one character; `\"\"` or absent finds it among comma, semicolon, tab and vertical bar), `Quote` (default `\"`). A last line break makes no empty row",
           "Native": false
@@ -14346,8 +14346,8 @@
         {
           "Name": "Stringify",
           "Kind": "Method",
-          "Params": 2,
-          "Signature": "(rows, options)",
+          "Params": 1,
+          "Signature": "(rows, [options])",
           "Returns": "string",
           "Doc": "rows (arrays of values) as CSV text -- the inverse of `Parse`, named the way `JSON.stringify` and `Xml.Stringify` are. A value is quoted when it holds the separator, the quote, a line break or space at either end; `null` and `undefined` are empty, and a number is written as the language writes it, never in the desktop's format. `options`: `Separator` (default `,`), `Quote`, `LineEnd` (default LF)",
           "Native": false
@@ -14508,15 +14508,6 @@
           "Native": true
         },
         {
-          "Name": "Number",
-          "Kind": "Method",
-          "Params": 0,
-          "Signature": "()",
-          "Returns": "number",
-          "Doc": "the nearest double, asked for **by name**: for a chart, a width, a percentage — anywhere the value stops being money",
-          "Native": true
-        },
-        {
           "Name": "Round",
           "Kind": "Method",
           "Params": 2,
@@ -14550,6 +14541,15 @@
           "Signature": "(total, parts)",
           "Returns": "Decimal[]",
           "Doc": "pieces that add back up to the total, **exactly**",
+          "Native": true
+        },
+        {
+          "Name": "ToNumber",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "number",
+          "Doc": "the nearest double, asked for **by name**: for a chart, a width, a percentage — anywhere the value stops being money. Was `Number()`; a conversion is `To…`, as `Bytes.ToText()` and `ToHex()` are",
           "Native": true
         },
         {
@@ -14765,25 +14765,25 @@
           "Name": "Color",
           "Kind": "Method",
           "Params": 3,
-          "Signature": "(title, current, cb)",
+          "Signature": "(title, [options], callback)",
           "Returns": "",
-          "Doc": "the desktop's colour chooser, opening on `current`. Answers an `rgb(…)`/`rgba(…)` string — **exactly what [`Background`](docs/reference/widgets/Widget.md#how-it-looks) and `Painter.Color` take**",
+          "Doc": "the desktop's colour chooser, opening on `{ Current }` (a CSS colour) when given -- the shape every dialog here has. Answers an `rgb(…)`/`rgba(…)` string — **exactly what [`Background`](docs/reference/widgets/Widget.md#how-it-looks) and `Painter.Color` take**",
           "Native": true
         },
         {
           "Name": "Font",
           "Kind": "Method",
           "Params": 3,
-          "Signature": "(title, [current], cb)",
+          "Signature": "(title, [options], callback)",
           "Returns": "",
-          "Doc": "the desktop's font chooser, opening on `current` (a Pango description). Answers a Pango description — **exactly what [`Font`](docs/reference/widgets/Widget.md#how-it-looks) takes** — or nothing when the person cancels",
+          "Doc": "the desktop's font chooser, opening on `{ Current }` (a Pango description) when given. Answers a Pango description — **exactly what [`Font`](docs/reference/widgets/Widget.md#how-it-looks) takes** — or nothing when the person cancels",
           "Native": true
         },
         {
           "Name": "OpenFile",
           "Kind": "Method",
           "Params": 2,
-          "Signature": "(title, [options], cb)",
+          "Signature": "(title, [options], callback)",
           "Returns": "",
           "Doc": "the file chooser, for something that exists",
           "Native": true
@@ -14792,7 +14792,7 @@
           "Name": "OpenFiles",
           "Kind": "Method",
           "Params": 2,
-          "Signature": "(title, [options], cb)",
+          "Signature": "(title, [options], callback)",
           "Returns": "",
           "Doc": "the file chooser letting several be picked at once: the callback is handed **an array of paths**, and is not called when the person cancels. The same options as `OpenFile`",
           "Native": true
@@ -14801,7 +14801,7 @@
           "Name": "SaveFile",
           "Kind": "Method",
           "Params": 2,
-          "Signature": "(title, [options], cb)",
+          "Signature": "(title, [options], callback)",
           "Returns": "",
           "Doc": "the same, for somewhere to write",
           "Native": true
@@ -14810,7 +14810,7 @@
           "Name": "SelectFolder",
           "Kind": "Method",
           "Params": 2,
-          "Signature": "(title, [options], cb)",
+          "Signature": "(title, [options], callback)",
           "Returns": "",
           "Doc": "for a directory",
           "Native": true
@@ -15109,8 +15109,8 @@
         {
           "Name": "Bool",
           "Kind": "Method",
-          "Params": 2,
-          "Signature": "(def, opts)",
+          "Params": 0,
+          "Signature": "([def], [options])",
           "Returns": "",
           "Doc": "`true`/`false`, and SQL's `0`/`1`. Where it starts is `def`: the first argument (`Field.Bool(true)`) or an option (`Field.Bool({ def: true })`), not both",
           "Native": false
@@ -15118,8 +15118,8 @@
         {
           "Name": "Bytes",
           "Kind": "Method",
-          "Params": 1,
-          "Signature": "(opts)",
+          "Params": 0,
+          "Signature": "([options])",
           "Returns": "",
           "Doc": "a [`Bytes`](docs/reference/globals/Bytes.md) — a file in a record. Options: `required`, `max` (bytes)",
           "Native": false
@@ -15127,8 +15127,8 @@
         {
           "Name": "Date",
           "Kind": "Method",
-          "Params": 1,
-          "Signature": "(opts)",
+          "Params": 0,
+          "Signature": "([options])",
           "Returns": "",
           "Doc": "`\"YYYY-MM-DD\"`, checked against the calendar. Options: `required`",
           "Native": false
@@ -15136,8 +15136,8 @@
         {
           "Name": "DateTime",
           "Kind": "Method",
-          "Params": 1,
-          "Signature": "(opts)",
+          "Params": 0,
+          "Signature": "([options])",
           "Returns": "",
           "Doc": "`\"YYYY-MM-DDTHH:MM\"` or `\"...:SS\"` — a date and a time — with `Z` or `+HH:MM` when the moment has a zone, kept as written. Options: `required`, `min`, `max` (local time only)",
           "Native": false
@@ -15145,8 +15145,8 @@
         {
           "Name": "Decimal",
           "Kind": "Method",
-          "Params": 1,
-          "Signature": "(opts)",
+          "Params": 0,
+          "Signature": "([options])",
           "Returns": "",
           "Doc": "a [`Decimal`](docs/reference/globals/Decimal.md) at a fixed scale. Options: `required`, `min`, `max`, `decimals` (2 by default), `def` (rounded to those places). A value with more places is **rounded** to them, away from zero: an assignment does it in silence, and `Load` says so in `Problems` (`Price: 19.999 has 3 decimal places, the field 2 -- rounded to 20.00`), since the next save writes the rounded value over the file's",
           "Native": false
@@ -15154,8 +15154,8 @@
         {
           "Name": "Enum",
           "Kind": "Method",
-          "Params": 3,
-          "Signature": "(values, def, opts)",
+          "Params": 1,
+          "Signature": "(values, [def], [options])",
           "Returns": "",
           "Doc": "one of `values`, starting at `def`. Options: `required`",
           "Native": false
@@ -15163,8 +15163,8 @@
         {
           "Name": "Int",
           "Kind": "Method",
-          "Params": 1,
-          "Signature": "(opts)",
+          "Params": 0,
+          "Signature": "([options])",
           "Returns": "",
           "Doc": "a whole number. Options: `required`, `min`, `max`",
           "Native": false
@@ -15181,8 +15181,8 @@
         {
           "Name": "List",
           "Kind": "Method",
-          "Params": 2,
-          "Signature": "(item, opts)",
+          "Params": 1,
+          "Signature": "(item, [options])",
           "Returns": "",
           "Doc": "an array, each entry through `item` — a `Field` or a `Record` class. Options: `required`, `max`",
           "Native": false
@@ -15190,8 +15190,8 @@
         {
           "Name": "Number",
           "Kind": "Method",
-          "Params": 1,
-          "Signature": "(opts)",
+          "Params": 0,
+          "Signature": "([options])",
           "Returns": "",
           "Doc": "a number. Options: `required`, `min`, `max`, `decimals`. **`decimals` rounds the double**, as `Math.round(v * 10^n) / 10^n` does, so a value whose double sits below the half rounds down: `1.005` comes out `1` and `8.575` comes out `8.57`, where `Decimal(\"1.005\").Round(2)` is `1.01`. An amount that has to round the way it is written is a `Field.Decimal`",
           "Native": false
@@ -15199,8 +15199,8 @@
         {
           "Name": "Record",
           "Kind": "Method",
-          "Params": 2,
-          "Signature": "(of, opts)",
+          "Params": 1,
+          "Signature": "(of, [options])",
           "Returns": "",
           "Doc": "another record: the class, or `() => the class` for a shape that contains itself. Starts at `null`. Options: `required`",
           "Native": false
@@ -15217,8 +15217,8 @@
         {
           "Name": "Text",
           "Kind": "Method",
-          "Params": 1,
-          "Signature": "(opts)",
+          "Params": 0,
+          "Signature": "([options])",
           "Returns": "",
           "Doc": "a string. Options: `required`, `max` (characters)",
           "Native": false
@@ -15226,8 +15226,8 @@
         {
           "Name": "Time",
           "Kind": "Method",
-          "Params": 1,
-          "Signature": "(opts)",
+          "Params": 0,
+          "Signature": "([options])",
           "Returns": "",
           "Doc": "`\"HH:MM\"` or `\"HH:MM:SS\"`. Options: `required`, `min`, `max`",
           "Native": false
@@ -15366,8 +15366,8 @@
         {
           "Name": "LoadCsv",
           "Kind": "Method",
-          "Params": 2,
-          "Signature": "(path, options)",
+          "Params": 1,
+          "Signature": "(path, [options])",
           "Returns": "string[][]",
           "Doc": "the rows of a CSV file, as [`Csv.Parse`](docs/reference/globals/Csv.md) reads them, with the same `options`. **The error names the file**",
           "Native": false
@@ -15447,8 +15447,8 @@
         {
           "Name": "SaveCsv",
           "Kind": "Method",
-          "Params": 3,
-          "Signature": "(path, rows, options)",
+          "Params": 2,
+          "Signature": "(path, rows, [options])",
           "Returns": "",
           "Doc": "rows as a CSV file, atomically, as `Csv.Stringify` writes them with the same `options`",
           "Native": false
@@ -15493,7 +15493,7 @@
           "Name": "Watch",
           "Kind": "Method",
           "Params": 2,
-          "Signature": "(path, cb)",
+          "Signature": "(path, callback)",
           "Returns": "{ Stop }",
           "Doc": "`cb(event, path)` — `\"Changed\"`, `\"Created\"`, `\"Deleted\"` — and answers something with a `Stop()`. A save is reported once as `\"Changed\"`: a deletion the monitor reports before a replacement is held for a moment and becomes that one change -- as does a `Created` for a path that was already there -- while a path still gone is `\"Deleted\"` after the moment",
           "Native": true
@@ -15765,7 +15765,7 @@
           "Name": "Client",
           "Kind": "Method",
           "Params": 1,
-          "Signature": "([opts])",
+          "Signature": "([options])",
           "Returns": "HttpClient",
           "Doc": "a client with its own session: `BaseUrl`, `Headers`, `Timeout` (ms, `0` waits forever for the callback verbs), `FollowRedirects` (default `true`), `Http1` (default `false`), `Language`, `UserAgent`, `Proxy`, `Auth`, `Cookies`, `IdleTimeout`, `MaxConns`, `MaxPerHost`, `MaxSize` (bytes an answer may hold in memory, 256 MiB unless asked). The options are an object — a bare URL is refused",
           "Native": true
@@ -15774,7 +15774,7 @@
           "Name": "Delete",
           "Kind": "Method",
           "Params": 4,
-          "Signature": "(url, [opts], onDone, [onError])",
+          "Signature": "(url, [options], onDone, [onError])",
           "Returns": "{ Running, TimedOut, Url, Method, Stop }",
           "Doc": "no body, like `Get`",
           "Native": true
@@ -15783,7 +15783,7 @@
           "Name": "DeleteWait",
           "Kind": "Method",
           "Params": 3,
-          "Signature": "(url, [opts], [cancellable])",
+          "Signature": "(url, [options], [cancellable])",
           "Returns": "{ Status, Reason, Headers, Body, Url }",
           "Doc": "the blocking `Delete`",
           "Native": true
@@ -15792,7 +15792,7 @@
           "Name": "Get",
           "Kind": "Method",
           "Params": 4,
-          "Signature": "(url, [opts], onDone, [onError])",
+          "Signature": "(url, [options], onDone, [onError])",
           "Returns": "{ Running, TimedOut, Url, Method, Stop }",
           "Doc": "the ordinary read. **`{ SaveTo: path }` writes the answer to that file as it arrives**, one block in memory whatever its size: the record then has `Saved` (the path) and `Length` (the bytes written) and an empty `Body`, and nothing is left under any name if it does not finish. A 2xx goes to the file; anything else is answered into `Body` with no file made. `Progress(received, total, handle)` beside it is told how far it got, at most ten times a second and once at the end (`total` `-1` with no declared length), and **`Timeout` is then the silence allowed, not the length** -- a download that keeps arriving is never cut. `Request` takes the same, with any verb but `HEAD`. **`MaxSize`** (256 MiB unless asked, `0` no ceiling) is what `Body` may hold: past it the answer is `Kind: \"TooLarge\"`",
           "Native": true
@@ -15801,7 +15801,7 @@
           "Name": "GetWait",
           "Kind": "Method",
           "Params": 3,
-          "Signature": "(url, [opts], [cancellable])",
+          "Signature": "(url, [options], [cancellable])",
           "Returns": "{ Status, Reason, Headers, Body, Url }",
           "Doc": "the blocking `Get`. `SaveTo` and `Progress` as on `Get`; in a task, `Progress` runs on the worker and `this.Report` hands it on",
           "Native": true
@@ -15810,7 +15810,7 @@
           "Name": "Head",
           "Kind": "Method",
           "Params": 4,
-          "Signature": "(url, [opts], onDone, [onError])",
+          "Signature": "(url, [options], onDone, [onError])",
           "Returns": "{ Running, TimedOut, Url, Method, Stop }",
           "Doc": "the headers and no body, for *is it there* and *has it changed*",
           "Native": true
@@ -15819,7 +15819,7 @@
           "Name": "HeadWait",
           "Kind": "Method",
           "Params": 3,
-          "Signature": "(url, [opts], [cancellable])",
+          "Signature": "(url, [options], [cancellable])",
           "Returns": "{ Status, Reason, Headers, Body, Url }",
           "Doc": "the blocking `Head`",
           "Native": true
@@ -15828,7 +15828,7 @@
           "Name": "Patch",
           "Kind": "Method",
           "Params": 5,
-          "Signature": "(url, body, [opts], onDone, [onError])",
+          "Signature": "(url, body, [options], onDone, [onError])",
           "Returns": "{ Running, TimedOut, Url, Method, Stop }",
           "Doc": "the same, for part of one",
           "Native": true
@@ -15837,7 +15837,7 @@
           "Name": "PatchWait",
           "Kind": "Method",
           "Params": 4,
-          "Signature": "(url, body, [opts], [cancellable])",
+          "Signature": "(url, body, [options], [cancellable])",
           "Returns": "{ Status, Reason, Headers, Body, Url }",
           "Doc": "the blocking `Patch`",
           "Native": true
@@ -15846,7 +15846,7 @@
           "Name": "Post",
           "Kind": "Method",
           "Params": 5,
-          "Signature": "(url, body, [opts], onDone, [onError])",
+          "Signature": "(url, body, [options], onDone, [onError])",
           "Returns": "{ Running, TimedOut, Url, Method, Stop }",
           "Doc": "`body` is text, [`Bytes`](docs/reference/globals/Bytes.md), an object (canonical JSON, `application/json`) or a [`Multipart`](docs/reference/globals/Http.md#uploads)",
           "Native": true
@@ -15855,7 +15855,7 @@
           "Name": "PostWait",
           "Kind": "Method",
           "Params": 4,
-          "Signature": "(url, body, [opts], [cancellable])",
+          "Signature": "(url, body, [options], [cancellable])",
           "Returns": "{ Status, Reason, Headers, Body, Url }",
           "Doc": "the blocking `Post`",
           "Native": true
@@ -15864,7 +15864,7 @@
           "Name": "Put",
           "Kind": "Method",
           "Params": 5,
-          "Signature": "(url, body, [opts], onDone, [onError])",
+          "Signature": "(url, body, [options], onDone, [onError])",
           "Returns": "{ Running, TimedOut, Url, Method, Stop }",
           "Doc": "the same, for a replacement",
           "Native": true
@@ -15873,7 +15873,7 @@
           "Name": "PutWait",
           "Kind": "Method",
           "Params": 4,
-          "Signature": "(url, body, [opts], [cancellable])",
+          "Signature": "(url, body, [options], [cancellable])",
           "Returns": "{ Status, Reason, Headers, Body, Url }",
           "Doc": "the blocking `Put`",
           "Native": true
@@ -15882,7 +15882,7 @@
           "Name": "Request",
           "Kind": "Method",
           "Params": 5,
-          "Signature": "(method, url, [body], [opts], onDone, [onError])",
+          "Signature": "(method, url, [body], [options], onDone, [onError])",
           "Returns": "{ Running, TimedOut, Url, Method, Stop }",
           "Doc": "any verb: `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`; anything else is refused, in the blocking spelling too",
           "Native": true
@@ -15891,7 +15891,7 @@
           "Name": "RequestWait",
           "Kind": "Method",
           "Params": 5,
-          "Signature": "(method, url, [body], [opts], [cancellable])",
+          "Signature": "(method, url, [body], [options], [cancellable])",
           "Returns": "{ Status, Reason, Headers, Body, Url }",
           "Doc": "the blocking spelling: answers with the record, **throws** on transport failure — and what it throws carries the same `Kind` and `Status` the callback would have been handed. A `Cancellable` last ends the flight when raised -- in a task, `this.Cancellable` is how `Stop` reaches it",
           "Native": true
@@ -15900,7 +15900,7 @@
           "Name": "Server",
           "Kind": "Method",
           "Params": 1,
-          "Signature": "([opts])",
+          "Signature": "([options])",
           "Returns": "HttpServer",
           "Doc": "a listener of its own, for a static file server, a local API, a callback endpoint. Everything about it is on [`HttpServer`](docs/reference/globals/HttpServer.md)",
           "Native": true
@@ -15909,7 +15909,7 @@
           "Name": "Stream",
           "Kind": "Method",
           "Params": 6,
-          "Signature": "(method, url, [body], [opts], onLine, [onDone], [onError])",
+          "Signature": "(method, url, [body], [options], onLine, [onDone], [onError])",
           "Returns": "{ Running, TimedOut, Url, Method, Stop }",
           "Doc": "the answer **as it arrives**: `onLine(line, handle)` once per text line, the newline stripped, blank lines included. Method-first like `Request`, so a `POST` whose answer comes in pieces needs no second name. **A line may be 1 MiB**: one that grows past it with no end ends the stream with `Kind: \"TooLarge\"`, and an answer that is not a 2xx is read into `Body` up to `MaxSize`",
           "Native": true
@@ -16027,7 +16027,7 @@
           "Name": "Delete",
           "Kind": "Method",
           "Params": 3,
-          "Signature": "(service, key, cb)",
+          "Signature": "(service, key, callback)",
           "Returns": "",
           "Doc": "forgets it, and calls `cb(ok)`: `false` when there was nothing under those names or the provider could not be asked. Deleting what is not there is not an error",
           "Native": true
@@ -16036,7 +16036,7 @@
           "Name": "Lookup",
           "Kind": "Method",
           "Params": 3,
-          "Signature": "(service, key, cb)",
+          "Signature": "(service, key, callback)",
           "Returns": "",
           "Doc": "reads what `Store` saved, and calls `cb(value)` -- the text, or `null` when nothing is stored **or** the provider cannot be asked",
           "Native": true
@@ -16054,7 +16054,7 @@
           "Name": "Store",
           "Kind": "Method",
           "Params": 4,
-          "Signature": "(service, key, value, cb)",
+          "Signature": "(service, key, value, callback)",
           "Returns": "",
           "Doc": "puts `value` in the provider's vault under `service` and `key`, and calls `cb(ok)` when it answers -- `false` when it could not store it. The names are percent-encoded for the provider's own key; each is refused past 255 bytes encoded, and `value` past 2560 bytes",
           "Native": true
@@ -16139,8 +16139,8 @@
         {
           "Name": "Duration",
           "Kind": "Method",
-          "Params": 2,
-          "Signature": "(seconds, options)",
+          "Params": 1,
+          "Signature": "(seconds, [options])",
           "Returns": "string",
           "Doc": "a length of time as a clock shows it: `\"0:07\"`, `\"4:05\"`, `\"1:02:03\"` -- minutes and seconds, and hours only when there are some. Rounded to the second; `{ Hundredths: true }` keeps two decimals with this desktop's decimal mark (`\"4:05,27\"`), cut rather than rounded, as a stopwatch reads. A negative length keeps its sign",
           "Native": false
@@ -16184,8 +16184,8 @@
         {
           "Name": "Size",
           "Kind": "Method",
-          "Params": 2,
-          "Signature": "(bytes, options)",
+          "Params": 1,
+          "Signature": "(bytes, [options])",
           "Returns": "string",
           "Doc": "a count of bytes as a person reads it: `\"0 B\"`, `\"512 B\"`, `\"1,5 MB\"`, with this desktop's decimal comma and one decimal. Units of 1000 (`kB`, `MB` -- what file managers show); `{ Binary: true }` is units of 1024 (`KiB`, `MiB`); `{ Decimals: n }` another precision",
           "Native": false
@@ -16439,19 +16439,19 @@
         {
           "Name": "Probe",
           "Kind": "Method",
-          "Params": 2,
-          "Signature": "(callback, options)",
+          "Params": 0,
+          "Signature": "([options], callback)",
           "Returns": "",
-          "Doc": "asks whether the internet answers or a captive portal does instead, and calls `callback({ Connectivity, Url, Why })`: `\"Full\"` (it answered 204), `\"Portal\"` with `Url` the sign-in page (a redirect, or another page in its place), `\"Limited\"` (an error status where the internet would have said 204) or `\"None\"` with `Why` the `Http` error kind (`Dns`, `Timeout`, `Refused`…). A plain-HTTP request to `Url` (default Google's `generate_204`), which must answer `204`; `Timeout` in ms, default `5000`. Needs `Http`",
+          "Doc": "asks whether the internet answers or a captive portal does instead, and calls `callback({ Connectivity, Url, Why })`: `\"Full\"` (it answered 204), `\"Portal\"` with `Url` the sign-in page (a redirect, or another page in its place), `\"Limited\"` (an error status where the internet would have said 204) or `\"None\"` with `Why` the `Http` error kind (`Dns`, `Timeout`, `Refused`…). A plain-HTTP request to `Url` (default Google's `generate_204`), which must answer `204`; `Timeout` in ms, default `5000`. Needs `Http`. The options come before the callback, as everywhere",
           "Native": false
         },
         {
           "Name": "Reach",
           "Kind": "Method",
-          "Params": 3,
-          "Signature": "(host, port, callback, [options])",
+          "Params": 4,
+          "Signature": "(host, port, [options], callback)",
           "Returns": "",
-          "Doc": "whether `host` answers on `port`, which no global property can say: calls `callback(ok, why)` with `why` `\"\"`, `\"NotFound\"` (the name did not resolve), `\"Refused\"`, `\"Unreachable\"`, `\"Timeout\"`, `\"NotAllowed\"` or `\"Error\"`. A real connection, closed at once -- inside a sandbox the desktop portal asks instead. `{ Timeout }` in ms, default `5000`",
+          "Doc": "whether `host` answers on `port`, which no global property can say: calls `callback(ok, why)` with `why` `\"\"`, `\"NotFound\"` (the name did not resolve), `\"Refused\"`, `\"Unreachable\"`, `\"Timeout\"`, `\"NotAllowed\"` or `\"Error\"`. A real connection, closed at once -- inside a sandbox the desktop portal asks instead. `{ Timeout }` in ms, default `5000`. The options come before the callback, as everywhere",
           "Native": true
         }
       ]
@@ -17068,7 +17068,7 @@
           "Name": "Preview",
           "Kind": "Method",
           "Params": 3,
-          "Signature": "(area, [setup], [cb])",
+          "Signature": "(area, [setup], [callback])",
           "Returns": "Form",
           "Doc": "the pages on the screen before paper, and the window they are in: one of this runtime's, with every page drawn by the control's own `DrawPage`, a zoom, and *Print…*, which opens `Send`'s dialog with the same setup and hands it `cb`. Also what the print dialog's own *Preview* button opens -- GTK4 has none and handed a PDF to Evince or Papers, failing without them",
           "Native": true
@@ -17077,7 +17077,7 @@
           "Name": "Send",
           "Kind": "Method",
           "Params": 2,
-          "Signature": "(area, [setup], cb)",
+          "Signature": "(area, [setup], callback)",
           "Returns": "",
           "Doc": "the print dialog, then a printer. **Async**: it returns at once and `cb({ Copies, From, To })` arrives when something was printed. The setup is what the dialog **opens on**",
           "Native": true
@@ -18407,10 +18407,10 @@
         {
           "Name": "Until",
           "Kind": "Method",
-          "Params": 3,
-          "Signature": "(cond, then, options)",
+          "Params": 2,
+          "Signature": "(cond, callback, [options])",
           "Returns": "",
-          "Doc": "waits: asks `cond` every 10 ms and runs `then` once it holds. The test is not over until it has; if it never holds within `ms` (default `5000`) the test fails, saying `what`",
+          "Doc": "waits: asks `cond` every 10 ms and runs `callback` once it holds. The test is not over until it has; if it never holds within `ms` (default `5000`) the test fails, saying `what`",
           "Native": false
         }
       ]
@@ -19754,8 +19754,8 @@
         {
           "Name": "Cursor",
           "Kind": "Method",
-          "Params": 3,
-          "Signature": "(sql, params, options)",
+          "Params": 1,
+          "Signature": "(sql, [params], [options])",
           "Returns": "Cursor",
           "Doc": "a [`Cursor`](docs/reference/globals/Database.md): the rows a statement answers, counted, and read a window at a time",
           "Native": false
@@ -20049,7 +20049,7 @@
           "Name": "Delete",
           "Kind": "Method",
           "Params": 1,
-          "Signature": "(url, [opts], onDone, [onError])",
+          "Signature": "(url, [options], onDone, [onError])",
           "Returns": "{ Running, TimedOut, Url, Method, Stop }",
           "Doc": "no body, like `Get`",
           "Native": true
@@ -20058,7 +20058,7 @@
           "Name": "DeleteWait",
           "Kind": "Method",
           "Params": 1,
-          "Signature": "(url, [opts], [cancellable])",
+          "Signature": "(url, [options], [cancellable])",
           "Returns": "{ Status, Reason, Headers, Body, Url }",
           "Doc": "the blocking `Delete`. **With no `Timeout` it gives up after 30 s**, and `{ Timeout: 0 }` waits forever",
           "Native": true
@@ -20076,7 +20076,7 @@
           "Name": "Get",
           "Kind": "Method",
           "Params": 1,
-          "Signature": "(url, [opts], onDone, [onError])",
+          "Signature": "(url, [options], onDone, [onError])",
           "Returns": "{ Running, TimedOut, Url, Method, Stop }",
           "Doc": "the ordinary read. **`{ SaveTo: path }` writes the answer to that file as it arrives**, one block in memory whatever its size: the record then has `Saved` (the path) and `Length` (the bytes written) and an empty `Body`, and nothing is left under any name if it does not finish. A 2xx goes to the file; anything else is answered into `Body` with no file made. `Progress(received, total, handle)` beside it is told how far it got, at most ten times a second and once at the end (`total` `-1` with no declared length), and **`Timeout` is then the silence allowed, not the length** -- a download that keeps arriving is never cut. `Request` takes the same, with any verb but `HEAD`. **`MaxSize`** (256 MiB unless asked, `0` no ceiling) is what `Body` may hold: past it the answer is `Kind: \"TooLarge\"`",
           "Native": true
@@ -20085,7 +20085,7 @@
           "Name": "GetWait",
           "Kind": "Method",
           "Params": 1,
-          "Signature": "(url, [opts], [cancellable])",
+          "Signature": "(url, [options], [cancellable])",
           "Returns": "{ Status, Reason, Headers, Body, Url }",
           "Doc": "the blocking `Get`. **With no `Timeout` it gives up after 30 s**, and `{ Timeout: 0 }` waits forever. `SaveTo` and `Progress` as on `Get`: the download goes to the file, `Progress` is called on this thread -- in a task, `this.Report` hands it to the window -- and the 30 s are then 30 s with nothing arriving",
           "Native": true
@@ -20094,7 +20094,7 @@
           "Name": "Head",
           "Kind": "Method",
           "Params": 1,
-          "Signature": "(url, [opts], onDone, [onError])",
+          "Signature": "(url, [options], onDone, [onError])",
           "Returns": "{ Running, TimedOut, Url, Method, Stop }",
           "Doc": "the headers and no body, for *is it there* and *has it changed*",
           "Native": true
@@ -20103,7 +20103,7 @@
           "Name": "HeadWait",
           "Kind": "Method",
           "Params": 1,
-          "Signature": "(url, [opts], [cancellable])",
+          "Signature": "(url, [options], [cancellable])",
           "Returns": "{ Status, Reason, Headers, Body, Url }",
           "Doc": "the blocking `Head`. **With no `Timeout` it gives up after 30 s**, and `{ Timeout: 0 }` waits forever",
           "Native": true
@@ -20184,7 +20184,7 @@
           "Name": "Patch",
           "Kind": "Method",
           "Params": 2,
-          "Signature": "(url, body, [opts], onDone, [onError])",
+          "Signature": "(url, body, [options], onDone, [onError])",
           "Returns": "{ Running, TimedOut, Url, Method, Stop }",
           "Doc": "the same, for part of one",
           "Native": true
@@ -20193,7 +20193,7 @@
           "Name": "PatchWait",
           "Kind": "Method",
           "Params": 2,
-          "Signature": "(url, body, [opts], [cancellable])",
+          "Signature": "(url, body, [options], [cancellable])",
           "Returns": "{ Status, Reason, Headers, Body, Url }",
           "Doc": "the blocking `Patch`. **With no `Timeout` it gives up after 30 s**, and `{ Timeout: 0 }` waits forever",
           "Native": true
@@ -20202,7 +20202,7 @@
           "Name": "Post",
           "Kind": "Method",
           "Params": 2,
-          "Signature": "(url, body, [opts], onDone, [onError])",
+          "Signature": "(url, body, [options], onDone, [onError])",
           "Returns": "{ Running, TimedOut, Url, Method, Stop }",
           "Doc": "`body` is text, [`Bytes`](docs/reference/globals/Bytes.md), an object (canonical JSON, `application/json`) or a [`Multipart`](docs/reference/globals/Http.md#uploads)",
           "Native": true
@@ -20211,7 +20211,7 @@
           "Name": "PostWait",
           "Kind": "Method",
           "Params": 2,
-          "Signature": "(url, body, [opts], [cancellable])",
+          "Signature": "(url, body, [options], [cancellable])",
           "Returns": "{ Status, Reason, Headers, Body, Url }",
           "Doc": "the blocking `Post`. **With no `Timeout` it gives up after 30 s**, and `{ Timeout: 0 }` waits forever",
           "Native": true
@@ -20229,7 +20229,7 @@
           "Name": "Put",
           "Kind": "Method",
           "Params": 2,
-          "Signature": "(url, body, [opts], onDone, [onError])",
+          "Signature": "(url, body, [options], onDone, [onError])",
           "Returns": "{ Running, TimedOut, Url, Method, Stop }",
           "Doc": "the same, for a replacement",
           "Native": true
@@ -20238,7 +20238,7 @@
           "Name": "PutWait",
           "Kind": "Method",
           "Params": 2,
-          "Signature": "(url, body, [opts], [cancellable])",
+          "Signature": "(url, body, [options], [cancellable])",
           "Returns": "{ Status, Reason, Headers, Body, Url }",
           "Doc": "the blocking `Put`. **With no `Timeout` it gives up after 30 s**, and `{ Timeout: 0 }` waits forever",
           "Native": true
@@ -20247,7 +20247,7 @@
           "Name": "Request",
           "Kind": "Method",
           "Params": 2,
-          "Signature": "(method, url, [body], [opts], onDone, [onError])",
+          "Signature": "(method, url, [body], [options], onDone, [onError])",
           "Returns": "{ Running, TimedOut, Url, Method, Stop }",
           "Doc": "any verb: `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`; anything else is refused, in the blocking spelling too",
           "Native": true
@@ -20256,7 +20256,7 @@
           "Name": "RequestWait",
           "Kind": "Method",
           "Params": 2,
-          "Signature": "(method, url, [body], [opts], [cancellable])",
+          "Signature": "(method, url, [body], [options], [cancellable])",
           "Returns": "{ Status, Reason, Headers, Body, Url }",
           "Doc": "the blocking spelling: answers with the record, **throws** on transport failure — and what it throws carries the same `Kind` and `Status` the callback would have been handed. **With no `Timeout` it gives up after 30 s**, and `{ Timeout: 0 }` waits forever. A `Cancellable` last ends the flight when raised -- in a task, `this.Cancellable` is how `Stop` reaches it",
           "Native": true
@@ -20274,7 +20274,7 @@
           "Name": "Stream",
           "Kind": "Method",
           "Params": 2,
-          "Signature": "(method, url, [body], [opts], onLine, [onDone], [onError])",
+          "Signature": "(method, url, [body], [options], onLine, [onDone], [onError])",
           "Returns": "{ Running, TimedOut, Url, Method, Stop }",
           "Doc": "the answer **as it arrives**: `onLine(line, handle)` once per text line, the newline stripped, blank lines included. Method-first like `Request`, so a `POST` whose answer comes in pieces needs no second name. **A line may be 1 MiB**: one that grows past it with no end ends the stream with `Kind: \"TooLarge\"`, and an answer that is not a 2xx is read into `Body` up to `MaxSize`",
           "Native": true
@@ -20315,7 +20315,7 @@
           "Name": "Answer",
           "Kind": "Method",
           "Params": 1,
-          "Signature": "(status, [body], [opts])",
+          "Signature": "(status, [body], [options])",
           "Returns": "boolean",
           "Doc": "`body` follows the client's rules — an object serialises as canonical JSON — and `opts` carries `Headers` and `ContentType`. **The second argument is always the body and the third always the options**. Answers `true`; **`false` for a held request that already ended** — the deadline answered first, or the server stopped — since answering after that is an ordinary outcome. **A client that closed its end is noticed only when the answer is written**, so `true` means handed to the connection, not read. A second `Answer` throws",
           "Native": true
@@ -22461,8 +22461,8 @@
         {
           "Name": "Delete",
           "Kind": "Method",
-          "Params": 4,
-          "Signature": "(url, opts, onDone, onError)",
+          "Params": 1,
+          "Signature": "(url, [options], onDone, [onError])",
           "Returns": "",
           "Doc": "no body",
           "Native": false
@@ -22515,8 +22515,8 @@
         {
           "Name": "Get",
           "Kind": "Method",
-          "Params": 4,
-          "Signature": "(url, opts, onDone, onError)",
+          "Params": 1,
+          "Signature": "(url, [options], onDone, [onError])",
           "Returns": "",
           "Doc": "the ordinary read",
           "Native": false
@@ -22524,8 +22524,8 @@
         {
           "Name": "Head",
           "Kind": "Method",
-          "Params": 4,
-          "Signature": "(url, opts, onDone, onError)",
+          "Params": 1,
+          "Signature": "(url, [options], onDone, [onError])",
           "Returns": "",
           "Doc": "the headers and no body",
           "Native": false
@@ -22560,8 +22560,8 @@
         {
           "Name": "Patch",
           "Kind": "Method",
-          "Params": 5,
-          "Signature": "(url, body, opts, onDone, onError)",
+          "Params": 2,
+          "Signature": "(url, body, [options], onDone, [onError])",
           "Returns": "",
           "Doc": "change part of one",
           "Native": false
@@ -22569,8 +22569,8 @@
         {
           "Name": "Post",
           "Kind": "Method",
-          "Params": 5,
-          "Signature": "(url, body, opts, onDone, onError)",
+          "Params": 2,
+          "Signature": "(url, body, [options], onDone, [onError])",
           "Returns": "",
           "Doc": "the ordinary write",
           "Native": false
@@ -22605,8 +22605,8 @@
         {
           "Name": "Put",
           "Kind": "Method",
-          "Params": 5,
-          "Signature": "(url, body, opts, onDone, onError)",
+          "Params": 2,
+          "Signature": "(url, body, [options], onDone, [onError])",
           "Returns": "",
           "Doc": "replace one",
           "Native": false
@@ -22614,8 +22614,8 @@
         {
           "Name": "Request",
           "Kind": "Method",
-          "Params": 6,
-          "Signature": "(method, url, body, opts, onDone, onError)",
+          "Params": 3,
+          "Signature": "(method, url, body, [options], onDone, [onError])",
           "Returns": "",
           "Doc": "any method, body and options",
           "Native": false
@@ -25552,8 +25552,8 @@
             {
               "Name": "Show",
               "Kind": "Static",
-              "Params": 1,
-              "Signature": "(options)",
+              "Params": 0,
+              "Signature": "([options])",
               "Returns": "",
               "Doc": "builds the about box, shows it modal, and answers the shown window. The name, version and icon come out of `project.btp` unless given; the summary, copyright and website are shown only when given, and the path of the runtime binary only when `Executable` is true. There is no callback: nothing is asked",
               "Native": false
@@ -25568,8 +25568,8 @@
             {
               "Name": "Prompt",
               "Kind": "Static",
-              "Params": 3,
-              "Signature": "(label, onAccept, options)",
+              "Params": 2,
+              "Signature": "(label, onAccept, [options])",
               "Returns": "",
               "Doc": "the whole dialog. The callback takes the trimmed text (as typed, for a `Password`) and, when a checkbox was asked for, whether it was ticked",
               "Native": false
@@ -25584,8 +25584,8 @@
             {
               "Name": "Ask",
               "Kind": "Static",
-              "Params": 3,
-              "Signature": "(message, onConfirm, options)",
+              "Params": 2,
+              "Signature": "(message, onConfirm, [options])",
               "Returns": "",
               "Doc": "builds the dialog, shows it, focuses the cancel button, and answers the shown window. **Returning it is what lets a caller keep a handle** — to move it, or to close it from somewhere else — and almost no caller needs to. `message` is the question; the callback takes no argument, because the only thing it can mean is yes",
               "Native": false
@@ -25798,10 +25798,10 @@
             {
               "Name": "Send",
               "Kind": "Method",
-              "Params": 2,
-              "Signature": "(setup, cb)",
+              "Params": 0,
+              "Signature": "([setup], callback)",
               "Returns": "",
-              "Doc": "**every page, to paper**, through [`Printer`](docs/llm/library.md#printer). `setup` is `{ Paper, Copies, From, To }`; `Paper` is what the dialog **opens on** and the pagination is `SavePdf`'s. **A paper chosen in the dialog re-flows the document rather than scaling it**: this declares `Paginate`, so the sheet count follows the paper that is really coming out. **Async**, like every dialog here: `cb({ Copies, From, To })` is what was actually sent, and is **not called** when the dialog was cancelled. **To a file it is `SavePdf`**",
+              "Doc": "**every page, to paper**, through [`Printer`](docs/llm/library.md#printer). `setup` is `{ Paper, Copies, From, To }`; `Paper` is what the dialog **opens on** and the pagination is `SavePdf`'s. **A paper chosen in the dialog re-flows the document rather than scaling it**: this declares `Paginate`, so the sheet count follows the paper that is really coming out. **Async**, like every dialog here: `callback({ Copies, From, To })` is what was actually sent, and is **not called** when the dialog was cancelled. **To a file it is `SavePdf`**",
               "Native": false
             },
             {
@@ -25889,8 +25889,8 @@
             {
               "Name": "Start",
               "Kind": "Static",
-              "Params": 3,
-              "Signature": "(input, output, options)",
+              "Params": 2,
+              "Signature": "(input, output, [options])",
               "Returns": "",
               "Doc": "starts turning `input` into `output`, whose extension says what it is, and answers the running `Transcode`. `options`: `Bitrate` (the sound's, kbit/s, a lossy format only), `VideoBitrate` (kbit/s), `Width` (pixels across, the picture's shape kept), `At` (for a `.png` or `.jpg`, the second the frame is taken at; refused for anything else), `Overwrite` (write over an output that is there), `OnProgress(seconds, total)` about once a second, `OnDone({ Output, Bytes, Seconds })` once the file is complete, `OnError(message)` when it failed -- the half-written output is deleted then. **What is wrong before converting is thrown here**, before any file is touched: an extension it does not write, a bitrate for a lossless one, an input that is not there, not media, with no sound for a sound file or no picture for a picture, shorter than `At`, an output that is there (without `Overwrite`), an encoder this machine lacks, a runtime without its media part. A running conversion keeps a `main` going until it ends",
               "Native": false
@@ -25925,8 +25925,8 @@
             {
               "Name": "Build",
               "Kind": "Static",
-              "Params": 3,
-              "Signature": "(script, exe, options)",
+              "Params": 2,
+              "Signature": "(script, exe, [options])",
               "Returns": "",
               "Doc": "compiles the script into the setup executable. Windows only, and it says so anywhere else",
               "Native": false
@@ -25943,8 +25943,8 @@
             {
               "Name": "Script",
               "Kind": "Static",
-              "Params": 3,
-              "Signature": "(project, out, options)",
+              "Params": 2,
+              "Signature": "(project, out, [options])",
               "Returns": "",
               "Doc": "writes the installer script from the metainfo, and answers where everything went: `{ Id, Command, Version, Script, Icon, Payload, Note, Setup }`, `Setup` being the setup's default file name, after the application. `options.Files` -- `[{ Extension, Description }]` -- are the file types the installed application opens, and `options.Schemes` -- `[\"myapp\"]` -- the URL schemes; both are registered for the user and removed by the uninstaller, and the file or URL reaches the program as the first of `Application.Arguments`",
               "Native": false
@@ -25952,8 +25952,8 @@
             {
               "Name": "Stage",
               "Kind": "Static",
-              "Params": 3,
-              "Signature": "(project, out, options)",
+              "Params": 2,
+              "Signature": "(project, out, [options])",
               "Returns": "",
               "Doc": "copies the payload the script installs into `<out>/payload`",
               "Native": false
@@ -25968,8 +25968,8 @@
             {
               "Name": "Write",
               "Kind": "Static",
-              "Params": 3,
-              "Signature": "(project, out, options)",
+              "Params": 2,
+              "Signature": "(project, out, [options])",
               "Returns": "",
               "Doc": "writes `<id>.metainfo.xml`, `<id>.desktop`, the icon as `<id>.svg\\|png`, a copy of the project and `<id>.json`; answers where each went, and in `Data` the database files the copy carries (`dataFiles`)",
               "Native": false
@@ -26043,8 +26043,8 @@
             {
               "Name": "Preview",
               "Kind": "Method",
-              "Params": 2,
-              "Signature": "(setup, cb)",
+              "Params": 0,
+              "Signature": "([setup], [callback])",
               "Returns": "",
               "Doc": "the runtime's print preview of every page -- `Printer.Preview` over the canvas; answers its window",
               "Native": false
@@ -26061,10 +26061,10 @@
             {
               "Name": "Print",
               "Kind": "Method",
-              "Params": 2,
-              "Signature": "(setup, cb)",
+              "Params": 0,
+              "Signature": "([setup], [callback])",
               "Returns": "",
-              "Doc": "the print dialog, then a printer -- `Printer.Send` over the canvas, every page of the document. `cb` as `Send` calls it",
+              "Doc": "the print dialog, then a printer -- `Printer.Send` over the canvas, every page of the document. `callback` as `Send` calls it",
               "Native": false
             },
             {
@@ -26205,8 +26205,8 @@
             {
               "Name": "Encode",
               "Kind": "Static",
-              "Params": 2,
-              "Signature": "(text, opts)",
+              "Params": 1,
+              "Signature": "(text, [options])",
               "Returns": "",
               "Doc": "the whole encoder. `text` is a string or `Bytes`; a string is encoded in the narrowest mode that holds all of it, as UTF-8 when that is byte mode, and `Bytes` is byte mode as it stands. Answers a `QrCode`",
               "Native": false
@@ -26232,8 +26232,8 @@
             {
               "Name": "Paint",
               "Kind": "Method",
-              "Params": 5,
-              "Signature": "(p, x, y, side, opts)",
+              "Params": 4,
+              "Signature": "(p, x, y, side, [options])",
               "Returns": "",
               "Doc": "the symbol onto any [`Painter`](docs/llm/controls.md#painter) — a `DrawingArea`'s frame, a PNG through `Save`, a PDF page. `side` is the whole square **including the quiet zone**, and the modules are laid out inside it",
               "Native": false
@@ -26250,8 +26250,8 @@
             {
               "Name": "ToSvg",
               "Kind": "Method",
-              "Params": 1,
-              "Signature": "(opts)",
+              "Params": 0,
+              "Signature": "([options])",
               "Returns": "",
               "Doc": "the symbol as an SVG document, one module to a unit of the view box, `shape-rendering=\"crispEdges\"` so no viewer blurs it. Same `QuietZone`, `Ink` and `Paper` options as `Paint`",
               "Native": false
@@ -26259,8 +26259,8 @@
             {
               "Name": "ToText",
               "Kind": "Method",
-              "Params": 1,
-              "Signature": "(opts)",
+              "Params": 0,
+              "Signature": "([options])",
               "Returns": "",
               "Doc": "two rows of modules per line in `█ ▀ ▄` — a console program, and what `tests/qr` reads. `QuietZone`, and `Invert` (`true` draws dark as ink, which is the spelling that scans on a terminal with a dark ground)",
               "Native": false
@@ -26494,10 +26494,10 @@
             {
               "Name": "Send",
               "Kind": "Method",
-              "Params": 2,
-              "Signature": "(setup, cb)",
+              "Params": 0,
+              "Signature": "([setup], callback)",
               "Returns": "",
-              "Doc": "**every page, to paper**, through [`Printer`](docs/llm/library.md#printer): this fills in how many pages there are and the paper and orientation the report was laid out for, and `{ Copies, From, To }` say the job. **A paper chosen in the dialog scales the page rather than re-flowing it**, and the page count does not move — a report's bands are declared in its own points, so it declares no `Paginate` (a `Markdown` does). **Async**, like every dialog here: `cb({ Copies, From, To })` is what was actually sent, and is **not called** when the dialog was cancelled. **To a file it is `SavePdf`**: a PDF is not a printer with a `Copies` of 3",
+              "Doc": "**every page, to paper**, through [`Printer`](docs/llm/library.md#printer): this fills in how many pages there are and the paper and orientation the report was laid out for, and `{ Copies, From, To }` say the job. **A paper chosen in the dialog scales the page rather than re-flowing it**, and the page count does not move — a report's bands are declared in its own points, so it declares no `Paginate` (a `Markdown` does). **Async**, like every dialog here: `callback({ Copies, From, To })` is what was actually sent, and is **not called** when the dialog was cancelled. **To a file it is `SavePdf`**: a PDF is not a printer with a `Copies` of 3",
               "Native": false
             }
           ],
