@@ -95,7 +95,7 @@ const LITERAL = `(?:"(?:\\\\.|[^"\\\\])*"|'(?:\\\\.|[^'\\\\])*')`;
 function literalValue(text) {
     try {
         if (text.startsWith("'")) {
-            const inner = new Regex(/"/g).Replace(new Regex(/\\'/g).Replace(text.slice(1, -1), "'"), '\\"');
+            const inner = text.slice(1, -1).replaceAll("\\'", "'").replaceAll("\"", '\\"');
             return JSON.parse(`"${inner}"`);
         }
         return JSON.parse(text);

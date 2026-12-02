@@ -160,7 +160,8 @@ export class Tooltip {
     markup(info) {
         const head = `<b>${Text.EscapeMarkup(info.Title)}</b>` +
                      (info.Signature ? ` ${Text.EscapeMarkup(info.Signature)}` : "");
-        const doc  = new Regex(/\*\*|`/g).Replace(new Regex(/\[([^\]]*)\]\([^)]*\)/g).Replace((info.Doc || ""), "$1"), "");
+        const linked = new Regex(/\[([^\]]*)\]\([^)]*\)/).Replace(info.Doc || "", "$1");
+        const doc    = new Regex(/\*\*|`/).Replace(linked, "");
         if (!doc)
             return head;
         const lines = doc.split("\n").map((l) => Text.EscapeMarkup(l.trim())).filter((l) => l);

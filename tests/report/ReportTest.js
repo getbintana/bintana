@@ -526,8 +526,9 @@ class ReportTest extends Form {
 
         eq("the page is moved before it is scaled", lines[1].startsWith("Translate"), true);
         eq("and scaled after",                     lines[2].startsWith("Scale"), true);
+        const trimmed = new Regex(/\.?0+$/).Replace(ox.toFixed(4), "", 1);
         check("the offset is the frame's, not the page's",
-              lines[1] === `Translate (${new Regex(/\.$/).Replace(new Regex(/0+$/).Replace(ox.toFixed(4), "", 1), "", 1)},0)` ||
+              lines[1] === `Translate (${trimmed},0)` ||
               Math.abs(Number(lines[1].slice(11).split(",")[0]) - ox) < 0.01,
               `${lines[1]}, expected about ${ox}`);
     }

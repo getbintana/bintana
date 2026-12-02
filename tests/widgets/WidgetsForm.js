@@ -288,7 +288,7 @@ function waitsFor(cond, then, tries = 50) {
  * line and compares it to a literal fails for the line ending and not for the
  * behaviour. */
 function outputLines(text) {
-    return new Regex(/\r\n/g).Replace(text, "\n").split("\n");
+    return text.replaceAll("\r\n", "\n").split("\n");
 }
 
 /* No .form of its own: the test generates one and instantiates it, to prove that
@@ -5866,7 +5866,7 @@ class Form1 extends Form {
            PATH.filter((m) => !(rows[`File.${m}`] || "").startsWith(`Path.${m}(`)).join(), "");
         eq("...File.Join's row", rows["File.Join"], "Path.Join(...parts)");
         eq("Path answers about a path that is not there",
-           new Regex(/\\/g).Replace(Path.Join("/no/such", "dir", "..", "x.txt"), "/"), "/no/such/x.txt");
+           Path.Join("/no/such", "dir", "..", "x.txt").replaceAll("\\", "/"), "/no/such/x.txt");
         eq("...its name", Path.Name("/no/such/x.txt"), "x.txt");
         eq("...whether it is inside", Path.Within("/no/such/x.txt", "/no"), true);
         eq("...and its extension, folded", Path.IsExtension("/no/such/X.TXT", "txt"), true);

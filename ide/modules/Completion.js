@@ -165,8 +165,10 @@ export function completionScopeNames(symbols, line) {
     };
 
     for (const sc of open)
-        for (const p of new Regex(/^\(|\)$/g).Replace(sc.Params || "", "").split(","))
-            add(new Regex(/^\.\.\./).Replace(new Regex(/^\[|\]$/g).Replace(p.trim(), ""), "", 1), "parameter");
+        for (const p of new Regex(/^\(|\)$/).Replace(sc.Params || "", "").split(",")) {
+            const optional = new Regex(/^\[|\]$/).Replace(p.trim(), "");
+            add(new Regex(/^\.\.\./).Replace(optional, "", 1), "parameter");
+        }
 
     for (const v of symbols) {
         if (v.Kind !== "Variable") continue;
@@ -206,7 +208,8 @@ function completionPublished(symbols) {
  */
 function completionSummary(doc) {
     if (!doc) return "";
-    let t = new Regex(/\*\*|`/g).Replace(new Regex(/\[([^\]]*)\]\([^)]*\)/g).Replace(doc.split("\n")[0], "$1"), "");
+    let t = new Regex(/\[([^\]]*)\]\([^)]*\)/).Replace(doc.split("\n")[0], "$1");
+    t = new Regex(/\*\*|`/).Replace(t, "");
     const end = new Regex(/[.:;](?=\s+[A-Z(`"*]|\s*$)/).Match(t);
     /* The same cut `tools/docs` makes for an index row, so the popup and the
      * reference say the same first sentence. */
@@ -676,7 +679,7 @@ export class Completion {
         for (const m of members) {
             const sig = (m.Kind === "Method" || m.Kind === "Static")
                         ? (m.Signature || "(...)") : "";
-            const doc = new Regex(/\n+/g).Replace(new Regex(/\|/g).Replace((m.Doc || ""), "\\|"), " ");
+            const doc = new Regex(/\n+/g).Replace((m.Doc || "").replaceAll("|", "\\|"), " ");
             lines.push(`| \`${m.Name}${sig}\` | ${doc} |`);
         }
         return this.topicPage(name, member, lines);
@@ -1135,8 +1138,8 @@ export class Completion {
         const root    = this.ide.project;
         const rel     = (p) => {
             if (!root || !Path.Within(p, root))
-                return new Regex(/\\/g).Replace(p, "/");
-            return new Regex(/\\/g).Replace(Path.Relative(p, root), "/");
+                return p.replaceAll("\\", "/");
+            return Path.Relative(p, root).replaceAll("\\", "/");
         };
         const walk    = (dir, into) => {
             for (const f of Directory.List(dir)) {

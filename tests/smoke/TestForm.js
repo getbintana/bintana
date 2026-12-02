@@ -274,7 +274,7 @@ class TestForm extends Form {
 
         check("Message is available", typeof Message.Info === "function");
         check("Application.Directory points at the project",
-              new Regex(/\\/g).Replace(Application.Directory, "/").endsWith("tests/smoke"),
+              Application.Directory.replaceAll("\\", "/").endsWith("tests/smoke"),
               Application.Directory);
         /*
          * Two versions, and the point of the pair is that they are different

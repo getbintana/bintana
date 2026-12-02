@@ -99,8 +99,8 @@ function porcelainRenamed(index, tree) {
  * say *this is a character*.
  */
 function gitignoreEntry(name) {
-    const escaped = new Regex(/ +$/).Replace(new Regex(/[\\*?[\]]/g).Replace(name, "\\$&"),
-                                             (gap) => new Regex(/ /g).Replace(gap.Value, "\\ "));
+    const special = new Regex(/[\\*?[\]]/).Replace(name, "\\$&");
+    const escaped = new Regex(/ +$/).Replace(special, (gap) => gap.Value.replaceAll(" ", "\\ "));
 
     return `/${escaped}`;
 }

@@ -54,7 +54,9 @@ export function isDateFormat(id, code) {
     if (!code)
         return false;
 
-    const bare = new Regex(/\\./g).Replace(new Regex(/\[[^\]]*\]/g).Replace(new Regex(/"[^"]*"/g).Replace(code, ""), ""), "");
+    let bare = new Regex(/"[^"]*"/).Replace(code, "");
+    bare = new Regex(/\[[^\]]*\]/).Replace(bare, "");
+    bare = new Regex(/\\./).Replace(bare, "");
 
     return new Regex(/[ymdhs]/i).IsMatch(bare);
 }

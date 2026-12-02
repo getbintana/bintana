@@ -658,7 +658,7 @@ function display() {
  * `io.github.getbintana.Ide2` somebody is running beside it, and the dots are
  * escaped because in a regular expression they would match any character. */
 function windows(name, ideId) {
-    const exact = "^" + new Regex(/\./g).Replace(ideId, "\\.") + "$";
+    const exact = "^" + ideId.replaceAll(".", "\\.") + "$";
     return xdo(name, ["search", "--classname", exact]).split("\n").filter(Boolean);
 }
 

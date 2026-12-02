@@ -12606,7 +12606,7 @@ function* p_strings(ide) {
     check("it shows up in the tree", ide.FileTree.Exists("po/ru.po"),
           JSON.stringify(Dictionary.Keys(ide.byKey).filter((k) => k.startsWith("po/"))));
     check("and it opens in the editor, not the template",
-          PoForm.openFiles.map((p) => new Regex(/\\/g).Replace(p, "/")).includes("po/ru.po"),
+          PoForm.openFiles.map((p) => p.replaceAll("\\", "/")).includes("po/ru.po"),
           JSON.stringify(PoForm.openFiles));
 
     /* Twice over the same locale is refused rather than silently overwriting a
@@ -13338,7 +13338,7 @@ function* p_settings(ide) {
     check("with nothing ticked in a project that uses none",
           boxes.every((b) => !b.Active));
     check("and each says where it is",
-          boxes.every((b) => new Regex(/\\/g).Replace(b.Tooltip, "/").includes("/lib/")),
+          boxes.every((b) => b.Tooltip.replaceAll("\\", "/").includes("/lib/")),
           boxes.map((b) => b.Tooltip).join(" | "));
 
     /* It is a copy until OK, like every other field here. */
@@ -15116,7 +15116,7 @@ function* p_errors(ide) {
      */
     /* The reader normalizes a traceback to `/`, so a click on a Windows path
      * is one token; the expected names are normalized the same way. */
-    const TRACE = new Regex(/\\/g).Replace(TMP, "/");
+    const TRACE = TMP.replaceAll("\\", "/");
     const TRACE_LINE = `    at Form_Open (${TRACE}/Main.js:42:9)`;
 
     eq("a click on a place in the log names it",

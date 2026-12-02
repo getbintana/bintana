@@ -401,7 +401,7 @@ export class Runner {
      * place, and a click at either end of that line is on neither of them.
      */
     linkAt(line, column, text) {
-        const row = new Regex(/\\/g).Replace(((text || "").split("\n")[line - 1] || ""), "/");
+        const row = ((text || "").split("\n")[line - 1] || "").replaceAll("\\", "/");
         if (!row) return "";
 
         /*
@@ -495,7 +495,7 @@ export class Runner {
         /* The last error and not the first: a program can survive several, and
          * the one worth going to is the one that just happened. */
         const said  = text.lastIndexOf("Bintana error:");
-        const where = new Regex(/\\/g).Replace((said >= 0 ? text.slice(said) : text), "/");
+        const where = (said >= 0 ? text.slice(said) : text).replaceAll("\\", "/");
 
         for (const m of new Regex(`(${SOURCE_LINK})`).Matches(where)) {
             const at = new Regex(/^(.*):(\d+)$/).Match(m.Group(1));
