@@ -295,7 +295,12 @@ core now links the same files, with the same optional libraries
 graphical host does with no display. A `Task` worker asks its host for what
 belongs to the host (`bta_task_worker_host`): `Bitmap`, `Probe`, `PdfDocument`
 and `Tray`'s refusals in `bintana-gui`, and `Bitmap` from the drawing module in
-the core when a project loaded it. **The core is also the same language now**:
+the core when a project loaded it. **The three hosts install the console
+globals from one list** (`bta_console_install.c`): a worker's `Key` is the real
+one, and `Keyring`, `Desktop`, `Network`, `Message`, `Dialog`, `Screen` and
+`Clipboard` are refusing names whose verbs say to report the value and let the
+main thread do it -- not `ReferenceError`s. **The core is also the same
+language now**:
 it made a context of its own and never closed the hatches, so a `main` under
 `bintana` had `Object.keys`, `eval` and `globalThis`, and an empty
 `Runtime.Replacements()`. `bta_language.c` is the context, the closing

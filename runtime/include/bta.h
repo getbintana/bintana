@@ -1859,6 +1859,18 @@ void bta_zlib_init(JSContext *ctx, JSValue global);
 /* Console (bta_console.c): the terminal the program was started from. The
  * two hooks go around every line written to stdout or stderr -- `Logger`'s too -- so a status line is taken off and drawn again under it. */
 void bta_console_init(JSContext *ctx, JSValue global);
+/* The globals a console program is written with, installed by the graphical
+ * host, the core and a Task worker from one list (bta_console_install.c):
+ * MAIN is `bintana-gui`/`bintana`, WORKER is a `Task`'s thread. What differs
+ * by mode is chosen here; each host adds its own above this. */
+typedef enum { BTA_CONSOLE_MAIN, BTA_CONSOLE_WORKER } BtaConsoleMode;
+void bta_console_install(JSContext *ctx, JSValueConst global,
+                         BtaConsoleMode mode, const char *project,
+                         GPtrArray *libs, const char *language);
+/* One global a host cannot install, with every member the signatures know:
+ * each call (or property read/write) throws `what it needs` (bta_stubs.c). */
+void bta_stub_global(JSContext *ctx, JSValueConst global, const char *owner,
+                     const char *why);
 /* Logger.Handler is held from C; let go before the context is. */
 void bta_logger_cleanup(void);
 /* A `Task`'s thread: WriteLine, Write, Error, Style and the facts. */

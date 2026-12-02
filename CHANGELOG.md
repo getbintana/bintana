@@ -31,6 +31,12 @@ three controls, a handler, a run -- and what got in the way.
   undeclared -- but their members now refuse with "needs a display -- run it
   with bintana-gui" (or GStreamer, poppler, the drawing module) instead of
   `TypeError: not a function`.
+- **The console host, the graphical host and a `Task` worker install the
+  console globals from one list.** A worker now has the real `Key`; `Keyring`,
+  `Desktop`, `Network`, `Message`, `Dialog`, `Screen` and `Clipboard` there are
+  names whose verbs refuse with "report it and let the main thread do it"
+  instead of `ReferenceError`s, and `tests/headless/projects/globals` prints
+  what a task sees in both hosts.
 - **What the language does not have says what to write instead**: `Promise`,
   `console`, `fetch`, `atob`/`btoa`, `performance`, `require`, `process`,
   `window`, `document`, `localStorage`, the typed arrays and more have rows in

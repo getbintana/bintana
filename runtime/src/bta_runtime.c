@@ -1090,16 +1090,10 @@ static bool install_globals(BtaApp *app)
     JS_SetPropertyStr(ctx, global, "__toastHide",
                       JS_NewCFunction(ctx, js_toast_hide, "__toastHide", 1));
 
-    /*
-     * The profiler an application marks its own work with -- `Profile.Begin`,
-     * `End`, `Mark` and `Active`.  Installed here and in a worker's own boot
-     * (`task_build_worker`), because a `Task` computing on a thread is exactly
-     * the work a capture wants attributed.  Inert in an ordinary run.
-     */
-    bta_profile_init(ctx, global);
-
-    bta_logger_init(ctx, global);   /* bta_log.c */
-    bta_console_init(ctx, global);  /* bta_console.c */
+    /* The globals the console host and a worker install too: one list, in
+     * bta_console_install.c. What is the graphical host's goes after it. */
+    bta_console_install(ctx, global, BTA_CONSOLE_MAIN, app->dir, app->libs,
+                        NULL);
 
     /* Application: the Gambas-ish ambient singleton. */
     JSValue application = JS_NewObject(ctx);
@@ -1540,26 +1534,13 @@ static bool install_globals(BtaApp *app)
     bta_retire_properties(ctx, application, "Application");
     JS_SetPropertyStr(ctx, global, "Source", source);
 
-    bta_message_init(ctx, global);
-
-    /*
-     * Before the widgets, and so before any .form is loaded: the loader looks
-     * every declared piece of prose up in whatever catalogue this found.
-     */
-    bta_locale_init(ctx, global, app->dir, app->libs);
-    bta_bytes_init(ctx, global);
+    /* The drawing and media halves, which are this host's alone. The
+     * language, the terminal, the data layer and the rest came with
+     * `bta_console_install` above, before `Application` and the widgets. */
     bta_bitmap_init(ctx, global);
-    bta_decimal_init(ctx, global);
     bta_painter_init(ctx, global);
     bta_metrics_init(ctx, global);
     bta_drawing_init(ctx, global);
-    bta_day_init(ctx, global);
-    bta_database_init(ctx, global);
-    bta_sqlite_init(ctx, global);
-    bta_odbc_init(ctx, global);
-    bta_http_init(ctx, global);
-    bta_socket_init(ctx, global);
-    bta_serial_init(ctx, global);
     /* The runtime parts (`media`): which ones this host uses is settled when
      * the class table is assembled, since a part may bring a widget row -- so
      * the table is asked for first, and each part installs its globals. */
@@ -1585,38 +1566,12 @@ static bool install_globals(BtaApp *app)
 
     bta_widgets_init(ctx, global);
     bta_menu_init(ctx);
-    bta_sys_init(ctx, global);
-    bta_privilege_init(ctx, global, false);
-    bta_cancellable_init(ctx, global);
-    bta_task_init(ctx, global);
-    bta_lock_init(ctx, global);
-    bta_random_init(ctx, global);
-    bta_gzip_init(ctx, global);
-    bta_zlib_init(ctx, global);
-    bta_cipher_init(ctx, global);
     bta_notification_init(ctx, global);
     bta_tray_init(ctx, global);
-    bta_zip_init(ctx, global);
     bta_probe_init(ctx, global);
     bta_popover_init(ctx, global);
-    bta_desktop_init(ctx, global);
     bta_printer_init(ctx, global);
     bta_pdf_init(ctx, global);
-    bta_key_init(ctx, global);
-    bta_xml_init(ctx, global);
-    bta_keyring_init(ctx, global);
-    bta_network_init(ctx, global);
-
-    /*
-     * The two hooks `rad.js`'s `.record` half is built on, installed with the
-     * rest and captured before the hatches close: where a class's shape is
-     * declared (`bta_form.c`), and what a bare name resolves to.  Neither is a
-     * language name -- `bta_close_hatches` deletes both -- so a program cannot
-     * see either.
-     */
-    bta_record_init(ctx, global, app->dir, app->libs);
-    bta_class_of_name_init(ctx, global);
-    bta_strict_init(ctx, global);
 
     JS_FreeValue(ctx, global);
 

@@ -540,6 +540,26 @@ if "$BINTANA_CORE" tests/headless/projects/globals one two \
         echo "the core's run ended before its task answered:" >&2
         cat "$tmp/globals-core.out" >&2
         fail=1
+    elif ! grep -qF 'Task globals: function object object object object object object object' \
+            "$tmp/globals-core.out"; then
+        echo "a Task does not see the same console globals:" >&2
+        grep '^Task globals' "$tmp/globals-core.out" >&2
+        fail=1
+    elif ! grep -qF 'Task Keyring: Keyring.Lookup: a task cannot use the desktop vault -- report the secret and let the main thread store it' \
+            "$tmp/globals-core.out"; then
+        echo "a Task's Keyring does not refuse by name:" >&2
+        grep '^Task Keyring' "$tmp/globals-core.out" >&2
+        fail=1
+    elif ! grep -qF 'Task Desktop: Desktop.OpenFile: a task cannot use the desktop -- report the path and let the main thread open it' \
+            "$tmp/globals-core.out"; then
+        echo "a Task's Desktop does not refuse by name:" >&2
+        grep '^Task Desktop' "$tmp/globals-core.out" >&2
+        fail=1
+    elif ! grep -qF 'Task Network: Network.Reach: a task cannot watch the network -- report it and let the main thread ask' \
+            "$tmp/globals-core.out"; then
+        echo "a Task's Network does not refuse by name:" >&2
+        grep '^Task Network' "$tmp/globals-core.out" >&2
+        fail=1
     elif ! grep -qF 'Papers: {"A4":{"Width":595,"Height":842},"Letter":{"Width":612,"Height":792},"A5":{"Width":420,"Height":595}}' \
             "$tmp/globals-core.out"; then
         echo "Printer.Papers is not the sheets GTK answered:" >&2

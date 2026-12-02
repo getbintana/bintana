@@ -283,12 +283,14 @@ set(SIGNATURES_H ${CMAKE_BINARY_DIR}/generated/bta_signatures.h)
 # call's options to -- the console host included, which links no
 # `bta_widget.c` and so has no copy of the table above.
 set(OPTIONS_H ${CMAKE_BINARY_DIR}/generated/bta_option_keys.h)
+set(STUBS_H ${CMAKE_BINARY_DIR}/generated/bta_stub_members.h)
 add_custom_command(
-    OUTPUT ${SIGNATURES_H} ${OPTIONS_H}
+    OUTPUT ${SIGNATURES_H} ${OPTIONS_H} ${STUBS_H}
     COMMAND ${CMAKE_COMMAND}
             -DSRC_DIR=${CMAKE_SOURCE_DIR}/runtime/src
             -DOUTPUT=${SIGNATURES_H}
             -DOPTIONS_OUTPUT=${OPTIONS_H}
+            -DSTUBS_OUTPUT=${STUBS_H}
             -P ${CMAKE_SOURCE_DIR}/tools/extract_signatures.cmake
     DEPENDS ${RUNTIME_C_SOURCES} ${CMAKE_SOURCE_DIR}/tools/extract_signatures.cmake
     COMMENT "Extracting member signatures"
@@ -417,6 +419,8 @@ add_executable(${BTA_GUI_TARGET}
     runtime/src/bta_gzip.c
     runtime/src/bta_zlib.c
     runtime/src/bta_console.c
+    runtime/src/bta_console_install.c
+    runtime/src/bta_stubs.c
     runtime/src/bta_notification.c
     ${BTA_NOTIFICATION_SOURCE}
     runtime/src/bta_tray.c
@@ -455,6 +459,7 @@ add_executable(${BTA_GUI_TARGET}
     ${BASE_CSS_H}
     ${SIGNATURES_H}
     ${OPTIONS_H}
+    ${STUBS_H}
 )
 bta_add_version_resource(${BTA_GUI_TARGET} "Bintana graphical host" "bintana-gui.exe")
 
@@ -862,6 +867,8 @@ set(BTA_HEADLESS_SOURCES
         runtime/src/bta_gzip.c
         runtime/src/bta_zlib.c
         runtime/src/bta_console.c
+        runtime/src/bta_console_install.c
+        runtime/src/bta_stubs.c
         runtime/src/bta_zip.c
         runtime/src/bta_database.c
         runtime/src/bta_sqlite.c
@@ -878,7 +885,7 @@ set(BTA_HEADLESS_SOURCES
         ${BTA_NOTIFICATION_SOURCE}
         ${PRELUDE_H}
         ${OPTIONS_H}
-        ${SIGNATURES_H}
+        ${STUBS_H}
     )
     if(WIN32)
         # `Desktop.Shortcut` and `Notification` share one WinRT/COM backend;

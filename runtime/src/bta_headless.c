@@ -26,7 +26,6 @@
  */
 #include "bta.h"
 #include "bta_prelude.h"
-#include "bta_signatures.h"
 
 #include <errno.h>
 #include <locale.h>
@@ -332,51 +331,6 @@ static const char *gui_stub_why(const char *owner)
     return "needs a display -- run it with bintana-gui";
 }
 
-static JSValue gui_stub_refuse(JSContext *ctx, JSValueConst this_val,
-                               int argc, JSValueConst *argv, int magic,
-                               JSValueConst *data)
-{
-    const char *who = JS_ToCString(ctx, data[0]);
-    const char *why = JS_ToCString(ctx, data[1]);
-    JSValue     e   = JS_ThrowTypeError(ctx, "%s: %s", who ? who : "this verb",
-                                        why ? why : "this host cannot answer it");
-
-    if (who) JS_FreeCString(ctx, who);
-    if (why) JS_FreeCString(ctx, why);
-    return e;
-}
-
-/* One member of a stub global: a method that refuses, or a property whose
- * getter does. Both carry `Owner.Member` and the reason as function data, so
- * the names are the signatures' and not a list written twice here. */
-static void gui_stub_member(JSContext *ctx, JSValue obj, const char *owner,
-                            const BtaSignature *sig, const char *why)
-{
-    if (sig->kind == BTA_SIG_EVENT)
-        return;
-
-    char   *who  = g_strdup_printf("%s.%s", owner, sig->member);
-    JSValue data[2] = { JS_NewString(ctx, who), JS_NewString(ctx, why) };
-    JSValue fn   = JS_NewCFunctionData(ctx, gui_stub_refuse, 0, 0, 2, data);
-    JSValue set  = sig->kind == BTA_SIG_PROPERTY
-                 ? JS_NewCFunctionData(ctx, gui_stub_refuse, 1, 0, 2, data)
-                 : JS_UNDEFINED;
-
-    JS_FreeValue(ctx, data[0]);
-    JS_FreeValue(ctx, data[1]);
-    g_free(who);
-
-    if (sig->kind == BTA_SIG_PROPERTY) {
-        JSAtom atom = JS_NewAtom(ctx, sig->member);
-
-        JS_DefinePropertyGetSet(ctx, obj, atom, fn, set,
-                                JS_PROP_CONFIGURABLE | JS_PROP_ENUMERABLE);
-        JS_FreeAtom(ctx, atom);
-    } else {
-        JS_SetPropertyStr(ctx, obj, sig->member, fn);
-    }
-}
-
 static void install_gui_stubs(JSContext *ctx, JSValueConst global)
 {
     for (size_t i = 0; i < G_N_ELEMENTS(GUI_GLOBALS); i++) {
@@ -390,16 +344,9 @@ static void install_gui_stubs(JSContext *ctx, JSValueConst global)
         if (present)
             continue;
 
-        JSValue     obj  = JS_NewObject(ctx);
-        const char *why  = gui_stub_why(owner);
-
-        for (size_t k = 0; k < G_N_ELEMENTS(bta_signatures); k++)
-            if (g_str_equal(bta_signatures[k].owner, owner))
-                gui_stub_member(ctx, obj, owner, &bta_signatures[k], why);
-
         /* A run replaces the drawing and media ones with getters that load
          * the part; `check` reads the names and calls nothing. */
-        JS_SetPropertyStr(ctx, global, owner, obj);
+        bta_stub_global(ctx, global, owner, gui_stub_why(owner));
     }
 }
 
@@ -415,41 +362,10 @@ static JSValue core_printer_papers(JSContext *ctx, JSValueConst this_val)
 static bool install_core(JSContext *ctx, JSValueConst global,
                          const char *project, GPtrArray *libs)
 {
-    bta_profile_init(ctx, global);
-    bta_sys_init(ctx, global);
-    bta_privilege_init(ctx, global, false);
-
-    bta_logger_init(ctx, global);   /* bta_log.c, as in the graphical host */
-    bta_console_init(ctx, global);  /* bta_console.c, likewise */
-    bta_message_init(ctx, global);
-    bta_bytes_init(ctx, global);
-    bta_decimal_init(ctx, global);
-    bta_day_init(ctx, global);
-
-    /* What a console program is written with, in the graphical host's order
-     * and out of the same files: none of them names the toolkit. An optional
-     * library that is missing (sqlite, libsoup, GnuTLS, libsecret, unixODBC)
-     * leaves its global in place, refusing with the package's name -- the
-     * same bargain the graphical host makes. */
-    bta_database_init(ctx, global);
-    bta_sqlite_init(ctx, global);
-    bta_odbc_init(ctx, global);
-    bta_http_init(ctx, global);
-    bta_socket_init(ctx, global);
-    bta_serial_init(ctx, global);
-    bta_cancellable_init(ctx, global);
-    bta_task_init(ctx, global);
-    bta_lock_init(ctx, global);
-    bta_random_init(ctx, global);
-    bta_gzip_init(ctx, global);
-    bta_zlib_init(ctx, global);
-    bta_cipher_init(ctx, global);
-    bta_zip_init(ctx, global);
-    bta_key_init(ctx, global);
-    bta_xml_init(ctx, global);
-    bta_keyring_init(ctx, global);
-    bta_desktop_init(ctx, global);
-    bta_network_init(ctx, global);
+    /* The same list the graphical host and a worker install, in the same
+     * order; what this host adds is the text question and the refusing names
+     * of the graphic globals. */
+    bta_console_install(ctx, global, BTA_CONSOLE_MAIN, project, libs, NULL);
 
     /* The drawing module adds Width, Height, Bounds and the rest to this
      * object when a project runs; `LineOf` is the one editor answer `check`
@@ -458,11 +374,7 @@ static bool install_core(JSContext *ctx, JSValueConst global,
     JS_SetPropertyStr(ctx, text, "LineOf",
                       JS_NewCFunction(ctx, bta_text_line_of, "LineOf", 2));
     JS_SetPropertyStr(ctx, global, "Text", text);
-    bta_locale_init(ctx, global, project, libs);
 
-    bta_record_init(ctx, global, project, libs);
-    bta_class_of_name_init(ctx, global);
-    bta_strict_init(ctx, global);
     install_gui_stubs(ctx, global);
 
     JSValue printer = JS_GetPropertyStr(ctx, global, "Printer");

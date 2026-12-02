@@ -579,8 +579,10 @@ static void task_install(JSContext *ctx, JSValue global)
 
 void bta_task_init(JSContext *ctx, JSValue global)
 {
-    /* install_globals runs on the main thread, in every kind of project. */
-    task_main_thread = g_thread_self();
+    /* The main thread records itself; a worker must not overwrite it, and
+     * `task_install` already leaves the statics to the main thread alone. */
+    if (!bta_task_is_worker(ctx))
+        task_main_thread = g_thread_self();
     task_install(ctx, global);
 }
 
@@ -1374,8 +1376,6 @@ static bool task_build_worker(JSContext *ctx, BtaTaskJob *job)
     JSValue global = JS_GetGlobalObject(ctx);
     JSValue r;
 
-    bta_console_init_worker(ctx, global);
-
     JSValue logger = JS_NewObject(ctx);
     static const char *const levels[] = { "Debug", "Info", "Warning", "Error" };
     for (int i = 0; i < 4; i++)
@@ -1475,81 +1475,27 @@ static bool task_build_worker(JSContext *ctx, BtaTaskJob *job)
     bta_retire_properties(ctx, application, "Application");
 
     /*
-     * The real ones, out of the real files.  A class id registers into this
-     * runtime exactly as it did into the main one, so `Decimal` here is
-     * bta_decimal.c's `Decimal` -- same nine places, same `Round`, same
-     * thirds -- and not a lookalike that rounds differently.
-     *
-     * Not here: the bta_painter_init / bta_metrics_init pair (cairo and pango,
-     * which is drawing), bta_http_init and bta_media_init (callbacks on the
-     * loop -- the elements API included: a signal handler is the main loop's,
-     * and the thread that emitted it waits for it), and every GTK one.  The
-     * reason is the callback frontier in docs/notes/task-threads.md.
-     *
-     * `Locale` is here whole, and not as the facts half it used to get: the
-     * catalogue is thread-local now (bta_locale.c), and the worker builds its
-     * own from the same `po/` directories with the language the application
-     * had at `Start`.  Nothing of it is shared with the main thread, so
-     * `Locale.Text` in here needs no lock and a language change on the main
-     * thread cannot move the words under a running task.
+     * The same list the two main hosts install, in worker mode. The real
+     * files are the real ones -- `Decimal` rounds exactly as the main
+     * thread's -- and the worker variants are chosen there: the blocking HTTP
+     * verbs on this thread's session, a read-only `Environment`, and the
+     * names that need the main loop refusing instead of missing. `Locale` is
+     * whole and thread-local here, built from the language the application
+     * had at `Start`.
      */
-    bta_bytes_init(ctx, global);
-    bta_decimal_init(ctx, global);
-    bta_day_init(ctx, global);
-    bta_database_init(ctx, global);
-    bta_sqlite_init(ctx, global);
-    bta_odbc_init(ctx, global);
-    bta_sys_init(ctx, global);
+    bta_console_install(ctx, global, BTA_CONSOLE_WORKER,
+                        job->app_dir, job->app_libs, job->language);
+
     /* Read-only process state: the same `Environment` without `Set` or the
      * `CurrentDirectory` setter, and `Exec` reduced to the blocking `Wait`
      * that has no source on the main loop. */
     bta_sys_env_readonly(ctx, global);
     task_exec_wait_only(ctx, global);
-    bta_privilege_init(ctx, global, true);
-    /* The blocking HTTP verbs, each on this thread's own session. */
-    bta_http_init_worker(ctx, global);
-    /* The two names exist and refuse: a socket needs the main loop's events. */
-    bta_socket_init_worker(ctx, global);
-    bta_serial_init_worker(ctx, global);
-    /* A worker computing on a thread is what a capture wants attributed most:
-     * `Profile.Begin` here marks the same collector the main thread does (per
-     * thread, so it is safe) and the same capture file (under its own lock). */
-    bta_profile_init(ctx, global);
-    /* Pure computation over a string, and libxml2 is thread-safe per document:
-     * parsing a big file off the main thread is what this is for. */
-    bta_xml_init(ctx, global);
-    bta_cancellable_init(ctx, global);
-    task_install(ctx, global);
-    /* The table behind it is process-global, so this is the same `Lock` the
-     * main thread holds -- which is the whole point of naming them. */
-    bta_lock_init(ctx, global);
-    /* Entropy has no callbacks and no list: a worker draws from the same
-     * operating system source the main thread does. */
-    bta_random_init(ctx, global);
-    /* Pure CPU over a value or a file: the reason to have a worker. */
-    bta_gzip_init(ctx, global);
-    bta_zlib_init(ctx, global);
-    bta_cipher_init(ctx, global);
-    /* Reading an archive off the main thread is what a worker is for. */
-    bta_zip_init(ctx, global);
     /* What the host that started this worker owns: the graphical host's
      * `Bitmap`, `Probe` and `PdfDocument` (a header read and a dictionary: a
      * report sizing a logo on a thread) and the names `Tray` refuses with; the
      * core's `Bitmap` when its drawing module is loaded. */
     bta_task_worker_host(ctx, global);
-    /* The whole catalogue, built on this thread from the language the
-     * application had at `Start`.  A worker that sorts ten thousand names and
-     * one that writes a translated report both get what they asked for, and
-     * neither reads the main thread's table. */
-    bta_locale_init_for(ctx, global, job->app_dir, job->app_libs,
-                        job->language);
-
-    /* The `.record` hooks, on the same terms as the main thread's: a worker
-     * that constructs a Record whose shape lives in a file reads the project's
-     * own tree, and the index is this context's (bta_form.c). */
-    bta_record_init(ctx, global, job->app_dir, job->app_libs);
-    bta_class_of_name_init(ctx, global);
-    bta_strict_init(ctx, global);
 
     /* rad.js, the same text the main thread runs: Dictionary, Regex,
      * Stopwatch, Record, Field, Table and Namespace come from here, and
@@ -1570,14 +1516,10 @@ static bool task_build_worker(JSContext *ctx, BtaTaskJob *job)
      * file from this runtime's cache and lose the main thread's changes. */
     task_settings_readonly(ctx, global);
 
-    /* Gone because they hang a callback off the main loop, or draw.  Taken
-     * away rather than inherited: a name that answered here would be a
-     * cross-thread answer wearing a safe name. */
-    task_delete(ctx, global, "Dialog");
-    task_delete(ctx, global, "Clipboard");
-    task_delete(ctx, global, "Screen");
-    task_delete(ctx, global, "Message");
-    task_delete(ctx, global, "Timer");      /* rad.js built it on setTimeout */
+    /* `Timer` is rad.js's, built on `setTimeout`, which would fire on the
+     * main loop: taken away rather than inherited. The graphical names and
+     * `Message` are the installer's refusing stubs, not missing names. */
+    task_delete(ctx, global, "Timer");
 
     for (size_t i = 0; i < G_N_ELEMENTS(task_loopers); i++)
         task_refuse(ctx, global, task_loopers[i], task_no_loop, (int)i);

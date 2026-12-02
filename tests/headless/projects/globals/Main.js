@@ -96,7 +96,13 @@ function later() {
         /* After the answer, so the two lines come in one order: the task's
          * thread would otherwise race the request. */
         const t = new Square();
-        t.Done  = (v) => Console.WriteLine(`Task: ${v.square} [${v.args}]`);
+        t.Done  = (v) => {
+            Console.WriteLine(`Task: ${v.square} [${v.args}]`);
+            Console.WriteLine(`Task globals: ${v.names}`);
+            Console.WriteLine(`Task Keyring: ${v.keyring}`);
+            Console.WriteLine(`Task Desktop: ${v.desktop}`);
+            Console.WriteLine(`Task Network: ${v.network}`);
+        };
         t.Error = (err) => Console.WriteLine(`Task failed: ${err}`);
         t.Start(12);
     });
