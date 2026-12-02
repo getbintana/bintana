@@ -161,6 +161,16 @@ static const BtaReplacement bta_replacements[] = {
     { "DisposableStack",      "" },
     { "AsyncDisposableStack", "" },
     { "SuppressedError",      "" },
+    /*
+     * Percent-encoding, under this runtime's name (`Uri`, in rad.js, which
+     * captured the engine's two before this). `encodeURI` encodes a whole
+     * address and leaves `&`, `=` and `?` alone, which a value must not; an
+     * address is built from parts, each encoded, so it has no counterpart.
+     */
+    { "encodeURIComponent", "Uri.Encode(text)" },
+    { "decodeURIComponent", "Uri.Decode(text)" },
+    { "encodeURI",          "Uri.Encode(text), on each part of the address" },
+    { "decodeURI",          "Uri.Decode(text)" },
 };
 
 /*

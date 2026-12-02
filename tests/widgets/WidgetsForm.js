@@ -20347,6 +20347,27 @@ class Form1 extends Form {
         }
         eq("Number.isNaN does not convert text", Number.isNaN("x"), false);
         eq("Number.isFinite does not either", Number.isFinite(" "), false);
+
+        /* Percent-encoding is `Uri`'s: the engine's four are gone, with rows. */
+        const refusal = (f) => { try { f(); return "nothing"; } catch (e) { return `${e.name}: ${e.message}`; } };
+        for (const [name, use] of [["encodeURIComponent", "Uri.Encode(text)"],
+                                   ["decodeURIComponent", "Uri.Decode(text)"],
+                                   ["encodeURI", "Uri.Encode(text), on each part of the address"],
+                                   ["decodeURI", "Uri.Decode(text)"]]) {
+            eq(`${name} is gone`, typeof this.globalNamed(name), "undefined");
+            eq(`...and its row names ${use.split("(")[0]}`, replaced[name], use);
+        }
+        eq("Uri.Encode encodes what a query must carry as data",
+           Uri.Encode("a b&c=ñ/?"), "a%20b%26c%3D%C3%B1%2F%3F");
+        eq("...a number as its digits", Uri.Encode(42), "42");
+        eq("Uri.Decode reads it back", Uri.Decode("a%20b%26c%3D%C3%B1%2F%3F"), "a b&c=ñ/?");
+        eq("...and leaves a + alone", Uri.Decode("a+b"), "a+b");
+        eq("a broken escape is refused, quoting it", refusal(() => Uri.Decode("%zz")),
+           'TypeError: Uri.Decode: "%zz" is not percent-encoded UTF-8');
+        eq("...as is half a UTF-8 character", refusal(() => Uri.Decode("%C3")),
+           'TypeError: Uri.Decode: "%C3" is not percent-encoded UTF-8');
+        eq("...and anything but text", refusal(() => Uri.Encode(undefined)),
+           "TypeError: Uri.Encode(text) takes text, got undefined");
         eq("Array.fromAsync has a row now",
            replaced["Array.fromAsync"], "Array.from(items) -- nothing here waits on a promise");
 
@@ -20776,6 +20797,12 @@ class Form1 extends Form {
         case "isFinite":    return typeof isFinite    === "undefined" ? undefined : isFinite;
         case "parseInt":    return typeof parseInt    === "undefined" ? undefined : parseInt;
         case "parseFloat":  return typeof parseFloat  === "undefined" ? undefined : parseFloat;
+        case "encodeURIComponent":
+            return typeof encodeURIComponent === "undefined" ? undefined : encodeURIComponent;
+        case "decodeURIComponent":
+            return typeof decodeURIComponent === "undefined" ? undefined : decodeURIComponent;
+        case "encodeURI":   return typeof encodeURI   === "undefined" ? undefined : encodeURI;
+        case "decodeURI":   return typeof decodeURI   === "undefined" ? undefined : decodeURI;
         case "Logger":      return Logger;
         case "Namespace":   return Namespace;
         case "Widget":      return Widget;

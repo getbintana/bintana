@@ -94,6 +94,11 @@ three controls, a handler, a run -- and what got in the way.
   `Path.Join(a, b)` and the rest now — the `File`, `Directory` and `Path` that
   .NET has in `System.IO`. `File` keeps what reads, writes or asks the disk.
   `File.Join(a, b)` and the other nine refuse naming the `Path` member.
+- **Percent-encoding is `Uri.Encode(text)` and `Uri.Decode(text)`.**
+  `encodeURIComponent` and `decodeURIComponent` are gone, with `encodeURI` and
+  `decodeURI` (an address is built from parts, each encoded), and each names
+  `Uri` when it is used. `Uri` refuses anything but text or a number, and
+  `Decode` names the text whose escape is broken.
 - **The options come before the callback, everywhere.** `Network.Probe` and
   `Network.Reach` took them after (`Reach(host, port, callback, { Timeout })`);
   they are `Probe([options], callback)` and

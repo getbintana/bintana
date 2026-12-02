@@ -19147,6 +19147,29 @@
       ]
     },
     {
+      "Name": "Uri",
+      "Members": [
+        {
+          "Name": "Decode",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(text)",
+          "Returns": "string",
+          "Doc": "the text a percent-encoded part stands for: every `%XX` back to its character, UTF-8 read as such. A `%` that is not followed by two hex digits, or bytes that are not UTF-8, are refused rather than passed through. `+` stays `+`: a form's space-as-plus is not this encoding",
+          "Native": false
+        },
+        {
+          "Name": "Encode",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(text)",
+          "Returns": "string",
+          "Doc": "the text percent-encoded as one part of an address: every character but letters, digits and `-_.!~*'()` becomes `%XX` of its UTF-8, so `&`, `=`, `/`, `?` and a space travel as data. A number is taken as its digits",
+          "Native": false
+        }
+      ]
+    },
+    {
       "Name": "WebSocket",
       "Members": [
         {

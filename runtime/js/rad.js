@@ -577,6 +577,60 @@ function settingsFlush() {
     }
 }
 
+/* ------------------------------------------------------------------------
+ * Uri: percent-encoding, for one part of an address.
+ *
+ * The engine's `encodeURIComponent` and its three siblings, under a name of
+ * this runtime's: they are taken from the global object when the hatches close
+ * (`bta_close_hatches`), and their rows name these. `encodeURI` has no
+ * counterpart on purpose -- it encodes a whole address and leaves `&`, `=`
+ * and `?` as they are, which is exactly what a value put into a query must not
+ * keep; an address is built out of parts, each encoded. `Http` encodes its
+ * own `{ Query }`, so this is for the address nothing builds for you: a
+ * `mailto:` with a subject, a link handed to `Desktop.OpenUri`.
+ * ---------------------------------------------------------------------- */
+const uriEncode = encodeURIComponent;
+const uriDecode = decodeURIComponent;
+
+function uriText(text, verb) {
+    if (typeof text === "number") return String(text);
+    if (typeof text !== "string")
+        throw new TypeError(`Uri.${verb}(text) takes text, got ${typeof text}`);
+    return text;
+}
+
+GLOBAL.Uri = {
+
+    /**
+     * the text percent-encoded as one part of an address: every character
+     * but letters, digits and `-_.!~*'()` becomes `%XX` of its UTF-8, so
+     * `&`, `=`, `/`, `?` and a space travel as data. A number is taken as its
+     * digits
+     * @returns {string}
+     */
+    Encode(text) {
+        const t = uriText(text, "Encode");
+        try { return uriEncode(t); }
+        catch (e) { throw new TypeError("Uri.Encode: the text holds half of a surrogate pair"); }
+    },
+
+    /**
+     * the text a percent-encoded part stands for: every `%XX` back to its
+     * character, UTF-8 read as such. A `%` that is not followed by two hex
+     * digits, or bytes that are not UTF-8, are refused rather than passed
+     * through. `+` stays `+`: a form's space-as-plus is not this encoding
+     * @returns {string}
+     */
+    Decode(text) {
+        const t = uriText(text, "Decode");
+        try { return uriDecode(t); }
+        catch (e) {
+            throw new TypeError(`Uri.Decode: ${JSON.stringify(t.length > 60 ? t.slice(0, 60) + "…" : t)} ` +
+                                "is not percent-encoded UTF-8");
+        }
+    },
+};
+
 GLOBAL.Settings = {
     /**
      * the value under `key`, or `fallback` when there is none — which is what

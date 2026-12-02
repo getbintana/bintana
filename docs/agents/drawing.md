@@ -108,7 +108,7 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   frames a second with 21 ms inside the `Draw` handler, of which about *one*
   millisecond was drawing. The rest was two data passes -- decimating on every
   frame, and computing the y range as
-  `Series.flatMap(s => s.Values).filter(isFinite)` with `Math.min(0, ...all)`
+  `Series.flatMap(s => s.Values).filter(Number.isFinite)` with `Math.min(0, ...all)`
   over the result. Cached on the array's identity and rewritten as a plain loop,
   the same chart draws at **59 frames a second with 3.5 ms**. So: `Polyline` of a
   thousand points is cheap, `flatMap` of twenty thousand is not, and a spread of
