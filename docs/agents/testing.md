@@ -326,8 +326,24 @@ it; `ClientBounds()` is the room *inside* (where a container's children go).
 Until 2026-11-28 `Bounds()` was the content box and a 110x34 `Button` answered
 76x24 (see `layout.md`).
 
-**2. Ask the screenshot instead of reading it.** `tests/probe.sh` captures by
-window name and answers questions about the pixels:
+**2. Ask the control for its own PNG.** **One line**, no window manager, no
+external capture, no crop:
+
+```js
+File.SaveBytes("/tmp/rows.png", this.Rows.Capture());
+const hit = this.PickAt(x, y);                 // Container: the deepest control there
+File.SaveBytes("/tmp/hit.png", hit.Capture());
+```
+
+`Capture()` renders the control's content box with the window's renderer and
+answers `Bytes`; it refuses one that is hidden or not laid out. That is what to
+reach for when the question is *what does this control look like* -- a row, a
+list, a dialog's body -- and it costs a file instead of a screen, a crop and a
+guess. The border and padding are not in the image; ask `ClientBounds()` for the
+size it will have, and `Bounds()` for the face around it.
+
+**3. Ask the window's screenshot for what is not a control.** `tests/probe.sh`
+captures by window name and answers questions about the pixels:
 
 ```sh
 tests/probe.sh shot   "Bintana IDE" /tmp/s.png    # capture + geometry to click by
@@ -336,10 +352,12 @@ tests/probe.sh region /tmp/s.png 400x200+300+120   # mean= spread=   (spread~0: 
 tests/probe.sh diff   /tmp/a.png /tmp/b.png        # pixels that differ
 ```
 
-A uniform region is an empty one: that is the shape of the blank-band bug, and
-`region` is how it stays found.
+Use it for the window's own furniture, a menu or a drag icon (separate
+surfaces), and for questions about the desktop around the control. A uniform
+region is an empty one: that is the shape of the blank-band bug, and `region` is
+how it stays found.
 
-**3. Look, only for what has to be judged by eye** — does this icon read as a
+**4. Look, only for what has to be judged by eye** — does this icon read as a
 frame, is this dialog well composed. Crop to the part in question: a window costs
 ten times the corner of it that matters.
 
