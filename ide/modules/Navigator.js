@@ -117,7 +117,7 @@ export class Navigator {
      */
     imported(name) {
         const file = this.ide.activeFile;
-        if (!file || !File.IsExtension(file, "js")) return null;
+        if (!file || !Path.IsExtension(file, "js")) return null;
 
         const binding = Application.Symbols(this.sourceOf(file))
                                    .find((s) => s.Kind === "Import" && s.Name === name);
@@ -144,7 +144,7 @@ export class Navigator {
             }
         }
         const target = parts.join("/");
-        if (!File.Exists(File.Join(this.ide.project, target))) return null;
+        if (!File.Exists(Path.Join(this.ide.project, target))) return null;
 
         const syms   = Application.Symbols(this.sourceOf(target));
         const wanted = binding.Parent;
@@ -171,7 +171,7 @@ export class Navigator {
     /* A method declared in the file that is open. */
     inActiveFile(name) {
         const file = this.ide.activeFile;
-        if (!file || !File.IsExtension(file, "js")) return null;
+        if (!file || !Path.IsExtension(file, "js")) return null;
 
         const line = this.symbolLine(this.sourceOf(file), name);
         return line ? { file, line } : null;
@@ -182,8 +182,8 @@ export class Navigator {
         const file = this.ide.activeFile;
         if (!file) return null;
 
-        const form = `${file.slice(0, file.length - File.Extension(file).length)}form`;
-        if (!File.Exists(File.Join(this.ide.project, form))) return null;
+        const form = `${file.slice(0, file.length - Path.Extension(file).length)}form`;
+        if (!File.Exists(Path.Join(this.ide.project, form))) return null;
 
         return this.formHolds(form, name) ? { file: form, control: name } : null;
     }
@@ -208,7 +208,7 @@ export class Navigator {
      */
     classNamed(name) {
         for (const file of this.ide.classes.files) {
-            if (!File.IsExtension(file, "js")) continue;
+            if (!Path.IsExtension(file, "js")) continue;
 
             const source = this.sourceOf(file);
             const found  = Application.Symbols(source)
@@ -231,7 +231,7 @@ export class Navigator {
         const state = this.ide.openTabs.get(name);
         if (state && state.editor) return state.editor.Text;
 
-        const path = File.Join(this.ide.project, name);
+        const path = Path.Join(this.ide.project, name);
         return File.Exists(path) ? File.Load(path) : "";
     }
 
@@ -287,7 +287,7 @@ export class Navigator {
         const out = [];
 
         for (const file of this.ide.classes.files) {
-            if (!File.IsExtension(file, "js")) continue;
+            if (!Path.IsExtension(file, "js")) continue;
 
             for (const symbol of Application.Symbols(this.sourceOf(file))) {
                 if (symbol.Kind !== "Class" &&
@@ -304,7 +304,7 @@ export class Navigator {
     formHolds(form, name) {
         let tree;
         try {
-            tree = File.LoadJson(File.Join(this.ide.project, form));
+            tree = File.LoadJson(Path.Join(this.ide.project, form));
         } catch (e) {
             return false;                      /* unreadable is not an answer */
         }

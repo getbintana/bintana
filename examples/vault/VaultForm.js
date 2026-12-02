@@ -54,14 +54,14 @@ class VaultForm extends Form {
 
         if (this.test) {
             this.Remember = false;
-            this.path = File.Join(Environment.TempDirectory,
+            this.path = Path.Join(Environment.TempDirectory,
                                   `vault-selftest-${Environment.ProcessId}.sealed`);
             this.unlock(Sealed.newKey());
             Timer.After(0, () => this.selfTest());
             return;
         }
 
-        this.path = File.Join(Application.DataDirectory, "vault.sealed");
+        this.path = Path.Join(Application.DataDirectory, "vault.sealed");
         LblStatus.Text = Locale.Text("Asking {0} for the key...", Keyring.Provider);
         Keyring.Lookup(Application.Id, "key", (hex) => {
             if (hex) this.unlock(hex);

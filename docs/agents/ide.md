@@ -514,7 +514,7 @@ install are too short to be worth an interruption.
   the repository, which is what every test and every hand-run had been. Open
   `examples/clients` -- a project inside *this* repository -- and git says
   `examples/clients/ClientsForm.js` where `openInTab`, the tree's keys and
-  `File.Join(project, …)` all say `ClientsForm.js`. Nothing errors: the tree
+  `Path.Join(project, …)` all say `ClientsForm.js`. Nothing errors: the tree
   marks nothing because no name ever matches, and the diff's worktree pane comes
   up **empty**, because it went looking for
   `<project>/examples/clients/ClientsForm.js`. `Git` keeps git's own answer

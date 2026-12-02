@@ -418,7 +418,7 @@ what to keep:
   `.js` sees the global the `.so` installed).
 - **The test plugins are built by CMake and are not installed.** They land in
   `<build>/testlibs/<name>/<name>.so`, and `tests/widgets` copies one from beside
-  the running binary -- `File.Parent(Application.Executable)` -- into a scratch
+  the running binary -- `Path.Parent(Application.Executable)` -- into a scratch
   library directory, which is what makes the test follow `BINTANA=<other-build>`.
   A shared object that is *there* and cannot be used stops the program, while a
   directory with no `.so` at all is an ordinary JavaScript library and says
@@ -856,7 +856,7 @@ caller.
   exported for the three outside `bta_sys.c`). `Exists`/`IsDir` are the one
   deliberate difference: a question about something that is not a path answers
   `false`, which is what it always answered a missing file. The path-part verbs
-  (`File.Name`, `Extension`, `Directory`) still convert -- they never touch the
+  (`Path.Name`, `Extension`, `Directory`) still convert -- they never touch the
   disk. The other
   half is the loops: `Exec`'s `Environment`, the client's and `Answer`'s
   `Headers` and the `Query` builder each skipped an entry whose conversion
@@ -1319,7 +1319,7 @@ real processes under `dbus-run-session` on Linux and a real first/second pair
 on Windows; it is skipped only where neither exists. The window is raised
 **after** `Application.OnSecondInstance` returns, always: a handler that opens
 a file wants the window, and the one that does not is not hurt by it.
-**`File.Join(dir, "/abs")` is `dir/abs`**, not `/abs`, which is what the
+**`Path.Join(dir, "/abs")` is `dir/abs`**, not `/abs`, which is what the
 documentation's example first got wrong.
 
 **`Desktop.Shortcut` is the Windows user-application install, and the record is

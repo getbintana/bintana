@@ -91,13 +91,13 @@ export class Tests {
         }
         const cls  = `${base}Test`;
         const file = `${TEST_DIR}/${cls}.js`;
-        const path = File.Join(this.ide.project, file);
+        const path = Path.Join(this.ide.project, file);
         if (File.Exists(path)) {
             Message.Error("{0} already exists.", file);
             return null;
         }
 
-        Directory.Make(File.Join(this.ide.project, TEST_DIR));
+        Directory.Make(Path.Join(this.ide.project, TEST_DIR));
         File.Save(path,
             `/* Tests for ${base}. Run them with Project > Run tests. */\n` +
             `class ${cls} extends Test {\n` +

@@ -72,7 +72,7 @@ export class Outline {
         /* A `.js` and not merely an editor: a document tab has one too, and a
          * README has no methods to list. */
         const code = !!ide.Editor && !!ide.activeFile &&
-                     File.IsExtension(ide.activeFile, "js");
+                     Path.IsExtension(ide.activeFile, "js");
 
         /* The half a page has not got is `null` -- a form tab carries no
          * outline, a code tab no switcher -- so every line asks before it

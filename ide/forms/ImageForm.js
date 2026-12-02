@@ -36,7 +36,7 @@ const ZOOM_MAX  = 20;
 const IMAGE_EXTS = ["png", "jpg", "jpeg", "webp", "tiff", "tif", "bmp"];
 
 export function isImageFile(name) {
-    return IMAGE_EXTS.includes(File.Extension(name || "").toLowerCase());
+    return IMAGE_EXTS.includes(Path.Extension(name || "").toLowerCase());
 }
 
 export class ImageForm extends Form {
@@ -56,7 +56,7 @@ export class ImageForm extends Form {
         dlg.Text  = file;
 
         try {
-            dlg.Shown.File = File.Join(ide.project, file);
+            dlg.Shown.File = Path.Join(ide.project, file);
         } catch (e) {
             /* A file the tree lists and GdkTexture will not read: said once,
              * rather than opening a window with an empty frame in it. */

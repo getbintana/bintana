@@ -49,7 +49,7 @@ directory has always been written to by the tests, and `tests/ide`'s `settings`
 and `session` phases are about it.
 
 **A directory a test makes goes under its project's `SCRATCH`**, never a
-`File.Join(Environment.TempDirectory, "<name>-<pid>")` of its own: the
+`Path.Join(Environment.TempDirectory, "<name>-<pid>")` of its own: the
 project's report removes `SCRATCH` as a tree, and the runner fails a project
 that passed but left anything named after its pid in the temporary folder
 ([`docs/testing.md`](../testing.md#scratch-state)). Three tests had their own,
@@ -508,7 +508,7 @@ save will edit `examples/hello` for real.
   this note exists to save. `sudo dnf install xorg-x11-server-Xvfb xdotool` is
   the whole of it here.
 - **A path pasted into a child's source is a JavaScript literal: write it with
-  `JSON.stringify`.** `File.Join("${SCRATCH}", ...)` inside a template is fine
+  `JSON.stringify`.** `Path.Join("${SCRATCH}", ...)` inside a template is fine
   on Linux and on Windows turns `C:\src\...\tmp\bta-test-widgets` into a string
   with a tab and a backspace in it: the chart child could not save its PNG and
   eighteen assertions read `undefined`. `${JSON.stringify(SCRATCH)}` is right

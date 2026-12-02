@@ -30,7 +30,7 @@ class Sizer extends Task {
              * capture the threads' work is side by side, and the folder that
              * took a minute is the long bar with its name on it. The name is
              * kept short -- a capture keeps 40 characters of it. */
-            const span = `Size ${File.Name(root)}`.slice(0, 40);
+            const span = `Size ${Path.Name(root)}`.slice(0, 40);
             Profile.Begin(span);
             const partial = this.sizeOne(root);
             Profile.End(span);

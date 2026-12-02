@@ -33,8 +33,8 @@ function eq(name, got, want) {
     check(name, got === want, `expected ${JSON.stringify(want)}, got ${JSON.stringify(got)}`);
 }
 
-const root = File.Join(Environment.TempDirectory, `bta-apps-${Environment.ProcessId}`);
-const dir  = File.Join(root, "applications");
+const root = Path.Join(Environment.TempDirectory, `bta-apps-${Environment.ProcessId}`);
+const dir  = Path.Join(root, "applications");
 
 const steps = [];
 
@@ -62,22 +62,22 @@ function main() {
     /* Every child inherits this, and the parent never reads the person's own
      * applications folder. */
     Environment.Set("XDG_DATA_HOME", root);
-    Environment.Set("XDG_CONFIG_HOME", File.Join(root, "config"));
-    Environment.Set("XDG_CACHE_HOME", File.Join(root, "cache"));
+    Environment.Set("XDG_CONFIG_HOME", Path.Join(root, "config"));
+    Environment.Set("XDG_CACHE_HOME", Path.Join(root, "cache"));
 
     /* An entry the IDE installs is `<id>.devel`, and the application's own
      * folders are named by the id: removing the entry leaves them, and says
      * where. */
-    File.Save(File.Join(dir, "org.example.Kept.devel.desktop"),
+    File.Save(Path.Join(dir, "org.example.Kept.devel.desktop"),
               "[Desktop Entry]\n" +
               "Type=Application\n" +
               "Name=Kept app\n" +
               "Exec=/bin/true\n" +
               "X-Bintana-Project=/tmp/kept-project\n");
-    Directory.Make(File.Join(root, "org.example.Kept"));
-    Directory.Make(File.Join(root, "cache", "org.example.Kept"));
+    Directory.Make(Path.Join(root, "org.example.Kept"));
+    Directory.Make(Path.Join(root, "cache", "org.example.Kept"));
 
-    File.Save(File.Join(dir, "org.example.Demo.desktop"),
+    File.Save(Path.Join(dir, "org.example.Demo.desktop"),
               "[Desktop Entry]\n" +
               "Type=Application\n" +
               "Name=Demo app\n" +
@@ -85,7 +85,7 @@ function main() {
               "Exec=/bin/true\n" +
               "X-Bintana-Project=/tmp/demo-project\n");
 
-    File.Save(File.Join(dir, "org.other.Thing.desktop"),
+    File.Save(Path.Join(dir, "org.other.Thing.desktop"),
               "[Desktop Entry]\n" +
               "Type=Application\n" +
               "Name=Somebody else\n" +
@@ -138,7 +138,7 @@ function json(done) {
             eq("...the project", said.Project, "/tmp/demo-project");
             eq("...and the file it wrote",
                (said.Files || []).join(","),
-               File.Join(dir, "org.example.Demo.desktop"));
+               Path.Join(dir, "org.example.Demo.desktop"));
         }
         done();
     });
@@ -148,7 +148,7 @@ function files(done) {
     apps(["files", "org.example.Demo"], (code, out) => {
         eq("files answers 0", code, 0);
         eq("with the one file an install wrote", out.trim(),
-           File.Join(dir, "org.example.Demo.desktop"));
+           Path.Join(dir, "org.example.Demo.desktop"));
         done();
     });
 }
@@ -166,7 +166,7 @@ function removeRefusesWhatItDidNotWrite(done) {
     apps(["remove", "org.other.Thing"], (code, out) => {
         eq("removing it is refused too", code, 1);
         check("...and the file is still there",
-              File.Exists(File.Join(dir, "org.other.Thing.desktop")), out);
+              File.Exists(Path.Join(dir, "org.other.Thing.desktop")), out);
         done();
     });
 }
@@ -176,7 +176,7 @@ function remove(done) {
         eq("removing what the IDE wrote answers 0", code, 0);
         check("...and says what it removed", out.includes("removed org.example.Demo"), out);
         check("...and the file is gone",
-              !File.Exists(File.Join(dir, "org.example.Demo.desktop")));
+              !File.Exists(Path.Join(dir, "org.example.Demo.desktop")));
         done();
     });
 }
@@ -185,13 +185,13 @@ function removeKeepsTheFolders(done) {
     apps(["remove", "org.example.Kept.devel"], (code, out) => {
         eq("removing an entry with folders answers 0", code, 0);
         check("...names the data it leaves",
-              out.includes(`kept ${File.Join(root, "org.example.Kept")}`), out);
+              out.includes(`kept ${Path.Join(root, "org.example.Kept")}`), out);
         check("...and the cache",
-              out.includes(`kept ${File.Join(root, "cache", "org.example.Kept")}`), out);
+              out.includes(`kept ${Path.Join(root, "cache", "org.example.Kept")}`), out);
         check("...and not a config folder that is not there",
-              !out.includes(File.Join(root, "config")), out);
+              !out.includes(Path.Join(root, "config")), out);
         check("...and the folders are still there",
-              File.IsDir(File.Join(root, "org.example.Kept")), out);
+              File.IsDir(Path.Join(root, "org.example.Kept")), out);
         done();
     });
 }

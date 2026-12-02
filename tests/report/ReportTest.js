@@ -32,7 +32,7 @@
 
 /* Tagged with what the runner passed -- its pid -- so two suites at once do not
  * share a scratch directory.  See tests/run.sh. */
-const SCRATCH = File.Join(Environment.TempDirectory,
+const SCRATCH = Path.Join(Environment.TempDirectory,
     `bta-test-report${Application.Arguments[0] ? `-${Application.Arguments[0]}` : ""}`);
 
 let passed = 0;
@@ -131,7 +131,7 @@ class ReportTest extends Form {
      * cheapest way to open a frame.
      */
     page(n) {
-        this.Rep.Save(File.Join(SCRATCH, `page-${n}.png`), n, 1);
+        this.Rep.Save(Path.Join(SCRATCH, `page-${n}.png`), n, 1);
         return this.Rep.Canvas.Dump().split("\n");
     }
 
@@ -162,7 +162,7 @@ class ReportTest extends Form {
          * written when a throwing `Draw` could not be seen from outside at all
          * -- `Save` fails now -- and it is still the assertion that tells a
          * frame that *finished* from one that merely did not throw. */
-        this.Rep.Save(File.Join(SCRATCH, "empty.png"), 1, 1);
+        this.Rep.Save(Path.Join(SCRATCH, "empty.png"), 1, 1);
         const empty = this.Rep.Canvas.Dump().split("\n").filter((l) => l !== "");
 
         check("a report with no Sections draws a whole frame",
@@ -518,7 +518,7 @@ class ReportTest extends Form {
 
         /* A frame far wider than A4 is wide: the fit is on the height, and the
          * whole difference goes into the horizontal offset. */
-        this.Rep.Canvas.Save(File.Join(SCRATCH, "wide.png"), 1200, 400);
+        this.Rep.Canvas.Save(Path.Join(SCRATCH, "wide.png"), 1200, 400);
         const lines = this.Rep.Canvas.Dump().split("\n");
 
         const scale = Math.min(1200 / 595, 400 / 842);
@@ -695,7 +695,7 @@ class ReportTest extends Form {
         this.Rep.Data = rows(1, 1);
 
         const drawn = this.page(1).filter((l) => l.startsWith("Image"));
-        const mark  = File.Join(Application.Directory, "mark.png");
+        const mark  = Path.Join(Application.Directory, "mark.png");
 
         /* **The path is the project's, not the working directory's.** A report
          * is declared in a project and its logo sits beside its forms. */
@@ -708,15 +708,15 @@ class ReportTest extends Form {
          * program is not the report's own: the IDE drew examples/report's
          * `logo.png` from the IDE's folder, so its canvas and its report
          * designer had no logo. Static, so no `.form` writes it. */
-        const elsewhere = File.Join(SCRATCH, "elsewhere");
+        const elsewhere = Path.Join(SCRATCH, "elsewhere");
         Directory.Make(elsewhere);
-        File.Copy(mark, File.Join(elsewhere, "mark.png"));
+        File.Copy(mark, Path.Join(elsewhere, "mark.png"));
         ReportDocument.Directory = elsewhere;
         try {
             this.Rep.Data = rows(1, 1);
             const moved = this.page(1).filter((l) => l.startsWith("Image"));
             eq("Directory is where a relative File is read from", moved[0],
-               `Image "${File.Join(elsewhere, "mark.png")}" at (40,40) 120x80`);
+               `Image "${Path.Join(elsewhere, "mark.png")}" at (40,40) 120x80`);
         } finally {
             ReportDocument.Directory = "";
         }
@@ -755,7 +755,7 @@ class ReportTest extends Form {
             Detail: { Height: 20, Elements: [{ Kind: "Image", File: "no-such-mark.png", X: 0, Y: 0 }] },
         };
         this.Rep.Data = rows(1, 1);
-        const gone = File.Join(SCRATCH, "gone.png");
+        const gone = Path.Join(SCRATCH, "gone.png");
         this.errors = [];
         try {
             this.Rep.Save(gone, 1, 1);
@@ -845,7 +845,7 @@ class ReportTest extends Form {
         this.Rep.Sections = PLAIN;
         this.Rep.Data     = rows(1, 20);
 
-        const at = (name) => File.Join(SCRATCH, name);
+        const at = (name) => Path.Join(SCRATCH, name);
 
         this.Rep.Save(at("one.png"), 1, 1);
         check("Save writes a file", File.Exists(at("one.png")));
@@ -883,7 +883,7 @@ class ReportTest extends Form {
         this.Rep.Data     = rows(1, 20);
         this.Rep.Page     = 2;
 
-        const at  = (name) => File.Join(SCRATCH, name);
+        const at  = (name) => Path.Join(SCRATCH, name);
         const pdf = at("all.pdf");
 
         this.moved = [];
@@ -925,7 +925,7 @@ class ReportTest extends Form {
      * adds the widgets PoDoFo knows how to write.
      */
     testForm() {
-        const at = (name) => File.Join(SCRATCH, name);
+        const at = (name) => Path.Join(SCRATCH, name);
         const d  = new ReportDocument();
 
         d.Paper    = "A4";
@@ -1034,7 +1034,7 @@ class ReportTest extends Form {
      * exists, and is asked of a real child process.
      */
     testDocument() {
-        const at = (name) => File.Join(SCRATCH, name);
+        const at = (name) => Path.Join(SCRATCH, name);
         const sections = {
             PageHeader: { Height: 20, Elements: [{ Kind: "Text", Text: "Header", X: 0, Y: 0 }] },
             Detail:     { Height: 100, Elements: [{ Kind: "Field", Field: "T", X: 0, Y: 0 }] },
@@ -1239,17 +1239,17 @@ class ReportTest extends Form {
         /* A `main` project: no GTK, no display, no widget -- and a PDF. */
         const dir = at("console");
         Directory.Make(dir);
-        File.Save(File.Join(dir, "project.btp"), JSON.stringify({
+        File.Save(Path.Join(dir, "project.btp"), JSON.stringify({
             id: "io.github.getbintana.test.ReportConsole", main: "Main", uses: ["report", "charts"], sources: ["Main.js"],
         }));
-        File.Save(File.Join(dir, "Main.js"), `
+        File.Save(Path.Join(dir, "Main.js"), `
             function Main() {
                 const d = new ReportDocument();
                 d.Paper = "A5";
                 d.Orientation = "Landscape";
                 d.Sections = {
                     ReportHeader: { Height: 90, Elements: [
-                        { Kind: "Image", File: ${JSON.stringify(File.Join(Application.Directory, "mark.png"))}, X: 0, Y: 0, Height: 40 },
+                        { Kind: "Image", File: ${JSON.stringify(Path.Join(Application.Directory, "mark.png"))}, X: 0, Y: 0, Height: 40 },
                         { Kind: "Text", Text: "Console report", X: 80, Y: 0, Font: "Sans Bold 16" } ] },
                     Detail: { Height: "Auto", Elements: [
                         { Kind: "Field", Field: "T", X: 0, Y: 0, Width: 300, Wrap: true } ] },
@@ -1344,7 +1344,7 @@ class ReportTest extends Form {
         const area = new DrawingArea();
         area.Resize(600, 900);
         area.On("Draw", (p, w, h) => doc.PaintDesign(p, w, h, sample));
-        area.Save(File.Join(SCRATCH, "design.png"), 600, 900);
+        area.Save(Path.Join(SCRATCH, "design.png"), 600, 900);
         const drawn = area.Dump();
 
         check("the design draws the heading", drawn.includes('Text "Invoice"'), drawn);
@@ -1361,7 +1361,7 @@ class ReportTest extends Form {
         const area2 = new DrawingArea();
         area2.Resize(300, 400);
         area2.On("Draw", (p, w, h) => placeholder.PaintDesign(p, w, h, {}));
-        area2.Save(File.Join(SCRATCH, "placeholder.png"), 300, 400);
+        area2.Save(Path.Join(SCRATCH, "placeholder.png"), 300, 400);
         check("a missing image is a placeholder, not a throw",
               area2.Dump().includes("Rectangle"), area2.Dump());
         area2.Delete();
@@ -1402,7 +1402,7 @@ class ReportTest extends Form {
         this.Rep.Data     = rows(1, 20);
         this.Rep.Page     = 2;
 
-        const at  = (name) => File.Join(SCRATCH, name);
+        const at  = (name) => Path.Join(SCRATCH, name);
         const pdf = at("printed.pdf");
 
         this.moved = [];
@@ -1514,7 +1514,7 @@ class ReportTest extends Form {
         const c = new Chart();
         c.Height = 120;
         this.Add(c);
-        const png  = File.Join(SCRATCH, "chart.png");
+        const png  = Path.Join(SCRATCH, "chart.png");
         const draw = () => { c.Save(png, 400, 240); return c.Canvas.Dump(); };
         const drew = (name) => {
             try { draw(); passed++; } catch (e) { failures.push(`${name}: ${e.message}`); }
@@ -1656,7 +1656,7 @@ class ReportTest extends Form {
         const show = (doc, w, h) => {
             pane.On("Draw", null);
             pane.On("Draw", (p, pw, ph) => doc.Paint(p, pw, ph));
-            pane.Save(File.Join(SCRATCH, "chart-format.png"), w, h);
+            pane.Save(Path.Join(SCRATCH, "chart-format.png"), w, h);
             return pane.Dump();
         };
 

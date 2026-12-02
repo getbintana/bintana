@@ -385,12 +385,12 @@ export class Data {
                 id = `odbc:${spec.connection}\u0001${spec.user || ""}`;
             } else {
                 if (!spec.path) return null;
-                abs = File.Absolute(File.Join(project, spec.path));
+                abs = Path.Absolute(Path.Join(project, spec.path));
                 id = abs;
             }
             let db = found.get(id);
             if (!db) {
-                db = { name: name || File.Stem(abs), path: abs, id,
+                db = { name: name || Path.Stem(abs), path: abs, id,
                        kind, file: file || "",
                        connection: spec.connection || "", user: spec.user || "",
                        passwordEnv: spec.passwordEnv || "",
@@ -406,9 +406,9 @@ export class Data {
         };
 
         for (const file of ide.classes.files) {
-            if (!File.IsExtension(file, "form")) continue;
+            if (!Path.IsExtension(file, "form")) continue;
             try {
-                const doc = File.LoadJson(File.Join(project, file));
+                const doc = File.LoadJson(Path.Join(project, file));
                 if (doc) forms.push({ file, doc });
             } catch (e) {
                 /* A form that cannot be read is the checker's to report; the
@@ -419,12 +419,12 @@ export class Data {
         /* The declared connections first, so a `.conn` names the database the
          * forms then map records onto. */
         for (const file of ide.classes.files) {
-            if (!File.IsExtension(file, "conn")) continue;
+            if (!Path.IsExtension(file, "conn")) continue;
             let doc;
-            try { doc = File.LoadJson(File.Join(project, file)); }
+            try { doc = File.LoadJson(Path.Join(project, file)); }
             catch (e) { doc = null; }
             if (!doc) continue;
-            add(File.Stem(file), { kind: doc.kind, path: doc.path,
+            add(Path.Stem(file), { kind: doc.kind, path: doc.path,
                                        connection: doc.connection, user: doc.user,
                                        passwordEnv: doc.password_env }, file);
         }
@@ -453,7 +453,7 @@ export class Data {
 
                 db.models.push({
                     part:   part.name || "",
-                    form:   form.doc.class || File.Stem(form.file),
+                    form:   form.doc.class || Path.Stem(form.file),
                     record: props.Record || "",
                     table:  props.TableName || props.Record || "",
                 });
@@ -463,9 +463,9 @@ export class Data {
         /* And a database the project keeps without declaring it, which is how
          * an example or a one-file tool usually starts. */
         for (const file of ide.classes.files) {
-            const ext = File.Extension(file).toLowerCase();
+            const ext = Path.Extension(file).toLowerCase();
             if (!SQLITE_EXTENSIONS.includes(ext)) continue;
-            add(File.Stem(file), { kind: "sqlite", path: file }, file);
+            add(Path.Stem(file), { kind: "sqlite", path: file }, file);
         }
 
         this.databases.sort((a, b) => Locale.Compare(a.name, b.name));
@@ -561,8 +561,8 @@ export class Data {
         if (db.missing) {
             /* Said relative to the project: the absolute path is one word with
              * no space to wrap at, and it pushed the panels apart. */
-            const shown = this.ide.project && File.Within(db.path, this.ide.project)
-                ? File.Relative(db.path, this.ide.project) : db.path;
+            const shown = this.ide.project && Path.Within(db.path, this.ide.project)
+                ? Path.Relative(db.path, this.ide.project) : db.path;
             this.Message.Text = Locale.Text(
                 "{0} is not there yet. Run the application, or a CREATE TABLE in the console below, to create it.",
                 shown);
@@ -695,9 +695,9 @@ export class Data {
      * has.  Empty when the class is declared in code rather than in a file. */
     recordFile(name) {
         for (const file of this.ide.files) {
-            if (!File.IsExtension(file, "record")) continue;
+            if (!Path.IsExtension(file, "record")) continue;
             try {
-                const doc = File.LoadJson(File.Join(this.ide.project, file));
+                const doc = File.LoadJson(Path.Join(this.ide.project, file));
                 if (doc && doc.class === name) return file;
             } catch (e) {
                 /* not a shape this view can open */
@@ -814,11 +814,11 @@ export class Data {
         let created = false;
         if (db.missing) {
             if (db.kind !== "sqlite" || ROWS_WORDS.includes(firstWord(sql))) {
-                this.say(Locale.Text("{0} is not there yet.", File.Name(db.path)), true);
+                this.say(Locale.Text("{0} is not there yet.", Path.Name(db.path)), true);
                 return;
             }
             try {
-                Directory.Make(File.Parent(db.path));
+                Directory.Make(Path.Parent(db.path));
             } catch (e) {
                 this.say(e.message || String(e), true);
                 return;
@@ -912,11 +912,11 @@ export class Data {
         if (!this.resultRows.length) return;
 
         Dialog.SaveFile(Locale.Text("Export rows"), {
-            Folder:  File.Parent(File.Absolute(this.ide.project)),
+            Folder:  Path.Parent(Path.Absolute(this.ide.project)),
             Name:    "rows.csv",
             Filters: [[Locale.Text("All files"), "*"]],
         }, (path) => {
-            const out = File.Extension(path) ? path : `${path}.csv`;
+            const out = Path.Extension(path) ? path : `${path}.csv`;
             try {
                 if (this.writeRows(out))
                     this.say(Locale.Text("Exported to {0}", out));

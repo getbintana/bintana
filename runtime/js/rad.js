@@ -550,7 +550,7 @@ Locale.Duration = function (seconds, options = undefined) {
  * should stop an application from starting.
  * ---------------------------------------------------------------------- */
 
-const SETTINGS_FILE = File.Join(Application.ConfigDirectory, "settings.json");
+const SETTINGS_FILE = Path.Join(Application.ConfigDirectory, "settings.json");
 
 let settingsCache = null;
 
@@ -1415,9 +1415,9 @@ class ConnectionPart extends FormPart {
                                     "set Driver to Odbc, or give only Path");
                 if (!this._path)
                     throw new Error("Connection: Path is empty");
-                this._db = Database.Sqlite(File.IsAbsolute(this._path)
+                this._db = Database.Sqlite(Path.IsAbsolute(this._path)
                                                ? this._path
-                                               : File.Join(Application.Directory,
+                                               : Path.Join(Application.Directory,
                                                            this._path));
             }
         }
@@ -2532,7 +2532,7 @@ class SmtpClient {
         if (typeof a === "string") a = { Path: a };
         if (!a || typeof a !== "object")
             throw new TypeError("SmtpClient.Send: an attachment is a path or { Name, Path|Bytes, Type }");
-        const name = a.Name !== undefined ? String(a.Name) : (a.Path ? File.Stem(a.Path) : "");
+        const name = a.Name !== undefined ? String(a.Name) : (a.Path ? Path.Stem(a.Path) : "");
         if (!name || /[\r\n"]/.test(name))
             throw new TypeError("SmtpClient.Send: an attachment needs a name without quotes or newlines");
         let bytes;
@@ -3308,7 +3308,7 @@ const zoneReader = (() => {
     function load(who, id) {
         checkId(who, id);
         const dir  = directory(who);
-        const path = File.Join(dir, id);
+        const path = Path.Join(dir, id);
         let z = zones.get(path);
         if (z) return z;
 
@@ -3361,7 +3361,7 @@ const zoneReader = (() => {
     }
 
     function rows(dir, name) {
-        const path = File.Join(dir, name);
+        const path = Path.Join(dir, name);
         if (!File.Exists(path)) return [];
         return File.Load(path).split("\n")
             .filter((l) => l.length > 0 && l[0] !== "#")
@@ -3401,7 +3401,7 @@ const zoneReader = (() => {
                 });
             }
 
-        const zi = File.Join(dir, "tzdata.zi");
+        const zi = Path.Join(dir, "tzdata.zi");
         if (File.Exists(zi))
             for (const l of File.Load(zi).split("\n"))
                 if (l.startsWith("L ")) {
@@ -3939,11 +3939,11 @@ function runTests(found, filter, json) {
     const queue  = [];
     let passed   = 0, failed = 0;
     const say    = (o) => Console.WriteLine(JSON.stringify(o));
-    /* `File.Relative`, not a slice: it writes `/` on every platform, which is
+    /* `Path.Relative`, not a slice: it writes `/` on every platform, which is
      * what the IDE keys its tree by -- the slice kept Windows' `\` and the IDE
      * threw on `tests\InvoiceTest.js` (2026-11-12). */
-    const rel    = (f) => File.Within(f, Application.Directory)
-                         ? File.Relative(f, Application.Directory) : f;
+    const rel    = (f) => Path.Within(f, Application.Directory)
+                         ? Path.Relative(f, Application.Directory) : f;
 
     for (const t of found) {
         if (!t.Class) {
@@ -4438,7 +4438,7 @@ function expandReplacement(spec, match, subject) {
  *
  * A group that did not take part reads `""`, which is the same answer this
  * runtime gives everywhere else for *there is none* (`Locale.Current`,
- * `Application.Version`, `File.Extension`).  Telling that apart from a group
+ * `Application.Version`, `Path.Extension`).  Telling that apart from a group
  * that matched nothing is a question about the pattern, not about the match.
  */
 class Match {

@@ -112,7 +112,7 @@ class Agenda extends Form {
     shown = "";
 
     Form_Open() {
-        const path = File.Join(Application.Directory, "agenda.json");
+        const path = Path.Join(Application.Directory, "agenda.json");
 
         try {
             const book = File.LoadJson(path);

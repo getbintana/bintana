@@ -7,7 +7,7 @@
  * stable across hosts (lengths and sizes, not pixels or font metrics).
  */
 function Main() {
-    const dir = File.Join(Environment.TempDirectory,
+    const dir = Path.Join(Environment.TempDirectory,
                            `bta-draw-${Environment.ProcessId}`);
     Directory.Make(dir);
     const png = Drawing.ToPng(200, 100, (p, w, h) => {
@@ -18,12 +18,12 @@ function Main() {
         p.MoveTo(0, 0);
         p.LineTo(w, h);
         p.Stroke();
-        p.Image(File.Join(Application.Directory, "mark.png"), 8, 8, 40, 24);
+        p.Image(Path.Join(Application.Directory, "mark.png"), 8, 8, 40, 24);
         p.Text("draw", 12, 70);
     });
     Console.WriteLine(`png-bytes ${png.Length > 100}`);
 
-    const file = File.Join(dir, "out.png");
+    const file = Path.Join(dir, "out.png");
     Drawing.Save(file, 200, 100, (p, w, h) => {
         p.Color = "blue";
         p.Rectangle(0, 0, w, h);
@@ -32,11 +32,11 @@ function Main() {
     const picture = Bitmap.Load(file);
     Console.WriteLine(`png-size ${picture.Width}x${picture.Height}`);
 
-    const pdf = File.Join(dir, "out.pdf");
+    const pdf = Path.Join(dir, "out.pdf");
     Drawing.SavePdf(pdf, 200, 100, 1, (p, page, w, h) => {
         p.Color = "black";
         p.Text(`page ${page}`, 10, 20);
-        p.Image(File.Join(Application.Directory, "mark.png"), 10, 30, 40, 24);
+        p.Image(Path.Join(Application.Directory, "mark.png"), 10, 30, 40, 24);
     });
     Console.WriteLine(`pdf ${File.Info(pdf).Type}`);
     Console.WriteLine(`text ${Text.Width("draw") > 0}`);

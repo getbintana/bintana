@@ -93,7 +93,7 @@ export class Translations {
         this.ide = ide;
     }
 
-    get dir() { return File.Join(this.ide.project, "po"); }
+    get dir() { return Path.Join(this.ide.project, "po"); }
 
     /* ------------------------------------------------------ reading, writing */
 
@@ -130,7 +130,7 @@ export class Translations {
 
     /* Is this file one of the catalogues? */
     static isCatalogue(file) {
-        const ext = File.Extension(file || "").toLowerCase();
+        const ext = Path.Extension(file || "").toLowerCase();
         return ext === "po" || ext === "pot";
     }
 
@@ -138,7 +138,7 @@ export class Translations {
      * translations in it by definition, so editing one is not a thing to offer:
      * what it is for is starting a `.po`. */
     static isTemplate(file) {
-        return File.IsExtension(file || "", "pot");
+        return Path.IsExtension(file || "", "pot");
     }
 
     /* ------------------------------------------------- starting a catalogue */
@@ -148,7 +148,7 @@ export class Translations {
     templateFile() {
         if (!this.ide.project || !File.IsDir(this.dir)) return "";
         const found = Directory.List(this.dir, "*.pot");
-        return found.length ? File.Join("po", found[0]) : "";
+        return found.length ? Path.Join("po", found[0]) : "";
     }
 
     /*
@@ -201,7 +201,7 @@ export class Translations {
      * predictable if one ever is not.
      */
     createFrom(template, then) {
-        const have = Directory.List(this.dir, "*.po").map((n) => File.Stem(n));
+        const have = Directory.List(this.dir, "*.po").map((n) => Path.Stem(n));
         const hint = have.length ? ` Already here: ${have.join(", ")}.` : "";
 
         this.ide.newTranslationAsk =
@@ -215,7 +215,7 @@ export class Translations {
                 Message.Error("{0} is not a locale name. Use a code like es, pt_BR or zh_Hans -- it is what the file is named after, and what the desktop is matched against.", lang);
                 return;
             }
-            const path = File.Join(this.dir, `${lang}.po`);
+            const path = Path.Join(this.dir, `${lang}.po`);
             if (File.Exists(path)) {
                 Message.Error("This project already has {0}.po.", lang);
                 return;
@@ -223,7 +223,7 @@ export class Translations {
 
             let entries;
             try {
-                entries = Locale.Read(File.Join(this.ide.project, template));
+                entries = Locale.Read(Path.Join(this.ide.project, template));
             } catch (e) {
                 Message.Error("Cannot read {0}: {1}", template, e.message);
                 return;
@@ -248,7 +248,7 @@ export class Translations {
 
             Locale.Write(path, entries);
             Logger.Info(`new catalogue: po/${lang}.po`);
-            if (then) then(File.Join("po", `${lang}.po`));
+            if (then) then(Path.Join("po", `${lang}.po`));
         });
     }
 
@@ -284,7 +284,7 @@ export class Translations {
             return;
         }
 
-        const path = File.Join(this.ide.project, file);
+        const path = Path.Join(this.ide.project, file);
         try {
             Exec([cmd, path]);
             Logger.Info(`${cmd} ${path}`);
@@ -354,7 +354,7 @@ export class Translations {
         }
 
         Directory.Make(this.dir);
-        const pot = File.Join(this.dir, `${File.Name(this.ide.project)}.pot`);
+        const pot = Path.Join(this.dir, `${Path.Name(this.ide.project)}.pot`);
         this.writeTemplate(pot, found);
 
         for (const line of this.ide.strings.warnings) Logger.Warning(line);
@@ -386,7 +386,7 @@ export class Translations {
                 this.report(found, done, pot);
                 return;
             }
-            const po = File.Join(this.dir, cats[i]);
+            const po = Path.Join(this.dir, cats[i]);
             Exec(["msgmerge", "--update", "--backup=none", "--quiet", po, pot],
                  (line) => Logger.Info(`msgmerge: ${line}`),
                  (code) => {
@@ -427,7 +427,7 @@ export class Translations {
                                      "{0} strings extracted.", found.length)];
 
         if (merged.length) lines.push(Locale.Text("Updated: {0}.", merged.join(", ")));
-        else               lines.push(Locale.Text("Template written to {0}.", File.Name(pot)));
+        else               lines.push(Locale.Text("Template written to {0}.", Path.Name(pot)));
         const glance = lines.length;
 
         /* When msgmerge is missing there is nothing broken -- the template is
@@ -449,7 +449,7 @@ export class Translations {
          * Counted the way the catalogue editor marks them -- empty or fuzzy.
          */
         for (const name of merged) {
-            const todo = Translations.pending(File.Join(this.dir, name));
+            const todo = Translations.pending(Path.Join(this.dir, name));
             if (todo) lines.push(Locale.Plural(
                 "{1}: {0} string to translate (double-click it among the project's files).",
                 "{1}: {0} strings to translate (double-click it among the project's files).",
@@ -477,7 +477,7 @@ export class Translations {
                        "# Written by the Bintana IDE: Project > Update translations.",
                        "#"],
             msgid: "",
-            forms: [`Project-Id-Version: ${File.Name(this.ide.project)}\n` +
+            forms: [`Project-Id-Version: ${Path.Name(this.ide.project)}\n` +
                     "MIME-Version: 1.0\n" +
                     "Content-Type: text/plain; charset=UTF-8\n" +
                     "Content-Transfer-Encoding: 8bit\n" +

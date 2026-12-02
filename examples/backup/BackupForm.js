@@ -54,7 +54,7 @@ class BackupForm extends Form {
         const [from, to] = Application.Arguments;
 
         TxtSource.Text = from || Environment.HomeDirectory;
-        TxtTarget.Text = to || File.Join(Environment.HomeDirectory, "Backup");
+        TxtTarget.Text = to || Path.Join(Environment.HomeDirectory, "Backup");
         LblStatus.Text = Locale.Text("Choose a folder and press Back up.");
 
         /* Two arguments is a request to start, which is also how this is run
@@ -97,7 +97,7 @@ class BackupForm extends Form {
         /* Copies written *inside* what is being copied are copied in turn, and
          * the run never ends -- so it is refused before anything is made, not
          * discovered at the thousandth file. */
-        if (File.Within(dst, src)) {
+        if (Path.Within(dst, src)) {
             Message.Error("The copies cannot go inside the folder they are copies of.");
             return;
         }

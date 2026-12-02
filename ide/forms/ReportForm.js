@@ -625,8 +625,8 @@ export class ReportForm extends Form {
             { Filters: [[Locale.Text("Images"), "*.png *.jpg *.jpeg *.webp *.svg *.bmp *.tif *.tiff"]] },
             (path) => {
                 if (!this.target) return;
-                this.target.File = this.project && File.Within(path, this.project)
-                    ? File.Relative(path, this.project) : path;
+                this.target.File = this.project && Path.Within(path, this.project)
+                    ? Path.Relative(path, this.project) : path;
                 delete this.target.Bytes;
                 if (this.rows.File) this.rows.File.Text = this.target.File;
                 this.refreshSheet();
@@ -812,8 +812,8 @@ export class ReportForm extends Form {
             Dialog.OpenFile(Locale.Text("Choose an image"),
                 { Filters: [[Locale.Text("Images"), "*.png *.jpg *.jpeg *.webp *.svg *.bmp *.tif *.tiff"]] },
                 (path) => {
-                    const file = this.project && File.Within(path, this.project)
-                        ? File.Relative(path, this.project) : path;
+                    const file = this.project && Path.Within(path, this.project)
+                        ? Path.Relative(path, this.project) : path;
                     this.addElement(band, kind, file);
                 });
             return;

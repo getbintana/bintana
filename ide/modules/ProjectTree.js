@@ -231,7 +231,7 @@ export class ProjectTree {
      * and a tree that showed it would be mostly it.
      */
     addRealFolder(folder, parentKey) {
-        const here = folder ? File.Join(this.ide.project, folder) : this.ide.project;
+        const here = folder ? Path.Join(this.ide.project, folder) : this.ide.project;
 
         let names;
         try { names = Directory.List(here); } catch (e) { return; }
@@ -240,7 +240,7 @@ export class ProjectTree {
                              .map((n) => ({
                                  name: n,
                                  rel:  folder ? `${folder}/${n}` : n,
-                                 dir:  File.IsDir(File.Join(here, n)),
+                                 dir:  File.IsDir(Path.Join(here, n)),
                              }))
                              /* Folders first, and then the order this desktop puts names
                               * in. This was `localeCompare`, which on this engine is a
@@ -265,7 +265,7 @@ export class ProjectTree {
              * why `Info` exists. The tree's own icons stay for what the desktop
              * has nothing for.
              */
-            const info = File.Info(File.Join(here, entry.name));
+            const info = File.Info(Path.Join(here, entry.name));
             const icon = (info && info.Icon) || this.icon("file");
 
             this.addFile(entry.rel, entry.name, parentKey, icon);
@@ -493,7 +493,7 @@ export class ProjectTree {
         const catKey = (base) => (scope ? `cat:${base}:${scope}` : `cat:${base}`);
 
         const paired = [];
-        const forms  = here.filter((f) => File.IsExtension(f, "form"));
+        const forms  = here.filter((f) => Path.IsExtension(f, "form"));
 
         const groups = [
             { key: catKey("forms"),      text: Locale.Text("Forms"), icon: "forms",
@@ -516,7 +516,7 @@ export class ProjectTree {
                  * that is what `startup` has to name to be found. */
                 const starts = this.ide.startupClass &&
                                this.ide.qualifiedName(form) === this.ide.startupClass;
-                this.addFile(group, File.Stem(form), cat.key,
+                this.addFile(group, Path.Stem(form), cat.key,
                                   this.icon(starts ? "startup" : "form"));
                 this.byKey[group] = form;
                 this.tip(group, form);
@@ -533,7 +533,7 @@ export class ProjectTree {
         }
 
         const loose = here.filter((f) => !paired.includes(f));
-        const ext   = (f) => File.Extension(f).toLowerCase();
+        const ext   = (f) => Path.Extension(f).toLowerCase();
         const mods  = loose.filter((f) => ext(f) === "js");
         /* Every catalogue the project has, at the top, whichever folder it is
          * in -- `po/` is a place the runtime looks in rather than a shape the
@@ -560,7 +560,7 @@ export class ProjectTree {
         if (mods.length) {
             this.node(catKey("mods"), Locale.Text("Modules"), parentKey,
                               this.icon("mods"));
-            for (const f of mods) this.addLeaf(f, File.Name(f), catKey("mods"), "code");
+            for (const f of mods) this.addLeaf(f, Path.Name(f), catKey("mods"), "code");
         }
 
         /*
@@ -577,7 +577,7 @@ export class ProjectTree {
             this.node(catKey("langs"), Locale.Text("Translations"), parentKey,
                               this.icon("langs"));
             for (const f of langs)
-                this.addLeaf(f, File.Name(f), catKey("langs"), "catalogue");
+                this.addLeaf(f, Path.Name(f), catKey("langs"), "catalogue");
         }
         /*
          * Images get their own category for the reason the catalogues do: they
@@ -598,7 +598,7 @@ export class ProjectTree {
             this.node(catKey("images"), Locale.Text("Images"), parentKey,
                               this.icon("images"));
             for (const f of pics)
-                this.addLeaf(f, File.Name(f), catKey("images"), "image");
+                this.addLeaf(f, Path.Name(f), catKey("images"), "image");
         }
         /*
          * And the sounds, the same reason once more: the project ships them,
@@ -612,7 +612,7 @@ export class ProjectTree {
             this.node(catKey("sounds"), Locale.Text("Sounds"), parentKey,
                               this.icon("sounds"));
             for (const f of sounds)
-                this.addLeaf(f, File.Name(f), catKey("sounds"), "sound");
+                this.addLeaf(f, Path.Name(f), catKey("sounds"), "sound");
         }
         /*
          * And the documents, for the third time the same reason: a `.md` is
@@ -625,24 +625,24 @@ export class ProjectTree {
             this.node(catKey("docs"), Locale.Text("Documents"), parentKey,
                               this.icon("docs"));
             for (const f of docs)
-                this.addLeaf(f, File.Name(f), catKey("docs"), "document");
+                this.addLeaf(f, Path.Name(f), catKey("docs"), "document");
         }
         if (records.length) {
             this.node(catKey("records"), Locale.Text("Records"), parentKey,
                               this.icon("records"));
             for (const f of records)
-                this.addLeaf(f, File.Name(f), catKey("records"), "records");
+                this.addLeaf(f, Path.Name(f), catKey("records"), "records");
         }
         if (conns.length) {
             this.node(catKey("conns"), Locale.Text("Connections"), parentKey,
                               this.icon("conns"));
             for (const f of conns)
-                this.addLeaf(f, File.Name(f), catKey("conns"), "conn");
+                this.addLeaf(f, Path.Name(f), catKey("conns"), "conn");
         }
         if (rest.length) {
             this.node(catKey("other"), Locale.Text("Other"), parentKey,
                               this.icon("other"));
-            for (const f of rest) this.addLeaf(f, File.Name(f), catKey("other"), "file");
+            for (const f of rest) this.addLeaf(f, Path.Name(f), catKey("other"), "file");
         }
     }
 

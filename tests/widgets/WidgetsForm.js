@@ -9,7 +9,7 @@
 
 /* Tagged with what the runner passed -- its pid -- so two suites at once do not
  * share a scratch directory.  See tests/run.sh. */
-const SCRATCH = File.Join(Environment.TempDirectory,
+const SCRATCH = Path.Join(Environment.TempDirectory,
     `bta-test-widgets${Application.Arguments[0] ? `-${Application.Arguments[0]}` : ""}`);
 
 /*
@@ -34,7 +34,7 @@ const LOOPBACK = 60000;
 
 /* The pictures this project ships, for the tests that need a real file: a
  * `Picture`, an `Image`, and a drawing that puts one down. */
-const IMAGES = File.Join(Application.Directory, "images");
+const IMAGES = Path.Join(Application.Directory, "images");
 
 let passed = 0;
 const failures = [];
@@ -132,7 +132,7 @@ function zipBuild(entries, extra) {
  * first.
  */
 function sofficeProfile(home) {
-    return `-env:UserInstallation=file://${File.Join(home, "libreoffice")}`;
+    return `-env:UserInstallation=file://${Path.Join(home, "libreoffice")}`;
 }
 
 function sofficeCsv(file, outdir, home) {
@@ -1130,7 +1130,7 @@ class WidgetsForm extends Form {
               Dictionary.Keys(original.properties)[0] === "Arrangement",
               JSON.stringify(Dictionary.Keys(original.properties)));
 
-        const path = File.Join(Application.Directory, "RoundTrip.form");
+        const path = Path.Join(Application.Directory, "RoundTrip.form");
         this.SaveForm(path);
 
         let reloaded;
@@ -1672,7 +1672,7 @@ class WidgetsForm extends Form {
         area.Name = "MissingArgsArea";
         area.Resize(80, 40);
         this.missingArgs = [];
-        area.Save(File.Join(SCRATCH, "missing-args.png"), 80, 40);
+        area.Save(Path.Join(SCRATCH, "missing-args.png"), 80, 40);
         eq("the painter's own refusals are asserted", this.missingArgs.length, 5);
         for (const line of this.missingArgs)
             check(line.startsWith("ok"), line);
@@ -1725,7 +1725,7 @@ class WidgetsForm extends Form {
      */
     testStrictArgs() {
         const bad = { toString() { throw new Error("boom"); } };
-        const target = File.Join(SCRATCH, "strict.txt");
+        const target = Path.Join(SCRATCH, "strict.txt");
 
         throws("File.Save refuses a path that is not a string",
                () => File.Save(undefined, "x"));
@@ -2562,15 +2562,15 @@ class WidgetsForm extends Form {
      * at once. Skipped, never failed, without `xdotool`.
      */
     testMessageWindow() {
-        const proj = File.Join(SCRATCH, "message-window");
+        const proj = Path.Join(SCRATCH, "message-window");
         Directory.Make(proj);
-        File.SaveJson(File.Join(proj, "project.btp"),
+        File.SaveJson(Path.Join(proj, "project.btp"),
                       { id: "io.github.getbintana.test.MessageWindow",
                         name: "MsgWindowTest", startup: "Form1", sources: ["Form1.js"] });
-        File.SaveJson(File.Join(proj, "Form1.form"),
+        File.SaveJson(Path.Join(proj, "Form1.form"),
                       { format: "bintana-form/1", class: "Form1",
                         properties: { Width: 300, Height: 200, Text: "Owner" } });
-        File.Save(File.Join(proj, "Form1.js"),
+        File.Save(Path.Join(proj, "Form1.js"),
                   "class Form1 extends Form {\n" +
                   "    Form_Open() {\n" +
                   "        const dir = Application.Directory;\n" +
@@ -2599,18 +2599,18 @@ class WidgetsForm extends Form {
         /* Its name has a Spanish entry: the IDE's own did, and its messages
          * still said the untranslated `name` over a window that said the
          * translated one. */
-        Directory.Make(File.Join(proj, "po"));
-        File.Save(File.Join(proj, "po", "es.po"),
+        Directory.Make(Path.Join(proj, "po"));
+        File.Save(Path.Join(proj, "po", "es.po"),
                   'msgid ""\nmsgstr ""\n"Content-Type: text/plain; charset=UTF-8\\n"\n\n' +
                   'msgid "MsgWindowTest"\nmsgstr "VentanaDePrueba"\n');
 
         /* The console host first: no window, nothing to wait for. */
-        const con = File.Join(SCRATCH, "message-console");
+        const con = Path.Join(SCRATCH, "message-console");
         Directory.Make(con);
-        File.SaveJson(File.Join(con, "project.btp"),
+        File.SaveJson(Path.Join(con, "project.btp"),
                       { id: "io.github.getbintana.test.MessageConsole",
                         name: "msgconsole", main: "Main", sources: ["Main.js"] });
-        File.Save(File.Join(con, "Main.js"),
+        File.Save(Path.Join(con, "Main.js"),
                   "function Main() {\n" +
                   "    Message.Info('one {0}', 1, () => Console.WriteLine('done one'));\n" +
                   "    Console.WriteLine('after');\n" +
@@ -2626,9 +2626,9 @@ class WidgetsForm extends Form {
             return;
         }
         for (const gone of ["ready", "out", "late", "ready-es"])
-            if (File.Exists(File.Join(proj, gone))) File.Delete(File.Join(proj, gone));
+            if (File.Exists(Path.Join(proj, gone))) File.Delete(Path.Join(proj, gone));
 
-        const script = File.Join(proj, "run.sh");
+        const script = Path.Join(proj, "run.sh");
         File.Save(script,
                   "bin=$1; dir=$2\n" +
                   "\"$bin\" \"$dir\" &\n" +
@@ -2660,13 +2660,13 @@ class WidgetsForm extends Form {
         const size = /size=(\d+)x(\d+)/.exec(out);
         check("...wide enough to read, not the size of its button",
               size !== null && Number(size[1]) >= 250, out);
-        eq("Escape closed it and done ran", File.Exists(File.Join(proj, "out"))
-           ? File.Load(File.Join(proj, "out")) : "", "done");
+        eq("Escape closed it and done ran", File.Exists(Path.Join(proj, "out"))
+           ? File.Load(Path.Join(proj, "out")) : "", "done");
         check("...and done could quit the program", out.includes("child=0"), out);
         check("quitting with a message open ends with the program's own code",
               out.includes("quit=3"), out);
         check("...and the done of a message nobody closed is not called",
-              !File.Exists(File.Join(proj, "late")), out);
+              !File.Exists(Path.Join(proj, "late")), out);
         check("a message is titled with the name's translation when there is one",
               /found_es=\d+/.test(out), out);
     }
@@ -2677,15 +2677,15 @@ class WidgetsForm extends Form {
             return;
         }
 
-        const proj = File.Join(SCRATCH, "key-preview");
+        const proj = Path.Join(SCRATCH, "key-preview");
         Directory.Make(proj);
-        File.SaveJson(File.Join(proj, "project.btp"),
+        File.SaveJson(Path.Join(proj, "project.btp"),
                       { id: "io.github.getbintana.test.KeyPreview",
                         name: "keypreview", startup: "Form1", sources: ["Form1.js"] });
-        File.SaveJson(File.Join(proj, "Form1.form"),
+        File.SaveJson(Path.Join(proj, "Form1.form"),
                       { format: "bintana-form/1", class: "Form1",
                         properties: { Width: 400, Height: 240 } });
-        File.Save(File.Join(proj, "Form1.js"),
+        File.Save(Path.Join(proj, "Form1.js"),
                   "class Form1 extends Form {\n" +
                   "    Form_Open() {\n" +
                   "        const ed = new SourceEditor();\n" +
@@ -2708,9 +2708,9 @@ class WidgetsForm extends Form {
                   "    Ed_KeyPress(key) { this.press.push(key); return false; }\n" +
                   "}\n");
         for (const gone of ["ready", "out.json"])
-            if (File.Exists(File.Join(proj, gone))) File.Delete(File.Join(proj, gone));
+            if (File.Exists(Path.Join(proj, gone))) File.Delete(Path.Join(proj, gone));
 
-        const script = File.Join(proj, "run.sh");
+        const script = Path.Join(proj, "run.sh");
         File.Save(script,
                   "bin=$1; dir=$2\n" +
                   "export GTK_A11Y=none\n" +
@@ -2728,8 +2728,8 @@ class WidgetsForm extends Form {
                               { Timeout: 60000 });
         check("the child ended by itself", ran.Output.includes("child=0"), ran.Output);
 
-        const got = File.Exists(File.Join(proj, "out.json"))
-            ? File.LoadJson(File.Join(proj, "out.json")) : null;
+        const got = File.Exists(Path.Join(proj, "out.json"))
+            ? File.LoadJson(Path.Join(proj, "out.json")) : null;
         check("and said what it heard", got !== null, ran.Output);
         if (!got) return;
 
@@ -2763,15 +2763,15 @@ class WidgetsForm extends Form {
             return;
         }
 
-        const proj = File.Join(SCRATCH, "table-multi-keys");
+        const proj = Path.Join(SCRATCH, "table-multi-keys");
         Directory.Make(proj);
-        File.SaveJson(File.Join(proj, "project.btp"),
+        File.SaveJson(Path.Join(proj, "project.btp"),
                       { id: "io.github.getbintana.test.TableMultiKeys",
                         name: "tablemultikeys", startup: "Form1", sources: ["Form1.js"] });
-        File.SaveJson(File.Join(proj, "Form1.form"),
+        File.SaveJson(Path.Join(proj, "Form1.form"),
                       { format: "bintana-form/1", class: "Form1",
                         properties: { Width: 420, Height: 300 } });
-        File.Save(File.Join(proj, "Form1.js"), `
+        File.Save(Path.Join(proj, "Form1.js"), `
 class Form1 extends Form {
     Form_Open() {
         const t = new TableView();
@@ -2826,13 +2826,13 @@ class Form1 extends Form {
         for (const gone of Directory.List(proj))
             if (!gone.endsWith(".js") && !gone.endsWith(".json") &&
                 !gone.endsWith(".form") && !gone.endsWith(".btp"))
-                File.Delete(File.Join(proj, gone));
+                File.Delete(Path.Join(proj, gone));
         for (const gone of ["geom", "out.json"])
-            if (File.Exists(File.Join(proj, gone))) File.Delete(File.Join(proj, gone));
+            if (File.Exists(Path.Join(proj, gone))) File.Delete(Path.Join(proj, gone));
 
         /* `snap k` asks the child for a snapshot and waits for it to answer, so
          * a gesture's effect is read once GTK has had it and not on a guess. */
-        const script = File.Join(proj, "run.sh");
+        const script = Path.Join(proj, "run.sh");
         File.Save(script,
                   "bin=$1; dir=$2\n" +
                   "export GTK_A11Y=none\n" +
@@ -2860,8 +2860,8 @@ class Form1 extends Form {
                               { Timeout: 60000 });
         check("the child ended by itself", ran.Output.includes("child=0"), ran.Output);
 
-        const got = File.Exists(File.Join(proj, "out.json"))
-            ? File.LoadJson(File.Join(proj, "out.json")) : null;
+        const got = File.Exists(Path.Join(proj, "out.json"))
+            ? File.LoadJson(Path.Join(proj, "out.json")) : null;
         check("and said what it saw", got !== null, ran.Output);
         if (!got) return;
 
@@ -3070,15 +3070,15 @@ class Form1 extends Form {
             return;
         }
 
-        const proj = File.Join(SCRATCH, "fold-click");
+        const proj = Path.Join(SCRATCH, "fold-click");
         Directory.Make(proj);
-        File.SaveJson(File.Join(proj, "project.btp"),
+        File.SaveJson(Path.Join(proj, "project.btp"),
                       { id: "io.github.getbintana.test.FoldClick",
                         name: "foldclick", startup: "Form1", sources: ["Form1.js"] });
-        File.SaveJson(File.Join(proj, "Form1.form"),
+        File.SaveJson(Path.Join(proj, "Form1.form"),
                       { format: "bintana-form/1", class: "Form1",
                         properties: { Width: 400, Height: 240 } });
-        File.Save(File.Join(proj, "Form1.js"),
+        File.Save(Path.Join(proj, "Form1.js"),
                   "class Form1 extends Form {\n" +
                   "    Form_Open() {\n" +
                   "        const ed = new SourceEditor();\n" +
@@ -3102,13 +3102,13 @@ class Form1 extends Form {
                   "    }\n" +
                   "}\n");
         for (const gone of ["ready", "out.json", "step1", "step2", "step3"])
-            if (File.Exists(File.Join(proj, gone))) File.Delete(File.Join(proj, gone));
+            if (File.Exists(Path.Join(proj, gone))) File.Delete(Path.Join(proj, gone));
 
         /* Three stages.  The margin's marker closes the block.  The dots after
          * the line -- somewhere along it, the script walks it -- open it again.
          * And then the same walk keeps clicking where the dots were: a chip that
          * was left behind, and clickable, would close it again and say so. */
-        const script = File.Join(proj, "run.sh");
+        const script = Path.Join(proj, "run.sh");
         File.Save(script,
                   "bin=$1; dir=$2\n" +
                   "export GTK_A11Y=none\n" +
@@ -3132,8 +3132,8 @@ class Form1 extends Form {
                               { Timeout: 60000 });
         check("the child ended by itself", ran.Output.includes("child=0"), ran.Output);
 
-        const got = File.Exists(File.Join(proj, "out.json"))
-            ? File.LoadJson(File.Join(proj, "out.json")) : null;
+        const got = File.Exists(Path.Join(proj, "out.json"))
+            ? File.LoadJson(Path.Join(proj, "out.json")) : null;
         check("a click on the marker raised FoldChange", got !== null, ran.Output);
         if (!got) return;
 
@@ -5247,8 +5247,8 @@ class Form1 extends Form {
      * tree otherwise writes a table of guesses for.
      */
     testFileInfo() {
-        const js  = File.Join(Application.Directory, "WidgetsForm.js");
-        const png = File.Join(Application.Directory, "images", "wide.png");
+        const js  = Path.Join(Application.Directory, "WidgetsForm.js");
+        const png = Path.Join(Application.Directory, "images", "wide.png");
 
         const info = File.Info(js);
         check("a file has an info", info !== null);
@@ -5274,7 +5274,7 @@ class Form1 extends Form {
          * times over is not something to wait for.
          */
         Directory.Make(SCRATCH);
-        const stamp = File.Join(SCRATCH, "stamp.txt");
+        const stamp = Path.Join(SCRATCH, "stamp.txt");
         let subsecond = false;
 
         for (let i = 0; i < 5 && !subsecond; i++) {
@@ -5296,10 +5296,10 @@ class Form1 extends Form {
         /* Absent is an ordinary state: asking about a file that is not there is
          * how one finds out that it is not there. */
         eq("and what is not there answers nothing",
-           File.Info(File.Join(Application.Directory, "no-such-file")), null);
+           File.Info(Path.Join(Application.Directory, "no-such-file")), null);
 
         /* --- copying, which Load and Save cannot do ---------------------- */
-        const copy = File.Join(SCRATCH, "copied.png");
+        const copy = Path.Join(SCRATCH, "copied.png");
         Directory.Make(SCRATCH);
         if (File.Exists(copy)) File.Delete(copy);
 
@@ -5318,7 +5318,7 @@ class Form1 extends Form {
          * opened this file in their editor at every run.
          */
         throws("a file that is not there is refused before anything is launched",
-               () => Desktop.OpenFile(File.Join(Application.Directory, "no-such-file")));
+               () => Desktop.OpenFile(Path.Join(Application.Directory, "no-such-file")));
         throws("and so is asking for nothing", () => Desktop.OpenFile());
     }
 
@@ -5339,7 +5339,7 @@ class Form1 extends Form {
         }
 
         const old = Environment.Get("APPDATA");
-        const dir = File.Join(SCRATCH, "shortcut-appdata");
+        const dir = Path.Join(SCRATCH, "shortcut-appdata");
         const id  = "bta-shortcut-test";
 
         Directory.Make(dir);
@@ -5347,7 +5347,7 @@ class Form1 extends Form {
         try {
             eq("the shortcut object is available", Desktop.Shortcut.Available, true);
             check("with a directory of its own",
-                  File.IsAbsolute(Desktop.Shortcut.Directory),
+                  Path.IsAbsolute(Desktop.Shortcut.Directory),
                   Desktop.Shortcut.Directory);
 
             Desktop.Shortcut.Uninstall(id);
@@ -5390,13 +5390,13 @@ class Form1 extends Form {
      */
     testFileWatch() {
         Directory.Make(SCRATCH);
-        const path = File.Join(SCRATCH, "watched.txt");
+        const path = Path.Join(SCRATCH, "watched.txt");
         if (File.Exists(path)) File.Delete(path);
         File.Save(path, "uno\n");
 
         this.watched = [];
         const watch = File.Watch(path, (event, where) => {
-            this.watched.push(`${event} ${File.Name(where)}`);
+            this.watched.push(`${event} ${Path.Name(where)}`);
         });
 
         eq("a watch says what it is watching", watch.Path, path);
@@ -5449,7 +5449,7 @@ class Form1 extends Form {
      * here to assert the second.
      */
     watchStopsItself() {
-        const path = File.Join(SCRATCH, "restarted.txt");
+        const path = Path.Join(SCRATCH, "restarted.txt");
         File.Save(path, "uno\n");
 
         const said = [];
@@ -5486,7 +5486,7 @@ class Form1 extends Form {
      * and showing it well.
      */
     testPicture() {
-        const dir = File.Join(Application.Directory, "images");
+        const dir = Path.Join(Application.Directory, "images");
         const pic = new Picture();
         this.Fixed1.Add(pic);
         pic.Name = "Pic1";
@@ -5495,8 +5495,8 @@ class Form1 extends Form {
         eq("a fresh picture holds nothing", pic.File, "");
         eq("and says so about its size",    pic.SourceWidth, 0);
 
-        pic.File = File.Join(dir, "wide.png");
-        eq("File round-trip", pic.File, File.Join(dir, "wide.png"));
+        pic.File = Path.Join(dir, "wide.png");
+        eq("File round-trip", pic.File, Path.Join(dir, "wide.png"));
 
         /* What the file really is, which is not what the control is: a viewer
          * needs both to say "120 x 80" and to decide what to offer. */
@@ -5519,7 +5519,7 @@ class Form1 extends Form {
            '["Fill","Contain","Cover","ScaleDown"]');
 
         /* Another file replaces what is shown, dimensions and all. */
-        pic.File = File.Join(dir, "tall.png");
+        pic.File = Path.Join(dir, "tall.png");
         eq("a second file is measured too", pic.SourceHeight, 140);
 
         /*
@@ -5529,12 +5529,12 @@ class Form1 extends Form {
          * from a text file with a picture's name.
          */
         throws("a file that does not exist says so",
-               () => { pic.File = File.Join(dir, "nope.png"); });
+               () => { pic.File = Path.Join(dir, "nope.png"); });
         eq("and says it in words of ours",
-           refusal(() => { pic.File = File.Join(dir, "nope.png"); }),
-           `cannot show ${File.Join(dir, "nope.png")}: no such file or directory`);
+           refusal(() => { pic.File = Path.Join(dir, "nope.png"); }),
+           `cannot show ${Path.Join(dir, "nope.png")}: no such file or directory`);
         throws("and one that is not an image either",
-               () => { pic.File = File.Join(Application.Directory, "project.btp"); });
+               () => { pic.File = Path.Join(Application.Directory, "project.btp"); });
         eq("and the last good one is still shown", pic.SourceHeight, 140);
 
         pic.File = "";
@@ -5543,7 +5543,7 @@ class Form1 extends Form {
 
         /* `null` takes it off the same way; a number is a mistake, not a file
          * called "42" in the current folder. */
-        pic.File = File.Join(dir, "wide.png");
+        pic.File = Path.Join(dir, "wide.png");
         pic.File = null;
         eq("null clears it too", pic.File, "");
         eq("and the frame is empty", pic.SourceWidth, 0);
@@ -5562,7 +5562,7 @@ class Form1 extends Form {
          * that the designer can edit it and the `.form` can carry it, and a
          * megabyte of JPEG is neither.
          */
-        const bytes = File.LoadBytes(File.Join(dir, "wide.png"));
+        const bytes = File.LoadBytes(Path.Join(dir, "wide.png"));
 
         pic.LoadBytes(bytes);
         eq("bytes are measured like a file",  pic.SourceWidth, 120);
@@ -5576,7 +5576,7 @@ class Form1 extends Form {
               JSON.stringify(pic.PropertyNames()));
 
         /* The last source wins, whichever way round. */
-        pic.File = File.Join(dir, "tall.png");
+        pic.File = Path.Join(dir, "tall.png");
         eq("a file after bytes replaces them", pic.SourceHeight, 140);
         pic.LoadBytes(bytes);
         eq("and bytes after a file replace it", pic.SourceHeight, 80);
@@ -5587,15 +5587,15 @@ class Form1 extends Form {
         throws("and so are none at all",
                () => { pic.LoadBytes(new Bytes()); });
         throws("and a path, which is the other verb's",
-               () => { pic.LoadBytes(File.Join(dir, "wide.png")); });
+               () => { pic.LoadBytes(Path.Join(dir, "wide.png")); });
         eq("none of which disturbed what is shown", pic.SourceHeight, 80);
 
         pic.File = "";
 
-        pic.File = File.Join(dir, "small.png");
+        pic.File = Path.Join(dir, "small.png");
         pic.Fit  = "Cover";
         eq("what it shows is saved",  pic.Serialize().properties.File,
-           File.Join(dir, "small.png"));
+           Path.Join(dir, "small.png"));
         eq("and how it is fitted too", pic.Serialize().properties.Fit, "Cover");
 
         /* The default stays out, like every other property equal to a fresh
@@ -5631,7 +5631,7 @@ class Form1 extends Form {
          * makes it.
          */
         const zoomed = new Picture();
-        zoomed.File = File.Join(dir, "wide.png");
+        zoomed.File = Path.Join(dir, "wide.png");
         zoomed.Zoom = 2;
         eq("Zoom round-trip", zoomed.Zoom, 2);
 
@@ -5648,7 +5648,7 @@ class Form1 extends Form {
 
             /* And the next file is measured afresh: a viewer showing a second
              * image at the first one's size is the bug this guards. */
-            zoomed.File = File.Join(dir, "tall.png");
+            zoomed.File = Path.Join(dir, "tall.png");
             until("the second one is laid out",
                   () => zoomed.Bounds().Width === 120, () => {
                 eq("another file at the same zoom is its own size times it",
@@ -5675,7 +5675,7 @@ class Form1 extends Form {
      * every transform answers a new one.
      */
     testBitmap() {
-        const b = Bitmap.Load(File.Join(IMAGES, "wide.png"));
+        const b = Bitmap.Load(Path.Join(IMAGES, "wide.png"));
 
         eq("a picture loads", `${b.Width}x${b.Height}`, "120x80");
         eq("and says what it is", String(b), "Bitmap(120x80)");
@@ -5711,12 +5711,12 @@ class Form1 extends Form {
         eq("and reads back as the picture it was",
            `${again.Width}x${again.Height}`, "120x80");
 
-        const out = File.Join(Application.Directory, "bitmap-test.png");
+        const out = Path.Join(Application.Directory, "bitmap-test.png");
         b.Save(out);
         check("Save writes a file", File.Exists(out));
         File.Delete(out);
 
-        throws("a missing file is refused", () => Bitmap.Load(File.Join(Application.Directory,
+        throws("a missing file is refused", () => Bitmap.Load(Path.Join(Application.Directory,
                                                                         "nope.png")));
         throws("bytes that are not a picture are refused",
                () => Bitmap.FromBytes(new Bytes("not a png")));
@@ -5759,13 +5759,13 @@ class Form1 extends Form {
             check(`${helper} is not a global of the program`,
                   !Application.Globals().includes(helper));
 
-        const dir = File.Join(SCRATCH, "prelude-sealed");
+        const dir = Path.Join(SCRATCH, "prelude-sealed");
         Directory.Make(dir);
-        File.Save(File.Join(dir, "project.btp"), JSON.stringify({
+        File.Save(Path.Join(dir, "project.btp"), JSON.stringify({
             id: "io.github.getbintana.test.PreludeSealed",
             name: "sealed", main: "Main", sources: ["Main.js"],
         }));
-        File.Save(File.Join(dir, "Main.js"),
+        File.Save(Path.Join(dir, "Main.js"),
             'const GLOBAL = "mine";\n' +
             'function regexFlags() { return "zz"; }\n' +
             'function csvDetect() { return ";"; }\n' +
@@ -5848,13 +5848,28 @@ class Form1 extends Form {
                                   ["Key.Open", "Key.IsOpen"],
                                   ["WebSocket.Opened", "WebSocket.IsOpen"],
                                   ["Widget.ColumnSpan", "Widget.GridColumnSpan"],
-                                  ["File.BaseName", "File.Stem(path)"],
-                                  ["File.Directory", "File.Parent(path)"],
+                                  ["File.BaseName", "Path.Stem(path)"],
+                                  ["File.Directory", "Path.Parent(path)"],
                                   ["Locale.Matches", "Locale.Contains(text, needle)"]])
             eq(`${row} has its row`, rows[row], use);
-        eq("File.Stem is the name without its extension", File.Stem("/a/b/c.tar.gz"), "c.tar");
-        eq("File.Parent is the folder it is in", File.Parent("/a/b/c.js"), "/a/b");
+        eq("Path.Stem is the name without its extension", Path.Stem("/a/b/c.tar.gz"), "c.tar");
+        eq("Path.Parent is the folder it is in", Path.Parent("/a/b/c.js"), "/a/b");
         eq("Locale.Contains finds every word, folded", Locale.Contains("Álvarez, María", "maria alv"), true);
+
+        /* The arithmetic on a path left `File` for `Path`, and asks no disk. */
+        const PATH = ["Join", "Name", "Parent", "Stem", "Extension", "Absolute",
+                      "Relative", "Within", "IsAbsolute", "IsExtension"];
+        eq("File keeps none of the path arithmetic",
+           PATH.filter((m) => File[m] !== undefined).join(), "");
+        eq("...Path has all ten", PATH.filter((m) => typeof Path[m] !== "function").join(), "");
+        eq("...and each old name has its row naming the new one",
+           PATH.filter((m) => !(rows[`File.${m}`] || "").startsWith(`Path.${m}(`)).join(), "");
+        eq("...File.Join's row", rows["File.Join"], "Path.Join(...parts)");
+        eq("Path answers about a path that is not there",
+           Path.Join("/no/such", "dir", "..", "x.txt").replace(/\\/g, "/"), "/no/such/x.txt");
+        eq("...its name", Path.Name("/no/such/x.txt"), "x.txt");
+        eq("...whether it is inside", Path.Within("/no/such/x.txt", "/no"), true);
+        eq("...and its extension, folded", Path.IsExtension("/no/such/X.TXT", "txt"), true);
         l.Delete();
     }
 
@@ -5873,13 +5888,13 @@ class Form1 extends Form {
         eq("...and its row says so", Application.Replacements()["Application.ProtectPrototype"], "");
 
         /* A console host, which closes it in its own boot. */
-        const dir = File.Join(SCRATCH, "closed-proto");
+        const dir = Path.Join(SCRATCH, "closed-proto");
         Directory.Make(dir);
-        File.Save(File.Join(dir, "project.btp"), JSON.stringify({
+        File.Save(Path.Join(dir, "project.btp"), JSON.stringify({
             id: "io.github.getbintana.test.ClosedPrototype",
             name: "closed", main: "Main", sources: ["Main.js"],
         }));
-        File.Save(File.Join(dir, "Main.js"),
+        File.Save(Path.Join(dir, "Main.js"),
             'function Main() {\n' +
             '    let assign = "allowed";\n' +
             '    try { Object.prototype.polluted = 1; } catch (e) { assign = e.name; }\n' +
@@ -5972,7 +5987,7 @@ class Form1 extends Form {
             /* Save refuses for want of a frame, which is the truth here: with
              * no engine there is never going to be one. */
             throws("and Save has no frame to write",
-                   () => { v.Save(File.Join(Environment.TempDirectory, "bta-no.png")); });
+                   () => { v.Save(Path.Join(Environment.TempDirectory, "bta-no.png")); });
             eq("but Uri is kept, so a .form still loads", v.Uri, "clip.mp4");
             eq("and Volume with it",  v.Volume, 0.5);
             eq("and Latency",         v.Latency, 300);
@@ -6026,7 +6041,7 @@ class Form1 extends Form {
         throws("Fit in words of its own", () => { v.Fit = "Squash"; });
         throws("Seek with nothing loaded", () => { v.Seek(1); });
         throws("Save with nothing decoded",
-               () => { v.Save(File.Join(Environment.TempDirectory, "bta-no-frame.png")); });
+               () => { v.Save(Path.Join(Environment.TempDirectory, "bta-no-frame.png")); });
         let saveSaid = null;
         try { v.Save(undefined); } catch (e) { saveSaid = e.message; }
         eq("and a path is text, not a file called undefined",
@@ -6064,9 +6079,9 @@ class Form1 extends Form {
          * skipped -- never failed -- where there is no gst-launch to make
          * them with.
          */
-        const dir = File.Join(SCRATCH, "media");
-        const clip = File.Join(dir, "short.ogv");
-        const cue  = File.Join(dir, "short.wav");
+        const dir = Path.Join(SCRATCH, "media");
+        const clip = Path.Join(dir, "short.ogv");
+        const cue  = Path.Join(dir, "short.wav");
         let   made = Application.HasCommand("gst-launch-1.0");
 
         if (made) {
@@ -6162,7 +6177,7 @@ class Form1 extends Form {
 
             /* A still of what is on screen, which is what a viewer of a clip
              * it just recorded wants next. */
-            const shot = File.Join(dir, "frame.png");
+            const shot = Path.Join(dir, "frame.png");
 
             v.Save(shot);
             check("a frame saves as a PNG", File.Exists(shot) && File.Info(shot).Size > 0,
@@ -6221,21 +6236,21 @@ class Form1 extends Form {
             return;
         }
 
-        const dir = File.Join(SCRATCH, "viddrop");
+        const dir = Path.Join(SCRATCH, "viddrop");
         Directory.Make(dir);
-        File.SaveJson(File.Join(dir, "project.btp"),
+        File.SaveJson(Path.Join(dir, "project.btp"),
                       { id: "io.github.getbintana.test.VidDrop",
                         name: "viddrop", startup: "V", sources: ["V.js"] });
-        File.SaveJson(File.Join(dir, "V.form"),
+        File.SaveJson(Path.Join(dir, "V.form"),
                       { type: "Form", name: "V",
                         properties: { Width: 300, Height: 200 },
                         children: [{ type: "Video", name: "Vid",
                                      properties: { X: 0, Y: 0, Width: 160, Height: 120 } }] });
-        File.Save(File.Join(dir, "V.js"),
+        File.Save(Path.Join(dir, "V.js"),
                   'class V extends Form {\n' +
                   '    Form_Open() {\n' +
                   '        this.Visible = false;\n' +
-                  '        this.Vid.Uri = ' + JSON.stringify(File.Join(dir, "missing.ogv")) + ';\n' +
+                  '        this.Vid.Uri = ' + JSON.stringify(Path.Join(dir, "missing.ogv")) + ';\n' +
                   '        try { this.Vid.Play(); }\n' +
                   '        catch (e) { Console.WriteLine("SKIP " + e.message); Application.Quit(0); return; }\n' +
                   '        Timer.After(15000, () => { Console.WriteLine("TIMEOUT"); Application.Quit(3); });\n' +
@@ -6301,9 +6316,9 @@ class Form1 extends Form {
 
         src.Link(caps).Link(conv).Link(sink);
 
-        const dir  = File.Join(Environment.TempDirectory,
+        const dir  = Path.Join(Environment.TempDirectory,
                                `bintana-attach-${Environment.ProcessId}`);
-        const clip = File.Join(dir, "own.ogv");
+        const clip = Path.Join(dir, "own.ogv");
         let   made = false;
 
         if (Application.HasCommand("gst-launch-1.0")) {
@@ -6322,7 +6337,7 @@ class Form1 extends Form {
             until("...and the program's frames arrive", () => v.SourceWidth === 200, () => {
                 eq("their height is the program's caps too", v.SourceHeight, 150);
 
-                const shot = File.Join(Environment.TempDirectory,
+                const shot = Path.Join(Environment.TempDirectory,
                                        `bintana-attach-${Environment.ProcessId}.png`);
 
                 v.Save(shot);
@@ -6374,18 +6389,18 @@ class Form1 extends Form {
      * the first allocation of a form that has not been shown yet.
      */
     testDesignHeightShort() {
-        const dir = File.Join(SCRATCH, "designshort");
+        const dir = Path.Join(SCRATCH, "designshort");
         Directory.Make(dir);
-        File.SaveJson(File.Join(dir, "project.btp"),
+        File.SaveJson(Path.Join(dir, "project.btp"),
                       { id: "io.github.getbintana.test.DesignShort",
                         name: "designshort", startup: "F", sources: ["F.js"] });
-        File.SaveJson(File.Join(dir, "F.form"),
+        File.SaveJson(Path.Join(dir, "F.form"),
                       { format: "bintana-form/1", class: "F",
                         properties: { Width: 400, Height: 400 },
                         children: [{ type: "Panel", name: "P",
                                      properties: { X: 10, Y: 10, Width: 380, Height: 380,
                                                    HAlign: "Fill", VAlign: "Fill" } }] });
-        File.Save(File.Join(dir, "F.js"),
+        File.Save(Path.Join(dir, "F.js"),
                   'class F extends Form {\n' +
                   '    Form_Open() {\n' +
                   '        this.Resize(400, 300);\n' +
@@ -6417,18 +6432,18 @@ class Form1 extends Form {
      * it flush. A child, because the latch happens once at the first allocation.
      */
     testDesignPadding() {
-        const dir = File.Join(SCRATCH, "designpad");
+        const dir = Path.Join(SCRATCH, "designpad");
         Directory.Make(dir);
-        File.SaveJson(File.Join(dir, "project.btp"),
+        File.SaveJson(Path.Join(dir, "project.btp"),
                       { id: "io.github.getbintana.test.DesignPad",
                         name: "designpad", startup: "F", sources: ["F.js"] });
-        File.SaveJson(File.Join(dir, "F.form"),
+        File.SaveJson(Path.Join(dir, "F.form"),
                       { format: "bintana-form/1", class: "F",
                         properties: { Width: 412, Height: 276, Padding: "6", Arrangement: "Fixed" },
                         children: [{ type: "Panel", name: "P",
                                      properties: { X: 0, Y: 0, Width: 400, Height: 264,
                                                    HAlign: "Fill", VAlign: "Fill" } }] });
-        File.Save(File.Join(dir, "F.js"),
+        File.Save(Path.Join(dir, "F.js"),
                   'class F extends Form {\n' +
                   '    Form_Open() {\n' +
                   '        Timer.After(700, () => {\n' +
@@ -6466,15 +6481,15 @@ class Form1 extends Form {
      */
     testClassNamedLikeAGlobal() {
         const run = (name, startup, files) => {
-            const dir = File.Join(SCRATCH, "shadow-" + name);
+            const dir = Path.Join(SCRATCH, "shadow-" + name);
             Directory.Make(dir);
             const sources = Dictionary.Keys(files).filter((f) => f.endsWith(".js"));
-            File.SaveJson(File.Join(dir, "project.btp"), { id: "io.github.getbintana.test.Shadow" + name,
+            File.SaveJson(Path.Join(dir, "project.btp"), { id: "io.github.getbintana.test.Shadow" + name,
                                                            name: "shadow" + name, startup: startup, sources: sources });
             for (const f of Dictionary.Keys(files)) {
                 const v = files[f];
-                if (typeof v === "string") File.Save(File.Join(dir, f), v);
-                else File.SaveJson(File.Join(dir, f), v);
+                if (typeof v === "string") File.Save(Path.Join(dir, f), v);
+                else File.SaveJson(Path.Join(dir, f), v);
             }
             return Exec.Wait([Application.Executable, dir], { Timeout: 30000 });
         };
@@ -6513,7 +6528,7 @@ class Form1 extends Form {
             .map((r) => `${r.Line}:${r.Name}`).join(" ");
 
         eq("a local, a parameter and a runtime global are bound",
-           names("function f(a) { const b = a + 1; return Math.max(b, File.Name('x')); }\n"), "");
+           names("function f(a) { const b = a + 1; return Math.max(b, Path.Name('x')); }\n"), "");
         eq("a name nothing declares is listed at its line, once per use",
            names("function f() {\n    return helpr() + helpr();\n}\n"), "2:helpr 2:helpr");
         eq("an assignment to nothing is a use",
@@ -6559,13 +6574,13 @@ class Form1 extends Form {
      */
     testModules() {
         const run = (name, project, files) => {
-            const dir = File.Join(SCRATCH, "module-" + name);
+            const dir = Path.Join(SCRATCH, "module-" + name);
             Directory.Make(dir);
             const sources = Dictionary.Keys(files).filter((f) => f.endsWith(".js"));
-            File.SaveJson(File.Join(dir, "project.btp"),
+            File.SaveJson(Path.Join(dir, "project.btp"),
                           { id: "io.github.getbintana.test.Module" + name,
                             name: "module" + name, sources, ...project });
-            for (const f of Dictionary.Keys(files)) File.Save(File.Join(dir, f), files[f]);
+            for (const f of Dictionary.Keys(files)) File.Save(Path.Join(dir, f), files[f]);
             return Exec.Wait([Application.Executable, dir], { Timeout: 30000 });
         };
         const main = (body) => `function Main() {\n${body}\n    Application.Quit(0);\n}\n`;
@@ -6772,13 +6787,13 @@ class Form1 extends Form {
      */
     testImports() {
         const run = (name, project, files) => {
-            const dir = File.Join(SCRATCH, "import-" + name);
+            const dir = Path.Join(SCRATCH, "import-" + name);
             Directory.Make(dir);
             for (const f of Dictionary.Keys(files)) {
-                Directory.Make(File.Parent(File.Join(dir, f)));
-                File.Save(File.Join(dir, f), files[f]);
+                Directory.Make(Path.Parent(Path.Join(dir, f)));
+                File.Save(Path.Join(dir, f), files[f]);
             }
-            File.SaveJson(File.Join(dir, "project.btp"), { id: "io.github.getbintana.test.Import" + name,
+            File.SaveJson(Path.Join(dir, "project.btp"), { id: "io.github.getbintana.test.Import" + name,
                                                            name: "import" + name, main: "Main", ...project });
             return Exec.Wait([Application.Executable, dir], { Timeout: 30000 });
         };
@@ -7199,7 +7214,7 @@ class Form1 extends Form {
          * `Record` says what a record *is*; `Source` says which ones. The
          * file is read once and kept, and `Reload()` reads it again.
          */
-        const rowsPath = File.Join(Application.Directory, "__rows.json");
+        const rowsPath = Path.Join(Application.Directory, "__rows.json");
         /* `Customer` is named `same`, so the file's keys are the property
          * names -- and the second row carries only one of them, which `Load`
          * reads leniently. */
@@ -7236,8 +7251,8 @@ class Form1 extends Form {
          * -- which is the resource the plan describes, without its dialog and
          * its icon.
          */
-        const connPath = File.Join(Application.Directory, "__shop.conn");
-        const dbPath   = File.Join(Application.Directory, "__shop.db");
+        const connPath = Path.Join(Application.Directory, "__shop.conn");
+        const dbPath   = Path.Join(Application.Directory, "__shop.db");
 
         /* A previous run killed before its cleanup leaves the table behind and
          * the next `CREATE TABLE` fails.  Start from nothing. */
@@ -7276,16 +7291,16 @@ class Form1 extends Form {
 
     testRecords() {
         const run = (name, files, project) => {
-            const dir = File.Join(SCRATCH, "record-" + name);
+            const dir = Path.Join(SCRATCH, "record-" + name);
             Directory.Make(dir);
             const sources = Dictionary.Keys(files).filter((f) => f.endsWith(".js"));
-            File.SaveJson(File.Join(dir, "project.btp"),
+            File.SaveJson(Path.Join(dir, "project.btp"),
                           { id: "io.github.getbintana.test.Record" + name.replace(/[^A-Za-z0-9]/g, ""),
                             name: "record" + name, main: "Main", sources,
                             ...(project || {}) });
             for (const f of Dictionary.Keys(files)) {
-                Directory.Make(File.Parent(File.Join(dir, f)));
-                File.Save(File.Join(dir, f), files[f]);
+                Directory.Make(Path.Parent(Path.Join(dir, f)));
+                File.Save(Path.Join(dir, f), files[f]);
             }
             return Exec.Wait([Application.Executable, dir], { Timeout: 30000 });
         };
@@ -7537,21 +7552,21 @@ class Form1 extends Form {
      * JS_DebugLocals/JS_DebugEval read them through `var_refs`).
      */
     modulesDebugger(imported) {
-        const proj = File.Join(SCRATCH, imported ? "module-dbg-import" : "module-dbg");
+        const proj = Path.Join(SCRATCH, imported ? "module-dbg-import" : "module-dbg");
         const how  = imported ? " brought in by an import" : "";
 
         Directory.Make(proj);
-        File.SaveJson(File.Join(proj, "project.btp"),
+        File.SaveJson(Path.Join(proj, "project.btp"),
                       { id: "io.github.getbintana.test.ModuleDbg" + (imported ? "Import" : ""),
                         name: "moduledbg", main: "Main",
                         sources: imported ? ["Main.js"] : ["Lib.js", "Main.js"] });
-        File.Save(File.Join(proj, "Lib.js"),
+        File.Save(Path.Join(proj, "Lib.js"),
                   "const K = 100;\n" +
                   "export function twice(n) {\n" +
                   "    const doubled = n * 2;\n" +
                   "    return doubled + K;\n" +
                   "}\n");
-        File.Save(File.Join(proj, "Main.js"),
+        File.Save(Path.Join(proj, "Main.js"),
                   (imported ? 'import { twice } from "./Lib.js";\nexport ' : "") +
                   "function Main() {\n" +
                   "    Console.WriteLine(`answer ${twice(21)}`);\n" +
@@ -7768,14 +7783,14 @@ class Form1 extends Form {
      * A child with no `OnError` throws from a timer and quits a second later.
      */
     testErrorWindow() {
-        const proj = File.Join(SCRATCH, "error-window");
+        const proj = Path.Join(SCRATCH, "error-window");
         Directory.Make(proj);
-        File.SaveJson(File.Join(proj, "project.btp"),
+        File.SaveJson(Path.Join(proj, "project.btp"),
                       { id: "io.github.getbintana.test.ErrorWindow",
                         name: "errorwindow", startup: "Form1", sources: ["Form1.js"] });
-        File.SaveJson(File.Join(proj, "Form1.form"),
+        File.SaveJson(Path.Join(proj, "Form1.form"),
                       { format: "bintana-form/1", class: "Form1", properties: { Width: 200, Height: 100 } });
-        File.Save(File.Join(proj, "Form1.js"),
+        File.Save(Path.Join(proj, "Form1.js"),
                   "class Form1 extends Form {\n" +
                   "    Form_Open() {\n" +
                   "        Timer.After(200, () => { throw new Error('on purpose'); });\n" +
@@ -7794,14 +7809,14 @@ class Form1 extends Form {
     }
 
     testCheckShadowing() {
-        const proj = File.Join(SCRATCH, "check-shadowing");
+        const proj = Path.Join(SCRATCH, "check-shadowing");
         Directory.Make(proj);
-        File.SaveJson(File.Join(proj, "project.btp"),
+        File.SaveJson(Path.Join(proj, "project.btp"),
                       { id: "io.github.getbintana.test.Shadowing",
                         name: "shadowing", startup: "Form1", sources: ["Grid.js", "Form1.js"] });
-        File.SaveJson(File.Join(proj, "Form1.form"),
+        File.SaveJson(Path.Join(proj, "Form1.form"),
                       { format: "bintana-form/1", class: "Form1", properties: {} });
-        File.Save(File.Join(proj, "Grid.js"), [
+        File.Save(Path.Join(proj, "Grid.js"), [
             '"use strict";',
             "class Grid extends Component {",
             "    Expand(key) {}",
@@ -7812,7 +7827,7 @@ class Form1 extends Form {
             "    helper() {}",
             "}",
         ].join("\n"));
-        File.Save(File.Join(proj, "Form1.js"), [
+        File.Save(Path.Join(proj, "Form1.js"), [
             '"use strict";',
             "class Big extends Grid { Show(x) {} }",
             "class Form1 extends Form { Form_Open() {} }",
@@ -7839,8 +7854,8 @@ class Form1 extends Form {
     }
 
     testExampleSales() {
-        const dir = File.Join(File.Parent(Application.Directory), "..", "examples", "sales");
-        if (!File.Exists(File.Join(dir, "project.btp"))) {
+        const dir = Path.Join(Path.Parent(Application.Directory), "..", "examples", "sales");
+        if (!File.Exists(Path.Join(dir, "project.btp"))) {
             Console.WriteLine("ExampleSales: examples/sales is not beside this suite; skipped");
             return;
         }
@@ -9345,15 +9360,15 @@ class Form1 extends Form {
     testLibrary() {
         Directory.Make(SCRATCH);
 
-        const libs  = File.Join(SCRATCH, "libpath");
-        const mine  = File.Join(libs, "marca");
-        const proj  = File.Join(SCRATCH, "uses");
+        const libs  = Path.Join(SCRATCH, "libpath");
+        const mine  = Path.Join(libs, "marca");
+        const proj  = Path.Join(SCRATCH, "uses");
 
         Directory.Make(mine);
         Directory.Make(proj);
 
-        Directory.Make(File.Join(mine, "po"));
-        Directory.Make(File.Join(mine, "icons"));
+        Directory.Make(Path.Join(mine, "po"));
+        Directory.Make(Path.Join(mine, "icons"));
 
         /*
          * **A library is a directory of classes and forms**, and everything a
@@ -9365,42 +9380,42 @@ class Form1 extends Form {
          * by path, which is exactly why a project has `sources` -- so a library
          * may carry a `project.btp` and only that key is read from it.
          */
-        File.SaveJson(File.Join(mine, "project.btp"),
+        File.SaveJson(Path.Join(mine, "project.btp"),
                       { sources: ["Zocalo.js", "Marca.js"] });
-        File.Save(File.Join(mine, "Zocalo.js"),
+        File.Save(Path.Join(mine, "Zocalo.js"),
                   'class Zocalo extends Component {\n' +
                   '    get Said() { return Locale.Text("from the library"); }\n' +
                   '}\n');
-        File.Save(File.Join(mine, "po", "es.po"),
+        File.Save(Path.Join(mine, "po", "es.po"),
                   'msgid ""\nmsgstr "Content-Type: text/plain; charset=UTF-8\\n"\n\n' +
                   'msgid "from the library"\nmsgstr "de la biblioteca"\n\n' +
                   'msgid "both"\nmsgstr "la biblioteca"\n');
-        File.Save(File.Join(mine, "icons", "marca-symbolic.svg"),
+        File.Save(Path.Join(mine, "icons", "marca-symbolic.svg"),
                   '<!-- A mark. -->\n' +
                   '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" ' +
                   'viewBox="0 0 16 16"><path d="M3 3h10v10H3z"/></svg>\n');
 
-        File.Save(File.Join(mine, "Marca.js"), "class Marca extends Zocalo {}\n");
-        File.SaveJson(File.Join(mine, "Marca.form"), {
+        File.Save(Path.Join(mine, "Marca.js"), "class Marca extends Zocalo {}\n");
+        File.SaveJson(Path.Join(mine, "Marca.form"), {
             format: "bintana-form/1", class: "Marca",
             properties: { Width: 90, Height: 24 },
             children: [{ type: "Label", name: "Inside",
                          properties: { Text: "from the library" } }],
         });
 
-        Directory.Make(File.Join(proj, "po"));
-        File.Save(File.Join(proj, "po", "es.po"),
+        Directory.Make(Path.Join(proj, "po"));
+        File.Save(Path.Join(proj, "po", "es.po"),
                   'msgid ""\nmsgstr "Content-Type: text/plain; charset=UTF-8\\n"\n\n' +
                   'msgid "both"\nmsgstr "el proyecto"\n');
-        File.SaveJson(File.Join(proj, "project.btp"),
+        File.SaveJson(Path.Join(proj, "project.btp"),
                       { id: "io.github.getbintana.test.Uses",
                         name: "uses", startup: "Showcase", uses: ["marca"] });
-        File.SaveJson(File.Join(proj, "Showcase.form"), {
+        File.SaveJson(Path.Join(proj, "Showcase.form"), {
             type: "Form", name: "Showcase",
             properties: { Text: "Showcase", Width: 200, Height: 80 },
             children: [{ type: "Marca", name: "M", properties: { X: 4, Y: 4 } }],
         });
-        File.Save(File.Join(proj, "Showcase.js"), `
+        File.Save(Path.Join(proj, "Showcase.js"), `
 class Showcase extends Form {
     Form_Open() {
         /*
@@ -9479,25 +9494,25 @@ class Showcase extends Form {
      * the runtime's own binary.
      */
     shippedLibrary() {
-        const proj = File.Join(SCRATCH, "uses-charts");
+        const proj = Path.Join(SCRATCH, "uses-charts");
         Directory.Make(proj);
 
-        File.SaveJson(File.Join(proj, "project.btp"),
+        File.SaveJson(Path.Join(proj, "project.btp"),
                       { id: "io.github.getbintana.test.Charted",
                         name: "charted", startup: "Spike", uses: ["charts"] });
-        File.SaveJson(File.Join(proj, "Spike.form"), {
+        File.SaveJson(Path.Join(proj, "Spike.form"), {
             type: "Form", name: "Spike",
             properties: { Text: "Spike", Width: 420, Height: 260 },
             children: [{ type: "Chart", name: "C",
                          properties: { Type: "Line", Legend: "None", Curved: true,
                                        X: 4, Y: 4, Width: 400, Height: 240 } }],
         });
-        File.Save(File.Join(proj, "Spike.js"), `
+        File.Save(Path.Join(proj, "Spike.js"), `
 class Spike extends Form {
     Form_Open() {
         this.Visible = false;                 /* never mapped: see the note above */
         this.C.Series = [{ Values: [0, 0, 10, 0, 0, 5, 5, 0, 0] }];
-        this.C.Save(File.Join(${JSON.stringify(SCRATCH)},"spike.png"), 400, 240);
+        this.C.Save(Path.Join(${JSON.stringify(SCRATCH)},"spike.png"), 400, 240);
 
         const box  = this.C.Document.lastBox;
         const zero = this.C.Document.yOf(box, 0), top = this.C.Document.yOf(box, 10);
@@ -9526,7 +9541,7 @@ class Spike extends Form {
 
         this.C.Count = 100;
         this.C.From  = 500;
-        this.C.Save(File.Join(${JSON.stringify(SCRATCH)},"window.png"), 400, 240);
+        this.C.Save(Path.Join(${JSON.stringify(SCRATCH)},"window.png"), 400, 240);
 
         const b = this.C.Document.lastBox;
         Console.WriteLine("count:" + b.view.count);
@@ -9550,12 +9565,12 @@ class Spike extends Form {
         /* And the wheel keeps the datum under the pointer where it was: zooming
          * is a lens, not a jump. */
         this.C.From = 1000; this.C.Count = 200;
-        this.C.Save(File.Join(${JSON.stringify(SCRATCH)},"window.png"), 400, 240);
+        this.C.Save(Path.Join(${JSON.stringify(SCRATCH)},"window.png"), 400, 240);
         const box2 = this.C.Document.lastBox;
         this.C.pointer = (box2.left + box2.right) / 2;
         const under = this.C.Document.indexAt(box2, this.C.pointer);
         this.C.Canvas_MouseWheel(0, -1);
-        this.C.Save(File.Join(${JSON.stringify(SCRATCH)},"window.png"), 400, 240);
+        this.C.Save(Path.Join(${JSON.stringify(SCRATCH)},"window.png"), 400, 240);
         Console.WriteLine("closer:" + (this.C.Document.view().count < 200));
         Console.WriteLine("kept:" + Math.abs(this.C.Document.indexAt(this.C.Document.lastBox, this.C.pointer) - under));
 
@@ -9573,7 +9588,7 @@ class Spike extends Form {
         this.C.Lines  = [{ Value: 1, Text: "SLO", Color: "#e01b24" }];
         this.C.Series = [{ Name: "one", Values: [1, 2], Format: "Percent" },
                          { Name: "two", Values: [2, 1], Mirror: true }];
-        this.C.Save(File.Join(${JSON.stringify(SCRATCH)},"fmt.png"), 400, 240);
+        this.C.Save(Path.Join(${JSON.stringify(SCRATCH)},"fmt.png"), 400, 240);
         const fmt = this.C.Canvas.Dump();
         Console.WriteLine("percent:" + fmt.includes("1 %"));
         Console.WriteLine("threshold:" + fmt.includes("SLO"));
@@ -9583,10 +9598,10 @@ class Spike extends Form {
         Console.WriteLine("tooltip:" + (!!tip && tip.Text.includes(" %") && tip.Width > 0));
         const lh = this.C.Document.legendHits[0];
         this.C.Canvas_MouseDown(lh.x + 2, lh.y + 2);
-        this.C.Save(File.Join(${JSON.stringify(SCRATCH)},"fmt.png"), 400, 240);
+        this.C.Save(Path.Join(${JSON.stringify(SCRATCH)},"fmt.png"), 400, 240);
         Console.WriteLine("hidden:" + (this.C.Series[0].Hidden && this.C.Document.bars.length === 2));
         this.C.Canvas_MouseDown(lh.x + 2, lh.y + 2);
-        this.C.Save(File.Join(${JSON.stringify(SCRATCH)},"fmt.png"), 400, 240);
+        this.C.Save(Path.Join(${JSON.stringify(SCRATCH)},"fmt.png"), 400, 240);
         Console.WriteLine("shown:" + (!this.C.Series[0].Hidden && this.C.Document.bars.length === 4));
 
         Application.Quit(0);
@@ -9607,7 +9622,7 @@ class Spike extends Form {
                  eq("...and not one control point leaves the data's own range",
                     said.outside, "0");
                  check("and the PNG it wrote is there",
-                       File.Exists(File.Join(SCRATCH, "spike.png")));
+                       File.Exists(Path.Join(SCRATCH, "spike.png")));
 
                  /*
                   * **The window into a long series**: `From` and `Count` are
@@ -9645,12 +9660,12 @@ class Spike extends Form {
      * `unknown widget type 'Marca'`, which says nothing about a library at all.
      */
     libraryMissing() {
-        const proj = File.Join(SCRATCH, "uses-missing");
+        const proj = Path.Join(SCRATCH, "uses-missing");
         Directory.Make(proj);
-        File.SaveJson(File.Join(proj, "project.btp"),
+        File.SaveJson(Path.Join(proj, "project.btp"),
                       { id: "io.github.getbintana.test.Missing",
                         name: "missing", main: "Main", uses: ["nosuchlibrary"] });
-        File.Save(File.Join(proj, "Main.js"), "function Main() { Console.WriteLine('ran'); }\n");
+        File.Save(Path.Join(proj, "Main.js"), "function Main() { Console.WriteLine('ran'); }\n");
 
         const said = [];
         Exec([Application.Executable, proj], { Timeout: 20000 },
@@ -9697,11 +9712,11 @@ class Spike extends Form {
 
         Directory.Make(SCRATCH);
 
-        const libs  = File.Join(SCRATCH, "plugpath");
-        const built = File.Join(File.Parent(Application.Executable), "testlibs");
-        const mine  = File.Join(libs, "testplug");
+        const libs  = Path.Join(SCRATCH, "plugpath");
+        const built = Path.Join(Path.Parent(Application.Executable), "testlibs");
+        const mine  = Path.Join(libs, "testplug");
         const ext   = Environment.OS === "Windows" ? ".dll" : ".so";
-        const from  = File.Join(built, "testplug", "testplug" + ext);
+        const from  = Path.Join(built, "testplug", "testplug" + ext);
 
         if (!File.Exists(from)) {
             Console.WriteLine(`  (skipping the plugin: no testplug${ext} beside the binary)`);
@@ -9711,24 +9726,24 @@ class Spike extends Form {
 
         Directory.Make(mine);
 
-        File.Copy(from, File.Join(mine, "testplug" + ext));
+        File.Copy(from, Path.Join(mine, "testplug" + ext));
 
         /*
          * The library's JavaScript half, which has to find the global the
          * native half installed: the load order is the whole reason a plugin
          * and a library share a directory.
          */
-        File.Save(File.Join(mine, "testplug.js"), `
+        File.Save(Path.Join(mine, "testplug.js"), `
 const GLUE_SAW = typeof TestPlug === "object";
 function plugGlue() { return "saw:" + GLUE_SAW; }
 `);
 
-        const proj = File.Join(SCRATCH, "plugproj");
+        const proj = Path.Join(SCRATCH, "plugproj");
         Directory.Make(proj);
-        File.SaveJson(File.Join(proj, "project.btp"),
+        File.SaveJson(Path.Join(proj, "project.btp"),
                       { id: "io.github.getbintana.test.Plug",
                         name: "plug", main: "Main", uses: ["testplug"] });
-        File.Save(File.Join(proj, "Main.js"), `
+        File.Save(Path.Join(proj, "Main.js"), `
 "use strict";
 function Main() {
     Console.WriteLine("echo:" + TestPlug.Echo("hola"));
@@ -9805,17 +9820,17 @@ function Main() {
 
     /* A `.so` that says it was built for another ABI: refused by name. */
     pluginOld(libs, built) {
-        const dir = File.Join(libs, "oldplug");
+        const dir = Path.Join(libs, "oldplug");
         const ext = Environment.OS === "Windows" ? ".dll" : ".so";
         Directory.Make(dir);
-        File.Copy(File.Join(built, "testplug-old", "testplug-old" + ext),
-                  File.Join(dir, "oldplug" + ext));
+        File.Copy(Path.Join(built, "testplug-old", "testplug-old" + ext),
+                  Path.Join(dir, "oldplug" + ext));
 
-        const proj = File.Join(SCRATCH, "plugold");
+        const proj = Path.Join(SCRATCH, "plugold");
         Directory.Make(proj);
-        File.SaveJson(File.Join(proj, "project.btp"),
+        File.SaveJson(Path.Join(proj, "project.btp"),
                       { id: "io.github.getbintana.test.OldPlug", name: "old", main: "Main", uses: ["oldplug"] });
-        File.Save(File.Join(proj, "Main.js"),
+        File.Save(Path.Join(proj, "Main.js"),
                   "function Main() { Console.WriteLine('ran'); }\n");
 
         const said = [];
@@ -9835,17 +9850,17 @@ function Main() {
 
     /* And a shared object that is not a plugin: refused, naming the file. */
     pluginBare(libs, built) {
-        const dir = File.Join(libs, "bareplug");
+        const dir = Path.Join(libs, "bareplug");
         const ext = Environment.OS === "Windows" ? ".dll" : ".so";
         Directory.Make(dir);
-        File.Copy(File.Join(built, "testplug-bare", "testplug-bare" + ext),
-                  File.Join(dir, "bareplug" + ext));
+        File.Copy(Path.Join(built, "testplug-bare", "testplug-bare" + ext),
+                  Path.Join(dir, "bareplug" + ext));
 
-        const proj = File.Join(SCRATCH, "plugbare");
+        const proj = Path.Join(SCRATCH, "plugbare");
         Directory.Make(proj);
-        File.SaveJson(File.Join(proj, "project.btp"),
+        File.SaveJson(Path.Join(proj, "project.btp"),
                       { id: "io.github.getbintana.test.BarePlug", name: "bare", main: "Main", uses: ["bareplug"] });
-        File.Save(File.Join(proj, "Main.js"),
+        File.Save(Path.Join(proj, "Main.js"),
                   "function Main() { Console.WriteLine('ran'); }\n");
 
         const said = [];
@@ -9875,17 +9890,17 @@ function Main() {
      * source can never see.
      */
     pluginAbi1(libs, built) {
-        const dir = File.Join(libs, "abi1plug");
+        const dir = Path.Join(libs, "abi1plug");
         const ext = Environment.OS === "Windows" ? ".dll" : ".so";
         Directory.Make(dir);
-        File.Copy(File.Join(built, "testplug-abi1", "testplug-abi1" + ext),
-                  File.Join(dir, "abi1plug" + ext));
+        File.Copy(Path.Join(built, "testplug-abi1", "testplug-abi1" + ext),
+                  Path.Join(dir, "abi1plug" + ext));
 
-        const proj = File.Join(SCRATCH, "plugabi1");
+        const proj = Path.Join(SCRATCH, "plugabi1");
         Directory.Make(proj);
-        File.SaveJson(File.Join(proj, "project.btp"),
+        File.SaveJson(Path.Join(proj, "project.btp"),
                       { id: "io.github.getbintana.test.Abi1", name: "abi1", main: "Main", uses: ["abi1plug"] });
-        File.Save(File.Join(proj, "Main.js"), `
+        File.Save(Path.Join(proj, "Main.js"), `
 "use strict";
 function Main() {
     Console.WriteLine("echo:" + TestPlug.Echo("version 1"));
@@ -9931,11 +9946,11 @@ function Main() {
     errorIsNotColoured() {
         waiting++;
 
-        const proj = File.Join(SCRATCH, "throws");
+        const proj = Path.Join(SCRATCH, "throws");
         Directory.Make(proj);
-        File.SaveJson(File.Join(proj, "project.btp"),
+        File.SaveJson(Path.Join(proj, "project.btp"),
                       { id: "io.github.getbintana.test.Throws", name: "throws", main: "Main" });
-        File.Save(File.Join(proj, "Main.js"),
+        File.Save(Path.Join(proj, "Main.js"),
                   "function Main() { throw new Error('a purpose'); }\n");
 
         const said = [];
@@ -9972,11 +9987,11 @@ function Main() {
     nameTakenByForm() {
         waiting++;
 
-        const proj = File.Join(SCRATCH, "name-taken");
+        const proj = Path.Join(SCRATCH, "name-taken");
         Directory.Make(proj);
-        File.SaveJson(File.Join(proj, "project.btp"),
+        File.SaveJson(Path.Join(proj, "project.btp"),
                       { id: "io.github.getbintana.test.Taken", name: "taken", startup: "Taken", sources: ["Taken.js"] });
-        File.SaveJson(File.Join(proj, "Taken.form"), {
+        File.SaveJson(Path.Join(proj, "Taken.form"), {
             format: "bintana-form/1",
             class: "Taken",
             properties: { Width: 200, Height: 100 },
@@ -9989,7 +10004,7 @@ function Main() {
          * The hook is evaluated with the sources, before the form is built, so it
          * is already in place when the loader refuses.
          */
-        File.Save(File.Join(proj, "Taken.js"),
+        File.Save(Path.Join(proj, "Taken.js"),
                   "Application.OnError = (m) => { Console.WriteLine('caught: ' + m); };\n" +
                   "class Taken extends Form { Form_Open() { Console.WriteLine('ran'); } }\n");
 
@@ -10026,17 +10041,17 @@ function Main() {
      */
     methodNameTakenByForm() {
         waiting++;
-        const proj = File.Join(SCRATCH, "name-taken-method");
+        const proj = Path.Join(SCRATCH, "name-taken-method");
         Directory.Make(proj);
-        File.SaveJson(File.Join(proj, "project.btp"),
+        File.SaveJson(Path.Join(proj, "project.btp"),
                       { id: "io.github.getbintana.test.TakenMethod", name: "takenmethod", startup: "Taken", sources: ["Taken.js"] });
-        File.SaveJson(File.Join(proj, "Taken.form"), {
+        File.SaveJson(Path.Join(proj, "Taken.form"), {
             format: "bintana-form/1",
             class: "Taken",
             properties: { Width: 200, Height: 100 },
             children: [{ type: "Button", name: "Close", properties: { X: 1, Y: 1 } }],
         });
-        File.Save(File.Join(proj, "Taken.js"),
+        File.Save(Path.Join(proj, "Taken.js"),
                   "Application.OnError = (m) => { Console.WriteLine('caught: ' + m); };\n" +
                   "class Taken extends Form { Form_Open() { Console.WriteLine('ran'); } }\n");
         const said = [];
@@ -10071,11 +10086,11 @@ function Main() {
     menuNameTakenByForm() {
         waiting++;
 
-        const proj = File.Join(SCRATCH, "menu-taken");
+        const proj = Path.Join(SCRATCH, "menu-taken");
         Directory.Make(proj);
-        File.SaveJson(File.Join(proj, "project.btp"),
+        File.SaveJson(Path.Join(proj, "project.btp"),
                       { id: "io.github.getbintana.test.MenuTaken", name: "menutaken", startup: "Taken2", sources: ["Taken2.js"] });
-        File.SaveJson(File.Join(proj, "Taken2.form"), {
+        File.SaveJson(Path.Join(proj, "Taken2.form"), {
             format: "bintana-form/1",
             class: "Taken2",
             properties: { Width: 200, Height: 100 },
@@ -10086,7 +10101,7 @@ function Main() {
                       children: [{ name: "Actions", text: "A" }] }],
             children: [],
         });
-        File.Save(File.Join(proj, "Taken2.js"),
+        File.Save(Path.Join(proj, "Taken2.js"),
                   "Application.OnError = (m) => { Console.WriteLine('caught: ' + m); };\n" +
                   "class Taken2 extends Form { Form_Open() { Console.WriteLine('ran'); } }\n");
 
@@ -10111,18 +10126,18 @@ function Main() {
     commandNameTakenByForm() {
         waiting++;
 
-        const proj = File.Join(SCRATCH, "action-taken");
+        const proj = Path.Join(SCRATCH, "action-taken");
         Directory.Make(proj);
-        File.SaveJson(File.Join(proj, "project.btp"),
+        File.SaveJson(Path.Join(proj, "project.btp"),
                       { id: "io.github.getbintana.test.ActTaken", name: "acttaken", startup: "Taken3", sources: ["Taken3.js"] });
-        File.SaveJson(File.Join(proj, "Taken3.form"), {
+        File.SaveJson(Path.Join(proj, "Taken3.form"), {
             format: "bintana-form/1",
             class: "Taken3",
             properties: { Width: 200, Height: 100 },
             actions: [{ name: "Controls", text: "C" }],
             children: [],
         });
-        File.Save(File.Join(proj, "Taken3.js"),
+        File.Save(Path.Join(proj, "Taken3.js"),
                   "Application.OnError = (m) => { Console.WriteLine('caught: ' + m); };\n" +
                   "class Taken3 extends Form { Form_Open() { Console.WriteLine('ran'); } }\n");
 
@@ -10152,18 +10167,18 @@ function Main() {
     commandOldHandler() {
         waiting++;
 
-        const proj = File.Join(SCRATCH, "action-old-click");
+        const proj = Path.Join(SCRATCH, "action-old-click");
         Directory.Make(proj);
-        File.SaveJson(File.Join(proj, "project.btp"),
+        File.SaveJson(Path.Join(proj, "project.btp"),
                       { id: "io.github.getbintana.test.ActOldClick", name: "actoldclick", startup: "OldClick", sources: ["OldClick.js"] });
-        File.SaveJson(File.Join(proj, "OldClick.form"), {
+        File.SaveJson(Path.Join(proj, "OldClick.form"), {
             format: "bintana-form/1",
             class: "OldClick",
             properties: { Width: 200, Height: 100 },
             actions: [{ name: "ActGo", text: "Go" }],
             children: [],
         });
-        File.Save(File.Join(proj, "OldClick.js"),
+        File.Save(Path.Join(proj, "OldClick.js"),
                   "Application.OnError = (m) => { Console.WriteLine('caught: ' + m); };\n" +
                   "class OldClick extends Form {\n" +
                   "    Form_Open() { Console.WriteLine('ran'); }\n" +
@@ -10226,28 +10241,28 @@ function Main() {
     strictChecks() {
         waiting++;
 
-        const proj = File.Join(SCRATCH, "strict");
+        const proj = Path.Join(SCRATCH, "strict");
         Directory.Make(proj);
-        File.SaveJson(File.Join(proj, "project.btp"),
+        File.SaveJson(Path.Join(proj, "project.btp"),
                       { id: "io.github.getbintana.test.Strict", name: "strict", startup: "Strict",
                         sources: ["Slab.js", "Strict.js"] });
 
         /* A component of the project: its own `.form`, its own class, placed on
          * the form below like any control. Its `.form` sets **nothing**, so
          * `_lazy` exists only because the class body declares it. */
-        File.SaveJson(File.Join(proj, "Slab.form"), {
+        File.SaveJson(Path.Join(proj, "Slab.form"), {
             format: "bintana-form/1",
             class: "Slab",
             properties: { Width: 60, Height: 20 },
             children: [],
         });
-        File.Save(File.Join(proj, "Slab.js"),
+        File.Save(Path.Join(proj, "Slab.js"),
                   "class Slab extends Component {\n" +
                   "    _lazy;\n" +
                   "    get Lazy()  { return this._lazy || ''; }\n" +
                   "    set Lazy(v) { this._lazy = String(v); }\n" +
                   "}\n");
-        File.SaveJson(File.Join(proj, "Strict.form"), {
+        File.SaveJson(Path.Join(proj, "Strict.form"), {
             format: "bintana-form/1",
             class: "Strict",
             properties: { Width: 240, Height: 140 },
@@ -10261,8 +10276,8 @@ function Main() {
                 { type: "Slab",      name: "Cmp",  properties: { X: 1, Y: 110 } },
             ],
         });
-        File.Save(File.Join(proj, "Strict.js"),
-                  `const PNG = ${JSON.stringify(File.Join(proj, "frame.png"))};\n` +
+        File.Save(Path.Join(proj, "Strict.js"),
+                  `const PNG = ${JSON.stringify(Path.Join(proj, "frame.png"))};\n` +
                   "class Row extends Record {\n" +
                   "    static Fields = { Name: Field.Text(), Age: Field.Int() };\n" +
                   "}\n" +
@@ -10447,7 +10462,7 @@ function Main() {
                 try { bad(); refused.push("no"); } catch (e) { refused.push(e.name); }
         });
         Directory.Make(SCRATCH);
-        host.Save(File.Join(SCRATCH, "render.png"), 120, 80);
+        host.Save(Path.Join(SCRATCH, "render.png"), 120, 80);
         eq("Render draws another control's page through its own DrawPage, at the size asked",
            log.slice(0, 2).join(" | "), "page 2 100x50 | draw 30x20");
         eq("...refusing the painter's own control, one that does not draw, a negative page and no size",
@@ -10506,7 +10521,7 @@ function Main() {
      */
     testPdf() {
         Directory.Make(SCRATCH);
-        const path = File.Join(SCRATCH, "three.pdf");
+        const path = Path.Join(SCRATCH, "three.pdf");
         Drawing.SavePdf(path, 595, 842, 3, (p, page) => {
             p.Text(`Hola página ${page}`, 40, 40);
             p.Text("Ñandú y café", 40, 70);
@@ -10528,8 +10543,8 @@ function Main() {
 
         eq("Probe.Pdf says the pages and the first one's size in points",
            JSON.stringify(Probe.Pdf(path)), '{"Pages":3,"Width":595,"Height":842,"Title":"","Author":"","Encrypted":false}');
-        eq("...null for a file that is not there", Probe.Pdf(File.Join(SCRATCH, "none.pdf")), null);
-        eq("...and for one that is not a PDF", Probe.Pdf(File.Join(Application.Directory, "project.btp")), null);
+        eq("...null for a file that is not there", Probe.Pdf(Path.Join(SCRATCH, "none.pdf")), null);
+        eq("...and for one that is not a PDF", Probe.Pdf(Path.Join(Application.Directory, "project.btp")), null);
         throws("...and refuses a path that is not text", () => Probe.Pdf(undefined));
 
         eq("PdfDocument reads the pages", `${d.Pages} ${d.IsOpen} ${d instanceof PdfDocument}`, "3 true true");
@@ -10541,8 +10556,8 @@ function Main() {
         throws("a page past the end is refused", () => d.Text(4));
         throws("...and page 0, since pages count from 1", () => d.PageSize(0));
         throws("a file that is not a PDF is refused, saying so",
-               () => PdfDocument.Load(File.Join(Application.Directory, "project.btp")));
-        throws("...and one that is not there", () => PdfDocument.Load(File.Join(SCRATCH, "none.pdf")));
+               () => PdfDocument.Load(Path.Join(Application.Directory, "project.btp")));
+        throws("...and one that is not there", () => PdfDocument.Load(Path.Join(SCRATCH, "none.pdf")));
         throws("a PdfDocument is opened, not constructed", () => new PdfDocument());
 
         const area = new DrawingArea();
@@ -10552,7 +10567,7 @@ function Main() {
             kept = p;
             try { d.Draw(p, 1, 120, 170); drew = "drawn"; } catch (e) { drew = e.message; }
         });
-        area.Save(File.Join(SCRATCH, "pdfpage.png"), 120, 170);
+        area.Save(Path.Join(SCRATCH, "pdfpage.png"), 120, 170);
         eq("Draw puts a page on a Draw's painter, fitted to a size", drew, "drawn");
         let over = "";
         try { d.Draw(kept, 1); } catch (e) { over = e.message; }
@@ -10570,10 +10585,10 @@ function Main() {
         if (!PdfDocument.CanWrite) {
             const w = PdfDocument.Load(path);
             throws("without PoDoFo, Encrypt refuses naming the package",
-                   () => w.Encrypt(File.Join(SCRATCH, "x.pdf"), { Password: "a" }));
+                   () => w.Encrypt(Path.Join(SCRATCH, "x.pdf"), { Password: "a" }));
             w.Close();
         } else {
-            const secret = File.Join(SCRATCH, "secret.pdf");
+            const secret = Path.Join(SCRATCH, "secret.pdf");
             const src = PdfDocument.Load(path);
             throws("Encrypt wants a password of some kind", () => src.Encrypt(secret, {}));
             throws("...and permissions it knows", () => src.Encrypt(secret, { Password: "a", Permissions: ["Fly"] }));
@@ -10593,7 +10608,7 @@ function Main() {
             again.Close();
 
             /* Encrypted over its own file: the object reads the new one. */
-            const plain = File.Join(SCRATCH, "plain.pdf");
+            const plain = Path.Join(SCRATCH, "plain.pdf");
             File.Copy(path, plain);
             const own = PdfDocument.Load(plain);
             own.Encrypt(plain, { Password: "x" });
@@ -10629,7 +10644,7 @@ function Main() {
         throws("Zoom is one of the zooms", () => { v.Zoom = "300%"; });
         eq("...and offers them", Widget.PropertyOptions("PdfView", "Zoom").join(), "Fit page,Fit width,50%,75%,100%,150%,200%");
         throws("a file that is not a PDF throws where it is assigned",
-               () => { v.File = File.Join(Application.Directory, "project.btp"); });
+               () => { v.File = Path.Join(Application.Directory, "project.btp"); });
         const pv = v.Preview();
         const label = (() => {
             const walk = (c) => { if (c.Name === "PageLabel") return c; for (const k of c.Children || []) { const f = walk(k); if (f) return f; } return null; };
@@ -10652,11 +10667,11 @@ function Main() {
     testPdfSign() {
         if (!PdfDocument.CanWrite) {
             Directory.Make(SCRATCH);
-            const path = File.Join(SCRATCH, "unsigned.pdf");
+            const path = Path.Join(SCRATCH, "unsigned.pdf");
             Drawing.SavePdf(path, 595, 842, 1, (p) => p.Text("x", 40, 40));
             const w = PdfDocument.Load(path);
             throws("without PoDoFo, Sign refuses naming the package",
-                   () => w.Sign(File.Join(SCRATCH, "x.pdf"), { Certificate: "", Signer: () => null }));
+                   () => w.Sign(Path.Join(SCRATCH, "x.pdf"), { Certificate: "", Signer: () => null }));
             w.Close();
             return;
         }
@@ -10664,12 +10679,12 @@ function Main() {
             Console.WriteLine("  (skipping the signing step: it needs openssl)");
             return;
         }
-        const dir = File.Join(SCRATCH, "sign");
+        const dir = Path.Join(SCRATCH, "sign");
         Directory.Make(dir);
         /* Two signers: poppler's trouble below needs a second certificate. */
         const made = ["", "2"].map((n) => Exec.Wait(["openssl", "req", "-x509", "-newkey", "rsa:2048",
-            "-nodes", "-days", "1", "-keyout", File.Join(dir, `key${n}.pem`),
-            "-out", File.Join(dir, `cert${n}.pem`),
+            "-nodes", "-days", "1", "-keyout", Path.Join(dir, `key${n}.pem`),
+            "-out", Path.Join(dir, `cert${n}.pem`),
             "-subj", `/CN=Bintana Test${n}/O=Bintana`], { Timeout: 30000 }).ExitCode);
         if (made.join() !== "0,0") {
             Console.WriteLine(`  (skipping the signing step: openssl exited ${made.join("/")})`);
@@ -10678,17 +10693,17 @@ function Main() {
         const calls = [];
         const keyed = (key) => (digest, algorithm) => {
             calls.push(`${digest instanceof Bytes ? digest.Length : typeof digest} ${algorithm}`);
-            File.SaveBytes(File.Join(dir, "digest.bin"), digest);
+            File.SaveBytes(Path.Join(dir, "digest.bin"), digest);
             const r = Exec.Wait(["openssl", "pkeyutl", "-sign", "-inkey", key,
                                  "-pkeyopt", "digest:sha256",
-                                 "-in", File.Join(dir, "digest.bin"),
-                                 "-out", File.Join(dir, "sig.bin")], { Timeout: 30000 });
+                                 "-in", Path.Join(dir, "digest.bin"),
+                                 "-out", Path.Join(dir, "sig.bin")], { Timeout: 30000 });
             if (r.ExitCode !== 0) throw new Error("openssl: " + r.Output);
-            return File.LoadBytes(File.Join(dir, "sig.bin"));
+            return File.LoadBytes(Path.Join(dir, "sig.bin"));
         };
-        const signer = keyed(File.Join(dir, "key.pem"));
-        const pem = File.Load(File.Join(dir, "cert.pem"));
-        const src = File.Join(dir, "doc.pdf"), out = File.Join(dir, "signed.pdf");
+        const signer = keyed(Path.Join(dir, "key.pem"));
+        const pem = File.Load(Path.Join(dir, "cert.pem"));
+        const src = Path.Join(dir, "doc.pdf"), out = Path.Join(dir, "signed.pdf");
         Drawing.SavePdf(src, 595, 842, 2, (p, page) => p.Text(`Página ${page}`, 40, 40));
         /* Without poppler a PDF is still signed -- writing is PoDoFo's -- and
          * what reads the signatures says which package is missing. */
@@ -10760,7 +10775,7 @@ function Main() {
         const bytes = File.LoadBytes(out);
         const at = bytes.ToHex().indexOf(Bytes.FromHex("436f6e666f726d69646164").ToHex()) / 2;   /* "Conformidad" */
         check("the reason is in the file, to be tampered with", at > 0, String(at));
-        const tampered = File.Join(dir, "tampered.pdf");
+        const tampered = Path.Join(dir, "tampered.pdf");
         File.SaveBytes(tampered, bytes.Slice(0, at).Concat(Bytes.FromHex("63"))
                                       .Concat(bytes.Slice(at + 1, bytes.Length)));
         const t = PdfDocument.Load(tampered);
@@ -10771,10 +10786,10 @@ function Main() {
          * caches: read after a document by another certificate, the first
          * came back as a generic error (and, under ASan, a use-after-free).
          * The runtime keeps the first document per certificate. */
-        const by2 = File.Join(dir, "by2.pdf");
+        const by2 = Path.Join(dir, "by2.pdf");
         const o = PdfDocument.Load(src);
-        o.Sign(by2, { Certificate: File.Load(File.Join(dir, "cert2.pem")),
-                      Signer: keyed(File.Join(dir, "key2.pem")) });
+        o.Sign(by2, { Certificate: File.Load(Path.Join(dir, "cert2.pem")),
+                      Signer: keyed(Path.Join(dir, "key2.pem")) });
         o.Close();
         const second = PdfDocument.Load(by2);
         eq("another signer's document reads as its own",
@@ -10786,7 +10801,7 @@ function Main() {
         later.Close();
 
         /* A report's flow: the field is made empty, then signed by name. */
-        const form = File.Join(dir, "form.pdf");
+        const form = Path.Join(dir, "form.pdf");
         if (File.Exists(form)) File.Delete(form);
         File.Copy(src, form);
         const f = PdfDocument.Load(form);
@@ -10803,7 +10818,7 @@ function Main() {
            f.Signatures().map((x) => `${x.Field}:${x.Signature}`).join(), "firma:Valid");
 
         /* The Signer's own failure is the answer, and nothing is left. */
-        const refused = File.Join(dir, "refused.pdf");
+        const refused = Path.Join(dir, "refused.pdf");
         if (File.Exists(refused)) File.Delete(refused);
         said = "";
         try {
@@ -10834,16 +10849,16 @@ function Main() {
     testKey() {
         if (!Key.Available) {
             throws("without GnuTLS, Key.Load refuses naming the package",
-                   () => Key.Load(File.Join(SCRATCH, "none.pem")));
+                   () => Key.Load(Path.Join(SCRATCH, "none.pem")));
             return;
         }
         if (!Application.HasCommand("openssl")) {
             Console.WriteLine("  (skipping Key: it needs openssl)");
             return;
         }
-        const dir = File.Join(SCRATCH, "key");
+        const dir = Path.Join(SCRATCH, "key");
         Directory.Make(dir);
-        const at = (n) => File.Join(dir, n);
+        const at = (n) => Path.Join(dir, n);
         const run = (argv, env) => Exec.Wait(argv, { Timeout: 30000, Environment: env || {} });
         const made = [
             run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
@@ -10898,7 +10913,7 @@ function Main() {
            "ECDSA 256 true");
 
         throws("a file that is not there is refused", () => Key.Load(at("none.pem")));
-        throws("...and one that is not a key", () => Key.Load(File.Join(Application.Directory, "project.btp")));
+        throws("...and one that is not a key", () => Key.Load(Path.Join(Application.Directory, "project.btp")));
         throws("a digest of the wrong length is refused, never signed",
                () => pem.Sign(digest.Slice(0, 20)));
         throws("...and a digest it does not sign", () => pem.Sign(digest, "MD5"));
@@ -10935,14 +10950,14 @@ function Main() {
         }
         const hsm = at("hsm");
         if (File.IsDir(hsm)) Directory.DeleteTree(hsm);
-        Directory.Make(File.Join(hsm, "tokens"));
-        Directory.Make(File.Join(hsm, "config", "pkcs11", "modules"));
-        File.Save(File.Join(hsm, "softhsm2.conf"),
-                  `directories.tokendir = ${File.Join(hsm, "tokens")}\nobjectstore.backend = file\nlog.level = ERROR\n`);
+        Directory.Make(Path.Join(hsm, "tokens"));
+        Directory.Make(Path.Join(hsm, "config", "pkcs11", "modules"));
+        File.Save(Path.Join(hsm, "softhsm2.conf"),
+                  `directories.tokendir = ${Path.Join(hsm, "tokens")}\nobjectstore.backend = file\nlog.level = ERROR\n`);
         for (const m of ["gnome-keyring", "opensc", "p11-kit-trust"])
-            File.Save(File.Join(hsm, "config", "pkcs11", "modules", `${m}.module`), "enable-in: bintana-test-nothing\n");
-        const env = { SOFTHSM2_CONF: File.Join(hsm, "softhsm2.conf"),
-                      XDG_CONFIG_HOME: File.Join(hsm, "config"), GNUTLS_PIN: "1234" };
+            File.Save(Path.Join(hsm, "config", "pkcs11", "modules", `${m}.module`), "enable-in: bintana-test-nothing\n");
+        const env = { SOFTHSM2_CONF: Path.Join(hsm, "softhsm2.conf"),
+                      XDG_CONFIG_HOME: Path.Join(hsm, "config"), GNUTLS_PIN: "1234" };
         const token = "pkcs11:token=BintanaTest";
         const steps = [
             run(["softhsm2-util", "--init-token", "--free", "--label", "BintanaTest",
@@ -10965,9 +10980,9 @@ function Main() {
 
         const child = at("child");
         Directory.Make(child);
-        File.Save(File.Join(child, "project.btp"),
+        File.Save(Path.Join(child, "project.btp"),
                   JSON.stringify({ id: "io.github.getbintana.test.KeyChild", name: "keychild", main: "Main", sources: ["Main.js"] }));
-        File.Save(File.Join(child, "Main.js"), `"use strict";
+        File.Save(Path.Join(child, "Main.js"), `"use strict";
 function Main() {
     const out = {};
     const t = (name, f) => { try { out[name] = f(); } catch (e) { out[name] = "THROWS " + e.message; } };
@@ -11033,10 +11048,10 @@ function Main() {
         eq("a surface that has never drawn has nothing to say", area.Dump(), "");
         /* Not a size, and not guessed at: a surface with no allocation has none. */
         throws("Save on an unallocated surface needs a size given",
-               () => area.Save(File.Join(SCRATCH, "never.png")));
+               () => area.Save(Path.Join(SCRATCH, "never.png")));
 
         Directory.Make(SCRATCH);
-        const png = File.Join(SCRATCH, "plot.png");
+        const png = Path.Join(SCRATCH, "plot.png");
         area.Save(png, 200, 100);
 
         eq("one Save is one frame", this.plotFrames, 1);
@@ -11125,17 +11140,17 @@ function Main() {
          * are what a single given side has to reproduce.
          */
         this.plotWhat  = "image";
-        this.plotBytes = File.LoadBytes(File.Join(IMAGES, "wide.png"));
+        this.plotBytes = File.LoadBytes(Path.Join(IMAGES, "wide.png"));
         area.Save(png, 200, 100);
         eq("an image is drawn at its natural size, and says so",
            area.Dump().split("\n").filter((l) => l.startsWith("Image"))[0],
-           `Image "${File.Join(IMAGES, "wide.png")}" at (5,5) 120x80`);
+           `Image "${Path.Join(IMAGES, "wide.png")}" at (5,5) 120x80`);
         /* One side given and the other follows: 120x80 asked for 40 tall is 60
          * wide, and a caller that had to work that out itself would have to know
          * what shape the file is -- the one thing it read the file to avoid. */
         eq("one side given scales the other with it",
            area.Dump().split("\n").filter((l) => l.startsWith("Image"))[1],
-           `Image "${File.Join(IMAGES, "wide.png")}" at (5,95) 60x40`);
+           `Image "${Path.Join(IMAGES, "wide.png")}" at (5,95) 60x40`);
 
         /*
          * **And the bytes themselves are the same argument.** A string is a file
@@ -11165,7 +11180,7 @@ function Main() {
         Application.OnError = (message) => errors.push(message);
 
         this.plotWhat = "bad image";
-        const missing = File.Join(SCRATCH, "not-written.png");
+        const missing = Path.Join(SCRATCH, "not-written.png");
         throws("a Draw that throws fails the Save", () => area.Save(missing, 40, 40));
         check("and writes nothing", !File.Exists(missing));
         check("and the handler's own error is what was reported",
@@ -11175,7 +11190,7 @@ function Main() {
         /* Only a string is a file: `Image(undefined)` is a mistake, not a
          * file called "undefined" in the current folder. */
         this.plotWhat = "image undefined";
-        area.Save(File.Join(SCRATCH, "image-undefined.png"), 40, 40);
+        area.Save(Path.Join(SCRATCH, "image-undefined.png"), 40, 40);
         eq("Image(undefined) is refused as a path",
            this.plotImageUndef, "Painter.Image expects a path, as a string");
 
@@ -11193,7 +11208,7 @@ function Main() {
         this.plotWhat = "grid";
         this.plotPages = [];
         this.plotBefore = [];
-        const pdf = File.Join(SCRATCH, "pages.pdf");
+        const pdf = Path.Join(SCRATCH, "pages.pdf");
         area.SavePdf(pdf, 595, 842, 3, (page) => {
             this.plotBefore.push(page);
             this.plotSize = null;
@@ -11204,7 +11219,7 @@ function Main() {
         eq("and the frame is the page, in points", JSON.stringify(this.plotSize), "[595,842]");
 
         eq("a page defaults to one", (() => {
-            area.SavePdf(File.Join(SCRATCH, "one.pdf"), 200, 200);
+            area.SavePdf(Path.Join(SCRATCH, "one.pdf"), 200, 200);
             return this.plotFrames;
         })() > 0, true);
 
@@ -11217,7 +11232,7 @@ function Main() {
         /* The same bargain as `Save`, and the reason it matters more here: cairo
          * streams a PDF as it goes, so the half of it that exists is a file that
          * would look like an export that worked. */
-        const half = File.Join(SCRATCH, "half.pdf");
+        const half = Path.Join(SCRATCH, "half.pdf");
         this.plotWhat = "grid";
         this.plotPages = [];
         throws("a page that throws fails the document",
@@ -11237,7 +11252,7 @@ function Main() {
          */
         this.plotWhat = "grid";
         this.plotPages = [];
-        const printed = File.Join(SCRATCH, "printed.pdf");
+        const printed = Path.Join(SCRATCH, "printed.pdf");
         const wrote = Printer.ToFile(area, printed, { Pages: 3, Paper: "A4" });
         eq("Printer.ToFile writes a PDF with no dialog", File.Info(printed).Type,
            "application/pdf");
@@ -11247,7 +11262,7 @@ function Main() {
 
         /* A range of a longer document: the file holds exactly it. */
         this.plotPages = [];
-        const ranged = File.Join(SCRATCH, "ranged.pdf");
+        const ranged = Path.Join(SCRATCH, "ranged.pdf");
         eq("a range writes exactly its pages",
            Printer.ToFile(area, ranged, { Pages: 5, Paper: "Letter",
                                           From: 2, To: 3 }), 2);
@@ -11371,7 +11386,7 @@ function Main() {
         sheet.Name = "Sheet1";
         sheet.Resize(100, 60);
 
-        const sheetPdf = File.Join(SCRATCH, "sheets.pdf");
+        const sheetPdf = Path.Join(SCRATCH, "sheets.pdf");
         this.sheetDrew = [];
         const two = Printer.ToFile(sheet, sheetPdf, { Pages: 1, Paper: "A4" });
         eq("Paginate decides how many sheets there are, not the setup", two, 2);
@@ -11437,7 +11452,7 @@ function Main() {
 
         /* A page that throws fails the run, and a file road must not keep
          * the half of it that exists -- the same bargain as `SavePdf`. */
-        const phalf = File.Join(SCRATCH, "phalf.pdf");
+        const phalf = Path.Join(SCRATCH, "phalf.pdf");
         const perrors = [];
         Application.OnError = (m) => { perrors.push(m); };
         this.plotBad = 2;
@@ -11527,7 +11542,7 @@ function Main() {
         this.Fixed1.Add(tinted);
         tinted.Name       = "Plot2";
         tinted.Foreground = "rgb(255,0,0)";
-        tinted.Save(File.Join(SCRATCH, "tinted.png"), 20, 20);
+        tinted.Save(Path.Join(SCRATCH, "tinted.png"), 20, 20);
         eq("a drawing takes its ink from the control's Foreground",
            this.plot2Ink, "rgb(255,0,0)");
         tinted.Delete();
@@ -11605,27 +11620,27 @@ function Main() {
             return;
         }
         if (this.plotWhat === "nested") {
-            try { this.plotArea.Save(File.Join(SCRATCH, "nested.png"), 20, 20);
+            try { this.plotArea.Save(Path.Join(SCRATCH, "nested.png"), 20, 20);
                   this.plotNested = "NOT REFUSED"; }
             catch (e) { this.plotNested = e.message; }
             return;
         }
         if (this.plotWhat === "nestedprint") {
-            try { Printer.ToFile(this.plotArea, File.Join(SCRATCH, "nested.pdf"), {});
+            try { Printer.ToFile(this.plotArea, Path.Join(SCRATCH, "nested.pdf"), {});
                   this.plotNested = "NOT REFUSED"; }
             catch (e) { this.plotNested = e.message; }
             return;
         }
         if (this.plotWhat === "image") {
-            p.Image(File.Join(IMAGES, "wide.png"), 5, 5);
-            p.Image(File.Join(IMAGES, "wide.png"), 5, 95, undefined, 40);
+            p.Image(Path.Join(IMAGES, "wide.png"), 5, 5);
+            p.Image(Path.Join(IMAGES, "wide.png"), 5, 95, undefined, 40);
             /* The same picture by the other road: the bytes themselves, which
              * is what Http answers with and File.LoadBytes reads. */
             p.Image(this.plotBytes, 120, 5, 30, 20);
             return;
         }
         if (this.plotWhat === "bad image") {
-            p.Image(File.Join(IMAGES, "there-is-no-such-file.png"), 0, 0);
+            p.Image(Path.Join(IMAGES, "there-is-no-such-file.png"), 0, 0);
             return;
         }
         if (this.plotWhat === "image undefined") {
@@ -11960,17 +11975,17 @@ function Main() {
             return Bytes.FromHex(v1 + v2);
         }
 
-        const dir = File.Join(SCRATCH, "zoneinfo");
-        Directory.Make(File.Join(dir, "Test"));
+        const dir = Path.Join(SCRATCH, "zoneinfo");
+        Directory.Make(Path.Join(dir, "Test"));
         const here = tzif([946684800, 1262304000], [1, 2],
                           [[3600, false, "OLD"], [-10800, false, "STX"], [-10800, false, "STD"]],
                           "STD3DST,M3.2.0,M11.1.0");
-        File.SaveBytes(File.Join(dir, "Test", "Here"), here);
-        File.SaveBytes(File.Join(dir, "Test", "Alias"), here);
-        File.SaveBytes(File.Join(dir, "UTC"), tzif([], [], [[0, false, "UTC"]], "UTC0"));
-        File.Save(File.Join(dir, "zone.tab"), "# a comment\nXX\t-3436-05827\tTest/Here\tthe whole test\n");
-        File.Save(File.Join(dir, "iso3166.tab"), "XX\tTestland\n");
-        File.Save(File.Join(dir, "tzdata.zi"), "# version 2099z\nL Test/Here Test/Alias\n");
+        File.SaveBytes(Path.Join(dir, "Test", "Here"), here);
+        File.SaveBytes(Path.Join(dir, "Test", "Alias"), here);
+        File.SaveBytes(Path.Join(dir, "UTC"), tzif([], [], [[0, false, "UTC"]], "UTC0"));
+        File.Save(Path.Join(dir, "zone.tab"), "# a comment\nXX\t-3436-05827\tTest/Here\tthe whole test\n");
+        File.Save(Path.Join(dir, "iso3166.tab"), "XX\tTestland\n");
+        File.Save(Path.Join(dir, "tzdata.zi"), "# version 2099z\nL Test/Here Test/Alias\n");
 
         const was = Environment.Get("TZDIR"), wasTz = Environment.Get("TZ");
         Environment.Set("TZDIR", dir);
@@ -12029,7 +12044,7 @@ function Main() {
 
             Environment.Set("TZ", "Test/Here");
             eq("Local is TZ when it names a zone",     Zone.Local, "Test/Here");
-            Environment.Set("TZ", ":" + File.Join(dir, "Test", "Here"));
+            Environment.Set("TZ", ":" + Path.Join(dir, "Test", "Here"));
             eq("and when it is a path into the database", Zone.Local, "Test/Here");
         } finally {
             /* `null` unsets, which is not `""`: an empty TZ is UTC to the C
@@ -12338,14 +12353,14 @@ function Main() {
             return;
         }
 
-        const proj = File.Join(SCRATCH, "table-tree-column");
+        const proj = Path.Join(SCRATCH, "table-tree-column");
         Directory.Make(proj);
-        File.SaveJson(File.Join(proj, "project.btp"),
+        File.SaveJson(Path.Join(proj, "project.btp"),
                       { id: "io.github.getbintana.test.TableTreeColumn", name: "tabletreecolumn", startup: "Form1", sources: ["Form1.js"] });
-        File.SaveJson(File.Join(proj, "Form1.form"),
+        File.SaveJson(Path.Join(proj, "Form1.form"),
                       { format: "bintana-form/1", class: "Form1",
                         properties: { Width: 420, Height: 240 } });
-        File.Save(File.Join(proj, "Form1.js"), `
+        File.Save(Path.Join(proj, "Form1.js"), `
 class Form1 extends Form {
     Form_Open() {
         const t = new TableView();
@@ -12401,13 +12416,13 @@ class Form1 extends Form {
 }
 `);
         for (const gone of ["geom", "out.json", "done"])
-            if (File.Exists(File.Join(proj, gone))) File.Delete(File.Join(proj, gone));
+            if (File.Exists(Path.Join(proj, gone))) File.Delete(Path.Join(proj, gone));
         for (const gone of Directory.List(proj))
-            if (/^(snap|ack)\\d+$/.test(gone)) File.Delete(File.Join(proj, gone));
+            if (/^(snap|ack)\\d+$/.test(gone)) File.Delete(Path.Join(proj, gone));
 
         /* An arrow sits at the start of its cell, past the cell's padding: 14
          * pixels in is on it in every column. */
-        const script = File.Join(proj, "run.sh");
+        const script = Path.Join(proj, "run.sh");
         File.Save(script,
                   "bin=$1; dir=$2\n" +
                   "export GTK_A11Y=none\n" +
@@ -12434,8 +12449,8 @@ class Form1 extends Form {
                               { Timeout: 60000 });
         check("the child ended by itself", ran.Output.includes("child=0"), ran.Output);
 
-        const got = File.Exists(File.Join(proj, "out.json"))
-            ? File.LoadJson(File.Join(proj, "out.json")) : null;
+        const got = File.Exists(Path.Join(proj, "out.json"))
+            ? File.LoadJson(Path.Join(proj, "out.json")) : null;
         check("and said what it saw", got !== null, ran.Output);
         if (!got) return;
 
@@ -12546,14 +12561,14 @@ class Form1 extends Form {
             return;
         }
 
-        const proj = File.Join(SCRATCH, "table-column-resize");
+        const proj = Path.Join(SCRATCH, "table-column-resize");
         Directory.Make(proj);
-        File.SaveJson(File.Join(proj, "project.btp"),
+        File.SaveJson(Path.Join(proj, "project.btp"),
                       { id: "io.github.getbintana.test.TableColumnResize", name: "tablecolumnresize", startup: "Form1", sources: ["Form1.js"] });
-        File.SaveJson(File.Join(proj, "Form1.form"),
+        File.SaveJson(Path.Join(proj, "Form1.form"),
                       { format: "bintana-form/1", class: "Form1",
                         properties: { Width: 440, Height: 220 } });
-        File.Save(File.Join(proj, "Form1.js"), `
+        File.Save(Path.Join(proj, "Form1.js"), `
 class Form1 extends Form {
     Form_Open() {
         const t = new TableView();
@@ -12599,9 +12614,9 @@ class Form1 extends Form {
 }
 `);
         for (const gone of ["geom", "out.json", "done"])
-            if (File.Exists(File.Join(proj, gone))) File.Delete(File.Join(proj, gone));
+            if (File.Exists(Path.Join(proj, gone))) File.Delete(Path.Join(proj, gone));
 
-        const script = File.Join(proj, "run.sh");
+        const script = Path.Join(proj, "run.sh");
         File.Save(script,
                   "bin=$1; dir=$2\n" +
                   "export GTK_A11Y=none\n" +
@@ -12618,7 +12633,7 @@ class Form1 extends Form {
 
         const ran = Exec.Wait(["/bin/sh", script, Application.Executable, proj], { Timeout: 20000 });
         let out = null;
-        try { out = File.LoadJson(File.Join(proj, "out.json")); } catch (e) { out = null; }
+        try { out = File.LoadJson(Path.Join(proj, "out.json")); } catch (e) { out = null; }
         check("the child answered", out !== null, ran.Output);
         if (!out) return;
 
@@ -12644,14 +12659,14 @@ class Form1 extends Form {
             return;
         }
 
-        const proj = File.Join(SCRATCH, "table-hover");
+        const proj = Path.Join(SCRATCH, "table-hover");
         Directory.Make(proj);
-        File.SaveJson(File.Join(proj, "project.btp"),
+        File.SaveJson(Path.Join(proj, "project.btp"),
                       { id: "io.github.getbintana.test.TableHover", name: "tablehover", startup: "Form1", sources: ["Form1.js"] });
-        File.SaveJson(File.Join(proj, "Form1.form"),
+        File.SaveJson(Path.Join(proj, "Form1.form"),
                       { format: "bintana-form/1", class: "Form1",
                         properties: { Width: 520, Height: 260 } });
-        File.Save(File.Join(proj, "Form1.js"), `
+        File.Save(Path.Join(proj, "Form1.js"), `
 class Form1 extends Form {
     Form_Open() {
         const make = (name, x) => {
@@ -12695,11 +12710,11 @@ class Form1 extends Form {
 }
 `);
         for (const gone of ["geom", "out.json", "done"])
-            if (File.Exists(File.Join(proj, gone))) File.Delete(File.Join(proj, gone));
+            if (File.Exists(Path.Join(proj, gone))) File.Delete(Path.Join(proj, gone));
 
         /* Each place twice, a pixel apart: a jump is a crossing, and the
          * second position is the motion. */
-        const script = File.Join(proj, "run.sh");
+        const script = Path.Join(proj, "run.sh");
         File.Save(script,
                   "bin=$1; dir=$2\n" +
                   "export GTK_A11Y=none\n" +
@@ -12716,7 +12731,7 @@ class Form1 extends Form {
 
         const ran = Exec.Wait(["/bin/sh", script, Application.Executable, proj], { Timeout: 20000 });
         let out = null;
-        try { out = File.LoadJson(File.Join(proj, "out.json")); } catch (e) { out = null; }
+        try { out = File.LoadJson(Path.Join(proj, "out.json")); } catch (e) { out = null; }
         check("the child answered", out !== null, ran.Output);
         if (!out) return;
 
@@ -12736,14 +12751,14 @@ class Form1 extends Form {
             return;
         }
 
-        const proj = File.Join(SCRATCH, "table-tab");
+        const proj = Path.Join(SCRATCH, "table-tab");
         Directory.Make(proj);
-        File.SaveJson(File.Join(proj, "project.btp"),
+        File.SaveJson(Path.Join(proj, "project.btp"),
                       { id: "io.github.getbintana.test.TableTab", name: "tabletab", startup: "Form1", sources: ["Form1.js"], uses: ["datagrid"] });
-        File.SaveJson(File.Join(proj, "Form1.form"),
+        File.SaveJson(Path.Join(proj, "Form1.form"),
                       { format: "bintana-form/1", class: "Form1",
                         properties: { Width: 760, Height: 420 } });
-        File.Save(File.Join(proj, "Form1.js"), `
+        File.Save(Path.Join(proj, "Form1.js"), `
 class Form1 extends Form {
     Form_Open() {
         const e = new TableView(); e.Name = "E"; e.Move(10, 270); e.Resize(240, 130);
@@ -12793,10 +12808,10 @@ class Form1 extends Form {
 }
 `);
         for (const gone of ["geom", "out.json", "done", "mark"])
-            if (File.Exists(File.Join(proj, gone))) File.Delete(File.Join(proj, gone));
+            if (File.Exists(Path.Join(proj, gone))) File.Delete(Path.Join(proj, gone));
 
         /* After every key, a mark the child answers with what it sees. */
-        const script = File.Join(proj, "run.sh");
+        const script = Path.Join(proj, "run.sh");
         File.Save(script,
                   "bin=$1; dir=$2\n" +
                   "export GTK_A11Y=none\n" +
@@ -12819,7 +12834,7 @@ class Form1 extends Form {
 
         const ran = Exec.Wait(["/bin/sh", script, Application.Executable, proj], { Timeout: 30000 });
         let out = null;
-        try { out = File.LoadJson(File.Join(proj, "out.json")); } catch (e) { out = null; }
+        try { out = File.LoadJson(Path.Join(proj, "out.json")); } catch (e) { out = null; }
         check("the child answered", out !== null, ran.Output);
         if (!out) return;
         const log = out.log;
@@ -12848,14 +12863,14 @@ class Form1 extends Form {
             return;
         }
 
-        const proj = File.Join(SCRATCH, "table-node-toggle");
+        const proj = Path.Join(SCRATCH, "table-node-toggle");
         Directory.Make(proj);
-        File.SaveJson(File.Join(proj, "project.btp"),
+        File.SaveJson(Path.Join(proj, "project.btp"),
                       { id: "io.github.getbintana.test.TableNodeToggle", name: "tablenodetoggle", startup: "Form1", sources: ["Form1.js"] });
-        File.SaveJson(File.Join(proj, "Form1.form"),
+        File.SaveJson(Path.Join(proj, "Form1.form"),
                       { format: "bintana-form/1", class: "Form1",
                         properties: { Width: 400, Height: 300 } });
-        File.Save(File.Join(proj, "Form1.js"), `
+        File.Save(Path.Join(proj, "Form1.js"), `
 class Form1 extends Form {
     Form_Open() {
         const t = new TableView(); t.Name = "T"; t.Move(10, 10); t.Resize(300, 260);
@@ -12894,9 +12909,9 @@ class Form1 extends Form {
 }
 `);
         for (const gone of ["geom", "out.json", "done", "keys"])
-            if (File.Exists(File.Join(proj, gone))) File.Delete(File.Join(proj, gone));
+            if (File.Exists(Path.Join(proj, gone))) File.Delete(Path.Join(proj, gone));
 
-        const script = File.Join(proj, "run.sh");
+        const script = Path.Join(proj, "run.sh");
         File.Save(script,
                   "bin=$1; dir=$2\n" +
                   "export GTK_A11Y=none\n" +
@@ -12916,7 +12931,7 @@ class Form1 extends Form {
 
         const ran = Exec.Wait(["/bin/sh", script, Application.Executable, proj], { Timeout: 20000 });
         let out = null;
-        try { out = File.LoadJson(File.Join(proj, "out.json")); } catch (e) { out = null; }
+        try { out = File.LoadJson(Path.Join(proj, "out.json")); } catch (e) { out = null; }
         check("the child answered", out !== null, ran.Output);
         if (!out) return;
 
@@ -12937,14 +12952,14 @@ class Form1 extends Form {
             return;
         }
 
-        const proj = File.Join(SCRATCH, "table-reorder-drag");
+        const proj = Path.Join(SCRATCH, "table-reorder-drag");
         Directory.Make(proj);
-        File.SaveJson(File.Join(proj, "project.btp"),
+        File.SaveJson(Path.Join(proj, "project.btp"),
                       { id: "io.github.getbintana.test.TableReorderDrag", name: "tablereorderdrag", startup: "Form1", sources: ["Form1.js"] });
-        File.SaveJson(File.Join(proj, "Form1.form"),
+        File.SaveJson(Path.Join(proj, "Form1.form"),
                       { format: "bintana-form/1", class: "Form1",
                         properties: { Width: 440, Height: 200 } });
-        File.Save(File.Join(proj, "Form1.js"), `
+        File.Save(Path.Join(proj, "Form1.js"), `
 class Form1 extends Form {
     Form_Open() {
         const t = new TableView();
@@ -12990,13 +13005,13 @@ class Form1 extends Form {
 }
 `);
         for (const gone of ["geom", "out.json", "done"])
-            if (File.Exists(File.Join(proj, gone))) File.Delete(File.Join(proj, gone));
+            if (File.Exists(Path.Join(proj, gone))) File.Delete(Path.Join(proj, gone));
         for (const gone of Directory.List(proj))
-            if (/^(snap|ack)\\d+$/.test(gone)) File.Delete(File.Join(proj, gone));
+            if (/^(snap|ack)\\d+$/.test(gone)) File.Delete(Path.Join(proj, gone));
 
         /* `drag x0 x1 y1` presses at x0 on the headings and moves there in
          * steps, past the threshold, then lets go. */
-        const script = File.Join(proj, "run.sh");
+        const script = Path.Join(proj, "run.sh");
         File.Save(script,
                   "bin=$1; dir=$2\n" +
                   "export GTK_A11Y=none\n" +
@@ -13021,8 +13036,8 @@ class Form1 extends Form {
                               { Timeout: 60000 });
         check("the child ended by itself", ran.Output.includes("child=0"), ran.Output);
 
-        const got = File.Exists(File.Join(proj, "out.json"))
-            ? File.LoadJson(File.Join(proj, "out.json")) : null;
+        const got = File.Exists(Path.Join(proj, "out.json"))
+            ? File.LoadJson(Path.Join(proj, "out.json")) : null;
         check("and said what it saw", got !== null, ran.Output);
         if (!got) return;
 
@@ -13054,14 +13069,14 @@ class Form1 extends Form {
             return;
         }
 
-        const proj = File.Join(SCRATCH, "table-rtl-headings");
+        const proj = Path.Join(SCRATCH, "table-rtl-headings");
         Directory.Make(proj);
-        File.SaveJson(File.Join(proj, "project.btp"),
+        File.SaveJson(Path.Join(proj, "project.btp"),
                       { id: "io.github.getbintana.test.TableRtl", name: "tablertl", startup: "Form1", sources: ["Form1.js"] });
-        File.SaveJson(File.Join(proj, "Form1.form"),
+        File.SaveJson(Path.Join(proj, "Form1.form"),
                       { format: "bintana-form/1", class: "Form1",
                         properties: { Width: 460, Height: 200 } });
-        File.Save(File.Join(proj, "Form1.js"), `
+        File.Save(Path.Join(proj, "Form1.js"), `
 class Form1 extends Form {
     Form_Open() {
         const t = new TableView();
@@ -13092,9 +13107,9 @@ class Form1 extends Form {
 }
 `);
         for (const gone of ["geom", "out.json", "done"])
-            if (File.Exists(File.Join(proj, gone))) File.Delete(File.Join(proj, gone));
+            if (File.Exists(Path.Join(proj, gone))) File.Delete(Path.Join(proj, gone));
 
-        const script = File.Join(proj, "run.sh");
+        const script = Path.Join(proj, "run.sh");
         File.Save(script,
                   "bin=$1; dir=$2\n" +
                   "export GTK_A11Y=none\n" +
@@ -13119,8 +13134,8 @@ class Form1 extends Form {
                               { Timeout: 60000 });
         check("the RTL child ended by itself", ran.Output.includes("child=0"), ran.Output);
 
-        const got = File.Exists(File.Join(proj, "out.json"))
-            ? File.LoadJson(File.Join(proj, "out.json")) : null;
+        const got = File.Exists(Path.Join(proj, "out.json"))
+            ? File.LoadJson(Path.Join(proj, "out.json")) : null;
         check("and said which headings were clicked", got !== null, ran.Output);
         if (got) eq("a right-to-left heading answers for the column drawn there",
                     JSON.stringify(got), "[2,1,0]");
@@ -13350,8 +13365,8 @@ class Form1 extends Form {
         /* A real file, in and out, which is the case the whole thing exists
          * for: `File.Load` would have replaced every byte that is not UTF-8. */
         Directory.Make(SCRATCH);
-        const png  = File.Join(IMAGES, "wide.png");
-        const copy = File.Join(SCRATCH, "copied.png");
+        const png  = Path.Join(IMAGES, "wide.png");
+        const copy = Path.Join(SCRATCH, "copied.png");
         const read = File.LoadBytes(png);
 
         eq("a PNG starts with its signature",
@@ -13373,7 +13388,7 @@ class Form1 extends Form {
         throws("SaveBytes will not take text",
                () => File.SaveBytes(copy, "text"));
         throws("and LoadBytes says when there is no file",
-               () => File.LoadBytes(File.Join(SCRATCH, "no-such-file")));
+               () => File.LoadBytes(Path.Join(SCRATCH, "no-such-file")));
         File.Delete(copy);
 
         /* And in a record, which is where an attachment lives. */
@@ -13439,7 +13454,7 @@ class Form1 extends Form {
         eq("every digest is lower-case hex", /^[0-9a-f]{64}$/.test(Hash.Sha256("x")), true);
 
         Directory.Make(SCRATCH);
-        const path = File.Join(SCRATCH, "hashed.txt");
+        const path = Path.Join(SCRATCH, "hashed.txt");
         File.Save(path, "abc");
 
         eq("File.Hash defaults to SHA-256", File.Hash(path), Hash.Sha256("abc"));
@@ -13451,7 +13466,7 @@ class Form1 extends Form {
          * thing a chunked checksum gets wrong. */
         let big = "";
         for (let i = 0; i < 20000; i++) big += `line ${i}\n`;
-        const bigPath = File.Join(SCRATCH, "big.txt");
+        const bigPath = Path.Join(SCRATCH, "big.txt");
         File.Save(bigPath, big);
         check("a file past the block size hashes the same as its text",
               File.Hash(bigPath) === Hash.Sha256(big) && big.length > 200000,
@@ -13460,7 +13475,7 @@ class Form1 extends Form {
         throws("an algorithm it does not know is refused",
                () => File.Hash(path, "crc32"));
         throws("a file that is not there says so",
-               () => File.Hash(File.Join(SCRATCH, "no-such-file")));
+               () => File.Hash(Path.Join(SCRATCH, "no-such-file")));
         throws("and hashing needs something to hash", () => Hash.Sha256());
 
         /* **A keyed digest is held to what the RFCs published, not to itself**:
@@ -13671,9 +13686,9 @@ class Form1 extends Form {
 
         /* Files */
         Directory.Make(SCRATCH);
-        const src  = File.Join(SCRATCH, "gz-src.txt");
-        const dst  = File.Join(SCRATCH, "gz-src.txt.gz");
-        const back = File.Join(SCRATCH, "gz-back.txt");
+        const src  = Path.Join(SCRATCH, "gz-src.txt");
+        const dst  = Path.Join(SCRATCH, "gz-src.txt.gz");
+        const back = Path.Join(SCRATCH, "gz-back.txt");
         let big = "";
         for (let i = 0; i < 30000; i++) big += `line ${i}\n`;
         File.Save(src, big);
@@ -13696,25 +13711,25 @@ class Form1 extends Form {
         }
 
         /* A refusal leaves nothing: the destination appears only when whole. */
-        const keep = File.Join(SCRATCH, "gz-keep.txt");
+        const keep = Path.Join(SCRATCH, "gz-keep.txt");
         File.Save(keep, "KEEP");
-        File.Save(File.Join(SCRATCH, "gz-junk.gz"), "this is not gzip");
-        throws("a file that is not gzip is refused", () => Gzip.DecompressFile(File.Join(SCRATCH, "gz-junk.gz"), keep));
+        File.Save(Path.Join(SCRATCH, "gz-junk.gz"), "this is not gzip");
+        throws("a file that is not gzip is refused", () => Gzip.DecompressFile(Path.Join(SCRATCH, "gz-junk.gz"), keep));
         eq("...and an existing destination is untouched", File.Load(keep), "KEEP");
-        const bombOut = File.Join(SCRATCH, "gz-bomb.txt");
+        const bombOut = Path.Join(SCRATCH, "gz-bomb.txt");
         throws("a file that inflates past the ceiling is refused",
                () => Gzip.DecompressFile(dst, bombOut, { MaxSize: 1000 }));
         check("...and leaves no destination", !File.Exists(bombOut));
         throws("a source that is not there says so",
-               () => Gzip.CompressFile(File.Join(SCRATCH, "gz-nope"), File.Join(SCRATCH, "gz-nope.gz")));
-        check("...and leaves no destination", !File.Exists(File.Join(SCRATCH, "gz-nope.gz")));
+               () => Gzip.CompressFile(Path.Join(SCRATCH, "gz-nope"), Path.Join(SCRATCH, "gz-nope.gz")));
+        check("...and leaves no destination", !File.Exists(Path.Join(SCRATCH, "gz-nope.gz")));
         throws("a destination in a folder that is not there is refused",
-               () => Gzip.CompressFile(src, File.Join(SCRATCH, "no-such-dir", "x.gz")));
+               () => Gzip.CompressFile(src, Path.Join(SCRATCH, "no-such-dir", "x.gz")));
         throws("a path that is not a string is refused", () => Gzip.CompressFile(undefined, dst));
         const leftovers = Directory.List(SCRATCH).filter((n) => /^gz-.*\.[A-Za-z0-9]{6}$/.test(n));
         eq("no temporary file is left behind by any of them", leftovers.length, 0);
 
-        for (const f of [src, dst, back, keep, File.Join(SCRATCH, "gz-junk.gz")])
+        for (const f of [src, dst, back, keep, Path.Join(SCRATCH, "gz-junk.gz")])
             File.Delete(f);
     }
 
@@ -13789,13 +13804,13 @@ class Form1 extends Form {
 
     testZip() {
         Directory.Make(SCRATCH);
-        const dir = File.Join(SCRATCH, "zip");
+        const dir = Path.Join(SCRATCH, "zip");
 
         if (File.IsDir(dir))
             Directory.DeleteTree(dir);
         Directory.Make(dir);
 
-        const put = (name, bytes) => { File.SaveBytes(File.Join(dir, name), bytes); return File.Join(dir, name); };
+        const put = (name, bytes) => { File.SaveBytes(Path.Join(dir, name), bytes); return Path.Join(dir, name); };
         const text = "hola mundo, hello world\n";
 
         /* ----------------------------------------- the builder is sane */
@@ -13827,30 +13842,30 @@ class Form1 extends Form {
 
         /* ------------------------------------------- real tools' archives */
         if (Application.HasCommand("zip")) {
-            const src = File.Join(dir, "src");
-            Directory.Make(File.Join(src, "nested", "deep"));
+            const src = Path.Join(dir, "src");
+            Directory.Make(Path.Join(src, "nested", "deep"));
             let big = "";
             for (let i = 0; i < 30000; i++) big += `line ${i}\n`;                  /* past the 64 KB block */
-            File.Save(File.Join(src, "big.txt"), big);
-            File.Save(File.Join(src, "empty.txt"), "");
-            File.Save(File.Join(src, "ñandú.txt"), "con acento\n");
-            File.Save(File.Join(src, "nested", "deep", "x.txt"), "deep\n");
-            File.SaveBytes(File.Join(src, "random.bin"), Random.Bytes(5000));       /* incompressible */
+            File.Save(Path.Join(src, "big.txt"), big);
+            File.Save(Path.Join(src, "empty.txt"), "");
+            File.Save(Path.Join(src, "ñandú.txt"), "con acento\n");
+            File.Save(Path.Join(src, "nested", "deep", "x.txt"), "deep\n");
+            File.SaveBytes(Path.Join(src, "random.bin"), Random.Bytes(5000));       /* incompressible */
 
             const variants = {
-                "deflate":                  ["sh", "-c", `cd "${src}" && zip -qr "${File.Join(dir, "d.zip")}" .`],
-                "stored":                   ["sh", "-c", `cd "${src}" && zip -qr0 "${File.Join(dir, "s.zip")}" .`],
+                "deflate":                  ["sh", "-c", `cd "${src}" && zip -qr "${Path.Join(dir, "d.zip")}" .`],
+                "stored":                   ["sh", "-c", `cd "${src}" && zip -qr0 "${Path.Join(dir, "s.zip")}" .`],
                 /* Written to a pipe the tool cannot seek back in, so it cannot know
                  * a size before it has written the data: every entry gets a data
                  * descriptor, which is what LibreOffice writes and what a third of
                  * a real desktop's documents have. */
-                "with data descriptors":    ["sh", "-c", `cd "${src}" && zip -qr - . > "${File.Join(dir, "p.zip")}"`],
+                "with data descriptors":    ["sh", "-c", `cd "${src}" && zip -qr - . > "${Path.Join(dir, "p.zip")}"`],
             };
             const files = { "deflate": "d.zip", "stored": "s.zip", "with data descriptors": "p.zip" };
 
             for (const kind of Dictionary.Keys(variants)) {
                 const made = Exec.Wait(variants[kind], { Timeout: 30000 });
-                const archive = File.Join(dir, files[kind]);
+                const archive = Path.Join(dir, files[kind]);
 
                 check(`zip made the ${kind} archive`, made.ExitCode === 0 && File.Exists(archive), made.Output);
 
@@ -13866,33 +13881,33 @@ class Form1 extends Form {
                 eq(`${kind}: an empty one is empty`, a.Read(have["empty.txt"].Name).Length, 0);
                 eq(`${kind}: a name with an accent reads`, a.Read(have["ñandú.txt"].Name).ToText(), "con acento\n");
                 check(`${kind}: incompressible bytes come back exactly`,
-                      a.Read(have["random.bin"].Name).ToHex() === File.LoadBytes(File.Join(src, "random.bin")).ToHex());
+                      a.Read(have["random.bin"].Name).ToHex() === File.LoadBytes(Path.Join(src, "random.bin")).ToHex());
 
                 const mt = have["big.txt"].Modified;
-                const disk = File.Info(File.Join(src, "big.txt")).Modified;
+                const disk = File.Info(Path.Join(src, "big.txt")).Modified;
                 check(`${kind}: Modified is the file's own, to two seconds`,
                       mt instanceof Date && Math.abs(mt.getTime() - disk.getTime()) <= 3000,
                       `${mt} against ${disk}`);
 
-                const out = File.Join(dir, `out-${files[kind]}`);
+                const out = Path.Join(dir, `out-${files[kind]}`);
                 const n = a.ExtractAll(out);
                 eq(`${kind}: ExtractAll answers how many files it wrote`, n, 5);
                 check(`${kind}: and the tree is the one that went in`,
-                      File.Load(File.Join(out, "nested", "deep", "x.txt")) === "deep\n" &&
-                      File.Load(File.Join(out, "big.txt")) === big);
+                      File.Load(Path.Join(out, "nested", "deep", "x.txt")) === "deep\n" &&
+                      File.Load(Path.Join(out, "big.txt")) === big);
                 a.Close();
             }
         }
 
         /* ----------------------- a real producer's file, data descriptors and all */
         if (Application.HasCommand("soffice")) {
-            const lo = File.Join(dir, "lo");
+            const lo = Path.Join(dir, "lo");
             Directory.Make(lo);
-            File.Save(File.Join(lo, "in.csv"), "Cliente,Saldo\nÁlvarez,120.50\nÑanculeo,3\n");
+            File.Save(Path.Join(lo, "in.csv"), "Cliente,Saldo\nÁlvarez,120.50\nÑanculeo,3\n");
             const conv = Exec.Wait(["soffice", "--headless", "--norestore", "--convert-to", "xlsx",
-                                    "--outdir", lo, File.Join(lo, "in.csv")],
+                                    "--outdir", lo, Path.Join(lo, "in.csv")],
                                    { Timeout: 120000, Environment: { HOME: lo } });
-            const xlsx = File.Join(lo, "in.xlsx");
+            const xlsx = Path.Join(lo, "in.xlsx");
 
             if (conv.ExitCode === 0 && File.Exists(xlsx)) {
                 const x = Zip.Open(xlsx);
@@ -13914,10 +13929,10 @@ class Form1 extends Form {
         }
 
         /* ------------------------------------------------- what is refused */
-        const nothing = (name) => Directory.Files(File.Join(dir, name), { Recursive: true }).length === 0;
+        const nothing = (name) => Directory.Files(Path.Join(dir, name), { Recursive: true }).length === 0;
         const rejected = (label, entries, expectPhrase) => {
             const archive = put(`${label}.zip`, zipBuild(entries));
-            const out = File.Join(dir, `out-${label}`);
+            const out = Path.Join(dir, `out-${label}`);
             let msg = "";
 
             Directory.Make(out);
@@ -13925,7 +13940,7 @@ class Form1 extends Form {
             check(`${label}: the whole archive is refused`, msg.includes(expectPhrase), msg);
             check(`${label}: and not a byte is written, not even the entry before the bad one`, nothing(`out-${label}`));
             check(`${label}: nor anything beside the folder`,
-                  !File.Exists(File.Join(dir, "evil.txt")) && !File.Exists(File.Join(dir, "abs.txt")));
+                  !File.Exists(Path.Join(dir, "evil.txt")) && !File.Exists(Path.Join(dir, "abs.txt")));
         };
 
         /* **Zip-slip**: an entry named to land outside the folder it is extracted into. */
@@ -13953,23 +13968,23 @@ class Form1 extends Form {
             rejected("star", [{ name: "a*b.txt", data: "x" }], "does not allow");
         } else {
             const archive = put("colon.zip", zipBuild([{ name: "12:30.log", data: "x" }]));
-            const out = File.Join(dir, "out-colon");
+            const out = Path.Join(dir, "out-colon");
             Directory.Make(out);
             Zip.Open(archive).ExtractAll(out);
-            check("a ':' in a name is an ordinary letter off Windows", File.Exists(File.Join(out, "12:30.log")));
+            check("a ':' in a name is an ordinary letter off Windows", File.Exists(Path.Join(out, "12:30.log")));
         }
         {   /* a name that only looks like a device is a name */
             const archive = put("console.zip", zipBuild([{ name: "console.txt", data: "x" }, { name: "CONFIG/a.txt", data: "y" }]));
-            const out = File.Join(dir, "out-console");
+            const out = Path.Join(dir, "out-console");
             Directory.Make(out);
             Zip.Open(archive).ExtractAll(out);
             check("console.txt and CONFIG/ are not devices",
-                  File.Exists(File.Join(out, "console.txt")) && File.Exists(File.Join(out, "CONFIG", "a.txt")));
+                  File.Exists(Path.Join(out, "console.txt")) && File.Exists(Path.Join(out, "CONFIG", "a.txt")));
         }
 
         {   /* the ceiling is the caller's to raise, and then it is not in the way */
             const archive = put("ceil.zip", zipBuild([{ name: "a.txt", data: "x".repeat(600) }, { name: "b.txt", data: "y".repeat(600) }]));
-            const out = File.Join(dir, "out-ceil");
+            const out = Path.Join(dir, "out-ceil");
             let msg = "";
 
             Directory.Make(out);
@@ -13992,7 +14007,7 @@ class Form1 extends Form {
                 good.length ? File.LoadBytes(good).Slice(0, File.LoadBytes(good).Length - 10) : new Bytes(""), "no end-of-directory");
         refuses("zip64 is refused by name", zipBuild([{ name: "a.txt", data: "x" }], { total: 0xFFFF }), "zip64");
         refuses("a name listed twice is refused", zipBuild([{ name: "a.txt", data: "one" }, { name: "a.txt", data: "two" }]), "listed twice");
-        throws("a missing file says so", () => Zip.Open(File.Join(dir, "no-such.zip")));
+        throws("a missing file says so", () => Zip.Open(Path.Join(dir, "no-such.zip")));
         throws("a path that is not text is refused", () => Zip.Open(undefined));
 
         /* Reading an entry, and what makes it refuse. */
@@ -14037,9 +14052,9 @@ class Form1 extends Form {
         throws("a folder cannot be read", () => o.Read("dir/"));
         throws("an option it does not know is refused", () => o.Read("a.txt", { Level: 9 }));
         throws("Extract needs a name and a path", () => o.Extract("a.txt"));
-        o.Extract("a.txt", File.Join(dir, "extracted.txt"));
-        eq("Extract writes one entry to the path it is given", File.Load(File.Join(dir, "extracted.txt")), text);
-        throws("...which has to be in a folder that exists", () => o.Extract("a.txt", File.Join(dir, "no-such-dir", "x.txt")));
+        o.Extract("a.txt", Path.Join(dir, "extracted.txt"));
+        eq("Extract writes one entry to the path it is given", File.Load(Path.Join(dir, "extracted.txt")), text);
+        throws("...which has to be in a folder that exists", () => o.Extract("a.txt", Path.Join(dir, "no-such-dir", "x.txt")));
         o.Close();
 
         Directory.DeleteTree(dir);
@@ -14059,13 +14074,13 @@ class Form1 extends Form {
      */
     testZipWrite() {
         Directory.Make(SCRATCH);
-        const dir = File.Join(SCRATCH, "zipw");
+        const dir = Path.Join(SCRATCH, "zipw");
 
         if (File.IsDir(dir))
             Directory.DeleteTree(dir);
         Directory.Make(dir);
 
-        const at = (n) => File.Join(dir, n);
+        const at = (n) => Path.Join(dir, n);
         const leftovers = () => Directory.List(dir).filter((n) => /\.[A-Za-z0-9]{6}$/.test(n));
 
         let big = "";
@@ -14322,7 +14337,7 @@ class Form1 extends Form {
      * theme did not draw, so the size that comes back is the file's.
      */
     testClipboard() {
-        const png = File.LoadBytes(File.Join(IMAGES, "wide.png"));
+        const png = File.LoadBytes(Path.Join(IMAGES, "wide.png"));
 
         eq("an image has to be Bytes", refusal(() => Clipboard.CopyImage("wide.png")),
            "Clipboard.CopyImage expects Bytes -- what Http answers with and " +
@@ -14331,7 +14346,7 @@ class Form1 extends Form {
            "Clipboard.CopyImage: no bytes at all");
 
         Directory.Make(SCRATCH);
-        const note = File.Join(SCRATCH, "not-an-image.txt");
+        const note = Path.Join(SCRATCH, "not-an-image.txt");
         File.Save(note, "esto no es una imagen");
         const notImage = refusal(() => Clipboard.CopyImage(File.LoadBytes(note)));
         check("bytes that are not an image are refused",
@@ -14457,7 +14472,7 @@ class Form1 extends Form {
         this.plotArea = area;
 
         Directory.Make(SCRATCH);
-        const png = File.Join(SCRATCH, "metrics.png");
+        const png = Path.Join(SCRATCH, "metrics.png");
 
         this.metricsFont   = "Cantarell Bold 12";
         this.metricsText   = "Statement of account";
@@ -14839,9 +14854,9 @@ class Form1 extends Form {
      * `add_search_path` only appends. `IconFolders` is assigned whole.
      */
     testIconFolders() {
-        const dir = File.Join(SCRATCH, "icon-folders");
+        const dir = Path.Join(SCRATCH, "icon-folders");
         Directory.Make(dir);
-        File.Save(File.Join(dir, "bta-test-folder-symbolic.svg"),
+        File.Save(Path.Join(dir, "bta-test-folder-symbolic.svg"),
                   '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16">' +
                   '<rect width="16" height="16" fill="#000"/></svg>');
         const name = "bta-test-folder-symbolic";
@@ -15120,18 +15135,18 @@ class Form1 extends Form {
         /* Ctrl+1 is the hidden item's; Ctrl+2 shows it; Ctrl+1 again; Ctrl+3
          * writes what was heard and quits. One press heard is the answer: the
          * first went nowhere and the second arrived. */
-        const proj = File.Join(SCRATCH, "menu-visible");
+        const proj = Path.Join(SCRATCH, "menu-visible");
         Directory.Make(proj);
-        File.SaveJson(File.Join(proj, "project.btp"),
+        File.SaveJson(Path.Join(proj, "project.btp"),
                       { id: "io.github.getbintana.test.MenuVisible", name: "menuvisible", startup: "Form1", sources: ["Form1.js"] });
-        File.SaveJson(File.Join(proj, "Form1.form"),
+        File.SaveJson(Path.Join(proj, "Form1.form"),
                       { format: "bintana-form/1", class: "Form1",
                         properties: { Width: 400, Height: 240 },
                         menus: [{ name: "MnuFile", text: "_File", children: [
                             { name: "MnuOne",  text: "One",  shortcut: "<Control>1" },
                             { name: "MnuShow", text: "Show", shortcut: "<Control>2" },
                             { name: "MnuEnd",  text: "End",  shortcut: "<Control>3" }] }] });
-        File.Save(File.Join(proj, "Form1.js"),
+        File.Save(Path.Join(proj, "Form1.js"),
                   "class Form1 extends Form {\n" +
                   "    Form_Open() {\n" +
                   "        this.heard = [];\n" +
@@ -15146,9 +15161,9 @@ class Form1 extends Form {
                   "    }\n" +
                   "}\n");
         for (const gone of ["ready", "out.json"])
-            if (File.Exists(File.Join(proj, gone))) File.Delete(File.Join(proj, gone));
+            if (File.Exists(Path.Join(proj, gone))) File.Delete(Path.Join(proj, gone));
 
-        const script = File.Join(proj, "run.sh");
+        const script = Path.Join(proj, "run.sh");
         File.Save(script,
                   "bin=$1; dir=$2\n" +
                   "export GTK_A11Y=none\n" +
@@ -15165,8 +15180,8 @@ class Form1 extends Form {
         const ran = Exec.Wait(["/bin/sh", script, Application.Executable, proj],
                               { Timeout: 60000 });
         check("the menu child ended by itself", ran.Output.includes("child=0"), ran.Output);
-        const got = File.Exists(File.Join(proj, "out.json"))
-            ? File.LoadJson(File.Join(proj, "out.json")) : null;
+        const got = File.Exists(Path.Join(proj, "out.json"))
+            ? File.LoadJson(Path.Join(proj, "out.json")) : null;
         check("and said what it heard", got !== null, ran.Output);
         if (!got) return;
         eq("the hidden item's shortcut went nowhere, and came back with it",
@@ -16437,7 +16452,7 @@ class Form1 extends Form {
          * both would load back showing whichever came last.
          */
         Directory.Make(SCRATCH);
-        const path = File.Join(SCRATCH, "dot.svg");
+        const path = Path.Join(SCRATCH, "dot.svg");
         File.Save(path, '<svg xmlns="http://www.w3.org/2000/svg" width="16" ' +
                         'height="16" viewBox="0 0 16 16"><rect width="16" ' +
                         'height="16"/></svg>\n');
@@ -16460,7 +16475,7 @@ class Form1 extends Form {
          * holds: the last source wins, and the two names read back empty rather
          * than claiming something that is not what is drawn.
          */
-        const shot = File.LoadBytes(File.Join(IMAGES, "small.png"));
+        const shot = File.LoadBytes(Path.Join(IMAGES, "small.png"));
 
         img.Icon = "folder";
         img.LoadBytes(shot);
@@ -16832,7 +16847,7 @@ class Form1 extends Form {
            panel.Children[0].Index, 2);
         panel.Delete();
 
-        const path = File.Join(Application.Directory, "IndexForm.form");
+        const path = Path.Join(Application.Directory, "IndexForm.form");
         File.Save(path, JSON.stringify({
             format: "bintana-form/1", class: "IndexForm",
             properties: { Width: 320, Height: 240 },
@@ -16883,21 +16898,21 @@ class Form1 extends Form {
      * questions of `bintana check`.
      */
     testFormShape() {
-        const dir = File.Join(SCRATCH, "shape");
+        const dir = Path.Join(SCRATCH, "shape");
 
         if (File.IsDir(dir))
             Directory.DeleteTree(dir);
         Directory.Make(dir);
 
-        File.SaveJson(File.Join(dir, "project.btp"),
+        File.SaveJson(Path.Join(dir, "project.btp"),
                       { id: "io.github.getbintana.test.FormShape", name: "shape", startup: "F", sources: ["F.js"] });
-        File.Save(File.Join(dir, "F.js"),
+        File.Save(Path.Join(dir, "F.js"),
                   "class F extends Form {\n" +
                   "    Form_Open() { Console.WriteLine('OPEN ' + this.Controls.length); Application.Quit(0); }\n" +
                   "}\n");
 
         const run = (form) => {
-            File.Save(File.Join(dir, "F.form"), form);
+            File.Save(Path.Join(dir, "F.form"), form);
             return Exec.Wait([Application.Executable, dir], { Timeout: 30000 });
         };
 
@@ -16969,7 +16984,7 @@ class Form1 extends Form {
      * project, form and module loaders agree.
      */
     testTextEncodings() {
-        const dir = File.Join(SCRATCH, "text-encodings");
+        const dir = Path.Join(SCRATCH, "text-encodings");
 
         if (File.IsDir(dir))
             Directory.DeleteTree(dir);
@@ -17008,7 +17023,7 @@ class Form1 extends Form {
             return new Bytes(out);
         };
 
-        const jsonPath = File.Join(dir, "enc.json");
+        const jsonPath = Path.Join(dir, "enc.json");
         const jsonText = '{"name":"café 😀"}';
 
         File.SaveBytes(jsonPath, utf8Bom(jsonText));
@@ -17047,9 +17062,9 @@ class Form1 extends Form {
         const run = () => Exec.Wait([Application.Executable, dir], { Timeout: 30000 });
         const says = "OPEN 1 café";
 
-        File.SaveBytes(File.Join(dir, "project.btp"), utf8Bom(project));
-        File.SaveBytes(File.Join(dir, "F.form"), utf16(form, true));
-        File.SaveBytes(File.Join(dir, "F.js"), utf16(js, false));
+        File.SaveBytes(Path.Join(dir, "project.btp"), utf8Bom(project));
+        File.SaveBytes(Path.Join(dir, "F.form"), utf16(form, true));
+        File.SaveBytes(Path.Join(dir, "F.js"), utf16(js, false));
 
         const first = run();
         eq("a UTF-8 BOM .btp, UTF-16LE .form and UTF-16BE .js load",
@@ -17057,9 +17072,9 @@ class Form1 extends Form {
         check("...and the form runs with its text", first.Output.includes(says),
               first.Output);
 
-        File.SaveBytes(File.Join(dir, "project.btp"), utf16(project, true));
-        File.SaveBytes(File.Join(dir, "F.form"), utf8Bom(form));
-        File.SaveBytes(File.Join(dir, "F.js"), utf16(js, true));
+        File.SaveBytes(Path.Join(dir, "project.btp"), utf16(project, true));
+        File.SaveBytes(Path.Join(dir, "F.form"), utf8Bom(form));
+        File.SaveBytes(Path.Join(dir, "F.js"), utf16(js, true));
 
         const second = run();
         eq("a UTF-16LE .btp, UTF-8 BOM .form and UTF-16LE .js load",
@@ -18114,7 +18129,7 @@ class Form1 extends Form {
         eq("what a whole number was always fine at", JSON.parse("7"), 7);
 
         Directory.Make(SCRATCH);
-        const path = File.Join(SCRATCH, "thing.json");
+        const path = Path.Join(SCRATCH, "thing.json");
         const value = { name: "x", list: [1, 2], nested: { on: true },
                         /* Round trip through the file, since that is how a
                          * project keeps its settings. */
@@ -18156,7 +18171,7 @@ class Form1 extends Form {
         check("a broken file names itself", said.includes("thing.json"), said);
 
         throws("a missing file still throws",
-               () => File.LoadJson(File.Join(SCRATCH, "nope.json")));
+               () => File.LoadJson(Path.Join(SCRATCH, "nope.json")));
 
         File.Delete(path);
     }
@@ -18249,8 +18264,8 @@ class Form1 extends Form {
         const service = `bta-keyring-${Environment.ProcessId}`;
         const key = "token";
         const value = "file-secret-✓";
-        const dir = File.Join(Application.ConfigDirectory, "secrets", service);
-        const path = File.Join(dir, key);
+        const dir = Path.Join(Application.ConfigDirectory, "secrets", service);
+        const path = Path.Join(dir, key);
         let answer;
 
         Keyring.Store(service, key, value, (ok) => { answer = ok; });
@@ -18313,7 +18328,7 @@ class Form1 extends Form {
                   said.includes("libxml2"), said);
 
             Directory.Make(SCRATCH);
-            const path = File.Join(SCRATCH, "offline.xml");
+            const path = Path.Join(SCRATCH, "offline.xml");
             File.Save(path, "<a/>");
             said = "";
             try { File.LoadXml(path); } catch (e) { said = e.message; }
@@ -18613,7 +18628,7 @@ class Form1 extends Form {
         check("and says what was wrong", said.length > 5, said);
 
         Directory.Make(SCRATCH);
-        const path = File.Join(SCRATCH, "thing.xml");
+        const path = Path.Join(SCRATCH, "thing.xml");
         File.SaveXml(path, doc);
         eq("File.SaveXml writes and File.LoadXml reads",
            File.LoadXml(path).Root.Name, "Project");
@@ -18626,7 +18641,7 @@ class Form1 extends Form {
         try { File.LoadXml(path); } catch (e) { said = e.message; }
         check("a broken file names itself", said.includes("thing.xml"), said);
         throws("and so does a missing one",
-               () => File.LoadXml(File.Join(SCRATCH, "nope.xml")));
+               () => File.LoadXml(Path.Join(SCRATCH, "nope.xml")));
 
         File.Delete(path);
     }
@@ -19172,7 +19187,7 @@ class Form1 extends Form {
 
         /* The file road, since that is what a format is for. */
         Directory.Make(SCRATCH);
-        const path = File.Join(SCRATCH, "plan.xml");
+        const path = Path.Join(SCRATCH, "plan.xml");
         File.SaveXml(path, p.ToXml(true));
         const read = XmlProject.LoadXml(File.LoadXml(path));
         eq("saved and read through a file", read.Tasks[0].Name, "Analyse");
@@ -19635,7 +19650,7 @@ class Form1 extends Form {
          * `Handler` and no `File.Append` under it.
          */
         Directory.Make(SCRATCH);
-        const logPath = File.Join(SCRATCH, "app.log");
+        const logPath = Path.Join(SCRATCH, "app.log");
         if (File.Exists(logPath)) File.Delete(logPath);
 
         Logger.Target = logPath;
@@ -19704,12 +19719,12 @@ class Form1 extends Form {
         /* The child's own door: `--privileged` runs only when the process is
          * elevated.  The helper here is outside the app on purpose -- that
          * declaration is the parent's check, and this mode does not know it. */
-        const helper = File.Join(SCRATCH, "privilege-helper");
+        const helper = Path.Join(SCRATCH, "privilege-helper");
         Directory.Make(helper);
-        File.Save(File.Join(helper, "project.btp"),
+        File.Save(Path.Join(helper, "project.btp"),
                   JSON.stringify({ id: "io.github.getbintana.test.PrivilegeHelper", name: "helper", main: "HelperMain",
                                    sources: ["Helper.js"] }));
-        File.Save(File.Join(helper, "Helper.js"),
+        File.Save(Path.Join(helper, "Helper.js"),
                   "export function HelperMain() {\n" +
                   "    Console.WriteLine(`ELEVATED=${Privilege.Elevated}`);\n" +
                   "}\n");
@@ -20101,7 +20116,7 @@ class Form1 extends Form {
          * here, or the hint sends the reader nowhere. A toast's row is its
          * prototype's.
          */
-        const owners = { Text, Csv, File, Desktop, Toast: Toast.prototype };
+        const owners = { Text, Csv, File, Path, Desktop, Toast: Toast.prototype };
         const walk = (dotted) => {
             const [head, ...rest] = dotted.split(".");
             let o = Dictionary.Has(owners, head) ? owners[head] : undefined;
@@ -20798,7 +20813,7 @@ class Form1 extends Form {
         eq("Stringify quotes what needs it", text, 'n,nota\n1.5,"a, ""b"""\n," lead"\n');
         check("and Parse reads it back", sameJson(Csv.Parse(text), [["n", "nota"], ["1.5", 'a, "b"'], ["", " lead"]]),
               JSON.stringify(Csv.Parse(text)));
-        const path = File.Join(Environment.TempDirectory, `bta-csv-${Environment.ProcessId}.csv`);
+        const path = Path.Join(Environment.TempDirectory, `bta-csv-${Environment.ProcessId}.csv`);
         File.SaveCsv(path, [["x"], ["y"]], { LineEnd: "\r\n" });
         eq("File.SaveCsv writes the line end asked for", File.Load(path), "x\r\ny\r\n");
         eq("File.LoadCsv reads it", File.LoadCsv(path).length, 2);
@@ -20971,7 +20986,7 @@ class Form1 extends Form {
         eq("no match at all is null", kv.Match("nothing"), null);
 
         /* A group that did not take part reads as "there is none", which is the
-         * answer Locale.Current and File.Extension give too. */
+         * answer Locale.Current and Path.Extension give too. */
         eq("a group that did not take part is empty",
            new Regex("a(b)?c").Match("ac").Group(1), "");
 
@@ -21249,11 +21264,11 @@ class Form1 extends Form {
      */
     testConsole() {
         Directory.Make(SCRATCH);
-        const piped = File.Join(SCRATCH, "console-pipe");
+        const piped = Path.Join(SCRATCH, "console-pipe");
         Directory.Make(piped);
-        File.SaveJson(File.Join(piped, "project.btp"),
+        File.SaveJson(Path.Join(piped, "project.btp"),
                       { id: "io.github.getbintana.test.ConsolePipe", name: "pipe", main: "Main", sources: ["Main.js"] });
-        File.Save(File.Join(piped, "Main.js"), `
+        File.Save(Path.Join(piped, "Main.js"), `
 function Main() {
     const first = Console.ReadLine();
     Console.Write("first:" + first + ";");
@@ -21284,11 +21299,11 @@ function Main() {
             Console.WriteLine("  (skipping the terminal half: this build has no pty)");
             return;
         }
-        const tty = File.Join(SCRATCH, "console-tty");
+        const tty = Path.Join(SCRATCH, "console-tty");
         Directory.Make(tty);
-        File.SaveJson(File.Join(tty, "project.btp"),
+        File.SaveJson(Path.Join(tty, "project.btp"),
                       { id: "io.github.getbintana.test.ConsoleTty", name: "tty", main: "Main", sources: ["Main.js"] });
-        File.Save(File.Join(tty, "Main.js"), `
+        File.Save(Path.Join(tty, "Main.js"), `
 function Main() {
     Console.WriteLine("facts:" + [Console.OutputIsTerminal, Console.InputIsTerminal, Console.ErrorIsTerminal,
                       Console.Width > 0, Console.Colors].join(","));
@@ -21364,7 +21379,7 @@ function Main() {
            JSON.stringify(Widget.Members("Timer").map((m) => m.Name)));
         throws("...and a class with no name is refused", () => Widget.Members(class {}));
         eq("the parts are what api.json lists", JSON.stringify(FormPart.Types()),
-           JSON.stringify(File.LoadJson(File.Join(Application.Directory, "..", "..", "api.json"))
+           JSON.stringify(File.LoadJson(Path.Join(Application.Directory, "..", "..", "api.json"))
                               .Parts.map((p) => p.Name)));
     }
 
@@ -21390,14 +21405,14 @@ function Main() {
             return;
         }
 
-        const dir = File.Join(SCRATCH, "termspawn");
+        const dir = Path.Join(SCRATCH, "termspawn");
         Directory.Make(dir);
-        File.SaveJson(File.Join(dir, "project.btp"),
+        File.SaveJson(Path.Join(dir, "project.btp"),
                       { id: "io.github.getbintana.test.TermSpawn", name: "termspawn", startup: "T", sources: ["T.js"] });
-        File.SaveJson(File.Join(dir, "T.form"),
+        File.SaveJson(Path.Join(dir, "T.form"),
                       { format: "bintana-form/1", class: "T",
                         properties: { Width: 300, Height: 200 }, children: [] });
-        File.Save(File.Join(dir, "T.js"),
+        File.Save(Path.Join(dir, "T.js"),
                   'class T extends Form {\n' +
                   '    Form_Open() {\n' +
                   '        this.Visible = false;\n' +
@@ -21502,7 +21517,7 @@ function Main() {
         /* On disk, and readable: a settings file nobody can read by hand is a
          * settings file nobody can fix by hand. */
         const onDisk = JSON.parse(File.Load(Settings.Path));
-        eq("written where it says", File.Name(Settings.Path), "settings.json");
+        eq("written where it says", Path.Name(Settings.Path), "settings.json");
         eq("with what was set", onDisk.size.h, 600);
         check("under the application's own config",
               Settings.Path.startsWith(Application.ConfigDirectory), Settings.Path);
@@ -21533,10 +21548,10 @@ function Main() {
               Application.CacheDirectory);
         if (Environment.OS === "Windows")
             eq("...and on Windows it is Cache inside the application's folder",
-               Application.CacheDirectory, File.Join(Application.DataDirectory, "Cache"));
+               Application.CacheDirectory, Path.Join(Application.DataDirectory, "Cache"));
         else
             eq("...and elsewhere it is <cache>/<id>",
-               Application.CacheDirectory, File.Join(Desktop.CacheDirectory, Application.Id));
+               Application.CacheDirectory, Path.Join(Desktop.CacheDirectory, Application.Id));
 
         Settings.Delete("on");
         check("Delete removes it", !Settings.Has("on"));
@@ -21632,7 +21647,7 @@ function Main() {
          * repeated by a split on `/` was one component on Windows -- a
          * `C:\src\...` path has no `/` -- and left the drive's colon in the
          * middle of the name. */
-        conn.Path = File.Join(SCRATCH, "parts-tables.db");
+        conn.Path = Path.Join(SCRATCH, "parts-tables.db");
         conn.Execute("CREATE TABLE IF NOT EXISTS t1 (a INTEGER)");
         check("Tables() answers the names", conn.Tables().includes("t1"),
               JSON.stringify(conn.Tables()));
@@ -21808,7 +21823,7 @@ function Main() {
                () => Directory.DeleteTree({}));
         throws("Database.Sqlite(undefined) is refused", () => Database.Sqlite(undefined));
         check("and nothing called undefined was made",
-              !File.Exists(File.Join(cwd, "undefined")));
+              !File.Exists(Path.Join(cwd, "undefined")));
         eq("File.Exists of something that is not a path is false",
            File.Exists(undefined), false);
 
@@ -22977,11 +22992,11 @@ function Main() {
             return;
         }
 
-        const proj = File.Join(SCRATCH, "gestures");
+        const proj = Path.Join(SCRATCH, "gestures");
         Directory.Make(proj);
-        File.SaveJson(File.Join(proj, "project.btp"),
+        File.SaveJson(Path.Join(proj, "project.btp"),
                       { id: "io.github.getbintana.test.Gestures", name: "gestures", startup: "Form1", sources: ["Form1.js"] });
-        File.SaveJson(File.Join(proj, "Form1.form"),
+        File.SaveJson(Path.Join(proj, "Form1.form"),
                       { format: "bintana-form/1", class: "Form1",
                         properties: { Text: "flick-probe", Width: 500, Height: 240 },
                         children: [{ type: "Label", name: "Hot",
@@ -22990,7 +23005,7 @@ function Main() {
                                    { type: "Label", name: "Cold",
                                      properties: { Text: "off", X: 260, Y: 20,
                                                    Width: 200, Height: 100 } }] });
-        File.Save(File.Join(proj, "Form1.js"),
+        File.Save(Path.Join(proj, "Form1.js"),
                   "class Form1 extends Form {\n" +
                   "    Form_Open() {\n" +
                   "        this.log = [];\n" +
@@ -23008,9 +23023,9 @@ function Main() {
                   "    }\n" +
                   "}\n");
         for (const gone of ["ready", "done", "out.json"])
-            if (File.Exists(File.Join(proj, gone))) File.Delete(File.Join(proj, gone));
+            if (File.Exists(Path.Join(proj, gone))) File.Delete(Path.Join(proj, gone));
 
-        const script = File.Join(proj, "run.sh");
+        const script = Path.Join(proj, "run.sh");
         File.Save(script,
                   "bin=$1; dir=$2\n" +
                   "export GTK_A11Y=none\n" +
@@ -23032,8 +23047,8 @@ function Main() {
         const ran = Exec.Wait(["/bin/sh", script, Application.Executable, proj],
                               { Timeout: 60000 });
         check("the child ended by itself", ran.Output.includes("child=0"), ran.Output);
-        const got = File.Exists(File.Join(proj, "out.json"))
-            ? File.LoadJson(File.Join(proj, "out.json")) : null;
+        const got = File.Exists(Path.Join(proj, "out.json"))
+            ? File.LoadJson(Path.Join(proj, "out.json")) : null;
         check("and said what it heard", got !== null, ran.Output);
         if (!got) return;
 
@@ -23068,17 +23083,17 @@ function Main() {
             return;
         }
 
-        const proj = File.Join(SCRATCH, "longpress");
+        const proj = Path.Join(SCRATCH, "longpress");
         Directory.Make(proj);
-        File.SaveJson(File.Join(proj, "project.btp"),
+        File.SaveJson(Path.Join(proj, "project.btp"),
                       { id: "io.github.getbintana.test.LongPress", name: "longpress", startup: "Form1", sources: ["Form1.js"] });
-        File.SaveJson(File.Join(proj, "Form1.form"),
+        File.SaveJson(Path.Join(proj, "Form1.form"),
                       { format: "bintana-form/1", class: "Form1",
                         properties: { Text: "hold-probe", Width: 400, Height: 240 },
                         children: [{ type: "Label", name: "Pad",
                                      properties: { Text: "pad", X: 20, Y: 20,
                                                    Width: 200, Height: 100 } }] });
-        File.Save(File.Join(proj, "Form1.js"),
+        File.Save(Path.Join(proj, "Form1.js"),
                   "class Form1 extends Form {\n" +
                   "    Form_Open() {\n" +
                   "        this.log = [];\n" +
@@ -23098,18 +23113,18 @@ function Main() {
                   "    }\n" +
                   "}\n");
         for (const gone of ["ready", "done", "out.json", "marks"])
-            if (File.Exists(File.Join(proj, gone))) File.Delete(File.Join(proj, gone));
+            if (File.Exists(Path.Join(proj, gone))) File.Delete(Path.Join(proj, gone));
 
         /* The three presses are told apart in the log by a marker the script
          * writes between them, through a file the form reads on a timer. */
-        File.Save(File.Join(proj, "Form1.js"),
-                  File.Load(File.Join(proj, "Form1.js")).replace(
+        File.Save(Path.Join(proj, "Form1.js"),
+                  File.Load(Path.Join(proj, "Form1.js")).replace(
                       "Timer.Every(100, () => {",
                       "Timer.Every(100, () => {\n" +
                       "            const m = Application.Directory + '/mark';\n" +
                       "            if (File.Exists(m)) { this.mark('--' + File.Load(m).trim()); File.Delete(m); }"));
 
-        const script = File.Join(proj, "run.sh");
+        const script = Path.Join(proj, "run.sh");
         File.Save(script,
                   "bin=$1; dir=$2\n" +
                   "export GTK_A11Y=none\n" +
@@ -23133,8 +23148,8 @@ function Main() {
         const ran = Exec.Wait(["/bin/sh", script, Application.Executable, proj],
                               { Timeout: 60000 });
         check("the child ended by itself", ran.Output.includes("child=0"), ran.Output);
-        const got = File.Exists(File.Join(proj, "out.json"))
-            ? File.LoadJson(File.Join(proj, "out.json")) : null;
+        const got = File.Exists(Path.Join(proj, "out.json"))
+            ? File.LoadJson(Path.Join(proj, "out.json")) : null;
         check("and said what it heard", got !== null, ran.Output);
         if (!got) return;
 
@@ -23174,11 +23189,11 @@ function Main() {
             return;
         }
 
-        const proj = File.Join(SCRATCH, "mousecancel");
+        const proj = Path.Join(SCRATCH, "mousecancel");
         Directory.Make(proj);
-        File.SaveJson(File.Join(proj, "project.btp"),
+        File.SaveJson(Path.Join(proj, "project.btp"),
                       { id: "io.github.getbintana.test.MouseCancel", name: "mousecancel", startup: "Form1", sources: ["Form1.js"] });
-        File.SaveJson(File.Join(proj, "Form1.form"),
+        File.SaveJson(Path.Join(proj, "Form1.form"),
                       { format: "bintana-form/1", class: "Form1",
                         properties: { Text: "cancel-probe", Width: 400, Height: 240 },
                         children: [{ type: "Label", name: "Card",
@@ -23190,7 +23205,7 @@ function Main() {
                                    { type: "Label", name: "Plain",
                                      properties: { Text: "plain",
                                                    X: 20, Y: 140, Width: 100, Height: 40 } }] });
-        File.Save(File.Join(proj, "Form1.js"),
+        File.Save(Path.Join(proj, "Form1.js"),
                   "class Form1 extends Form {\n" +
                   "    Form_Open() {\n" +
                   "        this.log = [];\n" +
@@ -23214,11 +23229,11 @@ function Main() {
                   "    }\n" +
                   "}\n");
         for (const gone of ["ready", "done", "out.json"])
-            if (File.Exists(File.Join(proj, gone))) File.Delete(File.Join(proj, gone));
+            if (File.Exists(Path.Join(proj, gone))) File.Delete(Path.Join(proj, gone));
 
         /* A drag is a press, ten small moves and a release: one jump would be
          * a single motion event and no threshold crossed. */
-        const script = File.Join(proj, "run.sh");
+        const script = Path.Join(proj, "run.sh");
         File.Save(script,
                   "bin=$1; dir=$2\n" +
                   "export GTK_A11Y=none\n" +
@@ -23238,8 +23253,8 @@ function Main() {
         const ran = Exec.Wait(["/bin/sh", script, Application.Executable, proj],
                               { Timeout: 60000 });
         check("the child ended by itself", ran.Output.includes("child=0"), ran.Output);
-        const got = File.Exists(File.Join(proj, "out.json"))
-            ? File.LoadJson(File.Join(proj, "out.json")) : null;
+        const got = File.Exists(Path.Join(proj, "out.json"))
+            ? File.LoadJson(Path.Join(proj, "out.json")) : null;
         check("and said what it heard", got !== null, ran.Output);
         if (!got) return;
 
@@ -23298,11 +23313,11 @@ function Main() {
             return;
         }
 
-        const proj = File.Join(SCRATCH, "frameless");
+        const proj = Path.Join(SCRATCH, "frameless");
         Directory.Make(proj);
-        File.SaveJson(File.Join(proj, "project.btp"),
+        File.SaveJson(Path.Join(proj, "project.btp"),
                       { id: "io.github.getbintana.test.Frameless", name: "frameless", startup: "Form1", sources: ["Form1.js"] });
-        File.SaveJson(File.Join(proj, "Form1.form"),
+        File.SaveJson(Path.Join(proj, "Form1.form"),
                       { format: "bintana-form/1", class: "Form1",
                         properties: { Text: "frameless-probe", Width: 300, Height: 200,
                                       Decorated: false, DragToMove: true },
@@ -23316,7 +23331,7 @@ function Main() {
                                                    Width: 280, Height: 40 } }] });
         /* Ended by a file and not by a key: after the last drag the focus is in
          * the text box, which takes every letter before the form hears it. */
-        File.Save(File.Join(proj, "Form1.js"),
+        File.Save(Path.Join(proj, "Form1.js"),
                   "class Form1 extends Form {\n" +
                   "    Form_Open() {\n" +
                   "        this.down = 0; this.up = 0; this.clicks = 0;\n" +
@@ -23336,12 +23351,12 @@ function Main() {
                   "    }\n" +
                   "}\n");
         for (const gone of ["ready", "done", "out.json"])
-            if (File.Exists(File.Join(proj, gone))) File.Delete(File.Join(proj, gone));
+            if (File.Exists(Path.Join(proj, gone))) File.Delete(Path.Join(proj, gone));
 
         /* Each gesture is followed by the window's position, one `at=X,Y` line
          * per measurement. A drag is a press, ten small moves and a release:
          * one jump would be a single motion event and no threshold crossed. */
-        const script = File.Join(proj, "run.sh");
+        const script = Path.Join(proj, "run.sh");
         File.Save(script,
                   "bin=$1; dir=$2\n" +
                   "export GTK_A11Y=none\n" +
@@ -23374,8 +23389,8 @@ function Main() {
 
         const at = outputLines(ran.Output).filter((l) => l.startsWith("at="))
                       .map((l) => l.slice(3).split(",").map(Number));
-        const got = File.Exists(File.Join(proj, "out.json"))
-            ? File.LoadJson(File.Join(proj, "out.json")) : null;
+        const got = File.Exists(Path.Join(proj, "out.json"))
+            ? File.LoadJson(Path.Join(proj, "out.json")) : null;
         check("and said what it heard", got !== null && at.length === 6, ran.Output);
         if (!got || at.length !== 6) return;
 
@@ -26983,7 +26998,7 @@ function Main() {
          * `Sources` was also given -- answered a class read from its source and
          * not one that is loaded. One bug and not two, and the condition it sat under was the
          * clue. `Chip` is this project's own form and is loaded. */
-        const chipForm = File.Load(File.Join(Application.Directory, "Chip.form"));
+        const chipForm = File.Load(Path.Join(Application.Directory, "Chip.form"));
         const chipKids = Widget.Members("Chip", { Forms: [chipForm] })
                              .map((m) => m.Name);
         check("a loaded form class gets its children too, which is the same bug",
@@ -27286,7 +27301,7 @@ function Main() {
 
     /* --- reading a catalogue as data ------------------------------------ */
     testLocaleRead() {
-        const path = File.Join(Application.Directory, "po/zz.po");
+        const path = Path.Join(Application.Directory, "po/zz.po");
         const es   = Locale.Read(path);
 
         check("a catalogue reads back as entries", es.length > 10, `${es.length}`);
@@ -27356,7 +27371,7 @@ function Main() {
          * way, and asserting bytes would be asserting a formatter nobody wrote.
          */
         Directory.Make(SCRATCH);
-        const trip = File.Join(SCRATCH, "catalogue.po");
+        const trip = Path.Join(SCRATCH, "catalogue.po");
 
         Locale.Write(trip, es);
         eq("a catalogue survives being read and written back",
@@ -27395,7 +27410,7 @@ function Main() {
         throws("and a form that is not text",
                () => Locale.Write(trip, [{ msgid: "x", forms: [5] }]));
         throws("a path that cannot be written says so",
-               () => Locale.Write(File.Join(SCRATCH, "no", "such", "x.po"), es));
+               () => Locale.Write(Path.Join(SCRATCH, "no", "such", "x.po"), es));
 
         eq("and none of them touched the catalogue", File.Load(trip), once);
         File.Delete(trip);
@@ -27577,7 +27592,7 @@ function Main() {
     /* --- File ----------------------------------------------------------- */
     testFile() {
         Directory.Make(SCRATCH);
-        const path = File.Join(SCRATCH, "a.txt");
+        const path = Path.Join(SCRATCH, "a.txt");
 
         File.Save(path, "hola\nmundo\n");
         eq("Save then Load", File.Load(path), "hola\nmundo\n");
@@ -27590,17 +27605,17 @@ function Main() {
          * neither nor quote it in a report (D5 of the October audit).
          */
         eq("a missing file is named the same way on every desktop",
-           refusal(() => File.Load(File.Join(SCRATCH, "nope.txt"))),
-           `cannot read ${File.Join(SCRATCH, "nope.txt")}: no such file or directory`);
+           refusal(() => File.Load(Path.Join(SCRATCH, "nope.txt"))),
+           `cannot read ${Path.Join(SCRATCH, "nope.txt")}: no such file or directory`);
         eq("...and writing into a folder that is not there",
-           refusal(() => File.Save(File.Join(SCRATCH, "no-dir", "x.txt"), "t")),
-           `cannot write ${File.Join(SCRATCH, "no-dir", "x.txt")}: no such file or directory`);
+           refusal(() => File.Save(Path.Join(SCRATCH, "no-dir", "x.txt"), "t")),
+           `cannot write ${Path.Join(SCRATCH, "no-dir", "x.txt")}: no such file or directory`);
 
         /* **A read-only target is the platform's answer.** Windows refuses it
          * at once, as `File.Delete` does, rather than spending the second the
          * retry is for; POSIX replaces it when the folder allows the rename,
          * which is the platform's own rule. */
-        const readOnly = File.Join(SCRATCH, "read-only.txt");
+        const readOnly = Path.Join(SCRATCH, "read-only.txt");
         File.Save(readOnly, "before");
         if (Environment.OS === "Windows") {
             Exec.Wait(["attrib", "+r", readOnly], { Timeout: 10000 });
@@ -27621,7 +27636,7 @@ function Main() {
         File.Delete(readOnly);
 
         /* --- appending, which is the log/CSV case: no read, no rewrite. */
-        const log = File.Join(SCRATCH, "append.txt");
+        const log = Path.Join(SCRATCH, "append.txt");
         if (File.Exists(log)) File.Delete(log);
 
         File.Append(log, "uno\n");
@@ -27635,96 +27650,96 @@ function Main() {
         eq("a file is not a dir", File.IsDir(path), false);
         eq("the dir is a dir", File.IsDir(SCRATCH), true);
 
-        eq("Name", File.Name("/x/y/z.js"), "z.js");
-        eq("Dir", File.Parent("/x/y/z.js"), "/x/y");
-        eq("Ext", File.Extension("/x/y/z.js"), "js");
-        eq("Stem", File.Stem("/x/y/z.js"), "z");
-        eq("Ext of an extensionless name", File.Extension("/x/y/z"), "");
+        eq("Name", Path.Name("/x/y/z.js"), "z.js");
+        eq("Dir", Path.Parent("/x/y/z.js"), "/x/y");
+        eq("Ext", Path.Extension("/x/y/z.js"), "js");
+        eq("Stem", Path.Stem("/x/y/z.js"), "z");
+        eq("Ext of an extensionless name", Path.Extension("/x/y/z"), "");
         eq("a dotted directory does not fake an extension",
-           File.Extension("/x.y/z"), "");
+           Path.Extension("/x.y/z"), "");
         /* The separator is the platform's, so the expectation is built with it
          * rather than assuming the suite's own desktop. */
         const sep = Environment.OS === "Windows" ? "\\" : "/";
-        eq("Join", File.Join("a", "b", "c.js"), `a${sep}b${sep}c.js`);
+        eq("Join", Path.Join("a", "b", "c.js"), `a${sep}b${sep}c.js`);
         /* Normalised by the letters: a name that is data cannot hide where it
          * leads behind a `..` the answer still carried. */
-        eq("Join works the .. out", File.Join("/srv/root", "../../etc/x"),
+        eq("Join works the .. out", Path.Join("/srv/root", "../../etc/x"),
            `/etc${sep}x`);
         check("...so Within answers about where it really is",
-              !File.Within(File.Join("/srv/root", "../../etc/x"), "/srv/root"));
-        eq("and the . and the doubled separator", File.Join("a/./b//c"),
+              !Path.Within(Path.Join("/srv/root", "../../etc/x"), "/srv/root"));
+        eq("and the . and the doubled separator", Path.Join("a/./b//c"),
            `a${sep}b${sep}c`);
-        eq("the root has no parent", File.Join("/a", "..", ".."), "/");
+        eq("the root has no parent", Path.Join("/a", "..", ".."), "/");
         eq("a relative path keeps what it cannot climb out of",
-           File.Join("..", "elsewhere"), `..${sep}elsewhere`);
-        eq("...and climbing all the way is the current directory", File.Join("a", ".."), ".");
+           Path.Join("..", "elsewhere"), `..${sep}elsewhere`);
+        eq("...and climbing all the way is the current directory", Path.Join("a", ".."), ".");
 
         /* --- absolute is the platform's question, not a leading slash.  A
          * prefix test answered no for every `C:\...` on Windows, and the one
          * place that asked it joined an absolute picture path onto a project
          * directory that was already absolute. */
         if (Environment.OS === "Windows") {
-            eq("IsAbsolute takes a drive path", File.IsAbsolute("C:\\x\\y"), true);
-            eq("...with a forward slash too", File.IsAbsolute("C:/x/y"), true);
-            eq("...and a UNC share", File.IsAbsolute("\\\\server\\share\\x"), true);
-            eq("a drive-relative name is not absolute", File.IsAbsolute("C:x"), false);
-            eq("nor is a bare drive", File.IsAbsolute("C:"), false);
-            eq("nor is a plain relative one", File.IsAbsolute("x\\y"), false);
+            eq("IsAbsolute takes a drive path", Path.IsAbsolute("C:\\x\\y"), true);
+            eq("...with a forward slash too", Path.IsAbsolute("C:/x/y"), true);
+            eq("...and a UNC share", Path.IsAbsolute("\\\\server\\share\\x"), true);
+            eq("a drive-relative name is not absolute", Path.IsAbsolute("C:x"), false);
+            eq("nor is a bare drive", Path.IsAbsolute("C:"), false);
+            eq("nor is a plain relative one", Path.IsAbsolute("x\\y"), false);
         } else {
-            eq("IsAbsolute takes a rooted path", File.IsAbsolute("/x/y"), true);
-            eq("and a relative one is not", File.IsAbsolute("x/y"), false);
+            eq("IsAbsolute takes a rooted path", Path.IsAbsolute("/x/y"), true);
+            eq("and a relative one is not", Path.IsAbsolute("x/y"), false);
         }
-        eq("an empty path is not absolute", File.IsAbsolute(""), false);
+        eq("an empty path is not absolute", Path.IsAbsolute(""), false);
         throws("IsAbsolute refuses what is not a string",
-               () => File.IsAbsolute({}));
+               () => Path.IsAbsolute({}));
 
         /* --- relative to a root, which is a component test and not a prefix
          * test: `proj2` starts with `proj` and is not inside it. */
-        eq("Relative strips the root", File.Relative("/home/u/proj/x.js", "/home/u/proj"), "x.js");
+        eq("Relative strips the root", Path.Relative("/home/u/proj/x.js", "/home/u/proj"), "x.js");
         eq("...however the root is spelled",
-           File.Relative("/home/u/proj/x.js", "/home/u/proj/"), "x.js");
+           Path.Relative("/home/u/proj/x.js", "/home/u/proj/"), "x.js");
         eq("...and however the path is",
-           File.Relative("/home/u/./proj/x.js", "/home/u/proj"), "x.js");
+           Path.Relative("/home/u/./proj/x.js", "/home/u/proj"), "x.js");
         eq("with `..` settled first",
-           File.Relative("/home/u/other/../proj/x.js", "/home/u/proj"), "x.js");
+           Path.Relative("/home/u/other/../proj/x.js", "/home/u/proj"), "x.js");
         eq("the root itself is the empty name",
-           File.Relative("/home/u/proj", "/home/u/proj"), "");
+           Path.Relative("/home/u/proj", "/home/u/proj"), "");
         eq("and a path with no relative spelling is answered unchanged",
-           File.Relative("/home/u/proj2/x.js", "/home/u/proj"), "/home/u/proj2/x.js");
+           Path.Relative("/home/u/proj2/x.js", "/home/u/proj"), "/home/u/proj2/x.js");
         /* A name inside a tree, so `/` on every platform -- built with the
          * native separator, which on Windows is `\`. */
         eq("a relative spelling is written with /",
-           File.Relative(File.Join(Environment.TempDirectory, "p", "a", "b.js"),
-                         File.Join(Environment.TempDirectory, "p")), "a/b.js");
+           Path.Relative(Path.Join(Environment.TempDirectory, "p", "a", "b.js"),
+                         Path.Join(Environment.TempDirectory, "p")), "a/b.js");
 
         eq("Within says no to the sibling that shares the prefix",
-           File.Within("/home/u/proj2/x.js", "/home/u/proj"), false);
+           Path.Within("/home/u/proj2/x.js", "/home/u/proj"), false);
         eq("and yes to what is under it",
-           File.Within("/home/u/proj/x.js", "/home/u/proj"), true);
-        eq("including the root itself", File.Within("/home/u/proj", "/home/u/proj"), true);
+           Path.Within("/home/u/proj/x.js", "/home/u/proj"), true);
+        eq("including the root itself", Path.Within("/home/u/proj", "/home/u/proj"), true);
 
         /* --- is this extension, without folding it by hand */
-        eq("IsExtension", File.IsExtension("/x/y/z.js", "js"), true);
-        eq("whatever the case on disk", File.IsExtension("/x/y/z.JS", "js"), true);
-        eq("whatever the case asked", File.IsExtension("/x/y/z.js", "JS"), true);
+        eq("IsExtension", Path.IsExtension("/x/y/z.js", "js"), true);
+        eq("whatever the case on disk", Path.IsExtension("/x/y/z.JS", "js"), true);
+        eq("whatever the case asked", Path.IsExtension("/x/y/z.js", "JS"), true);
         eq("and with the dot, which both spellings of the world use",
-           File.IsExtension("/x/y/z.js", ".js"), true);
+           Path.IsExtension("/x/y/z.js", ".js"), true);
         eq("while another extension is not it",
-           File.IsExtension("/x/y/z.js", "json"), false);
+           Path.IsExtension("/x/y/z.js", "json"), false);
         eq("and the last dot is the one that counts",
-           File.IsExtension("/x/y/z.tar.gz", "gz"), true);
+           Path.IsExtension("/x/y/z.tar.gz", "gz"), true);
         eq("a dotted directory is not an extension",
-           File.IsExtension("/x.y/z", "y"), false);
+           Path.IsExtension("/x.y/z", "y"), false);
         throws("an empty extension is refused",
-               () => File.IsExtension("/x/y/z.js", ""));
+               () => Path.IsExtension("/x/y/z.js", ""));
         throws("and a suffix is not an extension",
-               () => File.IsExtension("/x/y/z.tar.gz", "tar.gz"));
+               () => Path.IsExtension("/x/y/z.tar.gz", "tar.gz"));
 
         /* UTF-8 has to survive the round trip byte for byte. */
         File.Save(path, "ñandú — ok\n");
         eq("utf-8 round-trip", File.Load(path), "ñandú — ok\n");
 
-        const moved = File.Join(SCRATCH, "b.txt");
+        const moved = Path.Join(SCRATCH, "b.txt");
         File.Rename(path, moved);
         eq("Rename moves the file", File.Exists(moved), true);
         eq("and leaves nothing behind", File.Exists(path), false);
@@ -27739,24 +27754,24 @@ function Main() {
         File.Delete(path);
         eq("Delete removes it", File.Exists(path), false);
 
-        throws("loading a missing file throws", () => File.Load(File.Join(SCRATCH, "nope")));
+        throws("loading a missing file throws", () => File.Load(Path.Join(SCRATCH, "nope")));
         /* And as an ordinary Error: an `InternalError` is uncatchable since
          * QuickJS v0.18.0, and the runtime's refusals used to be one. */
         let missing = null;
-        try { File.Load(File.Join(SCRATCH, "nope")); } catch (e) { missing = e.name; }
+        try { File.Load(Path.Join(SCRATCH, "nope")); } catch (e) { missing = e.name; }
         eq("a refusal is an Error a program catches", missing, "Error");
         eq("Exists on a missing file is false", File.Exists("/no/such/path"), false);
     }
 
     /* --- Dir ------------------------------------------------------------ */
     testDir() {
-        const sub = File.Join(SCRATCH, "deep/deeper");
+        const sub = Path.Join(SCRATCH, "deep/deeper");
         Directory.Make(sub);
         eq("Make creates parents too", File.IsDir(sub), true);
 
-        File.Save(File.Join(SCRATCH, "one.js"), "1");
-        File.Save(File.Join(SCRATCH, "two.js"), "2");
-        File.Save(File.Join(SCRATCH, "three.form"), "3");
+        File.Save(Path.Join(SCRATCH, "one.js"), "1");
+        File.Save(Path.Join(SCRATCH, "two.js"), "2");
+        File.Save(Path.Join(SCRATCH, "three.form"), "3");
 
         const all = Directory.List(SCRATCH);
         check("List finds the files", all.includes("one.js") && all.includes("three.form"),
@@ -27786,11 +27801,11 @@ function Main() {
               JSON.stringify(here));
         check("and only files", !here.some((p) => File.IsDir(p)), JSON.stringify(here));
         check("leaving the directories to Folders",
-              Directory.Folders(SCRATCH).includes(File.Join(SCRATCH, "deep")),
+              Directory.Folders(SCRATCH).includes(Path.Join(SCRATCH, "deep")),
               JSON.stringify(Directory.Folders(SCRATCH)));
 
         eq("a bare string is the pattern",
-           JSON.stringify(Directory.Files(SCRATCH, "*.js").map((p) => File.Name(p))),
+           JSON.stringify(Directory.Files(SCRATCH, "*.js").map((p) => Path.Name(p))),
            JSON.stringify(["one.js", "two.js"]));
 
         /*
@@ -27800,13 +27815,13 @@ function Main() {
          * is still skipped, the bargain a walk makes.  Root reads a `000`
          * folder anyway, so as root there is nothing to assert.
          */
-        const closed = File.Join(SCRATCH, "closed");
-        const tree   = File.Join(SCRATCH, "walk-locked");
+        const closed = Path.Join(SCRATCH, "closed");
+        const tree   = Path.Join(SCRATCH, "walk-locked");
         Directory.Make(closed);
-        Directory.Make(File.Join(tree, "locked"));
-        File.Save(File.Join(tree, "seen.txt"), "1");
-        File.Save(File.Join(tree, "locked", "hidden.txt"), "2");
-        Exec.Wait(["chmod", "000", closed, File.Join(tree, "locked")]);
+        Directory.Make(Path.Join(tree, "locked"));
+        File.Save(Path.Join(tree, "seen.txt"), "1");
+        File.Save(Path.Join(tree, "locked", "hidden.txt"), "2");
+        Exec.Wait(["chmod", "000", closed, Path.Join(tree, "locked")]);
         let asRoot = false;
         try { Directory.List(closed); asRoot = true; } catch (e) { /* refused, as it should be */ }
         if (asRoot) {
@@ -27818,10 +27833,10 @@ function Main() {
                 eq(`${name} refuses a folder it cannot read, and says why`,
                    refusal(fn), `cannot list ${closed}: permission denied`);
             eq("...while a walk skips one it meets on the way down",
-               Directory.Files(tree, { Recursive: true }).map((p) => File.Name(p)).join(","),
+               Directory.Files(tree, { Recursive: true }).map((p) => Path.Name(p)).join(","),
                "seen.txt");
         }
-        Exec.Wait(["chmod", "755", closed, File.Join(tree, "locked")]);
+        Exec.Wait(["chmod", "755", closed, Path.Join(tree, "locked")]);
         Directory.DeleteTree(closed);
         Directory.DeleteTree(tree);
 
@@ -27830,9 +27845,9 @@ function Main() {
          * next -- "invalid argument", about the root -- so the IDE's installer,
          * whose payload carries MSYS2's read-only `zoneinfo`, threw while
          * cleaning up after a setup it had written. */
-        const ro = File.Join(SCRATCH, "read-only-tree");
-        Directory.Make(File.Join(ro, "inner"));
-        const roFile = File.Join(ro, "inner", "fixed.txt");
+        const ro = Path.Join(SCRATCH, "read-only-tree");
+        Directory.Make(Path.Join(ro, "inner"));
+        const roFile = Path.Join(ro, "inner", "fixed.txt");
         File.Save(roFile, "do not touch");
         if (Environment.OS === "Windows") Exec.Wait(["attrib", "+r", roFile]);
         else Exec.Wait(["chmod", "a-w", roFile]);
@@ -27844,10 +27859,10 @@ function Main() {
         check("shallow by default",
               !Directory.Files(SCRATCH).some((p) => p.includes("/deep/")),
               JSON.stringify(Directory.Files(SCRATCH)));
-        File.Save(File.Join(sub, "buried.txt"), "hondo");
+        File.Save(Path.Join(sub, "buried.txt"), "hondo");
         check("and as deep as asked",
               Directory.Files(SCRATCH, { Pattern: "buried.txt", Recursive: true })
-                  .includes(File.Join(sub, "buried.txt")));
+                  .includes(Path.Join(sub, "buried.txt")));
         check("Folders recurses too",
               Directory.Folders(SCRATCH, { Recursive: true }).includes(sub),
               JSON.stringify(Directory.Folders(SCRATCH, { Recursive: true })));
@@ -27866,18 +27881,18 @@ function Main() {
          * is a loop. An icon theme is mostly symlinked files, so getting the
          * first half wrong would lose most of a theme.
          */
-        const linkDir = File.Join(SCRATCH, "links");
+        const linkDir = Path.Join(SCRATCH, "links");
         Directory.Make(linkDir);
-        Exec(["ln", "-sfn", File.Join(SCRATCH, "one.js"), File.Join(linkDir, "linked.js")],
+        Exec(["ln", "-sfn", Path.Join(SCRATCH, "one.js"), Path.Join(linkDir, "linked.js")],
              null,
-             () => Exec(["ln", "-sfn", SCRATCH, File.Join(linkDir, "loop")], null, () => {
+             () => Exec(["ln", "-sfn", SCRATCH, Path.Join(linkDir, "loop")], null, () => {
                  const found = Directory.Files(linkDir, { Recursive: true });
                  check("a symlinked file is a file",
-                       found.includes(File.Join(linkDir, "linked.js")), JSON.stringify(found));
+                       found.includes(Path.Join(linkDir, "linked.js")), JSON.stringify(found));
                  check("and a symlinked directory is not walked into",
                        !found.some((p) => p.includes("/loop/")), JSON.stringify(found));
                  check("though it is listed as a folder",
-                       Directory.Folders(linkDir).includes(File.Join(linkDir, "loop")));
+                       Directory.Folders(linkDir).includes(Path.Join(linkDir, "loop")));
                  waiting--;
              }));
         waiting++;
@@ -27891,17 +27906,17 @@ function Main() {
          * that arrives flat, or missing what was two levels down, is a backup
          * that is not one.
          */
-        File.Save(File.Join(sub, "buried.txt"), "hondo");
+        File.Save(Path.Join(sub, "buried.txt"), "hondo");
 
-        const copy = File.Join(SCRATCH, "copia");
-        Directory.Copy(File.Join(SCRATCH, "deep"), copy);
+        const copy = Path.Join(SCRATCH, "copia");
+        Directory.Copy(Path.Join(SCRATCH, "deep"), copy);
 
         check("a folder is copied with what is in it",
-              File.IsDir(File.Join(copy, "deeper")));
+              File.IsDir(Path.Join(copy, "deeper")));
         eq("...however deep that is",
-           File.Load(File.Join(copy, "deeper", "buried.txt")), "hondo");
+           File.Load(Path.Join(copy, "deeper", "buried.txt")), "hondo");
         throws("and copying onto something that is there is refused",
-               () => Directory.Copy(File.Join(SCRATCH, "deep"), copy));
+               () => Directory.Copy(Path.Join(SCRATCH, "deep"), copy));
 
         /* **A link inside the tree is copied as a link**, as `cp -R` does.
          * The walk used to follow them, and a link to the tree's own folder
@@ -27909,13 +27924,13 @@ function Main() {
          * success. The folder the program names is followed, as `cp -RH`
          * does. */
         if (Environment.OS !== "Windows") {
-            const linked = File.Join(SCRATCH, "copy-links");
-            Directory.Make(File.Join(linked, "inner"));
-            File.Save(File.Join(linked, "inner", "a.txt"), "a");
-            Exec.Wait(["ln", "-s", "inner/a.txt", File.Join(linked, "to-file")]);
-            Exec.Wait(["ln", "-s", "inner", File.Join(linked, "to-dir")]);
-            Exec.Wait(["ln", "-s", ".", File.Join(linked, "loop")]);
-            const copied = File.Join(SCRATCH, "copy-links-copied");
+            const linked = Path.Join(SCRATCH, "copy-links");
+            Directory.Make(Path.Join(linked, "inner"));
+            File.Save(Path.Join(linked, "inner", "a.txt"), "a");
+            Exec.Wait(["ln", "-s", "inner/a.txt", Path.Join(linked, "to-file")]);
+            Exec.Wait(["ln", "-s", "inner", Path.Join(linked, "to-dir")]);
+            Exec.Wait(["ln", "-s", ".", Path.Join(linked, "loop")]);
+            const copied = Path.Join(SCRATCH, "copy-links-copied");
             const linkOf = (p) => {
                 const r = Exec.Wait(["readlink", p]);
                 return r.ExitCode === 0 ? r.Output.trim() : "(not a link)";
@@ -27923,49 +27938,49 @@ function Main() {
             eq("a tree with links in it, a loop among them, is copied",
                refusal(() => Directory.Copy(linked, copied)), null);
             eq("...a link to a file arrives as that link",
-               linkOf(File.Join(copied, "to-file")), "inner/a.txt");
-            eq("...a link to a folder too", linkOf(File.Join(copied, "to-dir")), "inner");
+               linkOf(Path.Join(copied, "to-file")), "inner/a.txt");
+            eq("...a link to a folder too", linkOf(Path.Join(copied, "to-dir")), "inner");
             eq("...and the loop is a link, not a copy of the tree",
-               linkOf(File.Join(copied, "loop")), ".");
+               linkOf(Path.Join(copied, "loop")), ".");
             eq("...while what a link points at is still reached through it",
-               File.Load(File.Join(copied, "to-file")), "a");
+               File.Load(Path.Join(copied, "to-file")), "a");
 
-            const byLink = File.Join(SCRATCH, "copy-links-by-link");
-            const viaLink = File.Join(SCRATCH, "copy-links-via");
+            const byLink = Path.Join(SCRATCH, "copy-links-by-link");
+            const viaLink = Path.Join(SCRATCH, "copy-links-via");
             Exec.Wait(["ln", "-s", linked, byLink]);
             Directory.Copy(byLink, viaLink);
             eq("a folder named through a link is copied as the folder",
                linkOf(viaLink), "(not a link)");
-            eq("...with what is in it", File.Load(File.Join(viaLink, "inner", "a.txt")), "a");
+            eq("...with what is in it", File.Load(Path.Join(viaLink, "inner", "a.txt")), "a");
 
             /* `FollowLinks` is the copy that stands on its own -- a package
              * -- and the loop it brings back is refused, not copied forty
              * times. */
-            const plain = File.Join(SCRATCH, "copy-follow");
-            Directory.Make(File.Join(plain, "inner"));
-            File.Save(File.Join(plain, "inner", "a.txt"), "a");
-            Exec.Wait(["ln", "-s", "inner/a.txt", File.Join(plain, "to-file")]);
-            Exec.Wait(["ln", "-s", File.Join(linked, "inner"), File.Join(plain, "outside")]);
-            const followed = File.Join(SCRATCH, "copy-follow-copied");
+            const plain = Path.Join(SCRATCH, "copy-follow");
+            Directory.Make(Path.Join(plain, "inner"));
+            File.Save(Path.Join(plain, "inner", "a.txt"), "a");
+            Exec.Wait(["ln", "-s", "inner/a.txt", Path.Join(plain, "to-file")]);
+            Exec.Wait(["ln", "-s", Path.Join(linked, "inner"), Path.Join(plain, "outside")]);
+            const followed = Path.Join(SCRATCH, "copy-follow-copied");
             eq("FollowLinks copies what the links point at",
                refusal(() => Directory.Copy(plain, followed, { FollowLinks: true })), null);
-            eq("...a file link arrives as the file", linkOf(File.Join(followed, "to-file")),
+            eq("...a file link arrives as the file", linkOf(Path.Join(followed, "to-file")),
                "(not a link)");
-            eq("...with its bytes", File.Load(File.Join(followed, "to-file")), "a");
+            eq("...with its bytes", File.Load(Path.Join(followed, "to-file")), "a");
             eq("...and a link out of the tree as the folder it named",
-               linkOf(File.Join(followed, "outside")), "(not a link)");
-            eq("...with what is in it", File.Load(File.Join(followed, "outside", "a.txt")), "a");
+               linkOf(Path.Join(followed, "outside")), "(not a link)");
+            eq("...with what is in it", File.Load(Path.Join(followed, "outside", "a.txt")), "a");
 
-            const looped = File.Join(SCRATCH, "copy-follow-loop");
+            const looped = Path.Join(SCRATCH, "copy-follow-loop");
             const loopSaid = String(refusal(() =>
                 Directory.Copy(linked, looped, { FollowLinks: true })));
             check("FollowLinks refuses a link that leads back into the copy, naming it",
                   loopSaid.includes("leads back to a folder the copy is already in") &&
                   loopSaid.includes("loop"), loopSaid);
             throws("Copy's options are an object",
-                   () => Directory.Copy(plain, File.Join(SCRATCH, "never"), 5));
+                   () => Directory.Copy(plain, Path.Join(SCRATCH, "never"), 5));
             check("...and nothing was copied for the refusal",
-                  !File.Exists(File.Join(SCRATCH, "never")));
+                  !File.Exists(Path.Join(SCRATCH, "never")));
         }
 
         /* --- and the two deletes ---------------------------------------------
@@ -27984,24 +27999,24 @@ function Main() {
         check("the one that says it takes everything, does",
               !File.Exists(copy));
 
-        const recursive = File.Join(SCRATCH, "recursive");
-        Directory.Copy(File.Join(SCRATCH, "deep"), recursive);
+        const recursive = Path.Join(SCRATCH, "recursive");
+        Directory.Copy(Path.Join(SCRATCH, "deep"), recursive);
         eq("Delete(path, true) takes a tree, as .NET's does",
            refusal(() => Directory.Delete(recursive, true)), null);
         check("...and it is gone", !File.Exists(recursive));
 
-        const empty = File.Join(SCRATCH, "vacia");
+        const empty = Path.Join(SCRATCH, "vacia");
         Directory.Make(empty);
         Directory.Delete(empty);
         check("an empty one goes with the plain word", !File.Exists(empty));
 
-        const emptyCancel = File.Join(SCRATCH, "vacia-cancel");
+        const emptyCancel = Path.Join(SCRATCH, "vacia-cancel");
         Directory.Make(emptyCancel);
         Directory.Delete(emptyCancel, false, new Cancellable());
         check("Delete(path, false, cancellable) takes an empty folder",
               !File.IsDir(emptyCancel));
 
-        const stoppedEmpty = File.Join(SCRATCH, "vacia-stop");
+        const stoppedEmpty = Path.Join(SCRATCH, "vacia-stop");
         Directory.Make(stoppedEmpty);
         const stop = new Cancellable();
         stop.Cancel();
@@ -28015,14 +28030,14 @@ function Main() {
          * leaves the refusal to the platform; `DeleteTree` forces it. A
          * read-only file on Windows and a `0555` folder on POSIX are the two
          * shapes of the same refusal. */
-        const policy = File.Join(SCRATCH, "delete-policy");
-        Directory.Make(File.Join(policy, "sub"));
-        const policyFile = File.Join(policy, "sub", "kept.txt");
+        const policy = Path.Join(SCRATCH, "delete-policy");
+        Directory.Make(Path.Join(policy, "sub"));
+        const policyFile = Path.Join(policy, "sub", "kept.txt");
         File.Save(policyFile, "kept");
         if (Environment.OS === "Windows")
             Exec.Wait(["attrib", "+r", policyFile]);
         else
-            Exec.Wait(["chmod", "0555", File.Join(policy, "sub")]);
+            Exec.Wait(["chmod", "0555", Path.Join(policy, "sub")]);
         check("Delete(path, true) does not force what the platform refuses",
               refusal(() => Directory.Delete(policy, true)) !== null);
         check("...and the tree is still there", File.IsDir(policy));
@@ -28035,36 +28050,36 @@ function Main() {
          * pointing elsewhere emptied that folder, and one pointing at its
          * own parent recursed until the path was too long. */
         if (Environment.OS !== "Windows") {
-            const outside = File.Join(SCRATCH, "outside");
+            const outside = Path.Join(SCRATCH, "outside");
             Directory.Make(outside);
-            File.Save(File.Join(outside, "precious.txt"), "keep");
+            File.Save(Path.Join(outside, "precious.txt"), "keep");
             for (const verb of ["DeleteTree", "Delete"]) {
-                const tree = File.Join(SCRATCH, `linked-${verb}`);
+                const tree = Path.Join(SCRATCH, `linked-${verb}`);
                 Directory.Make(tree);
-                Exec.Wait(["ln", "-s", outside, File.Join(tree, "away")]);
-                Exec.Wait(["ln", "-s", tree, File.Join(tree, "loop")]);
+                Exec.Wait(["ln", "-s", outside, Path.Join(tree, "away")]);
+                Exec.Wait(["ln", "-s", tree, Path.Join(tree, "loop")]);
                 eq(`${verb} takes a tree with links to folders in it`,
                    refusal(() => verb === "Delete" ? Directory.Delete(tree, true)
                                                    : Directory.DeleteTree(tree)), null);
                 check(`...${verb} left none of it`, !File.Exists(tree));
                 eq(`...and ${verb} left what a link pointed at alone`,
-                   File.Exists(File.Join(outside, "precious.txt"))
-                       ? File.Load(File.Join(outside, "precious.txt")) : "deleted", "keep");
+                   File.Exists(Path.Join(outside, "precious.txt"))
+                       ? File.Load(Path.Join(outside, "precious.txt")) : "deleted", "keep");
             }
         }
 
         throws("Directory.Delete refuses a recursive that is not a boolean",
                () => Directory.Delete(SCRATCH, "yes"));
         throws("...and a file with recursive true is not a folder",
-               () => Directory.Delete(File.Join(SCRATCH, "one.js"), true));
-        check("...and the file is still there", File.Exists(File.Join(SCRATCH, "one.js")));
+               () => Directory.Delete(Path.Join(SCRATCH, "one.js"), true));
+        check("...and the file is still there", File.Exists(Path.Join(SCRATCH, "one.js")));
         throws("...nor a third argument that is not a Cancellable",
                () => Directory.Delete(SCRATCH, true, 5));
 
         throws("and a file handed to the recursive one is a computed path gone "
                + "wrong, not a job",
-               () => Directory.DeleteTree(File.Join(SCRATCH, "one.js")));
-        check("so it is still there", File.Exists(File.Join(SCRATCH, "one.js")));
+               () => Directory.DeleteTree(Path.Join(SCRATCH, "one.js")));
+        check("so it is still there", File.Exists(Path.Join(SCRATCH, "one.js")));
     }
 
     /* --- the desktop's undo for a delete ------------------------------------
@@ -28078,7 +28093,7 @@ function Main() {
      */
     testTrash() {
         Directory.Make(SCRATCH);
-        const doomed = File.Join(SCRATCH, "trash-me.txt");
+        const doomed = Path.Join(SCRATCH, "trash-me.txt");
         File.Save(doomed, "hola");
 
         let said = "";
@@ -28123,22 +28138,22 @@ function Main() {
         /* The directory the process is in, which is the one fact here that
          * moves -- so it is the one asked twice. */
         const was = Environment.CurrentDirectory;
-        check("there is a current directory", was.length > 0 && File.IsAbsolute(was));
+        check("there is a current directory", was.length > 0 && Path.IsAbsolute(was));
 
         Directory.Make(SCRATCH);
         Environment.CurrentDirectory = SCRATCH;
         eq("entering a directory moves there", Environment.CurrentDirectory, SCRATCH);
         check("and a relative path resolves against it",
-              File.Absolute("stamp.txt") === File.Join(SCRATCH, "stamp.txt"),
-              File.Absolute("stamp.txt"));
+              Path.Absolute("stamp.txt") === Path.Join(SCRATCH, "stamp.txt"),
+              Path.Absolute("stamp.txt"));
 
         /* Refused and not ignored: a directory that was never entered would
          * leave every relative path after it pointing somewhere else. */
         throws("entering a directory that is not there is an error",
-               () => { Environment.CurrentDirectory = File.Join(SCRATCH, "no-such-dir"); });
+               () => { Environment.CurrentDirectory = Path.Join(SCRATCH, "no-such-dir"); });
         eq("and it stayed where it was", Environment.CurrentDirectory, SCRATCH);
         /* A number is a mistake, not a folder called "42" beside this one. */
-        Directory.Make(File.Join(SCRATCH, "42"));
+        Directory.Make(Path.Join(SCRATCH, "42"));
         eq("a number is refused, not entered",
            refusal(() => { Environment.CurrentDirectory = 42; }),
            "Environment.CurrentDirectory expects a path, as a string");
@@ -28155,8 +28170,8 @@ function Main() {
         check("and knows how wide to build", Environment.ProcessorCount >= 1);
         check("the machine has a name", Environment.HostName.length > 0);
         check("the user has one too", Environment.UserName.length > 0);
-        check("home is a path", File.IsAbsolute(Environment.HomeDirectory));
-        check("temp is a path", File.IsAbsolute(Environment.TempDirectory));
+        check("home is a path", Path.IsAbsolute(Environment.HomeDirectory));
+        check("temp is a path", Path.IsAbsolute(Environment.TempDirectory));
         check("the system says what it is", Environment.OS.length > 0, Environment.OS);
         check("and which release", Environment.OSVersion.length > 0);
 
@@ -28194,10 +28209,10 @@ function Main() {
             return;
         }
 
-        check("the data directory is a path", File.IsAbsolute(Desktop.DataDirectory),
+        check("the data directory is a path", Path.IsAbsolute(Desktop.DataDirectory),
               Desktop.DataDirectory);
         eq("and the entries live under it", Desktop.Entries.Directory,
-           File.Join(Desktop.DataDirectory, "applications"));
+           Path.Join(Desktop.DataDirectory, "applications"));
         check("which is there", File.IsDir(Desktop.Entries.Directory));
 
         const id = "bta-test-entry";
@@ -28277,7 +28292,7 @@ function Main() {
                () => Desktop.Entries.ExecLine([7]));
         throws("Uninstall needs an id", () => Desktop.Entries.Uninstall());
         check("and none of those wrote anything",
-              !File.Exists(File.Join(Desktop.Entries.Directory, "bta-bad.desktop")));
+              !File.Exists(Path.Join(Desktop.Entries.Directory, "bta-bad.desktop")));
 
         /*
          * `Write` is the packaging half: the same entry at a path the caller
@@ -28285,8 +28300,8 @@ function Main() {
          * `Install` writes and refuses what `Install` refuses -- the verb
          * differs in where it writes and in nothing else.
          */
-        const stage  = File.Join(SCRATCH, "stage");
-        const staged = File.Join(stage, "deep", "bta-written.desktop");
+        const stage  = Path.Join(SCRATCH, "stage");
+        const staged = Path.Join(stage, "deep", "bta-written.desktop");
         if (File.IsDir(stage)) Directory.DeleteTree(stage);
         check("the staged directory is not there yet", !File.IsDir(stage));
 
@@ -28313,7 +28328,7 @@ function Main() {
          * syntax cannot express: reading it is refused, naming the key, rather
          * than answered with half of itself.  The parser is GLib's and it is
          * the same one the desktop reads a menu with. */
-        const broken = File.Join(Desktop.Entries.Directory, "bta-broken.desktop");
+        const broken = Path.Join(Desktop.Entries.Directory, "bta-broken.desktop");
         File.Save(broken, "[Desktop Entry]\nType=Application\nName=a\\qb\nExec=/bin/true\n");
         throws("a value with an escape the format has not got is refused",
                () => Desktop.Entries.Read("bta-broken"));
@@ -28341,9 +28356,9 @@ function Main() {
         }
 
         const probe = "bta-desktop-probe";
-        const dir   = File.Join(SCRATCH, "desktop probe");
-        const argv  = File.Join(dir, "argv probe.sh");
-        const said  = File.Join(dir, "argv.txt");
+        const dir   = Path.Join(SCRATCH, "desktop probe");
+        const argv  = Path.Join(dir, "argv probe.sh");
+        const said  = Path.Join(dir, "argv.txt");
 
         Desktop.Entries.Uninstall(probe);
         Directory.Make(dir);
@@ -28361,7 +28376,7 @@ function Main() {
         });
 
         const launched = Exec.Wait(
-            ["gio", "launch", File.Join(Desktop.Entries.Directory, probe + ".desktop")],
+            ["gio", "launch", Path.Join(Desktop.Entries.Directory, probe + ".desktop")],
             { Timeout: 20000, Stderr: "separate" });
         eq("gio launches the entry", launched.ExitCode, 0,
            launched.Output + launched.Errors);
@@ -28403,12 +28418,12 @@ function Main() {
             return;
         }
 
-        const root   = File.Join(SCRATCH, "openuri");
-        const data   = File.Join(root, "data");
-        const config = File.Join(root, "config");
-        const proj   = File.Join(root, "child");
-        const said   = File.Join(root, "said.txt");
-        const script = File.Join(root, "handler.sh");
+        const root   = Path.Join(SCRATCH, "openuri");
+        const data   = Path.Join(root, "data");
+        const config = Path.Join(root, "config");
+        const proj   = Path.Join(root, "child");
+        const said   = Path.Join(root, "said.txt");
+        const script = Path.Join(root, "handler.sh");
         if (File.IsDir(root)) Directory.DeleteTree(root);
         Directory.Make(config);
         Directory.Make(proj);
@@ -28416,7 +28431,7 @@ function Main() {
         File.Save(script, "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"" + said + "\"\n");
         Exec.Wait(["chmod", "+x", script], { Timeout: 20000 });
 
-        Desktop.Entries.Write(File.Join(data, "applications", "bta-uri-probe.desktop"), {
+        Desktop.Entries.Write(Path.Join(data, "applications", "bta-uri-probe.desktop"), {
             "Desktop Entry": {
                 Type:      "Application",
                 Name:      "Bta uri probe",
@@ -28425,17 +28440,17 @@ function Main() {
                 NoDisplay: "true",
             },
         });
-        File.Save(File.Join(config, "mimeapps.list"),
+        File.Save(Path.Join(config, "mimeapps.list"),
                   "[Default Applications]\n" +
                   "x-scheme-handler/bta-uri-probe=bta-uri-probe.desktop\n");
 
         /* `&` is what `cmd /c start` would have split the IDE's address on, and
          * `%20` and `#` are what a careless quoting would decode or cut. */
         const address = "bta-uri-probe:page?a=1&b=two%20words#part";
-        File.SaveJson(File.Join(proj, "project.btp"),
+        File.SaveJson(Path.Join(proj, "project.btp"),
                       { name: "UriChild", id: "io.github.getbintana.UriChild",
                         startup: "UriChild" });
-        File.Save(File.Join(proj, "UriChild.js"), `"use strict";
+        File.Save(Path.Join(proj, "UriChild.js"), `"use strict";
 export class UriChild extends Form {
     Form_Open() {
         this.Visible = false;
@@ -28456,7 +28471,7 @@ export class UriChild extends Form {
         Exec([Application.Executable, proj],
              { Environment: { XDG_DATA_HOME: data, XDG_CONFIG_HOME: config,
                               GDK_DEBUG: "no-portals",
-                              DBUS_SESSION_BUS_ADDRESS: "unix:path=" + File.Join(root, "no-bus") },
+                              DBUS_SESSION_BUS_ADDRESS: "unix:path=" + Path.Join(root, "no-bus") },
                Timeout: 30000 },
              (line) => lines.push(line),
              (code) => {
@@ -28490,13 +28505,13 @@ export class UriChild extends Form {
             return;
         }
 
-        const root   = File.Join(SCRATCH, "openfile");
-        const data   = File.Join(root, "data");
-        const config = File.Join(root, "config");
-        const proj   = File.Join(root, "child");
-        const said   = File.Join(root, "said.txt");
-        const script = File.Join(root, "handler.sh");
-        const probe  = File.Join(root, "a note with spaces.txt");
+        const root   = Path.Join(SCRATCH, "openfile");
+        const data   = Path.Join(root, "data");
+        const config = Path.Join(root, "config");
+        const proj   = Path.Join(root, "child");
+        const said   = Path.Join(root, "said.txt");
+        const script = Path.Join(root, "handler.sh");
+        const probe  = Path.Join(root, "a note with spaces.txt");
         if (File.IsDir(root)) Directory.DeleteTree(root);
         Directory.Make(config);
         Directory.Make(proj);
@@ -28505,7 +28520,7 @@ export class UriChild extends Form {
         File.Save(script, "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"" + said + "\"\n");
         Exec.Wait(["chmod", "+x", script], { Timeout: 20000 });
 
-        Desktop.Entries.Write(File.Join(data, "applications", "bta-file-probe.desktop"), {
+        Desktop.Entries.Write(Path.Join(data, "applications", "bta-file-probe.desktop"), {
             "Desktop Entry": {
                 Type:      "Application",
                 Name:      "Bta file probe",
@@ -28514,13 +28529,13 @@ export class UriChild extends Form {
                 NoDisplay: "true",
             },
         });
-        File.Save(File.Join(config, "mimeapps.list"),
+        File.Save(Path.Join(config, "mimeapps.list"),
                   "[Default Applications]\ntext/plain=bta-file-probe.desktop\n");
 
-        File.SaveJson(File.Join(proj, "project.btp"),
+        File.SaveJson(Path.Join(proj, "project.btp"),
                       { name: "FileChild", id: "io.github.getbintana.FileChild",
                         startup: "FileChild" });
-        File.Save(File.Join(proj, "FileChild.js"), `"use strict";
+        File.Save(Path.Join(proj, "FileChild.js"), `"use strict";
 export class FileChild extends Form {
     Form_Open() {
         this.Visible = false;
@@ -28541,7 +28556,7 @@ export class FileChild extends Form {
         Exec([Application.Executable, proj],
              { Environment: { XDG_DATA_HOME: data, XDG_CONFIG_HOME: config,
                               GDK_DEBUG: "no-portals",
-                              DBUS_SESSION_BUS_ADDRESS: "unix:path=" + File.Join(root, "no-bus") },
+                              DBUS_SESSION_BUS_ADDRESS: "unix:path=" + Path.Join(root, "no-bus") },
                Timeout: 30000 },
              (line) => lines.push(line),
              (code) => {
@@ -29151,11 +29166,11 @@ export class FileChild extends Form {
 
         /* --- and the exact strings, from a child whose locale we chose --- */
         Directory.Make(SCRATCH);
-        const dir = File.Join(SCRATCH, "cformat");
+        const dir = Path.Join(SCRATCH, "cformat");
         Directory.Make(dir);
-        File.SaveJson(File.Join(dir, "project.btp"),
+        File.SaveJson(Path.Join(dir, "project.btp"),
                       { id: "io.github.getbintana.test.CFormat", name: "cformat", main: "main" });
-        File.Save(File.Join(dir, "Main.js"),
+        File.Save(Path.Join(dir, "Main.js"),
                   'function main() {\n' +
                   '    const d = new Date(2026, 7, 31, 14, 5, 9);\n' +
                   '    Console.WriteLine(Locale.Number(1234567.891, 2));\n' +
@@ -29223,10 +29238,10 @@ export class FileChild extends Form {
          * Windows has a non-Gregorian default to get wrong; glibc's ar_SA is
          * Gregorian, and a Linux without the locale answers C's.
          */
-        const months = File.Join(SCRATCH, "cmonths");
+        const months = Path.Join(SCRATCH, "cmonths");
         Directory.Make(months);
-        File.SaveJson(File.Join(months, "project.btp"), { id: "io.github.getbintana.test.CMonths", name: "cmonths", main: "main" });
-        File.Save(File.Join(months, "Main.js"),
+        File.SaveJson(Path.Join(months, "project.btp"), { id: "io.github.getbintana.test.CMonths", name: "cmonths", main: "main" });
+        File.Save(Path.Join(months, "Main.js"),
                   'function main() {\n' +
                   '    Console.WriteLine(Locale.Date("2026-08-01", "Month"));\n' +
                   '    Console.WriteLine(Locale.Date("2026-08-31", "Month"));\n' +
@@ -29653,11 +29668,11 @@ export class FileChild extends Form {
 
         /* --- and the two orders, from children whose locale we chose --- */
         Directory.Make(SCRATCH);
-        const dir = File.Join(SCRATCH, "collate");
+        const dir = Path.Join(SCRATCH, "collate");
         Directory.Make(dir);
-        File.SaveJson(File.Join(dir, "project.btp"),
+        File.SaveJson(Path.Join(dir, "project.btp"),
                       { id: "io.github.getbintana.test.Collate", name: "collate", main: "main" });
-        File.Save(File.Join(dir, "Main.js"),
+        File.Save(Path.Join(dir, "Main.js"),
                   'function main() {\n' +
                   '    const n = ["Zapata", "Álvarez", "acosta", "Bertoni", "Núñez"];\n' +
                   '    Console.WriteLine(Locale.Compare("a", "B"));\n' +
@@ -29858,10 +29873,10 @@ export class FileChild extends Form {
          * package list.
          */
         Directory.Make(SCRATCH);
-        const dir = File.Join(SCRATCH, "today");
+        const dir = Path.Join(SCRATCH, "today");
         Directory.Make(dir);
-        File.SaveJson(File.Join(dir, "project.btp"), { id: "io.github.getbintana.test.Today", name: "today", main: "main" });
-        File.Save(File.Join(dir, "Main.js"),
+        File.SaveJson(Path.Join(dir, "project.btp"), { id: "io.github.getbintana.test.Today", name: "today", main: "main" });
+        File.Save(Path.Join(dir, "Main.js"),
                   'function main() {\n' +
                   '    Console.WriteLine(Day.Today);\n' +
                   /* The offset alone: UTC is written `Z`, and the last six
@@ -29916,12 +29931,12 @@ export class FileChild extends Form {
      */
     testNoSessionBus() {
         if (Environment.OS !== "Windows") return;
-        const dir = File.Join(SCRATCH, "no-session-bus");
+        const dir = Path.Join(SCRATCH, "no-session-bus");
         Directory.Make(dir);
-        File.SaveJson(File.Join(dir, "project.btp"),
+        File.SaveJson(Path.Join(dir, "project.btp"),
                       { name: "nobus", id: "org.bintana.NoSessionBus",
                         startup: "Form1", sources: ["Form1.js"] });
-        File.SaveJson(File.Join(dir, "Form1.form"),
+        File.SaveJson(Path.Join(dir, "Form1.form"),
                       { format: "bintana-form/1", class: "Form1",
                         properties: { Width: 200, Height: 100 } });
         /*
@@ -29943,7 +29958,7 @@ export class FileChild extends Form {
         const gdbusQuery = (pid) =>
             "@(Get-CimInstance Win32_Process -Filter 'ParentProcessId=" + pid +
             "' | Where-Object Name -eq 'gdbus.exe').Count";
-        File.Save(File.Join(dir, "Form1.js"),
+        File.Save(Path.Join(dir, "Form1.js"),
                   "class Form1 extends Form {\n" +
                   "    Form_Open() {\n" +
                   "        Console.WriteLine('BUS=' + (Environment.Get('DBUS_SESSION_BUS_ADDRESS') || 'unset'));\n" +
@@ -29978,16 +29993,16 @@ export class FileChild extends Form {
      * where there is no `dbus-run-session` to give them a bus.
      */
     testSingleInstance() {
-        const proj = File.Join(SCRATCH, "single-instance");
+        const proj = Path.Join(SCRATCH, "single-instance");
 
         Directory.Make(proj);
-        File.SaveJson(File.Join(proj, "project.btp"),
+        File.SaveJson(Path.Join(proj, "project.btp"),
                       { name: "single", id: "org.bintana.SingleInstanceTest",
                         singleInstance: true, startup: "Form1", sources: ["Form1.js"] });
-        File.SaveJson(File.Join(proj, "Form1.form"),
+        File.SaveJson(Path.Join(proj, "Form1.form"),
                       { format: "bintana-form/1", class: "Form1",
                         properties: { Width: 200, Height: 100 } });
-        File.Save(File.Join(proj, "Form1.js"),
+        File.Save(Path.Join(proj, "Form1.js"),
                   "class Form1 extends Form {\n" +
                   "    Form_Open() {\n" +
                   "        Application.OnSecondInstance = (args, dir) => {\n" +
@@ -30005,14 +30020,14 @@ export class FileChild extends Form {
         /* Without an id there is nothing for instances to find each other by,
          * and the project is refused where it loads -- as every project with
          * no id is now, before `singleInstance` is read. */
-        const bare = File.Join(SCRATCH, "single-instance-bare");
+        const bare = Path.Join(SCRATCH, "single-instance-bare");
         Directory.Make(bare);
-        File.SaveJson(File.Join(bare, "project.btp"),
+        File.SaveJson(Path.Join(bare, "project.btp"),
                       { name: "bare", singleInstance: true, main: "Main", sources: [] });
         const noid = Exec.Wait([Application.Executable, bare], { Timeout: 30000 });
         eq("singleInstance without an id stops the program", noid.ExitCode, 2);
         check("...saying it declares no id", noid.Output.includes('declares no "id"'), noid.Output);
-        File.SaveJson(File.Join(bare, "project.btp"),
+        File.SaveJson(Path.Join(bare, "project.btp"),
                       { name: "bare", id: "org.bintana.Bare", singleInstance: "yes",
                         main: "Main", sources: [] });
         eq("and so does a value that is not true or false",
@@ -30032,7 +30047,7 @@ export class FileChild extends Form {
                  (code) => { firstExit = code; });
 
             until("the first instance came up",
-                  () => File.Exists(File.Join(proj, "started")), () => {
+                  () => File.Exists(Path.Join(proj, "started")), () => {
                 const second = Exec.Wait(
                     [Application.Executable, proj, "hello", "wor ld"],
                     { Directory: proj, Timeout: 30000 });
@@ -30043,10 +30058,10 @@ export class FileChild extends Form {
                       () => firstExit !== null, () => {
                     eq("the first exits 0", firstExit, 0);
                     check("the handoff was recorded",
-                          File.Exists(File.Join(proj, "second")),
+                          File.Exists(Path.Join(proj, "second")),
                           "no second file");
                     eq("with the arguments after the project, and the directory it ran in",
-                       File.Load(File.Join(proj, "second")),
+                       File.Load(Path.Join(proj, "second")),
                        JSON.stringify([["hello", "wor ld"], proj]));
                 }, 15000);
             }, 15000);
@@ -30058,7 +30073,7 @@ export class FileChild extends Form {
             return;
         }
 
-        const script = File.Join(proj, "run.sh");
+        const script = Path.Join(proj, "run.sh");
         File.Save(script,
                   "bin=$1; dir=$2\n" +
                   "export GTK_A11Y=none\n" +
@@ -30070,12 +30085,12 @@ export class FileChild extends Form {
 
         const ran = Exec.Wait(["dbus-run-session", "--", "/bin/sh", script,
                                Application.Executable, proj], { Timeout: 60000 });
-        check("the first instance came up", File.Exists(File.Join(proj, "started")), ran.Output);
+        check("the first instance came up", File.Exists(Path.Join(proj, "started")), ran.Output);
         check("the second run exits 0", ran.Output.includes("second=0"), ran.Output);
         check("and the first heard it and quit", ran.Output.includes("first=0"), ran.Output);
         eq("with the arguments after the project, and the directory it ran in",
-           File.Exists(File.Join(proj, "second"))
-               ? File.Load(File.Join(proj, "second")) : "(nothing)",
+           File.Exists(Path.Join(proj, "second"))
+               ? File.Load(Path.Join(proj, "second")) : "(nothing)",
            '[["hello","wor ld"],"/usr"]');
     }
 
@@ -30092,12 +30107,12 @@ export class FileChild extends Form {
      * tests near the top of the run rather than in the asynchronous tail.
      */
     testApplicationId() {
-        const dir = File.Join(SCRATCH, "appid");
+        const dir = Path.Join(SCRATCH, "appid");
         Directory.Make(dir);
-        File.SaveJson(File.Join(dir, "project.btp"),
+        File.SaveJson(Path.Join(dir, "project.btp"),
                       { name: "appid", id: "io.github.getbintana.WidgetProbe",
                         main: "main" });
-        File.Save(File.Join(dir, "Main.js"),
+        File.Save(Path.Join(dir, "Main.js"),
                   'function main() {\n' +
                   '    Console.WriteLine("id:" + Application.Id);\n' +
                   '    Console.WriteLine("name:" + Application.Name);\n' +
@@ -30114,11 +30129,11 @@ export class FileChild extends Form {
 
         /* No id at all stops the program too: every application needs one,
          * and the sentence says what to add. Nothing of the project runs. */
-        const plain = File.Join(SCRATCH, "noid");
+        const plain = Path.Join(SCRATCH, "noid");
         Directory.Make(plain);
-        File.SaveJson(File.Join(plain, "project.btp"),
+        File.SaveJson(Path.Join(plain, "project.btp"),
                       { name: "noid", main: "main" });
-        File.Save(File.Join(plain, "Main.js"),
+        File.Save(Path.Join(plain, "Main.js"),
                   'function main() {\n' +
                   '    Console.WriteLine("[" + Application.Id + "]");\n' +
                   '    Application.Quit(0);\n' +
@@ -30134,7 +30149,7 @@ export class FileChild extends Form {
         check("...before any of its code runs", !bare.Output.includes("["), bare.Output);
 
         /* And one that is not an application id stops the program, naming it. */
-        File.SaveJson(File.Join(dir, "project.btp"),
+        File.SaveJson(Path.Join(dir, "project.btp"),
                       { name: "appid", id: "no-es-un-id", main: "main" });
 
         const bad = Exec.Wait([Application.Executable, dir],
@@ -30147,7 +30162,7 @@ export class FileChild extends Form {
 
         /* An id that is not text at all used to fall back to no id -- the
          * silence the refusal exists to end. */
-        File.SaveJson(File.Join(dir, "project.btp"),
+        File.SaveJson(Path.Join(dir, "project.btp"),
                       { name: "appid", id: 5, main: "main" });
         const num = Exec.Wait([Application.Executable, dir],
                               { Timeout: 20000, Stderr: "separate" });
@@ -30157,9 +30172,9 @@ export class FileChild extends Form {
 
         /* And a status that is not a number is refused rather than read as 0,
          * which a runner took for success. */
-        File.SaveJson(File.Join(dir, "project.btp"),
+        File.SaveJson(Path.Join(dir, "project.btp"),
                       { name: "appid", id: "io.github.getbintana.WidgetProbe", main: "main" });
-        File.Save(File.Join(dir, "Main.js"),
+        File.Save(Path.Join(dir, "Main.js"),
                   'function main() {\n' +
                   '    try { Application.Quit("fail"); }\n' +
                   '    catch (e) { Console.WriteLine(e.message); Application.Quit(3); }\n' +
@@ -30179,11 +30194,11 @@ export class FileChild extends Form {
      * does not have. `Application.Directory` and `Name` stay the library's.
      */
     testLibraryTestHost() {
-        const dir = File.Join(SCRATCH, "library-test-host");
-        Directory.Make(File.Join(dir, "tests"));
-        File.SaveJson(File.Join(dir, "project.btp"),
+        const dir = Path.Join(SCRATCH, "library-test-host");
+        Directory.Make(Path.Join(dir, "tests"));
+        File.SaveJson(Path.Join(dir, "project.btp"),
                       { name: "library-test-host", display: true });
-        File.Save(File.Join(dir, "tests", "HostTest.js"),
+        File.Save(Path.Join(dir, "tests", "HostTest.js"),
                   'class HostTest extends Test {\n' +
                   '    testHostIdentity() { this.Eq(Application.Id, "io.github.getbintana.Test"); }\n' +
                   '    testLibraryName()  { this.Eq(Application.Name, "library-test-host"); }\n' +
@@ -30244,11 +30259,11 @@ export class FileChild extends Form {
            refusal(() => Profile.Counter("x", Infinity)),
            "Profile.Counter: the value has to be a finite number");
 
-        const dir = File.Join(SCRATCH, "profile");
+        const dir = Path.Join(SCRATCH, "profile");
         Directory.Make(dir);
-        File.SaveJson(File.Join(dir, "project.btp"),
+        File.SaveJson(Path.Join(dir, "project.btp"),
                       { id: "io.github.getbintana.test.Profile", name: "profile", main: "Main", sources: ["Main.js"] });
-        File.Save(File.Join(dir, "Main.js"),
+        File.Save(Path.Join(dir, "Main.js"),
                   'function Main() {\n' +
                   '    Console.WriteLine("active:" + Profile.Active);\n' +
                   '    Profile.Begin("Work");\n' +
@@ -30260,7 +30275,7 @@ export class FileChild extends Form {
                   '    Console.WriteLine("n:" + n);\n' +
                   '}\n');
 
-        const capture = File.Join(SCRATCH, "profile.syscap");
+        const capture = Path.Join(SCRATCH, "profile.syscap");
         const ran = Exec.Wait([Application.Executable, "--profile", capture, dir],
                               { Timeout: 20000, Stderr: "separate" });
 
@@ -30303,7 +30318,7 @@ export class FileChild extends Form {
      * cells that are simply absent, text in runs with a phonetic reading beside it.
      */
     testExampleSheets() {
-        const src = File.Join(File.Parent(Application.Directory), "..", "examples", "sheets", "SheetReader.js");
+        const src = Path.Join(Path.Parent(Application.Directory), "..", "examples", "sheets", "SheetReader.js");
 
         if (!File.Exists(src)) {
             Console.WriteLine("ExampleSheets: examples/sheets is not beside this suite; skipped");
@@ -30314,16 +30329,16 @@ export class FileChild extends Form {
             return;
         }
 
-        const dir = File.Join(SCRATCH, "sheets");
+        const dir = Path.Join(SCRATCH, "sheets");
 
         if (File.IsDir(dir))
             Directory.DeleteTree(dir);
         Directory.Make(dir);
-        File.Save(File.Join(dir, "SheetReader.js"), File.Load(src));
-        File.Save(File.Join(dir, "SheetParts.js"), File.Load(File.Join(File.Parent(src), "SheetParts.js")));
-        File.SaveJson(File.Join(dir, "project.btp"),
+        File.Save(Path.Join(dir, "SheetReader.js"), File.Load(src));
+        File.Save(Path.Join(dir, "SheetParts.js"), File.Load(Path.Join(Path.Parent(src), "SheetParts.js")));
+        File.SaveJson(Path.Join(dir, "project.btp"),
                       { id: "io.github.getbintana.test.SheetProbe", name: "sheetprobe", main: "Main", version: "1.0", sources: ["SheetReader.js", "Main.js"] });
-        File.Save(File.Join(dir, "Main.js"),
+        File.Save(Path.Join(dir, "Main.js"),
                   'function Main() {\n' +
                   '    const t = new SheetReader();\n' +
                   '    t.Done  = (r) => { Console.WriteLine(JSON.stringify(r)); Application.Quit(0); };\n' +
@@ -30360,7 +30375,7 @@ export class FileChild extends Form {
         const json = (r) => { try { return JSON.parse(outputLines(r.Output.trim()).pop()); } catch (e) { return null; } };
 
         /* -------- a 1904 workbook; the second sheet listed is the file sheet2.xml */
-        const a = File.Join(dir, "a.xlsx");
+        const a = Path.Join(dir, "a.xlsx");
         File.SaveBytes(a, zipBuild([
             ...book('<sheet name="Second" sheetId="2" r:id="rId9"/><sheet name="First" sheetId="1" r:id="rId3"/>',
                     '<Relationship Id="rId9" Type="x" Target="worksheets/sheet7.xml"/>' +
@@ -30407,7 +30422,7 @@ export class FileChild extends Form {
         check("a sheet number past the end is the last sheet, not an error", far && far.current === 1);
 
         /* -------- the 1900 epoch, which is what nearly every workbook uses */
-        const b = File.Join(dir, "b.xlsx");
+        const b = Path.Join(dir, "b.xlsx");
         File.SaveBytes(b, zipBuild([
             ...book('<sheet name="Only" sheetId="1" r:id="rId1"/>',
                     '<Relationship Id="rId1" Type="x" Target="worksheets/sheet1.xml"/>', ''),
@@ -30424,14 +30439,14 @@ export class FileChild extends Form {
               day && day.rows[0][1] === "1900-03-01", run(b, 0).Output);
 
         /* -------- what it refuses, in words */
-        const notBook = File.Join(dir, "plain.zip");
+        const notBook = Path.Join(dir, "plain.zip");
         File.SaveBytes(notBook, zipBuild([{ name: "a.txt", data: "hi" }]));
         const nb = run(notBook, 0);
 
         check("a zip that is not a spreadsheet says so", nb.ExitCode === 1 && nb.Output.includes("not a spreadsheet"), nb.Output);
 
-        File.Save(File.Join(dir, "text.xlsx"), "this is not a zip file at all, only text");
-        const tx = run(File.Join(dir, "text.xlsx"), 0);
+        File.Save(Path.Join(dir, "text.xlsx"), "this is not a zip file at all, only text");
+        const tx = run(Path.Join(dir, "text.xlsx"), 0);
 
         check("a file that is not a zip says that", tx.ExitCode === 1 && tx.Output.includes("not a zip file"), tx.Output);
 
@@ -30451,8 +30466,8 @@ export class FileChild extends Form {
      * either side of a leap day, and a decimal that must not become text.
      */
     testExampleExcel() {
-        const base   = File.Join(File.Parent(Application.Directory), "..", "examples");
-        const sheets = File.Join(base, "sheets", "SheetReader.js");
+        const base   = Path.Join(Path.Parent(Application.Directory), "..", "examples");
+        const sheets = Path.Join(base, "sheets", "SheetReader.js");
 
         if (!File.Exists(sheets)) {
             Console.WriteLine("ExampleExcel: the examples are not beside this suite; skipped");
@@ -30463,23 +30478,23 @@ export class FileChild extends Form {
             return;
         }
 
-        const dir = File.Join(SCRATCH, "excel");
+        const dir = Path.Join(SCRATCH, "excel");
 
         if (File.IsDir(dir))
             Directory.DeleteTree(dir);
         Directory.Make(dir);
-        File.Save(File.Join(dir, "SheetReader.js"), File.Load(sheets));
-        File.Save(File.Join(dir, "SheetParts.js"), File.Load(File.Join(File.Parent(sheets), "SheetParts.js")));
+        File.Save(Path.Join(dir, "SheetReader.js"), File.Load(sheets));
+        File.Save(Path.Join(dir, "SheetParts.js"), File.Load(Path.Join(Path.Parent(sheets), "SheetParts.js")));
         /* The writer is the library, not a copy of it: the scratch project
          * declares it, which is the whole point of the move. */
-        File.SaveJson(File.Join(dir, "project.btp"),
+        File.SaveJson(Path.Join(dir, "project.btp"),
                       { id: "io.github.getbintana.test.ExcelProbe",
                         name: "excelprobe", main: "Main", version: "1.0", uses: ["xlsx"],
                         sources: ["SheetReader.js", "Main.js"] });
 
-        const out = File.Join(dir, "t.xlsx");
+        const out = Path.Join(dir, "t.xlsx");
 
-        File.Save(File.Join(dir, "Main.js"),
+        File.Save(Path.Join(dir, "Main.js"),
             'function Main() {\n' +
             '    Xlsx.Write(Application.Arguments[0], [\n' +
             '        { Name: "Clients", Columns: [{ Text: "Name" }, { Text: "Postal" }, { Text: "Balance", Kind: "money" },\n' +
@@ -30561,14 +30576,14 @@ export class FileChild extends Form {
         wb.Close();
 
         if (Application.HasCommand("soffice")) {
-            const csvDir = File.Join(dir, "csv");
-            const home   = File.Join(dir, "home");
+            const csvDir = Path.Join(dir, "csv");
+            const home   = Path.Join(dir, "home");
 
             Directory.Make(home);
             check("`soffice` opens the workbook", sofficeCsv(out, csvDir, home));
 
-            const clients = File.Exists(File.Join(csvDir, "t-Clients.csv"))
-                ? parseCsv(File.Load(File.Join(csvDir, "t-Clients.csv"))) : [];
+            const clients = File.Exists(Path.Join(csvDir, "t-Clients.csv"))
+                ? parseCsv(File.Load(Path.Join(csvDir, "t-Clients.csv"))) : [];
 
             eq("a real spreadsheet program reads the header", clients[0] ? clients[0].join("|") : "",
                "Name|Postal|Balance|Since|Active|Id");
@@ -30584,8 +30599,8 @@ export class FileChild extends Form {
             eq("a newline in a cell", clients[5] ? clients[5][0] : "", "línea\ndos");
             eq("a negative decimal", clients[5] ? clients[5][2] : "", "-12.75");
 
-            const orders = File.Exists(File.Join(csvDir, "t-Orders.csv"))
-                ? parseCsv(File.Load(File.Join(csvDir, "t-Orders.csv"))) : [];
+            const orders = File.Exists(Path.Join(csvDir, "t-Orders.csv"))
+                ? parseCsv(File.Load(Path.Join(csvDir, "t-Orders.csv"))) : [];
 
             eq("the second sheet is a sheet of its own", orders.map((r) => r.join("|")).join(";"),
                "What|Amount;Ñandú|99.99");
@@ -30594,16 +30609,16 @@ export class FileChild extends Form {
              * filter writes a number as the number it is. */
             Exec.Wait(["soffice", sofficeProfile(home), "--headless", "--norestore",
                        "--convert-to", "html", "--outdir",
-                       File.Join(dir, "html"), out],
+                       Path.Join(dir, "html"), out],
                       { Timeout: 120000, Environment: { HOME: home, LC_ALL: "C", LANG: "C" } });
-            const html = File.Exists(File.Join(dir, "html", "t.html")) ? File.Load(File.Join(dir, "html", "t.html")) : "";
+            const html = File.Exists(Path.Join(dir, "html", "t.html")) ? File.Load(Path.Join(dir, "html", "t.html")) : "";
 
             check("money is shown with two decimals, which is the style the cell names",
                   html.includes(">1234.50<") && html.includes(">0.50<") && html.includes(">-12.75<"));
         }
 
         /* ---------------------------------------------------- what it refuses */
-        File.Save(File.Join(dir, "Main.js"),
+        File.Save(Path.Join(dir, "Main.js"),
             'function Main() {\n' +
             '    const bad = (label, sheets) => {\n' +
             '        try { Xlsx.Write(Application.Arguments[0], sheets); Console.WriteLine(label + ": no throw"); }\n' +
@@ -30625,11 +30640,11 @@ export class FileChild extends Form {
             '    Console.WriteLine("left: " + File.Exists(Application.Arguments[0]));\n' +
             '    Application.Quit(0);\n' +
             '}\n');
-        File.SaveJson(File.Join(dir, "project.btp"),
+        File.SaveJson(Path.Join(dir, "project.btp"),
                       { id: "io.github.getbintana.test.ExcelRefusals",
                         name: "excelprobe", main: "Main", version: "1.0", uses: ["xlsx"], sources: ["Main.js"] });
 
-        const never = File.Join(dir, "never.xlsx");
+        const never = Path.Join(dir, "never.xlsx");
         const refused = Exec.Wait([Application.Executable, dir, never], { Timeout: 60000 }).Output;
         const said = (label) => (refused.split("\n").find((l) => l.startsWith(label + ": ")) || "");
 
@@ -30661,7 +30676,7 @@ export class FileChild extends Form {
      * had a hand in, through a spreadsheet program that did not write it either.
      */
     testExampleClientsExport() {
-        const example = File.Join(File.Parent(Application.Directory), "..", "examples", "clients");
+        const example = Path.Join(Path.Parent(Application.Directory), "..", "examples", "clients");
 
         if (!File.IsDir(example) || !Application.HasCommand("soffice") || typeof Database.Sqlite !== "function" ||
             !Xml.Available) {
@@ -30669,15 +30684,15 @@ export class FileChild extends Form {
             return;
         }
 
-        const dir = File.Join(SCRATCH, "clients-export");
+        const dir = Path.Join(SCRATCH, "clients-export");
 
         if (File.IsDir(dir))
             Directory.DeleteTree(dir);
         Directory.Make(dir);
 
-        const out = File.Join(dir, "clients.xlsx");
-        const cfg = File.Join(dir, "config");
-        const data = File.Join(dir, "data");
+        const out = Path.Join(dir, "clients.xlsx");
+        const cfg = Path.Join(dir, "config");
+        const data = Path.Join(dir, "data");
         const ran = Exec.Wait([Application.Executable, example, out],
                               { Timeout: 90000,
                                 Environment: { HOME: dir, XDG_CONFIG_HOME: cfg, XDG_DATA_HOME: data } });
@@ -30685,7 +30700,7 @@ export class FileChild extends Form {
         check("the example exports and quits", ran.ExitCode === 0 && File.Exists(out), ran.Output);
         check("and says what it did", ran.Output.includes("Exported 5 clients"), ran.Output);
 
-        const dbPath = File.Join(data, "io.github.getbintana.Clients", "clients.db");
+        const dbPath = Path.Join(data, "io.github.getbintana.Clients", "clients.db");
 
         check("it kept its database in the data directory it was given", File.Exists(dbPath), dbPath);
         if (!File.Exists(dbPath) || !File.Exists(out)) {
@@ -30701,11 +30716,11 @@ export class FileChild extends Form {
         const orderCount = db.Query("SELECT COUNT(*) AS n FROM orders")[0].n;
         db.Close();
 
-        const csvDir = File.Join(dir, "csv");
+        const csvDir = Path.Join(dir, "csv");
 
-        check("`soffice` opens it", sofficeCsv(out, csvDir, File.Join(dir, "home")));
+        check("`soffice` opens it", sofficeCsv(out, csvDir, Path.Join(dir, "home")));
 
-        const rows = parseCsv(File.Load(File.Join(csvDir, "clients-Clients.csv")));
+        const rows = parseCsv(File.Load(Path.Join(csvDir, "clients-Clients.csv")));
 
         eq("the header", rows[0].join("|"), "Name|Category|Balance|Since|Postal code|Active");
         eq("one row for each client in the database", rows.length - 1, Dictionary.Keys(want).length);
@@ -30724,7 +30739,7 @@ export class FileChild extends Form {
             eq(`${r[0]}: active`, r[5], w.active ? "TRUE" : "FALSE");
         }
 
-        const orders = parseCsv(File.Load(File.Join(csvDir, "clients-Orders.csv")));
+        const orders = parseCsv(File.Load(Path.Join(csvDir, "clients-Orders.csv")));
 
         eq("the orders sheet has the header", orders[0].join("|"), "Client|Placed|What|Amount|State");
         eq("and one row for each order in the database", orders.length - 1, orderCount);
@@ -30743,7 +30758,7 @@ export class FileChild extends Form {
      * the six come back 200 and the status is 1 (measured, and put back).
      */
     testExampleWebhook() {
-        const dir = File.Join(File.Parent(Application.Directory), "..", "examples", "webhook");
+        const dir = Path.Join(Path.Parent(Application.Directory), "..", "examples", "webhook");
 
         if (!File.IsDir(dir)) {
             Console.WriteLine("ExampleWebhook: examples/webhook is not beside this suite; skipped");
@@ -30770,7 +30785,7 @@ export class FileChild extends Form {
      * stops arriving turns it red.
      */
     testExampleHttp() {
-        const dir = File.Join(File.Parent(Application.Directory), "..", "examples", "http");
+        const dir = Path.Join(Path.Parent(Application.Directory), "..", "examples", "http");
 
         if (!File.IsDir(dir)) {
             Console.WriteLine("ExampleHttp: examples/http is not beside this suite; skipped");
@@ -30790,14 +30805,14 @@ export class FileChild extends Form {
     /* The uptime monitor, on a server of its own: two rounds, three sites
      * each, and the failure is a row like the successes. */
     testExampleUptime() {
-        const dir = File.Join(File.Parent(Application.Directory), "..", "examples", "uptime");
+        const dir = Path.Join(Path.Parent(Application.Directory), "..", "examples", "uptime");
 
         if (!File.IsDir(dir)) {
             Console.WriteLine("ExampleUptime: examples/uptime is not beside this suite; skipped");
             return;
         }
 
-        const db = File.Join(dir, "uptime.db");
+        const db = Path.Join(dir, "uptime.db");
         if (File.Exists(db)) File.Delete(db);
 
         const ran = Exec.Wait([Application.Executable, dir, "--selftest"],
@@ -30815,7 +30830,7 @@ export class FileChild extends Form {
      * before the window goes. It prints `editor: ok` or what was wrong.
      */
     testExampleEditor() {
-        const dir = File.Join(File.Parent(Application.Directory), "..", "examples", "editor");
+        const dir = Path.Join(Path.Parent(Application.Directory), "..", "examples", "editor");
 
         if (!File.IsDir(dir)) {
             Console.WriteLine("ExampleEditor: examples/editor is not beside this suite; skipped");
@@ -30833,7 +30848,7 @@ export class FileChild extends Form {
      * keyring is not asked: on a Linux desktop it is the person's own.
      */
     testExampleVault() {
-        const dir = File.Join(File.Parent(Application.Directory), "..", "examples", "vault");
+        const dir = Path.Join(Path.Parent(Application.Directory), "..", "examples", "vault");
 
         if (!File.IsDir(dir)) {
             Console.WriteLine("ExampleVault: examples/vault is not beside this suite; skipped");
@@ -30856,7 +30871,7 @@ export class FileChild extends Form {
      * without it.
      */
     testExamplePdf() {
-        const dir = File.Join(File.Parent(Application.Directory), "..", "examples", "pdf");
+        const dir = Path.Join(Path.Parent(Application.Directory), "..", "examples", "pdf");
 
         if (!File.IsDir(dir)) {
             Console.WriteLine("ExamplePdf: examples/pdf is not beside this suite; skipped");
@@ -30878,7 +30893,7 @@ export class FileChild extends Form {
      * must find the other over UDP, and a line must cross over TCP each way.
      */
     testExampleChat() {
-        const dir = File.Join(File.Parent(Application.Directory), "..", "examples", "chat");
+        const dir = Path.Join(Path.Parent(Application.Directory), "..", "examples", "chat");
 
         if (!File.IsDir(dir)) {
             Console.WriteLine("ExampleChat: examples/chat is not beside this suite; skipped");
@@ -30897,7 +30912,7 @@ export class FileChild extends Form {
      * temporary file -- the person's menu is never touched.
      */
     testExampleLauncher() {
-        const dir = File.Join(File.Parent(Application.Directory), "..", "examples", "launcher");
+        const dir = Path.Join(Path.Parent(Application.Directory), "..", "examples", "launcher");
 
         if (!File.IsDir(dir)) {
             Console.WriteLine("ExampleLauncher: examples/launcher is not beside this suite; skipped");
@@ -30917,7 +30932,7 @@ export class FileChild extends Form {
      * the record at the end -- to a temporary file.
      */
     testExampleWizard() {
-        const dir = File.Join(File.Parent(Application.Directory), "..", "examples", "wizard");
+        const dir = Path.Join(Path.Parent(Application.Directory), "..", "examples", "wizard");
 
         if (!File.IsDir(dir)) {
             Console.WriteLine("ExampleWizard: examples/wizard is not beside this suite; skipped");
@@ -30936,7 +30951,7 @@ export class FileChild extends Form {
      * on every distance; each says which half answered.
      */
     testExampleExtend() {
-        const dir = File.Join(File.Parent(Application.Directory), "..", "examples", "extend");
+        const dir = Path.Join(Path.Parent(Application.Directory), "..", "examples", "extend");
 
         if (!File.IsDir(dir)) {
             Console.WriteLine("ExampleExtend: examples/extend is not beside this suite; skipped");
@@ -30945,10 +30960,10 @@ export class FileChild extends Form {
         Directory.Make(SCRATCH);
         const ext = Environment.OS === "Windows" ? ".dll" : ".so";
         const run = (name, plugin) => {
-            const copy = File.Join(SCRATCH, name);
+            const copy = Path.Join(SCRATCH, name);
             if (File.Exists(copy)) Directory.DeleteTree(copy);
             Directory.Copy(dir, copy);
-            const so = File.Join(copy, "lib", "fuzzy", `fuzzy${ext}`);
+            const so = Path.Join(copy, "lib", "fuzzy", `fuzzy${ext}`);
             if (File.Exists(so)) File.Delete(so);          /* one a developer built */
             if (plugin) File.Copy(plugin, so);
             const ran = Exec.Wait([Application.Executable, copy, "--selftest"], { Timeout: 30000 });
@@ -30960,7 +30975,7 @@ export class FileChild extends Form {
         eq("the library runs in JavaScript alone", js.ExitCode, 0);
         check("and says so", js.Output.includes("extend: ok (javascript)"), js.Output);
 
-        const built = File.Join(File.Parent(Application.Executable), "testlibs", "fuzzy",
+        const built = Path.Join(Path.Parent(Application.Executable), "testlibs", "fuzzy",
                                 `fuzzy${ext}`);
         if (!File.Exists(built)) {
             Console.WriteLine(`  (skipping the native half: no fuzzy${ext} beside the binary)`);
@@ -30979,7 +30994,7 @@ export class FileChild extends Form {
      * which also pauses it.
      */
     testExampleCatch() {
-        const dir = File.Join(File.Parent(Application.Directory), "..", "examples", "catch");
+        const dir = Path.Join(Path.Parent(Application.Directory), "..", "examples", "catch");
 
         if (!File.IsDir(dir)) {
             Console.WriteLine("ExampleCatch: examples/catch is not beside this suite; skipped");
@@ -30997,7 +31012,7 @@ export class FileChild extends Form {
      * is the city drawn.
      */
     testExampleClock() {
-        const dir = File.Join(File.Parent(Application.Directory), "..", "examples", "clock");
+        const dir = Path.Join(Path.Parent(Application.Directory), "..", "examples", "clock");
 
         if (!File.IsDir(dir)) {
             Console.WriteLine("ExampleClock: examples/clock is not beside this suite; skipped");
@@ -31015,7 +31030,7 @@ export class FileChild extends Form {
      * which is what caught a `Picture` built in code coming out 0 x 0.
      */
     testExampleViewer() {
-        const dir = File.Join(File.Parent(Application.Directory), "..", "examples", "viewer");
+        const dir = Path.Join(Path.Parent(Application.Directory), "..", "examples", "viewer");
 
         if (!File.IsDir(dir)) {
             Console.WriteLine("ExampleViewer: examples/viewer is not beside this suite; skipped");
@@ -31033,7 +31048,7 @@ export class FileChild extends Form {
      * names line by line while the lenient reader still draws its points.
      */
     testExampleGpx() {
-        const dir = File.Join(File.Parent(Application.Directory), "..", "examples", "gpx");
+        const dir = Path.Join(Path.Parent(Application.Directory), "..", "examples", "gpx");
 
         if (!File.IsDir(dir)) {
             Console.WriteLine("ExampleGpx: examples/gpx is not beside this suite; skipped");
@@ -31057,14 +31072,14 @@ export class FileChild extends Form {
      * refuses the flag, and the example then runs plain.
      */
     testExampleUsage() {
-        const dir = File.Join(File.Parent(Application.Directory), "..", "examples", "usage");
+        const dir = Path.Join(Path.Parent(Application.Directory), "..", "examples", "usage");
 
         if (!File.IsDir(dir)) {
             Console.WriteLine("ExampleUsage: examples/usage is not beside this suite; skipped");
             return;
         }
         Directory.Make(SCRATCH);
-        const capture = File.Join(SCRATCH, "usage.syscap");
+        const capture = Path.Join(SCRATCH, "usage.syscap");
         if (File.Exists(capture)) File.Delete(capture);
 
         let ran = Exec.Wait([Application.Executable, "--profile", capture, dir, "--selftest"],
@@ -31096,7 +31111,7 @@ export class FileChild extends Form {
      * option its class declares.
      */
     testExampleFactory() {
-        const dir = File.Join(File.Parent(Application.Directory), "..", "examples", "factory");
+        const dir = Path.Join(Path.Parent(Application.Directory), "..", "examples", "factory");
 
         if (!File.IsDir(dir)) {
             Console.WriteLine("ExampleFactory: examples/factory is not beside this suite; skipped");
@@ -31116,7 +31131,7 @@ export class FileChild extends Form {
      * says how to use it and ends with 2 instead of waiting for Ctrl+D.
      */
     testExampleTally() {
-        const dir = File.Join(File.Parent(Application.Directory), "..", "examples", "tally");
+        const dir = Path.Join(Path.Parent(Application.Directory), "..", "examples", "tally");
 
         if (!File.IsDir(dir)) {
             Console.WriteLine("ExampleTally: examples/tally is not beside this suite; skipped");
@@ -31130,7 +31145,7 @@ export class FileChild extends Form {
         eq("and stderr has nothing to say", piped.Errors || "", "");
 
         Directory.Make(SCRATCH);
-        const a = File.Join(SCRATCH, "tally-a.txt"), b = File.Join(SCRATCH, "tally-b.txt");
+        const a = Path.Join(SCRATCH, "tally-a.txt"), b = Path.Join(SCRATCH, "tally-b.txt");
         File.Save(a, "uno dos dos");
         File.Save(b, "Dos tres ÑANDÚ ñandú");
         const named = Exec.Wait([Application.Executable, dir, a, b, "--top", "2"],
@@ -31163,7 +31178,7 @@ export class FileChild extends Form {
     /* A project class that extends a control: the runtime builds the real
      * class, and the designer draws the base it extends. */
     testExampleSubclass() {
-        const dir = File.Join(File.Parent(Application.Directory), "..",
+        const dir = Path.Join(Path.Parent(Application.Directory), "..",
                               "examples", "subclass");
 
         if (!File.IsDir(dir)) {
@@ -31251,16 +31266,16 @@ export class FileChild extends Form {
                   + "is skipped");
             return;
         }
-        const dir = File.Join(SCRATCH, "tray-nohost");
+        const dir = Path.Join(SCRATCH, "tray-nohost");
         Directory.Make(dir);
-        File.SaveJson(File.Join(dir, "project.btp"),
+        File.SaveJson(Path.Join(dir, "project.btp"),
             { id: "io.github.getbintana.test.TrayNoHost",
               name: "tray-nohost", startup: "F", sources: ["F.js"],
               version: "1.0" });
-        File.Save(File.Join(dir, "F.form"),
+        File.Save(Path.Join(dir, "F.form"),
             '{ "type": "Form", "name": "F", ' +
             '"properties": { "Width": 80, "Height": 60 }, "children": [] }');
-        File.Save(File.Join(dir, "F.js"),
+        File.Save(Path.Join(dir, "F.js"),
             'class F extends Form {\n' +
             '    Form_Open() {\n' +
             '        this.Visible = false;\n' +
@@ -31313,15 +31328,15 @@ export class FileChild extends Form {
             return;
         }
 
-        const dir = File.Join(SCRATCH, "notify");
+        const dir = Path.Join(SCRATCH, "notify");
         Directory.Make(dir);
 
         const make = (name, project, sources) => {
-            const d = File.Join(dir, name);
+            const d = Path.Join(dir, name);
             Directory.Make(d);
-            File.SaveJson(File.Join(d, "project.btp"), project);
+            File.SaveJson(Path.Join(d, "project.btp"), project);
             for (const f of Dictionary.Keys(sources))
-                File.Save(File.Join(d, f), sources[f]);
+                File.Save(Path.Join(d, f), sources[f]);
             return d;
         };
         const form = '{ "type": "Form", "name": "NForm", "properties": { "Width": 200, "Height": 100 }, "children": [] }';
@@ -31351,15 +31366,15 @@ export class FileChild extends Form {
                 '            { Label: "Open",  Action: "open" },\n' +
                 '        ] }));\n') });
 
-        File.Save(File.Join(dir, "bus.conf"),
+        File.Save(Path.Join(dir, "bus.conf"),
             '<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN" ' +
             '"http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">\n' +
             '<busconfig>\n  <type>session</type>\n  <listen>unix:tmpdir=/tmp</listen>\n' +
             '  <auth>EXTERNAL</auth>\n  <policy context="default">\n' +
             '    <allow send_destination="*" eavesdrop="true"/>\n    <allow eavesdrop="true"/>\n' +
             '    <allow own="*"/>\n  </policy>\n</busconfig>\n');
-        const seen = File.Join(dir, "seen.txt");
-        File.Save(File.Join(dir, "run.sh"),
+        const seen = Path.Join(dir, "seen.txt");
+        File.Save(Path.Join(dir, "run.sh"),
             '#!/bin/sh\n' +
             `dbus-monitor "interface='org.freedesktop.Notifications'" > "${seen}" 2>&1 &\n` +
             'MON=$!\n' +
@@ -31367,14 +31382,14 @@ export class FileChild extends Form {
              * prints is the name it acquired. Bounded, so a monitor that never
              * speaks is a failed test and not a hung one. */
             `i=0; until [ -s "${seen}" ] || [ $i -ge 100 ]; do sleep 0.05; i=$((i+1)); done\n` +
-            `GTK_A11Y=none "${Application.Executable}" "${sender}" > "${File.Join(dir, "child.txt")}" 2>&1\n` +
+            `GTK_A11Y=none "${Application.Executable}" "${sender}" > "${Path.Join(dir, "child.txt")}" 2>&1\n` +
             'sleep 0.3\nkill $MON\n');
 
-        const ran = Exec.Wait(["dbus-run-session", `--config-file=${File.Join(dir, "bus.conf")}`,
-                               "--", "sh", File.Join(dir, "run.sh")], { Timeout: 60000 });
+        const ran = Exec.Wait(["dbus-run-session", `--config-file=${Path.Join(dir, "bus.conf")}`,
+                               "--", "sh", Path.Join(dir, "run.sh")], { Timeout: 60000 });
         check("the child ran on its own bus", ran.ExitCode === 0, ran.Output);
 
-        const said = File.Load(File.Join(dir, "child.txt"));
+        const said = File.Load(Path.Join(dir, "child.txt"));
         check("Send answers the id it used", /plain: 36\b/.test(said), said);
         check("...and the one it was given", said.includes("options only: disk"), said);
         check("Withdraw answers nothing, and is no error for an id nothing is showing",
@@ -31505,11 +31520,11 @@ export class FileChild extends Form {
          * running.  In a directory with a space, which the line has to quote.
          */
         if (Environment.OS === "Windows") {
-            const bin = File.Join(Environment.TempDirectory, "bta batch dir");
+            const bin = Path.Join(Environment.TempDirectory, "bta batch dir");
             const old = Environment.Get("PATH");
 
             Directory.Make(bin);
-            File.Save(File.Join(bin, "btaprobe.cmd"),
+            File.Save(Path.Join(bin, "btaprobe.cmd"),
                       "@echo off\r\necho [%~1][%~2]\r\nexit /b 3\r\n");
             Environment.Set("PATH", bin + ";" + old);
             try {
@@ -31530,11 +31545,11 @@ export class FileChild extends Form {
          * the tool, not a console window.
          */
         if (Environment.OS === "Windows") {
-            const bin = File.Join(Environment.TempDirectory, "bta exec path");
+            const bin = Path.Join(Environment.TempDirectory, "bta exec path");
             const old = Environment.Get("PATH");
 
             Directory.Make(bin);
-            File.Save(File.Join(bin, "btapath.cmd"),
+            File.Save(Path.Join(bin, "btapath.cmd"),
                       "@echo off\r\necho [%~1]\r\nexit /b 0\r\n");
             try {
                 const ran = Exec.Wait(["btapath", "propio"],
@@ -31548,7 +31563,7 @@ export class FileChild extends Form {
                 /* The child's own environment, not only the lookup: the block
                  * it is handed must say the new PATH and not the inherited one,
                  * whichever spelling the call used. */
-                const sys = File.Join(Environment.Get("SystemRoot") || "C:\\Windows", "System32");
+                const sys = Path.Join(Environment.Get("SystemRoot") || "C:\\Windows", "System32");
                 for (const key of ["PATH", "Path"]) {
                     const mine = bin + ";" + sys;
                     eq(`the child reads the PATH the call gave as ${key}`,
@@ -31566,7 +31581,7 @@ export class FileChild extends Form {
              * PATH that had none, and a name nobody has came back as
              * `ExitCode: 127` rather than an error.
              */
-            const nowhere = File.Join(Environment.TempDirectory, "bta-no-such-dir");
+            const nowhere = Path.Join(Environment.TempDirectory, "bta-no-such-dir");
             for (const [label, name] of [["a Windows command", "sort"],
                                          ["a name nobody has", "bta-no-such-tool"]]) {
                 let msg = "";
@@ -31631,18 +31646,18 @@ export class FileChild extends Form {
         {
             const win  = Environment.OS === "Windows";
             const sep  = win ? ";" : ":";
-            const sys  = win ? File.Join(Environment.Get("SystemRoot") || "C:\\Windows", "System32")
+            const sys  = win ? Path.Join(Environment.Get("SystemRoot") || "C:\\Windows", "System32")
                              : "/usr/bin:/bin";
-            const root = File.Join(Environment.TempDirectory, `bta exec own path ${Environment.ProcessId}`);
-            const call = File.Join(root, "call");
-            const mine = File.Join(root, "parent");
-            const rel  = File.Join(root, "rel");
+            const root = Path.Join(Environment.TempDirectory, `bta exec own path ${Environment.ProcessId}`);
+            const call = Path.Join(root, "call");
+            const mine = Path.Join(root, "parent");
+            const rel  = Path.Join(root, "rel");
             const tool = (dir, name, said) => {
                 Directory.Make(dir);
                 if (win) {
-                    File.Save(File.Join(dir, name + ".cmd"), `@echo off\r\necho [${said}]\r\n`);
+                    File.Save(Path.Join(dir, name + ".cmd"), `@echo off\r\necho [${said}]\r\n`);
                 } else {
-                    const p = File.Join(dir, name);
+                    const p = Path.Join(dir, name);
                     File.Save(p, `#!/bin/sh\necho [${said}]\n`);
                     Exec.Wait(["chmod", "+x", p]);
                 }
@@ -32238,7 +32253,7 @@ export class FileChild extends Form {
          * ten a second at most; a burst inside that, then nothing, was never
          * told -- a stalled download showed an empty bar over what had come. */
         Directory.Make(SCRATCH);
-        const partTo = File.Join(SCRATCH, "stalled.bin");
+        const partTo = Path.Join(SCRATCH, "stalled.bin");
         let lastSeen = -1, why = "";
         try {
             Http.GetWait("http://127.0.0.1:8473/",
@@ -33199,9 +33214,9 @@ export class FileChild extends Form {
             "ThreadingHTTPServer((\"127.0.0.1\", 8475), H).serve_forever()",
         ].join("\n"), token]);
 
-        const dir = File.Join(SCRATCH, "httpsave");
+        const dir = Path.Join(SCRATCH, "httpsave");
         Directory.Make(dir);
-        const at    = (name) => File.Join(dir, name);
+        const at    = (name) => Path.Join(dir, name);
         const parts = () => Directory.List(dir).filter((n) => n.endsWith(".part"));
         /* Never throws: an assertion inside a callback that throws ends the
          * chain, and the run hangs instead of going red. */
@@ -33229,8 +33244,8 @@ export class FileChild extends Form {
            refusal(() => api.Get("/blob", { SaveTo: 7 }, () => 0)),
            "Http.Get: SaveTo is a path, as a string");
         eq("a folder that is not there is said before the download",
-           refusal(() => api.Get("/blob", { SaveTo: File.Join(dir, "no", "x") }, () => 0)),
-           `Http.Get: SaveTo: there is no folder '${File.Join(dir, "no")}'`);
+           refusal(() => api.Get("/blob", { SaveTo: Path.Join(dir, "no", "x") }, () => 0)),
+           `Http.Get: SaveTo: there is no folder '${Path.Join(dir, "no")}'`);
         throws("SaveTo naming a folder is refused",
                () => api.Get("/blob", { SaveTo: dir }, () => 0));
         throws("Stream hands lines over and takes no SaveTo",
@@ -33713,16 +33728,16 @@ export class FileChild extends Form {
      * project's, as before.
      */
     testAbsoluteSources() {
-        const shared = File.Join(SCRATCH, "abs-shared");
-        const proj   = File.Join(SCRATCH, "abs-proj");
+        const shared = Path.Join(SCRATCH, "abs-shared");
+        const proj   = Path.Join(SCRATCH, "abs-proj");
         Directory.Make(shared);
         Directory.Make(proj);
-        File.Save(File.Join(shared, "Shared.js"), "function sharedValue() { return 42; }\n");
-        File.Save(File.Join(proj, "Main.js"),
+        File.Save(Path.Join(shared, "Shared.js"), "function sharedValue() { return 42; }\n");
+        File.Save(Path.Join(proj, "Main.js"),
                   "function Main() { Console.WriteLine(`shared says ${sharedValue()}`); }\n");
-        File.Save(File.Join(proj, "project.btp"), JSON.stringify({
+        File.Save(Path.Join(proj, "project.btp"), JSON.stringify({
             name: "AbsSources", id: "io.github.getbintana.test.AbsSources", main: "Main",
-            sources: [File.Absolute(File.Join(shared, "Shared.js")), "Main.js"] }));
+            sources: [Path.Absolute(Path.Join(shared, "Shared.js")), "Main.js"] }));
 
         const r = Exec.Wait([Application.Executable, proj], { Timeout: 30000 });
         eq("a project runs with an absolute path in sources", r.ExitCode, 0, r.Output);
@@ -33746,10 +33761,10 @@ export class FileChild extends Form {
     testRenameHeld() {
         if (Environment.OS !== "Windows") return;
 
-        const dir  = File.Join(SCRATCH, "held");
+        const dir  = Path.Join(SCRATCH, "held");
         Directory.Make(dir);
-        const from = File.Join(dir, "written.tmp");
-        const to   = File.Join(dir, "in-place.txt");
+        const from = Path.Join(dir, "written.tmp");
+        const to   = Path.Join(dir, "in-place.txt");
         File.Save(from, "just written");
 
         const hold = `$f = [IO.File]::Open('${from}', 'Open', 'Read', 'Read'); ` +
@@ -33788,9 +33803,9 @@ export class FileChild extends Form {
     testSaveHeld() {
         if (Environment.OS !== "Windows") return;
 
-        const dir  = File.Join(SCRATCH, "save-held");
+        const dir  = Path.Join(SCRATCH, "save-held");
         Directory.Make(dir);
-        const file = File.Join(dir, "saved.txt");
+        const file = Path.Join(dir, "saved.txt");
         File.Save(file, "before");
 
         const hold = `$f = [IO.File]::Open('${file}', 'Open', 'Read', 'Read'); ` +
@@ -33827,9 +33842,9 @@ export class FileChild extends Form {
     testDeleteTreeHeld() {
         if (Environment.OS !== "Windows") return;
 
-        const dir  = File.Join(SCRATCH, "tree-held");
+        const dir  = Path.Join(SCRATCH, "tree-held");
         Directory.Make(dir);
-        const file = File.Join(dir, "held.txt");
+        const file = Path.Join(dir, "held.txt");
         File.Save(file, "just written");
 
         const hold = `$f = [IO.File]::Open('${file}', 'Open', 'Read', 'Read'); ` +
@@ -33877,12 +33892,12 @@ export class FileChild extends Form {
      * Windows hold follows.
      */
     testRemoveHeld() {
-        const dir = File.Join(SCRATCH, "remove-held");
+        const dir = Path.Join(SCRATCH, "remove-held");
         if (File.IsDir(dir)) Directory.DeleteTree(dir);
         Directory.Make(dir);
         check("File.Delete still refuses a file that is not there",
-              refusal(() => File.Delete(File.Join(dir, "nope.txt"))) !== null);
-        const empty = File.Join(dir, "empty");
+              refusal(() => File.Delete(Path.Join(dir, "nope.txt"))) !== null);
+        const empty = Path.Join(dir, "empty");
         Directory.Make(empty);
         eq("File.Delete removes an empty directory",
            refusal(() => File.Delete(empty)), null);
@@ -33892,7 +33907,7 @@ export class FileChild extends Form {
             /* POSIX: the file's mode does not stop `unlink` -- the folder's
              * permission decides -- so a read-only file in this writable
              * folder goes. Windows is the other answer, below. */
-            const ro = File.Join(dir, "read-only.txt");
+            const ro = Path.Join(dir, "read-only.txt");
             File.Save(ro, "no");
             const chmod = Exec.Wait(["chmod", "0444", ro], { Timeout: 10000 });
             check("...and the read-only bit is set", chmod.ExitCode === 0, chmod.Output);
@@ -33906,7 +33921,7 @@ export class FileChild extends Form {
         /* Read-only is not a hold: Windows refuses it the same way, but no
          * neighbour will let go, so `File.Delete` says no at once rather than
          * spending the second the retry is for. */
-        const locked = File.Join(dir, "read-only.txt");
+        const locked = Path.Join(dir, "read-only.txt");
         File.Save(locked, "no");
         const marked = Exec.Wait(["powershell", "-NoProfile", "-Command",
             `(Get-Item -LiteralPath '${locked}').IsReadOnly = $true`],
@@ -33927,7 +33942,7 @@ export class FileChild extends Form {
          * 11 26H2 an empty one carrying it is refused until the bit is
          * cleared. `File.Delete` is non-force, so it says no at once;
          * `DeleteTree` is the force verb and takes it. */
-        const dirRo = File.Join(dir, "read-only-dir");
+        const dirRo = Path.Join(dir, "read-only-dir");
         Directory.Make(dirRo);
         const markedDir = Exec.Wait(["powershell", "-NoProfile", "-Command",
             `$d = Get-Item -LiteralPath '${dirRo}'; ` +
@@ -33945,7 +33960,7 @@ export class FileChild extends Form {
            refusal(() => Directory.DeleteTree(dirRo)), null);
         check("...and it is gone", !File.IsDir(dirRo));
 
-        const file = File.Join(dir, "held.txt");
+        const file = Path.Join(dir, "held.txt");
         File.Save(file, "just written");
         const hold = `$f = [IO.File]::Open('${file}', 'Open', 'Read', 'Read'); ` +
                      `'held'; Start-Sleep -Milliseconds 400; $f.Close()`;
@@ -33980,11 +33995,11 @@ export class FileChild extends Form {
         a.Start();
         b.Start();
 
-        const dir = File.Join(SCRATCH, "proxy-child");
+        const dir = Path.Join(SCRATCH, "proxy-child");
         Directory.Make(dir);
-        File.Save(File.Join(dir, "project.btp"), JSON.stringify({
+        File.Save(Path.Join(dir, "project.btp"), JSON.stringify({
             name: "ProxyChild", id: "io.github.getbintana.test.ProxyChild", main: "Main" }));
-        File.Save(File.Join(dir, "Main.js"), `
+        File.Save(Path.Join(dir, "Main.js"), `
 function Main() {
     const said = {};
     const out  = () => { Console.WriteLine("PROXY " + JSON.stringify(said)); };
@@ -34678,11 +34693,11 @@ function Main() {
             return;
         }
 
-        const dir   = File.Join(Environment.TempDirectory,
+        const dir   = Path.Join(Environment.TempDirectory,
                                 `bintana-sock-tls-${Environment.ProcessId}`);
-        const cert  = File.Join(dir, "server.pem");
-        const key   = File.Join(dir, "server.key");
-        const other = File.Join(dir, "other.pem");
+        const cert  = Path.Join(dir, "server.pem");
+        const key   = Path.Join(dir, "server.key");
+        const other = Path.Join(dir, "other.pem");
 
         Directory.Make(dir);
         const made = Exec.Wait(["openssl", "req", "-x509", "-newkey", "rsa:2048",
@@ -34693,7 +34708,7 @@ function Main() {
                                { Timeout: 30000 });
         const madeOther = Exec.Wait(["openssl", "req", "-x509", "-newkey", "rsa:2048",
                                      "-nodes", "-days", "1",
-                                     "-keyout", File.Join(dir, "other.key"),
+                                     "-keyout", Path.Join(dir, "other.key"),
                                      "-out", other,
                                      "-subj", "/CN=127.0.0.1",
                                      "-addext", "subjectAltName=IP:127.0.0.1,DNS:localhost"],
@@ -34713,9 +34728,9 @@ function Main() {
         throws("a Socket Tls that is not an object is refused",
                () => new Socket({ Tls: "x" }));
         throws("a CA that is not there is refused",
-               () => new Socket({ Tls: { Ca: File.Join(dir, "no.pem") } }));
+               () => new Socket({ Tls: { Ca: Path.Join(dir, "no.pem") } }));
         throws("a server certificate that is not there is refused",
-               () => new ServerSocket({ Tls: { Cert: File.Join(dir, "no.pem"), Key: key } }));
+               () => new ServerSocket({ Tls: { Cert: Path.Join(dir, "no.pem"), Key: key } }));
 
         const probe = new Socket({ Tls: { Ca: cert } });
         eq("a client Tls reads back its CA", probe.Tls.Ca, cert);
@@ -35031,24 +35046,24 @@ function Main() {
             return;
         }
 
-        const dir = File.Join(Environment.TempDirectory,
+        const dir = Path.Join(Environment.TempDirectory,
                               `bintana-mtls-${Environment.ProcessId}`);
         if (File.IsDir(dir))
             Directory.DeleteTree(dir);
         Directory.Make(dir);
 
-        const caKey   = File.Join(dir, "ca.key");
-        const caCrt   = File.Join(dir, "ca.crt");
-        const cliKey  = File.Join(dir, "client.key");
-        const cliCsr  = File.Join(dir, "client.csr");
-        const cliCrt  = File.Join(dir, "client.crt");
-        const cliPem  = File.Join(dir, "client.pem");
-        const othKey  = File.Join(dir, "other.key");
-        const othCrt  = File.Join(dir, "other.crt");
-        const othPem  = File.Join(dir, "other.pem");
-        const srvKey  = File.Join(dir, "server.key");
-        const srvCrt  = File.Join(dir, "server.crt");
-        const extFile = File.Join(dir, "client.ext");
+        const caKey   = Path.Join(dir, "ca.key");
+        const caCrt   = Path.Join(dir, "ca.crt");
+        const cliKey  = Path.Join(dir, "client.key");
+        const cliCsr  = Path.Join(dir, "client.csr");
+        const cliCrt  = Path.Join(dir, "client.crt");
+        const cliPem  = Path.Join(dir, "client.pem");
+        const othKey  = Path.Join(dir, "other.key");
+        const othCrt  = Path.Join(dir, "other.crt");
+        const othPem  = Path.Join(dir, "other.pem");
+        const srvKey  = Path.Join(dir, "server.key");
+        const srvCrt  = Path.Join(dir, "server.crt");
+        const extFile = Path.Join(dir, "client.ext");
 
         File.Save(extFile,
                   "basicConstraints=critical,CA:FALSE\n" +
@@ -35158,7 +35173,7 @@ function Main() {
 
                     bad.Request = (req) => req.Answer(200, "x");
                     bad.Tls = { Cert: srvCrt, Key: srvKey,
-                                ClientCA: File.Join(dir, "missing.crt"),
+                                ClientCA: Path.Join(dir, "missing.crt"),
                                 RequireClientCert: true };
                     complaint = "";
                     try {
@@ -35188,10 +35203,10 @@ function Main() {
             return;
         }
 
-        const dir = File.Join(Environment.TempDirectory,
+        const dir = Path.Join(Environment.TempDirectory,
                               `bintana-unix-${Environment.ProcessId}`);
-        const sock = File.Join(dir, "http.sock");
-        const other = File.Join(dir, "other.sock");
+        const sock = Path.Join(dir, "http.sock");
+        const other = Path.Join(dir, "other.sock");
 
         if (File.IsDir(dir))
             Directory.DeleteTree(dir);
@@ -35254,7 +35269,7 @@ function Main() {
                   said.includes("another server is listening"), said);
             eq("...and it keeps answering there", srv.Running, true);
 
-            const data = File.Join(dir, "data.sock");
+            const data = Path.Join(dir, "data.sock");
 
             File.Save(data, "keep me");
             const onData = Http.Server({ SocketPath: data });
@@ -35277,7 +35292,7 @@ function Main() {
                 done();
                 return;
             }
-            const stale = File.Join(dir, "stale.sock");
+            const stale = Path.Join(dir, "stale.sock");
             const made = Exec.Wait(["python3", "-c",
                 "import socket,sys; s=socket.socket(socket.AF_UNIX); s.bind(sys.argv[1])",
                 stale], { Timeout: 10000 });
@@ -35407,9 +35422,9 @@ function Main() {
             return;
         }
 
-        const dir  = File.Join(SCRATCH, "smtp");
-        const cert = File.Join(dir, "server.pem");
-        const key  = File.Join(dir, "server.key");
+        const dir  = Path.Join(SCRATCH, "smtp");
+        const cert = Path.Join(dir, "server.pem");
+        const key  = Path.Join(dir, "server.key");
         Directory.Make(dir);
         const made = Exec.Wait(["openssl", "req", "-x509", "-newkey", "rsa:2048",
                                 "-nodes", "-days", "1", "-keyout", key, "-out", cert,
@@ -35565,10 +35580,10 @@ function Main() {
          * of: with only the one certificate there is nothing to be refused with,
          * and the assertion that matters -- that a named file widens the trust
          * and nothing else does -- cannot be written. */
-        const tlsDir = File.Join(SCRATCH, "tls");
-        const TlsCert = File.Join(tlsDir, "server.crt");
-        const TlsKey = File.Join(tlsDir, "server.key");
-        const OtherCert = File.Join(tlsDir, "other.crt");
+        const tlsDir = Path.Join(SCRATCH, "tls");
+        const TlsCert = Path.Join(tlsDir, "server.crt");
+        const TlsKey = Path.Join(tlsDir, "server.key");
+        const OtherCert = Path.Join(tlsDir, "other.crt");
         let canTls = Application.HasCommand("openssl") && Application.HasCommand("python3");
 
         if (canTls) {
@@ -35583,7 +35598,7 @@ function Main() {
              * certificate, and signed nobody. */
             const other = Exec.Wait(["openssl", "req", "-x509", "-newkey", "rsa:2048",
                                      "-nodes", "-days", "1",
-                                     "-keyout", File.Join(tlsDir, "other.key"),
+                                     "-keyout", Path.Join(tlsDir, "other.key"),
                                      "-out", OtherCert,
                                      "-subj", "/CN=127.0.0.1",
                                      "-addext", "subjectAltName=IP:127.0.0.1,DNS:localhost"],
@@ -35619,7 +35634,7 @@ function Main() {
 
             for (const [what, fn, name] of [
                 ["Tls that is not an object", () => { probe.Tls = "x"; }, "Tls must be an object"],
-                ["a CA that is not there", () => { probe.Tls = { Ca: File.Join(tlsDir, "no.pem") }; },
+                ["a CA that is not there", () => { probe.Tls = { Ca: Path.Join(tlsDir, "no.pem") }; },
                  "cannot read the certificate"],
                 ["a CA that is not a certificate", () => { probe.Tls = { Ca: TlsKey }; },
                  "cannot read the certificate"],
@@ -35878,7 +35893,7 @@ function Main() {
             if (File.Exists(TlsCert)) File.Delete(TlsCert);
             if (File.Exists(TlsKey)) File.Delete(TlsKey);
             if (File.Exists(OtherCert)) File.Delete(OtherCert);
-            if (File.Exists(File.Join(tlsDir, "other.key"))) File.Delete(File.Join(tlsDir, "other.key"));
+            if (File.Exists(Path.Join(tlsDir, "other.key"))) File.Delete(Path.Join(tlsDir, "other.key"));
             if (File.IsDir(tlsDir)) Directory.Delete(tlsDir);
             steps.length = 0;
             waiting--;
@@ -36184,22 +36199,22 @@ function Main() {
      * named after nothing, so the first `Start` misses for real.
      */
     taskClassAppears() {
-        const proj = File.Join(SCRATCH, "lateclass");
+        const proj = Path.Join(SCRATCH, "lateclass");
 
         Directory.Make(proj);
-        File.Save(File.Join(proj, "project.btp"),
+        File.Save(Path.Join(proj, "project.btp"),
                   JSON.stringify({ id: "io.github.getbintana.test.LateClass", name: "lateclass", main: "Main",
                                    sources: ["Workers.js", "Main.js"] }));
-        File.Save(File.Join(proj, "Workers.js"),
+        File.Save(Path.Join(proj, "Workers.js"),
                   '"use strict";\n' +
                   'class Later extends Task {\n' +
                   '    Run(msg) { return { doubled: msg.n * 2 }; }\n}\n');
-        File.Save(File.Join(proj, "Main.js"),
+        File.Save(Path.Join(proj, "Main.js"),
                   '"use strict";\n' +
                   'function Main() {\n' +
                   '    try { new Later().Start({ n: 21 }); Console.WriteLine("1st: started"); }\n' +
                   '    catch (e) { Console.WriteLine("1st: " + e.message); }\n' +
-                  '    File.Save(File.Join(Application.Directory, "Later.js"),\n' +
+                  '    File.Save(Path.Join(Application.Directory, "Later.js"),\n' +
                   '        \'"use strict";\\nclass Later extends Task {\\n\' +\n' +
                   '        \'    Run(msg) { return { doubled: msg.n * 2 }; }\\n}\\n\');\n' +
                   '    const t = new Later();\n' +
@@ -36209,7 +36224,7 @@ function Main() {
                   '    catch (e) { Console.WriteLine("2nd: " + e.message); Application.Quit(1); }\n' +
                   '}\n');
         /* Left over from a previous run, or the first Start would find it. */
-        const late = File.Join(proj, "Later.js");
+        const late = Path.Join(proj, "Later.js");
 
         if (File.Exists(late)) File.Delete(late);
 
@@ -36327,33 +36342,33 @@ function Main() {
          * `touch` made its file about 3 times in 200.  A thousand tries, so
          * the old race shows every run (it showed one run in two at 200); with
          * nothing spawned they cost nothing. */
-        Directory.Make(File.Join(SCRATCH, "token-touch"));
+        Directory.Make(Path.Join(SCRATCH, "token-touch"));
         let touched = 0;
         for (let i = 0; i < 1000; i++) {
-            const f = File.Join(SCRATCH, "token-touch", `t${i}`);
+            const f = Path.Join(SCRATCH, "token-touch", `t${i}`);
             try { Exec.Wait(["touch", f], token); } catch (e) { /* cancelled */ }
             if (File.Exists(f)) touched++;
         }
         eq("Exec.Wait on a raised token never starts the child", touched, 0);
-        Directory.DeleteTree(File.Join(SCRATCH, "token-touch"));
+        Directory.DeleteTree(Path.Join(SCRATCH, "token-touch"));
 
         /* Every file verb that can block takes one, and a raised one stops
          * it before it has done anything -- the tree is still all there. */
-        Directory.Make(File.Join(SCRATCH, "token-tree", "sub"));
-        File.Save(File.Join(SCRATCH, "token-tree", "sub", "a.txt"), "kept");
-        const tree = File.Join(SCRATCH, "token-tree");
-        const leaf = File.Join(tree, "sub", "a.txt");
+        Directory.Make(Path.Join(SCRATCH, "token-tree", "sub"));
+        File.Save(Path.Join(SCRATCH, "token-tree", "sub", "a.txt"), "kept");
+        const tree = Path.Join(SCRATCH, "token-tree");
+        const leaf = Path.Join(tree, "sub", "a.txt");
         for (const [name, fn] of [
             ["File.Load",            () => File.Load(leaf, token)],
             ["File.LoadBytes",       () => File.LoadBytes(leaf, token)],
             ["File.Info",            () => File.Info(leaf, token)],
-            ["File.Copy",            () => File.Copy(leaf, File.Join(tree, "b.txt"), token)],
+            ["File.Copy",            () => File.Copy(leaf, Path.Join(tree, "b.txt"), token)],
             ["File.Trash",           () => File.Trash(leaf, token)],
             ["Directory.List",       () => Directory.List(tree, token)],
             ["Directory.List(glob)", () => Directory.List(tree, "*", token)],
             ["Directory.Files",      () => Directory.Files(tree, { Recursive: true }, token)],
             ["Directory.Folders",    () => Directory.Folders(tree, token)],
-            ["Directory.Copy",       () => Directory.Copy(tree, File.Join(SCRATCH, "token-copy"), token)],
+            ["Directory.Copy",       () => Directory.Copy(tree, Path.Join(SCRATCH, "token-copy"), token)],
             ["Directory.Delete",     () => Directory.Delete(tree, true, token)],
             ["Directory.DeleteTree", () => Directory.DeleteTree(tree, token)],
         ]) {
@@ -36362,15 +36377,15 @@ function Main() {
             check(`${name} stops on a raised Cancellable`, said.includes("cancel"), said);
         }
         eq("...and the tree is left as it was", File.Load(leaf), "kept");
-        eq("...with nothing copied", File.Exists(File.Join(tree, "b.txt")), false);
+        eq("...with nothing copied", File.Exists(Path.Join(tree, "b.txt")), false);
 
         /* The streaming verbs take one too: a hash, the compressors and an
          * archive's extraction, and a raised one does nothing at all. */
         File.Save(leaf, "kept");
         const packed = Gzip.Compress("kept");
-        const gzOut  = File.Join(SCRATCH, "token.gz");
-        const zipAt  = File.Join(SCRATCH, "token.zip");
-        const zipTo  = File.Join(SCRATCH, "token-unzipped");
+        const gzOut  = Path.Join(SCRATCH, "token.gz");
+        const zipAt  = Path.Join(SCRATCH, "token.zip");
+        const zipTo  = Path.Join(SCRATCH, "token-unzipped");
         {
             const w = Zip.Create(zipAt);
             w.Add("a.txt", "one");
@@ -36392,7 +36407,7 @@ function Main() {
         }
         archive.Close();
         eq("...the compressor wrote no file", File.Exists(gzOut), false);
-        eq("...and the archive extracted nothing", File.Exists(File.Join(zipTo, "a.txt")), false);
+        eq("...and the archive extracted nothing", File.Exists(Path.Join(zipTo, "a.txt")), false);
         eq("an unraised one hashes as ever", File.Hash(leaf, new Cancellable()), File.Hash(leaf));
         File.Delete(zipAt);
         if (File.Exists(zipTo)) Directory.DeleteTree(zipTo);
@@ -36401,8 +36416,8 @@ function Main() {
         eq("a Cancellable not raised changes nothing", File.Load(leaf, unraised), "kept");
         eq("...for a walk either", Directory.Files(tree, { Recursive: true }, unraised).length, 1);
         Directory.DeleteTree(tree);
-        if (File.Exists(File.Join(SCRATCH, "token-copy")))
-            Directory.DeleteTree(File.Join(SCRATCH, "token-copy"));
+        if (File.Exists(Path.Join(SCRATCH, "token-copy")))
+            Directory.DeleteTree(Path.Join(SCRATCH, "token-copy"));
 
         /*
          * The asynchronous half, as a list of steps rather than a pyramid.
@@ -36610,7 +36625,7 @@ function Main() {
          * said cancelled afterwards. */
         steps.push(() => {
             const raised = new Cancellable();
-            const path   = File.Join(SCRATCH, "raised-start");
+            const path   = Path.Join(SCRATCH, "raised-start");
             const t      = new TaskWork();
 
             raised.Cancel();
@@ -36754,7 +36769,7 @@ function Main() {
             catch (e) { next(); return; }   /* no libsoup */
 
             const blob = Random.Bytes(200000);
-            const path = File.Join(SCRATCH, "task-save.bin");
+            const path = Path.Join(SCRATCH, "task-save.bin");
             const seen = [];
 
             srv.Request = (req) => req.Answer(200, blob);
@@ -36806,10 +36821,10 @@ function Main() {
                       String(s.Given).includes("cancel"), String(s.Given));
                 check("...and the task ends cancelled",
                       String(m).includes("cancelled"), String(m));
-                Directory.DeleteTree(File.Join(SCRATCH, "wind-down"));
+                Directory.DeleteTree(Path.Join(SCRATCH, "wind-down"));
                 next();
             };
-            t.Start({ mode: "wind-down", dir: File.Join(SCRATCH, "wind-down") });
+            t.Start({ mode: "wind-down", dir: Path.Join(SCRATCH, "wind-down") });
         });
 
         /* **A stop reaches a streaming verb part-way**, between two 64 KB
@@ -36825,7 +36840,7 @@ function Main() {
                     next();
                     return;
                 }
-                const out  = File.Join(SCRATCH, "endless.gz");
+                const out  = Path.Join(SCRATCH, "endless.gz");
                 const t    = new TaskWork();
                 let   from = 0;
 
@@ -36954,7 +36969,7 @@ function Main() {
          */
         steps.push(() => {
             Directory.Make(SCRATCH);
-            const path = File.Join(SCRATCH, "task-library.xlsx");
+            const path = Path.Join(SCRATCH, "task-library.xlsx");
             const t    = new LibraryTask();
 
             t.Error = (m) => fail(`library errored: ${m}`);
@@ -36998,7 +37013,7 @@ function Main() {
          * thread that opened it, and what crosses is text. */
         steps.push(() => {
             Directory.Make(SCRATCH);
-            const path = File.Join(SCRATCH, "task.zip");
+            const path = Path.Join(SCRATCH, "task.zip");
 
             File.SaveBytes(path, zipBuild([{ name: "a.txt", data: "in a worker", method: 8 },
                                            { name: "b.txt", data: "beside it" }]));
@@ -37019,8 +37034,8 @@ function Main() {
          * the thread, and what crosses is numbers and text. */
         steps.push(() => {
             Directory.Make(SCRATCH);
-            const source = File.Join(SCRATCH, "task-source.bin");
-            const path   = File.Join(SCRATCH, "task-written.zip");
+            const source = Path.Join(SCRATCH, "task-source.bin");
+            const path   = Path.Join(SCRATCH, "task-written.zip");
 
             File.SaveBytes(source, Random.Bytes(1234));
 
@@ -37075,7 +37090,7 @@ function Main() {
          * race and a race can win.
          */
         steps.push(() => {
-            const path   = File.Join(Environment.TempDirectory, "bta-lock-book.json");
+            const path   = Path.Join(Environment.TempDirectory, "bta-lock-book.json");
             const rounds = 40, n = 4;
             let   left   = n;
 
@@ -38262,15 +38277,15 @@ function Main() {
      * to find <Class>.form by name, wherever it is.
      */
     testDirectories() {
-        const dir = File.Join(SCRATCH, "nested");
-        Directory.Make(File.Join(dir, "forms"));
-        Directory.Make(File.Join(dir, "parts"));
+        const dir = Path.Join(SCRATCH, "nested");
+        Directory.Make(Path.Join(dir, "forms"));
+        Directory.Make(Path.Join(dir, "parts"));
 
         /* No "sources": the whole tree is the source. */
-        File.Save(File.Join(dir, "project.btp"),
+        File.Save(Path.Join(dir, "project.btp"),
                   JSON.stringify({ id: "io.github.getbintana.test.Nested", name: "nested", startup: "Main" }));
 
-        File.Save(File.Join(dir, "forms", "Main.form"), JSON.stringify({
+        File.Save(Path.Join(dir, "forms", "Main.form"), JSON.stringify({
             format: "bintana-form/1",
             class: "Main",
             properties: { Text: "nested", Width: 300, Height: 200 },
@@ -38279,7 +38294,7 @@ function Main() {
                   properties: { X: 10, Y: 10, Width: 200, Height: 40, Level: 7 } },
             ],
         }));
-        File.Save(File.Join(dir, "forms", "Main.js"),
+        File.Save(Path.Join(dir, "forms", "Main.js"),
                   'class Main extends Form {\n' +
                   '    Form_Open() {\n' +
                   '        Console.WriteLine("level " + this.G1.Level);\n' +
@@ -38288,7 +38303,7 @@ function Main() {
                   '    }\n' +
                   '}\n');
 
-        File.Save(File.Join(dir, "parts", "Gauge.form"), JSON.stringify({
+        File.Save(Path.Join(dir, "parts", "Gauge.form"), JSON.stringify({
             format: "bintana-form/1",
             class: "Gauge",
             properties: { Width: 200, Height: 40 },
@@ -38297,7 +38312,7 @@ function Main() {
                   properties: { X: 0, Y: 0, Width: 100, Height: 24, Text: "-" } },
             ],
         }));
-        File.Save(File.Join(dir, "parts", "Gauge.js"),
+        File.Save(Path.Join(dir, "parts", "Gauge.js"),
                   'class Gauge extends Component {\n' +
                   '    get Level()  { return this._level || 0; }\n' +
                   '    set Level(v) { this._level = Number(v) || 0;\n' +
@@ -38322,21 +38337,21 @@ function Main() {
      * is a mistake worth a message and not a coin flip.
      */
     testAmbiguous() {
-        const dir = File.Join(SCRATCH, "ambiguous");
-        Directory.Make(File.Join(dir, "a"));
-        Directory.Make(File.Join(dir, "b"));
+        const dir = Path.Join(SCRATCH, "ambiguous");
+        Directory.Make(Path.Join(dir, "a"));
+        Directory.Make(Path.Join(dir, "b"));
 
         const twin = JSON.stringify({
             format: "bintana-form/1", class: "Twin",
             properties: { Text: "twin", Width: 100, Height: 100 }, children: [],
         });
-        File.Save(File.Join(dir, "a", "Twin.form"), twin);
-        File.Save(File.Join(dir, "b", "Twin.form"), twin);
+        File.Save(Path.Join(dir, "a", "Twin.form"), twin);
+        File.Save(Path.Join(dir, "b", "Twin.form"), twin);
 
-        File.Save(File.Join(dir, "project.btp"),
+        File.Save(Path.Join(dir, "project.btp"),
                   JSON.stringify({ id: "io.github.getbintana.test.Ambiguous", name: "ambiguous", startup: "Twin",
                                    sources: ["a/Twin.js"] }));
-        File.Save(File.Join(dir, "a", "Twin.js"), "class Twin extends Form {}\n");
+        File.Save(Path.Join(dir, "a", "Twin.js"), "class Twin extends Form {}\n");
 
         const lines = [];
         Exec([Application.Executable, dir], (line) => lines.push(line), (code) => {
@@ -38354,14 +38369,14 @@ function Main() {
      * whole tree is walked for both the code and the .form files.
      */
     testNamespaceProject() {
-        const dir = File.Join(SCRATCH, "spaces");
-        Directory.Make(File.Join(dir, "App"));
-        Directory.Make(File.Join(dir, "Deep", "Parts"));
+        const dir = Path.Join(SCRATCH, "spaces");
+        Directory.Make(Path.Join(dir, "App"));
+        Directory.Make(Path.Join(dir, "Deep", "Parts"));
 
-        File.Save(File.Join(dir, "project.btp"),
+        File.Save(Path.Join(dir, "project.btp"),
                   JSON.stringify({ id: "io.github.getbintana.test.Spaces", name: "spaces", startup: "App.Main" }));
 
-        File.Save(File.Join(dir, "App", "Main.form"), JSON.stringify({
+        File.Save(Path.Join(dir, "App", "Main.form"), JSON.stringify({
             format: "bintana-form/1",
             class: "App.Main",
             properties: { Text: "spaces", Width: 320, Height: 200 },
@@ -38372,7 +38387,7 @@ function Main() {
                   properties: { X: 10, Y: 60, Width: 120, Height: 30 } },
             ],
         }));
-        File.Save(File.Join(dir, "App", "Main.js"),
+        File.Save(Path.Join(dir, "App", "Main.js"),
                   'Namespace("App");\n' +
                   'App.Main = class Main extends Form {\n' +
                   '    Form_Open() {\n' +
@@ -38384,13 +38399,13 @@ function Main() {
                   '};\n');
 
         /* Two levels down, and the folders spell out the namespace. */
-        File.Save(File.Join(dir, "Deep", "Parts", "Chip.form"), JSON.stringify({
+        File.Save(Path.Join(dir, "Deep", "Parts", "Chip.form"), JSON.stringify({
             format: "bintana-form/1", class: "Deep.Parts.Chip",
             properties: { Width: 120, Height: 30 },
             children: [{ type: "Label", name: "Shown",
                          properties: { X: 0, Y: 0, Width: 80, Height: 24, Text: "-" } }],
         }));
-        File.Save(File.Join(dir, "Deep", "Parts", "Chip.js"),
+        File.Save(Path.Join(dir, "Deep", "Parts", "Chip.js"),
                   'Namespace("Deep.Parts");\n' +
                   'Deep.Parts.Chip = class Chip extends Component {\n' +
                   '    set Level(v) { this._l = v; this.Shown.Text = "n" + v; }\n' +
@@ -38399,13 +38414,13 @@ function Main() {
 
         /* Declares itself Away.Loose, but its file sits at the root: the class
          * name is what locates the file, and there is only one Loose. */
-        File.Save(File.Join(dir, "Loose.form"), JSON.stringify({
+        File.Save(Path.Join(dir, "Loose.form"), JSON.stringify({
             format: "bintana-form/1", class: "Away.Loose",
             properties: { Width: 120, Height: 30 },
             children: [{ type: "Label", name: "Tag",
                          properties: { X: 0, Y: 0, Width: 60, Height: 20, Text: "l" } }],
         }));
-        File.Save(File.Join(dir, "Loose.js"),
+        File.Save(Path.Join(dir, "Loose.js"),
                   'Namespace("Away");\n' +
                   'Away.Loose = class Loose extends Component {};\n');
 
@@ -38436,12 +38451,12 @@ function Main() {
      * nothing about console mode at all.
      */
     testConsoleProject() {
-        const dir = File.Join(SCRATCH, "console");
+        const dir = Path.Join(SCRATCH, "console");
         Directory.Make(dir);
 
-        File.Save(File.Join(dir, "project.btp"),
+        File.Save(Path.Join(dir, "project.btp"),
                   JSON.stringify({ id: "io.github.getbintana.test.Console", name: "console", main: "Main" }));
-        File.Save(File.Join(dir, "Main.js"),
+        File.Save(Path.Join(dir, "Main.js"),
                   'function Main() {\n' +
                   '    Console.WriteLine("args " + Application.Arguments.join(","));\n' +
                   '    Console.WriteLine("path set " + (Environment.Get("PATH") !== null));\n' +
@@ -38489,16 +38504,16 @@ function Main() {
     /* The control: the same directory as an ordinary project, which needs the
      * display the one above did without. */
     testConsoleControl() {
-        const dir = File.Join(SCRATCH, "console-form");
+        const dir = Path.Join(SCRATCH, "console-form");
         Directory.Make(dir);
 
-        File.Save(File.Join(dir, "project.btp"),
+        File.Save(Path.Join(dir, "project.btp"),
                   JSON.stringify({ id: "io.github.getbintana.test.ConsoleForm", name: "console-form", startup: "Blank" }));
-        File.Save(File.Join(dir, "Blank.form"), JSON.stringify({
+        File.Save(Path.Join(dir, "Blank.form"), JSON.stringify({
             format: "bintana-form/1", class: "Blank",
             properties: { Text: "blank", Width: 100, Height: 100 }, children: [],
         }));
-        File.Save(File.Join(dir, "Blank.js"),
+        File.Save(Path.Join(dir, "Blank.js"),
                   'class Blank extends Form { Form_Open() { Application.Quit(0); } }\n');
 
         const blind = { Environment: { DISPLAY: null, WAYLAND_DISPLAY: null } };
@@ -38507,11 +38522,11 @@ function Main() {
          * runner whose entry point was renamed must not look like a runner
          * with nothing to do. */
         const missingMain = () => {
-            const bad = File.Join(SCRATCH, "console-lost");
+            const bad = Path.Join(SCRATCH, "console-lost");
             Directory.Make(bad);
-            File.Save(File.Join(bad, "project.btp"),
+            File.Save(Path.Join(bad, "project.btp"),
                       JSON.stringify({ id: "io.github.getbintana.test.ConsoleLost", name: "console-lost", main: "Absent" }));
-            File.Save(File.Join(bad, "Main.js"), "function Main() { Console.WriteLine('no'); }\n");
+            File.Save(Path.Join(bad, "Main.js"), "function Main() { Console.WriteLine('no'); }\n");
 
             const lines = [];
             Exec([Application.Executable, bad], blind, (line) => lines.push(line), (rc) => {
@@ -38542,7 +38557,7 @@ function Main() {
     /* --- what a child is given, and how it is stopped -------------------- */
     testExecOptions() {
         const win = Environment.OS === "Windows";
-        const dir = File.Join(SCRATCH, "cwd");
+        const dir = Path.Join(SCRATCH, "cwd");
         Directory.Make(dir);
 
         /* What `export` does in a shell: set here, inherited there.  `cmd` has
@@ -38640,15 +38655,15 @@ function Main() {
      * patches beside it in `AGENTS.md` are asserted here for the same reason.
      */
     testDebugger() {
-        const proj = File.Join(SCRATCH, "dbg");
+        const proj = Path.Join(SCRATCH, "dbg");
 
         Directory.Make(proj);
-        File.Save(File.Join(proj, "project.btp"),
+        File.Save(Path.Join(proj, "project.btp"),
                   JSON.stringify({ id: "io.github.getbintana.test.Dbg", name: "dbg", main: "Main", sources: ["Main.js"] }));
         /* Three lines that each have an opcode of their own, so the breakpoint
          * needs no moving and the assertion below is about stopping and not
          * about pc2line. */
-        File.Save(File.Join(proj, "Main.js"),
+        File.Save(Path.Join(proj, "Main.js"),
                   '"use strict";\n' +
                   'function twice(n) {\n' +
                   '    const doubled = n * 2;\n' +
@@ -38739,12 +38754,12 @@ function Main() {
      * object says it opens, the way a local does.
      */
     testDebuggerTree() {
-        const proj = File.Join(SCRATCH, "dbg-tree");
+        const proj = Path.Join(SCRATCH, "dbg-tree");
 
         Directory.Make(proj);
-        File.SaveJson(File.Join(proj, "project.btp"),
+        File.SaveJson(Path.Join(proj, "project.btp"),
                       { id: "io.github.getbintana.test.DbgTree", name: "dbgtree", main: "Main", sources: ["Main.js"] });
-        File.Save(File.Join(proj, "Main.js"),
+        File.Save(Path.Join(proj, "Main.js"),
                   'function Main() {\n' +
                   '    const client = { name: "Ana", "first name": "A.",\n' +
                   '                     address: { city: "Rosario", zip: 2000 },\n' +
@@ -38840,12 +38855,12 @@ function Main() {
      * runtime on its way out (the cells are held from C).
      */
     testDebuggerWatch() {
-        const proj = File.Join(SCRATCH, "dbg-watch");
+        const proj = Path.Join(SCRATCH, "dbg-watch");
 
         Directory.Make(proj);
-        File.SaveJson(File.Join(proj, "project.btp"),
+        File.SaveJson(Path.Join(proj, "project.btp"),
                       { id: "io.github.getbintana.test.DbgWatch", name: "dbgwatch", main: "Main", sources: ["Main.js"] });
-        File.Save(File.Join(proj, "Main.js"),
+        File.Save(Path.Join(proj, "Main.js"),
                   'function Main() {\n' +
                   '    const client = { name: "Ana", balance: 10 };\n' +
                   '    client.balance = 10;\n' +
@@ -38941,12 +38956,12 @@ function Main() {
      * is what a click there means.
      */
     testDebuggerBraces() {
-        const proj = File.Join(SCRATCH, "dbg-braces");
+        const proj = Path.Join(SCRATCH, "dbg-braces");
 
         Directory.Make(proj);
-        File.SaveJson(File.Join(proj, "project.btp"),
+        File.SaveJson(Path.Join(proj, "project.btp"),
                       { id: "io.github.getbintana.test.DbgBraces", name: "dbgbraces", main: "Main", sources: ["Main.js"] });
-        File.Save(File.Join(proj, "Main.js"),
+        File.Save(Path.Join(proj, "Main.js"),
                   'function a() {\n' +           // 1
                   '    let x = 1;\n' +           // 2
                   '    x++;\n' +                 // 3
@@ -39018,12 +39033,12 @@ function Main() {
      * hand (exit -13 before, 0 after).
      */
     testDebuggerOrders() {
-        const proj = File.Join(SCRATCH, "dbg-orders");
+        const proj = Path.Join(SCRATCH, "dbg-orders");
 
         Directory.Make(proj);
-        File.Save(File.Join(proj, "project.btp"),
+        File.Save(Path.Join(proj, "project.btp"),
                   JSON.stringify({ id: "io.github.getbintana.test.DbgOrders", name: "dbgorders", main: "Main", sources: ["Main.js"] }));
-        File.Save(File.Join(proj, "Main.js"),
+        File.Save(Path.Join(proj, "Main.js"),
                   'function quiet() {\n' +
                   '    Console.WriteLine("quiet");\n' +
                   '}\n' +
@@ -39253,17 +39268,17 @@ function Main() {
             return;
         }
 
-        const proj = File.Join(SCRATCH, "print-at-quit");
+        const proj = Path.Join(SCRATCH, "print-at-quit");
         Directory.Make(proj);
-        File.SaveJson(File.Join(proj, "project.btp"),
+        File.SaveJson(Path.Join(proj, "project.btp"),
                       { id: "io.github.getbintana.test.PrintQuit", name: "printquit", startup: "PQ", sources: ["PQ.js"] });
-        File.SaveJson(File.Join(proj, "PQ.form"), {
+        File.SaveJson(Path.Join(proj, "PQ.form"), {
             type: "Form", name: "PQ",
             properties: { Text: "PQ", Width: 240, Height: 140 },
             children: [{ type: "DrawingArea", name: "A",
                          properties: { X: 4, Y: 4, Width: 200, Height: 100 } }],
         });
-        File.Save(File.Join(proj, "PQ.js"), `
+        File.Save(Path.Join(proj, "PQ.js"), `
 class PQ extends Form {
     Form_Open() {
         this.Visible = false;                 /* never mapped: it would take the focus */
@@ -39280,7 +39295,7 @@ class PQ extends Form {
         Exec([Application.Executable, proj],
              { Timeout: 20000,
                Environment: { GDK_DEBUG: "no-portals",
-                              DBUS_SESSION_BUS_ADDRESS: "unix:path=" + File.Join(proj, "no-bus") } },
+                              DBUS_SESSION_BUS_ADDRESS: "unix:path=" + Path.Join(proj, "no-bus") } },
              (line) => said.push(line),
              (code) => {
                  waiting--;
@@ -39335,10 +39350,10 @@ class PQ extends Form {
     }
 
     testDebuggerAsks() {
-        const proj = File.Join(SCRATCH, "dbg2");
+        const proj = Path.Join(SCRATCH, "dbg2");
 
         Directory.Make(proj);
-        File.Save(File.Join(proj, "project.btp"),
+        File.Save(Path.Join(proj, "project.btp"),
                   JSON.stringify({ id: "io.github.getbintana.test.Dbg2", name: "dbg2", main: "Main", sources: ["Main.js"] }));
         /*
          * `let` and `const` on purpose: a *direct* eval reaches arguments and
@@ -39347,7 +39362,7 @@ class PQ extends Form {
          * to read. What the runtime does instead is compile the expression as a
          * function of the frame's own names.
          */
-        File.Save(File.Join(proj, "Main.js"),
+        File.Save(Path.Join(proj, "Main.js"),
                   '"use strict";\n' +
                   'function twice(n) {\n' +
                   '    const doubled = n * 2;\n' +
@@ -39479,12 +39494,12 @@ class PQ extends Form {
      * and is also what proves a new one replaces the old.
      */
     testDebuggerRunTo() {
-        const proj = File.Join(SCRATCH, "dbg3");
+        const proj = Path.Join(SCRATCH, "dbg3");
 
         Directory.Make(proj);
-        File.Save(File.Join(proj, "project.btp"),
+        File.Save(Path.Join(proj, "project.btp"),
                   JSON.stringify({ id: "io.github.getbintana.test.Dbg3", name: "dbg3", main: "Main", sources: ["Main.js"] }));
-        File.Save(File.Join(proj, "Main.js"),
+        File.Save(Path.Join(proj, "Main.js"),
                   '"use strict";\n' +
                   'function work(n) {\n' +
                   '    let total = 0;\n' +
@@ -39562,12 +39577,12 @@ class PQ extends Form {
      * already follows.
      */
     testDebuggerLog() {
-        const proj = File.Join(SCRATCH, "dbg4");
+        const proj = Path.Join(SCRATCH, "dbg4");
 
         Directory.Make(proj);
-        File.Save(File.Join(proj, "project.btp"),
+        File.Save(Path.Join(proj, "project.btp"),
                   JSON.stringify({ id: "io.github.getbintana.test.Dbg4", name: "dbg4", main: "Main", sources: ["Main.js"] }));
-        File.Save(File.Join(proj, "Main.js"),
+        File.Save(Path.Join(proj, "Main.js"),
                   '"use strict";\n' +
                   'function Main() {\n' +
                   '    let total = 0;\n' +
@@ -39642,12 +39657,12 @@ class PQ extends Form {
      * is for.
      */
     testDebuggerHits() {
-        const proj = File.Join(SCRATCH, "dbghits");
+        const proj = Path.Join(SCRATCH, "dbghits");
 
         Directory.Make(proj);
-        File.Save(File.Join(proj, "project.btp"),
+        File.Save(Path.Join(proj, "project.btp"),
                   JSON.stringify({ id: "io.github.getbintana.test.DbgHits", name: "dbghits", main: "Main", sources: ["Main.js"] }));
-        File.Save(File.Join(proj, "Main.js"),
+        File.Save(Path.Join(proj, "Main.js"),
                   '"use strict";\n' +                          /* 1 */
                   'function Main() {\n' +                      /* 2 */
                   '    let total = 0;\n' +                     /* 3 */
@@ -39727,12 +39742,12 @@ class PQ extends Form {
      * were.
      */
     testDebuggerThis() {
-        const proj = File.Join(SCRATCH, "dbgthis");
+        const proj = Path.Join(SCRATCH, "dbgthis");
 
         Directory.Make(proj);
-        File.Save(File.Join(proj, "project.btp"),
+        File.Save(Path.Join(proj, "project.btp"),
                   JSON.stringify({ id: "io.github.getbintana.test.DbgThis", name: "dbgthis", main: "Main", sources: ["Main.js"] }));
-        File.Save(File.Join(proj, "Main.js"),
+        File.Save(Path.Join(proj, "Main.js"),
                   '"use strict";\n' +                                   /* 1 */
                   'class Base { constructor() { this.v = 1; } }\n' +    /* 2 */
                   'class Derived extends Base {\n' +                    /* 3 */
@@ -39787,13 +39802,13 @@ class PQ extends Form {
      * captured one, not the frame's.
      */
     testDebuggerThisEval() {
-        const proj = File.Join(SCRATCH, "dbgthiseval");
+        const proj = Path.Join(SCRATCH, "dbgthiseval");
 
         Directory.Make(proj);
-        File.Save(File.Join(proj, "project.btp"),
+        File.Save(Path.Join(proj, "project.btp"),
                   JSON.stringify({ id: "io.github.getbintana.test.DbgThisEval",
                                    name: "dbgthiseval", main: "Main", sources: ["Main.js"] }));
-        File.Save(File.Join(proj, "Main.js"),
+        File.Save(Path.Join(proj, "Main.js"),
                   '"use strict";\n' +                                   /* 1 */
                   'class Base { constructor() { this.v = 1; } }\n' +    /* 2 */
                   'class Derived extends Base {\n' +                    /* 3 */
@@ -39850,21 +39865,21 @@ class PQ extends Form {
      * the method reads; a local still wins.
      */
     testDebuggerForm() {
-        const proj = File.Join(SCRATCH, "dbgform");
+        const proj = Path.Join(SCRATCH, "dbgform");
 
         Directory.Make(proj);
-        File.Save(File.Join(proj, "project.btp"),
+        File.Save(Path.Join(proj, "project.btp"),
                   JSON.stringify({ id: "io.github.getbintana.test.DbgForm",
                                    name: "dbgform", startup: "MainForm",
                                    sources: ["MainForm.js"] }));
-        File.SaveJson(File.Join(proj, "MainForm.form"), {
+        File.SaveJson(Path.Join(proj, "MainForm.form"), {
             format: "bintana-form/1", class: "MainForm",
             properties: { Width: 220, Height: 120 },
             children: [{ type: "Label", name: "Lbl",
                          properties: { X: 8, Y: 8, Width: 160, Height: 24,
                                        Text: "form-value" } }],
         });
-        File.Save(File.Join(proj, "MainForm.js"),
+        File.Save(Path.Join(proj, "MainForm.js"),
                   'class MainForm extends Form {\n' +    /* 1 */
                   '    Form_Open() {\n' +                /* 2 */
                   '        const text = Lbl.Text;\n' +    /* 3 */
@@ -39923,12 +39938,12 @@ class PQ extends Form {
      * announced. A field of the worker's cannot be watched yet, and says so.
      */
     testDebuggerTask() {
-        const proj = File.Join(SCRATCH, "dbgtask");
+        const proj = Path.Join(SCRATCH, "dbgtask");
 
         Directory.Make(proj);
-        File.Save(File.Join(proj, "project.btp"),
+        File.Save(Path.Join(proj, "project.btp"),
                   JSON.stringify({ id: "io.github.getbintana.test.DbgTask", name: "dbgtask", main: "Main", sources: ["Sum.js", "Main.js"] }));
-        File.Save(File.Join(proj, "Sum.js"),
+        File.Save(Path.Join(proj, "Sum.js"),
                   '"use strict";\n' +                                    /* 1 */
                   'class Sum extends Task {\n' +                         /* 2 */
                   '    Run(msg) {\n' +                                   /* 3 */
@@ -39939,7 +39954,7 @@ class PQ extends Form {
                   '        return total;\n' +                            /* 8 */
                   '    }\n' +                                            /* 9 */
                   '}\n');
-        File.Save(File.Join(proj, "Main.js"),
+        File.Save(Path.Join(proj, "Main.js"),
                   '"use strict";\n' +                                    /* 1 */
                   'function tick() {\n' +                                /* 2 */
                   '    return 1;\n' +                                    /* 3 */
@@ -40018,12 +40033,12 @@ class PQ extends Form {
      * takes it: the worker. A value changed there ends its loop.
      */
     testDebuggerTaskPause() {
-        const proj = File.Join(SCRATCH, "dbgpause");
+        const proj = Path.Join(SCRATCH, "dbgpause");
 
         Directory.Make(proj);
-        File.Save(File.Join(proj, "project.btp"),
+        File.Save(Path.Join(proj, "project.btp"),
                   JSON.stringify({ id: "io.github.getbintana.test.DbgPause", name: "dbgpause", main: "Main", sources: ["Spin.js", "Main.js"] }));
-        File.Save(File.Join(proj, "Spin.js"),
+        File.Save(Path.Join(proj, "Spin.js"),
                   '"use strict";\n' +
                   'class Spin extends Task {\n' +
                   '    Run(msg) {\n' +
@@ -40035,7 +40050,7 @@ class PQ extends Form {
                   '        return n > 0;\n' +
                   '    }\n' +
                   '}\n');
-        File.Save(File.Join(proj, "Main.js"),
+        File.Save(Path.Join(proj, "Main.js"),
                   '"use strict";\n' +
                   'function Main() {\n' +
                   '    const t = new Spin();\n' +
@@ -40082,12 +40097,12 @@ class PQ extends Form {
      * left, so a clean exit is the assertion.
      */
     testDebuggerTaskWatch() {
-        const proj = File.Join(SCRATCH, "dbgtaskwatch");
+        const proj = Path.Join(SCRATCH, "dbgtaskwatch");
 
         Directory.Make(proj);
-        File.Save(File.Join(proj, "project.btp"),
+        File.Save(Path.Join(proj, "project.btp"),
                   JSON.stringify({ id: "io.github.getbintana.test.DbgTaskWatch", name: "dbgtaskwatch", main: "Main", sources: ["Acc.js", "Main.js"] }));
-        File.Save(File.Join(proj, "Acc.js"),
+        File.Save(Path.Join(proj, "Acc.js"),
                   '"use strict";\n' +                                  /* 1 */
                   'class Acc extends Task {\n' +                       /* 2 */
                   '    Run(msg) {\n' +                                 /* 3 */
@@ -40098,7 +40113,7 @@ class PQ extends Form {
                   '        return box.total;\n' +                      /* 8 */
                   '    }\n' +                                          /* 9 */
                   '}\n');
-        File.Save(File.Join(proj, "Main.js"),
+        File.Save(Path.Join(proj, "Main.js"),
                   '"use strict";\n' +
                   'function Main() {\n' +
                   '    const t = new Acc();\n' +
@@ -40153,12 +40168,12 @@ class PQ extends Form {
      * The change the worker makes afterwards is the assertion: no stop.
      */
     testDebuggerTaskUnwatch() {
-        const proj = File.Join(SCRATCH, "dbgtaskunwatch");
+        const proj = Path.Join(SCRATCH, "dbgtaskunwatch");
 
         Directory.Make(proj);
-        File.Save(File.Join(proj, "project.btp"),
+        File.Save(Path.Join(proj, "project.btp"),
                   JSON.stringify({ id: "io.github.getbintana.test.DbgTaskUnwatch", name: "dbgtaskunwatch", main: "Main", sources: ["Spin.js", "Main.js"] }));
-        File.Save(File.Join(proj, "Spin.js"),
+        File.Save(Path.Join(proj, "Spin.js"),
                   '"use strict";\n' +                                              /* 1 */
                   'class Spin extends Task {\n' +                                  /* 2 */
                   '    Run(msg) {\n' +                                             /* 3 */
@@ -40169,7 +40184,7 @@ class PQ extends Form {
                   '        return box.total;\n' +                                  /* 8 */
                   '    }\n' +                                                      /* 9 */
                   '}\n');
-        File.Save(File.Join(proj, "Main.js"),
+        File.Save(Path.Join(proj, "Main.js"),
                   '"use strict";\n' +                                              /* 1 */
                   'function tick() {\n' +                                          /* 2 */
                   '    return 1;\n' +                                              /* 3 */
@@ -40237,12 +40252,12 @@ class PQ extends Form {
      * does not compile -- the last leaving the member as it was.
      */
     testDebuggerReplace() {
-        const proj = File.Join(SCRATCH, "dbgreplace");
+        const proj = Path.Join(SCRATCH, "dbgreplace");
 
         Directory.Make(proj);
-        File.Save(File.Join(proj, "project.btp"),
+        File.Save(Path.Join(proj, "project.btp"),
                   JSON.stringify({ id: "io.github.getbintana.test.DbgReplace", name: "dbgreplace", main: "Main", sources: ["Calc.js", "Mod.js", "Main.js"] }));
-        File.Save(File.Join(proj, "Calc.js"),
+        File.Save(Path.Join(proj, "Calc.js"),
                   '"use strict";\n' +
                   'class Base {\n' +
                   '    f() { return "base"; }\n' +
@@ -40257,7 +40272,7 @@ class PQ extends Form {
                   '    static s() { return "old " + super.s(); }\n' +
                   '    gone() { return "here"; }\n' +
                   '}\n');
-        File.Save(File.Join(proj, "Mod.js"),
+        File.Save(Path.Join(proj, "Mod.js"),
                   'const RATE = 3;\n' +
                   'class Hidden { m() { return 1; } }\n' +
                   'export class Loan {\n' +
@@ -40271,9 +40286,9 @@ class PQ extends Form {
          * once all eight are answered, and the program quits on the tick
          * *after* it sees it, so its last line is printed after every change.
          * Changes that never land leave it to the Timeout: a red line. */
-        const doneFile = File.Join(proj, "done");
+        const doneFile = Path.Join(proj, "done");
         if (File.Exists(doneFile)) File.Delete(doneFile);
-        File.Save(File.Join(proj, "Main.js"),
+        File.Save(Path.Join(proj, "Main.js"),
                   '"use strict";\n' +
                   'function Main() {\n' +
                   '    const c = new Calc();\n' +

@@ -1460,7 +1460,7 @@ export class PropertyGrid {
      */
     styleClasses() {
         const path = this.ide.project
-            ? File.Join(this.ide.project, "app.css") : null;
+            ? Path.Join(this.ide.project, "app.css") : null;
         const own  = [];
 
         try {

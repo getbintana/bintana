@@ -108,7 +108,7 @@ class RecorderForm extends Form {
      * that calls the folder something else gets the chooser instead -- the
      * right failure, and `remembered` has it from then on. */
     musicFolder() {
-        const music = File.Join(Environment.HomeDirectory, "Music");
+        const music = Path.Join(Environment.HomeDirectory, "Music");
         return File.IsDir(music) ? music : null;
     }
 
@@ -152,7 +152,7 @@ class RecorderForm extends Form {
     /* ------------------------------------------------------------ recording */
 
     start() {
-        const path = File.Join(this._dir, this.fileName());
+        const path = Path.Join(this._dir, this.fileName());
         const pipe = Media.Element("pipeline", { name: "recorder" });
         const src  = pipe.Add(Media.Element("autoaudiosrc"));
         const conv = pipe.Add(Media.Element("audioconvert"));
@@ -308,10 +308,10 @@ class RecorderForm extends Form {
 
         const info = File.Info(this._path);
 
-        BtnPlay.Text    = File.Name(this._path);
+        BtnPlay.Text    = Path.Name(this._path);
         BtnPlay.Tooltip = this._path;
         BtnPlay.AccessibleName =
-            Locale.Text("Play {0}", File.Name(this._path));
+            Locale.Text("Play {0}", Path.Name(this._path));
         LblInfo.Text    = `${Locale.Duration(wavSeconds(this._path))} · ${Locale.Size(info.Size)}`;
     }
 

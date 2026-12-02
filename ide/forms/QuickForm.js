@@ -184,7 +184,7 @@ export class QuickForm extends Form {
              * been: one label that expands, one that does not.
              */
             const name = new Label();
-            name.Text    = this.commanding ? entry.text : File.Name(entry);
+            name.Text    = this.commanding ? entry.text : Path.Name(entry);
             name.HExpand = true;
             name.HAlign  = "Start";
             /* A command that would refuse says so by looking like it. */
@@ -193,7 +193,7 @@ export class QuickForm extends Form {
 
             const aside = new Label();
             aside.Text   = this.commanding ? (entry.shortcut || entry.path)
-                                           : File.Parent(entry);
+                                           : Path.Parent(entry);
             aside.Style  = "dim-label";
             aside.HAlign = "End";
             row.Add(aside);

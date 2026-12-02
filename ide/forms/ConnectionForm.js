@@ -66,7 +66,7 @@ export class ConnectionForm extends Form {
 
         /* The name is the file's, and renaming a file is the tree's verb: the
          * forms that name it by its old name are what a rename has to find. */
-        dlg.TxtConnName.Text     = file ? File.Stem(file) : "";
+        dlg.TxtConnName.Text     = file ? Path.Stem(file) : "";
         dlg.TxtConnName.Enabled  = !file;
         dlg.CmbConnKind.Index    = CONN_KINDS.indexOf(kind);
         const text = (key) => typeof dlg.doc[key] === "string" ? dlg.doc[key] : "";
@@ -127,8 +127,8 @@ export class ConnectionForm extends Form {
         }
 
         const path = TxtConnPath.Text.trim();
-        const abs  = File.IsAbsolute(path) ? path : File.Join(this.project, path);
-        const away = File.Within(abs, this.project) ? ""
+        const abs  = Path.IsAbsolute(path) ? path : Path.Join(this.project, path);
+        const away = Path.Within(abs, this.project) ? ""
             : Locale.Text("Outside the project, so it will not travel with it.") + " ";
 
         if (!File.Exists(abs)) {
@@ -169,7 +169,7 @@ export class ConnectionForm extends Form {
                 return Locale.Text("A connection needs a name: the forms reach its tables by it.");
             if (!CONN_NAME.test(name))
                 return Locale.Text("\"{0}\" cannot be a connection's name: letters, digits, _ and -, and no dot, since a source is <name>.<table>.", name);
-            if (File.Exists(File.Join(this.project, `${name}.conn`)))
+            if (File.Exists(Path.Join(this.project, `${name}.conn`)))
                 return Locale.Text("{0}.conn already exists.", name);
         }
         if (this.kind === "odbc") {
@@ -225,16 +225,16 @@ export class ConnectionForm extends Form {
     TxtConnPath_IconClick() {
         if (this.kind !== "sqlite") return;
         const typed = TxtConnPath.Text.trim();
-        const abs   = File.IsAbsolute(typed) ? typed : File.Join(this.project, typed);
-        const dir   = typed ? File.Parent(abs) : this.project;
+        const abs   = Path.IsAbsolute(typed) ? typed : Path.Join(this.project, typed);
+        const dir   = typed ? Path.Parent(abs) : this.project;
 
         Dialog.OpenFile(Locale.Text("Choose a database"),
             { Folder: File.IsDir(dir) ? dir : this.project,
               Filters: [[Locale.Text("SQLite databases"), "*.db *.sqlite *.sqlite3"],
                         [Locale.Text("All files"), "*"]] },
             (path) => {
-                TxtConnPath.Text = File.Within(path, this.project)
-                    ? File.Relative(path, this.project) : path;
+                TxtConnPath.Text = Path.Within(path, this.project)
+                    ? Path.Relative(path, this.project) : path;
                 this.showState();
             });
     }

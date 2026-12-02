@@ -155,9 +155,9 @@ class TaskWork extends Task {
          * editor's pair and are pure file I/O; a worker gets them too.
          */
         if (msg.mode === "locale") {
-            const path    = File.Join(Application.Directory, "po", "zz.po");
+            const path    = Path.Join(Application.Directory, "po", "zz.po");
             const entries = Locale.Read(path);
-            const out     = File.Join(msg.dir, "task-locale.po");
+            const out     = Path.Join(msg.dir, "task-locale.po");
 
             Locale.Write(out, entries);
             const back = Locale.Read(out).length;
@@ -200,16 +200,16 @@ class TaskWork extends Task {
             const said = (fn) => {
                 try { fn(); return ""; } catch (e) { return e.message; }
             };
-            const dir  = File.Join(msg.dir, "bta-task-writes");
-            const file = File.Join(dir, "one.json");
+            const dir  = Path.Join(msg.dir, "bta-task-writes");
+            const file = Path.Join(dir, "one.json");
 
             Directory.Make(dir);
             File.SaveJson(file, { n: msg.n });
             const back = File.LoadJson(file);
 
-            File.Save(File.Join(dir, "two.txt"), "plain");
-            const renamed = File.Join(dir, "three.txt");
-            File.Rename(File.Join(dir, "two.txt"), renamed);
+            File.Save(Path.Join(dir, "two.txt"), "plain");
+            const renamed = Path.Join(dir, "three.txt");
+            File.Rename(Path.Join(dir, "two.txt"), renamed);
             const moved = File.Exists(renamed);
 
             File.Delete(renamed);
@@ -411,17 +411,17 @@ class TaskWork extends Task {
          * handed the token for -- and those must still work. */
         if (msg.mode === "wind-down") {
             Directory.Make(msg.dir);
-            File.Save(File.Join(msg.dir, "note"), "left as it was");
+            File.Save(Path.Join(msg.dir, "note"), "left as it was");
             this.Report({ ready: true });
             while (!this.Stopping) { /* the test stops it */ }
 
             const said = {};
             const tries = {
-                Load:  () => File.Load(File.Join(msg.dir, "note")),
-                Info:  () => File.Info(File.Join(msg.dir, "note")).Size,
+                Load:  () => File.Load(Path.Join(msg.dir, "note")),
+                Info:  () => File.Info(Path.Join(msg.dir, "note")).Size,
                 List:  () => Directory.List(msg.dir).join(","),
                 Exec:  () => Exec.Wait(TaskWork.say("wound")).Output.trimEnd(),
-                Given: () => File.Load(File.Join(msg.dir, "note"), this.Cancellable),
+                Given: () => File.Load(Path.Join(msg.dir, "note"), this.Cancellable),
             };
             for (const name of ["Load", "Info", "List", "Exec", "Given"]) {
                 try { said[name] = tries[name](); }

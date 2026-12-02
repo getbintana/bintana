@@ -127,9 +127,9 @@ class UsageForm extends Form {
         this.retire();
         const gen = this.gen;
 
-        this.folder = File.Absolute(folder);
+        this.folder = Path.Absolute(folder);
         LblPath.Text  = this.folder;
-        BtnUp.Enabled = File.Parent(this.folder) !== this.folder;
+        BtnUp.Enabled = Path.Parent(this.folder) !== this.folder;
 
         this.found = [];
         this.total = 0;
@@ -197,7 +197,7 @@ class UsageForm extends Form {
         LblStatus.Text  = Locale.Text("Stopped.");
         Profile.Mark("Stop");
     }
-    BtnUp_Click()     { this.open(File.Parent(this.folder)); }
+    BtnUp_Click()     { this.open(Path.Parent(this.folder)); }
 
     BtnChoose_Click() {
         Dialog.OpenFolder(Locale.Text("Which folder to measure"),
@@ -215,7 +215,7 @@ class UsageForm extends Form {
         if (gen !== this.gen)
             return;
 
-        this.found.push({ path: partial.root, name: File.Name(partial.root),
+        this.found.push({ path: partial.root, name: Path.Name(partial.root),
                           size: partial.size });
         this.total += partial.size;
         this.errors += partial.errors;
@@ -358,13 +358,13 @@ class UsageForm extends Form {
             Logger.Error(`usage: ${message}`);
             Application.Quit(1);
         };
-        const tree = File.Join(Environment.TempDirectory, `usage-selftest-${Environment.ProcessId}`);
-        Directory.Make(File.Join(tree, "big"));
-        Directory.Make(File.Join(tree, "deep", "down", "below"));
-        Directory.Make(File.Join(tree, "empty"));
+        const tree = Path.Join(Environment.TempDirectory, `usage-selftest-${Environment.ProcessId}`);
+        Directory.Make(Path.Join(tree, "big"));
+        Directory.Make(Path.Join(tree, "deep", "down", "below"));
+        Directory.Make(Path.Join(tree, "empty"));
         for (const [name, n] of [["a", 1000], ["b", 2000], ["c", 3000]])
-            File.Save(File.Join(tree, "big", name), "x".repeat(n));
-        File.Save(File.Join(tree, "deep", "down", "below", "d"), "y".repeat(5000));
+            File.Save(Path.Join(tree, "big", name), "x".repeat(n));
+        File.Save(Path.Join(tree, "deep", "down", "below", "d"), "y".repeat(5000));
 
         this.onFinished = () => {
             const wrong = [];

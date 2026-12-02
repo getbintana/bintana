@@ -208,7 +208,7 @@ export class History {
      * that can be edited -- which is `LogForm`'s rule and still the right one. */
     openFile() {
         if (!this.file) return;
-        if (File.Exists(File.Join(this.ide.project, this.file)))
+        if (File.Exists(Path.Join(this.ide.project, this.file)))
             this.ide.openInTab(this.file);
     }
 

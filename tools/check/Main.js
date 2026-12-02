@@ -52,7 +52,7 @@ function main() {
         return;
     }
 
-    const root = File.Absolute(target);
+    const root = Path.Absolute(target);
     if (!File.IsDir(root)) {
         Console.WriteLine(`bintana check: '${target}' is not a directory`);
         Application.Quit(2);
@@ -79,7 +79,7 @@ function main() {
     let componentEvents = null;
     if (components) {
         try {
-            const map = File.LoadJson(File.Absolute(components));
+            const map = File.LoadJson(Path.Absolute(components));
             /* `Dictionary.Has`, never `map[type]`: a parsed object answers
              * for what every object inherits, and a node typed `constructor`
              * got a function back -- `events.includes` threw, and the file's
@@ -101,23 +101,23 @@ function main() {
      * installed is skipped: the runtime says so, with every path it tried. */
     const program = sources.slice();
     let   manifest = {};
-    const manifestPath = File.Exists(File.Join(root, "project.btp"))
-                             ? File.Join(root, "project.btp")
-                             : File.Join(root, "project.json");
+    const manifestPath = File.Exists(Path.Join(root, "project.btp"))
+                             ? Path.Join(root, "project.btp")
+                             : Path.Join(root, "project.json");
     try { manifest = File.LoadJson(manifestPath) || {}; }
     catch (e) { manifest = {}; }
     const readAll = (paths) => {
         for (const path of paths) {
-            if (program.some((s) => File.Absolute(File.Join(root, s.path)) === path)) continue;
+            if (program.some((s) => Path.Absolute(Path.Join(root, s.path)) === path)) continue;
             try { program.push({ path, text: File.Load(path) }); }
             catch (e) { /* unreadable: the manifest check says so */ }
         }
     };
     if (Array.isArray(manifest.sources))
         readAll(manifest.sources
-            .filter((s) => typeof s === "string" && File.IsExtension(s, "js"))
-            .map((s) => File.Absolute(File.Join(root, s)))
-            .filter((p) => !File.Within(p, root) && File.Exists(p)));
+            .filter((s) => typeof s === "string" && Path.IsExtension(s, "js"))
+            .map((s) => Path.Absolute(Path.Join(root, s)))
+            .filter((p) => !Path.Within(p, root) && File.Exists(p)));
     /* The libraries a run loads, a library's own `uses` included -- the
      * runtime's walk, not a second one here. This read only the project's
      * own list, so `uses: ["report"]` and a `ChartDocument` (from `charts`,

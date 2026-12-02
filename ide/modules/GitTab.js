@@ -31,7 +31,7 @@ const BIG_FILE = 4000;
 function languageOf(path) {
     const by = { js: "js", json: "json", btp: "json", form: "json", css: "css",
                  md: "markdown", c: "c", h: "c", sh: "sh", po: "", pot: "" };
-    return by[File.Extension(path).toLowerCase()] || "";
+    return by[Path.Extension(path).toLowerCase()] || "";
 }
 
 /*
@@ -285,7 +285,7 @@ class DiffView {
 
     openFile() {
         const path = this.mode === "worktree" ? this.path : this.file;
-        if (path && File.Exists(File.Join(this.ide.project, path)))
+        if (path && File.Exists(Path.Join(this.ide.project, path)))
             this.ide.openInTab(path);
     }
 
@@ -416,7 +416,7 @@ class DiffView {
     }
 
     worktreeText(path) {
-        const full = File.Join(this.ide.project, path);
+        const full = Path.Join(this.ide.project, path);
         if (!File.Exists(full)) return null;
 
         try { return File.Load(full); }
@@ -611,7 +611,7 @@ export class GitTab {
 
     openCurrentFile() {
         const path = this.currentFile();
-        if (path && File.Exists(File.Join(this.ide.project, path)))
+        if (path && File.Exists(Path.Join(this.ide.project, path)))
             this.ide.openInTab(path);
     }
 

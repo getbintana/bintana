@@ -1123,7 +1123,7 @@ class VectorForm extends Form {
 
         if (!size) {
             Message.Error(Locale.Text("{0} is not a picture this can read",
-                                      File.Name(path)));
+                                      Path.Name(path)));
             return;
         }
 
@@ -1144,7 +1144,7 @@ class VectorForm extends Form {
         this.polyline = null;
         this.commit();
         this.say(Locale.Text("Placed {0} ({1} x {2})",
-                             File.Name(path), size.Width, size.Height));
+                             Path.Name(path), size.Width, size.Height));
     }
 
     BtnPhoto_Click() {

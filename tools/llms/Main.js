@@ -57,7 +57,7 @@ function llmsText(root) {
     ];
 
     for (const part of LLMS_PARTS) {
-        out.push("", "---", "", `# ${part}`, "", File.Load(File.Join(root, part)));
+        out.push("", "---", "", `# ${part}`, "", File.Load(Path.Join(root, part)));
     }
     return `${out.join("\n").replace(/\n{3,}/g, "\n\n").trimEnd()}\n`;
 }
@@ -66,8 +66,8 @@ function Main() {
     const args  = Application.Arguments;
     const check = args.includes("--check");
     const root  = args.find((a) => !a.startsWith("--")) ||
-                  File.Parent(File.Parent(Application.Directory));
-    const path  = File.Join(root, "llms-full.txt");
+                  Path.Parent(Path.Parent(Application.Directory));
+    const path  = Path.Join(root, "llms-full.txt");
     const want  = llmsText(root);
 
     if (check) {

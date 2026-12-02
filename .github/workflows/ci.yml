@@ -1063,10 +1063,10 @@ jobs:
           printf '%s\n' \
               'function Main() {' \
               '    Application.OnError = (e) => {' \
-              '        File.Save(File.Join(Application.Directory, "answer.txt"), `error=${e}\n`);' \
+              '        File.Save(Path.Join(Application.Directory, "answer.txt"), `error=${e}\n`);' \
               '        Application.Quit(1);' \
               '    };' \
-              '    File.Save(File.Join(Application.Directory, "answer.txt"),' \
+              '    File.Save(Path.Join(Application.Directory, "answer.txt"),' \
               '              `Video=${Widget.Available("Video")}\n` +' \
               '              `PdfRead=${PdfDocument.CanRead}\n` +' \
               '              Application.Parts().map((p) =>' \

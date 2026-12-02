@@ -355,7 +355,7 @@ disagree.
   pages, because the `docs/llm` keys are literals written with `/` -- and
   `tools/docs.sh` would have written those wrong links into the pages. The
   normalisation belongs at the boundary (`…slice(root.length + 1).replace(/\\/g,
-  "/")`), which is where the platform's spelling enters, and `File.Join` takes
+  "/")`), which is where the platform's spelling enters, and `Path.Join` takes
   the `/` spelling back on either platform. It is green on Linux and red only on the
   Windows runner, so the evidence is by hand: a scratch copy of `Rows.js` given the
   backslashed keys the walk really returns reports the same 31 pages with the

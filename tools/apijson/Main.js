@@ -22,9 +22,9 @@ function Main() {
         if (!root) root = args[i];
     }
     if (!root)
-        root = File.Parent(File.Parent(Application.Directory));
+        root = Path.Parent(Path.Parent(Application.Directory));
 
-    const path = out || File.Join(root, "api.json");
+    const path = out || Path.Join(root, "api.json");
 
     if (check) {
         if (!File.Exists(path)) {

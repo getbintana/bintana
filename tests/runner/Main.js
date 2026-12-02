@@ -20,8 +20,8 @@
 
 /* <repo>/tests/runner -> <repo>.  Asked of the project and not of the working
  * directory: the answer is the same wherever it was started from. */
-const ROOT  = File.Parent(File.Parent(Application.Directory));
-const TESTS = File.Join(ROOT, "tests");
+const ROOT  = Path.Parent(Path.Parent(Application.Directory));
+const TESTS = Path.Join(ROOT, "tests");
 
 /*
  * The binary under test is **the one running this**.
@@ -40,7 +40,7 @@ const BINTANA = Application.Executable;
  * it somewhere else, the same variable the core itself honours.
  */
 const BINTANA_GUI = Environment.Get("BINTANA_GUI") ||
-                    File.Join(File.Parent(BINTANA),
+                    Path.Join(Path.Parent(BINTANA),
                               Environment.OS === "Windows" ? "bintana-gui.exe"
                                                            : "bintana-gui");
 
@@ -132,7 +132,7 @@ const GRACE = 5000;
  * moved -- that is the project's own settings directory, and the tests have
  * always written there.
  */
-const DATA_HOME = File.Join(Environment.TempDirectory,
+const DATA_HOME = Path.Join(Environment.TempDirectory,
                             `bta-suite-${Environment.ProcessId}`, "data");
 
 /*
@@ -201,7 +201,7 @@ function Main() {
  * been killed on the way to its sweep, and `tests/ide` keeps the designer's
  * text for an example form that differs.
  */
-const SUITE_DIR = File.Join(Environment.TempDirectory, `bta-suite-${Environment.ProcessId}`);
+const SUITE_DIR = Path.Join(Environment.TempDirectory, `bta-suite-${Environment.ProcessId}`);
 
 function leftovers() {
     const mine = new Regex(`-${Environment.ProcessId}(-|$)`);
@@ -243,7 +243,7 @@ function run(projects, wrap, extra, i, failed) {
                    * Before `--strict`, because the option and its argument have
                    * to sit together and before the project. */
                   ...(PROFILE ? ["--profile",
-                                 File.Join(PROFILE, `${name}.syscap`)] : []),
+                                 Path.Join(PROFILE, `${name}.syscap`)] : []),
                   /* **Every project runs strict.** These are our own, and under
                    * the switch a control refuses a name its class does not have
                    * instead of taking it and doing nothing -- which is the bug
@@ -253,7 +253,7 @@ function run(projects, wrap, extra, i, failed) {
                    * so it is the run that has it on.
                    * `docs/notes/strict-checks.md`. */
                   "--strict",
-                  File.Join(TESTS, name),
+                  Path.Join(TESTS, name),
                   /* The pid, which the projects use to name their scratch
                    * directories: two suites at once -- a flake hunt beside an
                    * ordinary run, two CI jobs on one box -- would otherwise fight
@@ -367,7 +367,7 @@ function privateBus() {
         Logger.Error("no dbus-run-session for the projects' private bus -- install dbus-daemon");
         return null;
     }
-    const conf = File.Join(SUITE_DIR, "bus.conf");
+    const conf = Path.Join(SUITE_DIR, "bus.conf");
     Directory.Make(SUITE_DIR);
     File.Save(conf,
         '<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"\n' +
@@ -409,7 +409,7 @@ function ideFormsAreReal() {
     if (ideUsable !== undefined)
         return ideUsable;
 
-    const sample = File.Join(TESTS, "ide", "MainForm.form");
+    const sample = Path.Join(TESTS, "ide", "MainForm.form");
     if (!File.Exists(sample)) {
         ideUsable = false;
         return ideUsable;
@@ -435,7 +435,7 @@ function ideFormsAreReal() {
  * anyway.
  */
 function isTestProject(name) {
-    const manifest = File.Join(TESTS, name, "project.btp");
+    const manifest = Path.Join(TESTS, name, "project.btp");
     if (!File.Exists(manifest)) return false;
 
     if (name === "ide" && !ideFormsAreReal())
@@ -476,14 +476,14 @@ function warnIfStale() {
     const ext = Environment.OS === "Windows" ? "dll" : "so";
     const binaries = [BINTANA, BINTANA_GUI,
         ...["bintana-drawing", "bintana-media", "bintana-gui-media"]
-            .map((part) => File.Join(File.Parent(BINTANA), `${part}.${ext}`))]
+            .map((part) => Path.Join(Path.Parent(BINTANA), `${part}.${ext}`))]
         .filter((path, i, all) => File.Exists(path) && all.indexOf(path) === i);
 
     /* Everything a binary is made of: the C, the headers, and rad.js, which is
      * the one that does not look like a source. */
-    const sources = [File.Join(ROOT, "CMakeLists.txt")];
+    const sources = [Path.Join(ROOT, "CMakeLists.txt")];
     for (const pattern of ["*.c", "*.h", "*.js", "CMakeLists.txt"])
-        for (const dir of [File.Join(ROOT, "runtime"), File.Join(ROOT, "vendor")])
+        for (const dir of [Path.Join(ROOT, "runtime"), Path.Join(ROOT, "vendor")])
             sources.push(...Directory.Files(dir, { Pattern: pattern, Recursive: true }));
 
     let built = null;

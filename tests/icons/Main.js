@@ -26,14 +26,14 @@
  */
 "use strict";
 
-const WHERE = File.Absolute(Application.Arguments[0] || ".");
+const WHERE = Path.Absolute(Application.Arguments[0] || ".");
 
 /* The three roots of the icon theme specification, in the order GTK reads
  * them: the user's own first, the system's after. */
 const ROOTS = [
-    File.Join(Environment.HomeDirectory, ".local", "share", "icons"),
+    Path.Join(Environment.HomeDirectory, ".local", "share", "icons"),
     "/usr/share/icons",
-    File.Join(Environment.HomeDirectory, ".icons"),
+    Path.Join(Environment.HomeDirectory, ".icons"),
 ];
 
 /* `flatpak/` and `build-flatpak/` are build output of a package -- copies of
@@ -53,7 +53,7 @@ function Main() {
 
         for (const name of themes)
             for (const root of ROOTS)
-                collectImages(File.Join(root, name), names, where);
+                collectImages(Path.Join(root, name), names, where);
 
         embeddedNames(names, (embedded) => {
             /* And what a project ships itself: <project>/icons is on the search
@@ -61,7 +61,7 @@ function Main() {
             const own = new Set();
             for (const dir of Directory.Folders(WHERE, { Pattern: "icons", Recursive: true }))
                 for (const file of Directory.Files(dir))
-                    own.add(File.Stem(File.Name(file)));
+                    own.add(Path.Stem(Path.Name(file)));
             for (const name of own) names.add(name);
 
             Console.WriteLine(`theme: ${themes.join(" -> ")}`);
@@ -117,7 +117,7 @@ function chain(theme, seen = []) {
     seen = seen.concat(theme);
 
     for (const root of ROOTS) {
-        const index = File.Join(root, theme, "index.theme");
+        const index = Path.Join(root, theme, "index.theme");
         if (!File.Exists(index)) continue;
 
         for (const line of File.Load(index).split("\n")) {
@@ -144,7 +144,7 @@ function collectImages(dir, into, where) {
 
     for (const pattern of ["*.svg", "*.png", "*.xpm"])
         for (const path of Directory.Files(dir, { Pattern: pattern, Recursive: true })) {
-            const name = File.Stem(File.Name(path));
+            const name = Path.Stem(Path.Name(path));
 
             into.add(name);
             if (where) remember(where, name, path);
@@ -217,7 +217,7 @@ function drawsNothing(name, path) {
      * icons in this theme that are fine.
      */
     if (!name.endsWith("-symbolic")) return false;
-    if (!File.IsExtension(path, "svg")) return false;
+    if (!Path.IsExtension(path, "svg")) return false;
 
     let svg;
     try { svg = File.Load(path); } catch (e) { return false; }
@@ -264,7 +264,7 @@ function embeddedNames(into, then) {
     Exec(["gresource", "list", lib],
          (line) => {
              if (!line.includes("/icons/")) return;
-             into.add(File.Stem(File.Name(line.trim())));
+             into.add(Path.Stem(Path.Name(line.trim())));
              found++;
          },
          () => then(found));
@@ -274,7 +274,7 @@ function gtkLibrary() {
     for (const dir of ["/usr/lib64", "/usr/lib"]) {
         if (!File.IsDir(dir)) continue;
         const found = Directory.List(dir, "libgtk-4.so*");
-        if (found.length) return File.Join(dir, found[0]);
+        if (found.length) return Path.Join(dir, found[0]);
     }
     return null;
 }

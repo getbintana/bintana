@@ -19,9 +19,9 @@
 class BoardDataTest extends Test {
 
     Setup() {
-        this.dir = File.Join(Environment.TempDirectory, `kanban-test-${Random.Uuid()}`);
+        this.dir = Path.Join(Environment.TempDirectory, `kanban-test-${Random.Uuid()}`);
         Directory.Make(this.dir);
-        this.data = new BoardData(File.Join(this.dir, "kanban.json"));
+        this.data = new BoardData(Path.Join(this.dir, "kanban.json"));
         this.data.cols = [{ id: "a", title: "A" }, { id: "b", title: "B" }];
         this.data.tasks = [];
     }
@@ -130,7 +130,7 @@ class BoardDataTest extends Test {
     }
 
     testAMissingFileSeedsABoard() {
-        const fresh = new BoardData(File.Join(this.dir, "none.json"));
+        const fresh = new BoardData(Path.Join(this.dir, "none.json"));
         fresh.load();
         this.Check(fresh.cols.length === 3 && fresh.tasks.length > 0, "a first run has something to look at");
         this.Check(File.Exists(fresh.path), "and it is written, so the next run reads it");

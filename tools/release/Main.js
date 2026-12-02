@@ -30,7 +30,7 @@
 
 /* <repo>/tools/release -> <repo>, asked of the project and not of the working
  * directory, so `tools/release.sh` can be started from anywhere. */
-const ROOT = File.Parent(File.Parent(Application.Directory));
+const ROOT = Path.Parent(Path.Parent(Application.Directory));
 const SITE = "https://github.com/getbintana/bintana";
 
 function fail(why) {
@@ -39,11 +39,11 @@ function fail(why) {
 }
 
 function read(path) {
-    return File.Load(File.Join(ROOT, path));
+    return File.Load(Path.Join(ROOT, path));
 }
 
 function exists(path) {
-    return File.Exists(File.Join(ROOT, path));
+    return File.Exists(Path.Join(ROOT, path));
 }
 
 /* The text between two markers, and a sentence naming what was not found --
@@ -193,7 +193,7 @@ function Main() {
 
         try {
             for (const file of plan.files)
-                File.Save(File.Join(ROOT, file.path), file.text);
+                File.Save(Path.Join(ROOT, file.path), file.text);
         } catch (e) {
             fail(`writing the release's files: ${e.message}`);
             return;
@@ -312,18 +312,18 @@ function planRelease(v) {
     if (!exists("build/CMakeCache.txt"))
         step("configure", ["cmake", "-S", ".", "-B", "build"]);
     step("build", ["cmake", "--build", "build", "--parallel"]);
-    step("api.json", [File.Join(ROOT, "tools/apijson.sh")]);
-    step("llms-full.txt", [File.Join(ROOT, "tools/llms.sh")]);
-    step("the documented surface", [File.Join(ROOT, "tests/api.sh")]);
-    step("the packaging invariants", [File.Join(ROOT, "tests/pack.sh")]);
+    step("api.json", [Path.Join(ROOT, "tools/apijson.sh")]);
+    step("llms-full.txt", [Path.Join(ROOT, "tools/llms.sh")]);
+    step("the documented surface", [Path.Join(ROOT, "tests/api.sh")]);
+    step("the packaging invariants", [Path.Join(ROOT, "tests/pack.sh")]);
     if (!v.quick) {
-        step("the project check", [File.Join(ROOT, "tests/check.sh")]);
+        step("the project check", [Path.Join(ROOT, "tests/check.sh")]);
         /* The ordinary pass accepts the warnings the tests and tools carry on
          * purpose; the IDE and the examples are what a release is judged by,
          * and CI already runs them with --strict. */
-        step("the strict project check", [File.Join(ROOT, "tests/check-strict.sh")]);
-        step("the install", [File.Join(ROOT, "tests/install.sh")]);
-        step("the suite", [File.Join(ROOT, "tests/run.sh")]);
+        step("the strict project check", [Path.Join(ROOT, "tests/check-strict.sh")]);
+        step("the install", [Path.Join(ROOT, "tests/install.sh")]);
+        step("the suite", [Path.Join(ROOT, "tests/run.sh")]);
     }
 
     /* What a step is allowed to have changed. `tests/run.sh` writes to /tmp and

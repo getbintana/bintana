@@ -61,7 +61,7 @@ export class PoForm extends Form {
         const dlg = new PoForm();
         dlg.ide  = ide;
         dlg.file = file;
-        dlg.path = File.Join(ide.project, file);
+        dlg.path = Path.Join(ide.project, file);
 
         openCatalogues.set(file, dlg);
         dlg.Show();

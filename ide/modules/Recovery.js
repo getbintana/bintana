@@ -74,7 +74,7 @@ export class Recovery {
         this.unanswered = null;
     }
 
-    get folder() { return File.Join(Application.ConfigDirectory, FOLDER); }
+    get folder() { return Path.Join(Application.ConfigDirectory, FOLDER); }
 
     /*
      * The configured interval in seconds: `0` for off, and anything else no
@@ -100,7 +100,7 @@ export class Recovery {
      * then own forever.
      */
     fileFor(project) {
-        return File.Join(this.folder, `${Hash.Sha256(project).slice(0, 16)}.json`);
+        return Path.Join(this.folder, `${Hash.Sha256(project).slice(0, 16)}.json`);
     }
 
     /*

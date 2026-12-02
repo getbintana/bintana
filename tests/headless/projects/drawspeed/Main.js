@@ -2,10 +2,10 @@
 
 /* The linked baseline for the plugin spike: same calls, native `Painter`. */
 function Main() {
-    const dir = File.Join(Environment.TempDirectory,
+    const dir = Path.Join(Environment.TempDirectory,
                            `bta-drawspeed-${Environment.ProcessId}`);
     Directory.Make(dir);
-    const pdf = File.Join(dir, "native.pdf");
+    const pdf = Path.Join(dir, "native.pdf");
     const n   = 20000;
     const watch = new Stopwatch().Start();
 

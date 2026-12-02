@@ -15238,15 +15238,6 @@
       "Name": "File",
       "Members": [
         {
-          "Name": "Absolute",
-          "Kind": "Method",
-          "Params": 1,
-          "Signature": "(path)",
-          "Returns": "string",
-          "Doc": "the path resolved against the working directory",
-          "Native": true
-        },
-        {
           "Name": "Append",
           "Kind": "Method",
           "Params": 2,
@@ -15283,15 +15274,6 @@
           "Native": true
         },
         {
-          "Name": "Extension",
-          "Kind": "Method",
-          "Params": 1,
-          "Signature": "(path)",
-          "Returns": "string",
-          "Doc": "`js` — no dot, `\"\"` when there is none",
-          "Native": true
-        },
-        {
           "Name": "Hash",
           "Kind": "Method",
           "Params": 3,
@@ -15310,39 +15292,12 @@
           "Native": true
         },
         {
-          "Name": "IsAbsolute",
-          "Kind": "Method",
-          "Params": 1,
-          "Signature": "(path)",
-          "Returns": "boolean",
-          "Doc": "whether the path stands on its own, by the **platform's** rule and not by a leading slash: `/x` on POSIX; `C:\\x`, `C:/x` and a UNC share on Windows, where `C:` and `C:x` are drive-relative. Purely lexical, so a path that does not exist yet answers like any other",
-          "Native": true
-        },
-        {
           "Name": "IsDir",
           "Kind": "Method",
           "Params": 1,
           "Signature": "(path)",
           "Returns": "boolean",
           "Doc": "whether it is a directory — the question to ask before [`Directory`](docs/reference/globals/Directory.md)'s three verbs, which throw on anything else",
-          "Native": true
-        },
-        {
-          "Name": "IsExtension",
-          "Kind": "Method",
-          "Params": 2,
-          "Signature": "(path, ext)",
-          "Returns": "boolean",
-          "Doc": "whether the name ends in that extension, **case-insensitively**. `\"js\"` and `\".js\"` are both taken, and a suffix like `\"tar.gz\"` is refused: the extension is what [`Extension`](docs/reference/globals/File.md#paths) answers, which stops at the last dot",
-          "Native": true
-        },
-        {
-          "Name": "Join",
-          "Kind": "Method",
-          "Params": 2,
-          "Signature": "(...parts)",
-          "Returns": "string",
-          "Doc": "one path out of pieces, with the separator the platform uses, **and normalised**: `.` and `..` are worked out by the letters, so `Join(root, \"../../etc/x\")` answers `/etc/x` -- a name that is data cannot hide where it leads. Whether it is still inside is `Within(path, root)`. It **concatenates**: a piece that is itself absolute does not replace the ones before it, so ask `IsAbsolute(path)` when a path may already stand on its own. A relative path keeps the `..` it cannot climb out of; nothing is asked of the disk, so `..` after a link goes back up the name",
           "Native": true
         },
         {
@@ -15389,33 +15344,6 @@
           "Returns": "XmlDocument",
           "Doc": "the file as a [`Xml`](docs/reference/globals/Xml.md) document. **The error names the file**, and the document's own declaration says what encoding it is in: this reads bytes, unlike `Load`",
           "Native": false
-        },
-        {
-          "Name": "Name",
-          "Kind": "Method",
-          "Params": 1,
-          "Signature": "(path)",
-          "Returns": "string",
-          "Doc": "`/a/b/c.js` → `c.js`",
-          "Native": true
-        },
-        {
-          "Name": "Parent",
-          "Kind": "Method",
-          "Params": 1,
-          "Signature": "(path)",
-          "Returns": "string",
-          "Doc": "`/a/b/c.js` → `/a/b`: the folder the path is in. Was `File.Directory`, which read as the `Directory` global",
-          "Native": true
-        },
-        {
-          "Name": "Relative",
-          "Kind": "Method",
-          "Params": 2,
-          "Signature": "(path, root)",
-          "Returns": "string",
-          "Doc": "`path` with `root` taken off, written with `/` on every platform; the path unchanged when there is no relative spelling, and `\"\"` for the root itself",
-          "Native": true
         },
         {
           "Name": "Rename",
@@ -15472,15 +15400,6 @@
           "Native": false
         },
         {
-          "Name": "Stem",
-          "Kind": "Method",
-          "Params": 1,
-          "Signature": "(path)",
-          "Returns": "string",
-          "Doc": "`/a/b/c.js` → `c`: the name without its extension. Was `File.BaseName`, which everywhere else is the name *with* it",
-          "Native": true
-        },
-        {
           "Name": "Trash",
           "Kind": "Method",
           "Params": 2,
@@ -15496,15 +15415,6 @@
           "Signature": "(path, callback)",
           "Returns": "{ Stop }",
           "Doc": "`callback(event, path)` — `\"Changed\"`, `\"Created\"`, `\"Deleted\"` — and answers something with a `Stop()`. A save is reported once as `\"Changed\"`: a deletion the monitor reports before a replacement is held for a moment and becomes that one change -- as does a `Created` for a path that was already there -- while a path still gone is `\"Deleted\"` after the moment",
-          "Native": true
-        },
-        {
-          "Name": "Within",
-          "Kind": "Method",
-          "Params": 2,
-          "Signature": "(path, root)",
-          "Returns": "boolean",
-          "Doc": "whether `path` is `root` or under it, by whole path components — `/a/proj2` is **not** inside `/a/proj`",
           "Native": true
         }
       ]
@@ -16795,6 +16705,101 @@
           "Signature": "(x, y)",
           "Returns": "",
           "Doc": "move the origin",
+          "Native": true
+        }
+      ]
+    },
+    {
+      "Name": "Path",
+      "Members": [
+        {
+          "Name": "Absolute",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(path)",
+          "Returns": "string",
+          "Doc": "the path resolved against the working directory",
+          "Native": true
+        },
+        {
+          "Name": "Extension",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(path)",
+          "Returns": "string",
+          "Doc": "`js` — no dot, `\"\"` when there is none",
+          "Native": true
+        },
+        {
+          "Name": "IsAbsolute",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(path)",
+          "Returns": "boolean",
+          "Doc": "whether the path stands on its own, by the **platform's** rule and not by a leading slash: `/x` on POSIX; `C:\\x`, `C:/x` and a UNC share on Windows, where `C:` and `C:x` are drive-relative. Purely lexical, so a path that does not exist yet answers like any other",
+          "Native": true
+        },
+        {
+          "Name": "IsExtension",
+          "Kind": "Method",
+          "Params": 2,
+          "Signature": "(path, ext)",
+          "Returns": "boolean",
+          "Doc": "whether the name ends in that extension, **case-insensitively**. `\"js\"` and `\".js\"` are both taken, and a suffix like `\"tar.gz\"` is refused: the extension is what [`Extension`](docs/reference/globals/Path.md) answers, which stops at the last dot",
+          "Native": true
+        },
+        {
+          "Name": "Join",
+          "Kind": "Method",
+          "Params": 2,
+          "Signature": "(...parts)",
+          "Returns": "string",
+          "Doc": "one path out of pieces, with the separator the platform uses, **and normalised**: `.` and `..` are worked out by the letters, so `Join(root, \"../../etc/x\")` answers `/etc/x` -- a name that is data cannot hide where it leads. Whether it is still inside is `Within(path, root)`. It **concatenates**: a piece that is itself absolute does not replace the ones before it, so ask `IsAbsolute(path)` when a path may already stand on its own. A relative path keeps the `..` it cannot climb out of; nothing is asked of the disk, so `..` after a link goes back up the name",
+          "Native": true
+        },
+        {
+          "Name": "Name",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(path)",
+          "Returns": "string",
+          "Doc": "`/a/b/c.js` → `c.js`",
+          "Native": true
+        },
+        {
+          "Name": "Parent",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(path)",
+          "Returns": "string",
+          "Doc": "`/a/b/c.js` → `/a/b`: the folder the path is in. Was `File.Parent`, and before it `File.Directory`, which read as the `Directory` global",
+          "Native": true
+        },
+        {
+          "Name": "Relative",
+          "Kind": "Method",
+          "Params": 2,
+          "Signature": "(path, root)",
+          "Returns": "string",
+          "Doc": "`path` with `root` taken off, written with `/` on every platform; the path unchanged when there is no relative spelling, and `\"\"` for the root itself",
+          "Native": true
+        },
+        {
+          "Name": "Stem",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(path)",
+          "Returns": "string",
+          "Doc": "`/a/b/c.js` → `c`: the name without its extension. Was `File.Stem`, and before it `File.BaseName`, which everywhere else is the name *with* it",
+          "Native": true
+        },
+        {
+          "Name": "Within",
+          "Kind": "Method",
+          "Params": 2,
+          "Signature": "(path, root)",
+          "Returns": "boolean",
+          "Doc": "whether `path` is `root` or under it, by whole path components — `/a/proj2` is **not** inside `/a/proj`",
           "Native": true
         }
       ]

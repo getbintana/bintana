@@ -24,10 +24,10 @@ export class Manifest {
      * save from writing a second manifest beside the old one.
      */
     get path() {
-        const path = File.Join(this.ide.project, "project.btp");
+        const path = Path.Join(this.ide.project, "project.btp");
         if (File.Exists(path)) return path;
 
-        const old = File.Join(this.ide.project, "project.json");
+        const old = Path.Join(this.ide.project, "project.json");
         return File.Exists(old) ? old : path;
     }
 
@@ -170,7 +170,7 @@ export class Manifest {
 
         const config = this.read();
         if (!config) {
-            Message.Warning("{0} has no project.btp to edit.", File.Name(ide.project));
+            Message.Warning("{0} has no project.btp to edit.", Path.Name(ide.project));
             return;
         }
 
@@ -218,7 +218,7 @@ export class Manifest {
             to = Metainfo.rename(ide.project, edited.Id || Metainfo.read(File.LoadXml(from)).Id, edited.Name);
         } catch (e) {
             Message.Error("project.btp was saved, but {0} could not follow it:\n{1}",
-                          File.Name(from), e.message);
+                          Path.Name(from), e.message);
             return;
         }
         this.metainfoMoved(from, to);
@@ -232,8 +232,8 @@ export class Manifest {
      */
     metainfoMoved(fromPath, toPath) {
         const ide  = this.ide;
-        const from = File.Relative(fromPath, ide.project);
-        const to   = File.Relative(toPath, ide.project);
+        const from = Path.Relative(fromPath, ide.project);
+        const to   = Path.Relative(toPath, ide.project);
 
         if (from !== to) ide.renameTab(from, to);
 
@@ -292,7 +292,7 @@ export class Manifest {
      */
     loadOrder() {
         return this.ide.files
-                   .filter((f) => File.IsExtension(f, "js")).sort();
+                   .filter((f) => Path.IsExtension(f, "js")).sort();
     }
 
     /* Answers whether `project.btp` was written: a refused field, or a file

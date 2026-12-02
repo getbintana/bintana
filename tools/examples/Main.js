@@ -12,8 +12,8 @@ function Main() {
     const args  = Application.Arguments;
     const check = args.includes("--check");
     const root  = args.find((a) => !a.startsWith("--")) ||
-                  File.Parent(File.Parent(Application.Directory));
-    const path  = File.Join(root, "examples", "README.md");
+                  Path.Parent(Path.Parent(Application.Directory));
+    const path  = Path.Join(root, "examples", "README.md");
 
     const problems = tourProblems(root);
     if (problems.length) {

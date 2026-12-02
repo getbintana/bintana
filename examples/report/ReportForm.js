@@ -122,7 +122,7 @@ class ReportForm extends Form {
         const n   = ReportView.PageCount;
 
         for (let p = 1; p <= n; p++)
-            ReportView.Save(File.Join(dir, `statement-${p}.png`), p, 2);
+            ReportView.Save(Path.Join(dir, `statement-${p}.png`), p, 2);
 
         LblStatus.Text = Locale.Text("Saved {0} page(s) in {1}", String(n), dir);
     }
@@ -133,7 +133,7 @@ class ReportForm extends Form {
      * statement of account is *for*, and it is what this example used to have to
      * apologise for not having. */
     BtnPdf_Click() {
-        const path = File.Join(Application.DataDirectory, "statement.pdf");
+        const path = Path.Join(Application.DataDirectory, "statement.pdf");
 
         ReportView.SavePdf(path);
         LblStatus.Text = Locale.Text("Saved {0} page(s) as {1}",

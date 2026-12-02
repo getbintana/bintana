@@ -169,7 +169,7 @@ word was not found.
 what it leaves behind is the documentation that would have prevented it, not a
 file describing a feature the runtime has.
 
-And a path built from a name that is data, which `File.Join` let leave the
+And a path built from a name that is data, which `Path.Join` let leave the
 folder it was joined to while the answer still looked inside it: `Join`
 normalises now, `.` and `..` worked out by the letters, so `Within` asks about
 where the path really leads. And one dialog for several files:

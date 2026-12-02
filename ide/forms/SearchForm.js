@@ -38,7 +38,7 @@ const SEARCH_LISTED = 500;
 /* What kind of icon a file gets in the results, by the names the project tree
  * uses -- so a result looks like the file it is about. */
 function searchIcon(name) {
-    const ext = File.Extension(name).toLowerCase();
+    const ext = Path.Extension(name).toLowerCase();
     if (ext === "js")   return "code";
     if (ext === "form") return "form";
     if (ext === "po" || ext === "pot") return "catalogue";
@@ -113,7 +113,7 @@ export class SearchForm extends Form {
         const was = this.filters
                     ? this.filters[Math.max(CboFiles.Index, 0)].ext : "";
 
-        const exts = [...new Set(this.searchable().map((f) => File.Extension(f).toLowerCase()))]
+        const exts = [...new Set(this.searchable().map((f) => Path.Extension(f).toLowerCase()))]
                      .filter((e) => e)
                      .sort();
 
@@ -142,7 +142,7 @@ export class SearchForm extends Form {
         const pick = this.filters[Math.max(CboFiles.Index, 0)];
         if (!pick || !pick.ext) return this.searchable();
 
-        return this.searchable().filter((f) => File.IsExtension(f, pick.ext));
+        return this.searchable().filter((f) => Path.IsExtension(f, pick.ext));
     }
 
     /*
@@ -222,7 +222,7 @@ export class SearchForm extends Form {
         for (const name of this.chosenFiles()) {
             let text;
             try {
-                text = File.Load(File.Join(this.ide.project, name));
+                text = File.Load(Path.Join(this.ide.project, name));
             } catch (e) {
                 /* A file the tree lists and the disk no longer has is not this
                  * window's business to report: the next refresh drops it. */
@@ -266,10 +266,10 @@ export class SearchForm extends Form {
         const out = [];
 
         for (const name of this.chosenFiles()) {
-            if (File.IsExtension(name, "form")) continue;
+            if (Path.IsExtension(name, "form")) continue;
             if (!opensInTab(name)) continue;
 
-            const path = File.Join(this.ide.project, name);
+            const path = Path.Join(this.ide.project, name);
             if (!File.Exists(path) || TabSet.notUtf8(path)) continue;
 
             let text;

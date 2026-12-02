@@ -158,7 +158,7 @@ function tick() {
 /* --- the server --------------------------------------------------------- */
 
 function start() {
-    page = File.Load(File.Join(Application.Directory, "dash.html"))
+    page = File.Load(Path.Join(Application.Directory, "dash.html"))
         .split("__TITLE__").join(TITLE)
         .split("__TOKEN__").join(TOKEN);
 

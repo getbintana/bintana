@@ -55,7 +55,7 @@ export class MetainfoForm extends Form {
         try {
             dlg.doc = Metainfo.load(path);
         } catch (e) {
-            Message.Error("Cannot read {0}:\n{1}", File.Name(path), e.message);
+            Message.Error("Cannot read {0}:\n{1}", Path.Name(path), e.message);
             return null;
         }
 
@@ -79,7 +79,7 @@ export class MetainfoForm extends Form {
         TxtBug.Text      = f.Bugtracker;
         TxtCats.Text     = f.Categories;
 
-        LblWhere.Text    = Locale.Text("In {0}, as AppStream metadata: what a software centre and an installer read.", File.Name(this.path));
+        LblWhere.Text    = Locale.Text("In {0}, as AppStream metadata: what a software centre and an installer read.", Path.Name(this.path));
         LblProblem.Text  = "";
     }
 
@@ -114,7 +114,7 @@ export class MetainfoForm extends Form {
 
         /* The file's name follows the id -- a metainfo called something else
          * is one nothing looks for. */
-        const wanted = File.Join(File.Parent(this.path),
+        const wanted = Path.Join(Path.Parent(this.path),
                                  Metainfo.fileName(this.config.Id));
 
         const problems = Metainfo.problems(this.doc, wanted, this.config);
@@ -126,7 +126,7 @@ export class MetainfoForm extends Form {
         /* Somebody else's file at the name the id wants is not this one's to
          * replace -- the same refusal `Metainfo.rename` makes. */
         if (wanted !== this.path && File.Exists(wanted)) {
-            LblProblem.Text = Locale.Text("{0} already exists, so this file was not moved over it.", File.Name(wanted));
+            LblProblem.Text = Locale.Text("{0} already exists, so this file was not moved over it.", Path.Name(wanted));
             return;
         }
 

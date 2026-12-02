@@ -143,7 +143,7 @@ class QuoteForm extends Form {
     showing = false;
 
     Form_Open() {
-        const path = File.Join(Application.Directory, "quote.json");
+        const path = Path.Join(Application.Directory, "quote.json");
 
         try {
             /* `Load` and not `new`: a file is read **leniently**, so a value

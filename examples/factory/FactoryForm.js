@@ -109,7 +109,7 @@ function setting(text, control) {
 
 /* The picture the project ships, for the two controls that take a file. */
 function sampleFile() {
-    return File.Join(Application.Directory, "sample.png");
+    return Path.Join(Application.Directory, "sample.png");
 }
 
 /*

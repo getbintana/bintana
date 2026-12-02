@@ -23,7 +23,7 @@ const TAG = Application.Arguments[0] ? `-${Application.Arguments[0]}` : "";
  * the IDE kept `\tmp\...` as the project and six assertions about absolute
  * and recent paths failed there (2026-11-12). */
 const TEMP = Environment.TempDirectory;
-const TMP = File.Join(TEMP, `bta-test-ide${TAG}`);
+const TMP = Path.Join(TEMP, `bta-test-ide${TAG}`);
 
 /* A path compared by its tail, whichever separator the platform wrote. */
 function endsWithPath(path, tail) {
@@ -125,7 +125,7 @@ function deleteAnswering(ide, targets) {
     const r = ide.deleteFiles(targets);
     if (!(r instanceof ConfirmForm)) return r;
     r.BtnYes.Emit("Click");
-    return targets.every((t) => !File.Exists(File.Join(ide.project, t)));
+    return targets.every((t) => !File.Exists(Path.Join(ide.project, t)));
 }
 
 function* settled(ide) {
@@ -218,7 +218,7 @@ function removeTree(dir) {
     if (!File.IsDir(dir)) return;
 
     for (const name of Directory.List(dir)) {
-        const path = File.Join(dir, name);
+        const path = Path.Join(dir, name);
         if (File.IsDir(path)) removeTree(path);
         else                  File.Delete(path);
     }
@@ -236,7 +236,7 @@ let keepExforms = false;
  * Cleanup that fails must not sink the report.
  */
 function sweep() {
-    const dirs = [TMP, File.Join(TEMP, `bta-test-ide-report${TAG}`)];
+    const dirs = [TMP, Path.Join(TEMP, `bta-test-ide-report${TAG}`)];
     if (!keepExforms) dirs.push(`${TMP}-exforms`);
     for (const dir of dirs) {
         try {
@@ -269,7 +269,7 @@ function report() {
  */
 function wipe(dir) {
     for (const name of Directory.List(dir)) {
-        const path = File.Join(dir, name);
+        const path = Path.Join(dir, name);
         try {
             if (File.IsDir(path)) wipe(path);
             File.Delete(path);
@@ -284,7 +284,7 @@ function makeChildProject() {
     Directory.Make(TMP);
     wipe(TMP);
 
-    File.Save(File.Join(TMP, "project.btp"),
+    File.Save(Path.Join(TMP, "project.btp"),
               JSON.stringify({ name: "child", id: "io.github.getbintana.test.Child",
                                startup: "Child", sources: ["Child.js"],
                                uses: ["gadgets"] }));
@@ -295,8 +295,8 @@ function makeChildProject() {
      * variable. What the IDE has to do with it is offer its components in a tab
      * of their own, which is what `p_palette` asserts below.
      */
-    Directory.Make(File.Join(TMP, "lib", "gadgets"));
-    File.Save(File.Join(TMP, "lib", "gadgets", "Dial.js"),
+    Directory.Make(Path.Join(TMP, "lib", "gadgets"));
+    File.Save(Path.Join(TMP, "lib", "gadgets", "Dial.js"),
               'class Gadget extends Widget {\n' +
               '    static Make() { return new Gadget(); }\n' +
               '    face() {}\n' +
@@ -308,13 +308,13 @@ function makeChildProject() {
               '    set Value(v) { this._v = Number(v) || 0; }\n' +
               '    turn() { this.Emit("Turn"); }\n' +
               '}\n');
-    File.Save(File.Join(TMP, "lib", "gadgets", "Dial.form"), JSON.stringify({
+    File.Save(Path.Join(TMP, "lib", "gadgets", "Dial.form"), JSON.stringify({
         format: "bintana-form/1", class: "Dial",
         properties: { Width: 140, Height: 90 },
         children: [{ type: "Label", name: "Face",
                      properties: { X: 4, Y: 4, Text: "dial" } }],
     }, null, 2));
-    File.Save(File.Join(TMP, "Child.js"),
+    File.Save(Path.Join(TMP, "Child.js"),
               'class Child extends Form {\n' +
               '    Form_Open() {\n' +
               '        Console.WriteLine("hello from the child");\n' +
@@ -324,7 +324,7 @@ function makeChildProject() {
 
     /* The project's own stylesheet: what the Style drop-down offers before the
      * theme's classes, and a file the tree has to file and open like any other. */
-    File.Save(File.Join(TMP, "app.css"),
+    File.Save(Path.Join(TMP, "app.css"),
               "/* .commented { color: red; } */\n" +
               ".danger { background-color: #c01c28; }\n" +
               ".danger:hover { background-color: #e01b24; }\n" +
@@ -332,7 +332,7 @@ function makeChildProject() {
 
     /* A .form for the designer.  At the end of the test the child really runs,
      * so this also proves that what the designer saves loads. */
-    File.Save(File.Join(TMP, "Child.form"), JSON.stringify({
+    File.Save(Path.Join(TMP, "Child.form"), JSON.stringify({
         format: "bintana-form/1",
         class: "Child",
         properties: { Text: "child", Width: 320, Height: 200 },
@@ -421,7 +421,7 @@ function* p_welcome(ide) {
      */
     const exFolder = ExampleForm.folder();
     check("the examples are found beside the shipped libraries",
-          exFolder !== "" && File.Exists(File.Join(exFolder, "hello", "project.btp")),
+          exFolder !== "" && File.Exists(Path.Join(exFolder, "hello", "project.btp")),
           exFolder);
     eq("and the welcome page offers them", ide.BtnWelcomeExample.Visible, true);
     eq("...as the File menu does", ide.MnuOpenExample.Visible, true);
@@ -441,7 +441,7 @@ function* p_welcome(ide) {
          * each a node with its examples under it, and every example in one.
          * The tour is what `examples/README.md` is written from, and
          * `tests/api.sh` holds every example folder to it. */
-        const tour = File.LoadJson(File.Join(exFolder, "tour.json"));
+        const tour = File.LoadJson(Path.Join(exFolder, "tour.json"));
         eq("...in the tour's chapters", exDlg.chapters.length, tour.chapters.length);
         eq("...the tour's order and not the alphabet's",
            exDlg.examples.map((e) => e.name).join(" "),
@@ -462,21 +462,21 @@ function* p_welcome(ide) {
         eq("an example selected again can be opened", exDlg.BtnExOpen.Enabled, true);
 
         /* A copy already there is not written over: the next one is `-2`. */
-        const exBase = File.Join(TMP, "examples");
-        Directory.Make(File.Join(exBase, "hello"));
+        const exBase = Path.Join(TMP, "examples");
+        Directory.Make(Path.Join(exBase, "hello"));
         exDlg.base = exBase;
         exDlg.describe();
-        const exCopy = File.Join(exBase, "hello-2");
+        const exCopy = Path.Join(exBase, "hello-2");
         eq("...and where its copy will go, past one already there",
            exDlg.LblExWhere.Text, Locale.Text("Will copy it to {0}", exCopy));
 
         exDlg.BtnExOpen.Click();
         yield;
         check("accepting writes the copy",
-              File.Exists(File.Join(exCopy, "project.btp")) &&
-              File.Exists(File.Join(exCopy, "Form1.form")), exCopy);
-        eq("and the copy is the project open", ide.project && File.Absolute(ide.project),
-           File.Absolute(exCopy));
+              File.Exists(Path.Join(exCopy, "project.btp")) &&
+              File.Exists(Path.Join(exCopy, "Form1.form")), exCopy);
+        eq("and the copy is the project open", ide.project && Path.Absolute(ide.project),
+           Path.Absolute(exCopy));
         eq("...with its first form on screen", ide.activeFile, "Form1.form");
 
         /* **A console example has no form, and opens on its `main`.**
@@ -494,7 +494,7 @@ function* p_welcome(ide) {
                Locale.Text("{0} (console)", `ledger · ${conDlg.chosen().level}`));
             conDlg.BtnExOpen.Click();
             yield* until(() => ide.project &&
-                File.Absolute(ide.project) === File.Absolute(File.Join(exBase, "ledger")));
+                Path.Absolute(ide.project) === Path.Absolute(Path.Join(exBase, "ledger")));
             eq("...and a console example opens on the file its main is declared in",
                ide.activeFile, "Main.js");
         }
@@ -508,7 +508,7 @@ function* p_welcome(ide) {
             bareDlg.select("webhook");
             bareDlg.BtnExOpen.Click();
             yield* until(() => ide.project &&
-                File.Absolute(ide.project) === File.Absolute(File.Join(exBase, "webhook")));
+                Path.Absolute(ide.project) === Path.Absolute(Path.Join(exBase, "webhook")));
             eq("...also when its manifest names no sources",
                ide.activeFile, "Main.js");
         }
@@ -516,7 +516,7 @@ function* p_welcome(ide) {
          * go in among them. */
         openFresh(ide, "examples/hello");
         check("a project open in the examples does not make them the base",
-              !File.Within(File.Absolute(ide.projectsBase(exFolder)), exFolder),
+              !Path.Within(Path.Absolute(ide.projectsBase(exFolder)), exFolder),
               ide.projectsBase(exFolder));
         Directory.DeleteTree(exBase);
     }
@@ -530,7 +530,7 @@ function* p_welcome(ide) {
      * at a scratch folder rather than make the real one.
      */
     eq("the default base is a folder of its own in home",
-       MainForm.defaultProjectsBase(), File.Join(Environment.HomeDirectory, "Bintana"));
+       MainForm.defaultProjectsBase(), Path.Join(Environment.HomeDirectory, "Bintana"));
     {
         const hadProject = ide.project;
         const hadBase    = Settings.Get("new.base", "");
@@ -545,19 +545,19 @@ function* p_welcome(ide) {
         }
     }
     const realDefault = MainForm.defaultProjectsBase;
-    const freshBase   = File.Join(TMP, "home-Bintana");
+    const freshBase   = Path.Join(TMP, "home-Bintana");
     MainForm.defaultProjectsBase = () => freshBase;
     try {
         check("a missing folder that is not the default is still refused",
-              !MainForm.readyBase(File.Join(TMP, "no-such-folder")) &&
-              !File.Exists(File.Join(TMP, "no-such-folder")));
+              !MainForm.readyBase(Path.Join(TMP, "no-such-folder")) &&
+              !File.Exists(Path.Join(TMP, "no-such-folder")));
         ide.BtnWelcomeExample.Click();
         const firstDlg = ide.exampleDialog;
         firstDlg.base = freshBase;
         firstDlg.BtnExOpen.Click();
         yield;
         check("the default is made the first time a copy goes in it",
-              File.Exists(File.Join(freshBase, "hello", "project.btp")), freshBase);
+              File.Exists(Path.Join(freshBase, "hello", "project.btp")), freshBase);
     } finally {
         MainForm.defaultProjectsBase = realDefault;
     }
@@ -568,7 +568,7 @@ function* p_welcome(ide) {
     openFresh(ide, "examples/hello");
     eq("opening one turns the window into the workspace", ide.Pages.Current, 1);
     check("a relative project path is made absolute",
-          File.IsAbsolute(ide.project), ide.project);
+          Path.IsAbsolute(ide.project), ide.project);
     check("and still points at the same project",
           endsWithPath(ide.project, "examples/hello"), ide.project);
 
@@ -601,7 +601,7 @@ function* p_welcome(ide) {
     eq("the menu shows one entry per remembered project",
        ide.MnuRecent.Items.length, ide.recent.length);
     check("each labelled with the project's folder",
-          ide.MnuRecent.Items[0].includes(File.Name(TMP)), ide.MnuRecent.Items[0]);
+          ide.MnuRecent.Items[0].includes(Path.Name(TMP)), ide.MnuRecent.Items[0]);
     eq("and the submenu is available", ide.MnuRecent.Enabled, true);
 
     /* The welcome page reads the same list -- one place builds it, so the two
@@ -623,7 +623,7 @@ function* p_welcome(ide) {
 
     ide.WelcomeRecent.Index = 1;
     eq("and back, which is what a list of recent projects is for",
-       ide.project, File.Absolute(TMP));
+       ide.project, Path.Absolute(TMP));
 
     const remembered = ide.recent.length;
 
@@ -637,7 +637,7 @@ function* p_welcome(ide) {
     eq("nor repeating anything", new Set(ide.recent).size, ide.recent.length);
 
     ide.MnuRecent.Click(1);
-    eq("the list survives a round trip", ide.project, File.Absolute(TMP));
+    eq("the list survives a round trip", ide.project, Path.Absolute(TMP));
 
     /* Kept in Settings, which is where anything an application remembers goes:
      * the IDE has no file-writing of its own for this. */
@@ -765,7 +765,7 @@ function* p_files(ide) {
     eq("saving disables Save again", ide.BtnSave.Enabled, false);
     eq("and disables its menu item", ide.ActSave.Enabled, false);
     check("the file really changed on disk",
-          File.Load(File.Join(TMP, "Child.js")).includes("edited hello"));
+          File.Load(Path.Join(TMP, "Child.js")).includes("edited hello"));
 
     /* A disabled command refuses to run: its accelerator is gone with it. */
     let refused = false;
@@ -1447,7 +1447,7 @@ function* p_designer(ide) {
           `${editor(ide, "Icon").Icon}`);
 
     ide.ActSave.Execute();
-    const withModal = JSON.parse(File.Load(File.Join(TMP, "Child.form")));
+    const withModal = JSON.parse(File.Load(Path.Join(TMP, "Child.form")));
     eq("and is saved with the form", withModal.properties.Modal, true);
 
 
@@ -1597,8 +1597,8 @@ function* p_designer(ide) {
      * files, drifts from the directory the moment somebody adds one -- which is
      * the same reason `EventNames()` retired a hardcoded table of widget types.
      */
-    const ideDir = File.Join(Application.Directory, "..", "..", "ide", "forms");
-    const forms  = Directory.List(ideDir).filter((f) => File.IsExtension(f, "form"));
+    const ideDir = Path.Join(Application.Directory, "..", "..", "ide", "forms");
+    const forms  = Directory.List(ideDir).filter((f) => Path.IsExtension(f, "form"));
 
     check("the walk covers every form the IDE has", forms.length >= 11, `${forms.length}`);
 
@@ -1610,21 +1610,21 @@ function* p_designer(ide) {
      * and answered *RecordForm is not defined* when a person double-clicked a
      * `.record`. The two lists can be compared, so they are.
      */
-    const ideRoot = File.Join(Application.Directory, "..", "..", "ide");
-    const listed  = new Set(File.LoadJson(File.Join(ideRoot, "project.btp")).sources);
+    const ideRoot = Path.Join(Application.Directory, "..", "..", "ide");
+    const listed  = new Set(File.LoadJson(Path.Join(ideRoot, "project.btp")).sources);
     const missing = [];
 
     for (const sub of ["forms", "modules"])
-        for (const f of Directory.List(File.Join(ideRoot, sub)))
-            if (File.IsExtension(f, "js") && !listed.has(`${sub}/${f}`))
+        for (const f of Directory.List(Path.Join(ideRoot, sub)))
+            if (Path.IsExtension(f, "js") && !listed.has(`${sub}/${f}`))
                 missing.push(`${sub}/${f}`);
 
     check("every file of the IDE is in its own sources", missing.length === 0,
           missing.join(", "));
 
     for (const entry of forms) {
-        const file = File.Stem(entry);
-        const node = JSON.parse(File.Load(File.Join(ideDir, entry)));
+        const file = Path.Stem(entry);
+        const node = JSON.parse(File.Load(Path.Join(ideDir, entry)));
 
         (function walk(n) {
             const icon = (n.properties || {}).Icon;
@@ -1852,7 +1852,7 @@ function* p_designer(ide) {
     classDlg.BtnSave_Click();
     yield;
 
-    const sheet = File.Load(File.Join(TMP, "app.css"));
+    const sheet = File.Load(Path.Join(TMP, "app.css"));
 
     check("the class is written into app.css, where it can be shared",
           /\.made-here\s*\{/.test(sheet), sheet);
@@ -2421,15 +2421,15 @@ function* p_undomemory(ide) {
 }
 
 function* p_subclass(ide) {
-    const dir = File.Join(TMP, "subclass");
+    const dir = Path.Join(TMP, "subclass");
     if (File.IsDir(dir)) Directory.DeleteTree(dir);
     Directory.Make(dir);
 
-    File.SaveJson(File.Join(dir, "project.btp"),
+    File.SaveJson(Path.Join(dir, "project.btp"),
                   { name: "subclass", id: "io.github.getbintana.test.Subclass",
                     startup: "MySub",
                     sources: ["MySub.js", "MyList.js"] });
-    File.Save(File.Join(dir, "MyList.js"),
+    File.Save(Path.Join(dir, "MyList.js"),
               "export class MyList extends ListBox {\n" +
               "    get Code() { return this._code || \"\"; }\n" +
               "    set Code(value) { this._code = value; }\n" +
@@ -2437,8 +2437,8 @@ function* p_subclass(ide) {
               "    /** a method of its own, not a property */\n" +
               "    Refill(rows) { this.Items = rows; }\n" +
               "}\n");
-    File.Save(File.Join(dir, "MySub.js"), "class MySub extends Form {\n}\n");
-    File.SaveJson(File.Join(dir, "MySub.form"), {
+    File.Save(Path.Join(dir, "MySub.js"), "class MySub extends Form {\n}\n");
+    File.SaveJson(Path.Join(dir, "MySub.form"), {
         format: "bintana-form/1",
         class: "MySub",
         properties: { Text: "subclass", Width: 360, Height: 240 },
@@ -2497,7 +2497,7 @@ function* p_subclass(ide) {
     eq("editing a base property reaches the control", list.Index, 2);
 
     ide.save();
-    const saved = File.LoadJson(File.Join(dir, "MySub.form"));
+    const saved = File.LoadJson(Path.Join(dir, "MySub.form"));
     eq("and the file still writes the subclass", saved.children[0].type, "MyList");
     eq("with the edited value", saved.children[0].properties.Index, 2);
 
@@ -2566,7 +2566,7 @@ function* p_palette(ide) {
     eq("a library's components are found", gadgets.length, 1);
     eq("...by the name a .form will use", gadgets[0].name, "Dial");
     check("...with an absolute path, so nothing project-relative matches it",
-          File.IsAbsolute(gadgets[0].file), gadgets[0].file);
+          Path.IsAbsolute(gadgets[0].file), gadgets[0].file);
     eq("...and its own declared size", `${gadgets[0].Width}x${gadgets[0].Height}`,
        "140x90");
     check("...and what its class publishes, read from the library's source",
@@ -2599,20 +2599,20 @@ function* p_palette(ide) {
           reportOffer ? reportOffer.Text : JSON.stringify(Dictionary.Keys(ide.palette.libraryButtons)));
     check("...and not for a library the project already uses",
           !ide.palette.libraryButtons.gadgets);
-    const manifestBefore = File.Load(File.Join(TMP, "project.btp"));
+    const manifestBefore = File.Load(Path.Join(TMP, "project.btp"));
     if (reportOffer) {
         reportOffer.Click();
         yield* settled(ide);
         check("pressing it names the library in uses",
-              (JSON.parse(File.Load(File.Join(TMP, "project.btp"))).uses || []).includes("report"),
-              File.Load(File.Join(TMP, "project.btp")));
+              (JSON.parse(File.Load(Path.Join(TMP, "project.btp"))).uses || []).includes("report"),
+              File.Load(Path.Join(TMP, "project.btp")));
         check("...and the palette offers its controls", !!palette(ide, "Report"),
               JSON.stringify(Dictionary.Keys(ide.palette.buttons).slice(-6)));
         eq("...on its own tab, which is the one shown",
            ide.Palette.Tabs[ide.Palette.Current], "report");
         check("...and More no longer offers it", !ide.palette.libraryButtons.report);
     }
-    File.Save(File.Join(TMP, "project.btp"), manifestBefore);
+    File.Save(Path.Join(TMP, "project.btp"), manifestBefore);
     ide.listFiles();
     yield* settled(ide);
 
@@ -2623,8 +2623,8 @@ function* p_palette(ide) {
        ide.designer.selected.__node ? ide.designer.selected.__node.type : "",
        "Dial");
     check("and leaves sources alone, since `uses` is what loads a library",
-          !File.Load(File.Join(TMP, "project.btp")).includes("Dial.js"),
-          File.Load(File.Join(TMP, "project.btp")));
+          !File.Load(Path.Join(TMP, "project.btp")).includes("Dial.js"),
+          File.Load(Path.Join(TMP, "project.btp")));
     ide.designer.deleteSelected();
     yield;
 
@@ -3464,7 +3464,7 @@ function* p_palette(ide) {
     ide.save();
     eq("saving clears the dirty flag", ide.designer.dirty, false);
 
-    const saved = JSON.parse(File.Load(File.Join(TMP, "Child.form")));
+    const saved = JSON.parse(File.Load(Path.Join(TMP, "Child.form")));
     eq("the saved form keeps its class", saved.class, "Child");
     eq("and the properties the designer never touched",
        saved.properties.Width, 320);
@@ -3524,7 +3524,7 @@ function* p_palette(ide) {
 function* p_pages(ide) {
     const was = ide.activeFile;
 
-    File.Save(File.Join(TMP, "Pager.form"), JSON.stringify({
+    File.Save(Path.Join(TMP, "Pager.form"), JSON.stringify({
         format: "bintana-form/1",
         class: "Pager",
         properties: { Text: "Pager", Width: 560, Height: 300 },
@@ -3559,7 +3559,7 @@ function* p_pages(ide) {
               children: [ { type: "Panel", name: "StA" }, { type: "Panel", name: "StB" } ] },
         ],
     }, null, 2));
-    File.Save(File.Join(TMP, "Pager.js"), "class Pager extends Form {\n}\n");
+    File.Save(Path.Join(TMP, "Pager.js"), "class Pager extends Form {\n}\n");
 
     const sideBefore = ide.SideTabs.Current;
 
@@ -3796,7 +3796,7 @@ function* p_pages(ide) {
 
     /* --- saved and run ------------------------------------------------------ */
     ide.ActSave.Execute();
-    const saved = JSON.parse(File.Load(File.Join(TMP, "Pager.form")));
+    const saved = JSON.parse(File.Load(Path.Join(TMP, "Pager.form")));
     const sb = saved.children.find((n) => n.name === "Tabs");
     eq("saved with the initial page", sb.properties.Current, 1);
     eq("and the page shown as a design value -- the one Add page left on screen",
@@ -4109,7 +4109,7 @@ function* p_preview(ide) {
  * line, and Check leaves `tests/` alone although `sources` does not list it.
  */
 function* p_tests(ide) {
-    const dir = File.Join(TMP, "tests");
+    const dir = Path.Join(TMP, "tests");
     if (File.Exists(dir)) Directory.DeleteTree(dir);
 
     const made = ide.tests.create("Invoice");
@@ -4118,10 +4118,10 @@ function* p_tests(ide) {
     eq("a name that already ends in Test is not doubled",
        ide.tests.create("OtherTest"), "tests/OtherTest.js");
     ide.closeTabByName("tests/OtherTest.js", true);
-    File.Delete(File.Join(TMP, "tests", "OtherTest.js"));
+    File.Delete(Path.Join(TMP, "tests", "OtherTest.js"));
     ide.listFiles();
 
-    File.Save(File.Join(TMP, "tests", "InvoiceTest.js"),
+    File.Save(Path.Join(TMP, "tests", "InvoiceTest.js"),
               "class InvoiceTest extends Test {\n" +
               "    testAdds() { this.Eq(1 + 1, 2); }\n" +
               "    testBroken() { this.Eq(1 + 1, 3, \"sum\"); }\n" +
@@ -4156,7 +4156,7 @@ function* p_tests(ide) {
 
     /* A test that waits is a child like a run: Stop must see it, end it, and
      * go off when it is gone. */
-    File.Save(File.Join(TMP, "tests", "SlowTest.js"),
+    File.Save(Path.Join(TMP, "tests", "SlowTest.js"),
               "class SlowTest extends Test {\n" +
               "    testSlow() { this.Until(() => false, () => {}, { Ms: 5000 }); }\n" +
               "}\n");
@@ -4168,7 +4168,7 @@ function* p_tests(ide) {
     yield* until(() => ide.tests.job === null, 300);
     eq("Stop ends the test run", ide.tests.running, false);
     eq("...and the button goes off with it", ide.ActStop.Enabled, false);
-    File.Delete(File.Join(TMP, "tests", "SlowTest.js"));
+    File.Delete(Path.Join(TMP, "tests", "SlowTest.js"));
 
     /* **Opening a project leaves no results of the last one.** The page kept
      * them: examples/plan, which has no tests, opened under the green rows of
@@ -4234,7 +4234,7 @@ function* p_arrange(ide) {
           plan.kind !== "Grid", plan.kind);
     const at = (name, x, y, w, h, extra = {}) => ({ X: x, Y: y, Width: w, Height: h, ...extra });
 
-    File.Save(File.Join(TMP, "Dialogo.form"), JSON.stringify({
+    File.Save(Path.Join(TMP, "Dialogo.form"), JSON.stringify({
         format: "bintana-form/1",
         class: "Dialogo",
         properties: { Text: "Dialogo", Width: 400, Height: 260 },
@@ -4249,7 +4249,7 @@ function* p_arrange(ide) {
             { type: "Button",  name: "BtnCancel", properties: at("", 308, 216, 80, 32, { Text: "Cancel" }) },
         ],
     }, null, 2));
-    File.Save(File.Join(TMP, "Dialogo.js"),
+    File.Save(Path.Join(TMP, "Dialogo.js"),
               "class Dialogo extends Form {\n    BtnOk_Click() {\n    }\n}\n");
 
     ide.listFiles();
@@ -4368,8 +4368,8 @@ function* p_arrange(ide) {
     eq("and nothing changed", ide.Surface.Children.length, n);
 
     ide.tabs.closeByName("Dialogo.form", true);
-    File.Delete(File.Join(TMP, "Dialogo.form"));
-    File.Delete(File.Join(TMP, "Dialogo.js"));
+    File.Delete(Path.Join(TMP, "Dialogo.form"));
+    File.Delete(Path.Join(TMP, "Dialogo.js"));
     ide.listFiles();
     if (was) ide.openNamed(was);
     yield; yield;
@@ -4907,12 +4907,12 @@ function* p_completion(ide) {
      * A loose `.js` and not a form, because that is what a namespace is mostly
      * made of: most loose classes have no `.form` at all.
      */
-    Directory.Make(File.Join(TMP, "modules"));
-    File.Save(File.Join(TMP, "modules", "Util.js"),
+    Directory.Make(Path.Join(TMP, "modules"));
+    File.Save(Path.Join(TMP, "modules", "Util.js"),
               'Namespace("Herr");\n\nHerr.Util = class Util {\n};\n');
-    File.Save(File.Join(TMP, "modules", "Otro.js"),
+    File.Save(Path.Join(TMP, "modules", "Otro.js"),
               'Namespace("Herr");\n\nHerr.Otro = class Otro {\n};\n');
-    File.Save(File.Join(TMP, "modules", "Suelto.js"), "class Suelto {\n}\n");
+    File.Save(Path.Join(TMP, "modules", "Suelto.js"), "class Suelto {\n}\n");
     ide.listFiles();
     yield;
 
@@ -4925,7 +4925,7 @@ function* p_completion(ide) {
 
     /* Declaring the namespace is not being in it: the assignment is what puts a
      * class there, and it is what the runtime will resolve. */
-    File.Save(File.Join(TMP, "modules", "Otro.js"),
+    File.Save(Path.Join(TMP, "modules", "Otro.js"),
               'Namespace("Herr");\n\nclass Otro {\n}\n');
     ide.listFiles();
     yield;
@@ -4934,10 +4934,10 @@ function* p_completion(ide) {
     check("a file that only declares it adds no member",
           !still.includes("Otro") && still.includes("Util"), JSON.stringify(still));
 
-    File.Delete(File.Join(TMP, "modules", "Util.js"));
-    File.Delete(File.Join(TMP, "modules", "Otro.js"));
-    File.Delete(File.Join(TMP, "modules", "Suelto.js"));
-    File.Delete(File.Join(TMP, "modules"));
+    File.Delete(Path.Join(TMP, "modules", "Util.js"));
+    File.Delete(Path.Join(TMP, "modules", "Otro.js"));
+    File.Delete(Path.Join(TMP, "modules", "Suelto.js"));
+    File.Delete(Path.Join(TMP, "modules"));
     ide.listFiles();
     yield;
     eq("and it goes with the files", answer("", "        Herr.").length, 0);
@@ -4955,7 +4955,7 @@ function* p_completion(ide) {
      * `Widget.PropertyNames`/`EventNames` answer for both with no control and no
      * borrowed sample from this window's menu bar.
      */
-    File.Save(File.Join(TMP, "Barra.form"), JSON.stringify({
+    File.Save(Path.Join(TMP, "Barra.form"), JSON.stringify({
         format: "bintana-form/1", class: "Barra",
         properties: { Width: 300, Height: 200 },
         actions: [{ name: "ActGo", text: "Go" }],
@@ -4965,7 +4965,7 @@ function* p_completion(ide) {
                              { name: "MnuRecent", text: "R", dynamic: true }] }],
         children: [{ type: "Label", name: "LblOne", properties: { X: 4, Y: 4 } }],
     }, null, 2));
-    File.Save(File.Join(TMP, "Barra.js"),
+    File.Save(Path.Join(TMP, "Barra.js"),
               "class Barra extends Form {\n    MnuSave_Click() { }\n}\n");
     ide.listFiles();
     ide.openInTab("Barra.js");
@@ -5002,7 +5002,7 @@ function* p_completion(ide) {
      * `this.ide.` is 509 of the 1410 `this.<field>.` here, it is a constructor
      * parameter, and no `new` names it. TypeScript infers `any` for it too.
      */
-    File.Save(File.Join(TMP, "Usa.js"),
+    File.Save(Path.Join(TMP, "Usa.js"),
               "class Usa {\n" +
               "    /** @param {Child} otro */\n" +
               "    constructor(otro) { this.otro = otro; }\n" +
@@ -5046,7 +5046,7 @@ function* p_completion(ide) {
         "class Nueva {\n    static Crear(nombre) { }\n    Hacer(a, b) { }\n}\n";
     yield* settled(ide);
     check("the class is not on disk, only in the tab",
-          !File.Load(File.Join(TMP, "Usa.js")).includes("Nueva"), "");
+          !File.Load(Path.Join(TMP, "Usa.js")).includes("Nueva"), "");
     check("a class typed into a tab and not saved is a bare name to offer",
           answer("Nue", "        const x = ").includes("Nueva"),
           JSON.stringify(answer("Nue", "        const x = ").slice(0, 5)));
@@ -5132,14 +5132,14 @@ function* p_completion(ide) {
     check("outside the function its local and its parameters are not offered",
           !outside.includes("gamma") && !outside.includes("alpha") &&
           outside.includes("TOPLEVEL"), "");
-    File.Save(File.Join(TMP, "Shared.js"), "const SHARED_THING = 1;\nfunction sharedHelper(x) { }\n");
+    File.Save(Path.Join(TMP, "Shared.js"), "const SHARED_THING = 1;\nfunction sharedHelper(x) { }\n");
     ide.listFiles();
     yield* settled(ide);
     const shared = answer("SHA", "        const s = ");
     check("another project file's top-level names are globals here",
           shared.includes("SHARED_THING") && shared.includes("sharedHelper"),
           JSON.stringify(shared.filter((n) => n.startsWith("S")).slice(0, 8)));
-    File.Delete(File.Join(TMP, "Shared.js"));
+    File.Delete(Path.Join(TMP, "Shared.js"));
     ide.listFiles();
     yield* settled(ide);
 
@@ -5158,11 +5158,11 @@ function* p_completion(ide) {
     const walk = at("        Directory.Files(d, { Recursive: true, Pat");
     check("an object being written is still that call's argument",
           walk && walk.Name === "Files" && walk.Index === 1, JSON.stringify(walk));
-    const inner = at("        File.Save(File.Join(a, ");
+    const inner = at("        File.Save(Path.Join(a, ");
     check("the innermost call is the one that answers",
           inner && inner.Name === "Join" && inner.Index === 1, JSON.stringify(inner));
     eq("a closed call is not the one the cursor is in",
-       (at("        File.Save(File.Join(a, b), ") || {}).Name, "Save");
+       (at("        File.Save(Path.Join(a, b), ") || {}).Name, "Save");
     eq("a bracket that is not a call shows nothing", at("        if (x, "), null);
     eq("a comment is not code", at("        // File.Save(p, "), null);
     const own = at("        this.go(");
@@ -5202,9 +5202,9 @@ function* p_completion(ide) {
      * test. */
     ide.closeTabByName("Usa.js", true);
     ide.closeTabByName("Barra.js", true);
-    File.Delete(File.Join(TMP, "Usa.js"));
-    File.Delete(File.Join(TMP, "Barra.js"));
-    File.Delete(File.Join(TMP, "Barra.form"));
+    File.Delete(Path.Join(TMP, "Usa.js"));
+    File.Delete(Path.Join(TMP, "Barra.js"));
+    File.Delete(Path.Join(TMP, "Barra.form"));
     ide.listFiles();
     ide.openInTab("Child.js");
     yield* settled(ide);
@@ -5492,7 +5492,7 @@ function* p_folding(ide) {
 
 function* p_handlers(ide) {
     const jsName = "Child.js";
-    const jsPath = File.Join(TMP, jsName);
+    const jsPath = Path.Join(TMP, jsName);
     const wasJs  = File.Load(jsPath);        /* put back at the end */
 
     ide.openInTab("Child.form");
@@ -5681,8 +5681,8 @@ function* p_foreign(ide) {
     /* "// cañón" with the two letters as Latin-1 bytes, and a class. */
     const latin = [0x2f, 0x2f, 0x20, 0x63, 0x61, 0xf1, 0xf3, 0x6e, 0x0a];
     for (const c of "class Latin extends Form {\n}\n") latin.push(c.charCodeAt(0));
-    const path  = File.Join(TMP, "Latin.js");
-    const fpath = File.Join(TMP, "Latin.form");
+    const path  = Path.Join(TMP, "Latin.js");
+    const fpath = Path.Join(TMP, "Latin.form");
     File.SaveBytes(path, new Bytes(latin));
     File.SaveBytes(fpath, new Bytes([0x7b, 0x22, 0xe9, 0x22, 0x3a, 0x31, 0x7d, 0x0a]));
     const hash  = File.Hash(path);
@@ -5726,7 +5726,7 @@ function* p_foreign(ide) {
     eq("and is not written either", File.Hash(fpath), fhash);
 
     /* And U+FFFD in a file that *is* UTF-8 is a character, not a verdict. */
-    File.Save(File.Join(TMP, "Replacement.js"), "// \uFFFD\n");
+    File.Save(Path.Join(TMP, "Replacement.js"), "// \uFFFD\n");
     ide.listFiles();
     ide.openInTab("Replacement.js");
     yield* settled(ide);
@@ -5735,7 +5735,7 @@ function* p_foreign(ide) {
 
     for (const n of ["Latin.js", "Latin.form", "Replacement.js"]) {
         ide.closeTabByName(n, true);
-        File.Delete(File.Join(TMP, n));
+        File.Delete(Path.Join(TMP, n));
     }
     ide.listFiles();
     yield* settled(ide);
@@ -5762,8 +5762,8 @@ function* p_prefixes(ide) {
         "}",
         "",
     ].join("\n");
-    File.Save(File.Join(TMP, "Pre.js"), SOURCE);
-    File.SaveJson(File.Join(TMP, "Pre.form"), {
+    File.Save(Path.Join(TMP, "Pre.js"), SOURCE);
+    File.SaveJson(Path.Join(TMP, "Pre.form"), {
         format: "bintana-form/1", class: "Pre",
         properties: { Width: 300, Height: 160 },
         children: [
@@ -5782,7 +5782,7 @@ function* p_prefixes(ide) {
     check("renaming a control whose name another one starts with",
           ide.designer.renameControl("Save"));
     yield* settled(ide);
-    let js = File.Load(File.Join(TMP, "Pre.js"));
+    let js = File.Load(Path.Join(TMP, "Pre.js"));
     check("moves its own handler", js.includes("Save_Click()"), js);
     check("and a bare reference to the control", js.includes("Save.Text"), js);
     check("but not a local of the same name",
@@ -5796,7 +5796,7 @@ function* p_prefixes(ide) {
     check("a name another control's handlers start with is free",
           ide.designer.renameControl("Btn"));
     yield* settled(ide);
-    js = File.Load(File.Join(TMP, "Pre.js"));
+    js = File.Load(Path.Join(TMP, "Pre.js"));
     check("and the handler comes back under it",
           js.includes("    Btn_Click()") && js.includes("Btn_Ok_Click()"), js);
     eq("...as does its bare reference", js.split("Btn.Text").length - 1, 2);
@@ -5805,7 +5805,7 @@ function* p_prefixes(ide) {
 
     for (const n of ["Pre.form", "Pre.js"]) {
         ide.closeTabByName(n, true);
-        File.Delete(File.Join(TMP, n));
+        File.Delete(Path.Join(TMP, n));
     }
     ide.listFiles();
     yield* settled(ide);
@@ -5823,14 +5823,14 @@ function* p_background(ide) {
         format: "bintana-form/1", class: cls,
         properties: { Width: 300, Height: 160 }, children,
     });
-    File.SaveJson(File.Join(TMP, "Bg.form"), form("Bg", [
+    File.SaveJson(Path.Join(TMP, "Bg.form"), form("Bg", [
         { type: "Button", name: "B", properties: { X: 10, Y: 10, Width: 80, Height: 30, Text: "b" } }]));
-    File.Save(File.Join(TMP, "Bg.js"), "class Bg extends Form {\n}\n");
-    File.SaveJson(File.Join(TMP, "Part.form"), form("Part", []));
-    File.Save(File.Join(TMP, "Part.js"), "class Part extends Component {\n}\n");
-    File.SaveJson(File.Join(TMP, "Host.form"), form("Host", [
+    File.Save(Path.Join(TMP, "Bg.js"), "class Bg extends Form {\n}\n");
+    File.SaveJson(Path.Join(TMP, "Part.form"), form("Part", []));
+    File.Save(Path.Join(TMP, "Part.js"), "class Part extends Component {\n}\n");
+    File.SaveJson(Path.Join(TMP, "Host.form"), form("Host", [
         { type: "Part", name: "P1", properties: { X: 10, Y: 10, Width: 80, Height: 30 } }]));
-    File.Save(File.Join(TMP, "Host.js"), "class Host extends Form {\n}\n");
+    File.Save(Path.Join(TMP, "Host.js"), "class Host extends Form {\n}\n");
     ide.listFiles();
 
     /* --- a rename of the tab behind ---------------------------------------- */
@@ -5852,9 +5852,9 @@ function* p_background(ide) {
     ide.save();
     yield* settled(ide);
     check("saving it does not bring the old file back",
-          !File.Exists(File.Join(TMP, "Bg.form")));
+          !File.Exists(Path.Join(TMP, "Bg.form")));
     eq("and writes the new one with its class",
-       File.LoadJson(File.Join(TMP, "Bg2.form")).class, "Bg2");
+       File.LoadJson(Path.Join(TMP, "Bg2.form")).class, "Bg2");
 
     /* --- a class renamed that the tab behind places ----------------------- */
     ide.openInTab("Host.form");
@@ -5874,11 +5874,11 @@ function* p_background(ide) {
     ide.save();
     yield* settled(ide);
     eq("and saving it keeps the new type",
-       File.LoadJson(File.Join(TMP, "Host.form")).children[0].type, "Piece");
+       File.LoadJson(Path.Join(TMP, "Host.form")).children[0].type, "Piece");
 
     for (const n of ["Bg2.form", "Bg2.js", "Piece.form", "Piece.js", "Host.form", "Host.js"]) {
         ide.closeTabByName(n, true);
-        if (File.Exists(File.Join(TMP, n))) File.Delete(File.Join(TMP, n));
+        if (File.Exists(Path.Join(TMP, n))) File.Delete(Path.Join(TMP, n));
         ide.dropSource(n);
     }
     ide.listFiles();
@@ -5887,7 +5887,7 @@ function* p_background(ide) {
 
 function* p_watch(ide) {
     const name = "Child.js";
-    const path = File.Join(TMP, name);
+    const path = Path.Join(TMP, name);
 
     ide.openInTab(name);
     yield;
@@ -6029,7 +6029,7 @@ function* p_watch(ide) {
  * show up here without this test being edited.
  */
 function* p_events(ide) {
-    const jsPath = File.Join(TMP, "Child.js");
+    const jsPath = Path.Join(TMP, "Child.js");
     const wasJs  = File.Load(jsPath);        /* put back at the end */
 
     ide.openInTab("Child.form");
@@ -6146,7 +6146,7 @@ function* p_events(ide) {
  * the one outcome worse than no jump.
  */
 function* p_goto(ide) {
-    const jsPath = File.Join(TMP, "Child.js");
+    const jsPath = Path.Join(TMP, "Child.js");
     const wasJs  = File.Load(jsPath);        /* put back at the end */
 
     /* An earlier phase left a tab open on this file, and a tab is what the
@@ -6186,7 +6186,7 @@ function* p_goto(ide) {
     /* A class the project reaches through `uses`, which lives under lib/ and is
      * in the listing like any other file of the tree. */
     const dial = nav.find("Dial");
-    /* A name inside the project, so `/` everywhere: `File.Relative` writes it so. */
+    /* A name inside the project, so `/` everywhere: `Path.Relative` writes it so. */
     eq("a class in the project's own lib/ is found too",
        dial && dial.file, "lib/gadgets/Dial.js");
 
@@ -6441,11 +6441,11 @@ function eventRows(ide) {
  */
 function* p_images(ide) {
     const shot = "shot.png";
-    const from = File.Join(Application.Directory, "..", "widgets", "images", "wide.png");
+    const from = Path.Join(Application.Directory, "..", "widgets", "images", "wide.png");
 
     /* `File.Copy` and not `Load` + `Save`: those go through a JS string, which
      * is right for source and wrong for a PNG. */
-    File.Copy(from, File.Join(TMP, shot));
+    File.Copy(from, Path.Join(TMP, shot));
     ide.listFiles();
     yield;
 
@@ -6461,9 +6461,9 @@ function* p_images(ide) {
      * directory does -- and a category that appeared only sometimes would be a
      * vocabulary with a hole in it. Dropping it there was tried and put back.
      */
-    Directory.Make(File.Join(TMP, "art"));
-    File.Copy(from, File.Join(TMP, "art", "one.png"));
-    File.Copy(from, File.Join(TMP, "art", "two.png"));
+    Directory.Make(Path.Join(TMP, "art"));
+    File.Copy(from, Path.Join(TMP, "art", "one.png"));
+    File.Copy(from, Path.Join(TMP, "art", "two.png"));
     ide.listFiles();
     yield;
 
@@ -6473,9 +6473,9 @@ function* p_images(ide) {
     check("and the images under that",
           ide.FileTree.Exists("art/one.png") && ide.FileTree.Exists("art/two.png"));
 
-    File.Delete(File.Join(TMP, "art", "one.png"));
-    File.Delete(File.Join(TMP, "art", "two.png"));
-    File.Delete(File.Join(TMP, "art"));
+    File.Delete(Path.Join(TMP, "art", "one.png"));
+    File.Delete(Path.Join(TMP, "art", "two.png"));
+    File.Delete(Path.Join(TMP, "art"));
     ide.listFiles();
     yield;
 
@@ -6533,7 +6533,7 @@ function* p_images(ide) {
     check("closing lets go of it", ImageForm.open === null);
 
     /* Put the project back. */
-    File.Delete(File.Join(TMP, shot));
+    File.Delete(Path.Join(TMP, shot));
     ide.listFiles();
     yield;
     check("and the image is gone from the tree", !ide.files.includes(shot));
@@ -6557,7 +6557,7 @@ function* p_sounds(ide) {
     /* A real WAV -- header, no samples -- and not text under that name: what
      * the tree asks the desktop is what the file *is*, and a `.wav` holding
      * text is text. */
-    File.SaveBytes(File.Join(TMP, ding), new Bytes(
+    File.SaveBytes(Path.Join(TMP, ding), new Bytes(
         [0x52, 0x49, 0x46, 0x46, 0x24, 0x00, 0x00, 0x00,   /* RIFF, 36     */
          0x57, 0x41, 0x56, 0x45,                           /* WAVE         */
          0x66, 0x6d, 0x74, 0x20, 0x10, 0x00, 0x00, 0x00,   /* fmt, 16      */
@@ -6586,7 +6586,7 @@ function* p_sounds(ide) {
     eq("and is remembered for the double click", ide.selectedOther, ding);
 
     /* Put the project back. */
-    File.Delete(File.Join(TMP, ding));
+    File.Delete(Path.Join(TMP, ding));
     ide.listFiles();
     yield;
     check("and the sound is gone from the tree", !ide.files.includes(ding));
@@ -6612,12 +6612,12 @@ function* p_sounds(ide) {
  * though they were at the root, which is what the catalogues always did.
  */
 function* p_tooldirs(ide) {
-    Directory.Make(File.Join(TMP, "forms"));
-    File.Copy(File.Join(TMP, "Child.form"), File.Join(TMP, "forms", "Aparte.form"));
-    File.Save(File.Join(TMP, "forms", "Aparte.js"),
+    Directory.Make(Path.Join(TMP, "forms"));
+    File.Copy(Path.Join(TMP, "Child.form"), Path.Join(TMP, "forms", "Aparte.form"));
+    File.Save(Path.Join(TMP, "forms", "Aparte.js"),
               "class Aparte extends Form {\n}\n");
-    Directory.Make(File.Join(TMP, "modules"));
-    File.Save(File.Join(TMP, "modules", "Util.js"), "class Util {\n}\n");
+    Directory.Make(Path.Join(TMP, "modules"));
+    File.Save(Path.Join(TMP, "modules", "Util.js"), "class Util {\n}\n");
     ide.listFiles();
     yield;
 
@@ -6636,8 +6636,8 @@ function* p_tooldirs(ide) {
      * `modules/`. Hiding the folder would then be hiding a file from the person
      * who put it there, so it comes back as a folder.
      */
-    File.Copy(File.Join(Application.Directory, "..", "widgets", "images", "wide.png"),
-              File.Join(TMP, "modules", "logo.png"));
+    File.Copy(Path.Join(Application.Directory, "..", "widgets", "images", "wide.png"),
+              Path.Join(TMP, "modules", "logo.png"));
     ide.listFiles();
     yield;
 
@@ -6661,10 +6661,10 @@ function* p_tooldirs(ide) {
     yield;
 
     /* And a folder somebody organised is always a node, tool name or not. */
-    File.Delete(File.Join(TMP, "modules", "logo.png"));
-    Directory.Make(File.Join(TMP, "src"));
-    Directory.Make(File.Join(TMP, "src", "forms"));
-    File.Save(File.Join(TMP, "src", "forms", "Suyo.js"), "class Suyo {\n}\n");
+    File.Delete(Path.Join(TMP, "modules", "logo.png"));
+    Directory.Make(Path.Join(TMP, "src"));
+    Directory.Make(Path.Join(TMP, "src", "forms"));
+    File.Save(Path.Join(TMP, "src", "forms", "Suyo.js"), "class Suyo {\n}\n");
     ide.listFiles();
     yield;
 
@@ -6672,14 +6672,14 @@ function* p_tooldirs(ide) {
           ide.FileTree.Exists("dir:src") && ide.FileTree.Exists("dir:src/forms"));
 
     /* Back to what the phases after this expect. */
-    File.Delete(File.Join(TMP, "src", "forms", "Suyo.js"));
-    File.Delete(File.Join(TMP, "src", "forms"));
-    File.Delete(File.Join(TMP, "src"));
-    File.Delete(File.Join(TMP, "forms", "Aparte.form"));
-    File.Delete(File.Join(TMP, "forms", "Aparte.js"));
-    File.Delete(File.Join(TMP, "forms"));
-    File.Delete(File.Join(TMP, "modules", "Util.js"));
-    File.Delete(File.Join(TMP, "modules"));
+    File.Delete(Path.Join(TMP, "src", "forms", "Suyo.js"));
+    File.Delete(Path.Join(TMP, "src", "forms"));
+    File.Delete(Path.Join(TMP, "src"));
+    File.Delete(Path.Join(TMP, "forms", "Aparte.form"));
+    File.Delete(Path.Join(TMP, "forms", "Aparte.js"));
+    File.Delete(Path.Join(TMP, "forms"));
+    File.Delete(Path.Join(TMP, "modules", "Util.js"));
+    File.Delete(Path.Join(TMP, "modules"));
     ide.listFiles();
     yield;
 }
@@ -6699,15 +6699,15 @@ function* p_namespaces(ide) {
      * `uses` looks first, so it is a vendored library and never a namespace --
      * asserted at the end of this phase. Which folder these sit in is arbitrary
      * here, and that is the point of the phase. */
-    Directory.Make(File.Join(TMP, "una"));
-    Directory.Make(File.Join(TMP, "otra"));
-    File.Save(File.Join(TMP, "una", "Uno.js"),
+    Directory.Make(Path.Join(TMP, "una"));
+    Directory.Make(Path.Join(TMP, "otra"));
+    File.Save(Path.Join(TMP, "una", "Uno.js"),
               'Namespace("Cosas");\n\nCosas.Uno = class Uno {\n};\n');
-    File.Save(File.Join(TMP, "otra", "Dos.js"),
+    File.Save(Path.Join(TMP, "otra", "Dos.js"),
               'Namespace("Cosas");\n\nCosas.Dos = class Dos {\n};\n');
-    File.Save(File.Join(TMP, "una", "Hondo.js"),
+    File.Save(Path.Join(TMP, "una", "Hondo.js"),
               'Namespace("Cosas.Muy");\n\nCosas.Muy.Hondo = class Hondo {\n};\n');
-    File.Save(File.Join(TMP, "otra", "Plana.js"), "class Plana {\n}\n");
+    File.Save(Path.Join(TMP, "otra", "Plana.js"), "class Plana {\n}\n");
     ide.listFiles();
     yield;
 
@@ -6758,8 +6758,8 @@ function* p_namespaces(ide) {
     check("and holds its own class", ide.FileTree.Exists("una/Hondo.js"));
 
     /* A level nobody is directly in is still a step of a name somebody wrote. */
-    File.Delete(File.Join(TMP, "una", "Uno.js"));
-    File.Delete(File.Join(TMP, "otra", "Dos.js"));
+    File.Delete(Path.Join(TMP, "una", "Uno.js"));
+    File.Delete(Path.Join(TMP, "otra", "Dos.js"));
     ide.listFiles();
     yield;
 
@@ -6783,7 +6783,7 @@ function* p_namespaces(ide) {
     yield;
 
     /* --- it is read from the code, and follows it --------------------------- */
-    File.Save(File.Join(TMP, "una", "Hondo.js"),
+    File.Save(Path.Join(TMP, "una", "Hondo.js"),
               'Namespace("Otras");\n\nOtras.Hondo = class Hondo {\n};\n');
     ide.listFiles();
     yield;
@@ -6792,10 +6792,10 @@ function* p_namespaces(ide) {
           ide.FileTree.Exists("ns:Otras") && !ide.FileTree.Exists("ns:Cosas"),
           JSON.stringify(Dictionary.Keys(ide.byKey)));
 
-    File.Delete(File.Join(TMP, "una", "Hondo.js"));
-    File.Delete(File.Join(TMP, "otra", "Plana.js"));
-    File.Delete(File.Join(TMP, "una"));
-    File.Delete(File.Join(TMP, "otra"));
+    File.Delete(Path.Join(TMP, "una", "Hondo.js"));
+    File.Delete(Path.Join(TMP, "otra", "Plana.js"));
+    File.Delete(Path.Join(TMP, "una"));
+    File.Delete(Path.Join(TMP, "otra"));
     ide.listFiles();
     yield;
 
@@ -6813,7 +6813,7 @@ function* p_namespaces(ide) {
  * something real rather than in fixtures.
  */
 function* p_selfns(ide) {
-    openFresh(ide, File.Join(Application.Directory, "..", "..", "ide"));
+    openFresh(ide, Path.Join(Application.Directory, "..", "..", "ide"));
     yield;
 
     check("its own modules are in no namespace", !ide.FileTree.Exists("ns:Ide"));
@@ -6844,20 +6844,20 @@ function* p_views(ide) {
     const blob   = "notes.bin";
     const track  = "traza.gpx";
 
-    File.Save(File.Join(TMP, readme), "# el proyecto\n");
+    File.Save(Path.Join(TMP, readme), "# el proyecto\n");
     /* Files of the project that are not one of its *kinds*: what the two views
      * used to differ about. A `.md` used to be this example and is a kind now
      * -- it opens as a document, which is `p_document` below. */
-    File.Save(File.Join(TMP, stray), "un apunte\n");
-    File.Copy(File.Join(Application.Directory, "..", "widgets", "images", "small.png"),
-              File.Join(TMP, blob));
-    File.Save(File.Join(TMP, track),
+    File.Save(Path.Join(TMP, stray), "un apunte\n");
+    File.Copy(Path.Join(Application.Directory, "..", "widgets", "images", "small.png"),
+              Path.Join(TMP, blob));
+    File.Save(Path.Join(TMP, track),
               '<?xml version="1.0"?>\n<gpx version="1.1"><trk/></gpx>\n');
 
     /* A folder of its own, with something in it: the point of the other view is
      * the shape of the directory. */
-    Directory.Make(File.Join(TMP, "notas"));
-    File.Save(File.Join(TMP, "notas", "leeme.md"), "hola\n");
+    Directory.Make(Path.Join(TMP, "notas"));
+    File.Save(Path.Join(TMP, "notas", "leeme.md"), "hola\n");
     ide.listFiles();
     yield;
 
@@ -6937,12 +6937,12 @@ function* p_views(ide) {
        Settings.Get("tree.view", -1), 0);
 
     ide.closeTabByName(stray, true);
-    File.Delete(File.Join(TMP, stray));
-    File.Delete(File.Join(TMP, readme));
-    File.Delete(File.Join(TMP, blob));
-    File.Delete(File.Join(TMP, track));
-    File.Delete(File.Join(TMP, "notas", "leeme.md"));
-    File.Delete(File.Join(TMP, "notas"));
+    File.Delete(Path.Join(TMP, stray));
+    File.Delete(Path.Join(TMP, readme));
+    File.Delete(Path.Join(TMP, blob));
+    File.Delete(Path.Join(TMP, track));
+    File.Delete(Path.Join(TMP, "notas", "leeme.md"));
+    File.Delete(Path.Join(TMP, "notas"));
     ide.listFiles();
     yield;
 }
@@ -6961,7 +6961,7 @@ function* p_document(ide) {
     const text   = "# El proyecto\n\nUn parrafo con **negrita** y un " +
                    "[enlace](Child.form) al formulario.\n\n## Notas\n\nFin.\n";
 
-    File.Save(File.Join(TMP, readme), text);
+    File.Save(Path.Join(TMP, readme), text);
     ide.listFiles();
     yield;
 
@@ -7008,7 +7008,7 @@ function* p_document(ide) {
     check("an edited document is a dirty tab", ide.tabs.liveDirty(ide.tabs.activeState()));
     ide.save();
     yield;
-    check("saved to the file", File.Load(File.Join(TMP, readme)).includes("Otro titulo"));
+    check("saved to the file", File.Load(Path.Join(TMP, readme)).includes("Otro titulo"));
 
     /* --- what a link does ---------------------------------------------------- */
     ide.Editor.Text = text;
@@ -7060,7 +7060,7 @@ function* p_document(ide) {
 
     /* Back to a clean desk for the phases after this one. */
     for (const name of [...ide.tabs.tabOrder]) ide.closeTabByName(name, true);
-    File.Delete(File.Join(TMP, readme));
+    File.Delete(Path.Join(TMP, readme));
     ide.listFiles();
     yield;
 }
@@ -7353,13 +7353,13 @@ function* p_forms(ide) {
 
     eq("creating a form succeeds", ide.createForm("Pantalla"), true);
     yield;
-    check("it wrote the .form", File.Exists(File.Join(TMP, "Pantalla.form")));
-    check("and the .js", File.Exists(File.Join(TMP, "Pantalla.js")));
+    check("it wrote the .form", File.Exists(Path.Join(TMP, "Pantalla.form")));
+    check("and the .js", File.Exists(Path.Join(TMP, "Pantalla.js")));
     check("the class file declares the class",
-          File.Load(File.Join(TMP, "Pantalla.js")).includes("class Pantalla extends Form"));
+          File.Load(Path.Join(TMP, "Pantalla.js")).includes("class Pantalla extends Form"));
 
     /* Without registering it in sources the class never loads at run time. */
-    const cfg = JSON.parse(File.Load(File.Join(TMP, "project.btp")));
+    const cfg = JSON.parse(File.Load(Path.Join(TMP, "project.btp")));
     check("the new source is registered", cfg.sources.includes("Pantalla.js"),
           JSON.stringify(cfg.sources));
 
@@ -7375,7 +7375,7 @@ function* p_forms(ide) {
     yield;                 // a just-created control has no layout until the next frame
     eq("a control can be added right away", ide.Surface.Children.length, 1);
     ide.save();
-    const reread = JSON.parse(File.Load(File.Join(TMP, "Pantalla.form")));
+    const reread = JSON.parse(File.Load(Path.Join(TMP, "Pantalla.form")));
     eq("and saved into the new file", reread.children.length, 1);
     eq("keeping its class", reread.class, "Pantalla");
 
@@ -7383,7 +7383,7 @@ function* p_forms(ide) {
     eq("so is a name that is not an identifier", ide.createForm("2cosas"), false);
     eq("and one with a space", ide.createForm("mi form"), false);
     check("nothing was written for the bad names",
-          !File.Exists(File.Join(TMP, "mi form.form")));
+          !File.Exists(Path.Join(TMP, "mi form.form")));
 
     /* The suggestion has to skip what already exists, not propose it. */
     eq("creating the suggested name works",
@@ -7398,7 +7398,7 @@ function* p_forms(ide) {
         const asked   = ide.formFiles.newForm();
         yield* until(() => asked.TxtValue.Selection !== "");
         eq("New form selects the name and not its folder",
-           asked.TxtValue.Selection, File.Name(offered));
+           asked.TxtValue.Selection, Path.Name(offered));
         check("...with the folder still in the field",
               asked.TxtValue.Text === offered, asked.TxtValue.Text);
         asked.BtnCancel.Emit("Click");
@@ -7412,20 +7412,20 @@ function* p_forms(ide) {
     yield;                 // let GTK allocate the design area
     eq("renaming a form succeeds", ide.renameForm("Pantalla", "Ventana"), true);
 
-    check("the .form moved", File.Exists(File.Join(TMP, "Ventana.form")));
-    check("the .js moved too", File.Exists(File.Join(TMP, "Ventana.js")));
+    check("the .form moved", File.Exists(Path.Join(TMP, "Ventana.form")));
+    check("the .js moved too", File.Exists(Path.Join(TMP, "Ventana.js")));
     check("and the old pair is gone",
-          !File.Exists(File.Join(TMP, "Pantalla.form")) &&
-          !File.Exists(File.Join(TMP, "Pantalla.js")));
+          !File.Exists(Path.Join(TMP, "Pantalla.form")) &&
+          !File.Exists(Path.Join(TMP, "Pantalla.js")));
 
-    const renamed = JSON.parse(File.Load(File.Join(TMP, "Ventana.form")));
+    const renamed = JSON.parse(File.Load(Path.Join(TMP, "Ventana.form")));
     eq("the .form's class field follows", renamed.class, "Ventana");
     check("the class declaration follows",
-          File.Load(File.Join(TMP, "Ventana.js")).includes("class Ventana extends Form"));
+          File.Load(Path.Join(TMP, "Ventana.js")).includes("class Ventana extends Form"));
     check("and no trace of the old name",
-          !File.Load(File.Join(TMP, "Ventana.js")).includes("Pantalla"));
+          !File.Load(Path.Join(TMP, "Ventana.js")).includes("Pantalla"));
 
-    const srcAfter = JSON.parse(File.Load(File.Join(TMP, "project.btp"))).sources;
+    const srcAfter = JSON.parse(File.Load(Path.Join(TMP, "project.btp"))).sources;
     check("sources points at the new file",
           srcAfter.includes("Ventana.js") && !srcAfter.includes("Pantalla.js"),
           JSON.stringify(srcAfter));
@@ -7440,17 +7440,17 @@ function* p_forms(ide) {
        ide.renameForm("Ventana", "3d"), false);
     eq("renaming to the same name is a no-op",
        ide.renameForm("Ventana", "Ventana"), true);
-    check("and nothing was lost", File.Exists(File.Join(TMP, "Ventana.form")));
+    check("and nothing was lost", File.Exists(Path.Join(TMP, "Ventana.form")));
 
     /* Renaming the startup form has to move "startup" as well, or the project
      * stops starting. */
-    const startupWas = JSON.parse(File.Load(File.Join(TMP, "project.btp"))).startup;
+    const startupWas = JSON.parse(File.Load(Path.Join(TMP, "project.btp"))).startup;
     eq("the startup form is the child", startupWas, "Child");
     ide.openNamed("Child.form");
     yield;                 // let GTK allocate the design area
     eq("renaming the startup form works", ide.renameForm("Child", "Main"), true);
     eq("startup follows the rename",
-       JSON.parse(File.Load(File.Join(TMP, "project.btp"))).startup, "Main");
+       JSON.parse(File.Load(Path.Join(TMP, "project.btp"))).startup, "Main");
 
     /* --- deleting ----------------------------------------------------------- */
     ide.openNamed("Ventana.form");
@@ -7460,10 +7460,10 @@ function* p_forms(ide) {
 
     eq("deleting the pair succeeds", deleteAnswering(ide, ide.pairOf("Ventana.form")), true);
     check("both files are gone",
-          !File.Exists(File.Join(TMP, "Ventana.form")) &&
-          !File.Exists(File.Join(TMP, "Ventana.js")));
+          !File.Exists(Path.Join(TMP, "Ventana.form")) &&
+          !File.Exists(Path.Join(TMP, "Ventana.js")));
     check("its source is unregistered",
-          !JSON.parse(File.Load(File.Join(TMP, "project.btp"))).sources.includes("Ventana.js"));
+          !JSON.parse(File.Load(Path.Join(TMP, "project.btp"))).sources.includes("Ventana.js"));
     check("and it left the tree", !ide.FileTree.Exists("form:Ventana"));
     /* Closing the tab lands on the next one, like a browser.  The previous IDE's
      * convention (back to `file = null`) does not apply with tabs: there is
@@ -7480,7 +7480,7 @@ function* p_forms(ide) {
      * fall through to `File.Delete` without a word. It asks now, and a delete
      * that fails is said rather than thrown. The refusal is faked because
      * whether the suite's own directory has a trash depends on the machine. */
-    const bare = File.Join(TMP, "SinPapelera.txt");
+    const bare = Path.Join(TMP, "SinPapelera.txt");
     const realTrash = File.Trash, realDelete = File.Delete, realError = Message.Error;
     const saidErr = [];
     let noTrash = null;
@@ -7523,7 +7523,7 @@ function* p_forms(ide) {
     /* --- renaming a control -------------------------------------------------
      * What this tests: that the handlers move with the control.  Button10 exists
      * to verify that a name which merely shares a prefix is left alone. */
-    File.Save(File.Join(TMP, "Refactor.form"), JSON.stringify({
+    File.Save(Path.Join(TMP, "Refactor.form"), JSON.stringify({
         format: "bintana-form/1",
         class: "Refactor",
         properties: { Text: "Refactor", Width: 300, Height: 200 },
@@ -7535,7 +7535,7 @@ function* p_forms(ide) {
         ],
     }, null, 2));
 
-    File.Save(File.Join(TMP, "Refactor.js"),
+    File.Save(Path.Join(TMP, "Refactor.js"),
               'class Refactor extends Form {\n' +
               '    Btn1_Click() {\n' +
               '        this.Btn1.Text = "ok";\n' +
@@ -7557,7 +7557,7 @@ function* p_forms(ide) {
     check("the control took the new name", byName(ide, "BtnSave") !== undefined,
           JSON.stringify(ide.Surface.Children.map((c) => c.Name)));
 
-    const refactored = File.Load(File.Join(TMP, "Refactor.js"));
+    const refactored = File.Load(Path.Join(TMP, "Refactor.js"));
     check("the handler moved with it",
           refactored.includes("BtnSave_Click()"), refactored);
     check("so did the property access",
@@ -7568,7 +7568,7 @@ function* p_forms(ide) {
           refactored.includes("Btn10_Click()") &&
           refactored.includes("this.Btn10.Text"), refactored);
 
-    const committed = JSON.parse(File.Load(File.Join(TMP, "Refactor.form")));
+    const committed = JSON.parse(File.Load(Path.Join(TMP, "Refactor.form")));
     eq("the .form was committed to disk", committed.children[0].name, "BtnSave");
     eq("so nothing is left unsaved", ide.designer.dirty, false);
 
@@ -7611,7 +7611,7 @@ function* p_forms(ide) {
           JSON.stringify(ide.Surface.Children.map((c) => c.Name)));
     eq("and the tree relabelled it", ide.WidgetTree.Text, "BtnStore (Button)");
 
-    const fromTree = File.Load(File.Join(TMP, "Refactor.js"));
+    const fromTree = File.Load(Path.Join(TMP, "Refactor.js"));
     check("with the handlers carried along, as from the grid",
           fromTree.includes("BtnStore_Click()") && !/\bBtnSave\b/.test(fromTree),
           fromTree);
@@ -7627,13 +7627,13 @@ function* p_forms(ide) {
 
     /* A new control has no handlers, and renaming it must not invent changes in
      * the code. */
-    const untouched = File.Load(File.Join(TMP, "Refactor.js"));
+    const untouched = File.Load(Path.Join(TMP, "Refactor.js"));
     palette(ide, "Label").Click();
     yield;                 // a just-created control has no layout until the next frame
     typeInto(ide, "Name", "Titulo");
     eq("a fresh control renames fine", ide.designer.selected.Name, "Titulo");
     eq("without touching the code",
-       File.Load(File.Join(TMP, "Refactor.js")), untouched);
+       File.Load(Path.Join(TMP, "Refactor.js")), untouched);
 
     /* --- double click writes the handler ------------------------------------
      * The central gesture of a RAD: double click a control and you are writing
@@ -7651,7 +7651,7 @@ function* p_forms(ide) {
      * editor, and the editor is what has to fill the area. */
     eq("the tab strip expands again for the editor", ide.Tabs.VExpand, true);
 
-    const withHandler = File.Load(File.Join(TMP, "Refactor.js"));
+    const withHandler = File.Load(Path.Join(TMP, "Refactor.js"));
     eq("an existing handler is not duplicated",
        withHandler.split("Btn10_Click").length - 1, 1);
     check("and the cursor landed on it",
@@ -7674,7 +7674,7 @@ function* p_forms(ide) {
     const freshAt = ide.designer.rectOf(fresh);
     ide.Glass_DblClick(freshAt.x + 4, freshAt.y + 4);
 
-    const written = File.Load(File.Join(TMP, "Refactor.js"));
+    const written = File.Load(Path.Join(TMP, "Refactor.js"));
     check("a missing handler is created",
           written.includes(`${freshName}_Click() {`), written);
     check("inside the class, not after it",
@@ -7692,28 +7692,28 @@ function* p_forms(ide) {
 
     /* A file the IDE cannot repair is left alone: the handler is inserted into
      * text, and writing a broken .js would cost more than the handler is worth. */
-    File.Save(File.Join(TMP, "Roto.form"), JSON.stringify({
+    File.Save(Path.Join(TMP, "Roto.form"), JSON.stringify({
         format: "bintana-form/1", class: "Roto",
         properties: { Text: "roto", Width: 200, Height: 120 },
         children: [{ type: "Button", name: "B",
                      properties: { X: 10, Y: 10, Width: 80, Height: 30, Text: "b" } }],
     }, null, 2));
-    File.Save(File.Join(TMP, "Roto.js"), "class Roto extends Form {\n  (((\n}\n");
+    File.Save(Path.Join(TMP, "Roto.js"), "class Roto extends Form {\n  (((\n}\n");
 
     ide.listFiles();
     ide.openNamed("Roto.form");
     yield;                 // let GTK allocate the design area
 
-    const brokenBefore = File.Load(File.Join(TMP, "Roto.js"));
+    const brokenBefore = File.Load(Path.Join(TMP, "Roto.js"));
     eq("a broken file refuses the handler", ide.openHandler("B", "Click"), false);
     eq("and is left exactly as it was",
-       File.Load(File.Join(TMP, "Roto.js")), brokenBefore);
+       File.Load(Path.Join(TMP, "Roto.js")), brokenBefore);
 
     /* Double clicking the background opens the form's own event. */
     ide.openNamed("Refactor.form");
     yield* settled(ide);   // GTK has to have laid it out
     ide.Glass_DblClick(280, 180);
-    const withOpen = File.Load(File.Join(TMP, "Refactor.js"));
+    const withOpen = File.Load(Path.Join(TMP, "Refactor.js"));
     check("empty space opens the form's own event",
           withOpen.includes("Form_Open() {"), withOpen);
     check("and the file survives a second insertion", parses(withOpen), withOpen);
@@ -7758,12 +7758,12 @@ function* p_forms(ide) {
           marked("GotFocus").trim() === "GotFocus", marked("GotFocus"));
 
     /* Choose one that is not the default -- the whole point of the menu. */
-    const beforeFocus = File.Load(File.Join(TMP, "Refactor.js"));
+    const beforeFocus = File.Load(Path.Join(TMP, "Refactor.js"));
     check("GotFocus is not written yet",
           !beforeFocus.includes("BtnSave_GotFocus"));
 
     ide.MnuHandler_Click(ide.handlerEvents.indexOf("GotFocus"));
-    const withFocus = File.Load(File.Join(TMP, "Refactor.js"));
+    const withFocus = File.Load(Path.Join(TMP, "Refactor.js"));
     check("choosing an event writes that handler and no other",
           withFocus.includes("BtnSave_GotFocus() {"), withFocus);
     check("and the file is still valid JavaScript", parses(withFocus), withFocus);
@@ -7779,7 +7779,7 @@ function* p_forms(ide) {
           marked("GotFocus"));
     ide.MnuHandler_Click(ide.handlerEvents.indexOf("GotFocus"));
     eq("and choosing it again writes no second copy",
-       File.Load(File.Join(TMP, "Refactor.js")).split("BtnSave_GotFocus").length - 1, 1);
+       File.Load(Path.Join(TMP, "Refactor.js")).split("BtnSave_GotFocus").length - 1, 1);
 
     /* A form with unsaved changes is saved before the .js is touched, or the two
      * files would end up describing different things. */
@@ -7798,7 +7798,7 @@ function* p_forms(ide) {
     ide.Glass_DblClick(other.X + 4, other.Y + 4);
     eq("the form was saved on the way out", ide.designing, false);
 
-    const committed2 = JSON.parse(File.Load(File.Join(TMP, "Refactor.form")));
+    const committed2 = JSON.parse(File.Load(Path.Join(TMP, "Refactor.form")));
     const movedNode  = committed2.children.find((c) => c.name === "BtnSave");
     eq("and committed before jumping to the code",
        movedNode.properties.X, fromX + 20);
@@ -7814,14 +7814,14 @@ function* p_forms(ide) {
 
     eq("creating a component succeeds", ide.createForm("Marcador", "Component"), true);
     yield;
-    check("it wrote the .form", File.Exists(File.Join(TMP, "Marcador.form")));
+    check("it wrote the .form", File.Exists(Path.Join(TMP, "Marcador.form")));
     check("and the class extends Component",
-          File.Load(File.Join(TMP, "Marcador.js")).includes("class Marcador extends Component"),
-          File.Load(File.Join(TMP, "Marcador.js")));
+          File.Load(Path.Join(TMP, "Marcador.js")).includes("class Marcador extends Component"),
+          File.Load(Path.Join(TMP, "Marcador.js")));
     check("its source is registered like any other",
-          JSON.parse(File.Load(File.Join(TMP, "project.btp"))).sources.includes("Marcador.js"));
+          JSON.parse(File.Load(Path.Join(TMP, "project.btp"))).sources.includes("Marcador.js"));
 
-    const compForm = JSON.parse(File.Load(File.Join(TMP, "Marcador.form")));
+    const compForm = JSON.parse(File.Load(Path.Join(TMP, "Marcador.form")));
     check("a component has no title: it is not a window",
           !("Text" in compForm.properties), JSON.stringify(compForm.properties));
     eq("but it does have a size", compForm.properties.Width, 200);
@@ -7883,7 +7883,7 @@ function* p_forms(ide) {
     eq("and its height", placed.Height, 60);
 
     ide.save();
-    const withComp = JSON.parse(File.Load(File.Join(TMP, "Refactor.form")));
+    const withComp = JSON.parse(File.Load(Path.Join(TMP, "Refactor.form")));
     const compNode = withComp.children.find((c) => c.name === "Marcador1");
     check("the .form got the component and not a Label",
           compNode !== undefined && compNode.type === "Marcador",
@@ -7903,7 +7903,7 @@ function* p_forms(ide) {
     typeInto(ide, "Name", "Marcador9");
     ide.save();
 
-    const renamedComp = JSON.parse(File.Load(File.Join(TMP, "Refactor.form")))
+    const renamedComp = JSON.parse(File.Load(Path.Join(TMP, "Refactor.form")))
                             .children.find((c) => c.type === "Marcador");
     eq("renaming a stand-in reaches the file", renamedComp.name, "Marcador9");
 
@@ -7921,7 +7921,7 @@ function* p_forms(ide) {
     yield;
     eq("hiding it hides the drawing", byName(ide, "Marcador9").Visible, false);
     ide.save();
-    const hiddenComp = JSON.parse(File.Load(File.Join(TMP, "Refactor.form")))
+    const hiddenComp = JSON.parse(File.Load(Path.Join(TMP, "Refactor.form")))
                            .children.find((c) => c.type === "Marcador");
     eq("and the node carries it", hiddenComp.properties.Visible, false);
 
@@ -7940,7 +7940,7 @@ function* p_forms(ide) {
     yield;
     eq("showing it again shows it", byName(ide, "Marcador9").Visible, true);
     ide.save();
-    const shownComp = JSON.parse(File.Load(File.Join(TMP, "Refactor.form")))
+    const shownComp = JSON.parse(File.Load(Path.Join(TMP, "Refactor.form")))
                           .children.find((c) => c.type === "Marcador");
     check("and shown is not written, being the default",
           !("Visible" in shownComp.properties), JSON.stringify(shownComp.properties));
@@ -7954,8 +7954,8 @@ function* p_forms(ide) {
      * whose component sat two levels down was a board with one grey `[Panel]`
      * on it, which is what the `qr` example's `QrView` did.
      */
-    File.Save(File.Join(TMP, "Nested.js"), "class Nested extends Form {\n}\n");
-    File.SaveJson(File.Join(TMP, "Nested.form"), {
+    File.Save(Path.Join(TMP, "Nested.js"), "class Nested extends Form {\n}\n");
+    File.SaveJson(Path.Join(TMP, "Nested.form"), {
         format: "bintana-form/1", class: "Nested",
         properties: { Text: "Nested", Width: 400, Height: 300 },
         children: [
@@ -7984,7 +7984,7 @@ function* p_forms(ide) {
           inside ? inside.constructor.name : "missing");
 
     ide.save();
-    const nestedFile = JSON.parse(File.Load(File.Join(TMP, "Nested.form")));
+    const nestedFile = JSON.parse(File.Load(Path.Join(TMP, "Nested.form")));
     const nestedBox  = (nestedFile.children || []).find((c) => c.name === "Box");
     check("a save keeps both of them under the panel",
           nestedBox !== undefined &&
@@ -8001,7 +8001,7 @@ function* p_forms(ide) {
      * The undo snapshot and an `Arrangement` change rebuilt the surface from the
      * same walk, and turned even a component directly on the form into one.
      */
-    File.SaveJson(File.Join(TMP, "Nested.form"), {
+    File.SaveJson(Path.Join(TMP, "Nested.form"), {
         format: "bintana-form/1", class: "Nested",
         properties: { Text: "Nested", Width: 400, Height: 300 },
         children: [
@@ -8045,7 +8045,7 @@ function* p_forms(ide) {
     ide.designer.setFormProperty("Text", "Nested edited");
     ide.designer.touch();
     ide.save();
-    const edited = JSON.parse(File.Load(File.Join(TMP, "Nested.form")));
+    const edited = JSON.parse(File.Load(Path.Join(TMP, "Nested.form")));
     eq("an edited save writes a nested component as itself", marcadores(edited), wanted);
     const insideNode = edited.children.find((c) => c.name === "Box")
                              .children.find((c) => c.name === "CompInside");
@@ -8101,7 +8101,7 @@ function* p_forms(ide) {
      * column's -- the whole keypad, and the window, came out wider. Beside it,
      * a grid of sized controls keeps the palette's size.
      */
-    File.SaveJson(File.Join(TMP, "Keypad.form"), {
+    File.SaveJson(Path.Join(TMP, "Keypad.form"), {
         format: "bintana-form/1", class: "Keypad",
         properties: { Text: "Keypad", Width: 240, Height: 200, Arrangement: "Vertical" },
         children: [
@@ -8116,7 +8116,7 @@ function* p_forms(ide) {
                            properties: { Text: "sized", Width: 60, Height: 24 } }] },
         ],
     });
-    File.Save(File.Join(TMP, "Keypad.js"), "class Keypad extends Form {\n}\n");
+    File.Save(Path.Join(TMP, "Keypad.js"), "class Keypad extends Form {\n}\n");
     ide.listFiles();
     ide.openNamed("Keypad.form");
     yield* settled(ide);
@@ -8141,8 +8141,8 @@ function* p_forms(ide) {
     eq("beside a sized control, the palette's size stands",
        JSON.stringify(ide.designer.selected.SizeRequest()), "[110,34]");
     ide.tabs.closeByName("Keypad.form", true);
-    File.Delete(File.Join(TMP, "Keypad.form"));
-    File.Delete(File.Join(TMP, "Keypad.js"));
+    File.Delete(Path.Join(TMP, "Keypad.form"));
+    File.Delete(Path.Join(TMP, "Keypad.js"));
     ide.listFiles();
 
     /*
@@ -8151,7 +8151,7 @@ function* p_forms(ide) {
      * both used to select a control out of sight: the grid filled for it and
      * nothing on the canvas said where it was.
      */
-    File.SaveJson(File.Join(TMP, "Tall.form"), {
+    File.SaveJson(Path.Join(TMP, "Tall.form"), {
         format: "bintana-form/1", class: "Tall",
         properties: { Text: "Tall", Width: 300, Height: 1400 },
         children: [
@@ -8161,7 +8161,7 @@ function* p_forms(ide) {
               properties: { Text: "far", X: 16, Y: 1300, Width: 100, Height: 24 } },
         ],
     });
-    File.Save(File.Join(TMP, "Tall.js"), "class Tall extends Form {\n}\n");
+    File.Save(Path.Join(TMP, "Tall.js"), "class Tall extends Form {\n}\n");
     ide.listFiles();
     ide.openNamed("Tall.form");
     yield* settled(ide);
@@ -8190,8 +8190,8 @@ function* p_forms(ide) {
           `ScrollY ${board.ScrollY} for ${added.Name} at ${added.X},${added.Y}`);
 
     ide.tabs.closeByName("Tall.form", true);
-    File.Delete(File.Join(TMP, "Tall.form"));
-    File.Delete(File.Join(TMP, "Tall.js"));
+    File.Delete(Path.Join(TMP, "Tall.form"));
+    File.Delete(Path.Join(TMP, "Tall.js"));
     ide.listFiles();
 
     /*
@@ -8201,7 +8201,7 @@ function* p_forms(ide) {
      * new control fell back to the corner -- on top of a label, with room free
      * beside the short one below. examples/bound, a TextBox for a new field.
      */
-    File.SaveJson(File.Join(TMP, "Crowded.form"), {
+    File.SaveJson(Path.Join(TMP, "Crowded.form"), {
         format: "bintana-form/1", class: "Crowded",
         properties: { Text: "Crowded", Width: 400, Height: 170 },
         children: [
@@ -8211,7 +8211,7 @@ function* p_forms(ide) {
             { type: "Label",   name: "CrFoot",  properties: { Text: "foot", X: 12, Y: 104, Width: 376, Height: 34 } },
         ],
     });
-    File.Save(File.Join(TMP, "Crowded.js"), "class Crowded extends Form {\n}\n");
+    File.Save(Path.Join(TMP, "Crowded.js"), "class Crowded extends Form {\n}\n");
     ide.listFiles();
     ide.openNamed("Crowded.form");
     yield* settled(ide);
@@ -8225,8 +8225,8 @@ function* p_forms(ide) {
           !ide.Surface.Children.some((c) => c !== landedIn && crowds(landedIn, c)),
           `${landedIn.Name}@${landedIn.X},${landedIn.Y} ${landedIn.Width}x${landedIn.Height}`);
     ide.tabs.closeByName("Crowded.form", true);
-    File.Delete(File.Join(TMP, "Crowded.form"));
-    File.Delete(File.Join(TMP, "Crowded.js"));
+    File.Delete(Path.Join(TMP, "Crowded.form"));
+    File.Delete(Path.Join(TMP, "Crowded.js"));
     ide.listFiles();
 
     /*
@@ -8235,7 +8235,7 @@ function* p_forms(ide) {
      * (12,12), a table filling the middle -- a Button from the palette landed
      * squarely over the first one.
      */
-    File.SaveJson(File.Join(TMP, "Full.form"), {
+    File.SaveJson(Path.Join(TMP, "Full.form"), {
         format: "bintana-form/1", class: "Full",
         properties: { Text: "Full", Width: 400, Height: 200 },
         children: [
@@ -8245,7 +8245,7 @@ function* p_forms(ide) {
             { type: "Label",    name: "FuStatus", properties: { Text: "status", X: 12, Y: 170, Width: 376, Height: 20 } },
         ],
     });
-    File.Save(File.Join(TMP, "Full.js"), "class Full extends Form {\n}\n");
+    File.Save(Path.Join(TMP, "Full.js"), "class Full extends Form {\n}\n");
     ide.listFiles();
     ide.openNamed("Full.form");
     yield* settled(ide);
@@ -8262,8 +8262,8 @@ function* p_forms(ide) {
           !ide.Surface.Children.some((c) => c !== squeezed && hidden(c)),
           `${squeezed.Name}@${squeezed.X},${squeezed.Y} ${squeezed.Width}x${squeezed.Height}`);
     ide.tabs.closeByName("Full.form", true);
-    File.Delete(File.Join(TMP, "Full.form"));
-    File.Delete(File.Join(TMP, "Full.js"));
+    File.Delete(Path.Join(TMP, "Full.form"));
+    File.Delete(Path.Join(TMP, "Full.js"));
     ide.listFiles();
 
     /*
@@ -8273,12 +8273,12 @@ function* p_forms(ide) {
      * opening the form threw "the tree already has a 'Canvas'" --
      * examples/charts, with four charts, could not be opened in the designer.
      */
-    const manifestPath = File.Join(TMP, "project.btp");
+    const manifestPath = Path.Join(TMP, "project.btp");
     const manifestWas  = File.Load(manifestPath);
     const withCharts   = JSON.parse(manifestWas);
     withCharts.uses    = [...(withCharts.uses || []), "charts"];
     File.Save(manifestPath, JSON.stringify(withCharts, null, 2));
-    File.SaveJson(File.Join(TMP, "TwoCharts.form"), {
+    File.SaveJson(Path.Join(TMP, "TwoCharts.form"), {
         format: "bintana-form/1", class: "TwoCharts",
         properties: { Text: "Two charts", Width: 600, Height: 300 },
         children: [{ type: "Panel", name: "ChartRow",
@@ -8288,7 +8288,7 @@ function* p_forms(ide) {
             { type: "Chart", name: "ChartTwo", properties: { X: 304, Y: 12, Width: 280, Height: 270 } },
         ] }],
     });
-    File.Save(File.Join(TMP, "TwoCharts.js"), "class TwoCharts extends Form {\n}\n");
+    File.Save(Path.Join(TMP, "TwoCharts.js"), "class TwoCharts extends Form {\n}\n");
     ide.listFiles();
     let twoThrew = "";
     try {
@@ -8311,8 +8311,8 @@ function* p_forms(ide) {
     eq("a click on one selects the component, not what it draws in",
        ide.designer.selected && ide.designer.selected.Name, "ChartOne");
     ide.tabs.closeByName("TwoCharts.form", true);
-    File.Delete(File.Join(TMP, "TwoCharts.form"));
-    File.Delete(File.Join(TMP, "TwoCharts.js"));
+    File.Delete(Path.Join(TMP, "TwoCharts.form"));
+    File.Delete(Path.Join(TMP, "TwoCharts.js"));
     File.Save(manifestPath, manifestWas);
     ide.listFiles();
 }
@@ -8321,10 +8321,10 @@ function* p_nested(ide) {
     /* --- tabs: multiple files open -------------------------------------- */
     /* The tests above renamed and deleted files of the project.  A fresh one is
      * built so the tab tests do not depend on the state they left behind. */
-    File.Save(File.Join(TMP, "project.btp"),
+    File.Save(Path.Join(TMP, "project.btp"),
               JSON.stringify({ name: "tabs", id: "io.github.getbintana.test.Tabs",
                                startup: "Tabs", sources: ["Tabs.js"] }));
-    File.Save(File.Join(TMP, "Tabs.form"), JSON.stringify({
+    File.Save(Path.Join(TMP, "Tabs.form"), JSON.stringify({
         format: "bintana-form/1",
         class: "Tabs",
         properties: { Text: "Tabs", Width: 300, Height: 200 },
@@ -8335,7 +8335,7 @@ function* p_nested(ide) {
               properties: { X: 120, Y: 30, Width: 80, Height: 30, Text: "cancel" } },
         ],
     }, null, 2));
-    File.Save(File.Join(TMP, "Tabs.js"),
+    File.Save(Path.Join(TMP, "Tabs.js"),
               'class Tabs extends Form {\n' +
               '    Form_Open() {\n' +
               '        Console.WriteLine("hello from tabs");\n' +
@@ -8413,8 +8413,8 @@ function* p_nested(ide) {
     eq("Tabs.js is dirty", ide.isDirty(), true);
     ide.saveAllDirty();
     check("saveAllDirty committed Tabs.js",
-          File.Load(File.Join(TMP, "Tabs.js")).includes("// dirty for saveAll"),
-          File.Load(File.Join(TMP, "Tabs.js")).slice(-60));
+          File.Load(Path.Join(TMP, "Tabs.js")).includes("// dirty for saveAll"),
+          File.Load(Path.Join(TMP, "Tabs.js")).slice(-60));
     eq("and cleared the in-memory flag",
        ide.openTabs.get("Tabs.js").dirty, false);
 
@@ -8435,7 +8435,7 @@ function* p_nested(ide) {
     /* The drag's move lives on the surface, but saveAllDirty has to switch to
      * the .form, serialise it and come back. */
     ide.saveAllDirty();
-    const formAfter = JSON.parse(File.Load(File.Join(TMP, "Tabs.form")));
+    const formAfter = JSON.parse(File.Load(Path.Join(TMP, "Tabs.form")));
     const movedOk = formAfter.children.find((c) => c.name === "Ok");
     neq("an inactive dirty .form is committed too",
         movedOk.properties.X, okXBefore);
@@ -8449,8 +8449,8 @@ function* p_nested(ide) {
      * that measuring said it costs.
      */
     const beforeUndoTabs = ide.activeFile;
-    File.Save(File.Join(TMP, "Undo1.js"), "class Undo1 {\n}\n");
-    File.Save(File.Join(TMP, "Undo2.js"), "class Undo2 {\n}\n");
+    File.Save(Path.Join(TMP, "Undo1.js"), "class Undo1 {\n}\n");
+    File.Save(Path.Join(TMP, "Undo2.js"), "class Undo2 {\n}\n");
     ide.listFiles();
     ide.openNamed("Undo1.js");
     ide.openNamed("Undo2.js");
@@ -8487,8 +8487,8 @@ function* p_nested(ide) {
      * leaving a form and coming back cost every step of history it had.
      */
     const beforeTwoForms = ide.activeFile;
-    File.Save(File.Join(TMP, "Two.js"), "class Two extends Form {\n}\n");
-    File.Save(File.Join(TMP, "Two.form"), JSON.stringify({
+    File.Save(Path.Join(TMP, "Two.js"), "class Two extends Form {\n}\n");
+    File.Save(Path.Join(TMP, "Two.form"), JSON.stringify({
         format: "bintana-form/1", class: "Two",
         properties: { Text: "Two", Width: 320, Height: 200 },
         children: [{ type: "Button", name: "Solo",
@@ -8558,7 +8558,7 @@ function* p_nested(ide) {
      * written to the file a second time.  The IDE's own MainForm went through a
      * save and came back with six controls duplicated.
      */
-    File.Save(File.Join(TMP, "MalEstilo.form"), JSON.stringify({
+    File.Save(Path.Join(TMP, "MalEstilo.form"), JSON.stringify({
         format: "bintana-form/1",
         class: "MalEstilo",
         properties: { Text: "MalEstilo", Width: 360, Height: 260 },
@@ -8571,7 +8571,7 @@ function* p_nested(ide) {
               ] },
         ],
     }, null, 2));
-    File.Save(File.Join(TMP, "MalEstilo.js"), "class MalEstilo extends Form {\n}\n");
+    File.Save(Path.Join(TMP, "MalEstilo.js"), "class MalEstilo extends Form {\n}\n");
 
     ide.listFiles();
     ide.openNamed("MalEstilo.form");
@@ -8584,7 +8584,7 @@ function* p_nested(ide) {
           ide.Surface.Children[0].constructor.name);
 
     ide.designer.save();
-    const savedRefused = JSON.parse(File.Load(File.Join(TMP, "MalEstilo.form")));
+    const savedRefused = JSON.parse(File.Load(Path.Join(TMP, "MalEstilo.form")));
     eq("so the save writes the subtree once", savedRefused.children.length, 1);
     eq("carrying the value that was refused",
        savedRefused.children[0].properties.Style, ".danger");
@@ -8600,7 +8600,7 @@ function* p_nested(ide) {
      * drawn button to the IDE's own command. In a drawing it is a note now, and
      * the designer lends the label the command would have.
      */
-    File.Save(File.Join(TMP, "Mandos.form"), JSON.stringify({
+    File.Save(Path.Join(TMP, "Mandos.form"), JSON.stringify({
         format: "bintana-form/1",
         class: "Mandos",
         properties: { Text: "Mandos", Width: 360, Height: 260 },
@@ -8616,7 +8616,7 @@ function* p_nested(ide) {
                             Icon: "folder-symbolic" } },
         ],
     }, null, 2));
-    File.Save(File.Join(TMP, "Mandos.js"),
+    File.Save(Path.Join(TMP, "Mandos.js"),
               "class Mandos extends Form {\n" +
               "    ActOpen_Execute() { this.ActOpen.Enabled = false; }\n" +
               "}\n");
@@ -8654,7 +8654,7 @@ function* p_nested(ide) {
     eq("and the grid says so", editor(ide, "Action").Text, "ActOpen");
 
     ide.designer.save();
-    const savedMandos = JSON.parse(File.Load(File.Join(TMP, "Mandos.form")));
+    const savedMandos = JSON.parse(File.Load(Path.Join(TMP, "Mandos.form")));
     eq("the save writes the command back",
        savedMandos.children.map((c) => c.properties.Action).join(","),
        "ActOpen,ActOpen");
@@ -8739,13 +8739,13 @@ function* p_nested(ide) {
        renamed.map((c) => c.Declared("Action")).join(","), "ActAbrir,ActAbrir");
     eq("and still wears its label", renamed[0].Text, "Abrir…");
 
-    const savedRenamed = JSON.parse(File.Load(File.Join(TMP, "Mandos.form")));
+    const savedRenamed = JSON.parse(File.Load(Path.Join(TMP, "Mandos.form")));
     eq("a rename is saved, like a control's",
        savedRenamed.children.map((c) => c.properties.Action).join(","), "ActAbrir,ActAbrir");
     eq("with the disabled command",
        JSON.stringify(savedRenamed.actions[2]),
        JSON.stringify({ name: "ActNuevo", text: "Nuevo", enabled: false }));
-    const mandosCode = File.Load(File.Join(TMP, "Mandos.js"));
+    const mandosCode = File.Load(Path.Join(TMP, "Mandos.js"));
     check("and the handler follows it into the code",
           mandosCode.includes("ActAbrir_Execute()") && mandosCode.includes("this.ActAbrir.Enabled")
           && !mandosCode.includes("ActOpen"), mandosCode);
@@ -8777,7 +8777,7 @@ function* p_nested(ide) {
      * A Frame on purpose: it shifts its content by the border and the label, by
      * whatever the theme decides.  That is why the designer asks the layout where
      * things ended up instead of adding X up. */
-    File.Save(File.Join(TMP, "Anidado.form"), JSON.stringify({
+    File.Save(Path.Join(TMP, "Anidado.form"), JSON.stringify({
         format: "bintana-form/1",
         class: "Anidado",
         properties: { Text: "Anidado", Width: 360, Height: 260 },
@@ -8790,7 +8790,7 @@ function* p_nested(ide) {
               ] },
         ],
     }, null, 2));
-    File.Save(File.Join(TMP, "Anidado.js"), "class Anidado extends Form {\n}\n");
+    File.Save(Path.Join(TMP, "Anidado.js"), "class Anidado extends Form {\n}\n");
 
     ide.listFiles();
     ide.openNamed("Anidado.form");
@@ -9301,7 +9301,7 @@ function* p_nested(ide) {
 
     ide.save();
     eq("and the size is what gets written",
-       JSON.parse(File.Load(File.Join(TMP, "Anidado.form"))).properties.Width, 360);
+       JSON.parse(File.Load(Path.Join(TMP, "Anidado.form"))).properties.Width, 360);
     ide.Resize(boardWas.w, boardWas.h);
     yield* settled(ide);
 
@@ -9461,7 +9461,7 @@ function* p_nested(ide) {
     ide.designer.select(null);
 
     ide.save();
-    const savedNest = JSON.parse(File.Load(File.Join(TMP, "Anidado.form")));
+    const savedNest = JSON.parse(File.Load(Path.Join(TMP, "Anidado.form")));
     eq("the saved tree keeps its nesting", savedNest.children[0].children.length, 2);
     eq("with the nested move persisted, still parent-relative",
        savedNest.children[0].children.find((c) => c.name === "Inner").properties.X,
@@ -9471,22 +9471,22 @@ function* p_nested(ide) {
 
 function* p_projects(ide) {
     /* --- creating a project ------------------------------------------------ */
-    const NEWPROJ = File.Join(TEMP, "bta-test-ide-nuevo");
+    const NEWPROJ = Path.Join(TEMP, "bta-test-ide-nuevo");
     removeTree(NEWPROJ);
     Directory.Make(NEWPROJ);
 
     eq("creating a project succeeds", ide.createProject(NEWPROJ), true);
     yield;
-    check("it has a project.btp", File.Exists(File.Join(NEWPROJ, "project.btp")));
+    check("it has a project.btp", File.Exists(Path.Join(NEWPROJ, "project.btp")));
     /* In `forms/` from the start: the shape a project would be tidied into
       * later anyway, and starting there is what keeps it from being a special
       * case that only later files follow. */
     check("and a startup form, in its own folder",
-          File.Exists(File.Join(NEWPROJ, "forms", "Form1.form")));
+          File.Exists(Path.Join(NEWPROJ, "forms", "Form1.form")));
     check("with its code beside it",
-          File.Exists(File.Join(NEWPROJ, "forms", "Form1.js")));
+          File.Exists(Path.Join(NEWPROJ, "forms", "Form1.js")));
 
-    const newCfg = JSON.parse(File.Load(File.Join(NEWPROJ, "project.btp")));
+    const newCfg = JSON.parse(File.Load(Path.Join(NEWPROJ, "project.btp")));
     eq("the startup class matches the form", newCfg.startup, "Form1");
     eq("the class is still the bare name, since a folder is not a namespace",
        newCfg.startup, "Form1");
@@ -9505,15 +9505,15 @@ function* p_projects(ide) {
 
     /* The folder does not have to exist: the dialog lets one type a new name, and
      * the IDE creates it. */
-    const FRESH = File.Join(TEMP, "bta-test-ide-fresco");
+    const FRESH = Path.Join(TEMP, "bta-test-ide-fresco");
     removeTree(FRESH);      /* a run that failed here would leave one behind */
     check("the target does not exist yet", !File.Exists(FRESH));
     eq("creating a project makes the folder",
        ide.startProject(FRESH, "", false, "io.github.getbintana.Fresh"), true);
     check("the folder is there now", File.IsDir(FRESH));
-    check("with a project inside", File.Exists(File.Join(FRESH, "project.btp")));
+    check("with a project inside", File.Exists(Path.Join(FRESH, "project.btp")));
     eq("and the application id it was created with",
-       File.LoadJson(File.Join(FRESH, "project.btp")).id,
+       File.LoadJson(Path.Join(FRESH, "project.btp")).id,
        "io.github.getbintana.Fresh");
 
     /*
@@ -9525,22 +9525,22 @@ function* p_projects(ide) {
      * open what the IDE just wrote, which is the whole promise of creating it
      * through the record.
      */
-    const CONSOLE = File.Join(TEMP, "bta-test-ide-consola");
+    const CONSOLE = Path.Join(TEMP, "bta-test-ide-consola");
     removeTree(CONSOLE);
     eq("creating a console project succeeds",
        ide.startProject(CONSOLE, "", true), true);
 
-    const consoleCfg = File.LoadJson(File.Join(CONSOLE, "project.btp"));
+    const consoleCfg = File.LoadJson(Path.Join(CONSOLE, "project.btp"));
     eq("it declares the function the runtime calls", consoleCfg.main, "Main");
     check("and no startup form to open", !consoleCfg.startup,
           JSON.stringify(consoleCfg.startup));
     check("its source is registered", consoleCfg.sources.includes("Main.js"),
           JSON.stringify(consoleCfg.sources));
     check("the file is there, at the root and not in forms/",
-          File.Exists(File.Join(CONSOLE, "Main.js")));
-    check("with no form beside it", !File.IsDir(File.Join(CONSOLE, "forms")));
+          File.Exists(Path.Join(CONSOLE, "Main.js")));
+    check("with no form beside it", !File.IsDir(Path.Join(CONSOLE, "forms")));
     check("and no stylesheet it has no use for",
-          !File.Exists(File.Join(CONSOLE, "app.css")));
+          !File.Exists(Path.Join(CONSOLE, "app.css")));
 
     eq("the IDE switched to it", ide.project, CONSOLE);
     eq("and opened the one file there is", ide.activeFile, "Main.js");
@@ -9561,7 +9561,7 @@ function* p_projects(ide) {
           said.some((l) => l.includes("Hello from")), JSON.stringify(said));
 
     /* But if a file already holds that name, it is not overwritten. */
-    const CLASH = File.Join(TEMP, "bta-test-ide-archivo");
+    const CLASH = Path.Join(TEMP, "bta-test-ide-archivo");
     File.Save(CLASH, "not a folder at all");
     eq("an existing file is not turned into a project",
        ide.startProject(CLASH), false);
@@ -9572,7 +9572,7 @@ function* p_projects(ide) {
      * fields around. */
     check("a project without a description has no such key",
           !("description" in
-            JSON.parse(File.Load(File.Join(FRESH, "project.btp")))));
+            JSON.parse(File.Load(Path.Join(FRESH, "project.btp")))));
     removeTree(FRESH);
 
     /*
@@ -9606,7 +9606,7 @@ function* p_projects(ide) {
     np.TxtName.Text = "MiApp";
     /* Showing the path before accepting avoids finding it out afterwards. */
     check("it spells out the path it will create",
-          np.LblHint.Text.includes(File.Join("/tmp", "MiApp")), np.LblHint.Text);
+          np.LblHint.Text.includes(Path.Join("/tmp", "MiApp")), np.LblHint.Text);
     eq("and now there is something to create", np.BtnCreate.Enabled, true);
 
     /*
@@ -9703,7 +9703,7 @@ function* p_projects(ide) {
      */
     const npHome = NewProjectForm.ask("", () => {});
     eq("with no folder named it starts at ~/Bintana",
-       npHome.TxtBase.Text, File.Join(Environment.HomeDirectory, "Bintana"));
+       npHome.TxtBase.Text, Path.Join(Environment.HomeDirectory, "Bintana"));
     eq("and the hint is one line, so a path cannot widen the dialog",
        npHome.LblHint.Ellipsize, true);
     npHome.TxtName.Text = "AVeryLongProjectNameThatWouldOtherwiseStretchIt";
@@ -9749,16 +9749,16 @@ function* p_projects(ide) {
 
     /* The description goes into project.btp, and with no description the key is
      * not written: a project has no reason to carry empty fields. */
-    const DESCED = File.Join(TEMP, "bta-test-ide-desc");
+    const DESCED = Path.Join(TEMP, "bta-test-ide-desc");
     eq("creating with a description works",
        ide.startProject(DESCED, "a test project"), true);
     eq("and it lands in project.btp",
-       JSON.parse(File.Load(File.Join(DESCED, "project.btp"))).description,
+       JSON.parse(File.Load(Path.Join(DESCED, "project.btp"))).description,
        "a test project");
     /* A version from the start, the one the metainfo's first release says:
      * a project with none named its installer `…-0.0-…`. */
     eq("a new project starts at version 0.1.0",
-       JSON.parse(File.Load(File.Join(DESCED, "project.btp"))).version, "0.1.0");
+       JSON.parse(File.Load(Path.Join(DESCED, "project.btp"))).version, "0.1.0");
     removeTree(DESCED);
 
     removeTree(NEWPROJ);
@@ -9776,7 +9776,7 @@ function* p_projects(ide) {
      * IDE could not open its own MainForm, in a project whose whole premise is
      * that it is written in itself.
      */
-    File.Save(File.Join(TMP, "Elastic.form"), JSON.stringify({
+    File.Save(Path.Join(TMP, "Elastic.form"), JSON.stringify({
         format: "bintana-form/1",
         class: "Elastic",
         properties: { Text: "Elastic", Width: 400, Height: 300, Arrangement: "Vertical", Spacing: 7, Margin: 5, Padding: "40", Radius: 2, Border: "10px solid #ff0000" },
@@ -9789,7 +9789,7 @@ function* p_projects(ide) {
             { type: "Label", name: "Foot", properties: { Text: "foot" } },
         ],
     }, null, 2));
-    File.Save(File.Join(TMP, "Elastic.js"), "class Elastic extends Form {\n}\n");
+    File.Save(Path.Join(TMP, "Elastic.js"), "class Elastic extends Form {\n}\n");
 
     ide.listFiles();
     ide.openNamed("Elastic.form");
@@ -10012,7 +10012,7 @@ function* p_projects(ide) {
     /* And what is saved has no X/Y for a box's children: the serialiser already
      * knew that, and now the designer agrees with it. */
     ide.ActSave.Execute();
-    const elastic = JSON.parse(File.Load(File.Join(TMP, "Elastic.form")));
+    const elastic = JSON.parse(File.Load(Path.Join(TMP, "Elastic.form")));
 
     eq("the form keeps its arrangement", elastic.properties.Arrangement, "Vertical");
     eq("the new order is what was written",
@@ -10126,7 +10126,7 @@ function* p_projects(ide) {
     /* All of it survives the round trip, which is what makes it designable at
      * all: tab names had nowhere to live in a .form until Tabs existed. */
     ide.ActSave.Execute();
-    const withBoxes = JSON.parse(File.Load(File.Join(TMP, "Elastic.form")));
+    const withBoxes = JSON.parse(File.Load(Path.Join(TMP, "Elastic.form")));
     const savedBook = withBoxes.children.find((n) => n.type === "Notebook");
     const savedPane = withBoxes.children.find((n) => n.type === "Split");
 
@@ -10351,7 +10351,7 @@ function* p_projects(ide) {
     /* All of it survives the round trip, and a layer carries no coordinates --
      * which is what the file already did silently and the grid now says. */
     ide.ActSave.Execute();
-    const withStack = JSON.parse(File.Load(File.Join(TMP, "Elastic.form")));
+    const withStack = JSON.parse(File.Load(Path.Join(TMP, "Elastic.form")));
     const savedTile = withStack.children.find((n) => n.type === "Overlay");
 
     const savedShaped = withStack.children.find((n) => n.type === "AspectFrame");
@@ -10375,7 +10375,7 @@ function* p_projects(ide) {
      */
     /* A real one this time: a .form and a class declaring itself a Component,
      * which is what makes the IDE recognise it as one. */
-    File.Save(File.Join(TMP, "Stepper.form"), JSON.stringify({
+    File.Save(Path.Join(TMP, "Stepper.form"), JSON.stringify({
         format: "bintana-form/1", class: "Stepper",
         properties: { Width: 180, Height: 34 },
         children: [{ type: "Label", name: "Shown",
@@ -10388,7 +10388,7 @@ function* p_projects(ide) {
      * say them, and until it could the IDE answered with Widget's mouse events,
      * a text field, and nothing for the translator.
      */
-    File.Save(File.Join(TMP, "Stepper.js"),
+    File.Save(Path.Join(TMP, "Stepper.js"),
               'class Stepper extends Component {\n' +
               '    static Events         = ["Change"];\n' +
               '    static Options        = { Step: ["1", "5", "10"] };\n' +
@@ -10403,7 +10403,7 @@ function* p_projects(ide) {
               '    get Readonly() { return !!this._ro; }\n' +
               '}\n');
 
-    File.Save(File.Join(TMP, "WithComp.form"), JSON.stringify({
+    File.Save(Path.Join(TMP, "WithComp.form"), JSON.stringify({
         format: "bintana-form/1",
         class: "WithComp",
         properties: { Text: "WithComp", Width: 400, Height: 300 },
@@ -10415,7 +10415,7 @@ function* p_projects(ide) {
               properties: { X: 20, Y: 80, Width: 100, Height: 24, Text: "plain" } },
         ],
     }, null, 2));
-    File.Save(File.Join(TMP, "WithComp.js"), "class WithComp extends Form {\n}\n");
+    File.Save(Path.Join(TMP, "WithComp.js"), "class WithComp extends Form {\n}\n");
 
     ide.listFiles();
     ide.openNamed("WithComp.form");
@@ -10465,8 +10465,8 @@ function* p_projects(ide) {
      * with -- the desktop's first and the project's own SVG behind it -- so the
      * canvas, the tree and the palette cannot come to disagree about it.
      */
-    File.Save(File.Join(TMP, "Blank.js"), "class Blank extends Component {\n}\n");
-    File.SaveJson(File.Join(TMP, "Blank.form"), {
+    File.Save(Path.Join(TMP, "Blank.js"), "class Blank extends Component {\n}\n");
+    File.SaveJson(Path.Join(TMP, "Blank.form"), {
         format: "bintana-form/1", class: "Blank",
         properties: { Width: 120, Height: 30 }, children: [],
     });
@@ -10490,8 +10490,8 @@ function* p_projects(ide) {
      * `p_running` runs this project for real, which is what catches it. */
     blank.Delete();
     ide.dropSource("Blank.js");
-    File.Delete(File.Join(TMP, "Blank.js"));
-    File.Delete(File.Join(TMP, "Blank.form"));
+    File.Delete(Path.Join(TMP, "Blank.js"));
+    File.Delete(Path.Join(TMP, "Blank.form"));
     ide.listFiles();
     yield* settled(ide);
 
@@ -10581,7 +10581,7 @@ function* p_projects(ide) {
     ide.designer.touch();
     ide.ActSave.Execute();
 
-    const kept = JSON.parse(File.Load(File.Join(TMP, "WithComp.form")));
+    const kept = JSON.parse(File.Load(Path.Join(TMP, "WithComp.form")));
     eq("saved back as the component it is", kept.children[0].type, "Stepper");
     eq("keeping the value the grid gave it", kept.children[0].properties.Value, 12);
     eq("and the one it was given for the first time",
@@ -10595,7 +10595,7 @@ function* p_projects(ide) {
      * so examples/composites' `Suggest`, in a vertical panel with no size of
      * its own, came out of its first save with a floor of 360.
      */
-    File.Save(File.Join(TMP, "BoxComp.form"), JSON.stringify({
+    File.Save(Path.Join(TMP, "BoxComp.form"), JSON.stringify({
         format: "bintana-form/1", class: "BoxComp",
         properties: { Text: "BoxComp", Width: 400, Height: 300 },
         children: [{ type: "Panel", name: "Column",
@@ -10605,14 +10605,14 @@ function* p_projects(ide) {
                          { type: "Stepper", name: "Sized", properties: { Width: 220 } },
                      ] }],
     }, null, 2));
-    File.Save(File.Join(TMP, "BoxComp.js"), "class BoxComp extends Form {\n}\n");
+    File.Save(Path.Join(TMP, "BoxComp.js"), "class BoxComp extends Form {\n}\n");
     ide.listFiles();
     ide.openNamed("BoxComp.form");
     yield; yield;
     byName(ide, "Sized").Resize(240, 34);
     ide.designer.touch();
     ide.ActSave.Execute();
-    const boxed = JSON.parse(File.Load(File.Join(TMP, "BoxComp.form"))).children[0].children;
+    const boxed = JSON.parse(File.Load(Path.Join(TMP, "BoxComp.form"))).children[0].children;
     check("a stand-in in a box is saved with no size nobody gave it",
           !("Width" in boxed[0].properties) && !("Height" in boxed[0].properties),
           JSON.stringify(boxed[0].properties));
@@ -10634,8 +10634,8 @@ function* p_projects(ide) {
     ide.tabs.switchTo("BoxComp.form");
     yield;
     ide.tabs.closeByName("BoxComp.form", true);
-    File.Delete(File.Join(TMP, "BoxComp.form"));
-    File.Delete(File.Join(TMP, "BoxComp.js"));
+    File.Delete(Path.Join(TMP, "BoxComp.form"));
+    File.Delete(Path.Join(TMP, "BoxComp.js"));
     ide.listFiles();
     ide.tabs.switchTo("WithComp.form");
     yield;
@@ -10670,10 +10670,10 @@ function* p_projects(ide) {
      * not be designed.  This opens the real file -- boxes, splits, a notebook, an
      * overlay, a row list and a menu bar -- and asks the designer to lay it out.
      */
-    const selfPath = File.Join(Application.Directory, "..", "..", "ide", "forms", "MainForm.form");
-    File.Save(File.Join(TMP, "SelfDesign.form"),
+    const selfPath = Path.Join(Application.Directory, "..", "..", "ide", "forms", "MainForm.form");
+    File.Save(Path.Join(TMP, "SelfDesign.form"),
               File.Load(selfPath).replace('"class": "MainForm"', '"class": "SelfDesign"'));
-    File.Save(File.Join(TMP, "SelfDesign.js"), "class SelfDesign extends Form {\n}\n");
+    File.Save(Path.Join(TMP, "SelfDesign.js"), "class SelfDesign extends Form {\n}\n");
 
     ide.listFiles();
     ide.openNamed("SelfDesign.form");
@@ -10839,7 +10839,7 @@ function* p_projects(ide) {
     ide.designer.keyPress("Down", false, false);
     ide.ActSave.Execute();
 
-    const selfSaved = JSON.parse(File.Load(File.Join(TMP, "SelfDesign.form")));
+    const selfSaved = JSON.parse(File.Load(Path.Join(TMP, "SelfDesign.form")));
 
     /* Deep, like byName above: this file keeps its controls two containers down
      * now, and what is being asked about is the control, not where it sits. */
@@ -10900,7 +10900,7 @@ function* p_projects(ide) {
      * has no widget for used to be dropped on save -- `menus` above all, which is
      * unreconstructable: a GMenu has no nesting left, and its separators are
      * section boundaries.  Losing them was silent, which is what made it bad. */
-    File.Save(File.Join(TMP, "Menued.form"), JSON.stringify({
+    File.Save(Path.Join(TMP, "Menued.form"), JSON.stringify({
         format: "bintana-form/1",
         class: "Menued",
         properties: { Text: "Menued", Width: 300, Height: 200 },
@@ -10916,7 +10916,7 @@ function* p_projects(ide) {
               properties: { X: 10, Y: 10, Width: 80, Height: 30, Text: "b" } },
         ],
     }, null, 2));
-    File.Save(File.Join(TMP, "Menued.js"), "class Menued extends Form {\n}\n");
+    File.Save(Path.Join(TMP, "Menued.js"), "class Menued extends Form {\n}\n");
 
     ide.listFiles();
     ide.openNamed("Menued.form");
@@ -10929,7 +10929,7 @@ function* p_projects(ide) {
     eq("the form is dirty after the edit", ide.designer.dirty, true);
 
     ide.ActSave.Execute();
-    const menued = JSON.parse(File.Load(File.Join(TMP, "Menued.form")));
+    const menued = JSON.parse(File.Load(Path.Join(TMP, "Menued.form")));
 
     eq("the edit was saved", menued.children[0].properties.X, 14);
     check("and the menus are still there", Array.isArray(menued.menus), JSON.stringify(menued));
@@ -11018,8 +11018,8 @@ function* p_menus(ide) {
     yield;
     eq("clicking it opens the code", ide.activeFile, "Menued.js");
     check("with the handler of the item, under the name the form gave it",
-          File.Load(File.Join(TMP, "Menued.js")).includes("MnuA_Click()"),
-          File.Load(File.Join(TMP, "Menued.js")));
+          File.Load(Path.Join(TMP, "Menued.js")).includes("MnuA_Click()"),
+          File.Load(Path.Join(TMP, "Menued.js")));
 
     ide.openNamed("Menued.form");
     yield;
@@ -11129,7 +11129,7 @@ function* p_menus(ide) {
     eq("and editing the menus dirties the form", ide.designer.dirty, true);
 
     ide.ActSave.Execute();
-    const withMenus = JSON.parse(File.Load(File.Join(TMP, "Menued.form")));
+    const withMenus = JSON.parse(File.Load(Path.Join(TMP, "Menued.form")));
     eq("saving writes them", withMenus.menus[0].children.length, 4);
 
     /* Undo covers them: they live in the node, not on the surface, and a
@@ -11192,7 +11192,7 @@ function* p_menus(ide) {
     ide.menuEditor.Tree_Activate();
     yield;
 
-    const menuCode = File.Load(File.Join(TMP, "Menued.js"));
+    const menuCode = File.Load(Path.Join(TMP, "Menued.js"));
     check("double clicking an item writes its handler",
           menuCode.includes("MnuA_Click()"), menuCode);
     eq("and leaves the designer for the code", ide.activeFile, "Menued.js");
@@ -11242,7 +11242,7 @@ function* p_folders(ide) {
      * class, because a folder is only a folder until someone says otherwise. */
     eq("a form can be created in a folder", ide.createForm("Suelto/Plano"), true);
     yield;
-    const planoJs = File.Load(File.Join(TMP, "Suelto", "Plano.js"));
+    const planoJs = File.Load(Path.Join(TMP, "Suelto", "Plano.js"));
     check("with no namespace unless it was asked for",
           !planoJs.includes("Namespace("), planoJs);
     eq("so its class is the bare name",
@@ -11267,12 +11267,12 @@ function* p_folders(ide) {
     yield;
 
     check("the files went into the folder",
-          File.Exists(File.Join(TMP, "Widgets", "Marco.form")) &&
-          File.Exists(File.Join(TMP, "Widgets", "Marco.js")));
+          File.Exists(Path.Join(TMP, "Widgets", "Marco.form")) &&
+          File.Exists(Path.Join(TMP, "Widgets", "Marco.js")));
     check("the scan lists it by path", ide.files.includes("Widgets/Marco.form"),
           JSON.stringify(ide.files));
     check("sources carries the folder too",
-          JSON.parse(File.Load(File.Join(TMP, "project.btp")))
+          JSON.parse(File.Load(Path.Join(TMP, "project.btp")))
               .sources.includes("Widgets/Marco.js"));
 
     /*
@@ -11300,7 +11300,7 @@ function* p_folders(ide) {
 
     /* The folder became the namespace, which is a fact about the code and not
      * about the directory: the prologue is what makes it true. */
-    const marcoJs = File.Load(File.Join(TMP, "Widgets", "Marco.js"));
+    const marcoJs = File.Load(Path.Join(TMP, "Widgets", "Marco.js"));
     check("the code declares the namespace",
           marcoJs.includes('Namespace("Widgets")'), marcoJs);
     check("and assigns the class into it",
@@ -11308,7 +11308,7 @@ function* p_folders(ide) {
     check("which is still valid JavaScript", parses(marcoJs), marcoJs);
 
     eq("the .form is keyed by the qualified name",
-       JSON.parse(File.Load(File.Join(TMP, "Widgets", "Marco.form"))).class,
+       JSON.parse(File.Load(Path.Join(TMP, "Widgets", "Marco.form"))).class,
        "Widgets.Marco");
     eq("and the IDE reads it back from the code",
        ide.qualifiedName("Widgets/Marco.form"), "Widgets.Marco");
@@ -11385,7 +11385,7 @@ function* p_folders(ide) {
     ide.Glass_DblClick(btnAt.x + 4, btnAt.y + 4);
 
     eq("the handler went to the code beside the form", ide.activeFile, "Widgets/Marco.js");
-    const handlerJs = File.Load(File.Join(TMP, "Widgets", "Marco.js"));
+    const handlerJs = File.Load(Path.Join(TMP, "Widgets", "Marco.js"));
     check("and was written there",
           handlerJs.includes(`${folderBtn.Name}_Click`), handlerJs);
     check("inside the namespaced class, which is still valid",
@@ -11396,19 +11396,19 @@ function* p_folders(ide) {
     yield;                 // let GTK allocate the design area
     eq("renaming keeps the folder", ide.renameForm("Widgets.Marco", "Cuadro"), true);
     check("both files moved inside it",
-          File.Exists(File.Join(TMP, "Widgets", "Cuadro.form")) &&
-          File.Exists(File.Join(TMP, "Widgets", "Cuadro.js")) &&
-          !File.Exists(File.Join(TMP, "Widgets", "Marco.form")));
+          File.Exists(Path.Join(TMP, "Widgets", "Cuadro.form")) &&
+          File.Exists(Path.Join(TMP, "Widgets", "Cuadro.js")) &&
+          !File.Exists(Path.Join(TMP, "Widgets", "Marco.form")));
     check("and sources followed",
-          JSON.parse(File.Load(File.Join(TMP, "project.btp")))
+          JSON.parse(File.Load(Path.Join(TMP, "project.btp")))
               .sources.includes("Widgets/Cuadro.js"));
     eq("the class kept its namespace",
-       JSON.parse(File.Load(File.Join(TMP, "Widgets", "Cuadro.form"))).class,
+       JSON.parse(File.Load(Path.Join(TMP, "Widgets", "Cuadro.form"))).class,
        "Widgets.Cuadro");
     check("and so did its code",
-          File.Load(File.Join(TMP, "Widgets", "Cuadro.js"))
+          File.Load(Path.Join(TMP, "Widgets", "Cuadro.js"))
               .includes("Widgets.Cuadro = class Cuadro"),
-          File.Load(File.Join(TMP, "Widgets", "Cuadro.js")));
+          File.Load(Path.Join(TMP, "Widgets", "Cuadro.js")));
 
     /*
      * **A path in the rename moves the file and leaves the namespace alone.**
@@ -11423,15 +11423,15 @@ function* p_folders(ide) {
     eq("a path in the rename moves it",
        ide.renameForm("Widgets.Cuadro", "Paneles/Cuadro"), true);
     check("to the new folder",
-          File.Exists(File.Join(TMP, "Paneles", "Cuadro.form")) &&
-          File.Exists(File.Join(TMP, "Paneles", "Cuadro.js")));
+          File.Exists(Path.Join(TMP, "Paneles", "Cuadro.form")) &&
+          File.Exists(Path.Join(TMP, "Paneles", "Cuadro.js")));
     check("leaving the old one behind",
-          !File.Exists(File.Join(TMP, "Widgets", "Cuadro.form")));
+          !File.Exists(Path.Join(TMP, "Widgets", "Cuadro.form")));
     check("with sources pointing at the move",
-          JSON.parse(File.Load(File.Join(TMP, "project.btp")))
+          JSON.parse(File.Load(Path.Join(TMP, "project.btp")))
               .sources.includes("Paneles/Cuadro.js"));
 
-    const movedJs = File.Load(File.Join(TMP, "Paneles", "Cuadro.js"));
+    const movedJs = File.Load(Path.Join(TMP, "Paneles", "Cuadro.js"));
     check("the declaration did not move with the file",
           movedJs.includes('Namespace("Widgets")') && !movedJs.includes('"Paneles"'),
           movedJs);
@@ -11439,7 +11439,7 @@ function* p_folders(ide) {
           movedJs.includes("Widgets.Cuadro = class Cuadro"), movedJs);
     check("still valid JavaScript", parses(movedJs), movedJs);
     eq("the .form still names the class it is",
-       JSON.parse(File.Load(File.Join(TMP, "Paneles", "Cuadro.form"))).class,
+       JSON.parse(File.Load(Path.Join(TMP, "Paneles", "Cuadro.form"))).class,
        "Widgets.Cuadro");
     check("the namespace it was in is where the tree still files it",
           ide.FileTree.Exists("ns:Widgets"));
@@ -11480,7 +11480,7 @@ function* p_folders(ide) {
      * edited "sources" by hand did not know a form was about to name it. */
     ide.dropSource("Partes/Chip.js");
     check("the source was dropped for the test",
-          !JSON.parse(File.Load(File.Join(TMP, "project.btp")))
+          !JSON.parse(File.Load(Path.Join(TMP, "project.btp")))
                .sources.includes("Partes/Chip.js"));
 
     ide.openNamed("Refactor.form");
@@ -11489,7 +11489,7 @@ function* p_folders(ide) {
     yield;                 // a just-created control has no layout until the next frame
 
     check("placing a component registers its class again",
-          JSON.parse(File.Load(File.Join(TMP, "project.btp")))
+          JSON.parse(File.Load(Path.Join(TMP, "project.btp")))
               .sources.includes("Partes/Chip.js"));
 
     const chip = ide.designer.selected;
@@ -11497,7 +11497,7 @@ function* p_folders(ide) {
     eq("but it stands in for the qualified type", chip.__node.type, "Partes.Chip");
 
     ide.save();
-    const chipNode = JSON.parse(File.Load(File.Join(TMP, "Refactor.form")))
+    const chipNode = JSON.parse(File.Load(Path.Join(TMP, "Refactor.form")))
                          .children.find((c) => c.name === "Chip1");
     eq("and the .form says the qualified type", chipNode.type, "Partes.Chip");
 
@@ -11509,7 +11509,7 @@ function* p_folders(ide) {
      */
     eq("moving the component succeeds",
        ide.renameForm("Partes.Chip", "Otras/Chip"), true);
-    const followed = JSON.parse(File.Load(File.Join(TMP, "Refactor.form")))
+    const followed = JSON.parse(File.Load(Path.Join(TMP, "Refactor.form")))
                          .children.find((c) => c.name === "Chip1");
     eq("and the form that places it needed no rewrite", followed.type, "Partes.Chip");
     eq("because the class is where its code put it, wherever the file is",
@@ -11529,25 +11529,25 @@ function* p_folders(ide) {
     removeTree(FLAT);
     Directory.Make(FLAT);
 
-    File.SaveJson(File.Join(FLAT, "project.btp"), {
+    File.SaveJson(Path.Join(FLAT, "project.btp"), {
         name: "flat", id: "io.github.getbintana.test.Flat", startup: "Main",
         sources: ["Util.js", "Chip.js", "Main.js"],
     });
-    File.SaveJson(File.Join(FLAT, "Main.form"), {
+    File.SaveJson(Path.Join(FLAT, "Main.form"), {
         format: "bintana-form/1", class: "Main",
         properties: { Text: "Main", Width: 300, Height: 200 },
         children: [{ type: "Chip", name: "Chip1", properties: { X: 8, Y: 8 } }],
     });
-    File.Save(File.Join(FLAT, "Main.js"), "class Main extends Form {\n}\n");
-    File.SaveJson(File.Join(FLAT, "Chip.form"), {
+    File.Save(Path.Join(FLAT, "Main.js"), "class Main extends Form {\n}\n");
+    File.SaveJson(Path.Join(FLAT, "Chip.form"), {
         format: "bintana-form/1", class: "Chip",
         properties: { Width: 80, Height: 24 }, children: [],
     });
-    File.Save(File.Join(FLAT, "Chip.js"), "class Chip extends Component {\n}\n");
-    File.Save(File.Join(FLAT, "Util.js"), "class Util {\n}\n");
-    File.Save(File.Join(FLAT, "app.css"), ".x { color: red; }\n");
-    Directory.Make(File.Join(FLAT, "arte"));
-    File.Save(File.Join(FLAT, "arte", "Suelto.js"), "class Suelto {\n}\n");
+    File.Save(Path.Join(FLAT, "Chip.js"), "class Chip extends Component {\n}\n");
+    File.Save(Path.Join(FLAT, "Util.js"), "class Util {\n}\n");
+    File.Save(Path.Join(FLAT, "app.css"), ".x { color: red; }\n");
+    Directory.Make(Path.Join(FLAT, "arte"));
+    File.Save(Path.Join(FLAT, "arte", "Suelto.js"), "class Suelto {\n}\n");
 
     openFresh(ide, FLAT);
     yield;
@@ -11583,28 +11583,28 @@ function* p_folders(ide) {
 
     eq("and the project holds the same files", ide.files.length, flatFiles);
     check("the pair really moved, both halves",
-          File.Exists(File.Join(FLAT, "forms", "Main.form")) &&
-          File.Exists(File.Join(FLAT, "forms", "Main.js")) &&
-          !File.Exists(File.Join(FLAT, "Main.form")));
+          File.Exists(Path.Join(FLAT, "forms", "Main.form")) &&
+          File.Exists(Path.Join(FLAT, "forms", "Main.js")) &&
+          !File.Exists(Path.Join(FLAT, "Main.form")));
     check("the component went to its own folder",
-          File.Exists(File.Join(FLAT, "components", "Chip.form")));
+          File.Exists(Path.Join(FLAT, "components", "Chip.form")));
     check("the loose class to modules/",
-          File.Exists(File.Join(FLAT, "modules", "Util.js")));
+          File.Exists(Path.Join(FLAT, "modules", "Util.js")));
     check("and what was in a folder of its own did not move",
-          File.Exists(File.Join(FLAT, "arte", "Suelto.js")));
+          File.Exists(Path.Join(FLAT, "arte", "Suelto.js")));
 
-    const loads = JSON.parse(File.Load(File.Join(FLAT, "project.btp"))).sources;
+    const loads = JSON.parse(File.Load(Path.Join(FLAT, "project.btp"))).sources;
     check("sources followed: nothing it loads is at the root any more",
           !loads.some((f) => !f.includes("/")), JSON.stringify(loads));
 
     /* The name does **not** change: a folder a tool named is not a namespace,
      * which is what makes tidying safe to offer at all. */
     eq("the class is the name it always had",
-       JSON.parse(File.Load(File.Join(FLAT, "forms", "Main.form"))).class, "Main");
+       JSON.parse(File.Load(Path.Join(FLAT, "forms", "Main.form"))).class, "Main");
     eq("so the startup form still names something",
-       JSON.parse(File.Load(File.Join(FLAT, "project.btp"))).startup, "Main");
+       JSON.parse(File.Load(Path.Join(FLAT, "project.btp"))).startup, "Main");
     check("and the form placing the component still names it right",
-          JSON.parse(File.Load(File.Join(FLAT, "forms", "Main.form")))
+          JSON.parse(File.Load(Path.Join(FLAT, "forms", "Main.form")))
               .children[0].type === "Chip");
 
     eq("tidying again has nothing to do", ide.tidyPlan().length, 0);
@@ -11646,19 +11646,19 @@ function* p_folders(ide) {
 
     const modFile = "modules/Herramienta.js";
     check("beside the other two conventions",
-          File.Exists(File.Join(TMP, modFile)),
+          File.Exists(Path.Join(TMP, modFile)),
           JSON.stringify(ide.files));
 
-    const modSource = File.Load(File.Join(TMP, modFile));
+    const modSource = File.Load(Path.Join(TMP, modFile));
     eq("and it extends nothing, being neither a window nor a control",
        modSource, "class Herramienta {\n\n}\n");
     check("it is valid JavaScript", parses(modSource), modSource);
 
     check("the project loads it, which is the half nobody remembers",
-          JSON.parse(File.Load(File.Join(TMP, "project.btp")))
+          JSON.parse(File.Load(Path.Join(TMP, "project.btp")))
               .sources.includes(modFile));
     eq("and it opens in a tab", ide.activeFile, modFile);
-    check("with no .form beside it", !File.Exists(File.Join(TMP, "modules/Herramienta.form")));
+    check("with no .form beside it", !File.Exists(Path.Join(TMP, "modules/Herramienta.form")));
 
     eq("the same name twice is refused", ide.createModule("modules/Herramienta"), false);
     eq("nor one that is not a class name", ide.createModule("3d"), false);
@@ -11671,16 +11671,16 @@ function* p_folders(ide) {
     eq("a module can be created in a folder",
        ide.createModule("Extra/Auxiliar", "Auxiliares"), true);
     yield;
-    const nsSource = File.Load(File.Join(TMP, "Extra", "Auxiliar.js"));
+    const nsSource = File.Load(Path.Join(TMP, "Extra", "Auxiliar.js"));
     check("and joins the namespace it was given, which is not the folder's name",
           nsSource.includes('Namespace("Auxiliares")') &&
           nsSource.includes("Auxiliares.Auxiliar = class Auxiliar {"), nsSource);
     check("still valid JavaScript", parses(nsSource), nsSource);
 
     ide.closeTabByName(modFile, true);
-    File.Delete(File.Join(TMP, modFile));
-    File.Delete(File.Join(TMP, "Extra", "Auxiliar.js"));
-    Directory.Delete(File.Join(TMP, "Extra"));
+    File.Delete(Path.Join(TMP, modFile));
+    File.Delete(Path.Join(TMP, "Extra", "Auxiliar.js"));
+    Directory.Delete(Path.Join(TMP, "Extra"));
     ide.dropSource(modFile);
     ide.dropSource("Extra/Auxiliar.js");
     ide.listFiles();
@@ -11699,15 +11699,15 @@ function* p_folders(ide) {
     eq("moving into a folder the tool named succeeds",
        ide.renameForm("Partes.Chip", "components/Chip"), true);
 
-    const tidied = File.Load(File.Join(TMP, "components", "Chip.js"));
+    const tidied = File.Load(Path.Join(TMP, "components", "Chip.js"));
     check("and the class is untouched -- neither renamed nor stripped",
           tidied.includes('Namespace("Partes")') &&
           tidied.includes("Partes.Chip = class Chip"), tidied);
     eq("the .form says the same",
-       JSON.parse(File.Load(File.Join(TMP, "components", "Chip.form"))).class,
+       JSON.parse(File.Load(Path.Join(TMP, "components", "Chip.form"))).class,
        "Partes.Chip");
     eq("and the form placing it was left alone",
-       JSON.parse(File.Load(File.Join(TMP, "Refactor.form")))
+       JSON.parse(File.Load(Path.Join(TMP, "Refactor.form")))
            .children.find((c) => c.name === "Chip1").type, "Partes.Chip");
     /* Nothing is offered there, and now for the ordinary reason: no class in that
      * folder is in a namespace... except the one just moved in, which is. */
@@ -11720,10 +11720,10 @@ function* p_folders(ide) {
     eq("deleting a foldered pair succeeds",
        deleteAnswering(ide, ide.pairOf("Paneles/Cuadro.form")), true);
     check("both files are gone",
-          !File.Exists(File.Join(TMP, "Paneles", "Cuadro.form")) &&
-          !File.Exists(File.Join(TMP, "Paneles", "Cuadro.js")));
+          !File.Exists(Path.Join(TMP, "Paneles", "Cuadro.form")) &&
+          !File.Exists(Path.Join(TMP, "Paneles", "Cuadro.js")));
     check("and so is its source entry",
-          !JSON.parse(File.Load(File.Join(TMP, "project.btp")))
+          !JSON.parse(File.Load(Path.Join(TMP, "project.btp")))
                .sources.includes("Paneles/Cuadro.js"));
     /* --- what the IDE writes has to run --------------------------------------
      *
@@ -11748,12 +11748,12 @@ function* p_folders(ide) {
     yield;                 // a just-created control has no layout until the next frame
     ide.save();
 
-    const runnable = JSON.parse(File.Load(File.Join(TMP, "Tabs.form")));
+    const runnable = JSON.parse(File.Load(Path.Join(TMP, "Tabs.form")));
     check("and the startup form carries it",
           runnable.children.some((c) => c.type === "parts.Badge"),
           JSON.stringify(runnable.children.map((c) => c.type)));
     check("with its class registered to load, folder and all",
-          JSON.parse(File.Load(File.Join(TMP, "project.btp")))
+          JSON.parse(File.Load(Path.Join(TMP, "project.btp")))
               .sources.includes("parts/Badge.js"));
 
 }
@@ -11912,9 +11912,9 @@ function* p_strings(ide) {
      * and the control falls back to a stand-in, so it is a node key of its own
      * beside `design` -- the shape `strip` already has.
      */
-    File.Save(File.Join(TMP, "Chip.js"),
+    File.Save(Path.Join(TMP, "Chip.js"),
               "class Chip extends Component {\n}\n");
-    File.SaveJson(File.Join(TMP, "Chip.form"), {
+    File.SaveJson(Path.Join(TMP, "Chip.form"), {
         format: "bintana-form/1", class: "Chip",
         properties: { Width: 180, Height: 34, Arrangement: "Horizontal" },
         children: [
@@ -11983,8 +11983,8 @@ function* p_strings(ide) {
     eq("and writes no item", ide.designer.nodeOf(list, true).item, undefined);
 
     list.Delete();
-    File.Delete(File.Join(TMP, "Chip.js"));
-    File.Delete(File.Join(TMP, "Chip.form"));
+    File.Delete(Path.Join(TMP, "Chip.js"));
+    File.Delete(Path.Join(TMP, "Chip.form"));
     ide.listFiles();
 
     ide.designer.select(lbl);
@@ -12009,7 +12009,7 @@ function* p_strings(ide) {
      * are a narrative and their captions are theirs to change, and a test that
      * reaches into them breaks for reasons that have nothing to do with it.
      */
-    File.SaveJson(File.Join(TMP, "Strings.form"), {
+    File.SaveJson(Path.Join(TMP, "Strings.form"), {
         format: "bintana-form/1", class: "Strings",
         properties: { Text: "a window title" },
         menus: [{ name: "MnuS", text: "a menu", children: [
@@ -12043,10 +12043,10 @@ function* p_strings(ide) {
         ],
     });
 
-    File.SaveJson(File.Join(TMP, "Marca.form"), {
+    File.SaveJson(Path.Join(TMP, "Marca.form"), {
         format: "bintana-form/1", class: "Marca", properties: { Width: 80, Height: 24 },
     });
-    File.Save(File.Join(TMP, "Marca.js"), [
+    File.Save(Path.Join(TMP, "Marca.js"), [
         'class Marca extends Component {',
         '    static TextProperties = ["Caption"];',
         '    static Options        = { Kind: ["Left", "Right"] };',
@@ -12062,7 +12062,7 @@ function* p_strings(ide) {
      * last listing -- so the project has to have been read since. */
     ide.listFiles();
 
-    File.Save(File.Join(TMP, "Strings.js"), [
+    File.Save(Path.Join(TMP, "Strings.js"), [
         '"use strict";',
         'class Strings {',
         '    a() { return Locale.Text("plain one"); }',
@@ -12094,7 +12094,7 @@ function* p_strings(ide) {
      * anyway; the two meet in `update()` below and nowhere else.
      */
     check("what the project says is answered with no catalogue in sight",
-          found.length > 0 && !File.IsDir(File.Join(TMP, "po")),
+          found.length > 0 && !File.IsDir(Path.Join(TMP, "po")),
           `${found.length} strings`);
 
     check("a declared caption is extracted", ids.includes("a caption"),
@@ -12213,7 +12213,7 @@ function* p_strings(ide) {
      * hint in the style list -- each in the catalogue as its first half, which
      * no translation can ever match.  Asked of the real `ide/`, file by file.
      */
-    const ideDir = File.Join(Application.Directory, "..", "..", "ide");
+    const ideDir = Path.Join(Application.Directory, "..", "..", "ide");
     const own    = new Strings({ project: ideDir });
     for (const path of own.projectFiles(".js", ideDir)) own.fromSource(path);
     const joined = own.warnings.filter((w) => w.includes("two literals joined"));
@@ -12224,11 +12224,11 @@ function* p_strings(ide) {
      * `table` each built a status line out of two literals, and a learner
      * running Update translations on the copy got the first half to
      * translate. Asked of every example, the way the walk found them. */
-    const exRoot   = File.Join(Application.Directory, "..", "..", "examples");
+    const exRoot   = Path.Join(Application.Directory, "..", "..", "examples");
     const exJoined = [];
     for (const name of Directory.List(exRoot)) {
-        const dir = File.Join(exRoot, name);
-        if (!File.Exists(File.Join(dir, "project.btp"))) continue;
+        const dir = Path.Join(exRoot, name);
+        if (!File.Exists(Path.Join(dir, "project.btp"))) continue;
         const ex = new Strings({ project: dir });
         for (const path of ex.projectFiles(".js", dir)) ex.fromSource(path);
         for (const w of ex.warnings)
@@ -12242,15 +12242,15 @@ function* p_strings(ide) {
      * only one with a catalogue: `lib/dialog`'s Cancel, OK and Delete came up
      * in English in every application on a Spanish desktop (examples/plan's
      * notes, examples/notes' delete), and so did `lib/pdfview`'s controls. */
-    const libRoot    = File.Join(Application.Directory, "..", "..", "lib");
+    const libRoot    = Path.Join(Application.Directory, "..", "..", "lib");
     const libMissing = [];
     for (const name of Directory.List(libRoot)) {
-        const dir = File.Join(libRoot, name);
+        const dir = Path.Join(libRoot, name);
         if (!File.IsDir(dir)) continue;
         const lib = new Strings({ project: dir, classes: { componentTextProperties: () => null } });
         const wanted = lib.collect().map((e) => e.msgid);
         if (!wanted.length) continue;
-        const es = File.Join(dir, "po", "es.po");
+        const es = Path.Join(dir, "po", "es.po");
         if (!File.Exists(es)) { libMissing.push(`${name}: no po/es.po`); continue; }
         const have = Locale.Read(es).filter((e) => e.msgid && e.forms && e.forms[0]);
         for (const id of wanted)
@@ -12265,9 +12265,9 @@ function* p_strings(ide) {
      * catalogue was written by hand and the form had grown since. */
     const exMissing = [];
     for (const name of Directory.List(exRoot)) {
-        const es = File.Join(exRoot, name, "po", "es.po");
+        const es = Path.Join(exRoot, name, "po", "es.po");
         if (!File.Exists(es)) continue;
-        const ex = new Strings({ project: File.Join(exRoot, name),
+        const ex = new Strings({ project: Path.Join(exRoot, name),
                                  classes: { componentTextProperties: () => null } });
         const have = Locale.Read(es).filter((e) => e.msgid && e.forms && e.forms[0]);
         for (const id of ex.collect().map((e) => e.msgid))
@@ -12290,7 +12290,7 @@ function* p_strings(ide) {
           ideIds.includes("\n[finished ok]\n") &&
           ideIds.includes("\n[finished with code {0}]\n"),
           JSON.stringify(ideIds.filter((id) => id.includes("[")).slice(0, 20)));
-    const ideEs = Locale.Read(File.Join(ideDir, "po", "es.po"))
+    const ideEs = Locale.Read(Path.Join(ideDir, "po", "es.po"))
                         .filter((e) => e.msgid && e.forms && e.forms[0] &&
                                        !(e.flags || []).includes("fuzzy"));
     const ideMissing = ideIds.filter((id) => !ideEs.some((e) => e.msgid === id));
@@ -12299,10 +12299,10 @@ function* p_strings(ide) {
 
     /* --- the template ---------------------------------------------------- */
     ide.catalogues.update();
-    yield* until(() => File.Exists(File.Join(TMP, "po",
-                                             `${File.Name(TMP)}.pot`)));
+    yield* until(() => File.Exists(Path.Join(TMP, "po",
+                                             `${Path.Name(TMP)}.pot`)));
 
-    const pot = File.Load(File.Join(TMP, "po", `${File.Name(TMP)}.pot`));
+    const pot = File.Load(Path.Join(TMP, "po", `${Path.Name(TMP)}.pot`));
     check("the template is a .po file", pot.includes('msgid ""') &&
           pot.includes("Plural-Forms:"), pot.slice(0, 120));
     check("with the strings in it", pot.includes('msgid "plain one"'), pot.slice(0, 400));
@@ -12319,8 +12319,8 @@ function* p_strings(ide) {
      * Selection moves with the arrow keys; a tree that spawned Poedit once per
      * row walked through would be unusable.
      */
-    Directory.Make(File.Join(TMP, "po"));
-    File.Save(File.Join(TMP, "po", "es.po"),
+    Directory.Make(Path.Join(TMP, "po"));
+    File.Save(Path.Join(TMP, "po", "es.po"),
               'msgid ""\nmsgstr ""\n\nmsgid "a caption"\nmsgstr "un rótulo"\n');
     ide.listFiles();
     yield* settled(ide);
@@ -12339,7 +12339,7 @@ function* p_strings(ide) {
           !ide.FileTree.Exists("dir:po"),
           JSON.stringify(Dictionary.Keys(ide.byKey).filter((k) => k.startsWith("dir:"))));
     check("and so is the template", ide.FileTree.Exists("po/Strings.pot") ||
-          ide.FileTree.Exists(`po/${File.Name(TMP)}.pot`),
+          ide.FileTree.Exists(`po/${Path.Name(TMP)}.pot`),
           JSON.stringify(Dictionary.Keys(ide.byKey)));
 
     const openBefore = ide.activeFile;
@@ -12378,13 +12378,13 @@ function* p_strings(ide) {
      * hand, with a fuzzy entry, a context, three plural forms, escapes, a msgid
      * split over lines and an obsolete tail.
      */
-    const sample = File.Absolute(
-        File.Join(Application.Directory, "..", "widgets", "po", "zz.po"));
+    const sample = Path.Absolute(
+        Path.Join(Application.Directory, "..", "widgets", "po", "zz.po"));
 
     check("the hand-written catalogue is where the round trip expects it",
           File.Exists(sample), sample);
 
-    const trip = File.Join(TMP, "po", "trip.po");
+    const trip = Path.Join(TMP, "po", "trip.po");
     Locale.Write(trip, Locale.Read(sample));
 
     /*
@@ -12456,11 +12456,11 @@ function* p_strings(ide) {
            "otro rótulo");
         check("and marks the window", po.dirty);
         check("without touching the file yet",
-              !File.Load(File.Join(TMP, "po", "es.po")).includes("otro rótulo"));
+              !File.Load(Path.Join(TMP, "po", "es.po")).includes("otro rótulo"));
 
         check("saving writes it", po.save());
         check("and the file has it now",
-              File.Load(File.Join(TMP, "po", "es.po")).includes("otro rótulo"));
+              File.Load(Path.Join(TMP, "po", "es.po")).includes("otro rótulo"));
         check("and the window is clean again", !po.dirty);
 
         /* Fuzzy is an edit like any other, and it is what the runtime reads to
@@ -12470,11 +12470,11 @@ function* p_strings(ide) {
         check("the fuzzy flag reaches the entry",
               po.entries[po.current].flags.includes("fuzzy"));
         po.save();
-        check("and the file", File.Load(File.Join(TMP, "po", "es.po"))
+        check("and the file", File.Load(Path.Join(TMP, "po", "es.po"))
               .includes("#, fuzzy"));
 
         /* ...and the runtime agrees about what that means. */
-        const reread = Locale.Read(File.Join(TMP, "po", "es.po"));
+        const reread = Locale.Read(Path.Join(TMP, "po", "es.po"));
         check("which the reader gives back",
               reread.some((e) => (e.flags || []).includes("fuzzy")));
 
@@ -12544,7 +12544,7 @@ function* p_strings(ide) {
 
     /* The header a new catalogue gets: its own language, and its own plural
      * rule -- which is a property of the language and cannot be worked out. */
-    const potHead = Locale.Read(File.Join(TMP, potFile))
+    const potHead = Locale.Read(Path.Join(TMP, potFile))
                           .find((e) => e.msgid === "").forms[0];
 
     const ruHead = ide.catalogues.header(potHead, "ru");
@@ -12576,13 +12576,13 @@ function* p_strings(ide) {
     asking.TxtValue.Text = "Ruso";
     asking.accept();
     check("a name that is not a locale is refused",
-          !File.Exists(File.Join(TMP, "po", "Ruso.po")));
+          !File.Exists(Path.Join(TMP, "po", "Ruso.po")));
 
     asking.TxtValue.Text = "ru";
     asking.accept();
     yield* settled(ide);
 
-    const made = File.Join(TMP, "po", "ru.po");
+    const made = Path.Join(TMP, "po", "ru.po");
     check("a catalogue is made from the template", File.Exists(made));
 
     const fresh = Locale.Read(made);
@@ -12656,8 +12656,8 @@ function* p_strings(ide) {
 
     /* Dropped again: the project has to stay runnable for the `running` phase,
      * and neither of these is in `sources`. */
-    File.Delete(File.Join(TMP, "Strings.js"));
-    File.Delete(File.Join(TMP, "Strings.form"));
+    File.Delete(Path.Join(TMP, "Strings.js"));
+    File.Delete(Path.Join(TMP, "Strings.form"));
     ide.listFiles();
 
     /* --- what Update translations answers ---------------------------------
@@ -12667,15 +12667,15 @@ function* p_strings(ide) {
      * extracted. Updated: es.po." over an IDE running in Spanish, a modal box
      * for a success. After `Strings.js` is gone on purpose: its lint warnings
      * are an instruction ("listed under Problems"), which keeps the Message. */
-    const poDir  = File.Join(TMP, "po");
+    const poDir  = Path.Join(TMP, "po");
     const parked = Directory.List(poDir, "*.po").map((name) =>
-        ({ name, text: File.Load(File.Join(poDir, name)) }));
+        ({ name, text: File.Load(Path.Join(poDir, name)) }));
     const told   = [];
     const realInfo = Message.Info;
     Message.Info = (...args) => { told.push(Locale.Text(...args)); };
     Toast.Dismiss(ide);
     try {
-        for (const p of parked) File.Delete(File.Join(poDir, p.name));
+        for (const p of parked) File.Delete(Path.Join(poDir, p.name));
 
         ide.catalogues.update();
         yield* until(() => told.length > 0 || Toast.Current(ide) !== null, 200);
@@ -12687,7 +12687,7 @@ function* p_strings(ide) {
         /* A clean extraction: the suite's project has lint warnings of its own
          * elsewhere, and a warning is an instruction -- the Message branch. */
         told.length = 0;
-        File.Save(File.Join(poDir, "es.po"), 'msgid ""\nmsgstr ""\n');
+        File.Save(Path.Join(poDir, "es.po"), 'msgid ""\nmsgstr ""\n');
         const realCollect = ide.strings.collect;
         ide.strings.collect = function () {
             const found = realCollect.call(this);
@@ -12710,13 +12710,13 @@ function* p_strings(ide) {
                 /* And a catalogue with nothing left is the Toast. Written by
                  * hand and handed to the report: a second msgmerge brings its
                  * own fuzzy guesses, which are honestly left to do. */
-                const esPath = File.Join(poDir, "es.po");
+                const esPath = Path.Join(poDir, "es.po");
                 File.Save(esPath, 'msgid ""\nmsgstr ""\n\nmsgid "Hello"\nmsgstr "Hola"\n');
                 told.length = 0;
                 const realWarnings = ide.strings.warnings;
                 ide.strings.warnings = [];
                 try {
-                    ide.catalogues.report([{}], ["es.po"], File.Join(poDir, "x.pot"));
+                    ide.catalogues.report([{}], ["es.po"], Path.Join(poDir, "x.pot"));
                 } finally {
                     ide.strings.warnings = realWarnings;
                 }
@@ -12740,8 +12740,8 @@ function* p_strings(ide) {
     } finally {
         Message.Info = realInfo;
         Toast.Dismiss(ide);
-        File.Delete(File.Join(poDir, "es.po"));
-        for (const p of parked) File.Save(File.Join(poDir, p.name), p.text);
+        File.Delete(Path.Join(poDir, "es.po"));
+        for (const p of parked) File.Save(Path.Join(poDir, p.name), p.text);
     }
 }
 
@@ -12754,7 +12754,7 @@ function* p_settings(ide) {
      * record does not describe survives being written back, and what is wrong
      * with a manifest is said once instead of found later.
      */
-    const manifestPath = File.Join(TMP, "project.btp");
+    const manifestPath = Path.Join(TMP, "project.btp");
 
     /* **A broken manifest is said once, not at every read.** Every refresh
      * reads it, so a `project.btp` typed broken in the editor raised the
@@ -12893,7 +12893,7 @@ function* p_settings(ide) {
           startedAt !== "" && ide.classExists(startedAt), startedAt);
 
     const otherClass = ide.files
-        .filter((f) => File.IsExtension(f, "form"))
+        .filter((f) => Path.IsExtension(f, "form"))
         .map((f) => ide.qualifiedName(f))
         .find((n) => n !== ide.startupClass);
     check("the project has another form to point at", !!otherClass, otherClass);
@@ -13103,7 +13103,7 @@ function* p_settings(ide) {
         const mpath = Metainfo.find(ide.project);
         check("and writes the file, named after the id",
               mpath !== null &&
-              File.Name(mpath) === "io.github.getbintana.IdeChild.metainfo.xml",
+              Path.Name(mpath) === "io.github.getbintana.IdeChild.metainfo.xml",
               mpath);
         eq("showing the id project.btp declares", mf.TxtId.Text,
            "io.github.getbintana.IdeChild");
@@ -13151,9 +13151,9 @@ function* p_settings(ide) {
 
         /* And the raw road: the file is in the tree and opens as XML, which is
          * where translations (`xml:lang`) and everything else live. */
-        ide.openInTab(File.Name(mpath));
+        ide.openInTab(Path.Name(mpath));
         yield;
-        eq("the metainfo opens as a tab", ide.activeFile, File.Name(mpath));
+        eq("the metainfo opens as a tab", ide.activeFile, Path.Name(mpath));
         eq("with XML highlighting", ide.Editor.Language, "xml");
 
         /* A new id takes the file with it: a metainfo named after the old one
@@ -13179,7 +13179,7 @@ function* p_settings(ide) {
          * close and write project.btp without it, and the next Run refused. */
         const settingsError = Message.Error;
         const idProblems = [];
-        const beforeId = File.Load(File.Join(ide.project, "project.btp"));
+        const beforeId = File.Load(Path.Join(ide.project, "project.btp"));
         Message.Error = (...args) => { idProblems.push(Locale.Text(...args)); };
         try {
             pd5.TxtPrId.Text = "";
@@ -13189,7 +13189,7 @@ function* p_settings(ide) {
                   idProblems.some((m) => m.includes("needs an id")),
                   JSON.stringify(idProblems));
             eq("...and project.btp was left alone",
-               File.Load(File.Join(ide.project, "project.btp")), beforeId);
+               File.Load(Path.Join(ide.project, "project.btp")), beforeId);
             check("...with the dialog still open", pd5.Visible);
         } finally {
             Message.Error = settingsError;
@@ -13200,10 +13200,10 @@ function* p_settings(ide) {
         yield;
 
         check("a new id moves the metainfo",
-              !File.Exists(File.Join(ide.project,
+              !File.Exists(Path.Join(ide.project,
                                      "io.github.getbintana.IdeChild.metainfo.xml")));
         const moved = Metainfo.find(ide.project);
-        eq("to the name the new id wants", moved && File.Name(moved),
+        eq("to the name the new id wants", moved && Path.Name(moved),
            "io.github.getbintana.IdeChild2.metainfo.xml");
         eq("with its <id> rewritten", moved && Metainfo.read(File.LoadXml(moved)).Id,
            "io.github.getbintana.IdeChild2");
@@ -13214,7 +13214,7 @@ function* p_settings(ide) {
         pd6.TxtPrId.Text = "io.github.getbintana.IdeChild";
         pd6.BtnPrOk_Click();
         yield;
-        eq("and back again", File.Name(Metainfo.find(ide.project)),
+        eq("and back again", Path.Name(Metainfo.find(ide.project)),
            "io.github.getbintana.IdeChild.metainfo.xml");
 
         /* **The open tab followed both moves.** It was opened above, before
@@ -13238,8 +13238,8 @@ function* p_settings(ide) {
         ide.tabs.save();
         yield;
         check("so saving the tab writes the file where it is now, and no other",
-              !File.Exists(File.Join(ide.project, metaName)) &&
-              File.Exists(File.Join(ide.project, "io.github.getbintana.IdeChild3.metainfo.xml")),
+              !File.Exists(Path.Join(ide.project, metaName)) &&
+              File.Exists(Path.Join(ide.project, "io.github.getbintana.IdeChild3.metainfo.xml")),
               Directory.List(ide.project).join(", "));
 
         /* **A new name keeps `<name>` in step**, which `Package.Write` compares
@@ -13282,7 +13282,7 @@ function* p_settings(ide) {
         check("and says the metainfo could not follow",
               saidErr.some((m) => m.includes("could not follow")), JSON.stringify(saidErr));
         File.Save(afterName, goodText.replace(`${named}Renamed`, named));
-        ide.tabs.reloadFromDisk(File.Name(afterName));
+        ide.tabs.reloadFromDisk(Path.Name(afterName));
     }
 
     /*
@@ -13667,7 +13667,7 @@ function* p_columns(ide) {
  */
 function* p_records(ide) {
     const file = "ShapeSample.record";
-    const path = File.Join(TMP, file);
+    const path = Path.Join(TMP, file);
 
     File.Save(path, JSON.stringify({
         format: "bta-record/1",
@@ -13829,7 +13829,7 @@ function* p_data(ide) {
     }
 
     const dbRel  = "shop.db";
-    const dbPath = File.Join(TMP, dbRel);
+    const dbPath = Path.Join(TMP, dbRel);
 
     try { File.Delete(dbPath); } catch (e) {}
 
@@ -13838,8 +13838,8 @@ function* p_data(ide) {
     live.Execute("INSERT INTO clients (name) VALUES ('Ana'), ('Beto')");
     live.Close();
 
-    File.SaveJson(File.Join(TMP, "shop.conn"), { kind: "sqlite", path: dbRel });
-    File.Save(File.Join(TMP, "Client.record"),
+    File.SaveJson(Path.Join(TMP, "shop.conn"), { kind: "sqlite", path: dbRel });
+    File.Save(Path.Join(TMP, "Client.record"),
               JSON.stringify({
                   format: "bta-record/1",
                   class: "Client",
@@ -13849,7 +13849,7 @@ function* p_data(ide) {
                       Name: { kind: "text", required: true },
                   },
               }, null, 2) + "\n");
-    File.Save(File.Join(TMP, "Shop.form"),
+    File.Save(Path.Join(TMP, "Shop.form"),
               JSON.stringify({
                   format: "bintana-form/1",
                   class: "Shop",
@@ -13942,7 +13942,7 @@ function* p_data(ide) {
           String(copied).includes('SELECT * FROM "clients"'), String(copied));
 
     /* And the rows on screen are written as CSV, in the grid's column order. */
-    const csvPath = File.Join(TMP, "rows.csv");
+    const csvPath = Path.Join(TMP, "rows.csv");
     try { File.Delete(csvPath); } catch (e) {}
     check("the result can be written as CSV", ide.data.writeRows(csvPath));
     const csv = File.Load(csvPath);
@@ -13967,7 +13967,7 @@ function* p_data(ide) {
     check("the export reaches a chooser", saveAsked !== null);
 
     const beforeFailure = ide.data.Status.Text;
-    if (saveAsked) saveAsked(File.Join(TMP, "missing", "rows.csv"));
+    if (saveAsked) saveAsked(Path.Join(TMP, "missing", "rows.csv"));
     check("a failed write is said in the console",
           ide.data.Status.Style === "error" &&
           ide.data.Status.Text !== beforeFailure &&
@@ -13992,7 +13992,7 @@ function* p_data(ide) {
      * names one, and the schema shows what it made.
      */
     const freshRel = "made/fresh.db";
-    File.SaveJson(File.Join(TMP, "fresh.conn"), { kind: "sqlite", path: freshRel });
+    File.SaveJson(Path.Join(TMP, "fresh.conn"), { kind: "sqlite", path: freshRel });
     ide.listFiles();
     ide.data.refresh();
     const freshAt = ide.data.databases.findIndex((db) => db.name === "fresh");
@@ -14003,18 +14003,18 @@ function* p_data(ide) {
     ide.data.Sql.Text = "select 1";
     ide.data.run();
     check("a query on it is refused, and creates nothing",
-          !File.Exists(File.Join(TMP, freshRel)), ide.data.Status.Text);
+          !File.Exists(Path.Join(TMP, freshRel)), ide.data.Status.Text);
     ide.data.Sql.Text = "create table notes (id integer primary key, body text)";
     ide.data.run();
     yield* settled(ide);
     check("a statement creates the file, folder and all",
-          File.Exists(File.Join(TMP, freshRel)), ide.data.Status.Text);
+          File.Exists(Path.Join(TMP, freshRel)), ide.data.Status.Text);
     check("...and the schema shows the table it made",
           ide.data.current && ide.data.current.name === "fresh" &&
           ide.data.Schema.Exists(ide.data.tableKeys["notes"]),
           JSON.stringify(ide.data.tableKeys));
-    File.Delete(File.Join(TMP, "fresh.conn"));
-    if (File.IsDir(File.Join(TMP, "made"))) Directory.DeleteTree(File.Join(TMP, "made"));
+    File.Delete(Path.Join(TMP, "fresh.conn"));
+    if (File.IsDir(Path.Join(TMP, "made"))) Directory.DeleteTree(Path.Join(TMP, "made"));
     ide.listFiles();
     ide.data.refresh();
 
@@ -14026,7 +14026,7 @@ function* p_data(ide) {
      * to -- asked of SQLite, the way the Data view asks -- without creating a
      * file by looking at it.
      */
-    const connPath = File.Join(TMP, "shop.conn");
+    const connPath = Path.Join(TMP, "shop.conn");
     File.SaveJson(connPath, { kind: "sqlite", path: dbRel, note: "kept" });
 
     ide.FileTree.Key = "shop.conn";
@@ -14044,7 +14044,7 @@ function* p_data(ide) {
     cdlg.TxtConnPath.Text = "later.db";
     check("a file that is not there yet is said to be so",
           cdlg.LblConnState.Text.includes("Not created yet"), cdlg.LblConnState.Text);
-    check("and looking at it did not create it", !File.Exists(File.Join(TMP, "later.db")));
+    check("and looking at it did not create it", !File.Exists(Path.Join(TMP, "later.db")));
     check("which is still a connection that can be written", cdlg.BtnConnOk.Enabled);
 
     cdlg.TxtConnPath.Text = "";
@@ -14080,7 +14080,7 @@ function* p_data(ide) {
     cdlg3.BtnConnOk.Click();
     yield* settled(ide);
 
-    const stockPath = File.Join(TMP, "stock.conn");
+    const stockPath = Path.Join(TMP, "stock.conn");
     check("it is written at the top of the project", File.Exists(stockPath));
     eq("saying where its database is", File.Exists(stockPath) && File.LoadJson(stockPath).path,
        "stock.db");
@@ -14088,14 +14088,14 @@ function* p_data(ide) {
     check("and the Data view offers it, as not created",
           ide.data.DbList.Items.some((item) => item.startsWith("stock")),
           JSON.stringify(ide.data.DbList.Items));
-    check("still without a database file", !File.Exists(File.Join(TMP, "stock.db")));
+    check("still without a database file", !File.Exists(Path.Join(TMP, "stock.db")));
     File.Delete(stockPath);
 
     yield* p_data_odbc(ide);
 
     /* The other road: a form's `Connection` part, with no `.conn` file at all.
      * The model is the same one, so the table and its record stay. */
-    try { File.Delete(File.Join(TMP, "shop.conn")); } catch (e) {}
+    try { File.Delete(Path.Join(TMP, "shop.conn")); } catch (e) {}
     ide.listFiles();
     yield* settled(ide);
     check("a form's Connection is a database too",
@@ -14107,7 +14107,7 @@ function* p_data(ide) {
      * one see the project they were written for.  `shop.conn` may already be
      * gone: the form-only half above deleted it. */
     for (const name of ["Shop.form", "Client.record", "shop.conn"]) {
-        const path = File.Join(TMP, name);
+        const path = Path.Join(TMP, name);
         if (File.Exists(path)) File.Delete(path);
     }
     if (File.Exists(dbPath)) File.Delete(dbPath);
@@ -14157,7 +14157,7 @@ function* p_data_odbc(ide) {
           dlg.LblConnState.Text);
 
     const lib = odbcSqliteLibrary();
-    const dbFile = File.Join(TMP, "erp-odbc.db");
+    const dbFile = Path.Join(TMP, "erp-odbc.db");
     const cs = `Driver=${lib || "/no/driver.so"};Database=${dbFile}`;
     dlg.TxtConnPath.Text = cs;
     dlg.TxtConnUser.Text = "billing";
@@ -14193,7 +14193,7 @@ function* p_data_odbc(ide) {
     dlg.BtnConnOk.Click();
     yield* settled(ide);
 
-    const erpPath = File.Join(TMP, "erp.conn");
+    const erpPath = Path.Join(TMP, "erp.conn");
     const doc = File.Exists(erpPath) ? File.LoadJson(erpPath) : {};
     eq("an ODBC .conn says its kind", doc.kind, "odbc");
     eq("its connection string", doc.connection, cs);
@@ -14252,7 +14252,7 @@ function* p_data_odbc(ide) {
 function* p_export(ide) {
     check("with a project open, exporting is offered", ide.MnuExport.Enabled);
     eq("and the archive is named after the project's folder",
-       ide.exporter.name, File.Name(TMP));
+       ide.exporter.name, Path.Name(TMP));
 
     /* --- the menu item, through to what it would ask ----------------------- */
     const real  = Dialog.SaveFile;
@@ -14267,11 +14267,11 @@ function* p_export(ide) {
     }
 
     check("the item reaches the chooser", asked !== null);
-    eq("with the project's name suggested", asked.opts.Name, `${File.Name(TMP)}.tar`);
+    eq("with the project's name suggested", asked.opts.Name, `${Path.Name(TMP)}.tar`);
     /* Beside the project, because `write` refuses inside it: opening there
      * would be offering a folder it will not accept. */
     eq("opening beside the project, not inside it",
-       asked.opts.Folder, File.Parent(File.Absolute(TMP)));
+       asked.opts.Folder, Path.Parent(Path.Absolute(TMP)));
     eq("and the first filter is the one it writes",
        asked.opts.Filters[0][1], "*.tar");
 
@@ -14281,7 +14281,7 @@ function* p_export(ide) {
      * file it is writing -- so nothing but a refusal keeps a source tree from
      * collecting one tar per export.
      */
-    const inside = File.Join(TMP, "self.tar");
+    const inside = Path.Join(TMP, "self.tar");
     ide.exporter.write(inside);
     check("an archive inside the project is refused", !File.Exists(inside),
           inside);
@@ -14305,7 +14305,7 @@ function* p_export(ide) {
     const exported = Toast.Current(ide);
     check("and says where over the window",
           !!exported && exported.Children[0].Text.includes("Exported to") &&
-          exported.Children[0].Text.includes(File.Name(out)),
+          exported.Children[0].Text.includes(Path.Name(out)),
           exported ? exported.Children[0].Text : "no toast");
     Toast.Dismiss(ide);
 
@@ -14327,7 +14327,7 @@ function* p_export(ide) {
     yield* until(() => listed !== null, 200);
     eq("and tar reads it back", listed, 0);
 
-    const top = File.Name(TMP);
+    const top = Path.Name(TMP);
     check("every member is under one directory named after the project",
           members.length > 0 && members.every((m) => m.startsWith(`${top}/`)),
           JSON.stringify(members.slice(0, 4)));
@@ -14403,12 +14403,12 @@ function* p_export(ide) {
     check("with application info the item reaches the folder chooser",
           folderAsked !== null);
     eq("opening beside the project",
-       folderAsked && folderAsked.opts.Folder, File.Parent(File.Absolute(TMP)));
+       folderAsked && folderAsked.opts.Folder, Path.Parent(Path.Absolute(TMP)));
 
     const realPackage = Package.Write;
     let wrote = null;
-    const manifest = File.Join(File.Parent(File.Absolute(TMP)),
-                               `${File.Name(TMP)}-flatpak`, "manifest.json");
+    const manifest = Path.Join(Path.Parent(Path.Absolute(TMP)),
+                               `${Path.Name(TMP)}-flatpak`, "manifest.json");
     Package.Write = (project, out) => {
         wrote = { project, out };
         return { Manifest: manifest };
@@ -14417,7 +14417,7 @@ function* p_export(ide) {
     const logged  = [];
     ide.log = (text) => { logged.push(String(text)); realLog(text); };
     try {
-        if (folderAsked) folderAsked.cb(File.Parent(File.Absolute(TMP)));
+        if (folderAsked) folderAsked.cb(Path.Parent(Path.Absolute(TMP)));
     } finally {
         Package.Write = realPackage;
         ide.log       = realLog;
@@ -14430,10 +14430,10 @@ function* p_export(ide) {
     Toast.Dismiss(ide);
 
     check("the chooser's answer is packaged", wrote !== null);
-    eq("from the project's absolute path", wrote && wrote.project, File.Absolute(TMP));
+    eq("from the project's absolute path", wrote && wrote.project, Path.Absolute(TMP));
     eq("into a folder named after the project beside it",
        wrote && wrote.out,
-       File.Join(File.Parent(File.Absolute(TMP)), `${File.Name(TMP)}-flatpak`));
+       Path.Join(Path.Parent(Path.Absolute(TMP)), `${Path.Name(TMP)}-flatpak`));
     check("and the Output says how to build it",
           logged.some((line) => line.includes("flatpak-builder") &&
                                 line.includes(manifest)),
@@ -14512,12 +14512,12 @@ function* p_export(ide) {
      * System32's bsdtar, which refuses that option: Export failed on a plain
      * Windows and passed here. Driven with the real one, by its path.
      */
-    const bsdtar = File.Join(Environment.Get("SystemRoot") || "C:\\Windows", "System32", "tar.exe");
+    const bsdtar = Path.Join(Environment.Get("SystemRoot") || "C:\\Windows", "System32", "tar.exe");
     if (Environment.OS === "Windows" && File.Exists(bsdtar)) {
         const withIt = `${TMP}-bsdtar.tar`;
         if (File.Exists(withIt)) File.Delete(withIt);
         const args = Exporter.tar(bsdtar).concat(
-            ["-cf", withIt, "-C", File.Parent(File.Absolute(TMP)), File.Name(TMP)]);
+            ["-cf", withIt, "-C", Path.Parent(Path.Absolute(TMP)), Path.Name(TMP)]);
         const r = Exec.Wait(args, { Timeout: 60000 });
         check("Windows' own tar writes the archive with the arguments Export gives it",
               r.ExitCode === 0, `${r.ExitCode}: ${String(r.Output).slice(0, 300)}`);
@@ -14570,7 +14570,7 @@ function* p_installer(ide) {
      * either -- is told so before any file is chosen, and Project settings
      * opens where the id goes. It used to reach the chooser, suggest
      * `bintana-app-0.0`, and refuse after a file was picked. */
-    const manifest = File.Join(TMP, "project.btp");
+    const manifest = Path.Join(TMP, "project.btp");
     const kept     = File.Load(manifest);
     const noId     = File.LoadJson(manifest);
     delete noId.id;
@@ -14634,7 +14634,7 @@ function* p_appsWindows(ide) {
     eq("a name of punctuation still gets one",
        Apps.IdFor("!!!"), "bintana-app");
 
-    const slugproj = File.Join(TEMP, "bta-test-ide-slugproj");
+    const slugproj = Path.Join(TEMP, "bta-test-ide-slugproj");
     Apps.Install(slugproj, { Name: "My App 2", AppId: "" });
     const slugged = Apps.Installed(slugproj);
     check("a project with no id installs under the slug", !!slugged);
@@ -14680,7 +14680,7 @@ function* p_appsWindows(ide) {
           (installed.Entry.Arguments || []).includes(ide.project),
           JSON.stringify(installed.Entry.Arguments));
     check("and a .lnk in the Start Menu folder",
-          File.Exists(File.Join(Desktop.Shortcut.Directory,
+          File.Exists(Path.Join(Desktop.Shortcut.Directory,
                                 "io.github.getbintana.IdeChild.devel.lnk")));
 
     /* The list reads the same marker off the shortcut -- `Project` -- which is
@@ -14730,7 +14730,7 @@ function* p_appsWindows(ide) {
           Toast.Current(ide) ? Toast.Current(ide).Children[0].Text : "no toast");
     Toast.Dismiss(ide);
     check("and the .lnk is gone",
-          !File.Exists(File.Join(Desktop.Shortcut.Directory,
+          !File.Exists(Path.Join(Desktop.Shortcut.Directory,
                                  "io.github.getbintana.IdeChild.devel.lnk")));
 }
 
@@ -14764,7 +14764,7 @@ function* p_apps(ide) {
      * longer runs (the runtime refuses a manifest with no `id`), but `Apps`
      * still writes what it is given, so the slug is driven straight through it.
      */
-    const slugproj = File.Join(TEMP, "bta-test-ide-slugproj");
+    const slugproj = Path.Join(TEMP, "bta-test-ide-slugproj");
     Apps.Install(slugproj, { Name: "My App 2", AppId: "" });
     const slugged = Apps.Installed(slugproj);
     check("a project with no id installs under the slug", !!slugged);
@@ -14883,7 +14883,7 @@ function* p_apps(ide) {
           Toast.Current(ide) ? Toast.Current(ide).Children[0].Text : "no toast");
     Toast.Dismiss(ide);
     check("and the file is gone",
-          !File.Exists(File.Join(Desktop.Entries.Directory,
+          !File.Exists(Path.Join(Desktop.Entries.Directory,
                                  "io.github.getbintana.IdeChild.devel.desktop")));
 
     /*
@@ -14945,7 +14945,7 @@ function* p_apps(ide) {
        browser.LblAppsWhere.Text, Locale.Text("Project: {0}", ide.project));
     check("...and the file it wrote",
           browser.LblAppsFiles.Text.includes(
-              File.Join(Desktop.Entries.Directory,
+              Path.Join(Desktop.Entries.Directory,
                         "io.github.getbintana.IdeChild.devel.desktop")),
           browser.LblAppsFiles.Text);
     check("and something to remove", browser.BtnAppsRemove.Enabled);
@@ -14953,7 +14953,7 @@ function* p_apps(ide) {
     /* **What stays is said in the question**: the application's own data
      * folder, named by its id, is left by an uninstall (`Apps.Kept`). One is
      * made for it here if the run has not made it already. */
-    const keptDir  = File.Join(Desktop.DataDirectory, "io.github.getbintana.IdeChild");
+    const keptDir  = Path.Join(Desktop.DataDirectory, "io.github.getbintana.IdeChild");
     const madeKept = !File.IsDir(keptDir);
     if (madeKept) Directory.Make(keptDir);
 
@@ -15193,13 +15193,13 @@ function* p_errors(ide) {
      * console project whose timer throws and which then waits for a file this
      * test writes, so "still running" is a fact and not a race.
      */
-    const boom = File.Join(TMP, "boom");
+    const boom = Path.Join(TMP, "boom");
     if (File.Exists(boom)) Directory.DeleteTree(boom);
     Directory.Make(boom);
-    const go = File.Join(boom, "go");
-    File.Save(File.Join(boom, "project.btp"),
+    const go = Path.Join(boom, "go");
+    File.Save(Path.Join(boom, "project.btp"),
               '{ "id": "io.github.getbintana.test.Boom", "main": "Main", "sources": ["Main.js"] }\n');
-    File.Save(File.Join(boom, "Main.js"),
+    File.Save(Path.Join(boom, "Main.js"),
               "function Main() {\n" +
               "    Timer.After(10, () => { Database.Open(\"x\"); });\n" +
               `    const t = Timer.Every(20, () => { if (File.Exists(${JSON.stringify(go)})) t.Stop(); });\n` +
@@ -15236,12 +15236,12 @@ function* p_errors(ide) {
      * ended badly* in Problems at the breakpoint. A real child again: one that
      * prints a line of that shape, as a pause or a logpoint does, and waits.
      */
-    const halt = File.Join(TMP, "halt");
+    const halt = Path.Join(TMP, "halt");
     if (File.Exists(halt)) Directory.DeleteTree(halt);
     Directory.Make(halt);
-    File.Save(File.Join(halt, "project.btp"),
+    File.Save(Path.Join(halt, "project.btp"),
               '{ "id": "io.github.getbintana.test.Halt", "main": "Main", "sources": ["Main.js"] }\n');
-    File.Save(File.Join(halt, "Main.js"),
+    File.Save(Path.Join(halt, "Main.js"),
               "function Main() {\n" +
               "    Console.WriteLine(Application.Directory + '/Main.js:2: waiting');\n" +
               "    Timer.Every(50, () => {});\n" +
@@ -15466,8 +15466,8 @@ function* p_problems(ide) {
      * the selected row has a repair, and the same `Check.applyFix` the shell
      * runs, so there is no second idea of what the repair is.
      */
-    const fixDir  = File.Join(TMP, "fixtest");
-    const fixPath = File.Join(fixDir, "Fix.form");
+    const fixDir  = Path.Join(TMP, "fixtest");
+    const fixPath = Path.Join(fixDir, "Fix.form");
     if (File.IsDir(fixDir)) Directory.DeleteTree(fixDir);
     Directory.Make(fixDir);
     File.SaveJson(fixPath, {
@@ -15735,7 +15735,7 @@ function* p_names(ide) {
  */
 function* p_refs(ide) {
     const save = (name, lines) =>
-        File.Save(File.Join(TMP, name), lines.join("\n") + "\n");
+        File.Save(Path.Join(TMP, name), lines.join("\n") + "\n");
 
     /* --- references ---------------------------------------------------------- */
 
@@ -15795,7 +15795,7 @@ function* p_refs(ide) {
         "    RefOk_Click() { return 1; }",
         "}",
     ]);
-    File.SaveJson(File.Join(TMP, "RefF.form"), {
+    File.SaveJson(Path.Join(TMP, "RefF.form"), {
         format: "bintana-form/1",
         class: "RefF",
         children: [
@@ -15873,8 +15873,8 @@ function* p_refs(ide) {
     check("...and the file named after the class moves with it",
           done.Files.includes("RefC.js"), JSON.stringify(done.Files));
 
-    const a = File.Load(File.Join(TMP, "RefC.js"));
-    const b = File.Load(File.Join(TMP, "RefB.js"));
+    const a = File.Load(Path.Join(TMP, "RefC.js"));
+    const b = File.Load(Path.Join(TMP, "RefB.js"));
     check("the declaration is renamed", a.includes("class RefC {"));
     check("the comment keeps its word", a.includes("RefA is mentioned in a comment"));
     check("the string keeps its word", a.includes("\"RefA in a string\""));
@@ -15897,7 +15897,7 @@ function* p_refs(ide) {
     check("a method used on another object refuses",
           member.includes("member of another object"), member);
     check("...and the file it is in was not touched",
-          File.Load(File.Join(TMP, "RefN.js")).includes("o.refWalk()"));
+          File.Load(Path.Join(TMP, "RefN.js")).includes("o.refWalk()"));
 
     const taken = refused("refTurn", "RefM");
     check("a name that is already declared refuses",
@@ -15933,7 +15933,7 @@ function* p_refs(ide) {
      * answers. */
     const keptLibs = ide.classes.libraries;
     ide.classes.libraries = [{ name: "gadgets",
-                               dir: File.Join(TMP, "lib", "gadgets") }];
+                               dir: Path.Join(TMP, "lib", "gadgets") }];
     const collide = refused("refTurn", "Dial");
     ide.classes.libraries = keptLibs;
 
@@ -15945,7 +15945,7 @@ function* p_refs(ide) {
     const spun = ide.refactor.rename("refTurn", "refSpin");
     eq("a method rename writes the declaration and its uses", spun.Moved, 3);
 
-    const m = File.Load(File.Join(TMP, "RefM.js"));
+    const m = File.Load(Path.Join(TMP, "RefM.js"));
     check("...the declaration", m.includes("refSpin() { return 1; }"));
     check("...and both this. uses",
           !m.includes("this.refTurn()") && m.includes("this.refSpin()"));
@@ -15955,7 +15955,7 @@ function* p_refs(ide) {
     const property = ide.refactor.rename("refAmount", "refTotal");
     eq("a get/set pair is renamed as one", property.Moved, 4);
 
-    const v = File.Load(File.Join(TMP, "RefV.js"));
+    const v = File.Load(Path.Join(TMP, "RefV.js"));
     check("...both declarations",
           v.includes("get refTotal()") && v.includes("set refTotal("));
     check("...and the uses", v.includes("this.refTotal + this.refTotal"));
@@ -15969,7 +15969,7 @@ function* p_refs(ide) {
     check("...and the form that places it is rewritten",
           placed.Files.includes("RefF.form"), JSON.stringify(placed.Files));
 
-    const retyped = File.LoadJson(File.Join(TMP, "RefF.form"));
+    const retyped = File.LoadJson(Path.Join(TMP, "RefF.form"));
     eq("...with the new type",
        retyped.children.find((c) => c.name === "Widget1").type, "RefR");
 
@@ -16013,7 +16013,7 @@ function* p_refs(ide) {
     prompt.TxtValue.Text = "refTwist";
     prompt.BtnOk.Click();
 
-    const twisted = File.Load(File.Join(TMP, "RefM.js"));
+    const twisted = File.Load(Path.Join(TMP, "RefM.js"));
     check("...and the rename is written",
           twisted.includes("refTwist() { return 1; }"));
     check("...with the list showing the new name",
@@ -16028,14 +16028,14 @@ function* p_refs(ide) {
      * the file when none does. A same-named local in another method is another
      * binding and stays where it is.
      */
-    const localSrc = File.Load(File.Join(TMP, "RefL.js"));
+    const localSrc = File.Load(Path.Join(TMP, "RefL.js"));
     const local = ide.refactor.rename("sum", "acc", {
         file: "RefL.js", at: localSrc.indexOf("sum"),
     });
     eq("a local rename moves its declaration and uses", local.Moved, 3);
     eq("...in its one file", local.Files.length, 1);
 
-    const localText = File.Load(File.Join(TMP, "RefL.js"));
+    const localText = File.Load(Path.Join(TMP, "RefL.js"));
     check("...the declaration", localText.includes("let acc = total + n;"), localText);
     check("...the loop", localText.includes("sum += i;") === false &&
           localText.includes("acc += i;"), localText);
@@ -16044,28 +16044,28 @@ function* p_refs(ide) {
           localText.includes("other(total) { let sum = 0; return sum + total; }"),
           localText);
 
-    const paramSrc = File.Load(File.Join(TMP, "RefL.js"));
+    const paramSrc = File.Load(Path.Join(TMP, "RefL.js"));
     const param = ide.refactor.rename("n", "count", {
         file: "RefL.js", at: paramSrc.indexOf(", n)") + 2,
     });
     eq("a parameter rename moves its signature and uses", param.Moved, 3);
-    const paramText = File.Load(File.Join(TMP, "RefL.js"));
+    const paramText = File.Load(Path.Join(TMP, "RefL.js"));
     check("...the signature", paramText.includes("add(total, count) {"), paramText);
     check("...and both uses", paramText.includes("total + count") &&
           paramText.includes("i < count"), paramText);
 
-    const outerSrc = File.Load(File.Join(TMP, "RefL.js"));
+    const outerSrc = File.Load(Path.Join(TMP, "RefL.js"));
     const outer = ide.refactor.rename("total", "base", {
         file: "RefL.js", at: outerSrc.indexOf("total"),
     });
     eq("a parameter in one method does not take another method's", outer.Moved, 2);
-    const outerText = File.Load(File.Join(TMP, "RefL.js"));
+    const outerText = File.Load(Path.Join(TMP, "RefL.js"));
     check("...its own uses moved", outerText.includes("let acc = base + count;") &&
           outerText.includes("base + count"), outerText);
     check("...and the other method keeps its parameter",
           outerText.includes("other(total)"), outerText);
 
-    const loopSrc = File.Load(File.Join(TMP, "RefL.js"));
+    const loopSrc = File.Load(Path.Join(TMP, "RefL.js"));
     const loop = ide.refactor.rename("i", "idx", {
         file: "RefL.js", at: loopSrc.indexOf("let i") + 4,
     });
@@ -16079,13 +16079,13 @@ function* p_refs(ide) {
      * RefE is another class's field, and the static method's `this` is the
      * class. Only the first moves.
      */
-    const fieldSrc = File.Load(File.Join(TMP, "RefD.js"));
+    const fieldSrc = File.Load(Path.Join(TMP, "RefD.js"));
     const field = ide.refactor.rename("total", "sum", {
         file: "RefD.js", at: fieldSrc.indexOf("this.total"),
     });
     eq("a field rename moves the declaration and its this. uses", field.Moved, 3);
 
-    const fieldText = File.Load(File.Join(TMP, "RefD.js"));
+    const fieldText = File.Load(Path.Join(TMP, "RefD.js"));
     check("...the declaration", fieldText.includes("sum = 0;"), fieldText);
     check("...both this. uses", fieldText.includes("this.sum += n") &&
           fieldText.includes("return this.sum;"), fieldText);
@@ -16097,7 +16097,7 @@ function* p_refs(ide) {
           fieldText.includes("class RefE {\n    total = 5;") &&
           fieldText.includes("class RefG extends RefD {\n    total = 7;"), fieldText);
 
-    const inheritedSrc = File.Load(File.Join(TMP, "RefH.js"));
+    const inheritedSrc = File.Load(Path.Join(TMP, "RefH.js"));
     const inherited = ide.refactor.rename("total", "sum", {
         file: "RefH.js", at: inheritedSrc.indexOf("this.total"),
     });
@@ -16105,7 +16105,7 @@ function* p_refs(ide) {
           inherited.Refused && inherited.Refused.includes("inherited use"),
           inherited.Refused);
 
-    const nestedSrc = File.Load(File.Join(TMP, "RefJ.js"));
+    const nestedSrc = File.Load(Path.Join(TMP, "RefJ.js"));
     const nested = ide.refactor.rename("total", "sum", {
         file: "RefJ.js", at: nestedSrc.indexOf("this.total"),
     });
@@ -16124,7 +16124,7 @@ function* p_refs(ide) {
         localPrompt.TxtValue.Text = "acc2";
         localPrompt.BtnOk.Click();
         check("...and writes only that binding",
-              File.Load(File.Join(TMP, "RefL.js")).includes("let acc2 = base + count;"));
+              File.Load(Path.Join(TMP, "RefL.js")).includes("let acc2 = base + count;"));
     }
     if (RefsForm.open) RefsForm.open.Close();
     ide.tabs.closeByName("RefL.js", true);
@@ -16134,7 +16134,7 @@ function* p_refs(ide) {
     for (const f of ["RefB.js", "RefM.js", "RefN.js", "RefS.js", "RefV.js",
                      "RefF.js", "RefF.form", "RefR.js", "RefL.js",
                      "RefD.js", "RefH.js", "RefJ.js"])
-        File.Delete(File.Join(TMP, f));
+        File.Delete(Path.Join(TMP, f));
     ide.listFiles();
 }
 
@@ -16295,9 +16295,9 @@ function* p_modules(ide) {
                         "    return typeof ModLater === 'undefined' ? 0 : ModLater.X;\n" +
                         "}\n",
     };
-    Directory.Make(File.Join(TMP, "twina"));
-    Directory.Make(File.Join(TMP, "twinb"));
-    for (const f of Dictionary.Keys(files)) File.Save(File.Join(TMP, f), files[f]);
+    Directory.Make(Path.Join(TMP, "twina"));
+    Directory.Make(Path.Join(TMP, "twinb"));
+    for (const f of Dictionary.Keys(files)) File.Save(Path.Join(TMP, f), files[f]);
     ide.listFiles();
     ide.completion.forget();
     yield;
@@ -16455,7 +16455,7 @@ function* p_modules(ide) {
     /* The fixture does not outlive the phase. */
     for (const f of Dictionary.Keys(files)) {
         if (ide.openTabs.has(f)) ide.tabs.closeByName(f, true);
-        File.Delete(File.Join(TMP, f));
+        File.Delete(Path.Join(TMP, f));
     }
     ide.listFiles();
     ide.completion.forget();
@@ -16494,7 +16494,7 @@ function* p_check(ide) {
 
     /* --- a .form the runtime would take without a word ---------------------- */
 
-    File.Save(File.Join(TMP, "Bad.form"), JSON.stringify({
+    File.Save(Path.Join(TMP, "Bad.form"), JSON.stringify({
         format: "bintana-form/1",
         class: "Bad",
         properties: { Width: 300, Height: 200 },
@@ -16529,7 +16529,7 @@ function* p_check(ide) {
         ],
     }, null, 2));
 
-    File.Save(File.Join(TMP, "Bad.js"),
+    File.Save(Path.Join(TMP, "Bad.js"),
               "class Bad extends Form {\n" +
               "    Btn_Clik() { }\n" +                    /* Button raises Click */
               "    MnuOk_Chose() { }\n" +                 /* an item raises Click */
@@ -16547,7 +16547,7 @@ function* p_check(ide) {
     /* A control built in another file, named where it is built: the handler
      * above is `Elsewhere_Click`, and only a pass over the whole project can
      * see that it has a control. */
-    File.Save(File.Join(TMP, "Other.js"),
+    File.Save(Path.Join(TMP, "Other.js"),
               "const holder = {};\n" +
               "holder.Name = \"Elsewhere\";\n");
 
@@ -16559,14 +16559,14 @@ function* p_check(ide) {
      * form that loads: the library in this tree, checked by nobody until
      * `tests/check.sh` walked `lib/`.
      */
-    File.Save(File.Join(TMP, "Comp.form"), JSON.stringify({
+    File.Save(Path.Join(TMP, "Comp.form"), JSON.stringify({
         format: "bintana-form/1",
         class: "Comp",
         properties: { Width: 200, Height: 120 },
         children: [{ type: "Panel", name: "Rows", properties: {} }],
     }, null, 2));
 
-    File.Save(File.Join(TMP, "Comp.js"),
+    File.Save(Path.Join(TMP, "Comp.js"),
               "export class Comp extends Component {\n}\n");
 
     ide.listFiles();
@@ -16735,7 +16735,7 @@ function* p_check(ide) {
      * `ReferenceError` in whichever *other* file called it.
      */
     const broken = "class Broken {\n    ok() {\n";            /* unterminated */
-    File.Save(File.Join(TMP, "Broken.js"), broken);
+    File.Save(Path.Join(TMP, "Broken.js"), broken);
 
     ide.listFiles();
     pass.run();
@@ -16753,7 +16753,7 @@ function* p_check(ide) {
      * manifest check, which is a different question and a correct one: a planted
      * file is in no `sources`, so it would never load. Asserting on the kind
      * rather than on the file is what keeps this from testing the wrong thing. */
-    File.Save(File.Join(TMP, "Broken.js"), "class Broken {\n    ok() { return 1; }\n}\n");
+    File.Save(Path.Join(TMP, "Broken.js"), "class Broken {\n    ok() { return 1; }\n}\n");
     pass.run();
     check("a module that compiles has no syntax complaint",
           !rows().some((r) => r.file === "Broken.js" && r.kind === "Error"),
@@ -16770,19 +16770,19 @@ function* p_check(ide) {
      */
     /* Outside `TMP`: the IDE's own project is the folder above, and a fixture
      * inside it would be a file the pass then has to have an opinion about. */
-    const imports = File.Join(TEMP, `bta-test-imports${TAG}`);
+    const imports = Path.Join(TEMP, `bta-test-imports${TAG}`);
     if (File.IsDir(imports)) Directory.DeleteTree(imports);
     Directory.Make(imports);
-    File.Save(File.Join(imports, "project.btp"), JSON.stringify({
+    File.Save(Path.Join(imports, "project.btp"), JSON.stringify({
         name: "imports", id: "io.github.getbintana.test.Imports", startup: "A",
         version: "1.0", sources: ["A.js"],
     }, null, 2));
-    File.Save(File.Join(imports, "A.js"),
+    File.Save(Path.Join(imports, "A.js"),
               "import { B } from \"./B.js\";\n" +
               "import \"./C.js\";\n" +
               "class A { value() { return B; } }\n");
-    File.Save(File.Join(imports, "B.js"), "export const B = 1;\n");
-    File.Save(File.Join(imports, "C.js"), "const C = 1;\n");
+    File.Save(Path.Join(imports, "B.js"), "export const B = 1;\n");
+    File.Save(Path.Join(imports, "C.js"), "const C = 1;\n");
 
     const importFiles = new ProjectFiles(imports).scan();
     const importCheck = new Check({
@@ -16820,7 +16820,7 @@ function* p_check(ide) {
         "    }",
         "}",
     ].join("\n");
-    File.Save(File.Join(TMP, "Taken.js"), taken);
+    File.Save(Path.Join(TMP, "Taken.js"), taken);
 
     ide.listFiles();
     pass.run();
@@ -16876,7 +16876,7 @@ function* p_check(ide) {
         "function setTimeout(fn) { return fn; }",
         "const bag = { setTimeout: 1 };",
     ].join("\n");
-    File.Save(File.Join(TMP, "Safe.js"), safe);
+    File.Save(Path.Join(TMP, "Safe.js"), safe);
 
     ide.listFiles();
     pass.run();
@@ -16885,7 +16885,7 @@ function* p_check(ide) {
      * file missing from the list every assertion below would pass with nothing
      * scanned, which is how the mention in the string survived. */
     check("the pass reads the file it is about to be asked about",
-          ide.classes.files.some((f) => File.Name(f) === "Safe.js"),
+          ide.classes.files.some((f) => Path.Name(f) === "Safe.js"),
           JSON.stringify(ide.classes.files));
 
     /* One question per shape, on its line: a total of zero would pass for the
@@ -16908,7 +16908,7 @@ function* p_check(ide) {
 
     /* --- the manifest ------------------------------------------------------- */
 
-    const manifestPath = File.Join(TMP, "project.btp");
+    const manifestPath = Path.Join(TMP, "project.btp");
     const kept = File.Load(manifestPath);
     const cfg  = JSON.parse(kept);
     cfg.format = "bintana-project/1";              /* a key nothing reads */
@@ -16928,14 +16928,14 @@ function* p_check(ide) {
 
     /* --- and it cleans up after itself -------------------------------------- */
 
-    File.Delete(File.Join(TMP, "Bad.form"));
-    File.Delete(File.Join(TMP, "Bad.js"));
-    File.Delete(File.Join(TMP, "Comp.form"));
-    File.Delete(File.Join(TMP, "Comp.js"));
-    File.Delete(File.Join(TMP, "Broken.js"));
-    File.Delete(File.Join(TMP, "Other.js"));
-    File.Delete(File.Join(TMP, "Taken.js"));
-    File.Delete(File.Join(TMP, "Safe.js"));
+    File.Delete(Path.Join(TMP, "Bad.form"));
+    File.Delete(Path.Join(TMP, "Bad.js"));
+    File.Delete(Path.Join(TMP, "Comp.form"));
+    File.Delete(Path.Join(TMP, "Comp.js"));
+    File.Delete(Path.Join(TMP, "Broken.js"));
+    File.Delete(Path.Join(TMP, "Other.js"));
+    File.Delete(Path.Join(TMP, "Taken.js"));
+    File.Delete(Path.Join(TMP, "Safe.js"));
     ide.listFiles();
     pass.run();
 
@@ -17063,8 +17063,8 @@ function* p_access(ide) {
            .Validate().filter((m) => m.includes("accessibility")).length, 0);
 
     /* --- through the pass: every row follows the word ------------------------ */
-    const manifest = File.LoadJson(File.Join(TMP, "project.btp"));
-    File.Save(File.Join(TMP, "Mute.form"), JSON.stringify({
+    const manifest = File.LoadJson(Path.Join(TMP, "project.btp"));
+    File.Save(Path.Join(TMP, "Mute.form"), JSON.stringify({
         format: "bintana-form/1", class: "Mute",
         properties: { Width: 300, Height: 200 },
         children: [text("Button", "BtnGo", { Icon: "go-next" }),
@@ -17077,7 +17077,7 @@ function* p_access(ide) {
     const say  = (word) => {
         const m = { ...manifest };
         if (word === null) delete m.accessibility; else m.accessibility = word;
-        File.SaveJson(File.Join(TMP, "project.btp"), m);
+        File.SaveJson(Path.Join(TMP, "project.btp"), m);
         ide.check.run();
         return mine();
     };
@@ -17094,8 +17094,8 @@ function* p_access(ide) {
     rows = say("warning");
     eq("warning, said out loud, is the default", rows.length, 3);
 
-    File.SaveJson(File.Join(TMP, "project.btp"), manifest);
-    File.Delete(File.Join(TMP, "Mute.form"));
+    File.SaveJson(Path.Join(TMP, "project.btp"), manifest);
+    File.Delete(Path.Join(TMP, "Mute.form"));
     ide.listFiles();
     ide.check.run();
 }
@@ -17308,7 +17308,7 @@ function* p_search(ide) {
         "",
     ].join("\n");
 
-    File.Save(File.Join(TMP, "Needle.js"), NEEDLE);
+    File.Save(Path.Join(TMP, "Needle.js"), NEEDLE);
     ide.listFiles();
 
     /* Through the menu item, which is the road a person takes. */
@@ -17371,7 +17371,7 @@ function* p_search(ide) {
     /* A file of the project that is not text is not read: the tree lists every
      * file now, and `File.Load` hands back the bytes of a recording as U+FFFD
      * rather than refusing it -- so `RIFF` in a `.wav` was a match. */
-    const noise = File.Join(TMP, "Noise.wav");
+    const noise = Path.Join(TMP, "Noise.wav");
     File.Save(noise, "RIFF\u0000\u0000\u0000\u0000WAVEfmt aguja aguja");
     ide.listFiles();
     check("a recording is one of the project's files", ide.files.includes("Noise.wav"));
@@ -17477,7 +17477,7 @@ function* p_search(ide) {
     win.Results.Key = "h:0";
     check("replacing the selected match writes it", win.replaceOne() === true);
     check("the file has the new word",
-          File.Load(File.Join(TMP, "Needle.js")).includes("brújula"));
+          File.Load(Path.Join(TMP, "Needle.js")).includes("brújula"));
     eq("and only the one occurrence", win.search(), 2);
     check("with the open tab carried along", ide.Editor.Text.includes("brújula"),
           ide.Editor.Text);
@@ -17489,7 +17489,7 @@ function* p_search(ide) {
     win.confirmReplace.BtnYes.Click();
 
     eq("every occurrence is gone",
-       File.Load(File.Join(TMP, "Needle.js")).split("aguja").length - 1, 0);
+       File.Load(Path.Join(TMP, "Needle.js")).split("aguja").length - 1, 0);
     eq("and the search now finds none", win.search(), 0);
     check("the tab was carried along too",
           ide.Editor.Text.split("brújula").length - 1 >= 3, ide.Editor.Text);
@@ -17503,13 +17503,13 @@ function* p_search(ide) {
      * a file this window writes -- and a file that is not UTF-8 opens read-only
      * everywhere in the IDE, this road included. The Latin file holds a real
      * `aguja`, so a filter that forgot it would have written it. */
-    File.Save(File.Join(TMP, "Trampa.js"),
+    File.Save(Path.Join(TMP, "Trampa.js"),
               "class Trampa extends Form {\n    Form_Open() { Console.WriteLine(\"aguja\"); }\n}\n");
-    File.Save(File.Join(TMP, "Trampa.form"),
+    File.Save(Path.Join(TMP, "Trampa.form"),
               '{"format":"bintana-form/1","class":"Trampa","properties":{},' +
               '"children":[{"type":"Label","name":"L",' +
               '"properties":{"Text":"aguja"}}]}');
-    File.SaveBytes(File.Join(TMP, "Latin.js"),
+    File.SaveBytes(Path.Join(TMP, "Latin.js"),
                    new Bytes([0x61, 0x67, 0x75, 0x6a, 0x61, 0x20, 0xe9]));
     ide.listFiles();
 
@@ -17524,9 +17524,9 @@ function* p_search(ide) {
     check("while the search found hits in the ones left out",
           win.search() > targets.length);
 
-    File.Delete(File.Join(TMP, "Trampa.js"));
-    File.Delete(File.Join(TMP, "Trampa.form"));
-    File.Delete(File.Join(TMP, "Latin.js"));
+    File.Delete(Path.Join(TMP, "Trampa.js"));
+    File.Delete(Path.Join(TMP, "Trampa.form"));
+    File.Delete(Path.Join(TMP, "Latin.js"));
     ide.listFiles();
 
     win.BtnClose.Click();
@@ -17589,7 +17589,7 @@ function* p_search(ide) {
     /* Refusing the save would be worse than the error: broken code is what one
      * writes on the way to looking something up. */
     check("the file was saved anyway",
-          File.Load(File.Join(TMP, "Needle.js")).includes("const aguja = ;"));
+          File.Load(Path.Join(TMP, "Needle.js")).includes("const aguja = ;"));
 
     ide.Editor.Text = NEEDLE;
     ide.save();
@@ -17632,7 +17632,7 @@ function* p_search(ide) {
     ide.Editor.Text = NEEDLE;
     ide.Editor.Modified = false;
     ide.closeTabByName("Needle.js", true);
-    File.Delete(File.Join(TMP, "Needle.js"));
+    File.Delete(Path.Join(TMP, "Needle.js"));
     ide.listFiles();
     yield;
 }
@@ -17656,7 +17656,7 @@ function* p_git(ide) {
         return;
     }
 
-    const repo = File.Join(TMP, "gitrepo");
+    const repo = Path.Join(TMP, "gitrepo");
     const run  = (...args) => Exec.Wait(["git", "-C", repo, ...args], { Timeout: 8000 });
 
     /* Made and then emptied, in that order: `wipe` lists the directory and a
@@ -17669,12 +17669,12 @@ function* p_git(ide) {
     run("config", "user.email", "suite@bintana");
     run("config", "user.name", "Suite");
 
-    File.Save(File.Join(repo, "project.btp"),
+    File.Save(Path.Join(repo, "project.btp"),
               JSON.stringify({ name: "gitrepo", id: "io.github.getbintana.test.GitRepo",
                                startup: "Uno", sources: ["Uno.js"] }));
-    File.Save(File.Join(repo, "Uno.js"), "class Uno extends Form {\n}\n");
+    File.Save(Path.Join(repo, "Uno.js"), "class Uno extends Form {\n}\n");
     /* The name the whole `-z` decision exists for. */
-    File.Save(File.Join(repo, "con espacio y ñ.txt"), "viejo\n");
+    File.Save(Path.Join(repo, "con espacio y ñ.txt"), "viejo\n");
     run("add", "-A");
     run("commit", "-qm", "first");
 
@@ -17696,10 +17696,10 @@ function* p_git(ide) {
      * the panel showed as a line in the log while the tick stayed on. A first
      * commit is exactly where a file is taken back out.
      */
-    const unborn = File.Join(TMP, "gitnuevo");
+    const unborn = Path.Join(TMP, "gitnuevo");
     Directory.Make(unborn);
     wipe(unborn);
-    File.Save(File.Join(unborn, "Nuevo.js"), "class Nuevo extends Form {\n}\n");
+    File.Save(Path.Join(unborn, "Nuevo.js"), "class Nuevo extends Form {\n}\n");
 
     ide.openProject(unborn);
     yield* settled(ide);
@@ -17739,16 +17739,16 @@ function* p_git(ide) {
 
     eq("which leaves nothing staged", git.split().staged.length, 0);
     eq("with its tick off", ide.ChangeTable.Cell(unbornKey, 0), "false");
-    eq("and the file where it was", File.Load(File.Join(unborn, "Nuevo.js")),
+    eq("and the file where it was", File.Load(Path.Join(unborn, "Nuevo.js")),
        "class Nuevo extends Form {\n}\n");
 
     ide.openProject(repo);
     yield* settled(ide);
 
     /* --- the parse ---------------------------------------------------------- */
-    File.Save(File.Join(repo, "Uno.js"), "class Uno extends Form {\n    // dos\n}\n");
-    File.Save(File.Join(repo, "con espacio y ñ.txt"), "nuevo\n");
-    File.Save(File.Join(repo, "suelto.txt"), "sin seguir\n");
+    File.Save(Path.Join(repo, "Uno.js"), "class Uno extends Form {\n    // dos\n}\n");
+    File.Save(Path.Join(repo, "con espacio y ñ.txt"), "nuevo\n");
+    File.Save(Path.Join(repo, "suelto.txt"), "sin seguir\n");
     run("add", "--", "con espacio y ñ.txt");
 
     ide.refreshGit();
@@ -18050,14 +18050,14 @@ function* p_git(ide) {
      * from the panel, commit from the box, and a double click landing on that
      * file's diff in the window that exists for it.
      */
-    File.Save(File.Join(repo, "Uno.js"), "class Uno extends Form {\n    // tres\n}\n");
-    File.Save(File.Join(repo, "cuatro.txt"), "nuevo\n");
+    File.Save(Path.Join(repo, "Uno.js"), "class Uno extends Form {\n    // tres\n}\n");
+    File.Save(Path.Join(repo, "cuatro.txt"), "nuevo\n");
     /* A directory git has never seen: **the files inside it are the rows**, not
      * the folder (`-uall`), because a row nobody can tick, open or ignore is
      * not a row. */
-    Directory.Make(File.Join(repo, "carpeta"));
-    File.Save(File.Join(repo, "carpeta", "uno.txt"), "uno\n");
-    File.Save(File.Join(repo, "carpeta", "dos.txt"), "dos\n");
+    Directory.Make(Path.Join(repo, "carpeta"));
+    File.Save(Path.Join(repo, "carpeta", "uno.txt"), "uno\n");
+    File.Save(Path.Join(repo, "carpeta", "dos.txt"), "dos\n");
 
     ide.CmbView.Index = 2;               /* the third view: Changes */
     ide.CmbView_Select();
@@ -18157,7 +18157,7 @@ function* p_git(ide) {
      * list spelled with two. The tick stays on, because it is in the index,
      * and the state says `MM`: part in the next commit, part not.
      */
-    File.Save(File.Join(repo, "Uno.js"),
+    File.Save(Path.Join(repo, "Uno.js"),
               "class Uno extends Form {\n    // despues del add\n}\n");
     ide.refreshGit();
     yield* settled(ide);
@@ -18218,25 +18218,25 @@ function* p_git(ide) {
     yield* settled(ide);
 
     eq("which writes the project's own .gitignore",
-       File.Load(File.Join(repo, ".gitignore")), "/carpeta/uno.txt\n");
+       File.Load(Path.Join(repo, ".gitignore")), "/carpeta/uno.txt\n");
     check("the row is gone",
           !panel.rows.some((r) => r.path === "carpeta/uno.txt"),
           JSON.stringify(panel.rows));
     check("while the file is still there",
-          File.Exists(File.Join(repo, "carpeta", "uno.txt")));
+          File.Exists(Path.Join(repo, "carpeta", "uno.txt")));
     check("and the new .gitignore is a row itself",
           panel.rows.some((r) => r.path === ".gitignore"),
           JSON.stringify(panel.rows));
 
     git.ignore("carpeta/uno.txt");
     eq("and asking twice writes it once",
-       File.Load(File.Join(repo, ".gitignore")), "/carpeta/uno.txt\n");
+       File.Load(Path.Join(repo, ".gitignore")), "/carpeta/uno.txt\n");
 
     /* **The pattern characters are escaped**: `no[1].txt` ignored as written
      * would take `no1.txt` with it, which is the pathspec lesson one file
      * over -- so the effect is asserted, and not only the line. */
-    File.Save(File.Join(repo, "no[1].txt"), "x\n");
-    File.Save(File.Join(repo, "no1.txt"), "y\n");
+    File.Save(Path.Join(repo, "no[1].txt"), "x\n");
+    File.Save(Path.Join(repo, "no1.txt"), "y\n");
     ide.refreshGit();
     yield* settled(ide);
     git.ignore("no[1].txt");
@@ -18244,8 +18244,8 @@ function* p_git(ide) {
     yield* settled(ide);
 
     check("a name with glob characters is escaped",
-          File.Load(File.Join(repo, ".gitignore")).includes("/no\\[1\\].txt"),
-          File.Load(File.Join(repo, ".gitignore")));
+          File.Load(Path.Join(repo, ".gitignore")).includes("/no\\[1\\].txt"),
+          File.Load(Path.Join(repo, ".gitignore")));
     check("so it is ignored and its neighbour is not",
           !panel.rows.some((r) => r.path === "no[1].txt") &&
           panel.rows.some((r) => r.path === "no1.txt"),
@@ -18313,7 +18313,7 @@ function* p_git(ide) {
     eq("nor anything else to show", ide.ChangeTable.Count, 0);
 
     /* A double click is the diff, in the window that reads one. */
-    File.Save(File.Join(repo, "Uno.js"), "class Uno extends Form {\n    // cuatro\n}\n");
+    File.Save(Path.Join(repo, "Uno.js"), "class Uno extends Form {\n    // cuatro\n}\n");
     ide.refreshGit();
     yield* settled(ide);
 
@@ -18345,7 +18345,7 @@ function* p_git(ide) {
     check("and the counter names it", ide.gitTab.Diff.LblHunk.Text.includes("1 /"),
           ide.gitTab.Diff.LblHunk.Text);
 
-    File.Save(File.Join(repo, "otro.txt"), "otro\n");
+    File.Save(Path.Join(repo, "otro.txt"), "otro\n");
     ide.refreshGit();
     yield* settled(ide);
 
@@ -18358,7 +18358,7 @@ function* p_git(ide) {
     ide.gitTab.stepFile(-navStep);
     eq("and back is the file it came from", ide.gitTab.Diff.path, "Uno.js");
 
-    File.Delete(File.Join(repo, "otro.txt"));
+    File.Delete(Path.Join(repo, "otro.txt"));
     ide.refreshGit();
     yield* settled(ide);
 
@@ -18423,7 +18423,7 @@ function* p_git(ide) {
     yield* settled(ide);
 
     check("discarding from the panel puts the file back",
-          !File.Load(File.Join(repo, "Uno.js")).includes("cuatro"));
+          !File.Load(Path.Join(repo, "Uno.js")).includes("cuatro"));
     eq("and leaves nothing to show", ide.ChangeTable.Count, 0);
 
     /* An empty table says which kind of empty it is: *nothing has changed* is
@@ -18479,7 +18479,7 @@ function* p_git(ide) {
      * whole point of them -- so each is waited for by asking whether the job is
      * over, never by counting frames.
      */
-    const bare = File.Join(TMP, "gitbare");
+    const bare = Path.Join(TMP, "gitbare");
     Directory.Make(bare);
     wipe(bare);
     Exec.Wait(["git", "init", "-q", "--bare", bare], { Timeout: 8000 });
@@ -18513,11 +18513,11 @@ function* p_git(ide) {
 
     /* Somebody else's commit, made the only honest way: another clone of the
      * same bare repository, pushing to it. */
-    const other = File.Join(TMP, "gitother");
+    const other = Path.Join(TMP, "gitother");
     Exec.Wait(["git", "clone", "-q", bare, other], { Timeout: 8000 });
     Exec.Wait(["git", "-C", other, "config", "user.email", "otro@bintana"], { Timeout: 8000 });
     Exec.Wait(["git", "-C", other, "config", "user.name", "Otro"], { Timeout: 8000 });
-    File.Save(File.Join(other, "tres.txt"), "desde otro\n");
+    File.Save(Path.Join(other, "tres.txt"), "desde otro\n");
     Exec.Wait(["git", "-C", other, "add", "-A"], { Timeout: 8000 });
     Exec.Wait(["git", "-C", other, "commit", "-qm", "tercero"], { Timeout: 8000 });
     Exec.Wait(["git", "-C", other, "push", "-q"], { Timeout: 8000 });
@@ -18529,13 +18529,13 @@ function* p_git(ide) {
     yield* settled(ide);
 
     eq("fetching finds the commit somebody else pushed", git.distance.behind, 1);
-    check("and has not brought the file down", !File.Exists(File.Join(repo, "tres.txt")));
+    check("and has not brought the file down", !File.Exists(Path.Join(repo, "tres.txt")));
 
     ide.ActGitPull.Execute();
     yield* until(() => git.job === null, 300);
     yield* settled(ide);
 
-    check("pulling brings it down", File.Exists(File.Join(repo, "tres.txt")));
+    check("pulling brings it down", File.Exists(Path.Join(repo, "tres.txt")));
     eq("and the branch is in step again", git.distance.behind, 0);
     check("which the status bar says", ide.LblStatus.Text.indexOf("\u2193") === -1,
           ide.LblStatus.Text);
@@ -18549,7 +18549,7 @@ function* p_git(ide) {
      * follows something pushes plainly, one remote is used, and several is a
      * question. A second bare repository is the second remote.
      */
-    const backup = File.Join(TMP, "gitbackup");
+    const backup = Path.Join(TMP, "gitbackup");
     Directory.Make(backup);
     wipe(backup);
     Exec.Wait(["git", "init", "-q", "--bare", backup], { Timeout: 8000 });
@@ -18592,7 +18592,7 @@ function* p_git(ide) {
      * driven from `cloneInto` because the two answers before it are a prompt and
      * the desktop's folder chooser, and neither is a thing a test can answer.
      */
-    const into = File.Join(TMP, "clones");
+    const into = Path.Join(TMP, "clones");
     Directory.Make(into);
     wipe(into);
 
@@ -18600,8 +18600,8 @@ function* p_git(ide) {
     yield* until(() => git.job === null, 300);
     yield* settled(ide);
 
-    const landed = File.Join(into, "gitbare");
-    check("cloning leaves a working tree", File.Exists(File.Join(landed, "Uno.js")));
+    const landed = Path.Join(into, "gitbare");
+    check("cloning leaves a working tree", File.Exists(Path.Join(landed, "Uno.js")));
     eq("named the way git would name it", ide.project, landed);
     check("and what landed is a repository", git.isRepo);
 
@@ -18619,13 +18619,13 @@ function* p_git(ide) {
      * never `sub/Dos.js`, and the worktree half of the diff has the line that
      * was actually written.
      */
-    const sub = File.Join(repo, "sub");
+    const sub = Path.Join(repo, "sub");
 
     Directory.Make(sub);
-    File.Save(File.Join(sub, "project.btp"),
+    File.Save(Path.Join(sub, "project.btp"),
               JSON.stringify({ name: "sub", id: "io.github.getbintana.test.Sub",
                                startup: "Dos", sources: ["Dos.js"] }));
-    File.Save(File.Join(sub, "Dos.js"), "class Dos extends Form {\n}\n");
+    File.Save(Path.Join(sub, "Dos.js"), "class Dos extends Form {\n}\n");
     run("add", "-A");
     run("commit", "-qm", "el subproyecto");
 
@@ -18635,7 +18635,7 @@ function* p_git(ide) {
     check("a project inside a repository is in one", git.isRepo);
     eq("and git says where it is", git.prefix, "sub/");
 
-    File.Save(File.Join(sub, "Dos.js"),
+    File.Save(Path.Join(sub, "Dos.js"),
               "class Dos extends Form {\n    // cambiado\n}\n");
     ide.refreshGit();
 
@@ -18704,18 +18704,18 @@ function* p_git(ide) {
     const twelve = [];
     for (let i = 1; i <= 12; i++) twelve.push(`linea ${i}`);
 
-    File.Save(File.Join(repo, "muchas.txt"), `${twelve.join("\n")}\n`);
+    File.Save(Path.Join(repo, "muchas.txt"), `${twelve.join("\n")}\n`);
     run("add", "-A");
     run("commit", "-qm", "doce lineas");
 
     const changed = twelve.slice();
     changed[1]  = "linea dos, cambiada";
     changed[10] = "linea once, cambiada";
-    File.Save(File.Join(repo, "muchas.txt"), `${changed.join("\n")}\n`);
+    File.Save(Path.Join(repo, "muchas.txt"), `${changed.join("\n")}\n`);
     ide.refreshGit();
 
     const pair = Diff.sideBySide(git.show("", "muchas.txt"),
-                                     File.Load(File.Join(repo, "muchas.txt")),
+                                     File.Load(Path.Join(repo, "muchas.txt")),
                                      git.diff("muchas.txt", false));
 
     eq("two hunks keep the columns the same height",
@@ -18760,8 +18760,8 @@ function* p_git(ide) {
     /* And a rename edited again since is `RM`, which is two columns like any
      * record: read as staged alone, the edit was on neither side of the panel
      * and could not be staged or thrown away. `git status` shows it twice. */
-    const renamedText = File.Load(File.Join(repo, "Dos.js"));
-    File.Save(File.Join(repo, "Dos.js"), `${renamedText}// editado tras el mv\n`);
+    const renamedText = File.Load(Path.Join(repo, "Dos.js"));
+    File.Save(Path.Join(repo, "Dos.js"), `${renamedText}// editado tras el mv\n`);
     ide.refreshGit();
     yield* settled(ide);
 
@@ -18772,7 +18772,7 @@ function* p_git(ide) {
     eq("the tree marks what is left to do", git.stateOf("Dos.js"), "M");
     git.discard(["Dos.js"]);
     ide.refreshGit();
-    eq("so the edit can be thrown away", File.Load(File.Join(repo, "Dos.js")), renamedText);
+    eq("so the edit can be thrown away", File.Load(Path.Join(repo, "Dos.js")), renamedText);
     eq("leaving the rename staged",
        git.split().staged.map((r) => `${r.path}:${r.state}`).join(), "Dos.js:R");
 
@@ -18803,20 +18803,20 @@ function* p_git(ide) {
      * reads what follows it as a glob, so discarding `data[1].json` restored
      * `data1.json` too -- and the change somebody meant to keep was gone.
      */
-    File.Save(File.Join(repo, "data[1].json"), "uno\n");
-    File.Save(File.Join(repo, "data1.json"), "uno\n");
+    File.Save(Path.Join(repo, "data[1].json"), "uno\n");
+    File.Save(Path.Join(repo, "data1.json"), "uno\n");
     run("add", "-A");
     run("commit", "-qm", "corchetes");
-    File.Save(File.Join(repo, "data[1].json"), "cambiado\n");
-    File.Save(File.Join(repo, "data1.json"), "cambiado\n");
+    File.Save(Path.Join(repo, "data[1].json"), "cambiado\n");
+    File.Save(Path.Join(repo, "data1.json"), "cambiado\n");
     ide.refreshGit();
     yield* settled(ide);
 
     git.discard(["data[1].json"]);
     eq("discarding a file with brackets in its name restores it",
-       File.Load(File.Join(repo, "data[1].json")), "uno\n");
+       File.Load(Path.Join(repo, "data[1].json")), "uno\n");
     eq("and not the file its name would match as a pattern",
-       File.Load(File.Join(repo, "data1.json")), "cambiado\n");
+       File.Load(Path.Join(repo, "data1.json")), "cambiado\n");
     git.stage(["data[1].json"]);
     eq("staging takes the name literally too",
        run("diff", "--cached", "--name-only").Output.trim(), "");
@@ -18830,10 +18830,10 @@ function* p_git(ide) {
      * `File.Delete` refusing a directory that is not empty) no longer arrives
      * through the panel, and `discard` still handles a path that names one.
      */
-    Directory.Make(File.Join(repo, "nueva"));
-    File.Save(File.Join(repo, "nueva", "a.txt"), "a\n");
-    const dos = File.Load(File.Join(repo, "Dos.js"));
-    File.Save(File.Join(repo, "Dos.js"), `${dos}// otra\n`);
+    Directory.Make(Path.Join(repo, "nueva"));
+    File.Save(Path.Join(repo, "nueva", "a.txt"), "a\n");
+    const dos = File.Load(Path.Join(repo, "Dos.js"));
+    File.Save(Path.Join(repo, "Dos.js"), `${dos}// otra\n`);
     ide.refreshGit();
     yield* settled(ide);
 
@@ -18849,9 +18849,9 @@ function* p_git(ide) {
     }
     eq("discarding what is inside an untracked folder does not throw", threw, "");
     check("and what was inside it is gone",
-          !File.Exists(File.Join(repo, "nueva", "a.txt")));
+          !File.Exists(Path.Join(repo, "nueva", "a.txt")));
     eq("with the tracked change beside it restored",
-       File.Load(File.Join(repo, "Dos.js")), dos);
+       File.Load(Path.Join(repo, "Dos.js")), dos);
     ide.refreshGit();
     yield* settled(ide);
 
@@ -19367,11 +19367,11 @@ function* p_debug(ide) {
      * coming back puts this one's back from the session.
      */
     const twin = `${TMP}-twin`;
-    Directory.Make(File.Join(twin, File.Parent(js) || "."));
-    File.Save(File.Join(twin, "project.btp"),
+    Directory.Make(Path.Join(twin, Path.Parent(js) || "."));
+    File.Save(Path.Join(twin, "project.btp"),
               JSON.stringify({ name: "twin", id: "io.github.getbintana.test.Twin",
                                startup: startup, sources: [js] }));
-    File.Save(File.Join(twin, js), ide.Editor.Text);
+    File.Save(Path.Join(twin, js), ide.Editor.Text);
     ide.openProject(twin);
     yield* settled(ide);
     eq("another project with a file of the same name has no breakpoints", dbg.list().length, 0);
@@ -19392,9 +19392,9 @@ function* p_debug(ide) {
      * its results to the Tests page. The caret inside a test method makes that
      * test the only one run, which is what debugging a failing one is.
      */
-    const testDir = File.Join(TMP, "tests");
+    const testDir = Path.Join(TMP, "tests");
     Directory.Make(testDir);
-    File.Save(File.Join(testDir, "DbgTest.js"),
+    File.Save(Path.Join(testDir, "DbgTest.js"),
               "class DbgTest extends Test {\n" +          /* 1 */
               "    testA() {\n" +                         /* 2 */
               "        const n = 21;\n" +                 /* 3 */
@@ -19673,7 +19673,7 @@ function* p_launch(ide) {
     /* **...and in Spanish, where it is three lines**: wrapped in 218 pixels
      * the last one, "están ahora.", fell below the window's edge. Asked with
      * the catalogue's own sentence, since the suite runs in English. */
-    const esHint = Locale.Read(File.Join(Application.Directory, "..", "..", "ide", "po", "es.po"))
+    const esHint = Locale.Read(Path.Join(Application.Directory, "..", "..", "ide", "po", "es.po"))
         .find((e) => e.msgid === "New configurations start with these two as they are now.");
     check("the hint has a Spanish sentence to be measured with",
           !!esHint && !!esHint.forms[0]);
@@ -19724,7 +19724,7 @@ function* p_launch(ide) {
      * printed, and the two questions this leaves for `p_running` were asked of a
      * file nothing loads.
      */
-    File.Save(File.Join(TMP, "Tabs.js"),
+    File.Save(Path.Join(TMP, "Tabs.js"),
               'class Tabs extends Form {\n' +
               '    Form_Open() {\n' +
               '        Console.WriteLine("hello from tabs");\n' +
@@ -19828,7 +19828,7 @@ function* p_running(ide) {
                     check("its capture is written", capture !== null && File.Exists(capture),
                           `${capture}`);
                     check("...outside the project", capture !== null &&
-                          !File.Within(capture, ide.project), `${capture}`);
+                          !Path.Within(capture, ide.project), `${capture}`);
                     check("...and named in the log", capture !== null && again.includes(capture),
                           again);
                     check("...as a Sysprof capture", capture !== null &&
@@ -19837,7 +19837,7 @@ function* p_running(ide) {
                 }
                 eq("Run with profiling re-enables when the child exits",
                    ide.MnuProfile.Enabled, true);
-                File.Delete(File.Join(ide.project, "run-wrote-this.txt"));
+                File.Delete(Path.Join(ide.project, "run-wrote-this.txt"));
                 ide.listFiles();
                 report();
             });
@@ -19911,9 +19911,9 @@ function* p_recovery(ide) {
      * phase's tabs into this one's. */
     ide.recovery.drop();
 
-    const path = File.Join(TMP, "Recover.js");
+    const path = Path.Join(TMP, "Recover.js");
     File.Save(path, SOURCE);
-    File.SaveJson(File.Join(TMP, "Recover.form"), FORM);
+    File.SaveJson(Path.Join(TMP, "Recover.form"), FORM);
     ide.listFiles();
 
     ide.openInTab("Recover.js");
@@ -20112,8 +20112,8 @@ function* p_unsaved(ide) {
         "}",
         "",
     ].join("\n");
-    File.Save(File.Join(TMP, "Keep.js"), SOURCE);
-    File.SaveJson(File.Join(TMP, "Keep.form"), {
+    File.Save(Path.Join(TMP, "Keep.js"), SOURCE);
+    File.SaveJson(Path.Join(TMP, "Keep.form"), {
         format: "bintana-form/1", class: "Keep",
         properties: { Width: 300, Height: 160 },
         children: [{ type: "Button", name: "Btn",
@@ -20143,7 +20143,7 @@ function* p_unsaved(ide) {
     check("the tab is still unsaved, since it was before",
           ide.tabs.dirtyNames().includes("Keep.js"), ide.tabs.dirtyNames().join(","));
     check("and nothing typed reached the file",
-          !File.Load(File.Join(TMP, "Keep.js")).includes(TYPED));
+          !File.Load(Path.Join(TMP, "Keep.js")).includes(TYPED));
 
     /* --- renaming a control with its .js dirty --------------------------- */
     ide.openInTab("Keep.form");
@@ -20161,7 +20161,7 @@ function* p_unsaved(ide) {
     /* The handler was only ever in the unsaved tab, so the file has none to
      * move; what it must not have is the old name. */
     check("while the file keeps no trace of the old name",
-          !File.Load(File.Join(TMP, "Keep.js")).includes("Btn_"));
+          !File.Load(Path.Join(TMP, "Keep.js")).includes("Btn_"));
     /* The rename saved the .form from the designer, not through the tab. The
      * tab must know those bytes are its own, or its watch takes the write for
      * somebody else's and Save All refuses everything designed after it --
@@ -20169,7 +20169,7 @@ function* p_unsaved(ide) {
      * naming its controls. What the watch compares with is asserted, since
      * the watch's own event comes when it comes. */
     eq("the .form tab knows the rename's write is its own",
-       ide.openTabs.get("Keep.form").onDisk, File.Load(File.Join(TMP, "Keep.form")));
+       ide.openTabs.get("Keep.form").onDisk, File.Load(Path.Join(TMP, "Keep.form")));
 
     /* A name the code still answers for is not free. */
     ide.designer.select(byName(ide, "Ok"));
@@ -20191,7 +20191,7 @@ function* p_unsaved(ide) {
     yield* settled(ide);
     check("Save and close closes it", !ide.openTabs.has("Keep.js"));
     check("having saved what was typed",
-          File.Load(File.Join(TMP, "Keep.js")).includes(TYPED));
+          File.Load(Path.Join(TMP, "Keep.js")).includes(TYPED));
 
     /* --- leaving the project asks ------------------------------------------ */
     yield* typeInto();
@@ -20212,7 +20212,7 @@ function* p_unsaved(ide) {
     check("keeping what was typed into it", kept && kept.editor.Text.includes(TYPED));
     check("still unsaved", ide.tabs.dirtyNames().includes("Kept.js"));
     check("while the file on disk has the new class",
-          File.Load(File.Join(TMP, "Kept.js")).includes("class Kept extends Form"));
+          File.Load(Path.Join(TMP, "Kept.js")).includes("class Kept extends Form"));
     ide.tabs.saveAllDirty();
     yield* settled(ide);
 
@@ -20650,7 +20650,7 @@ function* p_session(ide) {
 
     /* --- what was open ---------------------------------------------------- */
 
-    File.Save(File.Join(TMP, "Desk.js"),
+    File.Save(Path.Join(TMP, "Desk.js"),
               "class Desk {\n    one() {}\n    two() {}\n    three() {}\n}\n");
     ide.listFiles();
 
@@ -20689,7 +20689,7 @@ function* p_session(ide) {
 
     /* A tab that opens next, which is where *one setting for the reader* is
      * true or false: the editor is made per tab by `TabSet`. */
-    File.Save(File.Join(TMP, "View.js"), "class View {\n}\n");
+    File.Save(Path.Join(TMP, "View.js"), "class View {\n}\n");
     ide.listFiles();
     ide.openInTab("View.js");
     yield* settled(ide);
@@ -20702,7 +20702,7 @@ function* p_session(ide) {
 
     ide.closeTabByName("View.js", true);
     yield* settled(ide);
-    File.Delete(File.Join(TMP, "View.js"));
+    File.Delete(Path.Join(TMP, "View.js"));
     ide.listFiles();
 
     /* The syntax theme: a radio of the runtime's own list, values and not
@@ -20807,7 +20807,7 @@ function* p_session(ide) {
      * opens, with the recovery offer still to come, so one broken `.form` must
      * not take the rest of the desk -- or the project -- with it.
      */
-    File.Save(File.Join(TMP, "Broken.form"), "{ this is not a form");
+    File.Save(Path.Join(TMP, "Broken.form"), "{ this is not a form");
     const broken = ide.session.projects();
     broken[ide.project] = { files: [{ name: "Broken.form" }, { name: "Desk.js" }],
                             active: "Desk.js" };
@@ -20819,7 +20819,7 @@ function* p_session(ide) {
        ide.session.restoreTabs(ide.project), 1);
     yield* settled(ide);
     eq("and the one that can is open", ide.activeFile, "Desk.js");
-    File.Delete(File.Join(TMP, "Broken.form"));
+    File.Delete(Path.Join(TMP, "Broken.form"));
 
     /* Nothing open is not a session: the entry goes rather than being kept
      * empty. */
@@ -20874,7 +20874,7 @@ function* p_session(ide) {
     yield* settled(ide);
     Settings.Set("session.projects", {});
     Settings.Delete("session.window");
-    File.Delete(File.Join(TMP, "Desk.js"));
+    File.Delete(Path.Join(TMP, "Desk.js"));
     ide.listFiles();
 }
 
@@ -20889,7 +20889,7 @@ function* p_session(ide) {
  */
 function* p_binding(ide) {
     /* A shape as a file: what the runtime reads, exactly. */
-    File.SaveJson(File.Join(TMP, "Client.record"), {
+    File.SaveJson(Path.Join(TMP, "Client.record"), {
         format: "bta-record/1", class: "Client", naming: "snake",
         fields: {
             Name:    { kind: "text", required: true, max: 80 },
@@ -20901,7 +20901,7 @@ function* p_binding(ide) {
     /* A shape declared in code, **with options that are braces of their
      * own** -- `Field.Text({ max: 80 })` -- which is what a pattern that
      * stops at the first `}` stops inside. */
-    File.Save(File.Join(TMP, "Loose.js"), [
+    File.Save(Path.Join(TMP, "Loose.js"), [
         "class Loose extends Record {",
         "    static Fields = {",
         "        Label: Field.Text({ max: 80 }),",
@@ -20940,7 +20940,7 @@ function* p_binding(ide) {
      * nothing to be offered, which is the question the form has not
      * answered yet.
      */
-    File.SaveJson(File.Join(TMP, "Bound.form"), {
+    File.SaveJson(Path.Join(TMP, "Bound.form"), {
         format: "bintana-form/1", class: "Bound",
         properties: { Record: "Client", Width: 320, Height: 200 },
         children: [
@@ -21008,14 +21008,14 @@ function* p_binding(ide) {
      * files.
      */
     let hasSqlite = true;
-    try { Database.Sqlite(File.Join(TMP, "__probe.db")).Close(); }
+    try { Database.Sqlite(Path.Join(TMP, "__probe.db")).Close(); }
     catch (e) { hasSqlite = false; }
 
     if (hasSqlite) {
-        File.SaveJson(File.Join(TMP, "shop.conn"),
+        File.SaveJson(Path.Join(TMP, "shop.conn"),
                       { kind: "sqlite", path: "__shop.db" });
 
-        const db = Database.Sqlite(File.Join(TMP, "__shop.db"));
+        const db = Database.Sqlite(Path.Join(TMP, "__shop.db"));
         db.Execute("CREATE TABLE clients (id INTEGER PRIMARY KEY, name TEXT)");
         db.Close();
 
@@ -21040,7 +21040,7 @@ function* p_binding(ide) {
               src instanceof ComboBox ? JSON.stringify(src.Items) : src.TypeName);
 
         for (const n of ["shop.conn", "__shop.db"]) {
-            try { File.Delete(File.Join(TMP, n)); } catch (e) {}
+            try { File.Delete(Path.Join(TMP, n)); } catch (e) {}
         }
         ide.listFiles();
         yield* settled(ide);
@@ -21048,7 +21048,7 @@ function* p_binding(ide) {
 
     for (const n of ["Bound.form", "Client.record", "Loose.js"]) {
         ide.closeTabByName(n, true);
-        File.Delete(File.Join(TMP, n));
+        File.Delete(Path.Join(TMP, n));
     }
     ide.listFiles();
     yield* settled(ide);
@@ -21077,23 +21077,23 @@ function* p_binding(ide) {
  * what to put in `examples/` once the diff has been read.
  */
 function* p_exampleforms(ide) {
-    const exRoot = File.Join(Application.Directory, "..", "..", "examples");
+    const exRoot = Path.Join(Application.Directory, "..", "..", "examples");
     const base   = `${TMP}-exforms`;
-    const out    = File.Join(base, "canonical");
+    const out    = Path.Join(base, "canonical");
     if (File.Exists(base)) Directory.DeleteTree(base);
     Directory.Make(out);
 
     const differ = [];
     let forms = 0;
     for (const name of Directory.List(exRoot)) {
-        const dir = File.Join(exRoot, name);
-        if (!File.Exists(File.Join(dir, "project.btp"))) continue;
+        const dir = Path.Join(exRoot, name);
+        if (!File.Exists(Path.Join(dir, "project.btp"))) continue;
         const rels = Directory.Files(dir, { Recursive: true })
-            .filter((p) => File.IsExtension(p, "form"))
-            .map((p) => File.Relative(p, dir));
+            .filter((p) => Path.IsExtension(p, "form"))
+            .map((p) => Path.Relative(p, dir));
         if (!rels.length) continue;
 
-        const copy = File.Join(base, name);
+        const copy = Path.Join(base, name);
         Directory.Copy(dir, copy);
         openFresh(ide, copy);
         yield;
@@ -21106,10 +21106,10 @@ function* p_exampleforms(ide) {
             }
             forms++;
             const text = `${JSON.stringify(ide.designer.serializeForm(), null, 2)}\n`;
-            if (text !== File.Load(File.Join(dir, rel))) {
+            if (text !== File.Load(Path.Join(dir, rel))) {
                 differ.push(`${name}/${rel}`);
-                const to = File.Join(out, name, rel);
-                Directory.Make(File.Parent(to));
+                const to = Path.Join(out, name, rel);
+                Directory.Make(Path.Parent(to));
                 File.Save(to, text);
             }
         }
@@ -21126,20 +21126,20 @@ function* p_exampleforms(ide) {
 }
 
 function* p_report(ide) {
-    const DIR = File.Join(TEMP, `bta-test-ide-report${TAG}`);
+    const DIR = Path.Join(TEMP, `bta-test-ide-report${TAG}`);
 
     Directory.Make(DIR);
     wipe(DIR);
 
-    File.Save(File.Join(DIR, "project.btp"),
+    File.Save(Path.Join(DIR, "project.btp"),
               JSON.stringify({ name: "reportprobe", id: "io.github.getbintana.test.ReportProbe",
                                startup: "Main",
                                sources: ["Main.js"], uses: ["report"] }));
-    File.Save(File.Join(DIR, "Main.js"),
+    File.Save(Path.Join(DIR, "Main.js"),
               'class Main extends Form {\n' +
               '    Form_Open() { Application.Quit(0); }\n' +
               '}\n');
-    File.Save(File.Join(DIR, "Main.form"), JSON.stringify({
+    File.Save(Path.Join(DIR, "Main.form"), JSON.stringify({
         format: "bintana-form/1",
         class: "Main",
         properties: { Text: "report", Width: 640, Height: 480, Arrangement: "Fixed" },
@@ -21297,7 +21297,7 @@ function* p_report(ide) {
     check("the report designer marks the form dirty", ide.designer.dirty, "");
     ide.save();
 
-    const saved = JSON.parse(File.Load(File.Join(DIR, "Main.form")));
+    const saved = JSON.parse(File.Load(Path.Join(DIR, "Main.form")));
     const node  = saved.children.find((c) => c.name === "Rep");
     check("the .form carries the bands", node && node.properties.Sections &&
           node.properties.Sections.Detail.Elements.some((e) => e.Text === "Invoice"),
@@ -21306,7 +21306,7 @@ function* p_report(ide) {
 
     /* The page that prints is the page that was drawn: run the project and let
      * its own `Report` read the file. */
-    File.Save(File.Join(DIR, "Main.js"),
+    File.Save(Path.Join(DIR, "Main.js"),
               'class Main extends Form {\n' +
               '    Form_Open() {\n' +
               '        Console.WriteLine("report:" + JSON.stringify(this.Rep.Sections));\n' +

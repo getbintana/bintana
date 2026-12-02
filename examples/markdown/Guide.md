@@ -73,7 +73,7 @@ A fenced block keeps its spaces and its line breaks, and is set in the monospace
 ```js
 class Reader extends Form {
     Form_Open() {
-        this.Doc.Load(File.Join(Application.Directory, "Guide.md"));
+        this.Doc.Load(Path.Join(Application.Directory, "Guide.md"));
         for (const h of this.Doc.Headings) this.Contents.Add(h.Text);
     }
 }

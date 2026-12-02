@@ -159,7 +159,7 @@ class Main extends Form {
         this.SetFocus();
         for (let i = 0; i < 30 && !this.Focused; i++) yield 100;
         let otherDone = false;
-        const otherDir = File.Join(Application.Directory, "..", "other");
+        const otherDir = Path.Join(Application.Directory, "..", "other");
         Exec([Application.Executable, otherDir], {}, () => {}, () => { otherDone = true; });
         let otherWin = "";
         for (let i = 0; i < 60 && !otherWin; i++) {

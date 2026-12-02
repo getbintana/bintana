@@ -133,7 +133,7 @@ const API_CLASS_PARENT = new Regex(
 
 function apiParents(root) {
     const out = {};
-    for (const file of Directory.Files(File.Join(root, "runtime/src"), "*.c").sort())
+    for (const file of Directory.Files(Path.Join(root, "runtime/src"), "*.c").sort())
         for (const m of API_CLASS_PARENT.Matches(File.Load(file)))
             if (!out[m.Group(1)])
                 out[m.Group(1)] = m.Group(2) || "";
@@ -257,7 +257,7 @@ function apiParts() {
  * table that declares them. */
 function apiTypes(root) {
     const names = new Set();
-    for (const file of Directory.Files(File.Join(root, "runtime/src"), "*.c").sort())
+    for (const file of Directory.Files(Path.Join(root, "runtime/src"), "*.c").sort())
         for (const m of API_NAMED_TYPE.Matches(File.Load(file)))
             names.add(m.Group(1));
 
@@ -283,15 +283,15 @@ function apiTypes(root) {
  * asks -- and the sources are handed to the verbs, so nothing here is run. */
 function apiLibraries(root) {
     const out = [];
-    const dir = File.Join(root, "lib");
+    const dir = Path.Join(root, "lib");
 
     if (!File.IsDir(dir))
         return out;
 
     for (const lib of Directory.List(dir).sort()) {
-        if (!File.IsDir(File.Join(dir, lib)))
+        if (!File.IsDir(Path.Join(dir, lib)))
             continue;
-        const texts = Directory.Files(File.Join(dir, lib), { Pattern: "*.js" })
+        const texts = Directory.Files(Path.Join(dir, lib), { Pattern: "*.js" })
                                .sort().map((f) => File.Load(f));
         const sources = { Sources: texts };
         const classes = [];

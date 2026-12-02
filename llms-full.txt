@@ -1009,7 +1009,7 @@ disagree.
   pages, because the `docs/llm` keys are literals written with `/` -- and
   `tools/docs.sh` would have written those wrong links into the pages. The
   normalisation belongs at the boundary (`…slice(root.length + 1).replace(/\\/g,
-  "/")`), which is where the platform's spelling enters, and `File.Join` takes
+  "/")`), which is where the platform's spelling enters, and `Path.Join` takes
   the `/` spelling back on either platform. It is green on Linux and red only on the
   Windows runner, so the evidence is by hand: a scratch copy of `Rows.js` given the
   backslashed keys the walk really returns reports the same 31 pages with the
@@ -1924,7 +1924,7 @@ what to keep:
   `.js` sees the global the `.so` installed).
 - **The test plugins are built by CMake and are not installed.** They land in
   `<build>/testlibs/<name>/<name>.so`, and `tests/widgets` copies one from beside
-  the running binary -- `File.Parent(Application.Executable)` -- into a scratch
+  the running binary -- `Path.Parent(Application.Executable)` -- into a scratch
   library directory, which is what makes the test follow `BINTANA=<other-build>`.
   A shared object that is *there* and cannot be used stops the program, while a
   directory with no `.so` at all is an ordinary JavaScript library and says
@@ -2362,7 +2362,7 @@ caller.
   exported for the three outside `bta_sys.c`). `Exists`/`IsDir` are the one
   deliberate difference: a question about something that is not a path answers
   `false`, which is what it always answered a missing file. The path-part verbs
-  (`File.Name`, `Extension`, `Directory`) still convert -- they never touch the
+  (`Path.Name`, `Extension`, `Directory`) still convert -- they never touch the
   disk. The other
   half is the loops: `Exec`'s `Environment`, the client's and `Answer`'s
   `Headers` and the `Query` builder each skipped an entry whose conversion
@@ -2825,7 +2825,7 @@ real processes under `dbus-run-session` on Linux and a real first/second pair
 on Windows; it is skipped only where neither exists. The window is raised
 **after** `Application.OnSecondInstance` returns, always: a handler that opens
 a file wants the window, and the one that does not is not hurt by it.
-**`File.Join(dir, "/abs")` is `dir/abs`**, not `/abs`, which is what the
+**`Path.Join(dir, "/abs")` is `dir/abs`**, not `/abs`, which is what the
 documentation's example first got wrong.
 
 **`Desktop.Shortcut` is the Windows user-application install, and the record is
@@ -4953,7 +4953,7 @@ directory has always been written to by the tests, and `tests/ide`'s `settings`
 and `session` phases are about it.
 
 **A directory a test makes goes under its project's `SCRATCH`**, never a
-`File.Join(Environment.TempDirectory, "<name>-<pid>")` of its own: the
+`Path.Join(Environment.TempDirectory, "<name>-<pid>")` of its own: the
 project's report removes `SCRATCH` as a tree, and the runner fails a project
 that passed but left anything named after its pid in the temporary folder
 ([`docs/testing.md`](../testing.md#scratch-state)). Three tests had their own,
@@ -5411,7 +5411,7 @@ save will edit `examples/hello` for real.
   this note exists to save. `sudo dnf install xorg-x11-server-Xvfb xdotool` is
   the whole of it here.
 - **A path pasted into a child's source is a JavaScript literal: write it with
-  `JSON.stringify`.** `File.Join("${SCRATCH}", ...)` inside a template is fine
+  `JSON.stringify`.** `Path.Join("${SCRATCH}", ...)` inside a template is fine
   on Linux and on Windows turns `C:\src\...\tmp\bta-test-widgets` into a string
   with a tab and a backspace in it: the chart child could not save its PNG and
   eighteen assertions read `undefined`. `${JSON.stringify(SCRATCH)}` is right
@@ -5569,7 +5569,7 @@ save will edit `examples/hello` for real.
   as the signature. Real users cannot hit this: a physical release routes by
   focus instead of at a corpse. Found driving `examples/kanban`.
 - **A test that opens a file chooser breaks the test after it, not itself.** A
-  `Dialog.OpenFile`/`SaveFile`/`SelectFolder` is modal and nothing in JS can
+  `Dialog.OpenFile`/`SaveFile`/`OpenFolder` is modal and nothing in JS can
   close one, so it stays on top of the form the next test measures: one left open
   turned `testExec`'s pushed-surface assertions red (`gap 16` read back `0`) while
   `testFileDialog` passed on its own, and the failure reads exactly like an anchor
@@ -9609,7 +9609,7 @@ install are too short to be worth an interruption.
   the repository, which is what every test and every hand-run had been. Open
   `examples/clients` -- a project inside *this* repository -- and git says
   `examples/clients/ClientsForm.js` where `openInTab`, the tree's keys and
-  `File.Join(project, …)` all say `ClientsForm.js`. Nothing errors: the tree
+  `Path.Join(project, …)` all say `ClientsForm.js`. Nothing errors: the tree
   marks nothing because no name ever matches, and the diff's worktree pane comes
   up **empty**, because it went looking for
   `<project>/examples/clients/ClientsForm.js`. `Git` keeps git's own answer
@@ -11077,7 +11077,7 @@ tripped on, each fixed and asserted in `tests/ide`:
   comes first and the dialog opens; the library's refusal after a folder was
   picked was too late to be useful. On success the Output carries
   `flatpak-builder <manifest>`, the command the next step copies. The `export`
-  phase stands in for `Metainfo.find`, `Package.Write`, `Dialog.SelectFolder`
+  phase stands in for `Metainfo.find`, `Package.Write`, `Dialog.OpenFolder`
   and `Message.Info`, so all of it is driven without a window.
 - **The installer's refusal for no id came after the chooser.** `Installer.run`
   reads `ide.manifest.read()` -- `Package.configOf` throws on exactly this --
@@ -12975,7 +12975,7 @@ rest is JavaScript over the elements API.
   but it should be escaped with two backslashes`) or accepted and splits the
   argument in two at launch. **The parser to test against is `gio launch`**, a
   real `GDesktopAppInfo` and the same road a menu takes; `desktop-file-validate`
-  is the other half, and it only checks the file. `Desktop.Entries.Exec(argv)`
+  is the other half, and it only checks the file. `Desktop.Entries.ExecLine(argv)`
   is that whole job, and `tests/widgets` (`Desktop`) installs an entry, launches
   it with `gio` and reads the arguments back -- space, `%`, `"`, `$`, `\` and an
   accent in one command. Writing the string by hand in JS is the regression to
@@ -13409,7 +13409,7 @@ The traps and decisions of this area, each with what it cost and the rule it lef
 - **Soup normalizes a request's dot-segments before the handler runs, so a
   `".."` refusal in a file server is dead code that teaches the wrong
   lesson.** `/a/../../x` arrives as `/x`, encoded or not -- measured with a
-  probe echoing `req.Path` -- which means `File.Join` under a root cannot
+  probe echoing `req.Path` -- which means `Path.Join` under a root cannot
   escape it, and a test asserting the `400` fails. `examples/http`'s file half relies on
   the normalization and says so, instead of carrying a guard that never fires.
   The reference claimed the opposite for a while (`routing, Bytes, statuses,
@@ -16826,8 +16826,8 @@ is a property spelled as a method, so it is `Task.Limit`.
 `IsOpen` everywhere -- `SerialPort`, `WebSocket`, a `Connection`, a
 `PdfDocument`, a `Key` -- as .NET says it: a property called `Open` sat beside
 `Open()` methods, and `Opened` reads as *was opened*. A name says what it
-answers: `File.Stem` is the name without its extension (`BaseName` is the name
-*with* it everywhere else), `File.Parent` the folder it is in (`File.Directory`
+answers: `Path.Stem` is the name without its extension (`BaseName` is the name
+*with* it everywhere else), `Path.Parent` the folder it is in (`File.Directory`
 read as the `Directory` global), `Locale.Contains` a boolean (beside a
 `Regex.Matches` that answers a list), `GridColumnSpan` the partner of
 `GridRowSpan`.
@@ -17834,7 +17834,7 @@ and a TagLib wrapper worked through.
 # Testing
 
 ```sh
-./tests/run.sh                          # all seven projects, 12583 assertions
+./tests/run.sh                          # all seven projects, 12617 assertions
 ./tests/run.sh widgets                  # one project
 ./tests/run.sh widgets record           # one test of it
 ./tests/run.sh ide designer             # one project, stopping after a phase of it
@@ -19180,7 +19180,7 @@ the field must accept it. Worth doing after touching either, because a
 focused button that answers Enter itself are all invisible from inside.
 
 **A file chooser cannot be in the suite at all**, and it is the sharpest case of
-this: `Dialog.OpenFile`/`SaveFile`/`SelectFolder` are modal, nothing in JS can
+this: `Dialog.OpenFile`/`SaveFile`/`OpenFolder` are modal, nothing in JS can
 close one, so the chooser sits on top of the form the *next* test measures. One
 turned `testExec`'s pushed-surface assertions red while `testFileDialog` passed
 on its own — `Dialog.Color`'s and `Dialog.Font`'s two each get away with it, and a

@@ -94,7 +94,7 @@ class Contacts extends Form {
     needle = "";
 
     Form_Open() {
-        const path = File.Join(Application.Directory, "contacts.json");
+        const path = Path.Join(Application.Directory, "contacts.json");
 
         try {
             this.contacts = File.LoadJson(path);

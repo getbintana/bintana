@@ -37,7 +37,7 @@ function throws(name, fn, part) {
     }
 }
 
-const SCRATCH = File.Join(Environment.TempDirectory,
+const SCRATCH = Path.Join(Environment.TempDirectory,
     `bta-test-xlsx${Application.Arguments[0] ? `-${Application.Arguments[0]}` : ""}`);
 
 class XlsxTest extends Form {
@@ -69,13 +69,13 @@ class XlsxTest extends Form {
          * round trip below is the build that has it. */
         if (!Xlsx.Available) {
             const said = (fn) => { try { fn(); return ""; } catch (e) { return e.message; } };
-            const off = said(() => Xlsx.Write(File.Join(SCRATCH, "off.xlsx"), [{ Name: "S", Columns: [{ Text: "T" }], Rows: [["x"]] }]));
+            const off = said(() => Xlsx.Write(Path.Join(SCRATCH, "off.xlsx"), [{ Name: "S", Columns: [{ Text: "T" }], Rows: [["x"]] }]));
             check("no libxml2: Write refuses naming the package", off.includes("libxml2"), off);
-            check("...and writes nothing", !File.Exists(File.Join(SCRATCH, "off.xlsx")));
+            check("...and writes nothing", !File.Exists(Path.Join(SCRATCH, "off.xlsx")));
             return;
         }
 
-        const path = File.Join(SCRATCH, "kinds.xlsx");
+        const path = Path.Join(SCRATCH, "kinds.xlsx");
 
         /* One sheet of every kind, and a second sheet so the container is more
          * than one. The text column holds the two cases that make the point:
@@ -172,7 +172,7 @@ class XlsxTest extends Form {
         wb.Close();
 
         /* --- the refusals, and that a refusal writes nothing ------------------ */
-        const nothing = File.Join(SCRATCH, "nothing.xlsx");
+        const nothing = Path.Join(SCRATCH, "nothing.xlsx");
         const base = { Name: "S", Columns: [{ Text: "T" }], Rows: [["x"]] };
 
         throws("nothing to write is refused", () => Xlsx.Write(nothing, []), "nothing to write");

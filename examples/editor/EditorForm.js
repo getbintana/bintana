@@ -84,7 +84,7 @@ class EditorForm extends Form {
         this.showRecent();
 
         const first = this.recent.find((p) => File.Exists(p)) ||
-                      File.Join(Application.Directory, "welcome.md");
+                      Path.Join(Application.Directory, "welcome.md");
         this.load(first);
 
         if (this.test) Timer.After(0, () => this.selfTest());
@@ -252,7 +252,7 @@ class EditorForm extends Form {
         }
         this.path = path;
         Src.Text = text;
-        this.language(LANGUAGES[File.Extension(path).toLowerCase()] || "");
+        this.language(LANGUAGES[Path.Extension(path).toLowerCase()] || "");
         Src.GotoLine(1);
         this.clean();
         this.remember(path);
@@ -279,7 +279,7 @@ class EditorForm extends Form {
                         { Folder: this.folder(), Name: this.name() },
                         (path) => {
                             this.path = path;
-                            this.language(LANGUAGES[File.Extension(path).toLowerCase()] || "");
+                            this.language(LANGUAGES[Path.Extension(path).toLowerCase()] || "");
                             this.save(then);
                         });
     }
@@ -315,22 +315,22 @@ class EditorForm extends Form {
         this.ActRedo.Enabled = Src.CanRedo;
     }
 
-    name() { return this.path ? File.Name(this.path) : Locale.Text("Untitled"); }
+    name() { return this.path ? Path.Name(this.path) : Locale.Text("Untitled"); }
 
-    folder() { return this.path ? File.Parent(this.path) : Application.Directory; }
+    folder() { return this.path ? Path.Parent(this.path) : Application.Directory; }
 
     /* --- what it remembers ------------------------------------------------- */
 
     /* The newest first, each path once, eight at most. */
     remember(path) {
-        const abs = File.Absolute(path);
+        const abs = Path.Absolute(path);
         this.recent = [abs, ...this.recent.filter((p) => p !== abs)].slice(0, RECENT_MAX);
         this.keep("recent", this.recent);
         this.showRecent();
     }
 
     showRecent() {
-        this.MnuRecent.Items = this.recent.map((p) => File.Name(p));
+        this.MnuRecent.Items = this.recent.map((p) => Path.Name(p));
         this.MnuRecent.Enabled = this.recent.length > 0;
     }
 
@@ -355,9 +355,9 @@ class EditorForm extends Form {
         };
         const wrong = [];
         const check = (what, ok) => { if (!ok) wrong.push(what); };
-        const copy  = File.Join(Environment.TempDirectory, `editor-selftest-${Environment.ProcessId}.md`);
+        const copy  = Path.Join(Environment.TempDirectory, `editor-selftest-${Environment.ProcessId}.md`);
 
-        File.Save(copy, File.Load(File.Join(Application.Directory, "welcome.md")));
+        File.Save(copy, File.Load(Path.Join(Application.Directory, "welcome.md")));
         check("it opens", this.load(copy));
         check("as Markdown", Src.Language === "markdown" || !this.languages.includes("markdown"));
         check("and clean, so Save is off", !Src.Modified && !this.ActSave.Enabled);
@@ -385,8 +385,8 @@ class EditorForm extends Form {
                                                Src.Text.includes("document"));
             this.closeFind();
 
-            check("the recent list has it", this.recent[0] === File.Absolute(copy) &&
-                                            this.MnuRecent.Items[0] === File.Name(copy));
+            check("the recent list has it", this.recent[0] === Path.Absolute(copy) &&
+                                            this.MnuRecent.Items[0] === Path.Name(copy));
 
             this.Close();
             check("closing a changed document asks first", !!this.asking && this.Visible);

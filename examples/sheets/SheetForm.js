@@ -108,7 +108,7 @@ class SheetForm extends Form {
         t.Error = (m) => { if (gen === this.gen) this.failed(path, m); };
 
         this.job = t;
-        LblStatus.Text = Locale.Text("Reading {0} …", File.Name(path));
+        LblStatus.Text = Locale.Text("Reading {0} …", Path.Name(path));
         t.Start({ path, sheet });
     }
 
@@ -150,7 +150,7 @@ class SheetForm extends Form {
 
     failed(path, message) {
         this.job = null;
-        LblStatus.Text = Locale.Text("{0} could not be read: {1}", File.Name(path), message);
+        LblStatus.Text = Locale.Text("{0} could not be read: {1}", Path.Name(path), message);
     }
 
     /* --- the whole of showing it ------------------------------------------- */

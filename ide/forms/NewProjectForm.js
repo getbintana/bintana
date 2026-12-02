@@ -95,7 +95,7 @@ export class NewProjectForm extends Form {
 
         LblHint.Text = name && base
             ? Locale.Text("Will create {0}, starting at {1}",
-                          File.Join(base, name), first)
+                          Path.Join(base, name), first)
             : "";
         LblHint.Tooltip = LblHint.Text;
         BtnCreate.Enabled = name !== "" && base !== "";

@@ -138,7 +138,7 @@ class ClientsForm extends Form {
      * directory would work from the source tree and fail from a package.
      */
     open() {
-        const path = File.Join(Application.DataDirectory, "clients.db");
+        const path = Path.Join(Application.DataDirectory, "clients.db");
 
         this.db = Database.Sqlite(path);
         this.db.Script(SCHEMA);
@@ -575,7 +575,7 @@ class ClientsForm extends Form {
                         (path) => {
             try {
                 this.exportTo(path);
-                this.say(Locale.Text("Exported {0} clients to {1}", this.rows.length, File.Name(path)));
+                this.say(Locale.Text("Exported {0} clients to {1}", this.rows.length, Path.Name(path)));
             } catch (e) {
                 Message.Error("Could not export: {0}", e.message);
             }

@@ -555,8 +555,8 @@ is a property spelled as a method, so it is `Task.Limit`.
 `IsOpen` everywhere -- `SerialPort`, `WebSocket`, a `Connection`, a
 `PdfDocument`, a `Key` -- as .NET says it: a property called `Open` sat beside
 `Open()` methods, and `Opened` reads as *was opened*. A name says what it
-answers: `File.Stem` is the name without its extension (`BaseName` is the name
-*with* it everywhere else), `File.Parent` the folder it is in (`File.Directory`
+answers: `Path.Stem` is the name without its extension (`BaseName` is the name
+*with* it everywhere else), `Path.Parent` the folder it is in (`File.Directory`
 read as the `Directory` global), `Locale.Contains` a boolean (beside a
 `Regex.Matches` that answers a list), `GridColumnSpan` the partner of
 `GridRowSpan`.

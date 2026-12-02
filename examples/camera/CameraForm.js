@@ -250,7 +250,7 @@ class CameraForm extends Form {
     }
 
     photograph() {
-        const path = File.Join(this._dir, this.fileName("Photo", "png"));
+        const path = Path.Join(this._dir, this.fileName("Photo", "png"));
 
         try {
             Preview.Save(path);
@@ -277,7 +277,7 @@ class CameraForm extends Form {
     }
 
     record() {
-        const path = File.Join(this._dir, this.fileName("Video", "webm"));
+        const path = Path.Join(this._dir, this.fileName("Video", "webm"));
 
         this.drop();
         try {
@@ -342,7 +342,7 @@ class CameraForm extends Form {
     /* ~/Pictures when the desktop has one by that name, and the chooser
      * otherwise -- `examples/recorder`'s bargain, for the same reasons. */
     picturesFolder() {
-        const dir = File.Join(Environment.HomeDirectory, "Pictures");
+        const dir = Path.Join(Environment.HomeDirectory, "Pictures");
         return File.IsDir(dir) ? dir : null;
     }
 
@@ -375,7 +375,7 @@ class CameraForm extends Form {
 
     wrote(path) {
         this._last = path;
-        BtnLast.Text    = File.Name(path);
+        BtnLast.Text    = Path.Name(path);
         BtnLast.Tooltip = path;
         this.showButtons();
     }

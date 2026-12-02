@@ -67,7 +67,7 @@ class Viewer extends Form {
         CmbFit.Text  = "Contain";
 
         const given = Application.Arguments.find((a) => !a.startsWith("--"));
-        this.open(given || File.Join(Application.Directory, "images"));
+        this.open(given || Path.Join(Application.Directory, "images"));
         if (Application.Arguments.includes("--selftest")) Timer.After(0, () => this.selfTest());
     }
 
@@ -83,17 +83,17 @@ class Viewer extends Form {
          * a list somebody reads, and a plain sort files every accented one after
          * Z. See `examples/contacts`. */
         this.files  = Directory.List(folder)
-                         .filter((f) => SHOWS.includes(File.Extension(f).toLowerCase()))
+                         .filter((f) => SHOWS.includes(Path.Extension(f).toLowerCase()))
                          .sort(Locale.Compare);
 
         Files.Items = this.files;
-        this.Text = File.Name(folder);
+        this.Text = Path.Name(folder);
         this.thumbnails();
 
         if (!this.files.length) {
             Shown.Source = null;
             this.edits(false);
-            LblAbout.Text = Locale.Text("No images in {0}", File.Name(folder));
+            LblAbout.Text = Locale.Text("No images in {0}", Path.Name(folder));
             return;
         }
         this.showAt(0);
@@ -123,12 +123,12 @@ class Viewer extends Form {
             return;
         }
 
-        this.open(File.Parent(first));
+        this.open(Path.Parent(first));
 
-        const at = this.files.indexOf(File.Name(first));
+        const at = this.files.indexOf(Path.Name(first));
         if (at >= 0) this.showAt(at);
         else LblAbout.Text = Locale.Text("{0} is not an image this can show",
-                                              File.Name(first));
+                                              Path.Name(first));
     }
 
     /* --- one image --------------------------------------------------------- */
@@ -140,7 +140,7 @@ class Viewer extends Form {
         Files.Index = index;      /* the list follows, whoever moved */
 
         try {
-            this.original = Bitmap.Load(File.Join(this.folder, this.files[index]));
+            this.original = Bitmap.Load(Path.Join(this.folder, this.files[index]));
         } catch (e) {
             /* A file this cannot read is not a reason to stop: say so, leave the
              * frame empty, and let the next one be chosen. */
@@ -183,7 +183,7 @@ class Viewer extends Form {
     BtnUndo_Click() { this.show(this.original); }
 
     BtnSave_Click() {
-        const name = File.Stem(this.files[this.at]);
+        const name = Path.Stem(this.files[this.at]);
         Dialog.SaveFile(Locale.Text("Save a copy"),
                         { Folder: this.folder, Name: `${name}-edited.png`,
                           Filters: [[Locale.Text("PNG images"), "*.png"]] },
@@ -197,8 +197,8 @@ class Viewer extends Form {
             Message.Error("Could not save {0}:\n{1}", path, e.message);
             return;
         }
-        Toast.New(Locale.Text("Saved {0}", File.Name(path))).Show();
-        if (File.Parent(path) === this.folder) {
+        Toast.New(Locale.Text("Saved {0}", Path.Name(path))).Show();
+        if (Path.Parent(path) === this.folder) {
             const shown = this.at;
             this.open(this.folder);
             this.showAt(shown);
@@ -225,7 +225,7 @@ class Viewer extends Form {
             pic.Tooltip = this.files[i];
             pic.Width = pic.Height = THUMB_H;
             try {
-                const b = Bitmap.Load(File.Join(this.folder, this.files[i]));
+                const b = Bitmap.Load(Path.Join(this.folder, this.files[i]));
                 const thumb = b.Scale(Math.max(1, Math.round(b.Width * THUMB_H / b.Height)), THUMB_H);
                 pic.Source = thumb;
                 pic.Width = thumb.Width;
@@ -380,13 +380,13 @@ class Viewer extends Form {
         BtnSquare.Click();
         check(`the middle square (${size()})`, size() === "300x300");
 
-        const copy = File.Join(Environment.TempDirectory, `viewer-selftest-${Environment.ProcessId}.png`);
+        const copy = Path.Join(Environment.TempDirectory, `viewer-selftest-${Environment.ProcessId}.png`);
         this.saveCopy(copy);
         const saved = Bitmap.Load(copy);
         check("a copy saved is the picture on screen", saved.Width === 300 && saved.Height === 300);
         File.Delete(copy);
         check("and the file it came from is untouched",
-              Bitmap.Load(File.Join(this.folder, "wide.png")).Width === 900);
+              Bitmap.Load(Path.Join(this.folder, "wide.png")).Width === 900);
 
         BtnUndo.Click();
         check(`back to the file (${size()})`, size() === "900x300" && !BtnUndo.Enabled);

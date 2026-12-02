@@ -1521,8 +1521,8 @@ function openConn(spec, conn, project) {
         throw new Error(`${conn}: a connection says where its database is`);
     /* A path outside the project is written absolute by the IDE, and it is
      * the file it names -- not a child of the project with a drive in it. */
-    return Database.Sqlite(File.IsAbsolute(spec.path) ? spec.path
-                                                      : File.Join(project, spec.path));
+    return Database.Sqlite(Path.IsAbsolute(spec.path) ? spec.path
+                                                      : Path.Join(project, spec.path));
 }
 
 /*
@@ -1557,7 +1557,7 @@ function rowsFrom(source, recordClass) {
     const dot = source.indexOf(".");
     if (dot > 0) {
         const conn = `${source.slice(0, dot)}.conn`;
-        const path = File.Join(project, conn);
+        const path = Path.Join(project, conn);
 
         if (File.Exists(path)) {
             const spec  = File.LoadJson(path);
@@ -1576,7 +1576,7 @@ function rowsFrom(source, recordClass) {
         }
     }
 
-    const path = File.Join(project, source);
+    const path = Path.Join(project, source);
 
     let doc;
     try {

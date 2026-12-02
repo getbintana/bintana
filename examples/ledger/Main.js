@@ -27,7 +27,7 @@
  */
 function Main() {
     const args  = Application.Arguments;
-    let input = File.Join(Application.Directory, "data", "expenses.csv");
+    let input = Path.Join(Application.Directory, "data", "expenses.csv");
     let out   = "expenses.pdf";
     let title = "Expenses";
     let haveIn = false, haveOut = false;
@@ -94,7 +94,7 @@ function Main() {
         ] },
     };
     report.Data = rows;
-    Directory.Make(File.Parent(File.Absolute(out)));
+    Directory.Make(Path.Parent(Path.Absolute(out)));
     report.SavePdf(out);
 
     Console.WriteLine(`wrote ${out}: ${report.PageCount} page(s), ${rows.length} rows`);

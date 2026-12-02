@@ -56,9 +56,9 @@ export const MODULE_DIR    = "modules";
  * `modules/`.
  */
 export const TOOL_DIRS = {
-    [FORM_DIR]:      (f) => ["form", "js"].includes(File.Extension(f).toLowerCase()),
-    [COMPONENT_DIR]: (f) => ["form", "js"].includes(File.Extension(f).toLowerCase()),
-    [MODULE_DIR]:    (f) => File.IsExtension(f, "js"),
+    [FORM_DIR]:      (f) => ["form", "js"].includes(Path.Extension(f).toLowerCase()),
+    [COMPONENT_DIR]: (f) => ["form", "js"].includes(Path.Extension(f).toLowerCase()),
+    [MODULE_DIR]:    (f) => Path.IsExtension(f, "js"),
     po:              (f) => Translations.isCatalogue(f),
 };
 
@@ -224,7 +224,7 @@ function ownThenInherited(own, inherited) {
  * both exist: everything here is compared by string.
  */
 export function folderOf(file) {
-    const dir = File.Parent(file);
+    const dir = Path.Parent(file);
     return (dir === "." || dir === "/" || dir === file) ? "" : dir;
 }
 
@@ -236,7 +236,7 @@ export function inFolder(folder, name) {
  * design.  Both live in the same folder, always -- that is what makes them a
  * pair rather than two files that happen to share a name. */
 export function sibling(file, ext) {
-    return inFolder(folderOf(file), `${File.Stem(file)}.${ext}`);
+    return inFolder(folderOf(file), `${Path.Stem(file)}.${ext}`);
 }
 
 export class Classes {
@@ -309,13 +309,13 @@ export class Classes {
      */
     scan(folder) {
         const out  = [];
-        const here = folder ? File.Join(this.ide.project, folder) : this.ide.project;
+        const here = folder ? Path.Join(this.ide.project, folder) : this.ide.project;
 
         for (const name of Directory.List(here)) {
             if (name.startsWith(".")) continue;      /* .git and company */
 
             const rel = inFolder(folder, name);
-            if (File.IsDir(File.Join(this.ide.project, rel)))
+            if (File.IsDir(Path.Join(this.ide.project, rel)))
                 out.push(...this.scan(rel));
             else
                 out.push(rel);
@@ -332,9 +332,9 @@ export class Classes {
     warnDuplicateClasses() {
         const seen = {};
         for (const file of this.files) {
-            if (!File.IsExtension(file, "form")) continue;
+            if (!Path.IsExtension(file, "form")) continue;
 
-            const name = File.Stem(file);
+            const name = Path.Stem(file);
             (seen[name] = seen[name] || []).push(file);
         }
 
@@ -450,12 +450,12 @@ export class Classes {
      * of two the caller meant is how a rename moves the wrong file.
      */
     formOfClass(name) {
-        const forms = this.files.filter((f) => File.IsExtension(f, "form"));
+        const forms = this.files.filter((f) => Path.IsExtension(f, "form"));
 
         const exact = forms.find((f) => this.qualifiedName(f) === name);
         if (exact) return exact;
 
-        const bare = forms.filter((f) => File.Stem(f) === name);
+        const bare = forms.filter((f) => Path.Stem(f) === name);
         return bare.length === 1 ? bare[0] : null;
     }
 
@@ -475,13 +475,13 @@ export class Classes {
      */
     fileOfClass(name) {
         const sources = this.files.filter(
-            (f) => File.IsExtension(f, "js"));
+            (f) => Path.IsExtension(f, "js"));
 
         const dot  = String(name).lastIndexOf(".");
         const ns   = dot < 0 ? "" : name.slice(0, dot);
         const base = dot < 0 ? name : name.slice(dot + 1);
 
-        const mine = sources.filter((f) => File.Stem(f) === base &&
+        const mine = sources.filter((f) => Path.Stem(f) === base &&
                                            this.namespaceOf(f) === ns);
         return mine.length === 1 ? mine[0] : null;
     }
@@ -495,8 +495,8 @@ export class Classes {
      * that names a namespace but assigns the class plainly is not in it.
      */
     qualifiedName(file) {
-        const base = File.Stem(file);
-        const js   = File.Join(this.ide.project, sibling(file, "js"));
+        const base = Path.Stem(file);
+        const js   = Path.Join(this.ide.project, sibling(file, "js"));
         if (!File.Exists(js)) return base;
 
         try {
@@ -532,9 +532,9 @@ export class Classes {
 
         const map = new Map();
         for (const file of this.files) {
-            if (!File.IsExtension(file, "js")) continue;
+            if (!Path.IsExtension(file, "js")) continue;
             try {
-                const source = File.Load(File.Join(this.ide.project, file));
+                const source = File.Load(Path.Join(this.ide.project, file));
                 for (const sym of Application.Symbols(source))
                     if (sym.Kind === "Class" && !map.has(sym.Name))
                         map.set(sym.Name, { super: sym.Super || "", file, source });
@@ -596,7 +596,7 @@ export class Classes {
     names() {
         if (!this.cache) {
             this.cache = this.files
-                                .filter((f) => File.IsExtension(f, "form"))
+                                .filter((f) => Path.IsExtension(f, "form"))
                                 .map((f) => this.qualifiedName(f));
         }
         return this.cache;
@@ -645,7 +645,7 @@ export class Classes {
         const fresh   = new Map();
 
         for (const file of this.files) {
-            if (!File.IsExtension(file, "js")) continue;
+            if (!Path.IsExtension(file, "js")) continue;
 
             const said = this.namespaceIn(file, fresh);
             if (!said) continue;
@@ -658,7 +658,7 @@ export class Classes {
             /* The file belongs to the namespace when what it puts there is its
              * own class.  A file that merely writes into one -- as any caller
              * may -- is not a member of it. */
-            if (said.names.includes(File.Stem(file))) of[file] = said.ns;
+            if (said.names.includes(Path.Stem(file))) of[file] = said.ns;
         }
 
         /*
@@ -668,7 +668,7 @@ export class Classes {
          * time, and this runs on every listing.
          */
         for (const file of this.files) {
-            if (!File.IsExtension(file, "form")) continue;
+            if (!Path.IsExtension(file, "form")) continue;
 
             const ns = of[sibling(file, "js")];
             if (ns) of[file] = ns;
@@ -696,7 +696,7 @@ export class Classes {
      * asked for by asking again.
      */
     namespaceIn(file, fresh) {
-        const path = File.Join(this.ide.project, file);
+        const path = Path.Join(this.ide.project, file);
 
         /* The size as well as the time: a timestamp is only as fine as the
          * filesystem keeps it, and two writes it cannot tell apart almost
@@ -760,7 +760,7 @@ export class Classes {
         const out = [];
 
         for (const file of this.files) {
-            if (!File.IsExtension(file, "form")) continue;
+            if (!Path.IsExtension(file, "form")) continue;
             /* **A vendored library is not the project's own.** `<project>/lib/x`
              * is the first place `uses` looks and those files are inside the
              * tree -- so without this the same class is a project component *and*
@@ -769,8 +769,8 @@ export class Classes {
              * and editing it is allowed. It is simply not the project's class. */
             if (this.inLibrary(file)) continue;
 
-            const base = File.Stem(file);
-            const js   = File.Join(this.ide.project, sibling(file, "js"));
+            const base = Path.Stem(file);
+            const js   = Path.Join(this.ide.project, sibling(file, "js"));
             if (!File.Exists(js)) continue;
 
             const declares = new Regex(
@@ -781,7 +781,7 @@ export class Classes {
 
                 /* Its own .form says how big it wants to be, which is the size
                  * the designer should give it when it is placed. */
-                const props = File.LoadJson(File.Join(this.ide.project, file))
+                const props = File.LoadJson(Path.Join(this.ide.project, file))
                                   .properties || {};
                 /* By the name a .form will use for it, which is what the
                  * palette has to write when the component is placed. */
@@ -842,7 +842,7 @@ export class Classes {
 
         try {
             return Application.Uses(project)
-                       .map((dir) => ({ name: File.Name(dir), dir }));
+                       .map((dir) => ({ name: Path.Name(dir), dir }));
         } catch (e) {
             const config = this.ide.manifest.read();
             const out    = [];
@@ -859,8 +859,8 @@ export class Classes {
     inLibrary(file) {
         if (!this.libraries || !this.libraries.length) return false;
 
-        const path = File.Absolute(File.Join(this.ide.project, file));
-        return this.libraries.some((lib) => File.Within(path, lib.dir));
+        const path = Path.Absolute(Path.Join(this.ide.project, file));
+        return this.libraries.some((lib) => Path.Within(path, lib.dir));
     }
 
     componentsInLibraries() {
@@ -908,8 +908,8 @@ export class Classes {
         for (const { name: library, dir } of libraries) {
             for (const path of Directory.Files(dir, { Pattern: "*.form",
                                                       Recursive: true })) {
-                const base = File.Stem(path);
-                const js   = File.Join(File.Parent(path), `${base}.js`);
+                const base = Path.Stem(path);
+                const js   = Path.Join(Path.Parent(path), `${base}.js`);
                 if (!File.Exists(js)) continue;
 
                 const declares = new Regex(
@@ -971,7 +971,7 @@ export class Classes {
         if (!spec || !spec.file) return null;
 
         const path = spec.library ? spec.file
-                                  : File.Join(this.ide.project, spec.file);
+                                  : Path.Join(this.ide.project, spec.file);
         try {
             return File.LoadJson(path);
         } catch (e) {
@@ -1036,7 +1036,7 @@ export class Classes {
 
     /* A form is two files that travel together; everything else travels alone. */
     pairOf(fileName) {
-        const ext = File.Extension(fileName).toLowerCase();
+        const ext = Path.Extension(fileName).toLowerCase();
         if (ext !== "form" && ext !== "js") return [fileName];
         if (!this.isFormPair(fileName)) return [fileName];
 

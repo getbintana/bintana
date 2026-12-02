@@ -1880,8 +1880,8 @@ export class Designer {
          * the tab said the file had changed on disk, and Save All refused to
          * write it -- so everything designed after a rename was lost at the
          * next save, with a notice that blamed nobody in particular. */
-        if (this.ide.project && File.Within(this.path, this.ide.project))
-            this.ide.tabs.wrote(File.Relative(this.path, this.ide.project));
+        if (this.ide.project && Path.Within(this.path, this.ide.project))
+            this.ide.tabs.wrote(Path.Relative(this.path, this.ide.project));
         this.root  = this.serializeForm();
         /* A run of one gesture (a nudge, a grid field being typed) ends here:
          * what comes after the save is a step of its own, or undoing it would
@@ -1911,7 +1911,7 @@ export class Designer {
         const out = {
             ...root,
             format: "bintana-form/1",
-            class: root.class || File.Stem(this.path || ""),
+            class: root.class || Path.Stem(this.path || ""),
             properties: root.properties || {},
         };
 

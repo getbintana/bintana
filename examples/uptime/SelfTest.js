@@ -71,7 +71,7 @@ export class SelfTest {
 
         Console.WriteLine(`uptime: ${this.form.rounds} rounds, ${this.form.count} checks`);
 
-        const path = File.Join(Application.Directory, this.form.Db.Path);
+        const path = Path.Join(Application.Directory, this.form.Db.Path);
         this.form.Db.Close();
         try { File.Delete(path); } catch (e) { /* already gone */ }
         this.stop();

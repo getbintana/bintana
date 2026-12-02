@@ -7,7 +7,7 @@
  * the task have nothing left to answer, which is the core's loop being
  * asked whether anything is still owed.
  */
-const dir = File.Join(Environment.TempDirectory,
+const dir = Path.Join(Environment.TempDirectory,
                       `bta-globals-${Random.Uuid()}`);
 
 function language() {
@@ -27,7 +27,7 @@ function language() {
         Console.WriteLine(`setTimeout: ${e.message}`);
     }
     try {
-        File.Load(File.Join(dir, "missing"));
+        File.Load(Path.Join(dir, "missing"));
     } catch (e) {
         Console.WriteLine(`File.Load: ${e.message.replace(dir, "<dir>")}`);
     }
@@ -68,7 +68,7 @@ function data() {
     Console.WriteLine(`Gzip: ${packed.Length < text.length}, ${Gzip.Decompress(packed).ToText() === text}`);
 
     Directory.Make(dir);
-    const path = File.Join(dir, "two.zip");
+    const path = Path.Join(dir, "two.zip");
     Zip.Create(path).Add("a.txt", "first").Add("b.txt", "second").Finish();
     const zip = Zip.Open(path);
     Console.WriteLine(`Zip: ${zip.Read("b.txt").ToText()}`);

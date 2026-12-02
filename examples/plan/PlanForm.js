@@ -65,7 +65,7 @@ class PlanForm extends Form {
     }
 
     path() {
-        return File.Join(Application.DataDirectory, "plan.json");
+        return Path.Join(Application.DataDirectory, "plan.json");
     }
 
     fill() {

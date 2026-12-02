@@ -508,7 +508,7 @@ export class Debugger {
 
         const key = breakKey(file, line);
         this.ide.breakpointDialog = BreakpointForm.edit(
-            `${File.Name(file)}:${line}`,
+            `${Path.Name(file)}:${line}`,
             this.whens.get(key), this.logs.get(key), this.hitSpecs.get(key),
             (condition, message, hits) => {
                 this.setCondition(file, line, condition);
@@ -563,8 +563,8 @@ export class Debugger {
          * the save above, so it is the text the child loads. */
         this.loaded = new Map();
         for (const f of this.ide.classes.files || []) {
-            if (!File.IsExtension(f, "js")) continue;
-            try { this.loaded.set(f, File.Load(File.Join(this.ide.project, f))); }
+            if (!Path.IsExtension(f, "js")) continue;
+            try { this.loaded.set(f, File.Load(Path.Join(this.ide.project, f))); }
             catch (e) { /* unreadable: nothing to compare a save against */ }
         }
         this.swaps = new Map();
@@ -710,7 +710,7 @@ export class Debugger {
      * member; `swapDone` reports once all of one save's have.
      */
     saved(file, text) {
-        if (!this.running || !this.loaded || !File.IsExtension(file, "js")) return false;
+        if (!this.running || !this.loaded || !Path.IsExtension(file, "js")) return false;
         const before = this.loaded.get(file);
         if (before === undefined) return false;
 
@@ -1024,7 +1024,7 @@ export class Debugger {
             row.Add(name);
 
             const at = new Label();
-            at.Text    = f.Line ? `${File.Name(f.File)}:${f.Line}` : "(native)";
+            at.Text    = f.Line ? `${Path.Name(f.File)}:${f.Line}` : "(native)";
             at.Style   = "dim-label";
             at.HExpand = true;
             at.HAlign  = "Start";
@@ -1299,7 +1299,7 @@ export class Debugger {
     /* The child names a file the way it was loaded -- an absolute path; the tabs
      * and the tree name it the way the project does. */
     projectName(path) {
-        return path ? File.Relative(path, this.ide.project) : path;
+        return path ? Path.Relative(path, this.ide.project) : path;
     }
 
     /* --- what a stopped program can be asked --------------------------------- */

@@ -326,21 +326,21 @@ class TestForm extends Form {
      * is easy to forget, that a normal run never loads `tests/`.
      */
     testTests() {
-        const dir = File.Join(Environment.TempDirectory,
+        const dir = Path.Join(Environment.TempDirectory,
                               `bta-smoke-tests-${Environment.ProcessId}`);
-        Directory.Make(File.Join(dir, "tests"));
-        const write = (shape) => File.Save(File.Join(dir, "project.btp"),
+        Directory.Make(Path.Join(dir, "tests"));
+        const write = (shape) => File.Save(Path.Join(dir, "project.btp"),
             JSON.stringify(shape === "main"
                 ? { name: "smoke-tests", id: "io.github.getbintana.test.SmokeTests", main: "Go" }
                 : { name: "smoke-tests", id: "io.github.getbintana.test.SmokeTests", startup: "Main" }));
-        File.Save(File.Join(dir, "Invoice.js"),
+        File.Save(Path.Join(dir, "Invoice.js"),
             "class Invoice {\n" +
             "  constructor(l) { if (l.some((x) => x < 0)) throw new RangeError('neg'); this.l = l; }\n" +
             "  get Total() { return this.l.reduce((a, b) => a + b, 0); }\n" +
             "}\n" +
             "class Main extends Form { Form_Open() { Console.WriteLine('the program ran'); Application.Quit(); } }\n" +
             "function Go() { Console.WriteLine('the program ran'); }\n");
-        File.Save(File.Join(dir, "tests", "InvoiceTest.js"),
+        File.Save(Path.Join(dir, "tests", "InvoiceTest.js"),
             "class InvoiceTest extends Test {\n" +
             "  Setup() { this.inv = new Invoice([10, 5]); }\n" +
             "  testTotal() { this.Eq(this.inv.Total, 15); }\n" +
@@ -350,7 +350,7 @@ class TestForm extends Form {
             "  testNever() { this.Until(() => false, () => {}, { Ms: 50, What: 'the reply' }); }\n" +
             "  testCallback() { Timer.After(5, () => nope()); this.Until(() => false, () => {}, { Ms: 150 }); }\n" +
             "}\n");
-        File.Save(File.Join(dir, "tests", "LostTest.js"),
+        File.Save(Path.Join(dir, "tests", "LostTest.js"),
                   "Console.WriteLine('tests were loaded');\nclass Elsewhere extends Test {}\n");
 
         const run = (...args) => {
@@ -410,10 +410,10 @@ class TestForm extends Form {
      * CI reads -- the three spellings of the same answer.
      */
     testCheck() {
-        const dir = File.Join(Environment.TempDirectory,
+        const dir = Path.Join(Environment.TempDirectory,
                               `bta-smoke-check-${Environment.ProcessId}`);
         Directory.Make(dir);
-        const write = (name, text) => File.Save(File.Join(dir, name), text);
+        const write = (name, text) => File.Save(Path.Join(dir, name), text);
         const run = (...args) =>
             Exec.Wait([Application.Executable, "check", ...args],
                       { Timeout: 20000 });
@@ -567,15 +567,15 @@ class TestForm extends Form {
              * `Application.Executable` alone, this stayed green with the file
              * gone. */
             const exe  = Application.Executable;
-            const core = File.Join(File.Parent(exe),
+            const core = Path.Join(Path.Parent(exe),
                                    Environment.OS === "Windows" ? "bintana.exe" : "bintana");
             const hosts = [exe];
             if (core !== exe && File.Exists(core)) hosts.push(core);
             check("the console host is beside this one", hosts.length === 2, core);
             for (const host of hosts) {
                 const strays = Exec.Wait([host, "check", dir], { Timeout: 20000 });
-                const said   = `${File.Name(host)}: ${strays.Output}`;
-                check(`${File.Name(host)} check says Database has no Open, and what it has`,
+                const said   = `${Path.Name(host)}: ${strays.Output}`;
+                check(`${Path.Name(host)} check says Database has no Open, and what it has`,
                       strays.Output.includes("Main.js:2: warning: Database has no Open: it has Odbc, Sqlite"),
                       said);
                 check("...and the member a typo was close to",
@@ -589,13 +589,13 @@ class TestForm extends Form {
              * nothing, and `bintana test` runs it under the test host's id.
              * The test host is the runner's identity, not one invented for the
              * library, so `Application.Id` and its directories are real. */
-            const libDir = File.Join(dir, "library");
-            Directory.Make(File.Join(libDir, "tests"));
-            File.SaveJson(File.Join(libDir, "project.btp"),
+            const libDir = Path.Join(dir, "library");
+            Directory.Make(Path.Join(libDir, "tests"));
+            File.SaveJson(Path.Join(libDir, "project.btp"),
                           { name: "smoke-library", sources: ["Lib.js"] });
-            File.Save(File.Join(libDir, "Lib.js"),
+            File.Save(Path.Join(libDir, "Lib.js"),
                       "class Lib { static Answer() { return 42; } }\n");
-            File.Save(File.Join(libDir, "tests", "LibTest.js"),
+            File.Save(Path.Join(libDir, "tests", "LibTest.js"),
                       "class LibTest extends Test {\n" +
                       "  testHostIdentity() { this.Eq(Application.Id, 'io.github.getbintana.Test'); }\n" +
                       "  testLibrarySource() { this.Eq(Lib.Answer(), 42); }\n" +
@@ -613,7 +613,7 @@ class TestForm extends Form {
             check("...and Application.Id is the test host's",
                   libRun.Output.includes('"Name":"testHostIdentity"'), libRun.Output);
 
-            File.SaveJson(File.Join(libDir, "project.btp"),
+            File.SaveJson(Path.Join(libDir, "project.btp"),
                           { name: "smoke-library",
                             id: "io.github.getbintana.test.SmokeLibrary",
                             sources: ["Lib.js"] });
@@ -631,7 +631,7 @@ class TestForm extends Form {
             /* An absolute path in `sources` is the file itself, as the runtime
              * reads it -- joined to the project it was reported missing. */
             manifest({ id: "io.github.getbintana.test.SmokeCheck",
-                       sources: [File.Absolute(File.Join(dir, "Main.js"))] });
+                       sources: [Path.Absolute(Path.Join(dir, "Main.js"))] });
             const absRun = run(dir);
             check("check finds a source named by its absolute path",
                   !absRun.Output.includes("sources names"), absRun.Output);
@@ -644,7 +644,7 @@ class TestForm extends Form {
             const dataRun = run(dir);
             check("check says nothing of a database in the project",
                   !dataRun.Output.includes("clientes.db"), dataRun.Output);
-            File.Delete(File.Join(dir, "clientes.db"));
+            File.Delete(Path.Join(dir, "clientes.db"));
 
             /* A `.form` a person edited can be any JSON at all. The pass reads
              * files it did not write, so a shape it cannot walk is a row about
@@ -716,7 +716,7 @@ class TestForm extends Form {
                     { type: "Stepper",     name: "Other", properties: {} },
                 ],
             }));
-            const comps = File.Join(dir, "components.json");
+            const comps = Path.Join(dir, "components.json");
             for (const [what, map] of [
                 ["a component's events", { Stepper: ["Change", "Click"] }],
                 ["an entry that is not a list beside it",
@@ -737,9 +737,9 @@ class TestForm extends Form {
                 main: "Go", sources: ["Go.js"],
             }));
             write("Go.js", "function Go() {}\n");
-            File.Delete(File.Join(dir, "Main.form"));
-            File.Delete(File.Join(dir, "Main.js"));
-            File.Delete(File.Join(dir, "Stray.js"));
+            File.Delete(Path.Join(dir, "Main.form"));
+            File.Delete(Path.Join(dir, "Main.js"));
+            File.Delete(Path.Join(dir, "Stray.js"));
             const clean = run(dir);
             eq("a clean project ends 0", clean.ExitCode, 0);
             eq("and prints nothing", clean.Output.trim(), "");
@@ -759,14 +759,14 @@ class TestForm extends Form {
      * suite's own virtual one, which the child inherits.
      */
     testLook() {
-        const dir = File.Join(Environment.TempDirectory,
+        const dir = Path.Join(Environment.TempDirectory,
                               `bta-smoke-look-${Environment.ProcessId}`);
         Directory.Make(dir);
-        File.Save(File.Join(dir, "project.btp"),
+        File.Save(Path.Join(dir, "project.btp"),
                   JSON.stringify({ name: "smoke-look", startup: "First",
                                    singleInstance: true, id: "io.github.getbintana.test.SmokeLook",
                                    sources: ["Look.js"] }));
-        File.Save(File.Join(dir, "Look.js"),
+        File.Save(Path.Join(dir, "Look.js"),
             "class First extends Form { Form_Open() { Console.WriteLine('opened First'); Application.Quit(); } }\n" +
             "class Second extends Form {\n" +
             "  Form_Open() {\n" +
@@ -825,11 +825,11 @@ class TestForm extends Form {
      * could see.
      */
     testConsoleExit() {
-        const dir = File.Join(Environment.TempDirectory,
+        const dir = Path.Join(Environment.TempDirectory,
                               `bta-smoke-exit-${Environment.ProcessId}`);
 
         Directory.Make(dir);
-        File.Save(File.Join(dir, "project.btp"),
+        File.Save(Path.Join(dir, "project.btp"),
                   JSON.stringify({ name: "smoke-exit", id: "io.github.getbintana.test.SmokeExit",
                                    main: "Main", version: "1.0",
                                    sources: ["Main.js"] }));
@@ -846,7 +846,7 @@ class TestForm extends Form {
             ];
 
             for (const [name, body, want] of cases) {
-                File.Save(File.Join(dir, "Main.js"), body);
+                File.Save(Path.Join(dir, "Main.js"), body);
 
                 const res = Exec.Wait([Application.Executable, dir],
                                       { Timeout: 10000 });
@@ -855,7 +855,7 @@ class TestForm extends Form {
 
             /* **A project that runs has an id**, and with none the host
              * refuses it as a usage error before any of it is loaded. */
-            File.Save(File.Join(dir, "project.btp"),
+            File.Save(Path.Join(dir, "project.btp"),
                       JSON.stringify({ name: "smoke-exit", main: "Main", version: "1.0",
                                        sources: ["Main.js"] }));
             const noId = Exec.Wait([Application.Executable, dir], { Timeout: 10000 });
@@ -882,23 +882,23 @@ class TestForm extends Form {
             return;
         }
 
-        const dir = File.Join(Environment.TempDirectory,
+        const dir = Path.Join(Environment.TempDirectory,
                               `bta-smoke-teardown-${Environment.ProcessId}`);
         const mark = `29.${Environment.ProcessId % 1000}`;
 
         Directory.Make(dir);
-        File.Save(File.Join(dir, "project.btp"),
+        File.Save(Path.Join(dir, "project.btp"),
                   JSON.stringify({ name: "smoke-teardown", id: "io.github.getbintana.test.SmokeTeardown",
                                    main: "Main", version: "1.0",
                                    sources: ["Sleeper.js", "Main.js"] }));
-        File.Save(File.Join(dir, "Sleeper.js"),
+        File.Save(Path.Join(dir, "Sleeper.js"),
             "class Sleeper extends Task {\n" +
             "    Run(m) {\n" +
             `        if (m.token) Exec.Wait(["sleep", "${mark}1"], { Timeout: 0 }, this.Cancellable);\n` +
             `        else Exec.Wait(["sleep", "${mark}2"], { Timeout: 0 });\n` +
             "    }\n" +
             "}\n");
-        File.Save(File.Join(dir, "Main.js"),
+        File.Save(Path.Join(dir, "Main.js"),
             "function Main() {\n" +
             "    for (const token of [true, false]) {\n" +
             "        const t = new Sleeper();\n" +

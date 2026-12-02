@@ -155,7 +155,7 @@ The traps and decisions of this area, each with what it cost and the rule it lef
 - **Soup normalizes a request's dot-segments before the handler runs, so a
   `".."` refusal in a file server is dead code that teaches the wrong
   lesson.** `/a/../../x` arrives as `/x`, encoded or not -- measured with a
-  probe echoing `req.Path` -- which means `File.Join` under a root cannot
+  probe echoing `req.Path` -- which means `Path.Join` under a root cannot
   escape it, and a test asserting the `400` fails. `examples/http`'s file half relies on
   the normalization and says so, instead of carrying a guard that never fires.
   The reference claimed the opposite for a while (`routing, Bytes, statuses,

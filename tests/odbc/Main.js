@@ -129,7 +129,7 @@ function Main() {
 
     /* The text layer: a path with an ñ and a euro goes through the
      * connection string, and the file the driver makes has that name. */
-    const path = File.Join(dir, "año €.db");
+    const path = Path.Join(dir, "año €.db");
     const db = Database.Odbc(`Driver=${sqlite};Database=${path}`);
     check("connects through sqliteodbc", db.IsOpen);
     check("Dbms names the engine", db.Dbms === "SQLite", db.Dbms);
@@ -147,7 +147,7 @@ function Main() {
     /* `PWD=` inside braces is a value, not a key: the refusal above must not
      * fire on it. sqliteodbc ignores a key it does not know. */
     const braced = caught(() => Database.Odbc(
-        `Driver=${sqlite};Database=${File.Join(dir, "b.db")};Note={x;PWD=y}`,
+        `Driver=${sqlite};Database=${Path.Join(dir, "b.db")};Note={x;PWD=y}`,
         { Password: "z" }).Close());
     check("a PWD inside braces is not a second Password", braced === null,
           braced && braced.message);
@@ -164,7 +164,7 @@ function Main() {
 
     /* A connection never closed is the finaliser's: it must not crash the
      * runtime's teardown. */
-    Database.Odbc(`Driver=${sqlite};Database=${File.Join(dir, "c.db")}`);
+    Database.Odbc(`Driver=${sqlite};Database=${Path.Join(dir, "c.db")}`);
     ok("a connection left open is left to the finaliser");
 
     statements(sqlite, dir);
@@ -175,7 +175,7 @@ function Main() {
     const t = new OdbcWork();
     t.Done  = (v) => { pending--; check("a Task opens its own connection", v === "SQLite", v); finish(); };
     t.Error = (err) => { pending--; fail("a Task opens its own connection", String(err)); finish(); };
-    t.Start({ cs: `Driver=${sqlite};Database=${File.Join(dir, "task.db")}` });
+    t.Start({ cs: `Driver=${sqlite};Database=${Path.Join(dir, "task.db")}` });
 }
 
 function postgres() {
@@ -228,7 +228,7 @@ function hex(b) {
 function statements(sqlite, dir) {
     refused("StatementTimeout 0", () => Database.Odbc("DSN=x", { StatementTimeout: 0 }), RangeError);
 
-    const db = Database.Odbc(`Driver=${sqlite};Database=${File.Join(dir, "s.db")}`,
+    const db = Database.Odbc(`Driver=${sqlite};Database=${Path.Join(dir, "s.db")}`,
                              { StatementTimeout: 5000 });
     refused("Query with no statement", () => db.Query(), TypeError);
     refused("Execute with a number", () => db.Execute(5), TypeError);
@@ -295,7 +295,7 @@ function statements(sqlite, dir) {
     block("a Connection part over ODBC", () => {
         const part = FormPart.New("Connection");
         part.Driver = "Odbc";
-        part.ConnectionString = `Driver=${sqlite};Database=${File.Join(dir, "part.db")}`;
+        part.ConnectionString = `Driver=${sqlite};Database=${Path.Join(dir, "part.db")}`;
         check("a Connection part with Driver Odbc opens through the driver",
               part.Db.Dbms === "SQLite", part.Db.Dbms);
         part.Execute("CREATE TABLE IF NOT EXISTS p (a INTEGER)");
@@ -314,7 +314,7 @@ function statements(sqlite, dir) {
         native.Close();
     });
     block("Close inside a Transaction", () => {
-        const path2 = File.Join(dir, "close.db");
+        const path2 = Path.Join(dir, "close.db");
         const d2 = Database.Odbc(`Driver=${sqlite};Database=${path2}`);
         d2.Execute("CREATE TABLE z (a INTEGER)");
         refused("Close inside its own Transaction says there was nothing to commit",

@@ -78,7 +78,7 @@ function Main() {
 
     if (files.length) {
         for (let i = 0; i < files.length; i++) {
-            Console.Status(`reading ${i + 1} of ${files.length}: ${File.Name(files[i])}`);
+            Console.Status(`reading ${i + 1} of ${files.length}: ${Path.Name(files[i])}`);
             try {
                 add(File.Load(files[i]));
             } catch (e) {

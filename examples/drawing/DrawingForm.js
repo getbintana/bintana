@@ -264,7 +264,7 @@ class DrawingForm extends Form {
     /* The same `Draw`, against an image surface. A chart in a report is this
      * call, and so is a chart in a bug report. */
     BtnSave_Click() {
-        const path = File.Join(Application.DataDirectory, "sparkline.png");
+        const path = Path.Join(Application.DataDirectory, "sparkline.png");
 
         Line.Save(path, 800, 240);
         LblCost.Text = Locale.Text("Saved {0}", path);

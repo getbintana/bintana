@@ -54,7 +54,7 @@ export class GitForm extends Form {
 
         const win = new GitForm();
         win.ide = ide;
-        win.Text = Locale.Text("Changes -- {0}", File.Name(ide.project));
+        win.Text = Locale.Text("Changes -- {0}", Path.Name(ide.project));
         win.setup();
         openGit = win;
         win.Show();
@@ -256,7 +256,7 @@ export class GitForm extends Form {
 
     /* The worktree's copy, or null where there is none -- a deleted file. */
     worktree(path) {
-        const full = File.Join(this.ide.project, path);
+        const full = Path.Join(this.ide.project, path);
         if (!File.Exists(full)) return null;
 
         try {
@@ -269,7 +269,7 @@ export class GitForm extends Form {
     languageOf(path) {
         const by = { js: "js", json: "json", btp: "json", form: "json", css: "css",
                      md: "markdown", c: "c", h: "c", sh: "sh", po: "", pot: "" };
-        return by[File.Extension(path).toLowerCase()] || "";
+        return by[Path.Extension(path).toLowerCase()] || "";
     }
 
     /* --- what the buttons do ------------------------------------------------ */

@@ -39,20 +39,20 @@ function throws(name, fn, includes) {
 }
 
 function Main() {
-    const root = File.Join(Environment.TempDirectory, `bta-pack-${Environment.ProcessId}`);
+    const root = Path.Join(Environment.TempDirectory, `bta-pack-${Environment.ProcessId}`);
     if (File.IsDir(root)) Directory.DeleteTree(root);
 
-    const project = File.Join(root, "Notes");
-    Directory.Make(File.Join(project, "icons"));
-    Directory.Make(File.Join(project, ".git"));
-    File.Save(File.Join(project, ".git", "HEAD"), "ref: refs/heads/main\n");
-    File.Save(File.Join(project, "app.css"), "/* notes */\n");
-    File.Save(File.Join(project, "Main.js"), "\"use strict\";\nfunction Main() {}\n");
-    File.Save(File.Join(project, "icons", "notes.svg"),
+    const project = Path.Join(root, "Notes");
+    Directory.Make(Path.Join(project, "icons"));
+    Directory.Make(Path.Join(project, ".git"));
+    File.Save(Path.Join(project, ".git", "HEAD"), "ref: refs/heads/main\n");
+    File.Save(Path.Join(project, "app.css"), "/* notes */\n");
+    File.Save(Path.Join(project, "Main.js"), "\"use strict\";\nfunction Main() {}\n");
+    File.Save(Path.Join(project, "icons", "notes.svg"),
               "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\"></svg>\n");
 
     const config = { id: "io.github.getbintana.Notes", name: "Notes", version: "2.1" };
-    File.SaveJson(File.Join(project, "project.btp"), config);
+    File.SaveJson(Path.Join(project, "project.btp"), config);
 
     /* The shape the library speaks, out of the file's spelling -- the same call
      * the packaging step makes. */
@@ -71,7 +71,7 @@ function Main() {
     eq("...and the user's name", born.DeveloperName, Environment.UserName);
     check("the metainfo is named after the id",
           metaPath !== null &&
-          File.Name(metaPath) === "io.github.getbintana.Notes.metainfo.xml", metaPath);
+          Path.Name(metaPath) === "io.github.getbintana.Notes.metainfo.xml", metaPath);
 
     /* Filled in, including a translation -- which is what the entry carries
      * over as `Name[es]`. */
@@ -95,34 +95,34 @@ function Main() {
 
     /* Databases a program wrote while it was tried: one at the top, one in a
      * folder, one under a hidden folder the copy leaves out. */
-    File.Save(File.Join(project, "notes.db"), "x");
-    Directory.Make(File.Join(project, "data"));
-    File.Save(File.Join(project, "data", "cache.sqlite"), "x");
-    Directory.Make(File.Join(project, ".scratch"));
-    File.Save(File.Join(project, ".scratch", "old.db"), "x");
+    File.Save(Path.Join(project, "notes.db"), "x");
+    Directory.Make(Path.Join(project, "data"));
+    File.Save(Path.Join(project, "data", "cache.sqlite"), "x");
+    Directory.Make(Path.Join(project, ".scratch"));
+    File.Save(Path.Join(project, ".scratch", "old.db"), "x");
 
     /* A link out of the project, the way a shared folder of art is often
      * reached. `Directory.Copy` keeps a link as a link; a package cannot,
      * because the folder it points at is not shipped. */
     const linksHere = Environment.OS !== "Windows";
     if (linksHere) {
-        Directory.Make(File.Join(root, "shared"));
-        File.Save(File.Join(root, "shared", "logo.txt"), "shared art\n");
-        Directory.Make(File.Join(project, "assets"));
-        Exec.Wait(["ln", "-s", "../../shared", File.Join(project, "assets", "shared")]);
+        Directory.Make(Path.Join(root, "shared"));
+        File.Save(Path.Join(root, "shared", "logo.txt"), "shared art\n");
+        Directory.Make(Path.Join(project, "assets"));
+        Exec.Wait(["ln", "-s", "../../shared", Path.Join(project, "assets", "shared")]);
     }
 
     /* --- the four files and the manifest ----------------------------------- */
-    const out     = File.Join(root, "out");
+    const out     = Path.Join(root, "out");
     const written = Package.Write(project, out);
 
     if (linksHere) {
-        const carried = File.Join(written.Project, "assets", "shared");
+        const carried = Path.Join(written.Project, "assets", "shared");
         eq("a link out of the project arrives as what it points at, not as a link",
            Exec.Wait(["readlink", carried]).ExitCode !== 0, true);
-        eq("...with its files", File.Exists(File.Join(carried, "logo.txt"))
-               ? File.Load(File.Join(carried, "logo.txt")) : "(missing)", "shared art\n");
-        Directory.DeleteTree(File.Join(project, "assets"));
+        eq("...with its files", File.Exists(Path.Join(carried, "logo.txt"))
+               ? File.Load(Path.Join(carried, "logo.txt")) : "(missing)", "shared art\n");
+        Directory.DeleteTree(Path.Join(project, "assets"));
     }
 
     /* **What it carries that a program probably wrote is named**, not left
@@ -130,14 +130,14 @@ function Main() {
      * not named either. */
     eq("the package names the databases it carries",
        JSON.stringify(written.Data),
-       JSON.stringify(["data/cache.sqlite", "notes.db"]));   /* `/` on every system, as File.Relative answers */
+       JSON.stringify(["data/cache.sqlite", "notes.db"]));   /* `/` on every system, as Path.Relative answers */
     check("...and carries them, since one may ship on purpose",
-          File.Exists(File.Join(written.Project, "notes.db")));
+          File.Exists(Path.Join(written.Project, "notes.db")));
     eq("dataFiles answers the same on its own",
        JSON.stringify(Package.dataFiles(project)), JSON.stringify(written.Data));
-    File.Delete(File.Join(project, "notes.db"));
-    Directory.DeleteTree(File.Join(project, "data"));
-    Directory.DeleteTree(File.Join(project, ".scratch"));
+    File.Delete(Path.Join(project, "notes.db"));
+    Directory.DeleteTree(Path.Join(project, "data"));
+    Directory.DeleteTree(Path.Join(project, ".scratch"));
 
     eq("the command is the id's last element", written.Command, "bintana-notes");
 
@@ -187,19 +187,19 @@ function Main() {
 
     check("the metainfo travels", File.Exists(written.Metainfo));
     check("the icon travels", File.Exists(written.Icon));
-    check("the project travels", File.Exists(File.Join(written.Project, "Main.js")));
-    check("with its own files", File.Exists(File.Join(written.Project, "app.css")));
+    check("the project travels", File.Exists(Path.Join(written.Project, "Main.js")));
+    check("with its own files", File.Exists(Path.Join(written.Project, "app.css")));
     check("and not its history",
-          !File.Exists(File.Join(written.Project, ".git", "HEAD")));
+          !File.Exists(Path.Join(written.Project, ".git", "HEAD")));
 
     /* --- what it refuses ---------------------------------------------------- */
 
     /* No id: there is nothing to install under and no name for the metainfo. */
-    const noid = File.Join(root, "noid");
+    const noid = Path.Join(root, "noid");
     Directory.Make(noid);
-    File.SaveJson(File.Join(noid, "project.btp"), { name: "NoId", main: "Main" });
+    File.SaveJson(Path.Join(noid, "project.btp"), { name: "NoId", main: "Main" });
     throws("a project with no id is refused",
-           () => Package.Write(noid, File.Join(root, "out-noid")), "no id");
+           () => Package.Write(noid, Path.Join(root, "out-noid")), "no id");
 
     /* An id that is not one: it goes unquoted into the manifest's shell
      * commands and into file names under `out`. Refused before anything is
@@ -211,61 +211,61 @@ function Main() {
         ["Mi App.Prueba", false], ["noDot", false], ["io.1bad", false],
         ["a..b", false], ["a.b/c", false], ["a.b\"c", false],
     ];
-    const badId = File.Join(root, "badid");
+    const badId = Path.Join(root, "badid");
     Directory.Make(badId);
     for (const [id, valid] of ids) {
-        File.SaveJson(File.Join(badId, "project.btp"), { name: "BadId", id, main: "Main" });
+        File.SaveJson(Path.Join(badId, "project.btp"), { name: "BadId", id, main: "Main" });
         let said = "";
         try { Package.configOf(badId); } catch (e) { said = e.message; }
         eq(`configOf and ProjectFile.idValid agree on ${JSON.stringify(id)}`,
            said === "", ProjectFile.idValid(id));
         eq(`and configOf answers ${JSON.stringify(id)} as listed`, said === "", valid);
         if (!valid) {
-            const out = File.Join(root, "out-badid");
+            const out = Path.Join(root, "out-badid");
             throws(`packaging ${JSON.stringify(id)} is refused`,
                    () => Package.Write(badId, out), "not an application id");
             check(`and writes nothing for ${JSON.stringify(id)}`,
-                  !File.Exists(out) && !File.Exists(File.Join(root, "escaped.desktop")) &&
-                  !File.Exists(File.Join(File.Parent(root), "escaped.desktop")));
+                  !File.Exists(out) && !File.Exists(Path.Join(root, "escaped.desktop")) &&
+                  !File.Exists(Path.Join(Path.Parent(root), "escaped.desktop")));
         }
     }
     throws("an id that is not text is refused",
-           () => { File.SaveJson(File.Join(badId, "project.btp"), { name: "BadId", id: 42 });
+           () => { File.SaveJson(Path.Join(badId, "project.btp"), { name: "BadId", id: 42 });
                    Package.configOf(badId); }, "not an application id");
 
     /* No metainfo: a package without one is a package nothing can describe. */
-    const nometa = File.Join(root, "nometa");
+    const nometa = Path.Join(root, "nometa");
     Directory.Make(nometa);
-    File.SaveJson(File.Join(nometa, "project.btp"),
+    File.SaveJson(Path.Join(nometa, "project.btp"),
                   { name: "NoMeta", id: "io.github.getbintana.NoMeta", main: "Main" });
     throws("a project with no metainfo is refused",
-           () => Package.Write(nometa, File.Join(root, "out-nometa")),
+           () => Package.Write(nometa, Path.Join(root, "out-nometa")),
            "metainfo.xml");
 
     /* No icon: AppStream will not compose an application without one, and the
      * failure arrives from `appstreamcli` half a build later, naming a file
      * nobody wrote. */
-    const noicon = File.Join(root, "noicon");
+    const noicon = Path.Join(root, "noicon");
     Directory.Make(noicon);
-    File.SaveJson(File.Join(noicon, "project.btp"),
+    File.SaveJson(Path.Join(noicon, "project.btp"),
                   { name: "NoIcon", id: "io.github.getbintana.NoIcon", main: "Main" });
     Metainfo.create(noicon, { Id: "io.github.getbintana.NoIcon", Name: "NoIcon" });
     throws("a project with no icon is refused",
-           () => Package.Write(noicon, File.Join(root, "out-noicon")), "no icon");
+           () => Package.Write(noicon, Path.Join(root, "out-noicon")), "no icon");
 
     /* A metainfo that disagrees with the manifest: the one failure a package
      * must not be built over, because it installs under one name and claims
      * another. */
-    const drifted = File.Join(root, "drifted");
+    const drifted = Path.Join(root, "drifted");
     Directory.Make(drifted);
-    File.SaveJson(File.Join(drifted, "project.btp"),
+    File.SaveJson(Path.Join(drifted, "project.btp"),
                   { name: "Drifted", id: "io.github.getbintana.Drifted", main: "Main" });
     Metainfo.create(drifted, { Id: "io.github.getbintana.Drifted", Name: "Drifted" });
     const ddoc = File.LoadXml(Metainfo.find(drifted));
     ddoc.Root.Find("name").Text = "Something Else";
     File.SaveXml(Metainfo.find(drifted), ddoc);
     throws("a metainfo that disagrees with project.btp is refused",
-           () => Package.Write(drifted, File.Join(root, "out-drifted")),
+           () => Package.Write(drifted, Path.Join(root, "out-drifted")),
            "does not agree");
 
     eq("and the command name is derived from the last element",
@@ -285,17 +285,17 @@ function Main() {
 /* A scratch project: a manifest, a metainfo that agrees with it, and whatever
  * drawings are named. */
 function scratch(root, name, drawings) {
-    const dir = File.Join(root, name);
+    const dir = Path.Join(root, name);
     const id  = `io.github.getbintana.${name}`;
-    Directory.Make(File.Join(dir, "icons"));
-    File.SaveJson(File.Join(dir, "project.btp"), { name, id, main: "Main" });
-    File.Save(File.Join(dir, "Main.js"), "\"use strict\";\nfunction Main() {}\n");
+    Directory.Make(Path.Join(dir, "icons"));
+    File.SaveJson(Path.Join(dir, "project.btp"), { name, id, main: "Main" });
+    File.Save(Path.Join(dir, "Main.js"), "\"use strict\";\nfunction Main() {}\n");
     for (const d of drawings || []) {
         if (typeof d === "string")
-            File.Save(File.Join(dir, "icons", d),
+            File.Save(Path.Join(dir, "icons", d),
                       "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\"></svg>\n");
         else
-            File.SaveBytes(File.Join(dir, "icons", d.name), png(d.w, d.h));
+            File.SaveBytes(Path.Join(dir, "icons", d.name), png(d.w, d.h));
     }
     Metainfo.create(dir, { Id: id, Name: name, Description: "A scratch project." });
     return { dir, id };
@@ -314,7 +314,7 @@ function png(w, h) {
  * metainfo and the entry were already written into the output. */
 function checkRefusalsWriteNothing(root) {
     const p   = scratch(root, "Bare", []);
-    const out = File.Join(root, "out-bare");
+    const out = Path.Join(root, "out-bare");
     throws("a project with no drawing is refused",
            () => Package.Write(p.dir, out), "no icon");
     check("and the refusal wrote nothing", !File.IsDir(out),
@@ -340,7 +340,7 @@ function checkCreateIsValid(root) {
        Metainfo.problems(doc, path, { Id: p.id, Name: "Made" }).join("; "), "");
 
     const bare = Metainfo.read(File.LoadXml(
-        Metainfo.create(File.Join(root, "Made"), { Id: `${p.id}2`, Name: "Made" })));
+        Metainfo.create(Path.Join(root, "Made"), { Id: `${p.id}2`, Name: "Made" })));
     check("a project with no description still gets a summary and a paragraph",
           bare.Summary !== "" && bare.Description !== "", JSON.stringify(bare));
 
@@ -372,18 +372,18 @@ function checkCreateIsValid(root) {
  * refused before anything is written. */
 function checkOutputInside(root) {
     const p   = scratch(root, "Inner", ["app.svg"]);
-    const out = File.Join(p.dir, "dist");
+    const out = Path.Join(p.dir, "dist");
     let written = null;
     try { written = Package.Write(p.dir, out); } catch (e) { check("an output inside the project is written", false, e.message); }
     if (written) {
         check("an output inside the project is not copied into itself",
-              !File.Exists(File.Join(written.Project, "dist")),
+              !File.Exists(Path.Join(written.Project, "dist")),
               Directory.List(written.Project).join(", "));
         const cmds = File.LoadJson(written.Manifest).modules[0]["build-commands"].join("\n");
         check("nor named in the build commands", !cmds.includes("'dist'"), cmds);
     }
 
-    const deep = File.Join(p.dir, "icons", "out");
+    const deep = Path.Join(p.dir, "icons", "out");
     throws("an output deeper inside one of its folders is refused",
            () => Package.Write(p.dir, deep), "inside the project");
     check("before anything is written", !File.IsDir(deep));
@@ -395,29 +395,29 @@ function checkOutputInside(root) {
  * only one that is not a control's glyph -- and a PNG goes where its size says. */
 function checkIconChoice(root) {
     const named = scratch(root, "Named", ["aaa-symbolic.svg", "zz.svg"]);
-    File.Save(File.Join(named.dir, "icons", `${named.id}.svg`), "<svg xmlns=\"http://www.w3.org/2000/svg\"/>\n");
+    File.Save(Path.Join(named.dir, "icons", `${named.id}.svg`), "<svg xmlns=\"http://www.w3.org/2000/svg\"/>\n");
     eq("the drawing named after the id is the icon",
-       File.Name(Package.iconOf(named.dir, named.id).Path || ""), `${named.id}.svg`);
+       Path.Name(Package.iconOf(named.dir, named.id).Path || ""), `${named.id}.svg`);
 
     const one = scratch(root, "One", ["aaa-symbolic.svg", "app.svg"]);
     eq("one drawing beside the glyphs is unambiguous, and the glyph is not it",
-       File.Name(Package.iconOf(one.dir, one.id).Path || ""), "app.svg");
+       Path.Name(Package.iconOf(one.dir, one.id).Path || ""), "app.svg");
 
     const two = scratch(root, "Two", ["a.svg", "b.svg"]);
     throws("two drawings and none named after the id is refused",
-           () => Package.Write(two.dir, File.Join(root, "out-two")), `${two.id}.svg`);
+           () => Package.Write(two.dir, Path.Join(root, "out-two")), `${two.id}.svg`);
 
     const big = scratch(root, "Big", [{ name: "app.png", w: 256, h: 256 }]);
-    const w   = Package.Write(big.dir, File.Join(root, "out-big"));
+    const w   = Package.Write(big.dir, Path.Join(root, "out-big"));
     const cmds = File.LoadJson(w.Manifest).modules[0]["build-commands"].join("\n");
     check("a 256 pixel PNG is installed as 256x256", cmds.includes("hicolor/256x256/apps/"), cmds);
 
     const wide = scratch(root, "Wide", [{ name: "app.png", w: 128, h: 64 }]);
     throws("a PNG that is not square is refused",
-           () => Package.Write(wide.dir, File.Join(root, "out-wide")), "square");
+           () => Package.Write(wide.dir, Path.Join(root, "out-wide")), "square");
     const tiny = scratch(root, "Tiny", [{ name: "app.png", w: 32, h: 32 }]);
     throws("and one too small for AppStream",
-           () => Package.Write(tiny.dir, File.Join(root, "out-tiny")), "32x32");
+           () => Package.Write(tiny.dir, Path.Join(root, "out-tiny")), "32x32");
 }
 
 /* The file follows the identity: the stock icon and the primary name with it,
@@ -434,7 +434,7 @@ function checkRename(root) {
     File.SaveXml(Metainfo.find(p.dir), doc);
 
     const moved = Metainfo.rename(p.dir, "io.github.getbintana.Moved", "Moved");
-    eq("renaming moves the file", File.Name(moved), "io.github.getbintana.Moved.metainfo.xml");
+    eq("renaming moves the file", Path.Name(moved), "io.github.getbintana.Moved.metainfo.xml");
     const after = File.LoadXml(moved).Root;
     const icons = after.FindAll("icon");
     eq("the stock icon follows the id",
@@ -448,7 +448,7 @@ function checkRename(root) {
        after.FindAll("name").filter((n) => n.AttrNS(Metainfo.XMLNS, "lang") === "es")
             .map((n) => n.Text).join(), "Moviendo");
 
-    File.Save(File.Join(p.dir, "io.github.getbintana.Taken.metainfo.xml"), "<component/>\n");
+    File.Save(Path.Join(p.dir, "io.github.getbintana.Taken.metainfo.xml"), "<component/>\n");
     throws("a file already at the new name is refused",
            () => Metainfo.rename(p.dir, "io.github.getbintana.Taken"), "already exists");
     check("and the one being moved is still there", File.Exists(moved));
@@ -458,12 +458,12 @@ function checkRename(root) {
  * and `Package` derives it from `Application.RuntimeVersion`: the two have to agree, or a
  * package asks for a base nobody built. */
 function checkBaseVersion() {
-    const tree = File.Join(Application.Directory, "..", "..");
+    const tree = Path.Join(Application.Directory, "..", "..");
     const want = Package.defaults.BaseVersion;
     const seen = [];
 
     const grab = (rel, re) => {
-        const path = File.Join(tree, rel);
+        const path = Path.Join(tree, rel);
         if (!File.Exists(path)) { seen.push(`${rel}: missing`); return; }
         const found = new Regex(re, { Multiline: true }).Matches(File.Load(path)).map((m) => m.Group(1));
         if (!found.length) seen.push(`${rel}: no version found`);
@@ -471,9 +471,9 @@ function checkBaseVersion() {
     };
 
     grab("flatpak/io.github.getbintana.BaseApp.yml", "^branch: *'?([0-9.]+)'?");
-    for (const f of Directory.Files(File.Join(tree, "flatpak"), "*.yml"))
+    for (const f of Directory.Files(Path.Join(tree, "flatpak"), "*.yml"))
         if (!f.endsWith("BaseApp.yml"))
-            grab(`flatpak/${File.Name(f)}`, "^base-version: *'?([0-9.]+)'?");
+            grab(`flatpak/${Path.Name(f)}`, "^base-version: *'?([0-9.]+)'?");
     grab("docs/installing.md", "BaseApp//([0-9.]+)");
 
     eq(`the hand-written BaseApp versions are the runtime's ${want}`, seen.join("; "), "");
@@ -483,13 +483,13 @@ function checkBaseVersion() {
  * refusals before either is written. Compiling is Windows -- `Build` says so
  * anywhere else -- so what is tried here is everything up to it. */
 function checkNsis(root) {
-    const dir = File.Join(root, "Setup");
+    const dir = Path.Join(root, "Setup");
     const id  = "io.github.getbintana.Setup";
-    Directory.Make(File.Join(dir, "icons"));
-    File.SaveJson(File.Join(dir, "project.btp"),
+    Directory.Make(Path.Join(dir, "icons"));
+    File.SaveJson(Path.Join(dir, "project.btp"),
                   { name: "Setup", id, version: "2.1", main: "Main" });
-    File.Save(File.Join(dir, "Main.js"), "\"use strict\";\nfunction Main() {}\n");
-    File.SaveBytes(File.Join(dir, "icons", `${id}.png`), png(256, 256));
+    File.Save(Path.Join(dir, "Main.js"), "\"use strict\";\nfunction Main() {}\n");
+    File.SaveBytes(Path.Join(dir, "icons", `${id}.png`), png(256, 256));
 
     Metainfo.create(dir, { Id: id, Name: "Setup",
                            Description: "Sets things up.\n\nA second paragraph." });
@@ -507,11 +507,11 @@ function checkNsis(root) {
     }, { Id: id, Name: "Setup" });
     File.SaveXml(Metainfo.find(dir), doc);
 
-    const out = File.Join(root, "out-nsis");
+    const out = Path.Join(root, "out-nsis");
     const ctx = Nsis.Script(dir, out);
 
     eq("the installer command is the id's last element", ctx.Command, "bintana-setup");
-    eq("the payload is beside the script", ctx.Payload, File.Join(out, "payload"));
+    eq("the payload is beside the script", ctx.Payload, Path.Join(out, "payload"));
     check("with no note when the icon is a PNG", ctx.Note === "", ctx.Note);
 
     const nsi = File.Load(ctx.Script);
@@ -600,7 +600,7 @@ function checkNsis(root) {
     /* An svg-only project keeps NSIS's own icon, and is told which file would
      * change that. */
     const svg = scratch(root, "SvgSetup", ["app.svg"]);
-    const sctx = Nsis.Script(svg.dir, File.Join(root, "out-nsis-svg"));
+    const sctx = Nsis.Script(svg.dir, Path.Join(root, "out-nsis-svg"));
     eq("with no PNG there is no .ico", sctx.Icon, null);
     check("and the script claims none",
           !new Regex("^Icon ", { Multiline: true }).IsMatch(File.Load(sctx.Script)));
@@ -611,7 +611,7 @@ function checkNsis(root) {
     check("with no Files or Schemes the script registers nothing",
           !nsi.includes("Software\\Classes") && !nsi.includes("SHChangeNotify"), nsi);
 
-    const actx = Nsis.Script(dir, File.Join(root, "out-nsis-assoc"), {
+    const actx = Nsis.Script(dir, Path.Join(root, "out-nsis-assoc"), {
         Files:   [{ Extension: ".Setup", Description: "Setup $plan" }, "setupx"],
         Schemes: ["setup-app://"] });
     const ansi = File.Load(actx.Script);
@@ -649,7 +649,7 @@ function checkNsis(root) {
     check("and a scheme only while its command is the one it wrote",
           uninstall.includes(`StrCmp $0 ${run} 0 bta_unscheme0_kept`), uninstall);
 
-    const refusedOut = File.Join(root, "out-nsis-refused");
+    const refusedOut = Path.Join(root, "out-nsis-refused");
     throws("an extension that is Windows' own is refused",
            () => Nsis.Script(dir, refusedOut, { Files: ["exe"] }), "Windows' own");
     throws("so is one that is not an extension",
@@ -665,17 +665,17 @@ function checkNsis(root) {
     check("and a refusal writes nothing", !File.Exists(refusedOut), refusedOut);
 
     /* --- what it refuses -------------------------------------------------- */
-    const nometa = File.Join(root, "nsis-nometa");
+    const nometa = Path.Join(root, "nsis-nometa");
     Directory.Make(nometa);
-    File.SaveJson(File.Join(nometa, "project.btp"),
+    File.SaveJson(Path.Join(nometa, "project.btp"),
                   { name: "NoMeta", id: "io.github.getbintana.NoMeta", main: "Main" });
     throws("a project with no metainfo is refused",
-           () => Nsis.Script(nometa, File.Join(root, "out-nsis-nometa")),
+           () => Nsis.Script(nometa, Path.Join(root, "out-nsis-nometa")),
            "metainfo.xml");
 
-    const drifted = File.Join(root, "nsis-drifted");
+    const drifted = Path.Join(root, "nsis-drifted");
     Directory.Make(drifted);
-    File.SaveJson(File.Join(drifted, "project.btp"),
+    File.SaveJson(Path.Join(drifted, "project.btp"),
                   { name: "Drifted", id: "io.github.getbintana.Drifted", main: "Main" });
     Metainfo.create(drifted, { Id: "io.github.getbintana.Drifted", Name: "Drifted",
                                Description: "Drifted." });
@@ -683,101 +683,101 @@ function checkNsis(root) {
     ddoc.Root.Find("name").Text = "Something Else";
     File.SaveXml(Metainfo.find(drifted), ddoc);
     throws("a metainfo that disagrees with project.btp is refused",
-           () => Nsis.Script(drifted, File.Join(root, "out-nsis-drifted")),
+           () => Nsis.Script(drifted, Path.Join(root, "out-nsis-drifted")),
            "does not agree");
 
     const two = scratch(root, "TwoSetup", ["a.svg", "b.svg"]);
     throws("two drawings and none named after the id is refused",
-           () => Nsis.Script(two.dir, File.Join(root, "out-nsis-two")),
+           () => Nsis.Script(two.dir, Path.Join(root, "out-nsis-two")),
            "none is named");
 
     /* --- the payload, out of a pointed-at tree ------------------------------ */
-    const prefix = File.Join(root, "prefix");
+    const prefix = Path.Join(root, "prefix");
     const put = (rel, text) => {
-        Directory.Make(File.Parent(File.Join(prefix, rel)));
-        File.Save(File.Join(prefix, rel), text);
+        Directory.Make(Path.Parent(Path.Join(prefix, rel)));
+        File.Save(Path.Join(prefix, rel), text);
     };
-    put(File.Join("bin", "bintana.exe"), "MZ");
-    put(File.Join("bin", "bintana-gui.exe"), "MZ, with a GUI header");
-    put(File.Join("bin", "bintana-exec.exe"), "MZ, the Exec helper");
-    put(File.Join("bin", "gspawn-win64-helper.exe"), "MZ");
-    put(File.Join("bin", "gspawn-win64-helper-console.exe"), "MZ");
-    put(File.Join("bin", "libgtk-4.dll"), "DLL");
-    put(File.Join("bin", "bintana-ide.cmd"), "the IDE's launcher");
-    put(File.Join("share", "glib-2.0", "schemas", "x.schema"), "schemas");
-    put(File.Join("share", "icons", "Adwaita", "index.theme"), "Inherits=AdwaitaLegacy,hicolor");
-    put(File.Join("share", "icons", "AdwaitaLegacy", "16x16", "legacy", "document-new.png"), "PNG");
-    put(File.Join("share", "bintana", "lib", "x.js"), "a shipped library");
-    put(File.Join("share", "bintana", "ide", "Main.js"), "the IDE");
-    put(File.Join("etc", "gtk-4.0", "settings.ini"), "font");
-    put(File.Join("share", "bintana", "examples", "hello", "project.btp"), "{}");
-    put(File.Join("share", "bintana", "tools", "nsis", "Bin", "makensis.exe"), "MZ");
-    put(File.Join("share", "doc", "bintana", "README.md"), "# Bintana");
-    put(File.Join("share", "licenses", "bintana", "LICENSE-QuickJS"), "MIT");
-    put(File.Join("share", "licenses", "bintana", "msys2", "gtk4", "COPYING"), "LGPL");
-    put(File.Join("lib", "gstreamer-1.0", "libgstgtk4.dll"), "DLL");
-    put(File.Join("libexec", "gstreamer-1.0", "gst-plugin-scanner.exe"), "MZ");
-    put(File.Join("share", "gstreamer-1.0", "presets", "x.prs"), "preset");
-    put(File.Join("share", "poppler", "cMap", "Adobe-Japan1"), "CMap");
-    put(File.Join("share", "zoneinfo", "America", "Argentina", "Buenos_Aires"), "TZif2");
+    put(Path.Join("bin", "bintana.exe"), "MZ");
+    put(Path.Join("bin", "bintana-gui.exe"), "MZ, with a GUI header");
+    put(Path.Join("bin", "bintana-exec.exe"), "MZ, the Exec helper");
+    put(Path.Join("bin", "gspawn-win64-helper.exe"), "MZ");
+    put(Path.Join("bin", "gspawn-win64-helper-console.exe"), "MZ");
+    put(Path.Join("bin", "libgtk-4.dll"), "DLL");
+    put(Path.Join("bin", "bintana-ide.cmd"), "the IDE's launcher");
+    put(Path.Join("share", "glib-2.0", "schemas", "x.schema"), "schemas");
+    put(Path.Join("share", "icons", "Adwaita", "index.theme"), "Inherits=AdwaitaLegacy,hicolor");
+    put(Path.Join("share", "icons", "AdwaitaLegacy", "16x16", "legacy", "document-new.png"), "PNG");
+    put(Path.Join("share", "bintana", "lib", "x.js"), "a shipped library");
+    put(Path.Join("share", "bintana", "ide", "Main.js"), "the IDE");
+    put(Path.Join("etc", "gtk-4.0", "settings.ini"), "font");
+    put(Path.Join("share", "bintana", "examples", "hello", "project.btp"), "{}");
+    put(Path.Join("share", "bintana", "tools", "nsis", "Bin", "makensis.exe"), "MZ");
+    put(Path.Join("share", "doc", "bintana", "README.md"), "# Bintana");
+    put(Path.Join("share", "licenses", "bintana", "LICENSE-QuickJS"), "MIT");
+    put(Path.Join("share", "licenses", "bintana", "msys2", "gtk4", "COPYING"), "LGPL");
+    put(Path.Join("lib", "gstreamer-1.0", "libgstgtk4.dll"), "DLL");
+    put(Path.Join("libexec", "gstreamer-1.0", "gst-plugin-scanner.exe"), "MZ");
+    put(Path.Join("share", "gstreamer-1.0", "presets", "x.prs"), "preset");
+    put(Path.Join("share", "poppler", "cMap", "Adobe-Japan1"), "CMap");
+    put(Path.Join("share", "zoneinfo", "America", "Argentina", "Buenos_Aires"), "TZif2");
     for (const domain of ["glib20", "gtk40", "gtksourceview-5", "coreutils"])
-        put(File.Join("share", "locale", "es", "LC_MESSAGES", domain + ".mo"), "MO");
-    put(File.Join("share", "locale", "pt_BR", "LC_MESSAGES", "gtk40.mo"), "MO");
+        put(Path.Join("share", "locale", "es", "LC_MESSAGES", domain + ".mo"), "MO");
+    put(Path.Join("share", "locale", "pt_BR", "LC_MESSAGES", "gtk40.mo"), "MO");
 
-    const staged = Nsis.Stage(dir, File.Join(root, "out-stage"), { Prefix: prefix });
+    const staged = Nsis.Stage(dir, Path.Join(root, "out-stage"), { Prefix: prefix });
     check("the executable travels",
-          File.Exists(File.Join(staged, "bin", "bintana.exe")));
+          File.Exists(Path.Join(staged, "bin", "bintana.exe")));
     check("and the one the shortcuts start",
-          File.Exists(File.Join(staged, "bin", "bintana-gui.exe")));
+          File.Exists(Path.Join(staged, "bin", "bintana-gui.exe")));
     check("and the one Exec starts its children through",
-          File.Exists(File.Join(staged, "bin", "bintana-exec.exe")));
+          File.Exists(Path.Join(staged, "bin", "bintana-exec.exe")));
     check("and GLib's spawn helpers, which an Exec with its output piped needs",
-          File.Exists(File.Join(staged, "bin", "gspawn-win64-helper.exe")) &&
-          File.Exists(File.Join(staged, "bin", "gspawn-win64-helper-console.exe")));
+          File.Exists(Path.Join(staged, "bin", "gspawn-win64-helper.exe")) &&
+          File.Exists(Path.Join(staged, "bin", "gspawn-win64-helper-console.exe")));
     check("and its DLLs",
-          File.Exists(File.Join(staged, "bin", "libgtk-4.dll")));
+          File.Exists(Path.Join(staged, "bin", "libgtk-4.dll")));
     check("but not the IDE's launcher",
-          !File.Exists(File.Join(staged, "bin", "bintana-ide.cmd")));
+          !File.Exists(Path.Join(staged, "bin", "bintana-ide.cmd")));
     /* The full-colour icons Adwaita moved out of itself, which it inherits:
      * without them the IDE's toolbar is blank buttons, and only on Windows. */
     check("with Adwaita and the legacy theme it inherits",
-          File.Exists(File.Join(staged, "share", "icons", "Adwaita", "index.theme")) &&
-          File.Exists(File.Join(staged, "share", "icons", "AdwaitaLegacy", "16x16",
+          File.Exists(Path.Join(staged, "share", "icons", "Adwaita", "index.theme")) &&
+          File.Exists(Path.Join(staged, "share", "icons", "AdwaitaLegacy", "16x16",
                                 "legacy", "document-new.png")));
     check("with the data GTK opens by name",
-          File.Exists(File.Join(staged, "share", "glib-2.0", "schemas", "x.schema")) &&
-          File.Exists(File.Join(staged, "etc", "gtk-4.0", "settings.ini")));
+          File.Exists(Path.Join(staged, "share", "glib-2.0", "schemas", "x.schema")) &&
+          File.Exists(Path.Join(staged, "etc", "gtk-4.0", "settings.ini")));
     check("and the optional halves the portable tree carries: Video's sink, "
           + "its scanner, its data and poppler's",
-          File.Exists(File.Join(staged, "lib", "gstreamer-1.0", "libgstgtk4.dll")) &&
-          File.Exists(File.Join(staged, "libexec", "gstreamer-1.0", "gst-plugin-scanner.exe")) &&
-          File.Exists(File.Join(staged, "share", "gstreamer-1.0", "presets", "x.prs")) &&
-          File.Exists(File.Join(staged, "share", "poppler", "cMap", "Adobe-Japan1")));
+          File.Exists(Path.Join(staged, "lib", "gstreamer-1.0", "libgstgtk4.dll")) &&
+          File.Exists(Path.Join(staged, "libexec", "gstreamer-1.0", "gst-plugin-scanner.exe")) &&
+          File.Exists(Path.Join(staged, "share", "gstreamer-1.0", "presets", "x.prs")) &&
+          File.Exists(Path.Join(staged, "share", "poppler", "cMap", "Adobe-Japan1")));
     check("and the time zone database Zone reads, which Windows has none of",
-          File.Exists(File.Join(staged, "share", "zoneinfo", "America", "Argentina",
+          File.Exists(Path.Join(staged, "share", "zoneinfo", "America", "Argentina",
                                 "Buenos_Aires")));
     /* GLib's and GTK's own words: the weekdays Locale.Date writes on Windows
      * are glib20's. Those three domains in every language, and not the rest
      * of a prefix's share/locale, which in MSYS2 is every package's. */
     const mo = (lang, domain) =>
-        File.Exists(File.Join(staged, "share", "locale", lang, "LC_MESSAGES", domain + ".mo"));
+        File.Exists(Path.Join(staged, "share", "locale", lang, "LC_MESSAGES", domain + ".mo"));
     check("and GLib's, GTK's and GtkSourceView's catalogues",
           mo("es", "glib20") && mo("es", "gtk40") && mo("es", "gtksourceview-5"));
     check("in every language there is", mo("pt_BR", "gtk40"));
     check("but no other package's", !mo("es", "coreutils"));
     check("and the shipped libraries the project's uses resolve from",
-          File.Exists(File.Join(staged, "share", "bintana", "lib", "x.js")));
+          File.Exists(Path.Join(staged, "share", "bintana", "lib", "x.js")));
     check("with the notices of the binaries it redistributes",
-          File.Exists(File.Join(staged, "share", "licenses", "bintana",
+          File.Exists(Path.Join(staged, "share", "licenses", "bintana",
                                 "LICENSE-QuickJS")) &&
-          File.Exists(File.Join(staged, "share", "licenses", "bintana",
+          File.Exists(Path.Join(staged, "share", "licenses", "bintana",
                                 "msys2", "gtk4", "COPYING")));
     check("without the IDE beside them",
-          !File.IsDir(File.Join(staged, "share", "bintana", "ide")));
+          !File.IsDir(Path.Join(staged, "share", "bintana", "ide")));
     check("the project travels as the application",
-          File.Exists(File.Join(staged, "share", "bintana", "apps",
+          File.Exists(Path.Join(staged, "share", "bintana", "apps",
                                 "bintana-setup", "Main.js")));
-    const launcher = File.Load(File.Join(staged, "bin", "bintana-setup.cmd"));
+    const launcher = File.Load(Path.Join(staged, "bin", "bintana-setup.cmd"));
     check("with a launcher that runs the core on it, in the window it is run in",
           launcher.includes(`"%HERE%bintana.exe"`) &&
           launcher.includes("share\\bintana\\apps\\bintana-setup"), launcher);
@@ -786,15 +786,15 @@ function checkNsis(root) {
      * the shortcut starts -- and `start` is what keeps the `cmd.exe` of a
      * double-click from waiting behind it, which is the console the shortcut
      * exists to avoid. */
-    const form = File.Join(root, "FormApp");
+    const form = Path.Join(root, "FormApp");
     Directory.Make(form);
-    File.SaveJson(File.Join(form, "project.btp"),
+    File.SaveJson(Path.Join(form, "project.btp"),
                   { name: "FormApp", id: "io.github.getbintana.FormApp",
                     startup: "MainForm" });
-    File.Save(File.Join(form, "Main.js"),
+    File.Save(Path.Join(form, "Main.js"),
               "\"use strict\";\nexport class MainForm extends Form {}\n");
-    const formed = Nsis.Stage(form, File.Join(root, "out-stage-form"), { Prefix: prefix });
-    const formLauncher = File.Load(File.Join(formed, "bin", "bintana-formapp.cmd"));
+    const formed = Nsis.Stage(form, Path.Join(root, "out-stage-form"), { Prefix: prefix });
+    const formLauncher = File.Load(Path.Join(formed, "bin", "bintana-formapp.cmd"));
     check("a project that opens a form starts the graphical host, and does not wait",
           formLauncher.includes(`start "" "%HERE%bintana-gui.exe"`) &&
           formLauncher.includes("share\\bintana\\apps\\bintana-formapp"), formLauncher);
@@ -803,76 +803,76 @@ function checkNsis(root) {
      * declaration to `bta_project_has_main`, so the core runs it (and says the
      * function is not there). A launcher that read the empty name as "opens a
      * form" would start the other host than the one the runtime dispatches to. */
-    const empty = File.Join(root, "EmptyMain");
+    const empty = Path.Join(root, "EmptyMain");
     Directory.Make(empty);
-    File.SaveJson(File.Join(empty, "project.btp"),
+    File.SaveJson(Path.Join(empty, "project.btp"),
                   { name: "EmptyMain", id: "io.github.getbintana.EmptyMain", main: "" });
-    File.Save(File.Join(empty, "Main.js"), "\"use strict\";\n");
+    File.Save(Path.Join(empty, "Main.js"), "\"use strict\";\n");
     eq("an empty main is still a main, as the runtime reads it",
        Package.configOf(empty).HasMain, true);
-    const emptied = Nsis.Stage(empty, File.Join(root, "out-stage-empty"), { Prefix: prefix });
-    const emptyLauncher = File.Load(File.Join(emptied, "bin", "bintana-emptymain.cmd"));
+    const emptied = Nsis.Stage(empty, Path.Join(root, "out-stage-empty"), { Prefix: prefix });
+    const emptyLauncher = File.Load(Path.Join(emptied, "bin", "bintana-emptymain.cmd"));
     check("and its launcher runs the core, as the runtime would",
           emptyLauncher.includes(`"%HERE%bintana.exe"`) &&
           !emptyLauncher.includes("bintana-gui.exe"), emptyLauncher);
 
     check("and nothing of the tree it was not asked for",
-          !File.IsDir(File.Join(staged, "share", "bintana", "examples")) &&
-          !File.IsDir(File.Join(staged, "share", "bintana", "tools")));
+          !File.IsDir(Path.Join(staged, "share", "bintana", "examples")) &&
+          !File.IsDir(Path.Join(staged, "share", "bintana", "tools")));
 
     /* `With`: what the IDE's installer carries to be the portable zip's equal
      * -- folders and files of the tree, each one where the tree has it. */
-    const withed = Nsis.Stage(dir, File.Join(root, "out-stage-with"), {
+    const withed = Nsis.Stage(dir, Path.Join(root, "out-stage-with"), {
         Prefix: prefix,
-        With:   [File.Join("share", "bintana", "examples"),
-                 File.Join("share", "bintana", "tools", "nsis"),
-                 File.Join("share", "doc", "bintana", "README.md")],
+        With:   [Path.Join("share", "bintana", "examples"),
+                 Path.Join("share", "bintana", "tools", "nsis"),
+                 Path.Join("share", "doc", "bintana", "README.md")],
     });
     check("With carries a folder of the tree where the tree has it",
-          File.Exists(File.Join(withed, "share", "bintana", "examples", "hello", "project.btp")) &&
-          File.Exists(File.Join(withed, "share", "bintana", "tools", "nsis", "Bin", "makensis.exe")));
+          File.Exists(Path.Join(withed, "share", "bintana", "examples", "hello", "project.btp")) &&
+          File.Exists(Path.Join(withed, "share", "bintana", "tools", "nsis", "Bin", "makensis.exe")));
     check("and a single file",
-          File.Exists(File.Join(withed, "share", "doc", "bintana", "README.md")));
+          File.Exists(Path.Join(withed, "share", "doc", "bintana", "README.md")));
     throws("a piece the tree does not have is refused, not skipped",
-           () => Nsis.Stage(dir, File.Join(root, "out-stage-missing"),
-                            { Prefix: prefix, With: [File.Join("share", "bintana", "nothing")] }),
+           () => Nsis.Stage(dir, Path.Join(root, "out-stage-missing"),
+                            { Prefix: prefix, With: [Path.Join("share", "bintana", "nothing")] }),
            "was asked to carry");
     check("and refused before anything is staged",
-          !File.IsDir(File.Join(root, "out-stage-missing", "payload")));
+          !File.IsDir(Path.Join(root, "out-stage-missing", "payload")));
     throws("a path that leaves the tree is refused",
-           () => Nsis.Stage(dir, File.Join(root, "out-stage-up"),
-                            { Prefix: prefix, With: [File.Join("..", "elsewhere")] }),
+           () => Nsis.Stage(dir, Path.Join(root, "out-stage-up"),
+                            { Prefix: prefix, With: [Path.Join("..", "elsewhere")] }),
            "not a path inside the runtime tree");
     throws("and so is an absolute one",
-           () => Nsis.Stage(dir, File.Join(root, "out-stage-abs"),
+           () => Nsis.Stage(dir, Path.Join(root, "out-stage-abs"),
                             { Prefix: prefix, With: ["/etc"] }),
            "not a path inside the runtime tree");
 
     throws("a prefix with no staged executable is refused",
-           () => Nsis.Stage(dir, File.Join(root, "out-stage-bare"),
-                            { Prefix: File.Join(root, "nsis-nometa") }),
+           () => Nsis.Stage(dir, Path.Join(root, "out-stage-bare"),
+                            { Prefix: Path.Join(root, "nsis-nometa") }),
            "no bin/bintana.exe");
 
     /* A tree from before `bintana-gui.exe` would install a broken menu entry. */
-    const older = File.Join(root, "prefix-older");
-    Directory.Make(File.Join(older, "bin"));
-    File.Save(File.Join(older, "bin", "bintana.exe"), "MZ");
+    const older = Path.Join(root, "prefix-older");
+    Directory.Make(Path.Join(older, "bin"));
+    File.Save(Path.Join(older, "bin", "bintana.exe"), "MZ");
     throws("a tree with no bintana-gui.exe is refused",
-           () => Nsis.Stage(dir, File.Join(root, "out-stage-older"), { Prefix: older }),
+           () => Nsis.Stage(dir, Path.Join(root, "out-stage-older"), { Prefix: older }),
            "no bin/bintana-gui.exe");
 
     /* The program `Exec` starts a child through, which a tree from before it
      * does not carry. */
-    File.Save(File.Join(older, "bin", "bintana-gui.exe"), "MZ");
+    File.Save(Path.Join(older, "bin", "bintana-gui.exe"), "MZ");
     throws("a tree with no bintana-exec.exe is refused",
-           () => Nsis.Stage(dir, File.Join(root, "out-stage-noexec"), { Prefix: older }),
+           () => Nsis.Stage(dir, Path.Join(root, "out-stage-noexec"), { Prefix: older }),
            "no bin/bintana-exec.exe");
 
     /* And one without GLib's helpers: it builds, installs, starts -- and every
      * Run in the IDE answers "it could not be started". */
-    File.Save(File.Join(older, "bin", "bintana-exec.exe"), "MZ");
+    File.Save(Path.Join(older, "bin", "bintana-exec.exe"), "MZ");
     throws("a tree with no spawn helper is refused",
-           () => Nsis.Stage(dir, File.Join(root, "out-stage-nohelper"), { Prefix: older }),
+           () => Nsis.Stage(dir, Path.Join(root, "out-stage-nohelper"), { Prefix: older }),
            "no bin/gspawn-win64-helper.exe");
     throws("the project itself as the output is refused",
            () => Nsis.Stage(dir, dir), "holds the project");
@@ -881,10 +881,10 @@ function checkNsis(root) {
      * and on Windows the payload is verified before any compiler is asked. */
     if (Environment.OS === "Windows")
         throws("an unstaged script is refused before any compiler",
-               () => Nsis.Build(ctx.Script, File.Join(root, "setup.exe")), "Stage");
+               () => Nsis.Build(ctx.Script, Path.Join(root, "setup.exe")), "Stage");
     else
         throws("compiling anywhere else is refused",
-               () => Nsis.Build(ctx.Script, File.Join(root, "setup.exe")), "Windows");
+               () => Nsis.Build(ctx.Script, Path.Join(root, "setup.exe")), "Windows");
 }
 
 function report(root) {

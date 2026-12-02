@@ -126,7 +126,7 @@ function checkTrack(doc) {
         return { Version: root.Attr("version") || "?", Problems: null };
 
     if (!gpxSchema)
-        gpxSchema = Xml.Schema(File.Load(File.Join(Application.Directory, "gpx11.xsd")));
+        gpxSchema = Xml.Schema(File.Load(Path.Join(Application.Directory, "gpx11.xsd")));
     return { Version: "1.1", Problems: gpxSchema.Validate(doc) };
 }
 

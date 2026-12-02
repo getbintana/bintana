@@ -170,7 +170,7 @@ export class Git {
      * only when the project *is* the repository. A project in a subdirectory --
      * `examples/clients` of this very repository, which is how it was found --
      * has git saying `examples/clients/Main.js` where every door in the IDE
-     * (`openInTab`, the tree's keys, `File.Join(project, …)`) says `Main.js`.
+     * (`openInTab`, the tree's keys, `Path.Join(project, …)`) says `Main.js`.
      *
      * The failure is quiet and total: the tree marks nothing because no name
      * ever matches, and the diff's second pane is **empty**, because the file
@@ -184,10 +184,10 @@ export class Git {
      */
     strip(path) {
         /* `prefix` is git's own `rev-parse --show-prefix`, repo-relative like
-         * the path it is being taken off -- `File.Relative` is lexical and
+         * the path it is being taken off -- `Path.Relative` is lexical and
          * does not care, and answers the path unchanged at the repo root,
          * where the prefix is "". */
-        return File.Relative(path, this.prefix || "");
+        return Path.Relative(path, this.prefix || "");
     }
 
     full(name) { return `${this.prefix || ""}${name}`; }
@@ -491,7 +491,7 @@ export class Git {
 
         this.ide.log(`> git clone ${url}\n`);
         this.job = Exec(["git", "clone", "--", url, where],
-                        { Directory: File.Parent(where), Environment: NO_PROMPT },
+                        { Directory: Path.Parent(where), Environment: NO_PROMPT },
                         (line) => this.ide.log(`${line}\n`),
                         (code) => {
                             this.job = null;
@@ -649,7 +649,7 @@ export class Git {
 
         if (known.length) this.act(["restore", "--"], known);
         for (const f of fresh) {
-            const path = File.Join(this.ide.project, f.replace(/\/$/, ""));
+            const path = Path.Join(this.ide.project, f.replace(/\/$/, ""));
             if (!File.Exists(path)) continue;
             try {
                 try {
@@ -737,7 +737,7 @@ export class Git {
      * failure here makes: the caller refreshes and the row stays.
      */
     ignore(name) {
-        const file  = File.Join(this.ide.project, ".gitignore");
+        const file  = Path.Join(this.ide.project, ".gitignore");
         const entry = gitignoreEntry(name);
         let   text  = "";
 

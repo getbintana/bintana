@@ -7,10 +7,10 @@
  * are comparable.
  */
 function Main() {
-    const dir = File.Join(Environment.TempDirectory,
+    const dir = Path.Join(Environment.TempDirectory,
                            `bta-drawplugin-${Environment.ProcessId}`);
     Directory.Make(dir);
-    const pdf = File.Join(dir, "plugin.pdf");
+    const pdf = Path.Join(dir, "plugin.pdf");
     const n   = 20000;
     const watch = new Stopwatch().Start();
 

@@ -162,7 +162,7 @@ class MainForm extends Form {
         try {
             const cue = new AudioPlayer();
 
-            cue.Uri     = File.Join(Application.Directory, "win.wav");
+            cue.Uri     = Path.Join(Application.Directory, "win.wav");
             cue.Volume  = 0.7;
             cue.OnError = () => {};
             return cue;

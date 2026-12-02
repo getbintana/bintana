@@ -95,7 +95,7 @@ export class AppForm extends Form {
      * -- see `Apps.DefaultIcon`.
      */
     BtnAppIcon_Click() {
-        const icons = File.Join(this.project, "icons");
+        const icons = Path.Join(this.project, "icons");
 
         Dialog.OpenFile(Locale.Text("Choose an icon"),
             { Folder: File.IsDir(icons) ? icons : this.project,

@@ -138,7 +138,7 @@ class BoundForm extends Form {
      * start**, so a field nobody touched is a field the file does not carry.
      */
     BtnSave_Click() {
-        const path = File.Join(Application.Directory, "customers.json");
+        const path = Path.Join(Application.Directory, "customers.json");
 
         try {
             File.SaveJson(path, this.records.map((record) => record.Serialize()));

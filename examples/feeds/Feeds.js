@@ -39,7 +39,7 @@ class Feeds extends Form {
         const given = Application.Arguments[0];
         const first = given && File.Exists(given)
                     ? given
-                    : Directory.Files(File.Join(Application.Directory, "samples"),
+                    : Directory.Files(Path.Join(Application.Directory, "samples"),
                                       "*.xml")[0];
 
         if (first) this.load(first);
@@ -58,7 +58,7 @@ class Feeds extends Form {
         this.items    = feed.Items;
         this.problems = feed.Problems;
 
-        LblFeed.Text = feed.Title || File.Name(path);
+        LblFeed.Text = feed.Title || Path.Name(path);
         List.Clear();
         for (const item of this.items) List.Add(this.row(item));
         List.Index = this.items.length ? 0 : -1;

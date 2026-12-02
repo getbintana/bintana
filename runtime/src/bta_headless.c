@@ -512,7 +512,7 @@ static int run_check(int argc, char **argv)
     g_string_free(tried, TRUE);
 
     /* The options may come before the target, so they travel as they were
-     * written: `tools/check` is the parser, and `File.Absolute` resolves the
+     * written: `tools/check` is the parser, and `Path.Absolute` resolves the
      * target against the working directory the person ran the command in. */
     GPtrArray *libs = g_ptr_array_new_with_free_func(g_free);
     g_ptr_array_add(libs, g_strdup(library));

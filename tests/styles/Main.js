@@ -135,7 +135,7 @@ function defaultTheme(then) {
              if (code !== 0)
                  then(null, `gresource could not read the theme out of ${lib}`);
              else
-                 then(lines.join("\n"), File.Name(lib));
+                 then(lines.join("\n"), Path.Name(lib));
          });
 }
 
@@ -145,7 +145,7 @@ function gtkLibrary() {
     for (const dir of ["/usr/lib64", "/usr/lib"]) {
         if (!File.IsDir(dir)) continue;
         const found = Directory.List(dir, "libgtk-4.so.*");
-        if (found.length) return File.Join(dir, found[0]);
+        if (found.length) return Path.Join(dir, found[0]);
     }
     return null;
 }

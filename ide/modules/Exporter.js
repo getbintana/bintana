@@ -34,7 +34,7 @@ export class Exporter {
      * single directory the archive holds -- see `write` for why the second one
      * matters more than the first.
      */
-    get name() { return File.Name(this.ide.project); }
+    get name() { return Path.Name(this.ide.project); }
 
     run() {
         const ide = this.ide;
@@ -61,7 +61,7 @@ export class Exporter {
         Dialog.SaveFile(Locale.Text("Export project"), {
             /* Beside the project and not inside it: `write` refuses inside, so
              * starting there would be offering a folder it will not accept. */
-            Folder:  File.Parent(File.Absolute(ide.project)),
+            Folder:  Path.Parent(Path.Absolute(ide.project)),
             Name:    `${this.name}.tar`,
             Filters: [[Locale.Text("tar archives"), "*.tar"],
                       [Locale.Text("All files"), "*"]],
@@ -105,7 +105,7 @@ export class Exporter {
         ide.saveAllDirty();
 
         Dialog.OpenFolder(Locale.Text("Package for Flatpak"), {
-            Folder: File.Parent(File.Absolute(ide.project)),
+            Folder: Path.Parent(Path.Absolute(ide.project)),
         }, (dir) => this.writePackage(dir));
     }
 
@@ -115,11 +115,11 @@ export class Exporter {
      * metainfo that disagrees with `project.btp`, no icon.
      */
     writePackage(chosen) {
-        const out = File.Join(File.Absolute(chosen), `${this.name}-flatpak`);
+        const out = Path.Join(Path.Absolute(chosen), `${this.name}-flatpak`);
 
         let written;
         try {
-            written = Package.Write(File.Absolute(this.ide.project), out);
+            written = Package.Write(Path.Absolute(this.ide.project), out);
         } catch (e) {
             Message.Error("{0}", e.message);
             this.ide.alert(e.message, { Urgency: "High" });
@@ -140,15 +140,15 @@ export class Exporter {
      * asserting lives on this side of it.
      */
     write(chosen) {
-        const project = File.Absolute(this.ide.project);
-        const parent  = File.Parent(project);
+        const project = Path.Absolute(this.ide.project);
+        const parent  = Path.Parent(project);
 
         /* A name with no extension gets the one the filter promised: an archive
          * not called `.tar` is a file nothing recognises. An extension somebody
          * did choose is theirs and stays -- including a wrong one, which is a
          * choice and not a slip. */
-        const out = File.Extension(chosen) ? chosen : `${chosen}.tar`;
-        const abs = File.Absolute(out);
+        const out = Path.Extension(chosen) ? chosen : `${chosen}.tar`;
+        const abs = Path.Absolute(out);
 
         /*
          * Writing the archive inside the tree it archives is refused rather than
@@ -158,7 +158,7 @@ export class Exporter {
          * the only answer that does not leave a growing pile of tars in a source
          * tree.
          */
-        if (File.Within(abs, project)) {
+        if (Path.Within(abs, project)) {
             /* One literal, however long: joined with `+` only the first piece is
              * extracted, and the IDE's own lint says so -- which is how this
              * line was found. */
@@ -219,7 +219,7 @@ export class Exporter {
             this.ide.alert(said, { Urgency: "High" });
             return;
         }
-        this.ide.log(Locale.Text("Exported {0}\n", File.Name(path)));
+        this.ide.log(Locale.Text("Exported {0}\n", Path.Name(path)));
         this.ide.notify(Locale.Text("Exported to {0}", path));
     }
 }

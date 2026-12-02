@@ -143,7 +143,7 @@ class NotesForm extends Form {
          * application with nowhere to put notes has nothing to show, and asking
          * before it can show anything is a worse first minute than a folder. */
         const folder = Application.Arguments[0] ||
-                       Settings.Get("folder", File.Join(Environment.HomeDirectory, "Notes"));
+                       Settings.Get("folder", Path.Join(Environment.HomeDirectory, "Notes"));
 
         this.useFolder(folder, Settings.Get("note", ""));
     }
@@ -160,7 +160,7 @@ class NotesForm extends Form {
             }
         }
 
-        this.folder = File.Absolute(folder);
+        this.folder = Path.Absolute(folder);
         LblFolder.Text = this.folder;
         Settings.Set("folder", this.folder);
 
@@ -186,7 +186,7 @@ class NotesForm extends Form {
         this.notes = [];
         for (const kind of KINDS)
             for (const path of Directory.Files(this.folder, `*.${kind}`))
-                this.notes.push({ path, title: File.Stem(File.Name(path)) });
+                this.notes.push({ path, title: Path.Stem(Path.Name(path)) });
 
         this.notes.sort((a, b) => Locale.Compare(a.title, b.title));
 
@@ -323,7 +323,7 @@ class NotesForm extends Form {
         if (!path) return;
 
         if (File.Exists(path)) {
-            Message.Error("{0} is already there.", File.Name(path));
+            Message.Error("{0} is already there.", Path.Name(path));
             return;
         }
 
@@ -369,7 +369,7 @@ class NotesForm extends Form {
     }
 
     rename(one, name) {
-        const path = this.pathFor(name, File.Extension(one.path));
+        const path = this.pathFor(name, Path.Extension(one.path));
         if (!path || path === one.path) return;
 
         this.write();
@@ -378,7 +378,7 @@ class NotesForm extends Form {
              * by the runtime rather than checked for here and raced against. */
             File.Rename(one.path, path);
         } catch (e) {
-            Message.Error("Cannot rename to {0}: {1}", File.Name(path), e.message);
+            Message.Error("Cannot rename to {0}: {1}", Path.Name(path), e.message);
             return;
         }
         this.refresh(path);
@@ -396,7 +396,7 @@ class NotesForm extends Form {
             Message.Error("{0} is not a name a file can have.", name);
             return "";
         }
-        return File.Join(this.folder, `${bare}.${kind || KINDS[0]}`);
+        return Path.Join(this.folder, `${bare}.${kind || KINDS[0]}`);
     }
 
     /*
@@ -469,7 +469,7 @@ class NotesForm extends Form {
         if (this.dirty) {
             LblWhere.Text = Locale.Text(
                 "{0} changed elsewhere while it was being edited here.",
-                File.Name(this.path));
+                Path.Name(this.path));
             return;
         }
 
@@ -477,7 +477,7 @@ class NotesForm extends Form {
         if (at >= 0) {
             this.open(at);
             LblWhere.Text = Locale.Text("{0} changed elsewhere, and was reloaded.",
-                                             File.Name(this.path));
+                                             Path.Name(this.path));
         }
     }
 

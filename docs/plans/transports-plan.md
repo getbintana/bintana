@@ -227,7 +227,7 @@ smtp.Send({
     To: ["client@example.com"],
     Subject: "Invoice 42",
     Body: "Attached.",
-    Attachments: [File.Join(Application.Directory, "invoice.pdf")],
+    Attachments: [Path.Join(Application.Directory, "invoice.pdf")],
 }, (err) => Console.WriteLine(err ? err.Message : "sent"));
 ```
 

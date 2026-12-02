@@ -13,7 +13,7 @@ function Main() {
     /* The library questions, over the search `uses` resolved with: the
      * project's own `lib/` first when no project is named, the same with an
      * explicit `undefined`, and every library a project could name. */
-    const own = File.Join(Application.Directory, "lib", "greeting");
+    const own = Path.Join(Application.Directory, "lib", "greeting");
     Console.WriteLine(`LibraryPath: ${Application.LibraryPath("greeting") === own} ` +
           `${Application.LibraryPath("greeting", undefined) === own}`);
     const all = Application.Libraries();

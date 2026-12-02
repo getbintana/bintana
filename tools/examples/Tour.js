@@ -23,15 +23,15 @@ const TOUR_LEVELS = ["basic", "intermediate", "advanced"];
 
 /* Every folder of `examples/` that is a project, sorted. */
 function tourFolders(root) {
-    const dir = File.Join(root, "examples");
+    const dir = Path.Join(root, "examples");
     return Directory.List(dir).sort().filter((n) =>
-        File.IsDir(File.Join(dir, n)) && File.Exists(File.Join(dir, n, "project.btp")));
+        File.IsDir(Path.Join(dir, n)) && File.Exists(Path.Join(dir, n, "project.btp")));
 }
 
 /* What `project.btp` says the example is, and whether it is a console one. */
 function tourManifest(root, name) {
     try {
-        const btp = File.LoadJson(File.Join(root, "examples", name, "project.btp"));
+        const btp = File.LoadJson(Path.Join(root, "examples", name, "project.btp"));
         return { description: typeof btp.description === "string" ? btp.description : "",
                  console: typeof btp.main === "string" };
     } catch (e) {
@@ -45,7 +45,7 @@ function tourProblems(root) {
     const problems = [];
     let tour;
     try {
-        tour = File.LoadJson(File.Join(root, "examples", "tour.json"));
+        tour = File.LoadJson(Path.Join(root, "examples", "tour.json"));
     } catch (e) {
         return [`examples/tour.json does not read: ${e.message}`];
     }
@@ -72,7 +72,7 @@ function tourProblems(root) {
             if (!TOUR_LEVELS.includes(ex.level))
                 problems.push(`${where}: "${ex.name}" has the level "${ex.level}", ` +
                               `not one of ${TOUR_LEVELS.join(", ")}`);
-            if (!File.Exists(File.Join(root, "examples", ex.name, "project.btp")))
+            if (!File.Exists(Path.Join(root, "examples", ex.name, "project.btp")))
                 problems.push(`${where}: "${ex.name}" is not an example folder`);
             else if (!tourManifest(root, ex.name).description)
                 problems.push(`examples/${ex.name}/project.btp: no description`);
@@ -87,7 +87,7 @@ function tourProblems(root) {
 /* `examples/README.md` as the tour says it: a page GitHub shows under the
  * folder, and the one the documentation links to. */
 function tourReadme(root) {
-    const tour = File.LoadJson(File.Join(root, "examples", "tour.json"));
+    const tour = File.LoadJson(Path.Join(root, "examples", "tour.json"));
     const out  = [
         "# Examples",
         "",
@@ -123,7 +123,7 @@ function tourReadme(root) {
 /* How many examples the tour has, for a line that says what was checked. */
 function tourCount(root) {
     try {
-        const tour = File.LoadJson(File.Join(root, "examples", "tour.json"));
+        const tour = File.LoadJson(Path.Join(root, "examples", "tour.json"));
         let n = 0;
         for (const ch of tour.chapters) n += ch.examples.length;
         return { examples: n, chapters: tour.chapters.length };

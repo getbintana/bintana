@@ -166,7 +166,7 @@ class PdfForm extends Form {
             else Viewer.Open(path, password);
         } catch (e) {
             if (password === undefined && /password/i.test(e.message)) {
-                AskText.Prompt(Locale.Text("{0} is protected. Its password:", File.Name(path)),
+                AskText.Prompt(Locale.Text("{0} is protected. Its password:", Path.Name(path)),
                                (pw) => this.show(path, pw),
                                { Title: Locale.Text("Open a PDF"), Password: true });
                 return false;
@@ -176,7 +176,7 @@ class PdfForm extends Form {
         }
         const doc = Viewer.Document;
 
-        this.Text = `${doc.Title || File.Name(path)} — PDF`;
+        this.Text = `${doc.Title || Path.Name(path)} — PDF`;
         LblFile.Text = path;
         LblFile.Tooltip = path;
         this.about(doc);
@@ -279,8 +279,8 @@ class PdfForm extends Form {
     protect(password) {
         const doc  = Viewer.Document;
         const from = doc.Path;
-        const out  = File.Join(File.Parent(from),
-                               `${File.Stem(from)}-protected.pdf`);
+        const out  = Path.Join(Path.Parent(from),
+                               `${Path.Stem(from)}-protected.pdf`);
         try {
             doc.Encrypt(out, { Password: password, Permissions: ["Print"] });
         } catch (e) {
@@ -288,7 +288,7 @@ class PdfForm extends Form {
             return "";
         }
         this.show(out, password);
-        Toast.New(Locale.Text("Written, and opened with its password: {0}", File.Name(out))).Show();
+        Toast.New(Locale.Text("Written, and opened with its password: {0}", Path.Name(out))).Show();
         return out;
     }
 
@@ -306,7 +306,7 @@ class PdfForm extends Form {
      * starts.
      */
     sample() {
-        const path = File.Join(Application.CacheDirectory, "sample.pdf");
+        const path = Path.Join(Application.CacheDirectory, "sample.pdf");
         Drawing.SavePdf(path, 595, 842, CONTRACT.length,
                         (p, page) => drawContractPage(p, page, CONTRACT.length));
         return path;

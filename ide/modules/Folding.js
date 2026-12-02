@@ -79,7 +79,7 @@ export class Folding {
 
     /* Whether a file gets folding at all: see the note at the head. */
     static applies(name) {
-        return !!name && File.IsExtension(name, "js");
+        return !!name && Path.IsExtension(name, "js");
     }
 
     /*

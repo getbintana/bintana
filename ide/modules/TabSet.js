@@ -86,7 +86,7 @@ for (const ext of SOUND_EXTS)
     EDITABLE[ext] = false;
 
 export function isSoundFile(name) {
-    return SOUND_EXTS.includes(File.Extension(name || "").toLowerCase());
+    return SOUND_EXTS.includes(Path.Extension(name || "").toLowerCase());
 }
 
 /* What the table says about an extension, **own keys only**: `EDITABLE[ext]`
@@ -101,12 +101,12 @@ export function editableOf(ext) {
 
 /* Whether a file of this extension opens in a tab at all. */
 export function opensInTab(file) {
-    return editableOf(File.Extension(file)) !== false;
+    return editableOf(Path.Extension(file)) !== false;
 }
 
 /* And whether it opens as a rendered document rather than as its source. */
 function isDocument(file) {
-    return File.IsExtension(file, "md");
+    return Path.IsExtension(file, "md");
 }
 
 /* How far the board sits from the corner of the room it is drawn in. */
@@ -326,7 +326,7 @@ export class TabSet {
              */
             if (isDocument(name)) {
                 state.document = new Document(
-                    this.ide, workspace.main, ed, File.Join(this.ide.project, name));
+                    this.ide, workspace.main, ed, Path.Join(this.ide.project, name));
             } else {
                 workspace.main.Add(ed);
             }
@@ -404,7 +404,7 @@ export class TabSet {
              * palette is `adopt`'s job, and the switch that follows does it.
              * Doing both was two rebuilds per file opened. */
             state.designer.components = this.ide.components;
-            state.designer.loadRoot(state.root, File.Join(this.ide.project, name));
+            state.designer.loadRoot(state.root, Path.Join(this.ide.project, name));
             /* Reading a form is not editing it. */
             state.designer.dirty = false;
         }
@@ -514,12 +514,12 @@ export class TabSet {
     }
 
     makeState(name) {
-        const path = File.Join(this.ide.project, name);
+        const path = Path.Join(this.ide.project, name);
         if (!File.Exists(path)) {
             Message.Error("The project has no {0}.", name);
             return null;
         }
-        const ext = File.Extension(name).toLowerCase();
+        const ext = Path.Extension(name).toLowerCase();
 
         /* Read-only as text, whatever it is: a designer would serialise it
          * back, which is the write this exists to prevent. */
@@ -703,7 +703,7 @@ export class TabSet {
              * the one the shared side panel speaks for. */
             if (state.stale && state.designer) {
                 state.stale = false;
-                state.designer.loadRoot(state.root, File.Join(this.ide.project, name));
+                state.designer.loadRoot(state.root, Path.Join(this.ide.project, name));
                 state.designer.dirty = state.dirty;
             }
             this.ide.designer.setComponents(this.ide.components);
@@ -896,7 +896,7 @@ export class TabSet {
          * not on screen is not reloaded until it is: without this, saving it
          * wrote the file it used to be. */
         if (state.designer)
-            state.designer.path = File.Join(this.ide.project, newName);
+            state.designer.path = Path.Join(this.ide.project, newName);
         /* The watch was on the old path, which is gone: a change to the file
          * the tab now holds would go unnoticed, and the tab would go on
          * answering for a path nothing is at. */
@@ -928,7 +928,7 @@ export class TabSet {
     reloadFromDisk(name, targetLine) {
         const state = this.openTabs.get(name);
         if (!state) return;
-        const path = File.Join(this.ide.project, name);
+        const path = Path.Join(this.ide.project, name);
 
         /* What was read is what the watch compares against: without it, the
          * file the IDE itself just wrote reads as somebody else's change. */
@@ -989,7 +989,7 @@ export class TabSet {
 
         if (this.ide.activeFile === name) {
             state.stale = false;
-            state.designer.loadRoot(root, File.Join(this.ide.project, name));
+            state.designer.loadRoot(root, Path.Join(this.ide.project, name));
             state.designer.dirty = dirty;
             state.designer.refresh();
         } else {
@@ -1133,7 +1133,7 @@ export class TabSet {
             if (!this.ide.designer.save()) return false;
         } else {
             try {
-                File.Save(File.Join(this.ide.project, this.ide.activeFile), this.ide.Editor.Text);
+                File.Save(Path.Join(this.ide.project, this.ide.activeFile), this.ide.Editor.Text);
             } catch (e) {
                 Message.Error("Could not save {0}:\n{1}", this.ide.activeFile, e.message);
                 return false;
@@ -1143,7 +1143,7 @@ export class TabSet {
         state.dirty = false;
         /* What is on disk is what we just wrote, so the watch has nothing to
          * report -- this is the line that keeps a notice off every save. */
-        try { state.onDisk = File.Load(File.Join(this.ide.project, this.ide.activeFile)); }
+        try { state.onDisk = File.Load(Path.Join(this.ide.project, this.ide.activeFile)); }
         catch (e) { /* saved and then removed: the watch will say so */ }
         state.changedOnDisk = false;
         this.ide.log(Locale.Text("Saved {0}\n", this.ide.activeFile));
@@ -1178,7 +1178,7 @@ export class TabSet {
      * wants written down before going to look something up.
      */
     checkSyntax(name, editor) {
-        if (!editor || !File.IsExtension(name, "js")) return true;
+        if (!editor || !Path.IsExtension(name, "js")) return true;
 
         /* Only ours: a bookmark or a mark somebody else put there is not this
          * function's to clear. The underline follows the mark: the gutter says
@@ -1244,7 +1244,7 @@ export class TabSet {
      * free: a rewrite with identical content has changed nothing worth a notice.
      */
     watch(name, state) {
-        const path = File.Join(this.ide.project, name);
+        const path = Path.Join(this.ide.project, name);
 
         state.watch = File.Watch(path, () => {
             const tab = this.openTabs.get(name);
@@ -1293,7 +1293,7 @@ export class TabSet {
     wrote(name) {
         const state = this.openTabs.get(name);
         if (!state) return;
-        try { state.onDisk = File.Load(File.Join(this.ide.project, name)); }
+        try { state.onDisk = File.Load(Path.Join(this.ide.project, name)); }
         catch (e) { return; }
         state.changedOnDisk = false;
     }
@@ -1315,7 +1315,7 @@ export class TabSet {
 
         state.changedOnDisk = false;
         state.goneFromDisk  = false;
-        state.onDisk        = File.Load(File.Join(this.ide.project, name));
+        state.onDisk        = File.Load(Path.Join(this.ide.project, name));
         this.reloadFromDisk(name);
         this.ide.showReloadBar();
     }
@@ -1336,7 +1336,7 @@ export class TabSet {
      * `change(text)` answers the new text; answering the same text is no change.
      */
     rewriteSource(name, change) {
-        const path  = File.Join(this.ide.project, name);
+        const path  = Path.Join(this.ide.project, name);
         const state = this.openTabs.get(name);
 
         /* Not a byte of a file that is not UTF-8: the rewrite would be its
@@ -1398,12 +1398,12 @@ export class TabSet {
             this.switchTo(name);
             if (state.mode === "design") {
                 if (!this.ide.designer.save()) { ok = false; continue; }
-                try { state.onDisk = File.Load(File.Join(this.ide.project, name)); }
+                try { state.onDisk = File.Load(Path.Join(this.ide.project, name)); }
                 catch (e) { /* nothing to compare against */ }
                 state.changedOnDisk = false;
             } else {
                 try {
-                    File.Save(File.Join(this.ide.project, name), state.editor.Text);
+                    File.Save(Path.Join(this.ide.project, name), state.editor.Text);
                 } catch (e) {
                     Message.Error("Could not save {0}:\n{1}", name, e.message);
                     ok = false;
@@ -1510,7 +1510,7 @@ export class TabSet {
         if (snap.mode === "design") {
             if (!state.designer) return false;
             state.designer.loadRoot(snap.root,
-                                    File.Join(this.ide.project, snap.name));
+                                    Path.Join(this.ide.project, snap.name));
             state.designer.dirty = true;
         } else {
             if (!state.editor) return false;

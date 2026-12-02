@@ -39,7 +39,7 @@ class TouchProbe extends Form {
 
     Form_Open() {
         Directory.Make(Application.ConfigDirectory);
-        this.path = File.Join(Application.ConfigDirectory, "probe.log");
+        this.path = Path.Join(Application.ConfigDirectory, "probe.log");
         File.Save(this.path, "");
 
         this.LblInfo.Text = `${Application.Name} on ${Environment.OS} ${Environment.OSVersion}, ` +

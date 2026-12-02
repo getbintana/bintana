@@ -122,7 +122,7 @@ class Files extends Form {
 
         this.folder = folder;
         LblPath.Text = folder;
-        BtnUp.Enabled = File.Parent(folder) !== folder;
+        BtnUp.Enabled = Path.Parent(folder) !== folder;
 
         List.Clear();
         this.files = [];
@@ -134,7 +134,7 @@ class Files extends Form {
         this.readFilters();
 
         for (const name of names) {
-            const path = File.Join(folder, name);
+            const path = Path.Join(folder, name);
 
             /* `Info` answers `null` for a file that is not there any more --
              * a listing is a moment ago -- and an empty record is a row that
@@ -301,7 +301,7 @@ class Files extends Form {
     }
 
     BtnUp_Click() {
-        this.open(File.Parent(this.folder));
+        this.open(Path.Parent(this.folder));
     }
 
     BtnFolder_Click() {

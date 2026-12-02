@@ -89,7 +89,7 @@ class UptimeForm extends Form {
      * not the file.
      */
     seedSites() {
-        const path = File.Join(Application.Directory, "sites.json");
+        const path = Path.Join(Application.Directory, "sites.json");
         let rows;
 
         try {

@@ -110,8 +110,8 @@ function checkLibraryScopes(root, problems) {
     const owners = {};        /* name -> the libraries that declare it */
     let   names  = 0;
 
-    for (const dir of Directory.Folders(File.Join(root, "lib"))) {
-        const lib  = File.Name(dir);
+    for (const dir of Directory.Folders(Path.Join(root, "lib"))) {
+        const lib  = Path.Name(dir);
         const mine = new Set();
 
         for (const src of Directory.Files(dir, "*.js")) {
@@ -154,10 +154,10 @@ function checkPreludeScope(root, problems) {
     let   names  = 0;
 
     for (const file of ["runtime/js/rad.js", "runtime/js/forms.js"]) {
-        for (const m of TOP_LEVEL.Matches(File.Load(File.Join(root, file)))) {
+        for (const m of TOP_LEVEL.Matches(File.Load(Path.Join(root, file)))) {
             const n = m.Group(1);
             if (!owners[n]) owners[n] = [];
-            owners[n].push(File.Name(file));
+            owners[n].push(Path.Name(file));
             names++;
         }
     }
@@ -179,8 +179,8 @@ function checkPreludeScope(root, problems) {
  * a backup file, and none of them is what this is reading.
  */
 function sources(root) {
-    return Directory.Files(File.Join(root, "runtime/src"), "*.c")
-                    .filter((path) => !File.Name(path).startsWith("."));
+    return Directory.Files(Path.Join(root, "runtime/src"), "*.c")
+                    .filter((path) => !Path.Name(path).startsWith("."));
 }
 
 /* Every source the repositories' libraries are written in. The pages that
@@ -190,7 +190,7 @@ function sources(root) {
 function librarySources(root) {
     const out = [];
 
-    for (const lib of Directory.Folders(File.Join(root, "lib")))
+    for (const lib of Directory.Folders(Path.Join(root, "lib")))
         for (const f of Directory.Files(lib, "*.js").sort())
             out.push(File.Load(f));
     return out;
@@ -286,7 +286,7 @@ function firstDifference(a, b, path) {
  * against the code, which is why the second half is not going anywhere.
  */
 function checkApiJson(root, problems, members, events) {
-    const path = File.Join(root, "api.json");
+    const path = Path.Join(root, "api.json");
     const none = { catalog: { Widgets: [], Globals: [], Types: [], Libraries: [] },
                    checked: 0, ok: false };
 
@@ -591,7 +591,7 @@ const WIDGET_STATIC = new Regex(
     "JS_SetPropertyStr\\(\\s*ctx,\\s*ctor,\\s*\"([A-Za-z_]\\w*)\"");
 
 function checkWidgetStatics(root, problems) {
-    const src = File.Load(File.Join(root, "runtime/src/bta_widget.c"));
+    const src = File.Load(Path.Join(root, "runtime/src/bta_widget.c"));
     let   count = 0;
 
     /* **The row is the documentation repository's now.** `bintana-docs`'
@@ -780,14 +780,14 @@ const CODE = new Regex("```[^]*?```|`[^`\\n]*`");
 /* The path as the reader would name it: `docs/llm/markdown.md` and not the
  * whole of this machine, since the same basename is four files here. */
 function relative(root, path) {
-    return File.Relative(path, root);
+    return Path.Relative(path, root);
 }
 
 function docFiles(root) {
     const out = Directory.Files(root, { Pattern: "*.md" });
-    out.push(File.Join(root, "examples", "README.md"));
+    out.push(Path.Join(root, "examples", "README.md"));
 
-    for (const f of Directory.Files(File.Join(root, "docs"),
+    for (const f of Directory.Files(Path.Join(root, "docs"),
                                     { Pattern: "*.md", Recursive: true }))
         out.push(f);
     return out;
@@ -799,7 +799,7 @@ function checkLinks(root, problems) {
 
     for (const path of files) {
         const text = CODE.Replace(File.Load(path), "");
-        const dir  = File.Parent(path);
+        const dir  = Path.Parent(path);
 
         for (const m of LINK.Matches(text)) {
             /* The fragment is the heading and not the file; an address with a
@@ -811,7 +811,7 @@ function checkLinks(root, problems) {
                 continue;
 
             links++;
-            if (!File.Exists(File.Join(dir, target)))
+            if (!File.Exists(Path.Join(dir, target)))
                 problems.push(`${relative(root, path)}: ` +
                               `${m.Group(1) ? "picture" : "link"} to ${target}, ` +
                               `which is not there`);
@@ -830,7 +830,7 @@ function checkLinks(root, problems) {
  */
 function checkTour(root, problems) {
     for (const p of tourProblems(root)) problems.push(p);
-    const path = File.Join(root, "examples", "README.md");
+    const path = Path.Join(root, "examples", "README.md");
     try {
         if (!File.Exists(path) || File.Load(path) !== tourReadme(root))
             problems.push("examples/README.md: not what the tour says -- run tools/examples.sh");
@@ -860,7 +860,7 @@ function uncatchable(root, path, src, problems) {
 }
 
 function Main() {
-    const root = Application.Arguments[0] || File.Parent(Application.Directory);
+    const root = Application.Arguments[0] || Path.Parent(Application.Directory);
     const problems = [];
     const members  = [];          /* { name, kind, table } */
     const events   = {};          /* name -> arity */

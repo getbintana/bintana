@@ -103,7 +103,7 @@ export class CheckJob {
         try {
             const map = this.ide.classes.componentEventsMap();
             if (Dictionary.Keys(map).length) {
-                components = File.Join(
+                components = Path.Join(
                     Environment.TempDirectory,
                     `bta-check-${Environment.ProcessId}-${generation}.json`);
                 File.SaveJson(components, map);
@@ -229,8 +229,8 @@ export class CheckJob {
     }
 
     fail(message) {
-        const file = !File.Exists(File.Join(this.ide.project, "project.btp")) &&
-                     File.Exists(File.Join(this.ide.project, "project.json"))
+        const file = !File.Exists(Path.Join(this.ide.project, "project.btp")) &&
+                     File.Exists(Path.Join(this.ide.project, "project.json"))
                          ? "project.json" : "project.btp";
 
         this.ide.problems.report("project", [{

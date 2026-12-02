@@ -67,8 +67,8 @@ three controls, a handler, a run -- and what got in the way.
   the global was, so that pair is one spelling, not a stricter answer.)
 - **Renamed, so the name says what it answers** (the old names are gone, and
   each says the new one when it is used):
-  - `File.BaseName` is `File.Stem` (`/a/c.js` → `c`): a base name is the name
-    *with* its extension everywhere else. `File.Directory` is `File.Parent`,
+  - `File.BaseName` is `Path.Stem` (`/a/c.js` → `c`): a base name is the name
+    *with* its extension everywhere else. `File.Directory` is `Path.Parent`,
     which no longer reads as the `Directory` global.
   - `Locale.Matches` is `Locale.Contains`: it answers whether the text
     contains every word typed, folded, beside a `Regex.Matches` that answers a
@@ -82,13 +82,18 @@ three controls, a handler, a run -- and what got in the way.
   - `ColumnSpan` is `GridColumnSpan`, beside `GridRowSpan`; a `.form` that
     still says `ColumnSpan` fails to load naming the new one, and
     `bintana check` says so first.
-
   - `Decimal.Number()` is `Decimal.ToNumber()`: a conversion is `To…`, as
     `Bytes.ToText()` is.
   - `Dialog.SelectFolder` is `Dialog.OpenFolder`, beside `OpenFile`,
     `OpenFiles` and `SaveFile`: the four choosers as the desktop names them.
   - `Desktop.Entries.Exec(argv)` is `Desktop.Entries.ExecLine(argv)`: it
     builds the line after `Exec=` and runs nothing, beside an `Exec` that does.
+- **`Path` is the arithmetic on a path, out of `File`.** `Join`, `Name`,
+  `Parent`, `Stem`, `Extension`, `Absolute`, `Relative`, `Within`,
+  `IsAbsolute` and `IsExtension` ask nothing of the disk, and are
+  `Path.Join(a, b)` and the rest now — the `File`, `Directory` and `Path` that
+  .NET has in `System.IO`. `File` keeps what reads, writes or asks the disk.
+  `File.Join(a, b)` and the other nine refuse naming the `Path` member.
 - **The options come before the callback, everywhere.** `Network.Probe` and
   `Network.Reach` took them after (`Reach(host, port, callback, { Timeout })`);
   they are `Probe([options], callback)` and

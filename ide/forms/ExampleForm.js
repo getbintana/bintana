@@ -29,12 +29,12 @@ export class ExampleForm extends Form {
 
     /* The examples folder this installation has, or `""`. */
     static folder() {
-        const places = [File.Join(File.Parent(Application.Directory), "examples")];
+        const places = [Path.Join(Path.Parent(Application.Directory), "examples")];
         const lib = Application.LibraryPath("dialog");
-        if (lib) places.push(File.Join(File.Parent(File.Parent(lib)), "examples"));
+        if (lib) places.push(Path.Join(Path.Parent(Path.Parent(lib)), "examples"));
 
         for (const dir of places)
-            if (File.IsDir(dir) && ExampleForm.list(dir).length) return File.Absolute(dir);
+            if (File.IsDir(dir) && ExampleForm.list(dir).length) return Path.Absolute(dir);
         return "";
     }
 
@@ -44,8 +44,8 @@ export class ExampleForm extends Form {
     static list(dir) {
         const out = [];
         for (const name of Directory.List(dir).sort()) {
-            const path = File.Join(dir, name);
-            const btp  = File.Join(path, "project.btp");
+            const path = Path.Join(dir, name);
+            const btp  = Path.Join(path, "project.btp");
             if (!File.IsDir(path) || !File.Exists(btp)) continue;
 
             let config;
@@ -68,7 +68,7 @@ export class ExampleForm extends Form {
      */
     static chapters(dir, examples) {
         let tour = null;
-        try { tour = File.LoadJson(File.Join(dir, "tour.json")); } catch (e) { tour = null; }
+        try { tour = File.LoadJson(Path.Join(dir, "tour.json")); } catch (e) { tour = null; }
 
         const byName = new Map(examples.map((e) => [e.name, e]));
         if (!tour || !Array.isArray(tour.chapters)) {
@@ -111,8 +111,8 @@ export class ExampleForm extends Form {
     /* A folder under `base` that does not exist yet: the example's name, then
      * `-2`, `-3` -- a second copy of `hello` must not land on the first. */
     static freshTarget(base, name) {
-        let target = File.Join(base, name);
-        for (let n = 2; File.Exists(target); n++) target = File.Join(base, `${name}-${n}`);
+        let target = Path.Join(base, name);
+        for (let n = 2; File.Exists(target); n++) target = Path.Join(base, `${name}-${n}`);
         return target;
     }
 

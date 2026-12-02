@@ -75,7 +75,7 @@ export class Refactor {
         if (state && state.editor) return state.editor.Text;
 
         try {
-            return File.Load(File.Join(this.ide.project, name));
+            return File.Load(Path.Join(this.ide.project, name));
         } catch (e) {
             return null;              /* gone, or not text this IDE may rewrite */
         }
@@ -91,7 +91,7 @@ export class Refactor {
      */
     jsFiles() {
         return this.ide.classes.files.filter(
-            (f) => File.IsExtension(f, "js") && !this.ide.classes.inLibrary(f));
+            (f) => Path.IsExtension(f, "js") && !this.ide.classes.inLibrary(f));
     }
 
     /*
@@ -478,12 +478,12 @@ export class Refactor {
         const out = [];
 
         for (const file of this.ide.classes.files) {
-            if (!File.IsExtension(file, "form") ||
+            if (!Path.IsExtension(file, "form") ||
                 this.ide.classes.inLibrary(file))
                 continue;
 
             let root;
-            try { root = File.LoadJson(File.Join(this.ide.project, file)); }
+            try { root = File.LoadJson(Path.Join(this.ide.project, file)); }
             catch (e) { continue; }
 
             for (const node of this.ide.names.tableOf(root)) {
@@ -697,10 +697,10 @@ export class Refactor {
          * the kind of half a person finds a week later. Refused before anything
          * is written, so a name that cannot move cannot leave a half rename
          * behind; `renameFile` is the IDE's own road for the move. */
-        const movesFile = decl.Decl === "Class" && File.Stem(decl.File) === word;
-        const folder    = File.Parent(decl.File);
-        const movedTo   = folder === "." ? `${to}.js` : File.Join(folder, `${to}.js`);
-        if (movesFile && File.Exists(File.Join(this.ide.project, movedTo)))
+        const movesFile = decl.Decl === "Class" && Path.Stem(decl.File) === word;
+        const folder    = Path.Parent(decl.File);
+        const movedTo   = folder === "." ? `${to}.js` : Path.Join(folder, `${to}.js`);
+        if (movesFile && File.Exists(Path.Join(this.ide.project, movedTo)))
             return { Refused: `${movedTo} already exists.` };
 
         /* Nothing refused, so every row is written. `rewriteSource` is the one
@@ -771,7 +771,7 @@ export class Refactor {
         const event   = word.slice(under + 1);
 
         let root;
-        try { root = File.LoadJson(File.Join(this.ide.project, form)); }
+        try { root = File.LoadJson(Path.Join(this.ide.project, form)); }
         catch (e) { return null; }
 
         const node = this.ide.names.tableOf(root).find((n) => n.name === control);

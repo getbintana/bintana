@@ -36,12 +36,12 @@
 
 /* <repo>/tests/install -> <repo>, asked of the project rather than of the
  * working directory, so it is the same answer wherever this was started. */
-const ROOT = File.Parent(File.Parent(Application.Directory));
+const ROOT = Path.Parent(Path.Parent(Application.Directory));
 
 /* The build to install *from* is the one this binary came out of: `BINTANA=<path>`
  * has already chosen it by the time anything here runs, exactly as in
  * `tests/runner`. Nothing is passed down and nothing can disagree. */
-const BUILD = File.Parent(Application.Executable);
+const BUILD = Path.Parent(Application.Executable);
 
 /* GTK's portal and D-Bus chatter, and Mesa on a display with no GPU. The same
  * three the suite filters, and for the same reason: none of them says anything
@@ -96,17 +96,17 @@ function Main() {
         return;
     }
 
-    if (!File.Exists(File.Join(BUILD, "CMakeCache.txt"))) {
+    if (!File.Exists(Path.Join(BUILD, "CMakeCache.txt"))) {
         Logger.Error(`${BUILD} is not a CMake build directory -- cmake -S . -B build`);
         Application.Quit(2);
         return;
     }
 
-    const work = File.Join(Environment.TempDirectory, `bintana-install-${Environment.ProcessId}`);
+    const work = Path.Join(Environment.TempDirectory, `bintana-install-${Environment.ProcessId}`);
     if (File.Exists(work)) Directory.DeleteTree(work);
     Directory.Make(work);
 
-    const prefix = File.Join(work, "prefix");
+    const prefix = Path.Join(work, "prefix");
 
     Console.WriteLine(`installing ${BUILD} into ${prefix}`);
     if (!staged(prefix)) {
@@ -178,15 +178,15 @@ function contents(prefix) {
                        "share/doc/bintana/README.md",
                        "share/doc/bintana/CHANGELOG.md",
                        "share/doc/bintana/LICENSE-QuickJS"])
-        check(`installed ${rel}`, File.Exists(File.Join(prefix, rel)));
+        check(`installed ${rel}`, File.Exists(Path.Join(prefix, rel)));
 
     /* `docs/` is for working on the runtime -- notes, plans, the audit -- and
      * is not installed; the reference pages are the `bintana-docs` package. */
     check("did not install the contributors' docs/",
-          !File.Exists(File.Join(prefix, "share", "doc", "bintana", "docs")));
+          !File.Exists(Path.Join(prefix, "share", "doc", "bintana", "docs")));
 
     for (const tree of ["ide", "examples", "lib"])
-        whole(tree, File.Join(ROOT, tree), File.Join(prefix, "share", "bintana", tree));
+        whole(tree, Path.Join(ROOT, tree), Path.Join(prefix, "share", "bintana", tree));
 
     /* The core loads this only when a project runs; the build tree and the
      * install have to agree on its name, and `lib` versus `lib64` is the
@@ -200,11 +200,11 @@ function contents(prefix) {
      * rather than the source one. A project.btp that lists a file the install
      * did not carry is exactly the failure this exists for, and the runtime
      * would report it as a missing class three screens later. */
-    const ide      = File.Join(prefix, "share", "bintana", "ide");
-    const manifest = File.Join(ide, "project.btp");
+    const ide      = Path.Join(prefix, "share", "bintana", "ide");
+    const manifest = Path.Join(ide, "project.btp");
     if (File.Exists(manifest)) {
         const gone = File.LoadJson(manifest).sources
-                         .filter((src) => !File.Exists(File.Join(ide, src)));
+                         .filter((src) => !File.Exists(Path.Join(ide, src)));
         check("every source in the installed project.btp is there", gone.length === 0,
               gone.join(", "));
     }
@@ -224,20 +224,20 @@ function contents(prefix) {
  * clean project is what tells those two failures apart.
  */
 function checkTool(prefix, work) {
-    const runtime = File.Join(prefix, "bin", "bintana");
+    const runtime = Path.Join(prefix, "bin", "bintana");
 
     for (const rel of ["share/bintana/tools/check/project.btp",
                        "share/bintana/tools/check/Main.js",
                        "share/bintana/lib/check/Check.js",
                        "share/bintana/lib/check/ProjectFiles.js"])
-        check(`installed ${rel}`, File.Exists(File.Join(prefix, rel)));
+        check(`installed ${rel}`, File.Exists(Path.Join(prefix, rel)));
 
-    const bad = File.Join(work, "check-bad");
+    const bad = Path.Join(work, "check-bad");
     Directory.Make(bad);
-    File.SaveJson(File.Join(bad, "project.btp"),
+    File.SaveJson(Path.Join(bad, "project.btp"),
                   { name: "check-bad", id: "io.github.getbintana.test.CheckBad", startup: "Main",
                     sources: ["Main.js", "Missing.js"] });
-    File.Save(File.Join(bad, "Main.js"), "class Main extends Form {}\n");
+    File.Save(Path.Join(bad, "Main.js"), "class Main extends Form {}\n");
 
     const r = Exec.Wait([runtime, "check", bad],
                         { Timeout: 60000, Stderr: "separate" });
@@ -258,12 +258,12 @@ function checkTool(prefix, work) {
     });
     check("...and answers the same as JSON", said, json.Output);
 
-    const good = File.Join(work, "check-good");
+    const good = Path.Join(work, "check-good");
     Directory.Make(good);
-    File.SaveJson(File.Join(good, "project.btp"),
+    File.SaveJson(Path.Join(good, "project.btp"),
                   { name: "check-good", id: "io.github.getbintana.test.CheckGood",
                     main: "Go", sources: ["Go.js"] });
-    File.Save(File.Join(good, "Go.js"), "function Go() {}\n");
+    File.Save(Path.Join(good, "Go.js"), "function Go() {}\n");
 
     const ok = Exec.Wait([runtime, "check", good],
                          { Timeout: 60000, Stderr: "separate" });
@@ -282,9 +282,9 @@ function checkTool(prefix, work) {
  * a PDF, and the PDF must be there.
  */
 function drawsInstalled(prefix, work) {
-    const pdf = File.Join(work, "ledger.pdf");
-    const r   = Exec.Wait([File.Join(prefix, "bin", "bintana"),
-                           File.Join(prefix, "share", "bintana", "examples", "ledger"),
+    const pdf = Path.Join(work, "ledger.pdf");
+    const r   = Exec.Wait([Path.Join(prefix, "bin", "bintana"),
+                           Path.Join(prefix, "share", "bintana", "examples", "ledger"),
                            pdf],
                           { Timeout: 60000, Stderr: "separate" });
 
@@ -306,22 +306,22 @@ function drawsInstalled(prefix, work) {
 function playsInstalled(prefix, work) {
     const ext = Environment.OS === "Windows" ? "dll" : "so";
 
-    if (!File.Exists(File.Join(BUILD, `bintana-media.${ext}`)))
+    if (!File.Exists(Path.Join(BUILD, `bintana-media.${ext}`)))
         return;
 
     const parts = Directory.Files(prefix, { Pattern: "bintana-*media.*", Recursive: true });
     check("installed both media parts", parts.length === 2, parts.join(", "));
 
-    const project = File.Join(work, "plays");
+    const project = Path.Join(work, "plays");
     Directory.Make(project);
-    File.Save(File.Join(project, "project.btp"),
+    File.Save(Path.Join(project, "project.btp"),
               JSON.stringify({ name: "plays", id: "org.example.Plays", main: "Main",
                                sources: ["Main.js"] }));
-    File.Save(File.Join(project, "Main.js"),
+    File.Save(Path.Join(project, "Main.js"),
               "function Main() { Media.Element(\"fakesink\"); Console.WriteLine(Media.Available); }\n");
 
     for (const host of ["bintana", "bintana-gui"]) {
-        const r = Exec.Wait([File.Join(prefix, "bin", host), project],
+        const r = Exec.Wait([Path.Join(prefix, "bin", host), project],
                             { Timeout: 60000, Stderr: "separate" });
 
         check(`the installed ${host} loads its installed media part`,
@@ -344,7 +344,7 @@ function playsInstalled(prefix, work) {
  * the tree it was built in.
  */
 function pluginDev(prefix, work) {
-    const header = File.Join(prefix, "include", "bintana", "bta_plugin.h");
+    const header = Path.Join(prefix, "include", "bintana", "bta_plugin.h");
     check("installed include/bintana/bta_plugin.h", File.Exists(header));
 
     const pcs = Directory.Files(prefix, { Pattern: "bintana.pc", Recursive: true });
@@ -356,16 +356,16 @@ function pluginDev(prefix, work) {
     }
 
     const flags = Exec.Wait(["pkg-config", "--cflags", "bintana"],
-                            { Environment: { PKG_CONFIG_PATH: File.Parent(pcs[0]) },
+                            { Environment: { PKG_CONFIG_PATH: Path.Parent(pcs[0]) },
                               Timeout: 20000, Stderr: "separate" });
     check("pkg-config finds the installed bintana", flags.ExitCode === 0,
           flags.Errors || flags.Output);
     if (flags.ExitCode !== 0)
         return;
 
-    const out  = File.Join(work, "stage-testplug.so");
+    const out  = Path.Join(work, "stage-testplug.so");
     const argv = ["cc", "-shared", "-fPIC", "-o", out,
-                  File.Join(ROOT, "tests", "plugins", "testplug.c")]
+                  Path.Join(ROOT, "tests", "plugins", "testplug.c")]
                      .concat(flags.Output.trim().split(/\s+/).filter((s) => s));
     const r = Exec.Wait(argv, { Timeout: 60000, Stderr: "separate" });
 
@@ -384,17 +384,17 @@ function pluginDev(prefix, work) {
      * installed runtime run against both. **The graphical host is the one that
      * loads plugins**: the core has no toolkit for the host table to reach.
      */
-    const lib  = File.Join(work, "plugins");
-    const mine = File.Join(lib, "testplug");
+    const lib  = Path.Join(work, "plugins");
+    const mine = Path.Join(lib, "testplug");
     Directory.Make(mine);
-    File.Copy(out, File.Join(mine, "testplug.so"));
+    File.Copy(out, Path.Join(mine, "testplug.so"));
 
-    const proj = File.Join(work, "plugproj");
+    const proj = Path.Join(work, "plugproj");
     Directory.Make(proj);
-    File.SaveJson(File.Join(proj, "project.btp"),
+    File.SaveJson(Path.Join(proj, "project.btp"),
                   { name: "stageplug", id: "io.github.getbintana.test.StagePlug",
                     main: "Main", uses: ["testplug"] });
-    File.Save(File.Join(proj, "Main.js"), `
+    File.Save(Path.Join(proj, "Main.js"), `
 "use strict";
 function Main() {
     Console.WriteLine("stage:" + TestPlug.Echo("ok"));
@@ -402,7 +402,7 @@ function Main() {
 }
 `);
 
-    const ran = Exec.Wait([File.Join(prefix, "bin", "bintana-gui"), proj],
+    const ran = Exec.Wait([Path.Join(prefix, "bin", "bintana-gui"), proj],
                           { Environment: { BINTANA_LIB_PATH: lib },
                             Timeout: 60000, Stderr: "separate" });
     check("the installed runtime loads a plugin built against it",
@@ -416,7 +416,7 @@ function whole(name, from, to) {
     const gone = Directory.Files(from, { Recursive: true })
         .map((path) => path.slice(from.length + 1))
         .filter((rel) => !rel.endsWith(".pot"))
-        .filter((rel) => !File.Exists(File.Join(to, rel)));
+        .filter((rel) => !File.Exists(Path.Join(to, rel)));
 
     check(`${name}/ installed whole`, gone.length === 0,
           `${gone.length} missing, first: ${gone.slice(0, 3).join(", ")}`);
@@ -431,7 +431,7 @@ function whole(name, from, to) {
  * package built from it.
  */
 function launcher(prefix) {
-    const path = File.Join(prefix, "bin", "bintana-ide");
+    const path = Path.Join(prefix, "bin", "bintana-ide");
     if (!File.Exists(path)) return;
 
     const text = File.Load(path);
@@ -447,7 +447,7 @@ function launcher(prefix) {
  * claims. They are compared there.
  */
 function entry(prefix) {
-    const path = File.Join(prefix, "share", "applications", "bintana-ide.desktop");
+    const path = Path.Join(prefix, "share", "applications", "bintana-ide.desktop");
     if (!File.Exists(path)) return;
 
     if (Application.HasCommand("desktop-file-validate")) {
@@ -467,7 +467,7 @@ function entry(prefix) {
 /* Whatever `key=` says in the installed entry, or "" -- the localised
  * `Name[es]` spellings are separate keys, so a plain prefix match is right. */
 function entryValue(prefix, key) {
-    const path = File.Join(prefix, "share", "applications", "bintana-ide.desktop");
+    const path = Path.Join(prefix, "share", "applications", "bintana-ide.desktop");
     if (!File.Exists(path)) return "";
 
     const line = File.Load(path).split("\n").find((l) => l.startsWith(key + "="));
@@ -495,18 +495,18 @@ function opens(prefix, work, done) {
      * examples land beside the IDE under a prefix the user may not own, and
      * what somebody actually does with one is copy it somewhere writable. That
      * copy also gives the window a title to be checked against. */
-    const example = File.Join(prefix, "share", "bintana", "examples", "hello");
+    const example = Path.Join(prefix, "share", "bintana", "examples", "hello");
     if (!File.IsDir(example)) {
         check("an installed example to open", false, `no ${example}`);
         done();
         return;
     }
 
-    const project = File.Join(work, "hello");
+    const project = Path.Join(work, "hello");
     Directory.Copy(example, project);
 
-    const home   = File.Join(work, "home");
-    const config = File.Join(home, ".config");
+    const home   = Path.Join(work, "home");
+    const config = Path.Join(home, ".config");
     Directory.Make(config);
 
     const server = display();
@@ -523,8 +523,8 @@ function opens(prefix, work, done) {
     let ended = null;
     /* **The manifest file and not the directory**, which is what the desktop
      * hands over (`%f`): the install is also the test of that road. */
-    const ide = Exec([File.Join(prefix, "bin", "bintana-ide"),
-                      File.Join(project, "project.btp")],
+    const ide = Exec([Path.Join(prefix, "bin", "bintana-ide"),
+                      Path.Join(project, "project.btp")],
         {
             Environment: {
                 DISPLAY: server.name,
@@ -556,13 +556,13 @@ function opens(prefix, work, done) {
     /* What the window should say, read out of the catalogue that was installed
      * rather than written down here: the point is that the runtime found that
      * file, not that anybody agrees with its wording. */
-    const want = translated(prefix, "Bintana IDE -- {0}").replace("{0}", File.Name(project));
+    const want = translated(prefix, "Bintana IDE -- {0}").replace("{0}", Path.Name(project));
 
     /* The class the window is expected to have, read out of the installed
      * `project.btp` for the same reason the title is read out of the installed
      * catalogue: the question is whether the two installed halves agree, not
      * whether anybody remembers the string. */
-    const ideId = (File.LoadJson(File.Join(prefix, "share", "bintana", "ide",
+    const ideId = (File.LoadJson(Path.Join(prefix, "share", "bintana", "ide",
                                            "project.btp")) || {}).id || "";
     check("the installed IDE declares an application id", ideId !== "");
 
@@ -598,7 +598,7 @@ function opens(prefix, work, done) {
          * install: an IDE that could only remember things in its own tree would
          * work from a build directory and fail from /usr. */
         check("its settings went to the user's config directory",
-              File.Exists(File.Join(config, ideId, "settings.json")));
+              File.Exists(Path.Join(config, ideId, "settings.json")));
 
         ide.Stop();
         server.handle.Stop();
@@ -676,7 +676,7 @@ function xdo(display, args) {
  * answer about *this* project's catalogue, and the question is about the one
  * that was installed. */
 function translated(prefix, msgid) {
-    const po = File.Join(prefix, "share", "bintana", "ide", "po", "es.po");
+    const po = Path.Join(prefix, "share", "bintana", "ide", "po", "es.po");
     if (!File.Exists(po)) {
         check(`the installed catalogue still translates "${msgid}"`, false, `no ${po}`);
         return msgid;

@@ -89,7 +89,7 @@ function Main() {
     const sourcesDir = args[1];
     const statePath  = args[2];
 
-    const bintana = File.Join(sourcesDir, "bintana");
+    const bintana = Path.Join(sourcesDir, "bintana");
     if (!File.IsDir(bintana)) {
         Console.WriteLine(`flatpak-plan: no source checkout at ${bintana}`);
         Application.Quit(2);
@@ -119,7 +119,7 @@ function Main() {
 
     for (const app of apps) {
         const repo = app.repo || BINTANA;
-        const src  = app.repo ? File.Join(sourcesDir, app.name) : bintana;
+        const src  = app.repo ? Path.Join(sourcesDir, app.name) : bintana;
 
         if (!File.IsDir(src)) {
             Console.WriteLine(`flatpak-plan: ${app.name} has no source checkout at ${src}`);
@@ -171,11 +171,11 @@ function discover(appsDir) {
     const out = [];
 
     for (const dir of Directory.Folders(appsDir)) {
-        const path = File.Join(dir, "app.json");
+        const path = Path.Join(dir, "app.json");
         if (!File.Exists(path))
             continue;
 
-        const name = File.Name(dir);
+        const name = Path.Name(dir);
 
         let app;
         try {

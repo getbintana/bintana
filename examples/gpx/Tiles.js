@@ -64,7 +64,7 @@ function mercatorY(lat, z) {
 
 class Tiles {
 
-    dir     = File.Join(Application.DataDirectory, "tiles");
+    dir     = Path.Join(Application.DataDirectory, "tiles");
     client  = Http.Client({
         UserAgent:  "Bintana-GPX-example/1.0 (+https://github.com/getbintana/bintana)",
         MaxConns:   2,
@@ -83,7 +83,7 @@ class Tiles {
     missing = 0;    /* network or status failure */
 
     key(z, x, y)  { return `${z}/${x}/${y}`; }
-    path(z, x, y) { return File.Join(this.dir, String(z), String(x), `${y}.png`); }
+    path(z, x, y) { return Path.Join(this.dir, String(z), String(x), `${y}.png`); }
     meta(z, x, y) { return `${this.path(z, x, y)}.json`; }
 
     url(z, x, y) {
@@ -161,7 +161,7 @@ class Tiles {
                 this.states[key] = "ok";
                 this.checked++;
             } else if (r.Status === 200) {
-                Directory.Make(File.Parent(path));
+                Directory.Make(Path.Parent(path));
                 File.SaveBytes(path, r.Body);
                 File.SaveJson(this.meta(z, x, y), {
                     Etag:    r.Headers["etag"] || "",

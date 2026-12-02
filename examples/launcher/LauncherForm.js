@@ -238,7 +238,7 @@ class LauncherForm extends Form {
         const sorted = Exec.Wait(["sort"], { Input: "b\na\n" });
         check("Exec.Wait answers at once", sorted.ExitCode === 0 && sorted.Output === "a\nb\n");
 
-        const file = File.Join(Environment.TempDirectory,
+        const file = Path.Join(Environment.TempDirectory,
                                `launcher-selftest-${Environment.ProcessId}.desktop`);
         Desktop.Entries.Write(file, this.entry());
         const text = File.Load(file);

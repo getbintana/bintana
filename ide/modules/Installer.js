@@ -58,7 +58,7 @@ export class Installer {
          * is asked to write. */
         /* Named after the application (`Nsis.setupName`), as `Nsis.Script`
          * names it when nobody chooses. */
-        let suggested = Nsis.setupName(File.Name(ide.project), "");
+        let suggested = Nsis.setupName(Path.Name(ide.project), "");
         try {
             const config = Package.configOf(ide.project);
             suggested = Nsis.setupName(config.Name, config.Version);
@@ -68,7 +68,7 @@ export class Installer {
             /* Beside the project: the build context is a temporary directory,
              * so starting inside it would be offering a folder whose contents
              * do not matter. */
-            Folder:  File.Parent(File.Absolute(ide.project)),
+            Folder:  Path.Parent(Path.Absolute(ide.project)),
             Name:    suggested,
             Filters: [[Locale.Text("Windows installers"), "*.exe"],
                       [Locale.Text("All files"), "*"]],
@@ -83,8 +83,8 @@ export class Installer {
      */
     writeInstaller(chosen) {
         const ide = this.ide;
-        const exe = File.Extension(chosen) ? chosen : `${chosen}.exe`;
-        const out = File.Join(Environment.TempDirectory,
+        const exe = Path.Extension(chosen) ? chosen : `${chosen}.exe`;
+        const out = Path.Join(Environment.TempDirectory,
                               `bta-nsis-${Environment.ProcessId}`);
         if (File.IsDir(out)) Directory.DeleteTree(out);
 
@@ -92,7 +92,7 @@ export class Installer {
         try {
             ctx = Nsis.Script(ide.project, out);
             Nsis.Stage(ide.project, out);
-            Nsis.Build(ctx.Script, File.Absolute(exe));
+            Nsis.Build(ctx.Script, Path.Absolute(exe));
         } catch (e) {
             ide.log(Locale.Text("Windows installer: {0}\n", e.message));
             Message.Error(e.message);

@@ -457,9 +457,9 @@ export class MainForm extends Form {
              * entry, which is how a double click opens the project. The file's
              * directory is the project; a directory stays what it always was.
              */
-            const path = File.Absolute(arg);
+            const path = Path.Absolute(arg);
             if (File.IsDir(path) || !File.Exists(path)) this.openProject(path);
-            else this.openProject(File.Join(path, ".."));
+            else this.openProject(Path.Join(path, ".."));
         } else {
             /* The welcome page says the rest; the log keeps the version,
              * which is the one thing it says that a button cannot. */
@@ -503,10 +503,10 @@ export class MainForm extends Form {
         /* Absolute from here on: when running, the child starts with the
          * project directory as its cwd, and a relative path would stop
          * resolving from there. */
-        dir = File.Absolute(dir);
-        if (!File.Exists(File.Join(dir, "project.btp")) &&
-            !File.Exists(File.Join(dir, "project.json"))) {
-            Message.Warning("{0} has no project.btp.\nIt can still be edited, but it will not be able to run.", File.Name(dir));
+        dir = Path.Absolute(dir);
+        if (!File.Exists(Path.Join(dir, "project.btp")) &&
+            !File.Exists(Path.Join(dir, "project.json"))) {
+            Message.Warning("{0} has no project.btp.\nIt can still be edited, but it will not be able to run.", Path.Name(dir));
         }
 
         /* Before the tabs go: what was open in the project being left is that
@@ -533,7 +533,7 @@ export class MainForm extends Form {
          * IDE's `icons/` and its libraries' at start, and a designed form
          * naming an icon of its project's -- examples/vector's tools -- drew a
          * blank button. Assigned whole, so the last project's folder goes. */
-        const icons = File.Join(dir, "icons");
+        const icons = Path.Join(dir, "icons");
         Application.IconFolders = File.IsDir(icons) ? [icons] : [];
         /* And its reports read their pictures from it: a relative `File` in an
          * Image element was looked for in the IDE's folder, so examples/report's
@@ -543,7 +543,7 @@ export class MainForm extends Form {
          * (`leaveProject`), and asking here would be asking after `project`
          * had already moved. */
         this.tabs.discardAll();
-        this.Text = Locale.Text("Bintana IDE -- {0}", File.Name(dir));
+        this.Text = Locale.Text("Bintana IDE -- {0}", Path.Name(dir));
 
         /* The workspace is what a project looks like; nothing takes the window
          * back to the welcome page, because nothing closes a project. */
@@ -574,7 +574,7 @@ export class MainForm extends Form {
          * being worked on, and a welcome page in front of that would be the IDE
          * having an opinion about where somebody left off.
          */
-        if (!back && File.Exists(File.Join(dir, README))) this.openInTab(README);
+        if (!back && File.Exists(Path.Join(dir, README))) this.openInTab(README);
 
         /* Last, and only here: whatever was left unsaved the last time this
          * project was open is offered once, with the tree and the tabs already
@@ -669,7 +669,7 @@ export class MainForm extends Form {
 
         /* The project's name and, dimmer, the folder it lives in: two projects
          * can share a name, and the name alone is not enough to choose. */
-        const entries = this.recent.map((d) => `${File.Name(d)}  —  ${File.Parent(d)}`);
+        const entries = this.recent.map((d) => `${Path.Name(d)}  —  ${Path.Parent(d)}`);
 
         this.MnuRecent.Items   = empty ? [Locale.Text("(none yet)")] : entries;
         this.MnuRecent.Enabled = !empty;
@@ -810,7 +810,7 @@ export class MainForm extends Form {
     newProject() {
         this.leaveProject(() => NewProjectForm.ask(this.projectsBase(), (info) => {
             Settings.Set(NEW_BASE_KEY, info.base);
-            this.startProject(File.Join(info.base, info.name), info.description,
+            this.startProject(Path.Join(info.base, info.name), info.description,
                               info.console, info.id);
         }));
     }
@@ -826,7 +826,7 @@ export class MainForm extends Form {
      * being offered.
      */
     static defaultProjectsBase() {
-        return File.Join(Environment.HomeDirectory, "Bintana");
+        return Path.Join(Environment.HomeDirectory, "Bintana");
     }
 
     /* Whether `base` can take a project: a folder that exists, or the default
@@ -844,12 +844,12 @@ export class MainForm extends Form {
      * answer -- the examples', which a project opened from there would
      * otherwise make the place its copies are written into. */
     projectsBase(avoid) {
-        let base = this.project ? File.Parent(this.project) : "";
-        if (base && avoid && File.Within(File.Absolute(base), avoid)) base = "";
+        let base = this.project ? Path.Parent(this.project) : "";
+        if (base && avoid && Path.Within(Path.Absolute(base), avoid)) base = "";
         if (!base) {
             const saved = Settings.Get(NEW_BASE_KEY, "");
             base = typeof saved === "string" && saved && File.IsDir(saved) &&
-                   !(avoid && File.Within(File.Absolute(saved), avoid))
+                   !(avoid && Path.Within(Path.Absolute(saved), avoid))
                  ? saved : MainForm.defaultProjectsBase();
         }
         return base;
@@ -872,7 +872,7 @@ export class MainForm extends Form {
                  * example opened on *Nothing open* asked the person to know
                  * which of its files is the one to look at. */
                 let manifest = {};
-                try { manifest = File.LoadJson(File.Join(dir, "project.btp")) || {}; }
+                try { manifest = File.LoadJson(Path.Join(dir, "project.btp")) || {}; }
                 catch (e) { manifest = {}; }
                 const startup = typeof manifest.startup === "string" ? manifest.startup : "";
                 const form = startup ? this.classes.formOfClass(startup) : null;
@@ -897,10 +897,10 @@ export class MainForm extends Form {
         const main = typeof manifest.main === "string" ? manifest.main : "";
         const sources = Array.isArray(manifest.sources)
             ? manifest.sources.filter((s) => typeof s === "string")
-            : files.filter((f) => File.IsExtension(f, "js")).sort();
+            : files.filter((f) => Path.IsExtension(f, "js")).sort();
         if (!main || !sources.length) return "";
         const declares = (s) => {
-            try { return File.Load(File.Join(dir, s)).includes(`function ${main}(`); }
+            try { return File.Load(Path.Join(dir, s)).includes(`function ${main}(`); }
             catch (e) { return false; }
         };
         return sources.find(declares) || sources[0];
@@ -930,7 +930,7 @@ export class MainForm extends Form {
 
     startProject(path, description, console, id) {
         if (File.Exists(path) && !File.IsDir(path)) {
-            Message.Error("{0} already exists and is not a folder.", File.Name(path));
+            Message.Error("{0} already exists and is not a folder.", Path.Name(path));
             return false;
         }
 
@@ -939,9 +939,9 @@ export class MainForm extends Form {
     }
 
     createProject(dir, description, console, id) {
-        if (File.Exists(File.Join(dir, "project.btp")) ||
-            File.Exists(File.Join(dir, "project.json"))) {
-            Message.Error("{0} is already a project.", File.Name(dir));
+        if (File.Exists(Path.Join(dir, "project.btp")) ||
+            File.Exists(Path.Join(dir, "project.json"))) {
+            Message.Error("{0} is already a project.", Path.Name(dir));
             return false;
         }
 
@@ -961,12 +961,12 @@ export class MainForm extends Form {
 
         /* Never without an id: the runtime does not start a project that has
          * none. A caller that brings none gets the proposal the dialog makes. */
-        id = id || NewProjectForm.suggestId(File.Name(dir));
+        id = id || NewProjectForm.suggestId(Path.Name(dir));
         /* **And a version**, `NEW_VERSION`: the metainfo's first release says
          * 0.1.0 already, and a project that said nothing named its installer
          * `…-0.0-…` and its About box nothing at all. */
         const config = new ProjectFile({
-            Name:        File.Name(dir),
+            Name:        Path.Name(dir),
             Id:          id,
             Version:     NEW_VERSION,
             Startup:     "Form1",
@@ -975,7 +975,7 @@ export class MainForm extends Form {
             Description: description || "",
         });
 
-        File.SaveJson(File.Join(dir, "project.btp"), config);
+        File.SaveJson(Path.Join(dir, "project.btp"), config);
 
         /* The metainfo from the start: it is part of what the project *is*,
          * and creating it later is a step nobody remembers. */
@@ -986,13 +986,13 @@ export class MainForm extends Form {
          * dropping the file in -- but a new one should not have to be told that
          * the file may exist: how an application looks is a decision it makes
          * once, in one place, and the place has to be there to be found. */
-        File.Save(File.Join(dir, "app.css"), APP_CSS);
+        File.Save(Path.Join(dir, "app.css"), APP_CSS);
 
         /* writeForm writes inside this.project, so it has to point there
          * before the project is formally opened -- and it decides whether a
          * class name is free by what the project has, which is the new
          * directory and not the one still open. */
-        this.project = File.Absolute(dir);
+        this.project = Path.Absolute(dir);
         this.classes.rescan();
         if (!this.writeForm(first)) return false;
 
@@ -1015,9 +1015,9 @@ export class MainForm extends Form {
      * describing a window to a program that has no display.
      */
     createConsoleProject(dir, description, id) {
-        id = id || NewProjectForm.suggestId(File.Name(dir));
+        id = id || NewProjectForm.suggestId(Path.Name(dir));
         const config = new ProjectFile({
-            Name:        File.Name(dir),
+            Name:        Path.Name(dir),
             Id:          id,
             Version:     NEW_VERSION,
             Main:        "Main",
@@ -1025,11 +1025,11 @@ export class MainForm extends Form {
             Description: description || "",
         });
 
-        File.SaveJson(File.Join(dir, "project.btp"), config);
+        File.SaveJson(Path.Join(dir, "project.btp"), config);
         Metainfo.create(dir, config);
-        File.Save(File.Join(dir, "Main.js"), MAIN_JS);
+        File.Save(Path.Join(dir, "Main.js"), MAIN_JS);
 
-        this.project = File.Absolute(dir);
+        this.project = Path.Absolute(dir);
         this.classes.rescan();
 
         this.openProject(dir);
@@ -2027,7 +2027,7 @@ export class MainForm extends Form {
          * so in the bar, for the catalogues' reason: a modal per row walked
          * through with the arrow keys is unusable.
          */
-        if (File.IsExtension(name, "record")) {
+        if (Path.IsExtension(name, "record")) {
             this.selectedRecord = name;
             this.refresh();
             return;
@@ -2038,7 +2038,7 @@ export class MainForm extends Form {
          * database is, and the double click hands it to the Data view rather
          * than to a text editor full of JSON.
          */
-        if (File.IsExtension(name, "conn")) {
+        if (Path.IsExtension(name, "conn")) {
             this.selectedConnection = name;
             this.refresh();
             return;
@@ -2118,9 +2118,9 @@ export class MainForm extends Form {
      */
     opensAsText(name) {
         if (!name || !this.project) return false;
-        if (editableOf(File.Extension(name))) return true;
+        if (editableOf(Path.Extension(name))) return true;
 
-        const info = File.Info(File.Join(this.project, name));
+        const info = File.Info(Path.Join(this.project, name));
         return !!(info && !info.IsDir && info.Type.startsWith("text/"));
     }
 
@@ -2129,7 +2129,7 @@ export class MainForm extends Form {
      * or opening it as text it is not. */
     openOutside(name) {
         try {
-            Desktop.OpenFile(File.Join(this.project, name));
+            Desktop.OpenFile(Path.Join(this.project, name));
             this.log(Locale.Text("Opened {0} outside the IDE\n", name));
         } catch (e) {
             Message.Error("Cannot open {0}:\n{1}", name, e.message);
@@ -2146,7 +2146,7 @@ export class MainForm extends Form {
      * touching anything, so nothing is ever rewritten blind.
      */
     editRecord(file) {
-        const path = File.Join(this.project, file);
+        const path = Path.Join(this.project, file);
         let doc;
 
         try {
@@ -2177,7 +2177,7 @@ export class MainForm extends Form {
      * touching anything.
      */
     editConnection(file) {
-        const path = File.Join(this.project, file);
+        const path = Path.Join(this.project, file);
         let doc;
 
         try {
@@ -2209,7 +2209,7 @@ export class MainForm extends Form {
 
     saveConnection(file, doc) {
         try {
-            File.SaveJson(File.Join(this.project, file), doc);
+            File.SaveJson(Path.Join(this.project, file), doc);
         } catch (e) {
             Message.Error("Cannot write {0}:\n{1}", file, e.message);
             return;
@@ -3261,7 +3261,7 @@ export class MainForm extends Form {
 
         const root = HelpForm.root();
         if (root) {
-            HelpForm.open(File.Join(root, "README.md"));
+            HelpForm.open(Path.Join(root, "README.md"));
             return;
         }
         /* No package: the index the runtime builds, which is the help that is
@@ -3373,7 +3373,7 @@ export class MainForm extends Form {
             (newName) => {
                 /* The caret says which binding a local means; a name alone
                  * cannot tell `total` in this method from `total` in the next. */
-                const where = File.IsExtension(this.activeFile || "", "js") &&
+                const where = Path.IsExtension(this.activeFile || "", "js") &&
                               this.Editor
                     ? { file: this.activeFile, at: this.Editor.Offset } : null;
                 const done = this.refactor.rename(name, newName, where);
@@ -3762,8 +3762,8 @@ export class MainForm extends Form {
      * arrives before anything runs.
      */
     cloneInto(url, into) {
-        const name  = File.Stem(url.replace(/\/+$/, ""));
-        const where = File.Join(into, name);
+        const name  = Path.Stem(url.replace(/\/+$/, ""));
+        const where = Path.Join(into, name);
 
         if (File.Exists(where)) {
             Message.Error("{0} already exists.", where);
@@ -3893,7 +3893,7 @@ export class MainForm extends Form {
             return;
         }
         const name = this.qualifiedName(form);
-        const dir  = File.Join(this.project, "po");
+        const dir  = Path.Join(this.project, "po");
         const langs = File.Exists(dir)
             ? Directory.List(dir, "*.po").map((f) => f.replace(/\.po$/, "")).sort()
             : [];

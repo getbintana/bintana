@@ -35,7 +35,7 @@ class Reader extends Form {
     Form_Open() {
         const given = Application.Arguments[0];
         this.show(given && File.Exists(given)
-                    ? given : File.Join(Application.Directory, "Guide.md"));
+                    ? given : Path.Join(Application.Directory, "Guide.md"));
     }
 
     /* One document, and the contents beside it. Everything else on this form is
@@ -43,7 +43,7 @@ class Reader extends Form {
     show(path) {
         Doc.Load(path);
         LblWhere.Text = path;
-        this.Text          = File.Name(path);
+        this.Text          = Path.Name(path);
 
         Contents.Clear();
         /* Indented by level, which is the whole of the hierarchy a contents list
@@ -62,9 +62,9 @@ class Reader extends Form {
      * document on its own -- which is why there is no case for one here.
      */
     Doc_Link(href, text) {
-        const beside = File.Join(File.Parent(Doc.Path), href);
+        const beside = Path.Join(Path.Parent(Doc.Path), href);
 
-        if (File.IsExtension(href, "md") && File.Exists(beside)) {
+        if (Path.IsExtension(href, "md") && File.Exists(beside)) {
             this.show(beside);                 /* the next document, in place */
             return true;
         }
@@ -115,7 +115,7 @@ class Reader extends Form {
     /* The document as a document. `SavePdf` answers how many pages it wrote,
      * which is the only interesting thing to say about it afterwards. */
     BtnPdf_Click() {
-        Dialog.SaveFile(Locale.Text("Export as PDF"), { Name: `${File.Stem(Doc.Path)}.pdf` },
+        Dialog.SaveFile(Locale.Text("Export as PDF"), { Name: `${Path.Stem(Doc.Path)}.pdf` },
             (path) => {
                 const pages = Doc.SavePdf(path);
                 LblWhere.Text = Locale.Plural("{0} page to {1}", "{0} pages to {1}",
@@ -124,7 +124,7 @@ class Reader extends Form {
     }
 
     Form_FileDrop(paths) {
-        const md = paths.find((p) => File.IsExtension(p, "md"));
+        const md = paths.find((p) => Path.IsExtension(p, "md"));
         if (md) this.show(md);
     }
 }

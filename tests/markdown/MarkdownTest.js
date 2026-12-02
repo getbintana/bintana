@@ -113,7 +113,7 @@ class MarkdownTest extends Form {
         this.finish();
     }
 
-    at(name) { return File.Join(SCRATCH, name); }
+    at(name) { return Path.Join(SCRATCH, name); }
 
     /* The document drawn once, as the list of calls it took. `Save` measures at
      * the width it is given, so every assertion below knows the column. */
@@ -360,7 +360,7 @@ class MarkdownTest extends Form {
 
     /* ------------------------------------------------------------ pictures */
     pictures() {
-        this.Doc.Path = File.Join(Application.Directory, "MarkdownTest.js");
+        this.Doc.Path = Path.Join(Application.Directory, "MarkdownTest.js");
         this.Doc.Text = "![a mark](mark.png)";
 
         const lines = this.drawn(600);
@@ -368,7 +368,7 @@ class MarkdownTest extends Form {
 
         check("a picture on a line of its own is drawn", !!image, JSON.stringify(lines));
         check("resolved against the document's own folder",
-              image.includes(File.Join("tests", "markdown", "mark.png")), image);
+              image.includes(Path.Join("tests", "markdown", "mark.png")), image);
 
         /* Never enlarged: the mark is small and the column is not. */
         const height = this.Doc.ContentHeight;
@@ -874,7 +874,7 @@ class MarkdownTest extends Form {
      * library's shop window should not be the one thing nothing reads.
      */
     theGuide() {
-        const guide = File.Join(File.Parent(File.Parent(Application.Directory)),
+        const guide = Path.Join(Path.Parent(Path.Parent(Application.Directory)),
                                 "examples/markdown/Guide.md");
         if (!File.Exists(guide)) {
             failures.push(`the example's Guide.md is not at ${guide}`);
@@ -890,7 +890,7 @@ class MarkdownTest extends Form {
         const lines = this.drawn(720);
         check("its logo is drawn from beside it",
               lines.some((l) => l.startsWith("Image ") && l.includes(
-                  File.Join("examples", "markdown", "logo.png"))),
+                  Path.Join("examples", "markdown", "logo.png"))),
               JSON.stringify(lines.filter((l) => l.startsWith("Image"))));
         check("and its missing picture is a box",
               lines.some((l) => l.includes("a picture that is not there")));
@@ -900,7 +900,7 @@ class MarkdownTest extends Form {
     finish() {
         try {
             for (const name of Directory.List(SCRATCH))
-                try { File.Delete(File.Join(SCRATCH, name)); } catch (e) { /* dirs stay */ }
+                try { File.Delete(Path.Join(SCRATCH, name)); } catch (e) { /* dirs stay */ }
             File.Delete(SCRATCH);
         } catch (e) { /* nothing was written: nothing to sweep */ }
 

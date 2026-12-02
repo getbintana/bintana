@@ -1136,14 +1136,14 @@ export class Completion {
         const forms   = new Map();
         const root    = this.ide.project;
         const rel     = (p) => {
-            if (!root || !File.Within(p, root))
+            if (!root || !Path.Within(p, root))
                 return p.replace(/\\/g, "/");
-            return File.Relative(p, root).replace(/\\/g, "/");
+            return Path.Relative(p, root).replace(/\\/g, "/");
         };
         const walk    = (dir, into) => {
             for (const f of Directory.List(dir)) {
                 if (f.startsWith(".")) continue;
-                const p = File.Join(dir, f);
+                const p = Path.Join(dir, f);
                 if (File.IsDir(p)) walk(p, into);
                 else if (f.endsWith(".js")) sources.set(rel(p), File.Load(p));
                 else if (f.endsWith(".form")) forms.set(rel(p), File.Load(p));
@@ -1248,7 +1248,7 @@ export class Completion {
         if (form) {
             try {
                 for (const node of this.ide.names.tableOf(
-                         File.LoadJson(File.Join(this.ide.project, form))))
+                         File.LoadJson(Path.Join(this.ide.project, form))))
                     add(node.name, node.type);
             } catch (e) {
                 /* A form half written is not this feature's business to report. */
@@ -1258,7 +1258,7 @@ export class Completion {
         const js = this.ide.classes.fileOfClass(type);
         if (js) {
             try {
-                const text = File.Load(File.Join(this.ide.project, js));
+                const text = File.Load(Path.Join(this.ide.project, js));
                 for (const m of text.matchAll(METHOD_LINE)) add(m[1], "method");
             } catch (e) {
                 /* Likewise. */
@@ -1303,7 +1303,7 @@ export class Completion {
         let out = [];
         try {
             out = this.ide.names.tableOf(
-                File.LoadJson(File.Join(this.ide.project, form)));
+                File.LoadJson(Path.Join(this.ide.project, form)));
         } catch (e) {
             /* A form half written is not this feature's business to report. */
         }

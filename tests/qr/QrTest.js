@@ -345,7 +345,7 @@ class QrTest extends Form {
         v.QuietZone = 4;
         v.Text = "1";                    /* version 1: 21 + 8 = 29 modules a side */
 
-        const png = File.Join(SCRATCH, "one.png");
+        const png = Path.Join(SCRATCH, "one.png");
         v.Save(png, 300);
         const dump = v.Canvas.Dump().split("\n");
 
@@ -367,7 +367,7 @@ class QrTest extends Form {
         eq("ToPng answers a PNG", bytes.Slice(0, 8).ToHex(), "89504e470d0a1a0a");
 
         /* A view too small for a whole pixel a module still draws. */
-        v.Save(File.Join(SCRATCH, "tiny.png"), 20);
+        v.Save(Path.Join(SCRATCH, "tiny.png"), 20);
         check("below a pixel a module it antialiases instead",
               v.Canvas.Dump().split("\n").includes("Antialias true"));
 
@@ -380,7 +380,7 @@ class QrTest extends Form {
     finish() {
         try {
             for (const name of Directory.List(SCRATCH))
-                try { File.Delete(File.Join(SCRATCH, name)); } catch (e) { /* stays */ }
+                try { File.Delete(Path.Join(SCRATCH, name)); } catch (e) { /* stays */ }
             File.Delete(SCRATCH);
         } catch (e) { /* nothing was written */ }
 

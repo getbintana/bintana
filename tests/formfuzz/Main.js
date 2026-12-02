@@ -228,7 +228,7 @@ function write(text, path) {
 function main() {
     const args  = Application.Arguments;
     const cases = Math.max(1, Number(args[0]) || CASES_DEFAULT);
-    const dir   = File.Join(Environment.TempDirectory,
+    const dir   = Path.Join(Environment.TempDirectory,
                             `bta-formfuzz-${Environment.ProcessId}`);
     let   failures = 0;
 
@@ -236,12 +236,12 @@ function main() {
         Directory.DeleteTree(dir);
     Directory.Make(dir);
 
-    File.SaveJson(File.Join(dir, "project.btp"),
+    File.SaveJson(Path.Join(dir, "project.btp"),
                   { name: "formfuzz", id: "io.github.getbintana.test.FormFuzz",
                     startup: "F", sources: ["F.js"] });
     write("class F extends Form {\n" +
           "    Form_Open() { Console.WriteLine('OPEN ' + this.Controls.length); Application.Quit(0); }\n" +
-          "}\n", File.Join(dir, "F.js"));
+          "}\n", Path.Join(dir, "F.js"));
 
     const started = Time.Seconds(Time.Now);
 
@@ -251,7 +251,7 @@ function main() {
         const what = MUTATORS[i % MUTATORS.length](rng, bag);
 
         write(bag.raw !== null ? bag.raw : JSON.stringify(bag.doc),
-              File.Join(dir, "F.form"));
+              Path.Join(dir, "F.form"));
 
         const bad = [];
         const runHalf = (half, argv, ok) => {

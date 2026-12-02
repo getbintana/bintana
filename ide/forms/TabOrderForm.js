@@ -94,7 +94,7 @@ export class TabOrderForm extends Form {
      * the canvas, so it is the class the file declares. */
     static titleOf(ide, target) {
         return target === ide.designer.surface
-            ? File.Stem(ide.designer.path || "")
+            ? Path.Stem(ide.designer.path || "")
             : target.Name;
     }
 

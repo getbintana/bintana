@@ -93,7 +93,7 @@ class GpxForm extends Form {
         const given = Application.Arguments[0];
         const first = given && File.Exists(given)
                     ? given
-                    : Directory.Files(File.Join(Application.Directory, "samples"),
+                    : Directory.Files(Path.Join(Application.Directory, "samples"),
                                       "*.gpx")[0];
 
         if (first) this.load(first);
@@ -138,7 +138,7 @@ class GpxForm extends Form {
                     ? (this.track.Name || (this.record.Metadata || {}).Name || "")
                     : "";
 
-        LblTitle.Text   = named || File.Name(path);
+        LblTitle.Text   = named || Path.Name(path);
         TxtName.Text    = named;
         TxtName.Enabled = this.track !== null;
         BtnSave.Enabled = this.track !== null;
@@ -889,12 +889,12 @@ class GpxForm extends Form {
             Message.Info("This is GPX {0}. The example carries only the GPX 1.1 schema, so it draws the file without checking it.", c.Version);
         } else if (!c.Problems.length) {
             Message.Info("{0} is valid GPX 1.1: everything in it is where the schema says, and what it does not know is inside <extensions>.",
-                         File.Name(this.path));
+                         Path.Name(this.path));
         } else {
             const lines = c.Problems.slice(0, 12).map((p) =>
                 Locale.Text("line {0}: {1}", p.Line, p.Message.trim()));
             if (c.Problems.length > 12) lines.push("…");
-            Message.Warning("{0}\n\n{1}", File.Name(this.path), lines.join("\n"));
+            Message.Warning("{0}\n\n{1}", Path.Name(this.path), lines.join("\n"));
         }
     }
 
@@ -1017,7 +1017,7 @@ class GpxForm extends Form {
             return;
         }
 
-        LblTitle.Text = this.track.Name || File.Name(this.path);
+        LblTitle.Text = this.track.Name || Path.Name(this.path);
         Toast.New("Saved — the extensions are still there").Show();
     }
 
@@ -1037,7 +1037,7 @@ class GpxForm extends Form {
         };
         const wrong = [];
         const check = (what, ok) => { if (!ok) wrong.push(what); };
-        const sample = (name) => readTrack(File.Join(Application.Directory, "samples", name));
+        const sample = (name) => readTrack(Path.Join(Application.Directory, "samples", name));
 
         const marathon = sample("01-maraton-ba-42k.gpx");
         check(`the marathon is valid GPX 1.1 (${JSON.stringify(marathon.Check.Problems)})`,

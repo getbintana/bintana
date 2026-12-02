@@ -254,8 +254,8 @@ static const BtaReplacement bta_renamed_members[] = {
      * boolean where `Regex.Matches` answers a list. `Task.Max` read with no
      * argument and wrote with one; a state is a property.
      */
-    { "File.BaseName",  "File.Stem(path)" },
-    { "File.Directory", "File.Parent(path)" },
+    { "File.BaseName",  "Path.Stem(path)" },
+    { "File.Directory", "Path.Parent(path)" },
     { "Locale.Matches", "Locale.Contains(text, needle)" },
     { "Task.Max",       "Task.Limit, a property: Task.Limit = 4" },
     /* A conversion is `To…` (`Bytes.ToText`, `ToHex`); an instance's member,
@@ -265,6 +265,18 @@ static const BtaReplacement bta_renamed_members[] = {
     { "Dialog.SelectFolder", "Dialog.OpenFolder(title, [options], callback)" },
     /* It builds the line after `Exec=` and runs nothing. */
     { "Desktop.Entries.Exec", "Desktop.Entries.ExecLine(argv)" },
+    /* The arithmetic on a path asks nothing of the disk, and has its own
+     * global, as .NET's `System.IO.Path` beside `File` and `Directory`. */
+    { "File.Join",        "Path.Join(...parts)" },
+    { "File.Name",        "Path.Name(path)" },
+    { "File.Parent",      "Path.Parent(path)" },
+    { "File.Stem",        "Path.Stem(path)" },
+    { "File.Extension",   "Path.Extension(path)" },
+    { "File.Absolute",    "Path.Absolute(path)" },
+    { "File.Relative",    "Path.Relative(path, root)" },
+    { "File.Within",      "Path.Within(path, root)" },
+    { "File.IsAbsolute",  "Path.IsAbsolute(path)" },
+    { "File.IsExtension", "Path.IsExtension(path, ext)" },
 };
 
 /*

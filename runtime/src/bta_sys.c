@@ -260,9 +260,9 @@ static JSValue sys_file_test(JSContext *ctx, JSValueConst this_val,
 static JSValue sys_file_absolute(JSContext *ctx, JSValueConst this_val,
                                  int argc, JSValueConst *argv)
 {
-    const char *path = argc > 0 ? bta_file_path(ctx, argv[0], "File.Absolute") : NULL;
+    const char *path = argc > 0 ? bta_file_path(ctx, argv[0], "Path.Absolute") : NULL;
     if (!path)
-        return JS_ThrowTypeError(ctx, "File.Absolute(path) needs a path");
+        return JS_ThrowTypeError(ctx, "Path.Absolute(path) needs a path");
 
     char   *abs = g_canonicalize_filename(path, NULL);
     JSValue v   = JS_NewString(ctx, abs);
@@ -285,9 +285,9 @@ static JSValue sys_file_absolute(JSContext *ctx, JSValueConst this_val,
 static JSValue sys_file_is_absolute(JSContext *ctx, JSValueConst this_val,
                                     int argc, JSValueConst *argv)
 {
-    const char *path = argc > 0 ? bta_file_path(ctx, argv[0], "File.IsAbsolute") : NULL;
+    const char *path = argc > 0 ? bta_file_path(ctx, argv[0], "Path.IsAbsolute") : NULL;
     if (!path)
-        return JS_ThrowTypeError(ctx, "File.IsAbsolute(path) needs a path");
+        return JS_ThrowTypeError(ctx, "Path.IsAbsolute(path) needs a path");
 
     bool abs = g_path_is_absolute(path);
     JS_FreeCString(ctx, path);
@@ -308,9 +308,9 @@ enum { BTA_PATH_NAME, BTA_PATH_DIR, BTA_PATH_EXT, BTA_PATH_STEM };
  * no extension, and `/x/y.js` has `js` -- without the dot, which is the one
  * spelling this runtime has for it.  Answers a pointer into `path`, or "".
  *
- * Split out because `File.IsExtension` is the same question with a comparison
+ * Split out because `Path.IsExtension` is the same question with a comparison
  * on the end, and two implementations of "where does the extension start" is
- * how a `File.Extension` and a `File.IsExtension` come to disagree.
+ * how a `Path.Extension` and a `Path.IsExtension` come to disagree.
  */
 static const char *path_extension(const char *path)
 {
@@ -363,7 +363,7 @@ static JSValue sys_path_part(JSContext *ctx, JSValueConst this_val,
 }
 
 /*
- * `File.Within(path, root)` and `File.Relative(path, root)` -- the question and
+ * `Path.Within(path, root)` and `Path.Relative(path, root)` -- the question and
  * the spelling, the pair `HasCommand` and `Exec` already are.
  *
  * Both are **lexical**: a `GFile` is a path and not a handle, and
@@ -388,7 +388,7 @@ static JSValue sys_file_within(JSContext *ctx, JSValueConst this_val,
     if (!path || !root) {
         if (path) JS_FreeCString(ctx, path);
         if (root) JS_FreeCString(ctx, root);
-        return JS_ThrowTypeError(ctx, "File.Within(path, root) needs two paths");
+        return JS_ThrowTypeError(ctx, "Path.Within(path, root) needs two paths");
     }
 
     GFile *r   = g_file_new_for_path(root);
@@ -414,7 +414,7 @@ static JSValue sys_file_relative(JSContext *ctx, JSValueConst this_val,
     if (!path || !root) {
         if (path) JS_FreeCString(ctx, path);
         if (root) JS_FreeCString(ctx, root);
-        return JS_ThrowTypeError(ctx, "File.Relative(path, root) needs two paths");
+        return JS_ThrowTypeError(ctx, "Path.Relative(path, root) needs two paths");
     }
 
     GFile *r   = g_file_new_for_path(root);
@@ -445,8 +445,8 @@ static JSValue sys_file_relative(JSContext *ctx, JSValueConst this_val,
 }
 
 /*
- * `File.IsExtension(path, extension)`: the case-insensitive question, which is
- * the one almost every caller has -- `File.Extension` answers the case that was
+ * `Path.IsExtension(path, extension)`: the case-insensitive question, which is
+ * the one almost every caller has -- `Path.Extension` answers the case that was
  * on disk, which is right, and the fold was then written by hand 43 times.
  *
  * The dot is optional on the argument because both spellings are in the world
@@ -464,14 +464,14 @@ static JSValue sys_file_is_extension(JSContext *ctx, JSValueConst this_val,
         if (path) JS_FreeCString(ctx, path);
         if (want) JS_FreeCString(ctx, want);
         return JS_ThrowTypeError(ctx,
-            "File.IsExtension(path, extension) needs a path and an extension");
+            "Path.IsExtension(path, extension) needs a path and an extension");
     }
 
     const char *ext = *want == '.' ? want + 1 : want;
 
     if (*ext == '\0' || strchr(ext, '.')) {
         JSValue e = JS_ThrowTypeError(ctx,
-            "File.IsExtension takes one extension and not a suffix: '%s'", want);
+            "Path.IsExtension takes one extension and not a suffix: '%s'", want);
         JS_FreeCString(ctx, path);
         JS_FreeCString(ctx, want);
         return e;
@@ -6193,53 +6193,6 @@ void bta_sys_init(JSContext *ctx, JSValue global)
      */
     JS_SetPropertyStr(ctx, file, "SaveBytes",
                       JS_NewCFunction(ctx, sys_file_save_bytes, "SaveBytes", 2));
-    /* Join(...parts) -> string
-     *   one path out of pieces, with the separator the platform uses, **and
-     *   normalised**: `.` and `..` are worked out by the letters, so
-     *   `Join(root, "../../etc/x")` answers `/etc/x` -- a name that is data
-     *   cannot hide where it leads. Whether it is still inside is
-     *   `Within(path, root)`. It **concatenates**: a piece that is itself
-     *   absolute does not replace the ones before it, so ask
-     *   `IsAbsolute(path)` when a path may already stand on its own. A
-     *   relative path keeps the `..` it cannot climb out of; nothing is asked
-     *   of the disk, so `..` after a link goes back up the name
-     */
-    JS_SetPropertyStr(ctx, file, "Join",   JS_NewCFunction(ctx, sys_file_join, "Join", 2));
-    /* Absolute(path) -> string
-     *   the path resolved against the working directory
-     */
-    JS_SetPropertyStr(ctx, file, "Absolute",
-                      JS_NewCFunction(ctx, sys_file_absolute, "Absolute", 1));
-    /* IsAbsolute(path) -> boolean
-     *   whether the path stands on its own, by the **platform's** rule and not
-     *   by a leading slash: `/x` on POSIX; `C:\x`, `C:/x` and a UNC share on
-     *   Windows, where `C:` and `C:x` are drive-relative. Purely lexical, so a
-     *   path that does not exist yet answers like any other
-     */
-    JS_SetPropertyStr(ctx, file, "IsAbsolute",
-                      JS_NewCFunction(ctx, sys_file_is_absolute, "IsAbsolute", 1));
-    /* Within(path, root) -> boolean
-     *   whether `path` is `root` or under it, by whole path components —
-     *   `/a/proj2` is **not** inside `/a/proj`
-     */
-    JS_SetPropertyStr(ctx, file, "Within",
-                      JS_NewCFunction(ctx, sys_file_within, "Within", 2));
-    /* Relative(path, root) -> string
-     *   `path` with `root` taken off, written with `/` on every platform; the
-     *   path unchanged when there is no relative spelling, and `""` for the
-     *   root itself
-     */
-    JS_SetPropertyStr(ctx, file, "Relative",
-                      JS_NewCFunction(ctx, sys_file_relative, "Relative", 2));
-    /* IsExtension(path, ext) -> boolean
-     *   whether the name ends in that extension, **case-insensitively**.
-     *   `"js"` and `".js"` are both taken, and a suffix like `"tar.gz"` is
-     *   refused: the extension is what
-     *   [`Extension`](docs/reference/globals/File.md#paths) answers, which
-     *   stops at the last dot
-     */
-    JS_SetPropertyStr(ctx, file, "IsExtension",
-                      JS_NewCFunction(ctx, sys_file_is_extension, "IsExtension", 2));
     /* Exists(path) -> boolean
      *   `false` for anything that is not a string, rather than asking about a
      *   file called `undefined`
@@ -6256,36 +6209,91 @@ void bta_sys_init(JSContext *ctx, JSValue global)
                       JS_NewCFunctionMagic(ctx, sys_file_test, "IsDir", 1,
                                            JS_CFUNC_generic_magic, FT_ISDIR));
 
+    JS_SetPropertyStr(ctx, global, "File", file);
+
+    /* Path: arithmetic on the letters of a path, asking nothing of the disk.
+     * What reads, writes or asks the disk is on `File` and `Directory`. */
+    JSValue path = JS_NewObject(ctx);
+    /* Join(...parts) -> string
+     *   one path out of pieces, with the separator the platform uses, **and
+     *   normalised**: `.` and `..` are worked out by the letters, so
+     *   `Join(root, "../../etc/x")` answers `/etc/x` -- a name that is data
+     *   cannot hide where it leads. Whether it is still inside is
+     *   `Within(path, root)`. It **concatenates**: a piece that is itself
+     *   absolute does not replace the ones before it, so ask
+     *   `IsAbsolute(path)` when a path may already stand on its own. A
+     *   relative path keeps the `..` it cannot climb out of; nothing is asked
+     *   of the disk, so `..` after a link goes back up the name
+     */
+    JS_SetPropertyStr(ctx, path, "Join",   JS_NewCFunction(ctx, sys_file_join, "Join", 2));
+    /* Absolute(path) -> string
+     *   the path resolved against the working directory
+     */
+    JS_SetPropertyStr(ctx, path, "Absolute",
+                      JS_NewCFunction(ctx, sys_file_absolute, "Absolute", 1));
+    /* IsAbsolute(path) -> boolean
+     *   whether the path stands on its own, by the **platform's** rule and not
+     *   by a leading slash: `/x` on POSIX; `C:\x`, `C:/x` and a UNC share on
+     *   Windows, where `C:` and `C:x` are drive-relative. Purely lexical, so a
+     *   path that does not exist yet answers like any other
+     */
+    JS_SetPropertyStr(ctx, path, "IsAbsolute",
+                      JS_NewCFunction(ctx, sys_file_is_absolute, "IsAbsolute", 1));
+    /* Within(path, root) -> boolean
+     *   whether `path` is `root` or under it, by whole path components —
+     *   `/a/proj2` is **not** inside `/a/proj`
+     */
+    JS_SetPropertyStr(ctx, path, "Within",
+                      JS_NewCFunction(ctx, sys_file_within, "Within", 2));
+    /* Relative(path, root) -> string
+     *   `path` with `root` taken off, written with `/` on every platform; the
+     *   path unchanged when there is no relative spelling, and `""` for the
+     *   root itself
+     */
+    JS_SetPropertyStr(ctx, path, "Relative",
+                      JS_NewCFunction(ctx, sys_file_relative, "Relative", 2));
+    /* IsExtension(path, ext) -> boolean
+     *   whether the name ends in that extension, **case-insensitively**.
+     *   `"js"` and `".js"` are both taken, and a suffix like `"tar.gz"` is
+     *   refused: the extension is what
+     *   [`Extension`](docs/reference/globals/Path.md) answers, which
+     *   stops at the last dot
+     */
+    JS_SetPropertyStr(ctx, path, "IsExtension",
+                      JS_NewCFunction(ctx, sys_file_is_extension, "IsExtension", 2));
+
     /* One line each and not a loop over a table of names: the signature
      * comment above a line is what the IDE's completion shows, and a loop has
      * nowhere to write four of them. */
     /* Name(path) -> string
      *   `/a/b/c.js` → `c.js`
      */
-    JS_SetPropertyStr(ctx, file, "Name",
+    JS_SetPropertyStr(ctx, path, "Name",
                       JS_NewCFunctionMagic(ctx, sys_path_part, "Name", 1,
                                            JS_CFUNC_generic_magic, BTA_PATH_NAME));
     /* Parent(path) -> string
      *   `/a/b/c.js` → `/a/b`: the folder the path is in. Was
-     *   `File.Directory`, which read as the `Directory` global
+     *   `File.Parent`, and before it `File.Directory`, which read as the
+     *   `Directory` global
      */
-    JS_SetPropertyStr(ctx, file, "Parent",
+    JS_SetPropertyStr(ctx, path, "Parent",
                       JS_NewCFunctionMagic(ctx, sys_path_part, "Parent", 1,
                                            JS_CFUNC_generic_magic, BTA_PATH_DIR));
     /* Extension(path) -> string
      *   `js` — no dot, `""` when there is none
      */
-    JS_SetPropertyStr(ctx, file, "Extension",
+    JS_SetPropertyStr(ctx, path, "Extension",
                       JS_NewCFunctionMagic(ctx, sys_path_part, "Extension", 1,
                                            JS_CFUNC_generic_magic, BTA_PATH_EXT));
     /* Stem(path) -> string
      *   `/a/b/c.js` → `c`: the name without its extension. Was
-     *   `File.BaseName`, which everywhere else is the name *with* it
+     *   `File.Stem`, and before it `File.BaseName`, which everywhere else is
+     *   the name *with* it
      */
-    JS_SetPropertyStr(ctx, file, "Stem",
+    JS_SetPropertyStr(ctx, path, "Stem",
                       JS_NewCFunctionMagic(ctx, sys_path_part, "Stem", 1,
                                            JS_CFUNC_generic_magic, BTA_PATH_STEM));
-    JS_SetPropertyStr(ctx, global, "File", file);
+    JS_SetPropertyStr(ctx, global, "Path", path);
 
     JSValue hash = JS_NewObject(ctx);
     JS_SetPropertyFunctionList(ctx, hash, hash_props, G_N_ELEMENTS(hash_props));

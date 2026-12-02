@@ -156,7 +156,7 @@ export class FormFiles {
      * that the one caller needing the name read back out of. */
     writeForm(where, kind = "Form", useNamespace) {
         const folder = folderOf(where);
-        const name   = File.Stem(where);
+        const name   = Path.Stem(where);
 
         if (!CLASS_NAME.IsMatch(name)) {
             Message.Error("\"{0}\" is not usable as a class name.", name);
@@ -196,14 +196,14 @@ export class FormFiles {
 
         const formFile = inFolder(folder, `${name}.form`);
         const jsFile   = inFolder(folder, `${name}.js`);
-        const formPath = File.Join(this.ide.project, formFile);
-        const jsPath   = File.Join(this.ide.project, jsFile);
+        const formPath = Path.Join(this.ide.project, formFile);
+        const jsPath   = Path.Join(this.ide.project, jsFile);
 
         if (File.Exists(formPath) || File.Exists(jsPath)) {
             Message.Error("The project already has a {0}.", name);
             return null;
         }
-        if (folder) Directory.Make(File.Join(this.ide.project, folder));
+        if (folder) Directory.Make(Path.Join(this.ide.project, folder));
 
         /* A component has no title: it is not a window.  Everything else about
          * the two files is the same, which is the point of a component. */
@@ -291,7 +291,7 @@ export class FormFiles {
      */
     writeModule(where, useNamespace) {
         const folder = folderOf(where);
-        const name   = File.Stem(where);
+        const name   = Path.Stem(where);
 
         if (!CLASS_NAME.IsMatch(name)) {
             Message.Error("\"{0}\" is not usable as a class name.", name);
@@ -314,13 +314,13 @@ export class FormFiles {
         }
 
         const jsFile = inFolder(folder, `${name}.js`);
-        const jsPath = File.Join(this.ide.project, jsFile);
+        const jsPath = Path.Join(this.ide.project, jsFile);
 
         if (File.Exists(jsPath)) {
             Message.Error("The project already has a {0}.", jsFile);
             return null;
         }
-        if (folder) Directory.Make(File.Join(this.ide.project, folder));
+        if (folder) Directory.Make(Path.Join(this.ide.project, folder));
 
         File.Save(jsPath, this.classSource(name, ns, "Module"));
 
@@ -384,13 +384,13 @@ export class FormFiles {
             this.ide.renamePrompt = AskForm.prompt(
                 Locale.Text("Rename form"),
                 Locale.Text("New class name (a folder moves it):"),
-                File.Stem(file),
+                Path.Stem(file),
                 (name) => this.renameForm(this.ide.qualifiedName(file), name));
         } else {
             this.ide.renamePrompt = AskForm.prompt(
                 Locale.Text("Rename file"),
                 Locale.Text("New name (a folder moves it):"),
-                File.Name(this.ide.activeFile),
+                Path.Name(this.ide.activeFile),
                 (name) => this.renameFile(this.ide.activeFile, name));
         }
     }
@@ -409,11 +409,11 @@ export class FormFiles {
         /* Everything below works on the short name -- what the class is called
          * in its own file -- and on the qualified one, which is what a .form
          * and project.btp use for it. */
-        const oldName = File.Stem(oldFormFile);
+        const oldName = Path.Stem(oldFormFile);
 
         /* A bare name renames in place; one with a folder moves the pair as
          * well, which is the only sane reading of typing a path in there. */
-        const newName   = File.Stem(target);
+        const newName   = Path.Stem(target);
         const newFolder = target.includes("/") ? folderOf(target)
                                                : folderOf(oldFormFile);
 
@@ -430,7 +430,7 @@ export class FormFiles {
         const newJsFile   = inFolder(newFolder, `${newName}.js`);
 
         if (newFormFile === oldFormFile) return true;
-        if (File.Exists(File.Join(this.ide.project, newFormFile))) {
+        if (File.Exists(Path.Join(this.ide.project, newFormFile))) {
             Message.Error("{0} already exists.", newFormFile);
             return false;
         }
@@ -441,7 +441,7 @@ export class FormFiles {
         const formState = this.ide.openTabs.get(oldFormFile);
         if (formState && this.ide.tabs.dirtyOf(oldFormFile, formState) &&
             !this.ide.tabs.saveAllDirty([oldFormFile])) return false;
-        if (newFolder) Directory.Make(File.Join(this.ide.project, newFolder));
+        if (newFolder) Directory.Make(Path.Join(this.ide.project, newFolder));
 
         /*
          * **A move does not change a namespace.** It used to: moving a file
@@ -464,8 +464,8 @@ export class FormFiles {
             return false;
         }
 
-        const oldForm = File.Join(this.ide.project, oldFormFile);
-        const newForm = File.Join(this.ide.project, newFormFile);
+        const oldForm = Path.Join(this.ide.project, oldFormFile);
+        const newForm = Path.Join(this.ide.project, newFormFile);
 
         const node = File.LoadJson(oldForm);
         node.class = newFull;
@@ -484,8 +484,8 @@ export class FormFiles {
         const oldJsFile = sibling(oldFormFile, "js");
         const hasJs     = this.ide.files.includes(oldJsFile);
         if (hasJs) {
-            const oldJs = File.Join(this.ide.project, oldJsFile);
-            const newJs = File.Join(this.ide.project, newJsFile);
+            const oldJs = Path.Join(this.ide.project, oldJsFile);
+            const newJs = Path.Join(this.ide.project, newJsFile);
 
             File.Save(newJs, retext(File.Load(oldJs)));
             File.Delete(oldJs);
@@ -534,9 +534,9 @@ export class FormFiles {
         const touched = [];
 
         for (const file of this.ide.files) {
-            if (file === skip || !File.IsExtension(file, "form")) continue;
+            if (file === skip || !Path.IsExtension(file, "form")) continue;
 
-            const path = File.Join(this.ide.project, file);
+            const path = Path.Join(this.ide.project, file);
             let root;
             try {
                 root = File.LoadJson(path);
@@ -588,9 +588,9 @@ export class FormFiles {
     warnDanglingReferences(oldName, newName) {
         const pattern = new Regex(`\\b${Regex.Escape(oldName)}\\b`);
         const guilty  = this.ide.files.filter((f) =>
-            File.IsExtension(f, "js") &&
-            File.Stem(f) !== oldName &&
-            pattern.IsMatch(File.Load(File.Join(this.ide.project, f))));
+            Path.IsExtension(f, "js") &&
+            Path.Stem(f) !== oldName &&
+            pattern.IsMatch(File.Load(Path.Join(this.ide.project, f))));
 
         if (guilty.length) {
             this.ide.log(Locale.Text("Careful: {0} still name {1}\n", guilty.join(", "), oldName));
@@ -605,22 +605,22 @@ export class FormFiles {
         const newFile = target.includes("/") ? target
                                              : inFolder(folderOf(oldFile), target);
 
-        if (!File.Name(newFile).includes(".") ||
+        if (!Path.Name(newFile).includes(".") ||
             newFile.split("/").slice(0, -1).some((part) => !FOLDER_NAME.IsMatch(part))) {
             Message.Error("\"{0}\" is not usable as a file name.", target);
             return false;
         }
         if (newFile === oldFile) return true;
-        if (File.Exists(File.Join(this.ide.project, newFile))) {
+        if (File.Exists(Path.Join(this.ide.project, newFile))) {
             Message.Error("{0} already exists.", newFile);
             return false;
         }
 
         const intoFolder = folderOf(newFile);
-        if (intoFolder) Directory.Make(File.Join(this.ide.project, intoFolder));
+        if (intoFolder) Directory.Make(Path.Join(this.ide.project, intoFolder));
 
-        File.Rename(File.Join(this.ide.project, oldFile),
-                    File.Join(this.ide.project, newFile));
+        File.Rename(Path.Join(this.ide.project, oldFile),
+                    Path.Join(this.ide.project, newFile));
         this.ide.renameSource(oldFile, newFile);
 
         this.ide.renameTab(oldFile, newFile);
@@ -657,17 +657,17 @@ export class FormFiles {
         for (const file of this.ide.files) {
             if (folderOf(file)) continue;               /* somebody's own folder */
 
-            const ext = File.Extension(file).toLowerCase();
+            const ext = Path.Extension(file).toLowerCase();
 
             if (ext === "form") {
                 const folder = this.ide.components.some((c) => c.file === file)
                     ? COMPONENT_DIR : FORM_DIR;
                 plan.push({ file, pair: true,
-                            to: inFolder(folder, File.Stem(file)) });
+                            to: inFolder(folder, Path.Stem(file)) });
             } else if (ext === "js" &&
                        !this.ide.files.includes(sibling(file, "form"))) {
                 plan.push({ file, pair: false,
-                            to: inFolder(MODULE_DIR, File.Name(file)) });
+                            to: inFolder(MODULE_DIR, Path.Name(file)) });
             }
         }
         return plan;
@@ -750,7 +750,7 @@ export class FormFiles {
         const trashed = [], stuck = [];
 
         for (const name of targets) {
-            const path = File.Join(this.ide.project, name);
+            const path = Path.Join(this.ide.project, name);
             if (!File.Exists(path)) {
                 trashed.push(name);      /* already gone: only the tab and the source list */
                 continue;
@@ -786,7 +786,7 @@ export class FormFiles {
 
         for (const name of targets) {
             try {
-                File.Delete(File.Join(this.ide.project, name));
+                File.Delete(Path.Join(this.ide.project, name));
                 gone.push(name);
             } catch (e) {
                 failed.push(`${name}: ${e.message}`);
@@ -804,7 +804,7 @@ export class FormFiles {
         if (!names.length) return;
 
         for (const name of names)
-            if (File.IsExtension(name, "js")) this.ide.dropSource(name);
+            if (Path.IsExtension(name, "js")) this.ide.dropSource(name);
 
         /* Close the tabs of what was deleted before re-listing the tree. */
         for (const name of names) this.ide.closeTabByName(name, /* force */ true);
@@ -835,8 +835,8 @@ export class FormFiles {
      * suffix is still a single word with no `_` in it, which no event has.
      */
     renameHandlers(formPath, oldName, newName, events) {
-        const jsPath = File.Join(File.Parent(formPath),
-                                 `${File.Stem(formPath)}.js`);
+        const jsPath = Path.Join(Path.Parent(formPath),
+                                 `${Path.Stem(formPath)}.js`);
         if (!File.Exists(jsPath)) return 0;
 
         const quoted  = Regex.Escape(oldName);
@@ -850,7 +850,7 @@ export class FormFiles {
 
         /* Counted on the text the user is looking at: the file and the tab can
          * differ, and the log line is about what changed where they will read. */
-        this.ide.tabs.rewriteSource(File.Relative(jsPath, this.ide.project), (source) => {
+        this.ide.tabs.rewriteSource(Path.Relative(jsPath, this.ide.project), (source) => {
             moved = 0;
             /* The bare names first, at the positions the compiler resolved:
              * a local, a static member, a constructor and a string are not
@@ -884,7 +884,7 @@ export class FormFiles {
     formScopeOf(formPath) {
         let root;
         try {
-            root = File.LoadJson(File.Absolute(formPath));
+            root = File.LoadJson(Path.Absolute(formPath));
         } catch (e) {
             return null;
         }
@@ -901,7 +901,7 @@ export class FormFiles {
         walk(root.children);
         walk(root.components);
         return {
-            Class: typeof root.class === "string" ? root.class : File.Stem(formPath),
+            Class: typeof root.class === "string" ? root.class : Path.Stem(formPath),
             Names: names,
         };
     }
@@ -951,7 +951,7 @@ export class FormFiles {
         const state  = this.ide.openTabs.get(jsName);
         if (state && state.editor) return state.editor.Text;
 
-        const jsPath = File.Join(this.ide.project, jsName);
+        const jsPath = Path.Join(this.ide.project, jsName);
         return File.Exists(jsPath) ? File.Load(jsPath) : "";
     }
 
@@ -990,9 +990,9 @@ export class FormFiles {
     openHandler(controlName, eventName) {
         if (!this.ide.designing || !this.ide.activeFile) return false;
 
-        const base   = File.Stem(this.ide.activeFile);   /* the class's name */
+        const base   = Path.Stem(this.ide.activeFile);   /* the class's name */
         const jsName = sibling(this.ide.activeFile, "js");
-        const jsPath = File.Join(this.ide.project, jsName);
+        const jsPath = Path.Join(this.ide.project, jsName);
 
         if (!File.Exists(jsPath)) {
             Message.Error("{0} does not exist, there is nowhere to write the handler.", jsName);

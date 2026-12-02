@@ -463,7 +463,7 @@ export class Session {
 
         for (const one of saved.files) {
             const name = one && typeof one.name === "string" ? one.name : "";
-            if (!name || !File.Exists(File.Join(dir, name))) continue;
+            if (!name || !File.Exists(Path.Join(dir, name))) continue;
 
             /*
              * One file that cannot be opened must not take the project with it.

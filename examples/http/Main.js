@@ -188,13 +188,13 @@ function file(req) {
     if (rel === "") {
         let out = "<html><body><ul>";
         for (const f of Directory.Files(root, { Recursive: true })) {
-            const name = File.Relative(f, root);
+            const name = Path.Relative(f, root);
             out += `<li><a href="/files/${name}">${name}</a></li>`;
         }
         req.Answer(200, `${out}</ul></body></html>`, { ContentType: "text/html" });
         return;
     }
-    const path = File.Join(root, rel);
+    const path = Path.Join(root, rel);
     if (!File.Exists(path) || File.IsDir(path)) {
         req.Answer(404, `no ${rel}`);
         return;

@@ -103,7 +103,7 @@ export class Live {
 
         const ide  = this.ide;
         const name = ide.activeFile;
-        if (!name || !File.IsExtension(name, "js")) return;
+        if (!name || !Path.IsExtension(name, "js")) return;
         if (!ide.Editor) return;
 
         /* One pause means one pass over the file, however many readers it has.

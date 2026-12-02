@@ -153,7 +153,7 @@ export class Document {
 
         /* Relative to the document and then made relative to the project, which
          * is the name every other part of the IDE calls a file by. */
-        const target = File.Absolute(File.Join(File.Parent(this.path),
+        const target = Path.Absolute(Path.Join(Path.Parent(this.path),
                                                href.replace(/#.*$/, "")));
         if (!File.Exists(target)) {
             this.ide.log(Locale.Text("{0}: {1} is not here\n", text, href));
@@ -163,9 +163,9 @@ export class Document {
         /* Inside the project it has a name -- the one the tree calls it by --
          * and that is what a tab is opened with. Outside it there is no name
          * and no tab: the IDE opens one project at a time. */
-        const root = this.ide.project ? File.Absolute(this.ide.project) : "";
-        const name = root && File.Within(target, root)
-                        ? File.Relative(target, root) : "";
+        const root = this.ide.project ? Path.Absolute(this.ide.project) : "";
+        const name = root && Path.Within(target, root)
+                        ? Path.Relative(target, root) : "";
 
         if (name && TabSet.opensInTab(name) && this.ide.opensAsText(name)) {
             this.ide.openInTab(name);

@@ -59,12 +59,12 @@ export class Binding {
         const out = [];
 
         for (const file of this.ide.classes.files)
-            if (File.IsExtension(file, "json")) out.push(file);
+            if (Path.IsExtension(file, "json")) out.push(file);
 
         for (const file of this.ide.classes.files) {
-            if (!File.IsExtension(file, "conn")) continue;
+            if (!Path.IsExtension(file, "conn")) continue;
 
-            const name = File.Stem(file);
+            const name = Path.Stem(file);
             for (const table of this.tablesOf(file))
                 out.push(`${name}.${table}`);
         }
@@ -83,7 +83,7 @@ export class Binding {
      */
     tablesOf(file) {
         const conn = this.read(file, () => {
-            const doc = File.LoadJson(File.Join(this.ide.project, file));
+            const doc = File.LoadJson(Path.Join(this.ide.project, file));
             return doc && (doc.path || doc.kind === "odbc") ? doc : null;
         });
         if (!conn) return [];
@@ -110,7 +110,7 @@ export class Binding {
             return names;
         }
 
-        const dbPath = File.Join(this.ide.project, conn.path);
+        const dbPath = Path.Join(this.ide.project, conn.path);
         const info   = File.Info(dbPath);
         const stamp  = info && info.Modified
                            ? `${info.Modified.getTime()}:${info.Size}` : "";
@@ -145,12 +145,12 @@ export class Binding {
         const seen = [];
 
         for (const file of this.ide.classes.files) {
-            if (!File.IsExtension(file, "record")) continue;
+            if (!Path.IsExtension(file, "record")) continue;
 
             const doc = this.shapeIn(file);
             if (!doc) continue;
 
-            const name = doc.class || File.Stem(file);
+            const name = doc.class || Path.Stem(file);
             if (seen.includes(name)) continue;
             seen.push(name);
             /* `Dictionary.Keys` and not `Object.keys`: the latter is a hatch,
@@ -159,7 +159,7 @@ export class Binding {
         }
 
         for (const file of this.ide.classes.files) {
-            if (!File.IsExtension(file, "js")) continue;
+            if (!Path.IsExtension(file, "js")) continue;
 
             const said = this.declaredIn(file);
             if (!said) continue;
@@ -188,7 +188,7 @@ export class Binding {
      */
     shapeIn(file) {
         const said = this.read(file, () => {
-            const doc = File.LoadJson(File.Join(this.ide.project, file));
+            const doc = File.LoadJson(Path.Join(this.ide.project, file));
             if (!doc || doc.format !== RECORD_FORMAT) return null;
             return { class: doc.class, fields: doc.fields || {} };
         });
@@ -207,7 +207,7 @@ export class Binding {
      */
     declaredIn(file) {
         const said = this.read(file, () => {
-            const code = File.Load(File.Join(this.ide.project, file));
+            const code = File.Load(Path.Join(this.ide.project, file));
 
             const found = DECLARES_RECORD.Match(code);
             if (!found) return null;
@@ -303,7 +303,7 @@ export class Binding {
      * it cannot tell apart almost always differ in length.
      */
     read(file, say) {
-        const path  = File.Join(this.ide.project, file);
+        const path  = Path.Join(this.ide.project, file);
         const info  = File.Info(path);
         const stamp = info && info.Modified
                           ? `${info.Modified.getTime()}:${info.Size}` : "";

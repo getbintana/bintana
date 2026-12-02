@@ -196,7 +196,7 @@ class Board extends Form {
         const was = Settings.Get("size", null);
         if (was) this.Resize(was.width, was.height);
 
-        this.model = new BoardData(File.Join(Application.DataDirectory, "kanban.json"));
+        this.model = new BoardData(Path.Join(Application.DataDirectory, "kanban.json"));
         this.priNames = new Task().PropertyOptions("Priority");
 
         this.model.load();

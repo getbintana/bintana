@@ -163,8 +163,8 @@ export class Runner {
         /* In the temporary directory and not the project: a capture is a
          * measurement of one run, not a file of the program. */
         this.capture = profile
-            ? File.Join(Environment.TempDirectory,
-                        `${File.Name(ide.project)}-${Date.now()}.syscap`)
+            ? Path.Join(Environment.TempDirectory,
+                        `${Path.Name(ide.project)}-${Date.now()}.syscap`)
             : null;
         const options = this.capture ? [...this.options(), "--profile", this.capture]
                                      : this.options();
@@ -465,11 +465,11 @@ export class Runner {
         /* Tabs are keyed by the name relative to the project, which is what the
          * file tree and `openInTab` both speak. */
         let name = path;
-        if (File.IsAbsolute(path)) {
-            if (!File.Within(path, ide.project)) return false;
-            name = File.Relative(path, ide.project);
+        if (Path.IsAbsolute(path)) {
+            if (!Path.Within(path, ide.project)) return false;
+            name = Path.Relative(path, ide.project);
         }
-        if (!File.Exists(File.Join(ide.project, name))) return false;
+        if (!File.Exists(Path.Join(ide.project, name))) return false;
         if (!ide.openInTab(name)) return false;
 
         /* A .form opens in the designer, which has no lines to go to. */
@@ -503,8 +503,8 @@ export class Runner {
             const path = at[1];
             /* Ours, or the runtime's? Only the first question has an answer the
              * IDE can act on. */
-            if (File.IsAbsolute(path) &&
-                !File.Within(path, this.ide.project)) continue;
+            if (Path.IsAbsolute(path) &&
+                !Path.Within(path, this.ide.project)) continue;
             return { path, line: Number(at[2]) };
         }
         return null;
@@ -555,6 +555,6 @@ export class Runner {
     /* A path the traceback named, as a tab is keyed. Absolute is what a
      * traceback writes; relative is what everything in this IDE speaks. */
     relative(path) {
-        return File.Relative(path, this.ide.project);
+        return Path.Relative(path, this.ide.project);
     }
 }

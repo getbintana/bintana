@@ -46,7 +46,7 @@ export class ClassForm extends Form {
      * would quietly rewrite somebody's rule into less than it was.
      */
     static edit(project, name, onSaved) {
-        const path  = File.Join(project, SHEET);
+        const path  = Path.Join(project, SHEET);
         const text  = File.Exists(path) ? File.Load(path) : "";
         const props = name ? Sheet.owned(text, name) : {};
 

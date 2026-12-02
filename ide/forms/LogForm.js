@@ -38,7 +38,7 @@ export class LogForm extends Form {
 
         const win = new LogForm();
         win.ide = ide;
-        win.Text = Locale.Text("History -- {0}", File.Name(ide.project));
+        win.Text = Locale.Text("History -- {0}", Path.Name(ide.project));
         win.setup();
         openLog = win;
         win.Show();
@@ -164,7 +164,7 @@ export class LogForm extends Form {
     languageOf(path) {
         const by = { js: "js", json: "json", btp: "json", form: "json", css: "css",
                      md: "markdown", c: "c", h: "c", sh: "sh" };
-        return by[File.Extension(path).toLowerCase()] || "";
+        return by[Path.Extension(path).toLowerCase()] || "";
     }
 
     /* --- events -------------------------------------------------------------- */

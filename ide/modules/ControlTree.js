@@ -172,7 +172,7 @@ export class ControlTree {
     formLabel() {
         const d    = this.designer;
         const name = (d.root && d.root.class) ||
-                     File.Stem(d.path || "") || "Form";
+                     Path.Stem(d.path || "") || "Form";
         return `${name} (Form)`;
     }
 

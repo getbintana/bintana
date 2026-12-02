@@ -31,21 +31,21 @@
  */
 function candidates() {
     const ide = Application.Directory;
-    const bin = File.Parent(Application.Executable);
+    const bin = Path.Parent(Application.Executable);
 
     return [
         /* the IDE running from the source tree: <repo>/ide -> <repo>/docs.
          * Empty once the reference lives in `bintana-docs`, and kept for the
          * checkouts and installs that still carry it there. */
-        File.Join(File.Parent(ide), "docs", "reference"),
+        Path.Join(Path.Parent(ide), "docs", "reference"),
         /* one hop from the binary, which is the same tree from anywhere else in
          * it: <repo>/build/bintana -> <repo>/docs. It is what makes the help
          * findable from a project that is not the IDE, and from the suite */
-        File.Join(File.Parent(bin), "docs", "reference"),
+        Path.Join(Path.Parent(bin), "docs", "reference"),
         /* installed: the `bintana-docs` package. The runtime installs no
          * `docs/` of its own any more, so `share/doc/bintana` is not asked. */
-        File.Join(File.Parent(File.Parent(ide)), "doc", "bintana-docs", "docs", "reference"),
-        File.Join(File.Parent(bin), "share", "doc", "bintana-docs", "docs", "reference"),
+        Path.Join(Path.Parent(Path.Parent(ide)), "doc", "bintana-docs", "docs", "reference"),
+        Path.Join(Path.Parent(bin), "share", "doc", "bintana-docs", "docs", "reference"),
         "/usr/share/doc/bintana-docs/docs/reference",
     ];
 }
@@ -162,7 +162,7 @@ export class HelpForm extends Form {
         if (!root || !name) return "";
 
         for (const section of SECTIONS) {
-            const path = File.Join(root, section.key, `${name}.md`);
+            const path = Path.Join(root, section.key, `${name}.md`);
             if (File.Exists(path)) return path;
         }
         return "";
@@ -183,7 +183,7 @@ export class HelpForm extends Form {
             return;
         }
         this.fill();
-        this.go(File.Join(this.root, "README.md"));
+        this.go(Path.Join(this.root, "README.md"));
     }
 
     /* The tree of a reference built from the runtime: the same two sections, a
@@ -255,14 +255,14 @@ export class HelpForm extends Form {
         this.byKey = {};
 
         for (const section of SECTIONS) {
-            const dir = File.Join(this.root, section.key);
+            const dir = Path.Join(this.root, section.key);
             if (!File.IsDir(dir)) continue;
 
             Pages.Add(`cat:${section.key}`, this.sectionTitle(section.key), "",
                            "folder-documents-symbolic");
 
             for (const path of Directory.Files(dir, "*.md"))
-                Pages.Add(path, File.Stem(path), `cat:${section.key}`,
+                Pages.Add(path, Path.Stem(path), `cat:${section.key}`,
                                "text-x-generic-symbolic");
         }
         Pages.ExpandAll();
@@ -288,8 +288,8 @@ export class HelpForm extends Form {
         BtnBack.Enabled = this.history.length > 0;
 
         Doc.Load(path);
-        LblWhere.Text = File.Name(path);
-        this.Text = Locale.Text("Reference -- {0}", File.Stem(path));
+        LblWhere.Text = Path.Name(path);
+        this.Text = Locale.Text("Reference -- {0}", Path.Stem(path));
 
         if (Pages.Exists(path)) {
             this.muted = true;
@@ -348,7 +348,7 @@ export class HelpForm extends Form {
              * Back a way of going round in circles between two pages. */
             this.current = back;
             Doc.Load(back);
-            LblWhere.Text = File.Name(back);
+            LblWhere.Text = Path.Name(back);
             if (Pages.Exists(back)) {
                 this.muted = true;
                 Pages.Key = back;
@@ -376,9 +376,9 @@ export class HelpForm extends Form {
             return true;
         }
 
-        const target = File.Absolute(File.Join(File.Parent(Doc.Path),
+        const target = Path.Absolute(Path.Join(Path.Parent(Doc.Path),
                                                href.replace(/#.*$/, "")));
-        if (File.Exists(target) && File.IsExtension(target, "md"))
+        if (File.Exists(target) && Path.IsExtension(target, "md"))
             return this.go(target);
 
         LblWhere.Text = `${text} -> ${href}`;

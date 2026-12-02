@@ -141,8 +141,8 @@ function nsis(args) {
         ctx = Nsis.Script(project, out, { Files: files, Schemes: schemes });
         Nsis.Stage(project, out, { Prefix: prefix || undefined, With: extra });
         if (!exe)
-            exe = File.Join(out, ctx.Setup);
-        Nsis.Build(ctx.Script, File.Absolute(exe));
+            exe = Path.Join(out, ctx.Setup);
+        Nsis.Build(ctx.Script, Path.Absolute(exe));
     } catch (e) {
         Console.WriteLine(`pack: ${e.message}`);
         Application.Quit(1);
@@ -156,7 +156,7 @@ function nsis(args) {
         Console.WriteLine(`icon:    ${ctx.Icon}`);
     if (ctx.Note)
         Console.WriteLine(`note:    ${ctx.Note}`);
-    Console.WriteLine(`setup:   ${File.Absolute(exe)}`);
+    Console.WriteLine(`setup:   ${Path.Absolute(exe)}`);
     carries(Package.dataFiles(project));
     Application.Quit(0);
 }

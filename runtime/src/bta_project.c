@@ -801,7 +801,7 @@ GPtrArray *bta_project_sources(JSContext *ctx, const char *dir,
 
 /* `path` is inside the directory `root` -- a helper project may not be the
  * application itself, nor a `..` that climbed out of it.  Lexical, like
- * `File.Within`: an application's own manifest is not a security boundary, and
+ * `Path.Within`: an application's own manifest is not a security boundary, and
  * the OS prompt is. */
 bool bta_path_inside(const char *path, const char *root)
 {

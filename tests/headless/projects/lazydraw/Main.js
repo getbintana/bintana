@@ -30,5 +30,5 @@ function Main() {
         Console.WriteLine(`cairo after: ${cairoMapped()}`);
     };
     t.Error = (e) => Console.WriteLine(`the worker failed: ${e}`);
-    t.Start(File.Join(Application.Directory, "..", "draw", "mark.png"));
+    t.Start(Path.Join(Application.Directory, "..", "draw", "mark.png"));
 }

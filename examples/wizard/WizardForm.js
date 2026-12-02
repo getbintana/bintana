@@ -162,8 +162,8 @@ class WizardForm extends Form {
 
     finish() {
         const path = this.test
-            ? File.Join(Environment.TempDirectory, `wizard-selftest-${Environment.ProcessId}.json`)
-            : File.Join(Application.DataDirectory, "signup.json");
+            ? Path.Join(Environment.TempDirectory, `wizard-selftest-${Environment.ProcessId}.json`)
+            : Path.Join(Application.DataDirectory, "signup.json");
         File.SaveJson(path, this.signup);
         this.saved = path;
         if (!this.test) Message.Info("Signed up. What was sent is in\n{0}", path);

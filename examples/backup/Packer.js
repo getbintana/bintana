@@ -33,14 +33,14 @@ class Packer extends Task {
 
         for (let i = 0; i < files.length; i++) {
             const path = files[i];
-            const rel  = File.Relative(path, msg.src);
-            const out  = File.Join(msg.dst, `${rel}.gz`);
+            const rel  = Path.Relative(path, msg.src);
+            const out  = Path.Join(msg.dst, `${rel}.gz`);
             const size = File.Info(path).Size;
             let   ok   = false;
             let   packed = 0;
 
             try {
-                Directory.Make(File.Parent(out));
+                Directory.Make(Path.Parent(out));
                 packed = Gzip.CompressFile(path, out);
                 ok = this.readBack(path, out);
             } catch (e) {

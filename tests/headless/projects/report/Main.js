@@ -6,7 +6,7 @@
  * class is not defined in this host, and the file still loads.
  */
 function Main() {
-    const dir = File.Join(Environment.TempDirectory,
+    const dir = Path.Join(Environment.TempDirectory,
                            `bta-report-${Environment.ProcessId}`);
     Directory.Make(dir);
 
@@ -24,7 +24,7 @@ function Main() {
     };
     d.Data = [{ T: "one" }, { T: "two" }, { T: "three" }];
 
-    const pdf = File.Join(dir, "report.pdf");
+    const pdf = Path.Join(dir, "report.pdf");
     d.SavePdf(pdf);
     Console.WriteLine(`pages ${d.PageCount}`);
     Console.WriteLine(`pdf ${File.Info(pdf).Type}`);

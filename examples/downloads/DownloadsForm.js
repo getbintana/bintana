@@ -73,7 +73,7 @@ class DownloadsForm extends Form {
     running = 0;
 
     Form_Open() {
-        this.dir = File.Join(Environment.HomeDirectory, "Downloads", "bintana-downloads");
+        this.dir = Path.Join(Environment.HomeDirectory, "Downloads", "bintana-downloads");
         TxtUrl.Text = "https://httpbin.org/delay/8";
         LblStatus.Text = Locale.Text("Files are saved in {0}", this.dir);
         this.idle();
@@ -108,7 +108,7 @@ class DownloadsForm extends Form {
          * `Task.Limit`, say -- owes no answer, and a count taken before it
          * would keep Clear disabled for a download that never began. */
         try {
-            t.Start({ url, stall, path: File.Join(this.dir, nameOf(url, this.made)) },
+            t.Start({ url, stall, path: Path.Join(this.dir, nameOf(url, this.made)) },
                     this.all);
         } catch (e) {
             row.state.Text   = Locale.Text("failed: {0}", e.message);

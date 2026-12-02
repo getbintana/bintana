@@ -150,7 +150,7 @@ export class Strings {
         for (const name of Directory.List(dir)) {
             if (name.startsWith(".")) continue;
 
-            const path = File.Join(dir, name);
+            const path = Path.Join(dir, name);
             if (File.IsDir(path)) this.projectFiles(ext, path, out);
             else if (name.endsWith(ext)) out.push(path);
         }
@@ -174,7 +174,7 @@ export class Strings {
     /* --- the declarative half, which is most of it ----------------------- */
 
     fromForm(path) {
-        const rel = File.Relative(path, this.ide.project);
+        const rel = Path.Relative(path, this.ide.project);
         let   root;
 
         try {
@@ -313,7 +313,7 @@ export class Strings {
     /* --- the code half, which is the exception -------------------------- */
 
     fromSource(path) {
-        const rel = File.Relative(path, this.ide.project);
+        const rel = Path.Relative(path, this.ide.project);
         const src = File.Load(path);
 
         /* **What a comment shows is an example, not a call.** `AskForm.js`
