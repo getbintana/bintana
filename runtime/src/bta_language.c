@@ -30,7 +30,7 @@
  * be refused out loud because the silent version is the expensive one.
  *
  * **One table, read by two.** `bta_close_hatches` deletes from it and
- * `Application.Replacements` publishes it, so a name that is taken and a name
+ * `Runtime.Replacements` publishes it, so a name that is taken and a name
  * that says what to use instead cannot disagree -- there is no second list to
  * keep in step, which is the whole of why this is a table and not a list plus a
  * getter with the same entries typed again.
@@ -39,19 +39,19 @@
  * that thing in this language**, which is more use to a reader than being
  * pointed at a neighbour that does a different job. Every entry that has a
  * replacement has one that exists -- `Timer` and `Stopwatch` are in `rad.js`,
- * `Namespace` and `CheckSource` and `Regex` are installed here -- and no entry
+ * `Namespace` and `Source.Check` and `Regex` are installed here -- and no entry
  * points at a thing this runtime has never heard of.
  */
 /* A name that was taken away, and the sentence that says what to use instead.
  * The two halves are one row because the deletion and the sentence must not be
  * able to disagree: `bta_close_hatches` walks this, `reference_hint` reads it
- * when the engine reports a `ReferenceError`, and `Application.Replacements`
+ * when the engine reports a `ReferenceError`, and `Runtime.Replacements`
  * hands it out. */
 typedef struct { const char *name; const char *use; } BtaReplacement;
 
 /* The globals, and the raw scheduling primitives with them. */
 static const BtaReplacement bta_replacements[] = {
-    { "eval",  "Application.CheckSource(text) answers whether text would compile" },
+    { "eval",  "Source.Check(text) answers whether text would compile" },
     { "Function", "" },     /* the other way to turn a string into code */
     { "globalThis", "Namespace(\"Name\") publishes into the global scope" },
     { "Reflect", "" },      /* metaprogramming this language has no use for */
@@ -92,7 +92,7 @@ static const BtaReplacement bta_replacements[] = {
     { "print", "Console.WriteLine(...values) -- Console.Write leaves the line open" },
     /* The runtime's version was the one global in capitals with a prefix; it
      * is read beside the project's `Application.Version`, so it is there. */
-    { "BTA_VERSION", "Application.RuntimeVersion" },
+    { "BTA_VERSION", "Runtime.Version" },
     /*
      * **What a hand trained on the browser or on Node types first**, none of
      * which this language has. They were refused already -- never installed,
@@ -233,7 +233,7 @@ static const BtaReplacement bta_prototype_replacements[] = {
  * A rename with no trace costs whoever had the old name an afternoon: the
  * engine says `Text has no function Escape`, which is true and says nothing
  * about `EscapeMarkup`. These rows are published with the rest by
- * `Application.Replacements`, so `bintana check` names the new spelling before
+ * `Runtime.Replacements`, so `bintana check` names the new spelling before
  * a run, and `bta_member_replacement_for` lets the error report name it after
  * one. The old member is **gone**, not kept as an alias: two names for one verb
  * is what the renames were for removing.
@@ -287,6 +287,20 @@ static const BtaReplacement bta_renamed_members[] = {
     { "File.Within",      "Path.Within(path, root)" },
     { "File.IsAbsolute",  "Path.IsAbsolute(path)" },
     { "File.IsExtension", "Path.IsExtension(path, ext)" },
+    /* What the compiler answers about a text, and what the runtime answers
+     * about itself, are neither of them the program: `Application` keeps the
+     * program's identity, folders, forms and desktop. */
+    { "Application.CheckSource",    "Source.Check(text, [class], [names])" },
+    { "Application.Symbols",        "Source.Symbols(text)" },
+    { "Application.FreeNames",      "Source.FreeNames(text)" },
+    { "Application.FormUses",       "Source.FormUses(text, class, names)" },
+    { "Application.RuntimeVersion", "Runtime.Version" },
+    { "Application.Globals",        "Runtime.Globals()" },
+    { "Application.Parts",          "Runtime.Parts()" },
+    { "Application.Replacements",   "Runtime.Replacements()" },
+    { "Application.Libraries",      "Runtime.Libraries([project])" },
+    { "Application.LibraryPath",    "Runtime.LibraryPath(name, [project])" },
+    { "Application.Uses",           "Runtime.Uses([project])" },
 };
 
 /*
@@ -302,7 +316,7 @@ static const BtaReplacement bta_renamed_members[] = {
  * lists what a class has (`Widget.Members`, `Member`, `PropertyNames`, the
  * serialiser's walk in forms.js) skips a pair that is one function
  * (`bta_is_retired_accessor`), so a refusal is never offered, documented,
- * designed or saved. Published by `Application.Replacements` as
+ * designed or saved. Published by `Runtime.Replacements` as
  * `Owner.Old`, the same key a method's row has.
  *
  * `IsOpen` is the one word for "this resource is open now", as .NET and a
@@ -320,6 +334,8 @@ static const BtaRenamedProperty bta_renamed_properties[] = {
     { "Key",            "Open",       "Key.IsOpen" },
     { "WebSocket",      "Opened",     "WebSocket.IsOpen" },
     { "Widget",         "ColumnSpan", "Widget.GridColumnSpan" },
+    /* Not a class: the global object, which each host retires it on. */
+    { "Application",    "RuntimeVersion", "Runtime.Version" },
 };
 
 static JSValue retired_property(JSContext *ctx, JSValueConst this_val,
@@ -412,7 +428,7 @@ const char *bta_member_replacement_for(const char *owner, const char *member,
  *
  * The engine asks it while it builds the error, so a `catch` that shows
  * `e.message` gets the sentence that used to arrive only on the terminal. The
- * table is the same one `Application.Replacements` publishes and
+ * table is the same one `Runtime.Replacements` publishes and
  * `bta_close_hatches` deletes from -- a name and what to write instead cannot
  * disagree. A `""` use is a deliberate answer, not a gap.
  */
@@ -447,10 +463,10 @@ const char *bta_replacement_for(const char *name)
     return NULL;
 }
 
-/* The bag `Application.Replacements` answers with, built from the two tables.
+/* The bag `Runtime.Replacements` answers with, built from the two tables.
  * A **verb** and not a read-only property, and it is the shape every "give me
- * the list this runtime has" answer already has -- `Application.Globals()`,
- * `Application.Libraries()`, `Widget.Types()`, `Widget.EventNames()`. */
+ * the list this runtime has" answer already has -- `Runtime.Globals()`,
+ * `Runtime.Libraries()`, `Widget.Types()`, `Widget.EventNames()`. */
 JSValue bta_application_replacements(JSContext *ctx, JSValueConst this_val,
                                     int argc, JSValueConst *argv)
 {
@@ -495,7 +511,7 @@ JSValue bta_application_replacements(JSContext *ctx, JSValueConst this_val,
  * What goes, and why:
  *
  *   eval, Function   the two ways to turn a string into code.  Nothing in
- *                    Bintana does that; Application.CheckSource covers the one
+ *                    Bintana does that; Source.Check covers the one
  *                    honest use, which is asking whether text would compile.
  *                    Function.prototype.constructor is the same function by
  *                    another road, so it goes too.
@@ -765,7 +781,7 @@ void bta_close_hatches(JSContext *ctx)
     /*
      * The list the table above replaced, walked for the deletion itself. The
      * second column is not read here: it is published by
-     * `Application.Replacements`, off the same rows.
+     * `Runtime.Replacements`, off the same rows.
      */
     for (size_t i = 0; i < G_N_ELEMENTS(bta_replacements); i++)
         delete_named(ctx, global, bta_replacements[i].name);
@@ -774,7 +790,7 @@ void bta_close_hatches(JSContext *ctx)
      * And the two hooks `rad.js` captured, which were never language names and
      * so have no row in the table above: where a class's `.record` shape is
      * declared, and what a bare name resolves to.  Gone from here on, which is
-     * what keeps them out of `Application.Globals()` and out of the published
+     * what keeps them out of `Runtime.Globals()` and out of the published
      * surface. `formsHooks` is the graphical host's: the door forms.js hands C
      * its three hooks through, and a host that has no forms.js deletes a name
      * that is not there, which is not an error.
@@ -827,7 +843,7 @@ JSContext *bta_new_context(JSRuntime *rt)
     JS_SetReferenceHintHandler(rt, bta_reference_hint, NULL);
     /* `==`/`!=` compile to `===`/`!==`, and a `__proto__` key or member and
      * `using` are SyntaxErrors, on this runtime: fork patch 28, off in a bare QuickJS so its own tests
-     * still parse. On the runtime and not the context, so `CheckSource`, the
+     * still parse. On the runtime and not the context, so `Source.Check`, the
      * debugger's expressions and a worker's code are the same language. */
     JS_SetCuratedSyntax(rt, true);
 
@@ -971,7 +987,7 @@ void bta_class_of_name_init(JSContext *ctx, JSValueConst global)
  * is what is on the global object, which is also `Math`, `JSON`, `Date`, `Map`,
  * `Timer`, `File` and whatever a library installed. A completion engine wants
  * all of them, and a caller that wanted only the runtime's own can ask
- * `Application.Libraries()` beside it.
+ * `Runtime.Libraries()` beside it.
  */
 JSValue bta_application_globals(JSContext *ctx, JSValueConst this_val,
                                 int argc, JSValueConst *argv)

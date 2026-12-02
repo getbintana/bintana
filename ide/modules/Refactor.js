@@ -34,7 +34,7 @@
  * a file. */
 const REFACTOR_WORD = /^[A-Za-z_$][\w$]*$/;
 
-/* The kinds `Application.Symbols` reports that name something a rename can
+/* The kinds `Source.Symbols` reports that name something a rename can
  * move. `Variable` is not one: a local belongs to a scope this cannot see. A
  * `Static` is not either: it is reached as a member of its class, and the
  * receiver of `Class.Make` is not something this can attribute -- the same
@@ -151,7 +151,7 @@ export class Refactor {
      */
     bindingAt(source, word, at, symbols) {
         const line = Text.LineOf(source, at);
-        const syms = symbols || Application.Symbols(source);
+        const syms = symbols || Source.Symbols(source);
         const scopes = syms.filter((s) => s.Kind === "Scope" && s.End > 0)
                            .sort((a, b) => a.Line - b.Line);
 
@@ -302,7 +302,7 @@ export class Refactor {
                 if (here) return here;
 
                 if (this.shapeAt(source, where.at, word) === "this") {
-                    const syms  = Application.Symbols(source);
+                    const syms  = Source.Symbols(source);
                     const owner = this.classOfUse(source, line, syms);
 
                     /* `this.name` in a static method is the class's own field,
@@ -351,7 +351,7 @@ export class Refactor {
      * instance's, and is marked so a field rename can leave it alone.
      */
     classOfUse(source, line, symbols) {
-        const syms   = symbols || Application.Symbols(source);
+        const syms   = symbols || Source.Symbols(source);
         const scopes = syms.filter((s) => s.Kind === "Scope" &&
                                           s.Line <= line && s.End >= line)
                            .sort((a, b) => b.Line - a.Line);
@@ -397,7 +397,7 @@ export class Refactor {
         if (source === null)
             return { Refused: `${decl.File} cannot be read.` };
 
-        const syms = Application.Symbols(source);
+        const syms = Source.Symbols(source);
         const taken = syms.find((s) => s.Name === to && s.Parent === decl.Parent &&
             (s.Kind === "Field" || REFACTOR_DECLS.includes(s.Kind)));
         if (taken)
@@ -459,7 +459,7 @@ export class Refactor {
         if (source === null) return new Map();
 
         const out = new Map();
-        for (const s of Application.Symbols(source))
+        for (const s of Source.Symbols(source))
             if (s.Name === word && REFACTOR_DECLS.includes(s.Kind))
                 out.set(s.Line, { kind: s.Kind, parent: s.Parent || "" });
 
@@ -575,7 +575,7 @@ export class Refactor {
             const source = this.sourceOf(where.file);
             if (source !== null) {
                 try {
-                    const symbols = Application.Symbols(source);
+                    const symbols = Source.Symbols(source);
                     const binding = this.bindingAt(source, word, where.at, symbols);
                     if (binding)
                         return this.renameLocal(where.file, source, word, to,
@@ -748,7 +748,7 @@ export class Refactor {
         const source = this.sourceOf(file);
         if (source === null) return false;
 
-        const syms = Application.Symbols(source);
+        const syms = Source.Symbols(source);
         if (!syms.some((s) => s.Kind === "Export" || s.Kind === "Import")) return false;
         return !syms.some((s) => s.Kind === "Export" && !s.From && s.Parent === word);
     }
@@ -800,7 +800,7 @@ export class Refactor {
                 let source;
                 try { source = File.Load(file); } catch (e) { continue; }
 
-                if (Application.Symbols(source).some(
+                if (Source.Symbols(source).some(
                         (s) => s.Name === word &&
                                (s.Kind === "Class" || s.Kind === "Function")))
                     return true;
@@ -822,7 +822,7 @@ export class Refactor {
         const source = this.sourceOf(name);
         if (source === null) return false;
 
-        for (const s of Application.Symbols(source)) {
+        for (const s of Source.Symbols(source)) {
             if (s.Kind === "Variable" && s.Name === word) return true;
             if (s.Kind === "Scope" &&
                 (s.Params || "").split(/[^A-Za-z0-9_$]+/).includes(word))

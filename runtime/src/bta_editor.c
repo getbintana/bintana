@@ -1720,7 +1720,7 @@ static GtkTextIter diag_line_end(GtkTextIter it)
  *     gutter and no word underlined;
  *   - an empty line underlines the last character of the nearest line above
  *     that has one, the same answer for the same error when the file ends
- *     with a line break (`CheckSource` then says line N+1, column 1).
+ *     with a line break (`Source.Check` then says line N+1, column 1).
  *
  * False when there is nothing to underline: an empty line with only empty
  * lines above it.

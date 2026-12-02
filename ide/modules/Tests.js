@@ -170,7 +170,7 @@ export class Tests {
 
     /*
      * `Class.method` of the test method the caret is in, or `""`. Asked of the
-     * parser (`Application.Symbols`): a method is a `Method` row with its class
+     * parser (`Source.Symbols`): a method is a `Method` row with its class
      * as `Parent`, and the function it opens is the `Scope` that starts on the
      * same line -- the lines it spans say whether the caret is inside.
      */
@@ -180,7 +180,7 @@ export class Tests {
         if (!ed || !/^tests\/.*Test\.js$/.test(file)) return "";
 
         let syms;
-        try { syms = Application.Symbols(ed.Text); } catch (e) { return ""; }
+        try { syms = Source.Symbols(ed.Text); } catch (e) { return ""; }
         const line = ed.Line;
         for (const m of syms) {
             if (m.Kind !== "Method" || !m.Name.startsWith("test")) continue;

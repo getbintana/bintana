@@ -541,7 +541,7 @@ read the way a field is, often and without thinking, so it answers from what
 is already there and never fails: `Application.Version`, `Connection.IsOpen`,
 `Timer.Delay`. A member that asks the system or the database, can block, can
 throw, or takes an argument is a method, even when it answers a list:
-`Connection.Tables()`, `Screen.Monitors()`, `Application.Globals()`. A setter
+`Connection.Tables()`, `Screen.Monitors()`, `Runtime.Globals()`. A setter
 that would only start an action is a method too. `Connection.Tables` was a
 read-only property until the 2026-12-01 audit, and the IDE carried a comment
 warning that it was "a property, not a verb", because every other "list what
@@ -577,7 +577,7 @@ from `Widget.Members`' `Kind`; for an instance (`doc.Signatures`) it cannot
 know the type, so the CHANGELOG says it.
 
 **A rename leaves a row behind.** Add `{ "Owner.Member", "the new spelling" }`
-to `bta_renamed_members` in `bta_language.c`. `Application.Replacements`
+to `bta_renamed_members` in `bta_language.c`. `Runtime.Replacements`
 publishes it, `bintana check` warns where the old name is written, and an
 uncaught `Text has no function Escape` names the new one. The old member is
 deleted, not kept as an alias.

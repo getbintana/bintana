@@ -301,7 +301,7 @@ class TaskWork extends Task {
         if (msg.mode === "dirs")
             return { id: Application.Id, config: Application.ConfigDirectory,
                      data: Application.DataDirectory, cache: Application.CacheDirectory,
-                     runtime: Application.RuntimeVersion };
+                     runtime: Runtime.Version };
 
         /* Bytes cross as base64 under a tag, and come back a Bytes. */
         if (msg.mode === "bytes")

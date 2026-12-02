@@ -132,7 +132,7 @@ static void report_error(JSContext *ctx, const char *msg, const char *stack)
  *
  * A program that typed `setTimeout` gets `setTimeout is not defined`, and that
  * is the whole of it -- while the word to write instead has been in the same
- * table, in the same file, since `Application.Replacements` was added. The
+ * table, in the same file, since `Runtime.Replacements` was added. The
  * identifier is in **one** place only, the message the engine built, so this
  * reads it back: the same bargain `check_position` strikes for the line and
  * column out of a `.stack`, and for the same reason -- there is no other door.
@@ -141,11 +141,11 @@ static void report_error(JSContext *ctx, const char *msg, const char *stack)
  * of the parse.
  *
  * **This is where a message is reported, not where a name is bound.** Nothing
- * here is installed on the global object, so `Application.Globals()` still
+ * here is installed on the global object, so `Runtime.Globals()` still
  * answers the truth, the completion popup does not offer a name that throws, and
  * the cost is paid exactly once -- where a person is about to read it. A program
  * that catches the error itself and prints `e.message` gets the engine's
- * sentence, which is the right one for a program: `Application.Replacements()` is
+ * sentence, which is the right one for a program: `Runtime.Replacements()` is
  * the door for that.
  *
  * **A `TypeError` for a member is read the same way** since the members this

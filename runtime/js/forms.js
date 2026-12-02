@@ -28,7 +28,7 @@
  * itself. In strict code a `function`, `const`, `let` or `class` inside a
  * block is the block's: `mixIn`, `applyNode`, `showError` and thirty others
  * used to be global names a program could call and the IDE offered to
- * complete -- the graphical host's `Application.Globals()` listed them and the
+ * complete -- the graphical host's `Runtime.Globals()` listed them and the
  * console host's `check` did not know them. What this file publishes it
  * publishes by assignment (`Widget.prototype.Serialize = ...`), and the three
  * functions C calls by name are handed to C at the end (`formsHooks`). The

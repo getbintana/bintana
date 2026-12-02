@@ -500,7 +500,7 @@ void bta_part_lazy(JSContext *ctx, const char *within, const char *part,
  *
  * The parts this host can have, and for one this build did not make, why --
  * so "why is there no video" has an answer from the binary itself:
- * `bintana --parts`, `bintana-gui --parts` and `Application.Parts()`. Asking
+ * `bintana --parts`, `bintana-gui --parts` and `Runtime.Parts()`. Asking
  * opens each part (and maps what it links) but installs none.
  */
 typedef struct {

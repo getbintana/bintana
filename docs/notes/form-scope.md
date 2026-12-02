@@ -35,7 +35,7 @@ rule fits in one paragraph:
   file compiles.
 - **Rewriting the source in the loader** (free identifiers to `this.Name` before
   compiling): needs a full scope analysis to spare locals, the debugger and
-  `CheckSource` would have to repeat it, and the columns move. Last resort, not
+  `Source.Check` would have to repeat it, and the columns move. Last resort, not
   needed.
 - **Globals** (`globalThis.Btn1 = widget`): forms and instances collide,
   controls live until the process ends, components are impossible, and
@@ -137,11 +137,11 @@ The test keeps both spellings on purpose: its self-check proves `this.Lbl` and
   the `.form` with the runtime's pair of names (`Names.formReserved`), and its
   `formFile` keeps a form name in the form's own file from being reported as a
   forgotten `this.` -- a typo (`Labl1`) still warns.
-  `Application.CheckSource(text, class, names)` compiles a form's file **with
+  `Source.Check(text, class, names)` compiles a form's file **with
   its names**, so `Btn = 1` is the compiler's error in the editor.
 - **The IDE.** Completion offers the `.form`'s names bare between the locals and
   the globals (`Completion.formControls`, in the compiler's order). Rename moves
-  bare references through `Application.FormUses`, which says at which line and
+  bare references through `Source.FormUses`, which says at which line and
   column a bare name is the control, so the refactor touches no local, static,
   constructor, string or comment.
 - **The debugger.** The `.form`'s class stays in the function's bytecode;
@@ -182,7 +182,7 @@ The controls that collided were renamed so they could be refused: `Config` ->
 | **total** | **1,837** |
 
 A second pass (2026-11-28) used the compiler instead of a pattern --
-`Application.FormUses` for where a bare name is the control, `CheckSource` for
+`Source.FormUses` for where a bare name is the control, `Source.Check` for
 which use is a write -- and moved **36 more** the first had left (IDE 23,
 `lib/` 2, `examples/` 11), plus **1,813** in applications outside this
 repository. Six `this.<control>` remain in production, all in comments that

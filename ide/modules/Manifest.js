@@ -248,7 +248,7 @@ export class Manifest {
      * people's projects, so the answer depends on the project directory -- a
      * library in its own `lib/` is one nothing else on the machine can see --
      * and the six-place search that decides it exists once, in C, for the reason
-     * `Application.LibraryPath` was published with: a second copy of a search
+     * `Runtime.LibraryPath` was published with: a second copy of a search
      * path drifts, and the copy that drifts is the one nobody runs from a shell.
      *
      * The path comes along because it is the only thing that tells a library
@@ -258,9 +258,9 @@ export class Manifest {
     libraries() {
         const dir = this.ide.project;
 
-        return Application.Libraries(dir)
+        return Runtime.Libraries(dir)
                    .map((name) => ({ Name: name,
-                                     Path: Application.LibraryPath(name, dir) }));
+                                     Path: Runtime.LibraryPath(name, dir) }));
     }
 
     /*

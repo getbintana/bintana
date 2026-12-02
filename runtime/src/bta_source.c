@@ -1,11 +1,11 @@
 /*
  * The questions a host asks about a source text, which every host shares:
- * what it declares (`Application.Symbols`, and `Widget.Members` reading a
+ * what it declares (`Source.Symbols`, and `Widget.Members` reading a
  * class's own shape), what it reads that nothing declares
- * (`Application.FreeNames`), and whether it compiles (`Application.CheckSource`).
+ * (`Source.FreeNames`), and whether it compiles (`Source.Check`).
  *
  * They lived in bta_runtime.c, and the console host and the metadata host each
- * kept a copy. The copies had begun to drift: the core's `CheckSource` did not
+ * kept a copy. The copies had begun to drift: the core's `Source.Check` did not
  * guard `Error.prepareStackTrace` while it compiled, so a program that set one
  * read a wrong line and column, and the metadata host had a third symbol
  * pass of its own. One file now; the metadata host, which has no module
@@ -67,7 +67,7 @@ static void check_restore_error(JSContext *ctx, JSValue err_ctor, bool guarded,
     JS_FreeValue(ctx, err_ctor);
 }
 
-/* The one-class scope `CheckSource` compiles a form's text under: the names are
+/* The one-class scope `Source.Check` compiles a form's text under: the names are
  * the caller's (the `.form` beside the file), not the process's project. */
 typedef struct {
     const char        *class_name;
@@ -119,7 +119,7 @@ JSValue bta_application_check_source(JSContext *ctx, JSValueConst this_val,
 {
     const char *src = argc > 0 ? JS_ToCString(ctx, argv[0]) : NULL;
     if (!src)
-        return JS_ThrowTypeError(ctx, "Application.CheckSource(text) needs text");
+        return JS_ThrowTypeError(ctx, "Source.Check(text) needs text");
 
     /*
      * **The stack this reads is data, not a message, so the program's own
@@ -155,7 +155,7 @@ JSValue bta_application_check_source(JSContext *ctx, JSValueConst this_val,
     }
 
     /*
-     * The form scope, when the caller has one: `CheckSource(text, "MainForm",
+     * The form scope, when the caller has one: `Source.Check(text, "MainForm",
      * ["Lbl", "Btn"])` compiles under those names, so an assignment or a
      * `delete` of a control is refused here, where the editor underlines it,
      * and not only when the form loads.  A one-class handler is installed for
@@ -414,7 +414,7 @@ static void symbol_report(void *opaque, JSSymbolKind kind, const char *name,
 }
 
 /*
- * `Application.Symbols(source)`: what the text declares -- classes, methods and
+ * `Source.Symbols(source)`: what the text declares -- classes, methods and
  * top-level functions, each with the line it is on.
  *
  * **The parser answers and not a pattern**, which is the whole point: a regular
@@ -427,7 +427,7 @@ static void symbol_report(void *opaque, JSSymbolKind kind, const char *name,
  * **A syntax error answers what was collected.**  An editor reads this while
  * somebody types, so text that does not compile is the ordinary state of a file
  * and not a failure: the declarations the parser reached are the answer, and
- * the complaint is `Application.CheckSource`'s to give.
+ * the complaint is `Source.Check`'s to give.
  *
  * The handler is installed for the length of this one compile and taken out
  * after it, so nothing else in the program pays for the feature and the code
@@ -467,7 +467,7 @@ JSValue bta_symbols_script(JSContext *ctx, const char *src)
 #ifndef BTA_META_ONLY
 /*
  * `bta_symbols(ctx, text)`: what a compile declares, as the array
- * `Application.Symbols` hands back.  **Exported because there are now two
+ * `Source.Symbols` hands back.  **Exported because there are now two
  * consumers and not one** -- the editor's outline, and `Widget.Members`'s answer
  * for a class in a file this process never runs, which is the same parser for
  * the same reason: an object's members cannot be had from the source, only its
@@ -484,7 +484,7 @@ JSValue bta_symbols(JSContext *ctx, const char *src)
     JSValue probe = bta_compile(ctx, src, strlen(src), "<symbols>", &is_module);
     if (JS_IsException(probe))
         JS_FreeValue(ctx, JS_GetException(ctx));
-    JS_FreeUnevaluatedModule(ctx, probe);     /* fork patch 14, as in CheckSource */
+    JS_FreeUnevaluatedModule(ctx, probe);     /* fork patch 14, as in Source.Check */
 
     JSValue out = symbols_pass(ctx, src, is_module
                                          ? JS_EVAL_TYPE_MODULE
@@ -498,7 +498,7 @@ JSValue bta_application_symbols(JSContext *ctx, JSValueConst this_val,
 {
     const char *src = argc > 0 ? JS_ToCString(ctx, argv[0]) : NULL;
     if (!src)
-        return JS_ThrowTypeError(ctx, "Application.Symbols(text) needs text");
+        return JS_ThrowTypeError(ctx, "Source.Symbols(text) needs text");
 
     JSValue out = bta_symbols(ctx, src);
     JS_FreeCString(ctx, src);
@@ -537,7 +537,7 @@ static void free_name_report(JSContext *ctx, JSAtom name, int line, void *opaque
 }
 
 /*
- * `Application.FreeNames(text)`: every name the text reads or writes that
+ * `Source.FreeNames(text)`: every name the text reads or writes that
  * nothing in it binds and the runtime does not answer, one row per use, with
  * its line -- fork patch 16's walk over the compiled bytecode, which is the
  * compiler's own scope analysis and not a reading of it.  `typeof X` is left
@@ -551,8 +551,8 @@ static void free_name_report(JSContext *ctx, JSAtom name, int line, void *opaque
  *
  * Compiled with the loader's bookkeeping off (`bta_modules_checking`), so a
  * text that is only looked at is not written down as a file of the program --
- * the same guard `Symbols` and `CheckSource` keep.  A text that does not
- * compile answers `[]`: saying why is `CheckSource`'s job, and a partial list
+ * the same guard `Symbols` and `Source.Check` keep.  A text that does not
+ * compile answers `[]`: saying why is `Source.Check`'s job, and a partial list
  * from a broken parse would report the names past the break.
  */
 JSValue bta_application_free_names(JSContext *ctx, JSValueConst this_val,
@@ -561,7 +561,7 @@ JSValue bta_application_free_names(JSContext *ctx, JSValueConst this_val,
     const char *src = argc > 0 && JS_IsString(argv[0])
                     ? JS_ToCString(ctx, argv[0]) : NULL;
     if (!src)
-        return JS_ThrowTypeError(ctx, "Application.FreeNames(text) needs text");
+        return JS_ThrowTypeError(ctx, "Source.FreeNames(text) needs text");
 
     FreeNameSink sink = { JS_NewArray(ctx), 0 };
     bool         is_module;

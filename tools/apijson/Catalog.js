@@ -22,7 +22,7 @@
  *   the class it inherits from. A consumer that wants the whole surface
  *   follows the chain; repeating it per class made the file 2 MB of the same
  *   seventy names.
- * - **Globals** are `Application.Globals()` minus the widget classes and minus
+ * - **Globals** are `Runtime.Globals()` minus the widget classes and minus
  *   everything that has no members, which is every builtin of the language and
  *   every helper the prelude installs. `Desktop.Entries` and
  *   `Desktop.Shortcut` are the nested owners and they are declared below,
@@ -36,7 +36,7 @@
  */
 
 /* The nested owners, by their full name. **Not discovered by asking**: the
- * same reason `Application.Globals()` answers names and not values -- and
+ * same reason `Runtime.Globals()` answers names and not values -- and
  * `tests/api` holds this list to the dotted names `GLOBAL_VARS` knows. */
 const NESTED_OWNERS = ["Desktop.Entries", "Desktop.Shortcut"];
 
@@ -184,7 +184,7 @@ function apiWidgets(root) {
 function apiGlobals() {
     const out      = [];
     const widgets  = new Set(Widget.Types());
-    const names    = Application.Globals().slice().sort();
+    const names    = Runtime.Globals().slice().sort();
 
     for (const name of names) {
         if (widgets.has(name) || LANGUAGE_GLOBALS.has(name)) continue;
@@ -279,7 +279,7 @@ function apiTypes(root) {
 }
 
 /* Every library the repository ships, and what each of its classes publishes.
- * The classes are the parser's -- the same `Application.Symbols` an editor
+ * The classes are the parser's -- the same `Source.Symbols` an editor
  * asks -- and the sources are handed to the verbs, so nothing here is run. */
 function apiLibraries(root) {
     const out = [];
@@ -298,7 +298,7 @@ function apiLibraries(root) {
         const seen    = new Set();
 
         for (const text of texts)
-            for (const s of Application.Symbols(text))
+            for (const s of Source.Symbols(text))
                 if (s.Kind === "Class" && !seen.has(s.Name)) {
                     seen.add(s.Name);
                     classes.push(apiClass(s.Name, sources, s.Super || ""));
@@ -318,7 +318,7 @@ function apiCatalog(root, commit) {
     const libraries = apiLibraries(root);
     return {
         Format:    1,
-        Version:   Application.RuntimeVersion,
+        Version:   Runtime.Version,
         Commit:    commit || "",
         Widgets:   apiWidgets(root),
         Globals:   apiGlobals(),

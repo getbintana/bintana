@@ -309,7 +309,7 @@ function ReadFolder(folder) {
   project calls the library: `examples/extend` is that shape (measured
   2026-11-30, `--strict`).
 - **Be offered by name before the project runs.**  The IDE completes a bare
-  name out of `Application.Globals()` and the libraries' sources, and a
+  name out of `Runtime.Globals()` and the libraries' sources, and a
   plugin's globals exist only once the `.so` is loaded -- which the IDE never
   does for the project it edits.  A plugin's globals are the library's to
   document.

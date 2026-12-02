@@ -577,7 +577,7 @@ static void lib_walk(JSContext *ctx, const char *base, const char *name,
  * NULL with `*error` set (freed by the caller) for a name that is not
  * installed or a cycle. `bta_project_libs` is the run's: it says the sentence
  * and stops the program, since a library half the forms refer to is not
- * something to carry on without. `Application.Uses` throws it instead.
+ * something to carry on without. `Runtime.Uses` throws it instead.
  */
 GPtrArray *bta_project_libs_or_error(JSContext *ctx, const char *dir,
                                      JSValueConst cfg, char **error)
@@ -877,7 +877,7 @@ refused:
 /* ------------------------------------------- Application's library questions */
 
 /*
- * `Application.LibraryPath` and `Application.Libraries`, which both hosts
+ * `Runtime.LibraryPath` and `Runtime.Libraries`, which both hosts
  * install, over the one search `uses` resolves with. With no project named,
  * the running project's `lib/` is the first place. They lived in
  * bta_runtime.c, and the console host answered `LibraryPath` without the
@@ -984,7 +984,7 @@ JSValue bta_application_libraries(JSContext *ctx, JSValueConst this_val,
 }
 
 /*
- * `Application.Uses([project])`: the libraries a run of that project loads,
+ * `Runtime.Uses([project])`: the libraries a run of that project loads,
  * as directories, dependencies first -- the list `uses` resolves to, out of
  * the same walk the run makes, a library's own `uses` included.
  *
@@ -1005,7 +1005,7 @@ JSValue bta_application_uses(JSContext *ctx, JSValueConst this_val,
     char *dir = NULL;
 
     if (argc > 0 && !JS_IsUndefined(argv[0]) && !JS_IsNull(argv[0])) {
-        const char *path = bta_file_path(ctx, argv[0], "Application.Uses");
+        const char *path = bta_file_path(ctx, argv[0], "Runtime.Uses");
         if (!path)
             return JS_EXCEPTION;
         dir = bta_project_dir(path);
@@ -1013,7 +1013,7 @@ JSValue bta_application_uses(JSContext *ctx, JSValueConst this_val,
     } else {
         BtaApp *app = bta_current_app();
         if (!app || !app->dir)
-            return JS_ThrowTypeError(ctx, "Application.Uses() needs a project "
+            return JS_ThrowTypeError(ctx, "Runtime.Uses() needs a project "
                                           "when no project is running");
         dir = g_strdup(app->dir);
     }
@@ -1039,7 +1039,7 @@ JSValue bta_application_uses(JSContext *ctx, JSValueConst this_val,
     JS_FreeValue(ctx, cfg);
     g_free(dir);
     if (!libs) {
-        JSValue e = bta_throw_text(ctx, "Application.Uses: %s", error);
+        JSValue e = bta_throw_text(ctx, "Runtime.Uses: %s", error);
         g_free(error);
         return e;
     }

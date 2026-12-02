@@ -33,7 +33,7 @@
  *
  * **And a name nothing declares**, which is the same kind of finished fact
  * read from the other side: `helpr()` compiles, and the compiler already knows
- * the name is free in this file (`Application.FreeNames`); whether anything
+ * the name is free in this file (`Source.FreeNames`); whether anything
  * else in the program publishes it is the completion's own cache of every
  * file, open tabs included. `Names.unresolved` asks both, under the same caret
  * rule -- a word half typed is not a misspelling yet.

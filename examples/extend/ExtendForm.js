@@ -25,7 +25,7 @@
  * ## The words
  *
  * The names it searches are this runtime's own, asked of the runtime: every
- * global (`Application.Globals()`) and every property, method and event of
+ * global (`Runtime.Globals()`) and every property, method and event of
  * every control (`Widget.Types()` and `Widget.Members(type)`) -- the answer
  * to *what was that property called?*
  *
@@ -76,7 +76,7 @@ class ExtendForm extends Form {
             if (!owners.has(name)) owners.set(name, []);
             if (!owners.get(name).includes(owner)) owners.get(name).push(owner);
         };
-        for (const g of Application.Globals())
+        for (const g of Runtime.Globals())
             if (/^[A-Z]/.test(g)) add(g, "global");
         for (const type of Widget.Types()) {
             add(type, "control");

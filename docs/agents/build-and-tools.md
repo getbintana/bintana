@@ -56,7 +56,7 @@ calls against `controls.md`, and the globals against `library.md`, so adding
 either without a row breaks it; so does documenting an event with the wrong
 number of arguments. Both of those were real: `MouseWheel` was written
 `(dx, dy, ctrl, shift)` in three documents and passes two, and
-`Application.LibraryPath` had been public and called by the IDE with no row
+`Runtime.LibraryPath` had been public and called by the IDE with no row
 anywhere.
 
 **What a member is for is written once, beside it, and the documentation's
@@ -95,7 +95,7 @@ relative to its page.
 
 **A member written in JavaScript says it in a JSDoc comment** -- rad.js,
 forms.js and every library under `lib/` -- and nothing else changes: the
-parser reads the comment (the tenth fork patch), `Application.Symbols` hands it
+parser reads the comment (the tenth fork patch), `Source.Symbols` hands it
 out as `Doc` with the type after `@returns` as `Returns`, and `Widget.Members`
 answers with it, so the manifest carries it, `tools/docs.sh` writes those rows
 from the same field, and `tests/api.sh` fails on a public JavaScript member
@@ -134,7 +134,7 @@ itself and is not asked about.
 A generator (`tools/typings`) wrote `bintana.d.ts` for VS Code, and `api.sh`
 held it to the runtime; it was removed because nothing here consumed it and the
 completion that matters is the IDE's own, which asks the runtime
-(`Widget.Members`, `Application.Symbols`) and never read a declaration. A
+(`Widget.Members`, `Source.Symbols`) and never read a declaration. A
 generated file with no consumer is a check about itself. Do not bring one back
 to fix a completion: fix the runtime verb the IDE asks.
 
@@ -460,14 +460,14 @@ second name is ignored and the line says `[only Hash]`.
 
 **The version is one number in `CMakeLists.txt`.** `BTA_VERSION_STRING` is
 compiled from it (`bta_runtime.c`), so `bintana --version`, `api.json` and a
-program's `Application.RuntimeVersion` all move together -- but only after a rebuild. Bumping
+program's `Runtime.Version` all move together -- but only after a rebuild. Bumping
 the file and running `tools/apijson.sh` against the previous binary writes the
 old version into `api.json` and `tests/api.sh` then fails; the order is
 **`cmake --build`, then the generators**.
 
 - **`CMakeLists.txt`** -- `project(bintana VERSION x.y.z)`.
 - **`ide/project.btp`** -- the IDE's own version, which `AboutBox` shows. It is
-  not `Application.RuntimeVersion`.
+  not `Runtime.Version`.
 - **`ide/io.github.getbintana.Ide.metainfo.xml`** -- its `<release version>` is
   what `flatpak info` and *Installed apps* show for the packaged IDE, and
   nothing derives it from `project.btp`: it said `0.1.0` until 0.4.0.
@@ -711,7 +711,7 @@ Both binaries are installed; `bintana-meta` is the generator and is not.
   what needs a display, GStreamer or poppler is an empty object
   (`GUI_GLOBALS`)**: `Dialog`, `Screen`, `Clipboard`, `Printer`, `Tray`,
   `Notification`, `Popover`, `Probe`, `Media`, `AudioPlayer`, `Video`, and the
-  drawing names until the module loads. They keep `Application.Globals()`
+  drawing names until the module loads. They keep `Runtime.Globals()`
   honest for `Names.unresolved`; a call to one is a `TypeError` until Phase 3
   gives it a sentence. `Widget` and the class names are not here;
   `widget-meta.js` installs them for `check`.
@@ -728,7 +728,7 @@ Both binaries are installed; `bintana-meta` is the generator and is not.
   `tests/headless/projects/globals` holds it now.
 - **The core made its own context and never closed the hatches.** A `main`
   under `bintana` had `Object.keys`, `eval` and `globalThis`, evaluated rad.js
-  without strict mode, and its `Application.Replacements()` was empty. The
+  without strict mode, and its `Runtime.Replacements()` was empty. The
   context, the closing and the replacement table are `bta_language.c` now,
   linked by both hosts and used by a `Task` worker in either; the core closes
   after rad.js for a run and after `widget-meta.js` for `check`, as the
@@ -779,7 +779,7 @@ Both binaries are installed; `bintana-meta` is the generator and is not.
   `main` in the core made a `Connection` part and could not write it;
   `tests/odbc.sh` asserts both and runs on the core again.
 - **`bta_modules_scope` goes after `rad.js` and the metadata document.** It
-  photographs the runtime's names for `Application.FreeNames`; taken before the
+  photographs the runtime's names for `Source.FreeNames`; taken before the
   prelude, every `Regex` in a project was reported as undeclared, and taken
   before `widget-meta.js`, every `Button` was.
 - **Both hosts load a file with `bta_eval_file` (bta_module.c).** The core had
@@ -794,17 +794,17 @@ Both binaries are installed; `bintana-meta` is the generator and is not.
 - **The core supplies `bta_lookup_global`, `bta_read_file`, `bta_drain_jobs`, `bta_current_app`, `bta_message_show`, `bta_task_worker_host`, `bta_host_error_uncaught` and
   `bta_host_show_error` in `bta_headless.c`; the graphical host's live in
   `bta_runtime.c`.** The library listing and the project boot are shared, in
-  `bta_project.c`, and so are `Application.LibraryPath` and `Libraries` (the
+  `bta_project.c`, and so are `Runtime.LibraryPath` and `Libraries` (the
   core's own ignored the running project and listed nothing); the language
   in `bta_language.c`; so are `bta_lookup_global`, `classOfName` and
-  `Application.Globals`; `HasCommand` in `bta_sys.c`; `bta_read_file`,
+  `Runtime.Globals`; `HasCommand` in `bta_sys.c`; `bta_read_file`,
   `bta_drain_jobs` and `bta_is_identifier` in `bta_util.c`; `Logger` in `bta_log.c`
   (the core's own printed every level and had no `Level`, `Target` or
   `Handler`); the error text in `bta_util.c`; the report of an uncaught error in `bta_error.c`, which the
   core used to print bare, without the replacement hint and without calling
   `Application.OnError` (`tests/headless/projects/onerror`).
-  The symbol pass and `Application.Symbols`, `FreeNames` and `CheckSource` are
-  `bta_source.c`, for all three hosts: the core's `CheckSource` had not
+  The symbol pass and `Source.Symbols`, `FreeNames` and `Source.Check` are
+  `bta_source.c`, for all three hosts: the core's `Source.Check` had not
   guarded `Error.prepareStackTrace` and answered `0:0` for a program that set
   one. The division is the link, not the file: the core must
   not name a GTK symbol.

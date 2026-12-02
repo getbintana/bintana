@@ -8,7 +8,7 @@
  * its stages 2 to 4: modules, the explicit `import`, and the load-time check.
  *
  * Three things live here, because four callers need them alike -- the loader,
- * a `Task`'s worker, `Application.Symbols` and `Application.CheckSource`:
+ * a `Task`'s worker, `Source.Symbols` and `Source.Check`:
  *
  *   bta_compile       which of the two a text is, decided by the compiler
  *   bta_module_run    evaluate a compiled module and hand out its exports
@@ -57,7 +57,7 @@
  * before the file that imports it, and its exports are handed out like any
  * module's; the loader then finds it done and does not run it twice.  A file
  * with no `export` cannot be imported: its names reach everybody already.
- * While `Application.CheckSource` or `Symbols` compiles a text, nothing is
+ * While `Source.Check` or `Symbols` compiles a text, nothing is
  * read from the disk -- every import is answered by one empty module, which is
  * enough to compile against.
  */
@@ -189,7 +189,7 @@ typedef struct {
     GPtrArray  *pending;    /* Pending: brought in by an import, not handed out */
     char       *project;    /* where `./x.js` may point; NULL for anywhere */
     GPtrArray  *libs;       /* the directories `uses` resolved to */
-    int         checking;   /* > 0 while CheckSource or Symbols compiles */
+    int         checking;   /* > 0 while Source.Check or Symbols compiles */
     GPtrArray  *uses;       /* Uses: each file's free names, until checked */
     GHashTable *loading;    /* library name -> 1 while load_library runs */
     GHashTable *declared;   /* name -> GPtrArray of the modules declaring it */
@@ -830,7 +830,7 @@ static GHashTable *prelude_free_names(JSContext *ctx)
 /*
  * Whether the runtime answers `name` in this context before the program says
  * anything: on the global object when the photograph was taken, or bound in
- * the global lexical scope by the prelude.  What `Application.FreeNames` leaves
+ * the global lexical scope by the prelude.  What `Source.FreeNames` leaves
  * out, so what it reports is what the program itself has to answer.
  *
  * The lexical half asks the scope as it is *now*, which in a running program

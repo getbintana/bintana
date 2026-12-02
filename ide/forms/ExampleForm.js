@@ -30,7 +30,7 @@ export class ExampleForm extends Form {
     /* The examples folder this installation has, or `""`. */
     static folder() {
         const places = [Path.Join(Path.Parent(Application.Directory), "examples")];
-        const lib = Application.LibraryPath("dialog");
+        const lib = Runtime.LibraryPath("dialog");
         if (lib) places.push(Path.Join(Path.Parent(Path.Parent(lib)), "examples"));
 
         for (const dir of places)

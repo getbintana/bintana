@@ -1274,7 +1274,7 @@ static void form_use_collect(JSContext *ctx, void *opaque, JSAtom name,
 }
 
 /*
- * `Application.FormUses(text, class, names)`: where the compiler resolved a
+ * `Source.FormUses(text, class, names)`: where the compiler resolved a
  * bare name to the `.form`'s scope.
  *
  * The editor's rename cannot answer this with a pattern: a local, a parameter,
@@ -1290,7 +1290,7 @@ JSValue bta_application_form_uses(JSContext *ctx, JSValueConst this_val,
 
     if (argc < 2 || !JS_IsString(argv[0]) || !JS_IsString(argv[1]))
         return JS_ThrowTypeError(ctx,
-            "Application.FormUses(text, class, names) needs the text and the class");
+            "Source.FormUses(text, class, names) needs the text and the class");
 
     const char *text = JS_ToCString(ctx, argv[0]);
     const char *cls  = JS_ToCString(ctx, argv[1]);

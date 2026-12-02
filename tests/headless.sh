@@ -575,7 +575,7 @@ for host in "$BINTANA_CORE" "$BINTANA"; do
 done
 [[ $shadow_ok == 1 ]] && echo "a library's uses finds the project's own copy"
 
-# `bintana check` sees the libraries a run loads, through `Application.Uses`:
+# `bintana check` sees the libraries a run loads, through `Runtime.Uses`:
 # a project that names only `report` and writes `ChartDocument` (from
 # `charts`, which `report` names) runs, and its check must not say the name is
 # undeclared. It read the project's own list and stopped at the first level.
@@ -590,11 +590,11 @@ for host in "$BINTANA_CORE" "$BINTANA"; do
     fi
 done
 if [[ $("$BINTANA_CORE" tests/headless/projects/transitive 2>&1) != "Bar drawing charts report" ]]; then
-    echo "Application.Uses did not answer the run's libraries in order" >&2
+    echo "Runtime.Uses did not answer the run's libraries in order" >&2
     transitive_ok=0
     fail=1
 fi
-[[ $transitive_ok == 1 ]] && echo "check and Application.Uses follow a library's own uses"
+[[ $transitive_ok == 1 ]] && echo "check and Runtime.Uses follow a library's own uses"
 
 # `Painter.Color`'s syntax is the runtime's, the same in both hosts and on any
 # GTK: seventy-eight strings, each taken or refused and drawn, printed as which
@@ -881,7 +881,7 @@ done
 
 # --- What the language does not have, named by check ------------------------
 #
-# Every name in Application.Replacements is reported with its replacement --
+# Every name in Runtime.Replacements is reported with its replacement --
 # including a call through it (`console.log`), which check used to miss
 # because it looked the whole dotted name up. The same lines from both hosts.
 ret_ok=1
@@ -898,7 +898,7 @@ done
 
 # --- A method read as if it were a property, named by check -------------------
 #
-# `Printer.Names.length`, `Screen.Monitors[0]`, `for (… of Application.Globals)`:
+# `Printer.Names.length`, `Screen.Monitors[0]`, `for (… of Runtime.Globals)`:
 # the member is there, so nothing else said a word, and the line held the
 # function. The call, the method handed on, its `call` and a property are not
 # reported. The same lines from both hosts.
@@ -917,7 +917,7 @@ done
 # --- A member that was renamed, named at run time -----------------------------
 #
 # The engine says `Text has no function Escape`; the error report reads the
-# row in Application.Replacements and adds the new spelling -- for a global's
+# row in Runtime.Replacements and adds the new spelling -- for a global's
 # member, for one of Object's, by the member alone for a toast's, and for one
 # every plain object used to inherit, whatever the bag is called. A member
 # nobody renamed gets the engine's sentence and nothing else.

@@ -71,7 +71,7 @@
  * static is a property of the class and not of an object.
  *
  * Both halves are now asked of the runtime, which is where the answers live:
- * `Application.Globals()` for what is installed, and `Widget.Members(type)` for
+ * `Runtime.Globals()` for what is installed, and `Widget.Members(type)` for
  * what a class has, which is the verb that answers for a class that is not a
  * widget. A global's own members still come from `Dictionary.Keys`, and that is
  * not a second implementation: a global is an object and its keys are its keys.
@@ -475,7 +475,7 @@ export class Completion {
      * The methods the file being edited declares, from **one parse per text**
      * and not per question.
      *
-     * `this.go(` and the tooltip on it each ran `Application.Symbols` over the
+     * `this.go(` and the tooltip on it each ran `Source.Symbols` over the
      * editor's whole text -- and both are asked on every caret move, where a
      * capture of the completion phase showed 4.4 ms for the parse of the IDE's
      * own `MainForm.js` inside `callAt`. The text is the key: it changes while
@@ -489,7 +489,7 @@ export class Completion {
         const text   = editor ? editor.Text : "";
 
         if (this._ownText !== text) {
-            try { this._own = Application.Symbols(text); }
+            try { this._own = Source.Symbols(text); }
             catch (e) { this._own = []; }
             this._ownText = text;
         }
@@ -700,11 +700,11 @@ export class Completion {
         };
 
         const widgets = [...this.widgets].filter(speaks).sort();
-        const globals = Application.Globals()
+        const globals = Runtime.Globals()
                           .filter((n) => !this.widgets.has(n) && speaks(n)).sort();
         /* **A library's class is a lexical binding and not a property of the
          * global object** (`Chart`, `Package`, a component's `Confirm`), so
-         * `Application.Globals` cannot see one -- and without this the reference
+         * `Runtime.Globals` cannot see one -- and without this the reference
          * built from the runtime had no Libraries section, and no way to browse
          * what the libraries a project uses offer. The control and global
          * filters are belt and braces: both were asked first, and a name is one
@@ -719,7 +719,7 @@ export class Completion {
     /*
      * The classes the libraries this project `uses` declare, read out of their
      * sources -- the same six-place resolution `uses` goes through, asked
-     * through `Classes.libraries` (`Application.Uses`), so a library the
+     * through `Classes.libraries` (`Runtime.Uses`), so a library the
      * project does not load is not offered.
      *
      * **Every class they declare, the internal helpers included**: what is
@@ -742,7 +742,7 @@ export class Completion {
             for (const file of Directory.Files(dir, { Pattern: "*.js",
                                                       Recursive: true })) {
                 let symbols = [];
-                try { symbols = Application.Symbols(File.Load(file)); }
+                try { symbols = Source.Symbols(File.Load(file)); }
                 catch (e) { continue; }
                 for (const s of symbols)
                     if (s.Kind === "Class" && s.Name !== "Component")
@@ -765,7 +765,7 @@ export class Completion {
      * name is in -- widgets first, then the globals, then a library's class. */
     whereFor(name) {
         const section = this.widgets.has(name) ? "widgets"
-                      : Application.Globals().includes(name) ? "globals"
+                      : Runtime.Globals().includes(name) ? "globals"
                       : "libraries";
         return `https://github.com/getbintana/bintana-docs/blob/main/docs/reference/${section}/${name}.md`;
     }
@@ -916,13 +916,13 @@ export class Completion {
      *
      * Four answers, and none of them a list kept here:
      *
-     * - **What the runtime installed**, from `Application.Globals()`. That
+     * - **What the runtime installed**, from `Runtime.Globals()`. That
      *   includes the JavaScript builtins -- `Math`, `JSON`, `Date`, `Map` --
      *   which is right: they are what a program may write, and a curated subset
      *   would be the hand-written list this replaced.
      * - **The widget classes**, from `Widget.Types()`.
      * - **The classes of the libraries the project `uses`**, and of the project
-     *   itself, out of `Application.Symbols` over the sources. **A top-level
+     *   itself, out of `Source.Symbols` over the sources. **A top-level
      *   `class` is a lexical binding and not a property of the global object**,
      *   so `Globals()` cannot see `Confirm` however the library is loaded -- read
      *   and asked, which is the same road `Classes` already walks.
@@ -980,7 +980,7 @@ export class Completion {
         const text = editor.Text;
         if (!this._here || this._here.text !== text) {
             let syms = [];
-            try { syms = Application.Symbols(text); } catch (e) { syms = []; }
+            try { syms = Source.Symbols(text); } catch (e) { syms = []; }
             this._here = { text, syms };
         }
         const out = completionScopeNames(this._here.syms, line || editor.Line)
@@ -991,7 +991,7 @@ export class Completion {
 
     collectGlobals() {
         const out = [];
-        for (const name of Application.Globals()) if (!out.includes(name)) out.push(name);
+        for (const name of Runtime.Globals()) if (!out.includes(name)) out.push(name);
         for (const name of Widget.Types())          if (!out.includes(name)) out.push(name);
         for (const name of this.classNames())      if (!out.includes(name)) out.push(name);
         for (const name of this.declaredClasses().tops)
@@ -1013,7 +1013,7 @@ export class Completion {
      * types: `Confirm` is a *lexical* binding in a file the IDE never runs, so
      * the runtime cannot resolve it and `Widget.Members("Confirm")` refuses
      * without the text -- and the names in a `.js` are all the parser has to
-     * give, through the same `Application.Symbols` the outline asks.
+     * give, through the same `Source.Symbols` the outline asks.
      *
      * **Two layers, because the disk is the slow half and not the true one.**
      * The files are walked once per project (`diskFiles`) and kept; over them
@@ -1076,7 +1076,7 @@ export class Completion {
                      * into one global scope -- all of it for a script, what it
                      * exports for a module. */
                     ({ classes, tops, own, kept: held, module } =
-                        completionPublished(Application.Symbols(text)));
+                        completionPublished(Source.Symbols(text)));
                 } catch (e) { /* half a file is still a file */ }
                 cached = { text, classes, tops, own, held, module,
                            spaces: Owners.namespaces(text) };
@@ -1119,7 +1119,7 @@ export class Completion {
      * project, and of the libraries it `uses`.
      *
      * **Only the libraries this project `uses`, and the walk is not written
-     * here.** The first version asked `Application.Libraries()` -- every library
+     * here.** The first version asked `Runtime.Libraries()` -- every library
      * installed on the machine -- so a project that names one library was
      * offered every class of all seven. `Classes`' own `libraries` cache
      * already reads the manifest and resolves each name, and is invalidated when
@@ -1418,7 +1418,7 @@ export class Completion {
      * the two disagree at the edges: the first version here filtered nothing
      * and offered `Dial.turn`, which the runtime hides, so the same class had a
      * different surface depending on which reader found it. The runtime reads
-     * the sources with the parser `Application.Symbols` already uses, follows
+     * the sources with the parser `Source.Symbols` already uses, follows
      * the `extends` chain, and hands the walk back to its own class table at
      * the first base the sources do not declare -- which is `Form`, and a
      * hundred names this module had no way to produce at all.

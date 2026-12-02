@@ -156,6 +156,8 @@ static void install_application(JSContext *ctx, JSValueConst global,
                                 char **args, int nargs)
 {
     JSValue application = JS_NewObject(ctx);
+    JSValue runtime     = JS_NewObject(ctx);   /* as the graphical host's */
+    JSValue source      = JS_NewObject(ctx);
 
     JS_SetPropertyStr(ctx, application, "Id", JS_NewString(ctx, id ? id : ""));
 
@@ -186,7 +188,7 @@ static void install_application(JSContext *ctx, JSValueConst global,
                       JS_NewString(ctx, name ? name : ""));
     JS_SetPropertyStr(ctx, application, "Version",
                       JS_NewString(ctx, version ? version : ""));
-    JS_SetPropertyStr(ctx, application, "RuntimeVersion",
+    JS_SetPropertyStr(ctx, runtime, "Version",
                       JS_NewString(ctx, BTA_VERSION_STRING));
 
     /* The graphical host's directories, by the same id (`bta_app_dir`). */
@@ -216,36 +218,39 @@ static void install_application(JSContext *ctx, JSValueConst global,
 
     JS_SetPropertyStr(ctx, application, "Quit",
                       JS_NewCFunction(ctx, js_application_quit, "Quit", 1));
-    JS_SetPropertyStr(ctx, application, "Symbols",
+    JS_SetPropertyStr(ctx, source, "Symbols",
                       JS_NewCFunction(ctx, bta_application_symbols, "Symbols", 1));
-    JS_SetPropertyStr(ctx, application, "FormUses",
+    JS_SetPropertyStr(ctx, source, "FormUses",
                       JS_NewCFunction(ctx, bta_application_form_uses, "FormUses", 3));
-    JS_SetPropertyStr(ctx, application, "CheckSource",
+    JS_SetPropertyStr(ctx, source, "Check",
                       JS_NewCFunction(ctx, bta_application_check_source,
-                                      "CheckSource", 3));
-    JS_SetPropertyStr(ctx, application, "FreeNames",
+                                      "Check", 3));
+    JS_SetPropertyStr(ctx, source, "FreeNames",
                       JS_NewCFunction(ctx, bta_application_free_names,
                                       "FreeNames", 1));
-    JS_SetPropertyStr(ctx, application, "Globals",
+    JS_SetPropertyStr(ctx, runtime, "Globals",
                       JS_NewCFunction(ctx, bta_application_globals, "Globals", 0));
-    JS_SetPropertyStr(ctx, application, "Parts",
+    JS_SetPropertyStr(ctx, runtime, "Parts",
                       JS_NewCFunction(ctx, bta_application_parts, "Parts", 0));
-    JS_SetPropertyStr(ctx, application, "LibraryPath",
+    JS_SetPropertyStr(ctx, runtime, "LibraryPath",
                       JS_NewCFunction(ctx, bta_application_library_path,
                                       "LibraryPath", 2));
-    JS_SetPropertyStr(ctx, application, "Libraries",
+    JS_SetPropertyStr(ctx, runtime, "Libraries",
                       JS_NewCFunction(ctx, bta_application_libraries,
                                       "Libraries", 1));
-    JS_SetPropertyStr(ctx, application, "Uses",
+    JS_SetPropertyStr(ctx, runtime, "Uses",
                       JS_NewCFunction(ctx, bta_application_uses, "Uses", 1));
     JS_SetPropertyStr(ctx, application, "HasCommand",
                       JS_NewCFunction(ctx, bta_application_has_command,
                                       "HasCommand", 1));
-    JS_SetPropertyStr(ctx, application, "Replacements",
+    JS_SetPropertyStr(ctx, runtime, "Replacements",
                       JS_NewCFunction(ctx, bta_application_replacements,
                                       "Replacements", 0));
 
     JS_SetPropertyStr(ctx, global, "Application", application);
+    JS_SetPropertyStr(ctx, global, "Runtime", runtime);
+    bta_retire_properties(ctx, application, "Application");
+    JS_SetPropertyStr(ctx, global, "Source", source);
 }
 
 static bool eval_script(JSContext *ctx, const char *text, size_t len,
@@ -274,7 +279,7 @@ static bool eval_file(JSContext *ctx, const char *path)
 /*
  * The names the graphical host installs and this one does not.
  *
- * `lib/check` asks `Application.Globals()` what a program may write. A project
+ * `lib/check` asks `Runtime.Globals()` what a program may write. A project
  * that names `Printer` must not be told the name does not exist because the
  * console host has no window: the names are the same surface, and the verb
  * behind one is what refuses. Empty objects are enough for the name pass;
@@ -554,7 +559,7 @@ static int run_check(int argc, char **argv)
     /*
      * The widget metadata is a document, not a linked toolkit. It is loaded
      * here -- only for `check` -- and the class names it installs are what
-     * `lib/check` and `Application.Globals` read.
+     * `lib/check` and `Runtime.Globals` read.
      */
     CheckData data = find_check_data();
     if (!data.meta) {
@@ -592,7 +597,7 @@ static int run_check(int argc, char **argv)
     bta_close_hatches(ctx);
 
     /* After the prelude and the metadata, and before the program's modules:
-     * the runtime names `Application.FreeNames` leaves out are photographed
+     * the runtime names `Source.FreeNames` leaves out are photographed
      * here -- `Regex`, `Dictionary`, `Widget` and the class names. */
     bta_modules_scope(ctx, tools, libs);
 

@@ -463,7 +463,7 @@ export class MainForm extends Form {
         } else {
             /* The welcome page says the rest; the log keeps the version,
              * which is the one thing it says that a button cannot. */
-            this.log(`Bintana ${Application.RuntimeVersion}\n`);
+            this.log(`Bintana ${Runtime.Version}\n`);
             Pages.Current = PAGE_WELCOME;
             this.refresh();
         }
@@ -3992,8 +3992,8 @@ export class MainForm extends Form {
             Name: "Bintana",
             Version: Application.Version
                 ? Locale.Text("Version {0}, on Bintana {1}",
-                              Application.Version, Application.RuntimeVersion)
-                : Locale.Text("On Bintana {0}", Application.RuntimeVersion),
+                              Application.Version, Runtime.Version)
+                : Locale.Text("On Bintana {0}", Runtime.Version),
             Icon: "applications-engineering-symbolic",
             Summary: Locale.Text("A RAD environment in the spirit of Visual Basic and Gambas: QuickJS embedded in a GTK4 runtime. The IDE is written in Bintana and runs on it with no privileges of its own."),
             Copyright: Locale.Text("Copyright © 2026 Matias De lellis — MIT License"),

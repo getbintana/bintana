@@ -1761,8 +1761,8 @@ class WidgetsForm extends Form {
         throws("Locale.Text refuses an argument that cannot become text",
                () => Locale.Text("x {0}", bad));
         throws("Message refuses one too", () => Message.Info("x {0}", bad));
-        throws("Application.LibraryPath refuses a project that is not text",
-               () => Application.LibraryPath("charts", bad));
+        throws("Runtime.LibraryPath refuses a project that is not text",
+               () => Runtime.LibraryPath("charts", bad));
 
         const lb = new ListBox();
         lb.Items = ["a", "b"];
@@ -2219,7 +2219,7 @@ class WidgetsForm extends Form {
         eq("a column past the end underlines the line's last character", drawn(), "1:9+1");
         ed.ClearDiagnostics();
 
-        const eoi = Application.CheckSource("let a = 1\ncall(1, 2");
+        const eoi = Source.Check("let a = 1\ncall(1, 2");
         eq("(a parser points one past the end for an unexpected end)",
            `${eoi.Line}:${eoi.Column}`, "2:10");
         ed.Text = "let a = 1\ncall(1, 2";
@@ -2227,7 +2227,7 @@ class WidgetsForm extends Form {
         eq("...and that is underlined, on the last character", drawn(), "2:9+1");
         ed.ClearDiagnostics();
 
-        const eol = Application.CheckSource("let a = 1\ncall(1, 2\n");
+        const eol = Source.Check("let a = 1\ncall(1, 2\n");
         eq("(with a final line break it points at the empty line after)",
            `${eol.Line}:${eol.Column}`, "3:1");
         ed.Text = "let a = 1\ncall(1, 2\n\n";
@@ -5757,7 +5757,7 @@ class Form1 extends Form {
         for (const helper of ["regexFlags", "csvOptions", "plainData", "sameValue",
                               "runTests", "localeAmount", "GLOBAL", "ConnectionPart"])
             check(`${helper} is not a global of the program`,
-                  !Application.Globals().includes(helper));
+                  !Runtime.Globals().includes(helper));
 
         const dir = Path.Join(SCRATCH, "prelude-sealed");
         Directory.Make(dir);
@@ -5841,7 +5841,7 @@ class Form1 extends Form {
               !Widget.Members("WebSocket").some((m) => m.Name === "Opened") &&
               Widget.Members("WebSocket").some((m) => m.Name === "IsOpen"));
 
-        const rows = Application.Replacements();
+        const rows = Runtime.Replacements();
         for (const [row, use] of [["Connection.Open", "Connection.IsOpen"],
                                   ["OdbcConnection.Open", "OdbcConnection.IsOpen"],
                                   ["PdfDocument.Open", "PdfDocument.IsOpen"],
@@ -5870,6 +5870,26 @@ class Form1 extends Form {
         eq("...its name", Path.Name("/no/such/x.txt"), "x.txt");
         eq("...whether it is inside", Path.Within("/no/such/x.txt", "/no"), true);
         eq("...and its extension, folded", Path.IsExtension("/no/such/X.TXT", "txt"), true);
+
+        /* What the compiler and the runtime answer left `Application`. */
+        const MOVED = { CheckSource: "Source.Check", Symbols: "Source.Symbols",
+                        FreeNames: "Source.FreeNames", FormUses: "Source.FormUses",
+                        Globals: "Runtime.Globals", Parts: "Runtime.Parts",
+                        Replacements: "Runtime.Replacements", Libraries: "Runtime.Libraries",
+                        LibraryPath: "Runtime.LibraryPath", Uses: "Runtime.Uses" };
+        eq("Application keeps none of the ten verbs",
+           Dictionary.Keys(MOVED).filter((m) => Application[m] !== undefined).join(), "");
+        eq("...each is where its row says",
+           Dictionary.Keys(MOVED).filter((m) => {
+               const [owner, name] = MOVED[m].split(".");
+               return typeof (owner === "Source" ? Source : Runtime)[name] !== "function" ||
+                      !(rows[`Application.${m}`] || "").startsWith(`${MOVED[m]}(`);
+           }).join(), "");
+        eq("a read of Application.RuntimeVersion names Runtime.Version",
+           said(() => Application.RuntimeVersion),
+           "TypeError: Application.RuntimeVersion is not part of this language: use Runtime.Version");
+        check("...which is the runtime's version", /^\d+\.\d+\.\d+/.test(Runtime.Version), Runtime.Version);
+        eq("Source.Check answers null for a text that compiles", Source.Check("let a = 1;"), null);
         l.Delete();
     }
 
@@ -5885,7 +5905,7 @@ class Form1 extends Form {
         eq("...and for...in recites the bag's own name", n, 1);
         eq("ProtectPrototype is gone, with nothing to call instead",
            typeof Application.ProtectPrototype, "undefined");
-        eq("...and its row says so", Application.Replacements()["Application.ProtectPrototype"], "");
+        eq("...and its row says so", Runtime.Replacements()["Application.ProtectPrototype"], "");
 
         /* A console host, which closes it in its own boot. */
         const dir = Path.Join(SCRATCH, "closed-proto");
@@ -6517,14 +6537,14 @@ class Form1 extends Form {
     }
 
     /*
-     * `Application.FreeNames`: what a text uses that nothing in it and nothing
+     * `Source.FreeNames`: what a text uses that nothing in it and nothing
      * in the runtime answers. The free names are the compiler's (fork patches
      * 16 and 18), and the runtime's answer is the photograph taken before the
      * program's first file, plus the prelude's own lexical names -- so what is
      * left is exactly what the rest of a program has to declare.
      */
     testFreeNames() {
-        const names = (src) => Application.FreeNames(src)
+        const names = (src) => Source.FreeNames(src)
             .map((r) => `${r.Line}:${r.Name}`).join(" ");
 
         eq("a local, a parameter and a runtime global are bound",
@@ -6559,11 +6579,11 @@ class Form1 extends Form {
         eq("a text that does not compile answers nothing",
            names("function ( {"), "");
         eq("no text is refused with a sentence",
-           refusal(() => Application.FreeNames()),
-           "Application.FreeNames(text) needs text");
+           refusal(() => Source.FreeNames()),
+           "Source.FreeNames(text) needs text");
         eq("...and so is a number",
-           refusal(() => Application.FreeNames(3)),
-           "Application.FreeNames(text) needs text");
+           refusal(() => Source.FreeNames(3)),
+           "Source.FreeNames(text) needs text");
     }
 
     /*
@@ -6723,10 +6743,10 @@ class Form1 extends Form {
 
         /* The editor's two questions read a module as a module. */
         const src = "const K = 1;\n/** doubles */\nexport function twice(n) { return n * K; }\n";
-        eq("CheckSource accepts a module", Application.CheckSource(src), null);
-        const fns = Application.Symbols(src).filter((x) => x.Kind === "Function");
+        eq("Source.Check accepts a module", Source.Check(src), null);
+        const fns = Source.Symbols(src).filter((x) => x.Kind === "Function");
         eq("Symbols reads a module's function", fns.map((x) => x.Name + x.Params + x.Doc).join(), "twice(n)doubles");
-        const late = Application.CheckSource("export function f() {}\n\nconst = ;");
+        const late = Source.Check("export function f() {}\n\nconst = ;");
         eq("a module that breaks later says where it broke", late && late.Line, 3);
 
         /* A module compiled only to be looked at is discarded (fork patch 14):
@@ -6742,10 +6762,10 @@ class Form1 extends Form {
             let big = "export const first = 1;\n";
             for (let i = 0; i < 1500; i++)
                 big += `export function f${i}(a, b) { const c = a * b + ${i}; return [c, a, b].join("-"); }\n`;
-            Application.CheckSource(big);
-            Application.Symbols(big);
+            Source.Check(big);
+            Source.Symbols(big);
             const before = rss();
-            for (let i = 0; i < 40; i++) { Application.CheckSource(big); Application.Symbols(big); }
+            for (let i = 0; i < 40; i++) { Source.Check(big); Source.Symbols(big); }
             const grew = rss() - before;
             check("checking a module's text forty times keeps nothing", grew < 4096, `${grew} KB`);
         }
@@ -6757,7 +6777,7 @@ class Form1 extends Form {
             ["an await using",     "export const y = 1;\nawait using r = null;", 1],
             ["a for (await using", "export const y = 1;\nfor (await using r of []) {}", 6],
         ]) {
-            const no = Application.CheckSource(text);
+            const no = Source.Check(text);
             check(`${what} at a module's top level is refused`,
                   no !== null && /await is not available/.test(no.Message), JSON.stringify(no));
             eq(`...at the word`, no && no.Column, column);
@@ -7027,18 +7047,18 @@ class Form1 extends Form {
         check("a task's imports are loaded into its worker", r.Output.includes("TASK 42 undefined"), r.Output);
 
         /* The editor's questions read an import without reading the disk. */
-        eq("CheckSource compiles an import of a file that is not there",
-           Application.CheckSource('import { Q } from "./Nowhere.js";\nexport const z = 1;'), null);
+        eq("Source.Check compiles an import of a file that is not there",
+           Source.Check('import { Q } from "./Nowhere.js";\nexport const z = 1;'), null);
         eq("...or of a library nobody uses",
-           Application.CheckSource('import { Q } from "nolib";\nexport const z = 1;'), null);
-        const fns = Application.Symbols('import { Q } from "nolib";\nexport function f(a) {}')
+           Source.Check('import { Q } from "nolib";\nexport const z = 1;'), null);
+        const fns = Source.Symbols('import { Q } from "nolib";\nexport function f(a) {}')
                                .filter((x) => x.Kind === "Function");
         eq("Symbols reads a module that imports", fns.map((x) => x.Name).join(), "f");
 
         /* What a module says to other files, from the parser (fork patch 15):
          * one row per name published and per binding imported, at the line of
          * the statement, with the specifier in From. */
-        const said = Application.Symbols(
+        const said = Source.Symbols(
             'import { Parser, x as y } from "./Csv.js";\n' +
             'import d, * as ns from "two";\n' +
             'export class A {}\n' +
@@ -7049,17 +7069,17 @@ class Form1 extends Form {
             .filter((x) => x.Kind === "Export" || x.Kind === "Import")
             .map((x) => `${x.Kind} ${x.Line} ${x.Name}<${x.Parent}<${x.From}`);
         eq("an export * as reports its name, the star and the specifier",
-           Application.Symbols('export * as all from "./X.js";\n')
+           Source.Symbols('export * as all from "./X.js";\n')
                       .filter((x) => x.Kind === "Export")
                       .map((x) => `${x.Name}<${x.Parent}<${x.From}`).join(), "all<*<./X.js");
         eq("Symbols reports each import binding and each export", said.join(" | "),
            "Import 1 Parser<Parser<./Csv.js | Import 1 y<x<./Csv.js | Import 2 d<default<two | " +
            "Import 2 ns<*<two | Export 3 A<A< | Export 5 q<p< | Export 6 default<< | " +
            "Export 7 s<r<./R.js | Export 8 *<*<./All.js");
-        eq("...and a script has neither", Application.Symbols("class A {}\n")
+        eq("...and a script has neither", Source.Symbols("class A {}\n")
            .filter((x) => x.Kind === "Export" || x.Kind === "Import").length, 0);
         eq("...and a class's base is still Super, not From",
-           Application.Symbols("export class B extends A {}").filter((x) => x.Kind === "Class")
+           Source.Symbols("export class B extends A {}").filter((x) => x.Kind === "Class")
                .map((x) => x.Super + "|" + x.From).join(), "A|");
     }
 
@@ -20071,18 +20091,18 @@ class Form1 extends Form {
 
         /*
          * **And every one of them can say what to write instead.**
-         * `Application.Replacements()` is the table the runtime builds out of
+         * `Runtime.Replacements()` is the table the runtime builds out of
          * the very rows `close_hatches` deletes, so the two cannot disagree --
          * and *that* is the property worth asserting, rather than the sentences
-         * themselves. The question is asked of `Application.Globals()`, which is
+         * themselves. The question is asked of `Runtime.Globals()`, which is
          * the runtime's own list of what it installed, so a name that is still
          * there cannot be in the table: a diagnostic built on such a row would
          * fire on working code. The `Object.*` keys are dotted, which is what
          * keeps them from colliding with a bare global and what lets a check
          * refuse `host.setTimeout(0)`.
          */
-        const replaced = Application.Replacements();
-        const installed = Application.Globals();
+        const replaced = Runtime.Replacements();
+        const installed = Runtime.Globals();
 
         check("no row reports a name that is still installed",
               Dictionary.Keys(replaced).every((n) => !installed.includes(n)),
@@ -20136,7 +20156,7 @@ class Form1 extends Form {
         }
         check("the nine renamed members are all checked", renamed >= 9, String(renamed));
         eq("the version global names its member", replaced.BTA_VERSION,
-           "Application.RuntimeVersion");
+           "Runtime.Version");
 
         /* The plurals are the half that was missed the first time: the singulars
          * were taken and `defineProperties` still wrote the accessors, while
@@ -20167,7 +20187,7 @@ class Form1 extends Form {
          * is what they always made.
          */
         const at = (src) => {
-            const r = Application.CheckSource(src);
+            const r = Source.Check(src);
             return r ? `${r.Line}:${r.Column} ${r.Message}` : "compiles";
         };
         check("a __proto__ key is refused at the key",
@@ -20251,14 +20271,14 @@ class Form1 extends Form {
         /*
          * **Every name the runtime looks something up by is ASCII**, which is
          * narrower than the language underneath and was written down nowhere.
-         * The engine takes `Peón` as an identifier -- `CheckSource` says so, and
+         * The engine takes `Peón` as an identifier -- `Source.Check` says so, and
          * that is the half of the claim worth pinning, since it is what makes
          * the limit the runtime's own rather than QuickJS's.
          */
         eq("the engine accepts an accented identifier",
-           Application.CheckSource("class Peón { }"), null);
+           Source.Check("class Peón { }"), null);
         eq("...and so does a namespaced one",
-           Application.CheckSource("const año = 1;"), null);
+           Source.Check("const año = 1;"), null);
         throws("but Widget.New refuses a class name it cannot spell",
                () => Widget.New("Peón"));
 
@@ -20412,9 +20432,9 @@ class Form1 extends Form {
 
         /* The one honest use of Function, published on its own. */
         eq("valid source checks out",
-           Application.CheckSource("class A extends Form {}"), null);
+           Source.Check("class A extends Form {}"), null);
 
-        const bad = Application.CheckSource("class {{{");
+        const bad = Source.Check("class {{{");
         check("and a broken one says why", bad.Message.length > 0, JSON.stringify(bad));
 
         /*
@@ -20422,13 +20442,13 @@ class Form1 extends Form {
          * editor: the position is the compiler's own, picked out of the frame
          * this function named, not parsed back out of the message.
          */
-        const late = Application.CheckSource("let a = 1;\nlet b = 2;\nlet c = ;\n");
+        const late = Source.Check("let a = 1;\nlet b = 2;\nlet c = ;\n");
         eq("with the line it stopped on", late.Line, 3);
         check("and a column on it", late.Column > 0, JSON.stringify(late));
 
         /* Compiled, not run: asking is not executing. */
         eq("checking does not run the code",
-           Application.CheckSource("noSuchFunction(); throw new Error('boom');"), null);
+           Source.Check("noSuchFunction(); throw new Error('boom');"), null);
 
         /*
          * **And the position survives whatever the program did to `Error`.**
@@ -20443,7 +20463,7 @@ class Form1 extends Form {
          * first character of the file and nothing said why. The second is the
          * likelier one: it is what somebody sets to quieten a log.
          *
-         * `CheckSource` takes its own reading now and hands the settings back
+         * `Source.Check` takes its own reading now and hands the settings back
          * untouched -- what a program does to `Error` is its business, and must
          * not be able to corrupt a runtime answer.
          */
@@ -20451,21 +20471,21 @@ class Form1 extends Form {
         const src  = "let a = 1;\nlet b = ;\n";
 
         Error.prepareStackTrace = mine;
-        const prep = Application.CheckSource(src);
+        const prep = Source.Check(src);
         eq("a prepareStackTrace does not move the line", prep.Line, 2);
         check("...nor the column", prep.Column > 0, JSON.stringify(prep));
         check("...and the program keeps its own", Error.prepareStackTrace === mine);
         Error.prepareStackTrace = undefined;
 
         Error.stackTraceLimit = 0;
-        const none = Application.CheckSource(src);
+        const none = Source.Check(src);
         eq("a stackTraceLimit of 0 does not move the line", none.Line, 2);
         check("...nor the column", none.Column > 0, JSON.stringify(none));
         eq("...and the program keeps its own", Error.stackTraceLimit, 0);
         Error.stackTraceLimit = 10;
 
         /*
-         * **`Application.Symbols`: the same compile, asked what it declared.**
+         * **`Source.Symbols`: the same compile, asked what it declared.**
          *
          * The parser's answer and not a pattern's, which is the whole point: a
          * comment and a string cannot produce a declaration, a method is a
@@ -20473,7 +20493,7 @@ class Form1 extends Form {
          * declaration. This is what the IDE's outline, its handler marks and
          * its go-to-symbol read now -- four patterns that disagreed, retired.
          */
-        const sym = Application.Symbols(
+        const sym = Source.Symbols(
             "function Top() {\n" +              /* 1 */
             "    function inner() {}\n" +       /* 2 */
             "}\n" +                             /* 3 */
@@ -20542,7 +20562,7 @@ class Form1 extends Form {
          * out `Encode(value, n)`. Every nested shape
          * that has a list of its own is here: an arrow in the body, a function
          * expression in a getter, an arrow in a default value. */
-        const nest = Application.Symbols(
+        const nest = Source.Symbols(
             "class N {\n" +
             "    Ask(message, options) { return [1].map((x, y, z) => x); }\n" +
             "    get Value() { const f = function (p, q) {}; return f; }\n" +
@@ -20570,7 +20590,7 @@ class Form1 extends Form {
          * later commit), not every one after the first that has one: an
          * optional `options` before a callback that is required is
          * `([options], callback)`, which is what completion must offer. */
-        const own = Application.Symbols("function Probe(options = undefined, callback) {}\n" +
+        const own = Source.Symbols("function Probe(options = undefined, callback) {}\n" +
                                          "function Get(url, options = {}, onDone, onError = null) {}\n");
         eq("a parameter after a defaulted one is not optional on its own account",
            own.find((x) => x.Name === "Probe").Params, "([options], callback)");
@@ -20585,7 +20605,7 @@ class Form1 extends Form {
          * that broke, up to where it broke -- and each `let`/`const`/`var`,
          * destructured name, `for...of` variable and `catch` binding at its
          * line. */
-        const scoped = Application.Symbols(
+        const scoped = Source.Symbols(
             "const TOP = 1;\n" +                              /* 1 */
             "function go(a, b = 2) {\n" +                     /* 2 */
             "    const { p, q } = a;\n" +                     /* 3 */
@@ -20627,8 +20647,8 @@ class Form1 extends Form {
 
         /* Text that does not compile is the ordinary state of a file somebody
          * is typing in: the declarations reached are the answer, and the
-         * complaint is `CheckSource`'s. */
-        const part = Application.Symbols(
+         * complaint is `Source.Check`'s. */
+        const part = Source.Symbols(
             "class Ok {\n    A() {}\n}\nclass Bad extnds X {\n").filter(declared);
         eq("broken source answers what it reached", part.length, 3);
         eq("...the class that was complete", part[0].Name, "Ok");
@@ -20644,7 +20664,7 @@ class Form1 extends Form {
          * offered 2 of the 68 names the class has, because the parser reported
          * the methods it declares and nothing above them.
          */
-        const shape = Application.Symbols(
+        const shape = Source.Symbols(
             "class Base {}\n" +                    /* 1 */
             "class Plain extends Base {}\n" +       /* 2 */
             "class Chain extends Plain {}\n" +      /* 3 */
@@ -20713,7 +20733,7 @@ class Form1 extends Form {
             ["an async generator", "async function* g() {}"],
             ["one that awaits",  "async function f() { await 1; }"],
         ]) {
-            const no = Application.CheckSource(src);
+            const no = Source.Check(src);
 
             check(`${what} with async is refused`,
                   no !== null && /async functions are not available/.test(no.Message),
@@ -20734,7 +20754,7 @@ class Form1 extends Form {
             ["a dynamic import",          "const p = import('./x.js');", 11],
             ["one split across lines",    "f(import(\n'x'));",           3],
         ]) {
-            const no = Application.CheckSource(src);
+            const no = Source.Check(src);
 
             check(`${what} is refused`,
                   no !== null && /import\(\) is not available/.test(no.Message),
@@ -20743,12 +20763,12 @@ class Form1 extends Form {
         }
         for (const src of ["const o = { import: 1 }; o.import;",
                            "const await = 1;", "function await() {}"])
-            eq(`and '${src}' is still a script`, Application.CheckSource(src), null);
+            eq(`and '${src}' is still a script`, Source.Check(src), null);
 
         /* A `for ... of` head is an assignment on every turn: a bare control
          * there would replace it, so the compiler refuses it once it is told
          * the form's names. */
-        const forBad = Application.CheckSource(
+        const forBad = Source.Check(
             "class MainForm extends Form { M() { for (Btn of []) {} } }",
             "MainForm", ["Btn"]);
         check("a for loop cannot assign a form's control",
@@ -22388,7 +22408,7 @@ function Main() {
         check("SaveFile is there", typeof Dialog.SaveFile === "function");
         /* The four as the desktop names them; `SelectFolder` was the odd one. */
         eq("SelectFolder is OpenFolder now", typeof Dialog.SelectFolder, "undefined");
-        eq("...and its row says so", Application.Replacements()["Dialog.SelectFolder"],
+        eq("...and its row says so", Runtime.Replacements()["Dialog.SelectFolder"],
            "Dialog.OpenFolder(title, [options], callback)");
 
         for (const name of ["OpenFolder", "OpenFile", "OpenFiles", "SaveFile"]) {
@@ -22575,7 +22595,7 @@ function Main() {
         eq("named after the project", bare.LblName.Text, Application.Name);
         eq("and titled after it", bare.Text, `About ${Application.Name}`);
         check("saying which runtime it is on",
-              bare.LblVersion.Text.includes(Application.RuntimeVersion), bare.LblVersion.Text);
+              bare.LblVersion.Text.includes(Runtime.Version), bare.LblVersion.Text);
         check("and which version of the program, when the project has one",
               !Application.Version
               || bare.LblVersion.Text.includes(Application.Version),
@@ -26625,8 +26645,8 @@ function Main() {
                     catch (e) { return e.message; } })(),
            "Members: '8' is not a class");
 
-        /* `Application.Globals()`: what is installed, asked rather than listed. */
-        const globals = Application.Globals();
+        /* `Runtime.Globals()`: what is installed, asked rather than listed. */
+        const globals = Runtime.Globals();
         check("the runtime's own globals are on it",
               globals.includes("File") && globals.includes("Locale") &&
               globals.includes("Timer") && globals.includes("Widget"),
@@ -26869,7 +26889,7 @@ function Main() {
 
         /* **And a member written in JavaScript says it the same way**, in the
          * JSDoc comment above its declaration: the parser reads the comment
-         * (the tenth fork patch), `Application.Symbols` hands it out as `Doc`
+         * (the tenth fork patch), `Source.Symbols` hands it out as `Doc`
          * and the type after `@returns` as `Returns`, and `Widget.Members`
          * answers with it -- for rad.js and forms.js, read out of the binary,
          * and for a class read out of a source. */
@@ -26917,7 +26937,7 @@ function Main() {
             "    /** Where. */",                              /* 18 */
             "    get Where() { return 1; },",                 /* 19 */
             "};"].join("\n");
-        const syms = Application.Symbols(jsdoc);
+        const syms = Source.Symbols(jsdoc);
         const sym = (n) => syms.find((x) => x.Name === n) || {};
         eq("a class's JSDoc is its Doc", sym("Counter").Doc, "A thing that counts.");
         eq("a method's is the text before its first tag", sym("Bump").Doc, "Adds one.");
@@ -28313,7 +28333,7 @@ function Main() {
         /* It builds a line and runs nothing; `Exec` beside the `Exec` that
          * runs a program read as a verb. */
         eq("Entries.Exec is ExecLine now", typeof Desktop.Entries.Exec, "undefined");
-        eq("...and its row says so", Application.Replacements()["Desktop.Entries.Exec"],
+        eq("...and its row says so", Runtime.Replacements()["Desktop.Entries.Exec"],
            "Desktop.Entries.ExecLine(argv)");
         throws("and refuses an argument that is not text",
                () => Desktop.Entries.ExecLine([7]));
@@ -28975,7 +28995,7 @@ export class FileChild extends Form {
         /* `ToNumber`, as `Bytes.ToText`: a conversion is `To…`. */
         eq("Number() is gone", typeof p.Number, "undefined");
         eq("...and its row names ToNumber",
-           Application.Replacements()["Decimal.Number"], "ToNumber(), on the decimal: d.ToNumber()");
+           Runtime.Replacements()["Decimal.Number"], "ToNumber(), on the decimal: d.ToNumber()");
     }
 
     /* --- Field.Decimal ------------------------------------------------------ */
@@ -36315,7 +36335,7 @@ function Main() {
         /* It was a method that read with no argument and wrote with one. */
         eq("Task.Max is gone", typeof Task.Max, "undefined");
         eq("...and its row names the property",
-           Application.Replacements()["Task.Max"], "Task.Limit, a property: Task.Limit = 4");
+           Runtime.Replacements()["Task.Max"], "Task.Limit, a property: Task.Limit = 4");
 
         /* A token is a value: idempotent, and refused where a task expects it. */
         const token = new Cancellable();
@@ -36623,7 +36643,7 @@ function Main() {
                 eq("...its ConfigDirectory", r.config, Application.ConfigDirectory);
                 eq("...its DataDirectory", r.data, Application.DataDirectory);
                 eq("...and its CacheDirectory", r.cache, Application.CacheDirectory);
-                eq("...and the runtime's version", r.runtime, Application.RuntimeVersion);
+                eq("...and the runtime's version", r.runtime, Runtime.Version);
                 next();
             };
             t.Start({ mode: "dirs" });

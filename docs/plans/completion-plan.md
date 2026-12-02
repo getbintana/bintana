@@ -126,7 +126,7 @@ introspection, a `.d.ts` per project out of its `.form` files and a
 It made VS Code work on a Bintana project with nothing installed.
 
 **It was removed** because nothing in this repository consumed it -- the IDE's
-completion asks the runtime (`Widget.Members`, `Application.Symbols`) and never
+completion asks the runtime (`Widget.Members`, `Source.Symbols`) and never
 read a declaration -- and the project does not aim at outside editors. What it
 left behind is worth keeping: the measurement above (a complete `.d.ts`
 resolves exactly what a table lookup resolves), the JSDoc lookup, and

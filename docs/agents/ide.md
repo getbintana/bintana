@@ -365,7 +365,7 @@ install are too short to be worth an interruption.
 ## Control subclasses
 
 - **The project's class is parsed, not run.** `Classes.classBases()` reads each
-  `.js` with `Application.Symbols` -- the same parser the completion and the
+  `.js` with `Source.Symbols` -- the same parser the completion and the
   checker use -- and keeps `Super`. `controlBase(type)` follows that chain until
   it reaches a name `Widget.Available` says this process can build; `Form` and
   `Component` end it, because a form is not a control and a component is already
@@ -1376,19 +1376,19 @@ with no `root()` is built from: `fillBuilt` makes a node per control and per glo
 `showTopic` is what a node, a `topic:` link and Back all go through. **History is
 keys, not paths** -- `current` is a page's path or `topic:Name` or `index:` -- because
 it used to hold only `Doc.Path` and a generated page has none, so Back from one went
-nowhere. **`Application.Globals()` includes the controls' own names**, so listing
+nowhere. **`Runtime.Globals()` includes the controls' own names**, so listing
 both put `AspectFrame` in the tree twice and `Add` refused it: the globals of the
 list are those that are not controls. The no-package path cannot be run where the
 package is installed, so `p_help` stands `HelpForm.root` in for `""` and opens a
 window of its own, and is red with the tree not built.
 
 **A library's class is a lexical binding, so the built tree had no Libraries
-section.** `Application.Globals()` cannot see `Chart`, `Package` or a component's
+section.** `Runtime.Globals()` cannot see `Chart`, `Package` or a component's
 `Confirm`, so a build with no reference package could browse the controls and the
 runtime's own globals and nothing else -- and the libraries are half of what a
 program author reaches for. `Completion.libraryClasses` reads the classes the
 libraries this project `uses` declare (`Classes.libraries`, which is
-`Application.Uses`, so a library the project does not load is not offered), and
+`Runtime.Uses`, so a library the project does not load is not offered), and
 they are the third section of `fillBuilt`. **Every class they declare, the
 internal helpers included**: which ones are public is a fact about the
 documentation and not about the source, and a list of the public ones here would
@@ -1525,7 +1525,7 @@ file* (`Workspace.js` builds `WidgetTree`, `MainForm.js` handles its events), so
 project's `.Name = "..."` and `this.X = ...` names. `Names.members`/`handlers`
 run over `Lex.blank` like `curated` already did -- code inside a generated string
 is text, not a member assignment. And a `sources` list is not the only load: a
-relative `import` is one too, resolved with `Application.Symbols` and compared as
+relative `import` is one too, resolved with `Source.Symbols` and compared as
 a project-relative path, so `examples/sheets/SheetParts.js` is no longer "never
 loaded". **Measured on this repository:** `bintana check ide` went from 135
 warnings (100 accessibility, 35 false) to 100, and the command-line tool from
@@ -1547,7 +1547,7 @@ range GTK really holds and not the call having been made.
 
 **The save-time syntax error is the same pair in `Error`.**
 `TabSet.checkSyntax` clears both `Marks("Error")` and `Diagnostics("Error")` and
-adds both from `Application.CheckSource`; the span is the word at the column
+adds both from `Source.Check`; the span is the word at the column
 the parser named, or one character when it stopped on punctuation or at the end
 of the line -- the `)` it expected. `Live` writes `Warning`, so a line carrying
 a syntax error and a name complaint keeps both, which is the same rule the
@@ -1650,7 +1650,7 @@ asserts no orphan; without the `touch()` it is one red.
 ## Unresolved names
 
 **`Names.unresolved` is a third pass of `Live` and of the project check**,
-beside `curated` and `ambiguous`, and the runtime half -- `Application.FreeNames`
+beside `curated` and `ambiguous`, and the runtime half -- `Source.FreeNames`
 and why `hasOwn` needed more than the photograph -- is in
 [`modules.md`](modules.md#a-file-with-export-is-a-module). What the IDE adds:
 
@@ -1707,7 +1707,7 @@ this pass is what says it while the line is typed.
   `tests/check.sh` over the tree, after: no global-member finding (the only
   `has no` is a control's, `Label has no Add`).
 - **`Names` already had a field `this.globals`** (`nearby` caches
-  `Application.Globals()` in it). A method of that name replaced it, `nearby`
+  `Runtime.Globals()` in it). A method of that name replaced it, `nearby`
   iterated a function, and `bintana check` said *the check could not read it:
   value is not iterable* about `tests/widgets` -- with every other finding of
   that file gone. Check a name against the fields before adding a method here.

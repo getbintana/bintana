@@ -757,8 +757,8 @@ function Main() {
     /* The runtime says whether its media part is here, and that agrees with
      * what `Media` answers: ready where the part opened, and otherwise a
      * sentence -- not installed, or built without GStreamer. */
-    const part = Application.Parts().find((p) => p.Name === "media");
-    check("Application.Parts() names the media part", part !== undefined);
+    const part = Runtime.Parts().find((p) => p.Name === "media");
+    check("Runtime.Parts() names the media part", part !== undefined);
     if (part) {
         check("...ready exactly when Media is available", part.Ready === Media.Available,
               `Ready ${part.Ready}, Available ${Media.Available}`);

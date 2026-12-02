@@ -167,7 +167,7 @@ On a branch, measured and thrown away:
    steps under `--debug` (`bta_runtime.c`, the `bta_debug_compiled` call); a
    module compiles to a module record, not a function. Breakpoints, locals and
    `eval` in a module function.
-4. Does `Application.Symbols` (patches 6-10) report a module's declarations, and
+4. Does `Source.Symbols` (patches 6-10) report a module's declarations, and
    can it say which are exported?
 5. **How a file is recognised as a module.** `JS_DetectModule` is not the
    answer: it compiles in a fresh runtime and answers *true* for nearly every
@@ -217,9 +217,9 @@ measured, point by point:
    is true of any variable a function captures from an enclosing one; a module
    makes it the common case. A fork patch (closure variables in locals and
    eval) belongs to stage 2.
-4. **`Application.Symbols` reads a module** once it compiles one as a module:
+4. **`Source.Symbols` reads a module** once it compiles one as a module:
    functions, classes, methods, parameters and JSDoc, as for a script. It does
-   not say which are exported -- stage 4's patch, as planned. `CheckSource`
+   not say which are exported -- stage 4's patch, as planned. `Source.Check`
    needs the same switch, or every module is `unsupported keyword: export`.
 5. **The text of the error is not the detector.** A script compile answers
    `unsupported keyword: export` with its position for every spelling of
@@ -229,7 +229,7 @@ measured, point by point:
    the answer** -- a module with a later error then reports the later error,
    and a broken script reports its own. A second compile happens only for
    module files and broken ones. One helper, asked by the loader, `Symbols`,
-   `CheckSource` and the task loader alike.
+   `Source.Check` and the task loader alike.
 
 ### Stage 1 -- refuse `import()` (independent, D1)
 
@@ -312,7 +312,7 @@ stage 2, the first time the runtime compiles a module.
 - **`Task`**: the worker loads its file and what it imports.
   `examples/sheets` moved its helpers to `SheetParts.js`, which is not in
   `sources` and arrives by the reader's import, on both threads.
-- `CheckSource` and `Symbols` compile an import against one empty module and
+- `Source.Check` and `Symbols` compile an import against one empty module and
   read nothing from the disk.
 - Not done, because nothing asked: a `.js` suffix is not added to a path that
   lacks one, and a library cannot be imported by path from outside it.
@@ -334,7 +334,7 @@ stage 2, the first time the runtime compiles a module.
 
 - **First, a leak the stages before it left.** A module compiled only to be
   checked was kept by the engine for the life of the context -- 923 KB a
-  `CheckSource` plus `Symbols` of a 136 KB module, which an editor pays at
+  `Source.Check` plus `Symbols` of a 136 KB module, which an editor pays at
   every pause in the typing. Fork patch 14 frees it.
 - **The parser reports exports and imports** (patch 15) as two more kinds of
   symbol, read from the module's own tables after each statement, so every

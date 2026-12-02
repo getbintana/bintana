@@ -1,3 +1,3 @@
 Main.js:8: warning: Printer.Names is a method: write Printer.Names() -- without the call this is the function, not what it answers
 Main.js:9: warning: Screen.Monitors is a method: write Screen.Monitors() -- without the call this is the function, not what it answers
-Main.js:10: warning: Application.Globals is a method: write Application.Globals() -- without the call this is the function, not what it answers
+Main.js:10: warning: Runtime.Globals is a method: write Runtime.Globals() -- without the call this is the function, not what it answers

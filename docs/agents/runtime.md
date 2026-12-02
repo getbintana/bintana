@@ -253,7 +253,7 @@ what to keep:
 - **`Colors` wants both stdout and stderr to be terminals.** A per-stream answer
   was the alternative, and then a styled string built for one stream and
   printed to the other lands its escapes in a file.
-- **There is no `print`**, and it is a row of `Application.Replacements`
+- **There is no `print`**, and it is a row of `Runtime.Replacements`
   (`bta_language.c`), which is what makes the `ReferenceError` and `check` say
   `Console.WriteLine`. Five places installed it -- both hosts, the check host,
   a `Task`'s worker and `bintana-meta` -- and each now installs `Console` (the
@@ -299,7 +299,7 @@ what to keep:
   a row of its own) and then its first part, or `console.log(…)` slipped past
   a table that has `console` (`tests/headless/projects/retired`).
 - **A renamed member is a row in `bta_renamed_members`**, published with the
-  rest by `Application.Replacements` (so `check` warns on `Text.Escape(…)`
+  rest by `Runtime.Replacements` (so `check` warns on `Text.Escape(…)`
   with no other change) and read by `reference_hint` in `bta_error.c` for an
   uncaught `TypeError`. The engine's sentence for a missing member is a patch
   of ours -- `"<receiver> has no function <member>"` with the receiver as
@@ -312,7 +312,7 @@ what to keep:
   `check` asks about scope: `document` became a row and bintana-draw's
   `const document = new Document(); document.names.push(…)` was reported.
   `curated` now reports a bare retired name only on a line where
-  `Application.FreeNames` says it is free (a dotted row's head is a global the
+  `Source.FreeNames` says it is free (a dotted row's head is a global the
   runtime has, never free, so those skip the question); `unresolved` reports
   one that is read and not called. The fixture has both shapes.
 - **A property turned into a method fails late and far away**: `db.Tables.some`
@@ -1183,8 +1183,8 @@ caller.
   indexed with the project's** (`form_path` in `bta_form.c`), which is the part
   that makes `"type": "Chart"` work in a `.form`; forgetting it would have looked
   like the class loading and the form silently not. The search is published in
-  **both directions** and neither belongs anywhere else: `Application.LibraryPath`
-  resolves one name, `Application.Libraries` says which names there are, and both
+  **both directions** and neither belongs anywhere else: `Runtime.LibraryPath`
+  resolves one name, `Runtime.Libraries` says which names there are, and both
   walk `bta_library_candidates` in `runtime/src/bta_project.c`. **That file is
   also the core's**, so the project manifest, `uses` and the load order
   have one definition in `bintana` and `bintana-gui`; do not add a GTK call

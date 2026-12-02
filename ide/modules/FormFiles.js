@@ -856,7 +856,7 @@ export class FormFiles {
              * a local, a static member, a constructor and a string are not
              * among them, which a pattern over the whole file cannot say. */
             if (scope) {
-                const uses = Application.FormUses(source, scope.Class, scope.Names)
+                const uses = Source.FormUses(source, scope.Class, scope.Names)
                                 .filter((u) => u.Name === oldName);
                 if (uses.length) {
                     moved += uses.length;
@@ -879,7 +879,7 @@ export class FormFiles {
      * The class and the names a `.form` puts in scope: its class and every
      * `children`/`components` name, at any depth.  `menus` and `actions` are
      * deliberately absent -- they bind on the form but are not bare names a
-     * method may use, and `Application.FormUses` would never report one.
+     * method may use, and `Source.FormUses` would never report one.
      */
     formScopeOf(formPath) {
         let root;
@@ -962,7 +962,7 @@ export class FormFiles {
      * pasted subtree asking about one name after another and reading the file
      * once is the difference between a lookup and a lot of I/O.
      *
-     * **The methods come from `Application.Symbols`, which is the parser's
+     * **The methods come from `Source.Symbols`, which is the parser's
      * answer.** This was a pattern anchored at four spaces, and the anchor was
      * the whole difficulty: `\b` alone found `this.Button1_Click()` in a *call*
      * and counted a handler as written because something mentioned it, while
@@ -978,7 +978,7 @@ export class FormFiles {
         if (!source || !controlName) return [];
 
         const prefix = `${controlName}_`;
-        return Application.Symbols(source)
+        return Source.Symbols(source)
                           .filter((s) => s.Kind === "Method" &&
                                          s.Name.startsWith(prefix))
                           .map((s) => s.Name.slice(prefix.length))
@@ -1023,7 +1023,7 @@ export class FormFiles {
          * `this.BtnOk_Click()` inside a call and took it for the declaration,
          * and the menu marked the handler as written while the double click
          * jumped to the call instead of writing the method. */
-        const found = Application.Symbols(source)
+        const found = Source.Symbols(source)
                                  .find((s) => s.Kind === "Method" &&
                                               s.Name === method);
 
@@ -1039,7 +1039,7 @@ export class FormFiles {
 
             /* Synthesised code, checked before it lands: insertMethod works on
              * text, and a file the IDE broke is worse than a handler it did not
-             * write.  Asking is not running -- CheckSource only compiles. */
+             * write.  Asking is not running -- Source.Check only compiles. */
             /* A file that does not compile is refused even when the IDE did not
              * break it -- deliberately (the `handlers` phase asserts it): the
              * handler is inserted into text, and landing it in a file whose
@@ -1049,8 +1049,8 @@ export class FormFiles {
             const scope = this.ide.activeFile
                 ? this.formScopeOf(this.ide.activeFile) : null;
             const bad   = scope
-                ? Application.CheckSource(written.source, scope.Class, scope.Names)
-                : Application.CheckSource(written.source);
+                ? Source.Check(written.source, scope.Class, scope.Names)
+                : Source.Check(written.source);
             if (bad) {
                 Message.Error("Adding {0}() to {1} would break it:\n{2}:{3}: {4}",
                               method, jsName, bad.Line, bad.Column, bad.Message);

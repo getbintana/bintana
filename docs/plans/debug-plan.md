@@ -211,7 +211,7 @@ Visual Basic's: nothing already running changes.
 
 **The two halves.** The IDE (`HotSwap.Plan`) compares the text the program was
 started with against the text saved: a member is its own lines -- its row in
-`Application.Symbols` to the end of the `Scope` that starts there -- and
+`Source.Symbols` to the end of the `Scope` that starts there -- and
 everything else is the *skeleton*, compared blanked and without blank lines or
 indentation. Each changed member is sent as `{"do":"replace","id","class",
 "name","kind","text"}` (or `"remove":true`), and the runtime answers
@@ -235,7 +235,7 @@ leaves the name to the running class; getters and statics come across.
 | a private field (`#x`) | a method compiled on another class throws on an object of the running one, whose brand it lacks (measured) | the IDE, and the compile when it is not |
 | a name a module keeps to itself | compiled in the global scope, the next call would be a ReferenceError -- found by the member's free names (patch 16) | the runtime |
 | a class a module does not export | it cannot be reached by its name | the runtime |
-| a text that does not compile | nothing of the file is sent | the IDE (`CheckSource`) |
+| a text that does not compile | nothing of the file is sent | the IDE (`Source.Check`) |
 | a stop inside a `Task` | the class is the window's, on another thread | the runtime |
 
 **Where it is said**: a line in the log per save (*takes …*, *N changes are not

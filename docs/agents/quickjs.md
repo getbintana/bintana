@@ -359,7 +359,7 @@ The bisection that found it is worth keeping: an async function **inside a
 function that is never called** is clean, which rules out the parser and the
 bytecode and names the culprit as *creating the object*. That is why the guard
 is in the parser rather than in `js_closure` -- the refusal belongs where the
-word is, so `Application.CheckSource` sees it and an editor can underline it.
+word is, so `Source.Check` sees it and an editor can underline it.
 
 **Dropping this patch does not fail to build**, and nothing stops working until
 somebody writes the word. `tests/widgets` asserts it
@@ -373,7 +373,7 @@ the handler -- installed for one compile and taken out after it -- from
 `js_parse_class` (the class at its name, each method at its own), from
 `js_parse_function_decl2` (a top-level `function`), and from `set_object_name`
 and `js_parse_assign_expr2` (an anonymous class expression, named by the
-assignment that wraps it). It is what `Application.Symbols` is: classes, methods
+assignment that wraps it). It is what `Source.Symbols` is: classes, methods
 and top-level functions with their line, so an editor does not have to guess
 with a pattern.
 
@@ -394,7 +394,7 @@ one somebody is typing in; and an anonymous class expression is reported *after*
 its methods, since its name only exists once the assignment around it is parsed
 -- the one case where the order is not source order.
 
-**Dropping this patch does not fail to build.** `Application.Symbols` compiles
+**Dropping this patch does not fail to build.** `Source.Symbols` compiles
 and answers `[]` for every source, so the IDE's outline, its handler marks and
 its go-to-symbol all go empty together -- with the suite red in `tests/widgets`
 (`testCuratedLanguage` asserts the classes, methods and lines) and in `tests/ide`
@@ -465,7 +465,7 @@ neither. The loop is the last place the information exists — `Make(a, b)` and
 
 **And a `static` and an accessor were the same answer to three questions.** All
 three reach `js_parse_class` as a method of the same name, so
-`Application.Symbols` reported `static Make()`, `get Value()` and `turn()`
+`Source.Symbols` reported `static Make()`, `get Value()` and `turn()`
 identically — and the test said `Make` was a `Method`, which is how a
 limitation ends up written down as an expectation. `Chart.Refresh` and
 `Widget.New` are properties of their class and not of an instance; a `get X` is
@@ -533,7 +533,7 @@ one kind `js_report_symbol_span` lets through with no name.
 **Every existing consumer filters by `Kind`**, and the ones that did not --
 `tests/widgets`' `named()`, and a count of what broken source reached -- were
 asserting over *every* symbol and broke on the first run; they ask for
-declarations now. Anything new that reads `Application.Symbols` whole wants the
+declarations now. Anything new that reads `Source.Symbols` whole wants the
 same filter.
 
 **Dropping it does not fail to build**: the report is the eighth patch's with
@@ -688,15 +688,15 @@ patch 5 already refused the ones using `async`.
 
 `JS_FreeUnevaluatedModule` in `quickjs.c`: `js_free_module_def` for a record
 still `UNLINKED`, nothing for one the context has linked or evaluated, and
-`JS_FreeValue` for anything that is not a module. `Application.CheckSource` and
-`Application.Symbols` free what they compiled with it.
+`JS_FreeValue` for anything that is not a module. `Source.Check` and
+`Source.Symbols` free what they compiled with it.
 
 **`JS_FreeValue` never frees a module**, and nothing says so: a module value is
 refcounted, but a record lives in the context's `loaded_modules` list until the
 context goes, so freeing the value only drops a count. A script compiled to be
 checked is collected; a module text compiled to be checked stayed. Measured on
 `ide/modules/Designer.js` (136 KB) with `export` added: **923 KB a
-`CheckSource` plus `Symbols`**, against 1.4 KB for the same text as a script --
+`Source.Check` plus `Symbols`**, against 1.4 KB for the same text as a script --
 and an editor checks the file on screen at every pause in the typing, so the
 IDE would have grown by a megabyte a pause in any module file. With the patch,
 0.3 KB. Stage 2 of the modules plan shipped with this, and stage 3 wrote it
@@ -719,7 +719,7 @@ has parsed, at the line of its keyword. **Every spelling of either ends in three
 tables of the module** -- export entries, star exports, import entries -- so the
 report reads the entries the statement added instead of hooking `js_parse_class`,
 `js_parse_var` and the function parser one spelling at a time; a statement that
-broke reports nothing, since its entries are half filled. `Application.Symbols`
+broke reports nothing, since its entries are half filled. `Source.Symbols`
 hands them out as `Kind: "Export"` (`Name` the exported name, `default` or `*`;
 `Parent` the local name) and `"Import"` (`Name` the local name, `Parent` the
 imported one), with the specifier in a new field, **`From`** -- the handler
@@ -814,7 +814,7 @@ taken-away name should carry, and `JS_ThrowReferenceErrorNotDefined` writes it
 into the message: `setTimeout is not defined: use Timer.After(delay, tick) —
 the delay comes first`. The callback writes into a caller-provided buffer and
 returns whether it knew the name, so it allocates nothing and is safe on a
-worker; the table is `bta_replacements`, the same one `Application.Replacements`
+worker; the table is `bta_replacements`, the same one `Runtime.Replacements`
 publishes and `bta_close_hatches` deletes from.
 
 **Why the engine and not the reporting.** The runtime's `reference_hint` adds
@@ -995,7 +995,7 @@ constructor, a string and a comment are not reported. `new Btn` is not either.
 
 It exists for a rename. A pattern over a form's `.js` cannot tell a control
 from a local of the same spelling, and the compiler is the only thing that has
-already answered which is which. `Application.FormUses(text, class, names)`
+already answered which is which. `Source.FormUses(text, class, names)`
 compiles the text under a **temporary one-class scope** (`bta_form_scope_push`/
 `pop`, which restores the project's handler when it goes) with this handler
 installed, and hands back `{ Name, Line, Column }` in source order; the IDE's
@@ -1011,15 +1011,15 @@ keeps the old name and the assertion says so.
 
 `JS_GetFormScopeHandler`: the current handler and its opaque, so a compile that
 installs a one-class scope can put the project's back when it is done.
-`Application.CheckSource(text, class, names)` is the caller: with a form's class
+`Source.Check(text, class, names)` is the caller: with a form's class
 and the names its `.form` declares, the text is compiled **as that form's own
 file** -- a bare `Btn = 1` or `delete Btn` is the compiler's refusal, a local
 still wins -- which is what an editor underlines while the file is typed, long
 before the form has to load. The one-class handler is static in `bta_source.c`
 and the project's handler is untouched; `bta_form.c`'s temporary stack is for
-`Application.FormUses`, whose compile is a different question.
+`Source.FormUses`, whose compile is a different question.
 
-**Dropping it does not fail to build**: the getter is the only use, `CheckSource`
+**Dropping it does not fail to build**: the getter is the only use, `Source.Check`
 compiles without the names, and `tests/ide`'s project pass goes back to accepting
 `Btn = 1` -- the assertion is *a bare assignment to a control is refused by the
 syntax check*.
@@ -1086,7 +1086,7 @@ things in the parser:
 **A switch and not unconditional, unlike patches 5 and 13**, because upstream's
 own tests rely on `==` converting: unconditional, the fork's `make test` would
 stop being a check on a rebase. Off, the parser is upstream's. On the runtime
-and not the context, so `CheckSource`, a debugger expression and a worker's
+and not the context, so `Source.Check`, a debugger expression and a worker's
 code are the same language.
 
 **Dropping it does not fail to build**: `==` converts again and the two
@@ -1182,7 +1182,7 @@ that still compile; with the switch off it is red on all of them.
   page and `widgets.md` -- because a find bar and a lint that share a pattern
   otherwise disagree in silence.
 - **A runtime answer must not be breakable by what the program did to `Error`.**
-  `Application.CheckSource` returns `{Message, Line, Column}` and the position
+  `Source.Check` returns `{Message, Line, Column}` and the position
   has exactly one source: a QuickJS error carries no `lineNumber`,
   `columnNumber` or `fileName` (measured, all three `undefined`), so
   `check_position` parses `<check>:LINE:COL` out of `.stack`. That made two
@@ -1225,7 +1225,7 @@ that still compile; with the switch off it is red on all of them.
   the bug.
 - **Every name the runtime looks something up by is ASCII, and that is narrower
   than the language it is written in.** QuickJS takes `Peón` as an identifier --
-  `Application.CheckSource("class Peón {}")` answers `null` -- and
+  `Source.Check("class Peón {}")` answers `null` -- and
   `is_identifier` does not: `bta_runtime.c`, `bta_form.c` and `bta_task.c` each
   keep a byte-at-a-time copy on `g_ascii_isalpha`. It covers a `.form` node's
   `type` and `name`, `startup` and `entry`, and a `Task` subclass. **The three

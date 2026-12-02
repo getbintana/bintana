@@ -254,7 +254,7 @@ const problems = schema.Validate(File.LoadXml(plan));  // [] means valid
 ```
 
 `Validate` answers `{ Message, Line, Column }[]` -- the shape
-`Application.CheckSource` answers, so an editor can underline -- and each one
+`Source.Check` answers, so an editor can underline -- and each one
 is a line, a sentence, and a `Column` of `0`, because that is what libxml2's
 schema errors carry (measured; `Xml.Parse`'s syntax errors do have a column).
 An empty array is valid; a problem is data and not an exception, which is

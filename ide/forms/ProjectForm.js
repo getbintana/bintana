@@ -28,7 +28,7 @@ export class ProjectForm extends Form {
      * order the runtime would load a project that declares none, which is what
      * *Decide* writes: freezing the order it already has changes nothing today
      * and makes it changeable tomorrow.  `libraries` is every name this project
-     * could use, which is `Application.Libraries` and nothing this file worked
+     * could use, which is `Runtime.Libraries` and nothing this file worked
      * out -- the same bargain as the other two: the dialog is handed what there
      * is and owns only where the boxes go.
      */
@@ -133,7 +133,7 @@ export class ProjectForm extends Form {
     /*
      * The libraries this project uses, as ticks.
      *
-     * What is offered is what the runtime can find (`Application.Libraries`)
+     * What is offered is what the runtime can find (`Runtime.Libraries`)
      * *together with* whatever the project already declares, and the two are not
      * the same set: a project may name a library that is not installed here, and
      * that project is exactly the one somebody is opening to find out why it

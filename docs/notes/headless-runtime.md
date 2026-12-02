@@ -276,7 +276,7 @@ fake in place and must not dispatch at all.
 **What is deliberately a stub.** `Dialog`, `Screen`, `Clipboard`, `Printer`,
 `Tray`, `Notification`, `Popover`, `Probe`, `Media`, `AudioPlayer`, `Video`,
 `PdfDocument` and -- until the drawing module loads -- `Bitmap`, `Drawing` and
-`Painter` are **empty objects**, so `Application.Globals()` answers the same
+`Painter` are **empty objects**, so `Runtime.Globals()` answers the same
 names the graphical host has and a check does not report a false "not
 declared". A project that calls one gets a `TypeError` today; Phase 3 replaces
 each with its refusal sentence. The widget classes are not stubs in the binary:
@@ -296,7 +296,7 @@ and `Tray`'s refusals in `bintana-gui`, and `Bitmap` from the drawing module in
 the core when a project loaded it. **The core is also the same language now**:
 it made a context of its own and never closed the hatches, so a `main` under
 `bintana` had `Object.keys`, `eval` and `globalThis`, and an empty
-`Application.Replacements()`. `bta_language.c` is the context, the closing
+`Runtime.Replacements()`. `bta_language.c` is the context, the closing
 and the table for both hosts and their workers.
 `tests/headless/projects/globals` runs the same program under both and diffs
 it.

@@ -1390,16 +1390,11 @@ static bool task_build_worker(JSContext *ctx, BtaTaskJob *job)
     JS_SetPropertyStr(ctx, application, "Name", JS_NewString(ctx, job->app_name));
     /* Version
      *   what the **project** calls its release; `""` when it declares none.
-     *   **`RuntimeVersion` is the runtime's** and is not this — showing the
+     *   **`Runtime.Version` is the runtime's** and is not this — showing the
      *   wrong one is what an About box does until it knows the difference
      */
     JS_SetPropertyStr(ctx, application, "Version",
                       JS_NewString(ctx, job->app_version));
-    /* RuntimeVersion
-     *   the version of the Bintana runtime, as the main thread's
-     */
-    JS_SetPropertyStr(ctx, application, "RuntimeVersion",
-                      JS_NewString(ctx, BTA_VERSION_STRING));
     /* Directory
      *   the project directory, absolute. What a relative path in a project
      *   resolves against — an image a report draws, a document a viewer
@@ -1467,6 +1462,13 @@ static bool task_build_worker(JSContext *ctx, BtaTaskJob *job)
      */
     JS_SetPropertyStr(ctx, application, "Arguments", args);
     JS_SetPropertyStr(ctx, global, "Application", application);
+    /* `Runtime.Version`, as the main thread's: the one member of `Runtime` a
+     * worker has, since the rest asks about libraries and parts a task does
+     * not load. */
+    JSValue runtime = JS_NewObject(ctx);
+    JS_SetPropertyStr(ctx, runtime, "Version", JS_NewString(ctx, BTA_VERSION_STRING));
+    JS_SetPropertyStr(ctx, global, "Runtime", runtime);
+    bta_retire_properties(ctx, application, "Application");
 
     /*
      * The real ones, out of the real files.  A class id registers into this

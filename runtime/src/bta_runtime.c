@@ -1103,20 +1103,27 @@ static bool install_globals(BtaApp *app)
 
     /* Application: the Gambas-ish ambient singleton. */
     JSValue application = JS_NewObject(ctx);
+    /* What the runtime answers about itself -- its version, its globals, its
+     * parts, the names it took away, where its libraries are -- and what the
+     * compiler answers about a text, neither of which is the program's: they
+     * were `Application`'s until the second audit of the language
+     * (2026-12-01), beside the `Version` and `Directory` that are. */
+    JSValue runtime     = JS_NewObject(ctx);
+    JSValue source      = JS_NewObject(ctx);
     /* Name
      *   from `project.btp`
      */
     JS_SetPropertyStr(ctx, application, "Name", JS_NewString(ctx, app->name));
     /*
      * What the *application* calls its release, out of its own project.btp --
-     * not the runtime's, which is `RuntimeVersion`. Every program that shows a
+     * not the runtime's, which is `Runtime.Version`. Every program that shows a
      * version had nowhere to read one from and had to write it down a second
      * time in its own source, which is the copy that goes stale. "" when the
      * project declares none: a version is optional, and absent is not an error.
      */
     /* Version
      *   what the **project** calls its release; `""` when it declares none.
-     *   **`RuntimeVersion` is the runtime's** and is not this — showing the
+     *   **`Runtime.Version` is the runtime's** and is not this — showing the
      *   wrong one is what an About box does until it knows the difference
      */
     JS_SetPropertyStr(ctx, application, "Version", JS_NewString(ctx, app->version));
@@ -1128,12 +1135,12 @@ static bool install_globals(BtaApp *app)
      * the one global in capitals with a prefix, beside the `Version` it is
      * always read with.
      */
-    /* RuntimeVersion
+    /* Version
      *   the version of the Bintana runtime the program is running on, as
      *   `major.minor.patch`, out of the one number CMakeLists declares. A bug
      *   report wants it beside `Version`, which is the project's own
      */
-    JS_SetPropertyStr(ctx, application, "RuntimeVersion",
+    JS_SetPropertyStr(ctx, runtime, "Version",
                       JS_NewString(ctx, BTA_VERSION_STRING));
     /* Id
      *   from `project.btp`: the application's identity in reverse DNS —
@@ -1305,20 +1312,20 @@ static bool install_globals(BtaApp *app)
     /* Would this text compile?  The one honest use of `Function` -- an IDE that
      * writes code wants to know before it saves -- published on its own so the
      * string-to-code hatch does not have to stay open for it. */
-    /* CheckSource(text, [class], [names]) -> { Message, Line, Column }
+    /* Check(text, [class], [names]) -> { Message, Line, Column }
      *   `null` when the text is valid JavaScript, else `{ Message, Line,
      *   Column }`. What an editor checks a file with before saving it, and
      *   the answer `new Function(src)` is not allowed to give.  With a form's
      *   class and the names its `.form` declares, a bare `Btn = 1` or
      *   `delete Btn` is refused here, before the form loads
      */
-    JS_SetPropertyStr(ctx, application, "CheckSource",
-                      JS_NewCFunction(ctx, bta_application_check_source, "CheckSource", 3));
+    JS_SetPropertyStr(ctx, source, "Check",
+                      JS_NewCFunction(ctx, bta_application_check_source, "Check", 3));
 
     /*
-     * `Application.Symbols(text)`: what the text declares, with the line of
+     * `Source.Symbols(text)`: what the text declares, with the line of
      * each -- `[{ Name, Kind, Line, Parent }]`, from the parser that will run
-     * it.  Published for the same reason `CheckSource` is: an editor that
+     * it.  Published for the same reason `Source.Check` is: an editor that
      * lists a file's declarations should not have to guess at them with a
      * pattern, and the answer belongs to the compiler and not to one
      * application.
@@ -1362,7 +1369,7 @@ static bool install_globals(BtaApp *app)
      *   an editor lists a file with, and the answer a pattern is not allowed
      *   to guess at
      */
-    JS_SetPropertyStr(ctx, application, "Symbols",
+    JS_SetPropertyStr(ctx, source, "Symbols",
                       JS_NewCFunction(ctx, bta_application_symbols, "Symbols", 1));
 
     /* FormUses(text, class, names) -> { Name, Line, Column }[]
@@ -1371,7 +1378,7 @@ static bool install_globals(BtaApp *app)
      *   a local, a parameter, a static member, a constructor, a string and a
      *   comment look like a name and only the compiler knows which ones are
      *   the control. */
-    JS_SetPropertyStr(ctx, application, "FormUses",
+    JS_SetPropertyStr(ctx, source, "FormUses",
                       JS_NewCFunction(ctx, bta_application_form_uses, "FormUses", 3));
 
     /* FreeNames(text) -> { Name, Line }[]
@@ -1387,14 +1394,14 @@ static bool install_globals(BtaApp *app)
      *   is listed. **`typeof X` is not a use**, since it asks whether a name
      *   exists. In a script the file's own top-level names are listed too,
      *   because a script's top level is the global scope; in a module they
-     *   are bound. `[]` for a text that does not compile — `CheckSource`
+     *   are bound. `[]` for a text that does not compile — `Source.Check`
      *   says why
      */
-    JS_SetPropertyStr(ctx, application, "FreeNames",
+    JS_SetPropertyStr(ctx, source, "FreeNames",
                       JS_NewCFunction(ctx, bta_application_free_names, "FreeNames", 1));
 
     /*
-     * `Application.LibraryPath(name, [project])`: where a library by that name
+     * `Runtime.LibraryPath(name, [project])`: where a library by that name
      * is, or `""`.
      *
      * **Published so that the IDE does not have a second copy of the search
@@ -1410,11 +1417,11 @@ static bool install_globals(BtaApp *app)
      *   opens *other* projects asks about theirs rather than keeping a second
      *   copy of the path
      */
-    JS_SetPropertyStr(ctx, application, "LibraryPath",
+    JS_SetPropertyStr(ctx, runtime, "LibraryPath",
                       JS_NewCFunction(ctx, bta_application_library_path, "LibraryPath", 2));
 
     /*
-     * `Application.Libraries([project])`: the names there are to be used.
+     * `Runtime.Libraries([project])`: the names there are to be used.
      *
      * The other direction of the same lookup, and here for the same reason. A
      * name can be *resolved* one at a time, which is what a program that already
@@ -1433,7 +1440,7 @@ static bool install_globals(BtaApp *app)
      *   name you already know, this is what a dialog that offers a choice
      *   needs
      */
-    JS_SetPropertyStr(ctx, application, "Libraries",
+    JS_SetPropertyStr(ctx, runtime, "Libraries",
                       JS_NewCFunction(ctx, bta_application_libraries, "Libraries", 1));
     /* Uses([project]) -> string[]
      *   the libraries a run of that project loads, as directories,
@@ -1443,7 +1450,7 @@ static bool install_globals(BtaApp *app)
      *   library that is not installed, or a cycle, throws the sentence the
      *   run would stop with
      */
-    JS_SetPropertyStr(ctx, application, "Uses",
+    JS_SetPropertyStr(ctx, runtime, "Uses",
                       JS_NewCFunction(ctx, bta_application_uses, "Uses", 1));
     /* Globals() -> string[]
      *   every name on the global object: the runtime's own, the ones a
@@ -1457,7 +1464,7 @@ static bool install_globals(BtaApp *app)
      *   hand-written list of global names, and there are a hundred and
      *   sixty-four of them
      */
-    JS_SetPropertyStr(ctx, application, "Globals",
+    JS_SetPropertyStr(ctx, runtime, "Globals",
                       JS_NewCFunction(ctx, bta_application_globals, "Globals", 0));
     /* Parts() -> { Name, File, Ready, Error }[]
      *   the runtime's own parts this host can have -- `media` (GStreamer:
@@ -1469,7 +1476,7 @@ static bool install_globals(BtaApp *app)
      *   installs none. A packaged application may leave a part out; this is
      *   how it tells which, and `bintana --parts` is the same from a shell
      */
-    JS_SetPropertyStr(ctx, application, "Parts",
+    JS_SetPropertyStr(ctx, runtime, "Parts",
                       JS_NewCFunction(ctx, bta_application_parts, "Parts", 0));
 
     /* Replacements() -> object
@@ -1483,7 +1490,7 @@ static bool install_globals(BtaApp *app)
      *   in a caught `ReferenceError`'s `message`**, because the engine asks the
      *   table while it builds the error
      */
-    JS_SetPropertyStr(ctx, application, "Replacements",
+    JS_SetPropertyStr(ctx, runtime, "Replacements",
                       JS_NewCFunction(ctx, bta_application_replacements,
                                       "Replacements", 0));
 
@@ -1528,6 +1535,9 @@ static bool install_globals(BtaApp *app)
     JS_SetPropertyFunctionList(ctx, application, app_props, G_N_ELEMENTS(app_props));
 
     JS_SetPropertyStr(ctx, global, "Application", application);
+    JS_SetPropertyStr(ctx, global, "Runtime", runtime);
+    bta_retire_properties(ctx, application, "Application");
+    JS_SetPropertyStr(ctx, global, "Source", source);
 
     bta_message_init(ctx, global);
 

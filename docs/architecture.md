@@ -11,9 +11,9 @@ bta_project.c     project.btp, `uses`, the library search path and load order;
 bta_language.c    the language every host and every Task worker gets: the
                   context's intrinsics, the closing of the hatches after the
                   prelude, and the table of names taken away; how a class
-                  name resolves (bta_lookup_global) and Application.Globals
+                  name resolves (bta_lookup_global) and Runtime.Globals
 bta_source.c      what a source text declares, reads and whether it compiles:
-                  the symbol pass, Symbols, FreeNames and CheckSource
+                  the symbol pass, Symbols, FreeNames and Source.Check
 bta_message.c     Message: the catalogue lookup is shared, and each host says
                   how it shows one (an alert, or stderr with no display)
 bta_error.c       the report of an uncaught error: the line, the replacement
@@ -82,7 +82,7 @@ arithmetic hook that gives `Decimal` its operators, `js_atod` so `JSON.parse`
 does not read the locale's decimal comma, the refusal message that names the
 property it would not add, the debugger's hook with its six readers, the
 refusal of `async` where it is written, and the parser's symbol report behind
-`Application.Symbols`, then string speed, modules, the hint a caught
+`Source.Symbols`, then string speed, modules, the hint a caught
 `ReferenceError` carries, class fields as members, and the name of what a
 failed call was calling, `==` compiled as `===`, and the refusal of `__proto__` and `using`. The fork's `BINTANA.md` is how it is rebased; all twenty-eight are
 in [`docs/agents/quickjs.md`](agents/quickjs.md#the-twenty-eight-patches-in-vendor), each with what
@@ -122,7 +122,7 @@ over) and `formsHooks` (the same for forms.js). **A helper added to either file
 stays inside the block**; if the other file needs it, it joins `__prelude__`,
 and if C does, the hooks. Before rad.js was sealed (2026-12-01), a program with
 a `function regexFlags` broke `Regex`, one with `const GLOBAL` did not load,
-and fifty helpers were in `Application.Globals()`.
+and fifty helpers were in `Runtime.Globals()`.
 
 `rad.js` runs **before** `close_hatches()`, and it holds on to the reflection that
 is about to be taken away:
@@ -291,7 +291,7 @@ loader, `bta_part.c`, serves both hosts.
 - **Each host says what it has.** `bintana --parts` and `bintana-gui --parts`
   print a line per part this host can have -- the file it opened, or the
   sentence that says why not, a build without the library included -- and
-  `Application.Parts()` answers the same as `{ Name, File, Ready, Error }`.
+  `Runtime.Parts()` answers the same as `{ Name, File, Ready, Error }`.
   Asking opens each part and installs none.
 
 ## One JSClassID, a prototype chain

@@ -12,13 +12,13 @@ a class**: a static is a property of the class and not of an object, so the one
 verb that could see a name could not see a single member of it.
 
 So there were two fixes, and **only one of them is in the IDE**:
-- **A bare name** is now answered by asking. `Application.Globals()` is what the
+- **A bare name** is now answered by asking. `Runtime.Globals()` is what the
   runtime installed and `Widget.Types()` is its classes -- and a **library's**
   classes come out of that library's sources, because **a top-level `class` is a
   lexical binding and not a property of the global object**, so no list of
   globals could ever contain `Confirm`. **Only the libraries the project declares
   in `uses`,** and the walk is `Classes`' own cached `libraries`: the first
-  version asked `Application.Libraries()` and offered the classes of all seven on
+  version asked `Runtime.Libraries()` and offered the classes of all seven on
   a project naming one -- `QrView` in a program with no `qr` anywhere in it, which
   is not a completion list but a list of what somebody else has on their disk. A
   completion entry is a claim that the name **resolves in this program**, so a
@@ -33,7 +33,7 @@ So there were two fixes, and **only one of them is in the IDE**:
   lexical binding with no class behind it in that process, `Widget.Members`
   refused, and the list after the dot was empty. **No runtime verb fixes that on
   its own**, because what is missing is a *class*, not a lookup: the answer is the
-  parser, through the same `Application.Symbols` the outline already asks.
+  parser, through the same `Source.Symbols` the outline already asks.
 
   **Which is why the option is `Sources` and the answer is in the runtime.** The
   first version did the reading in the IDE, and the general rule this file keeps

@@ -134,7 +134,7 @@ const Widget = {
 };
 
 /*
- * `Application.Globals()` sees the names the check's name pass reads, but a
+ * `Runtime.Globals()` sees the names the check's name pass reads, but a
  * class here is a name and nothing else. Constructing one is the sentence
  * `Widget.New` gives.
  */

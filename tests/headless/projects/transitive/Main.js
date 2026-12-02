@@ -6,5 +6,5 @@
 function Main() {
     const chart = new ChartDocument();
     chart.Type = "Bar";
-    Console.WriteLine(`${chart.Type} ${Application.Uses().map((d) => Path.Name(d)).join(" ")}`);
+    Console.WriteLine(`${chart.Type} ${Runtime.Uses().map((d) => Path.Name(d)).join(" ")}`);
 }

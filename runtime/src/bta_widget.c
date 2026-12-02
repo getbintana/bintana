@@ -10915,7 +10915,7 @@ void bta_widgets_init(JSContext *ctx, JSValue global)
              *   lexical binding in a file this process never runs — a
              *   library's class, read by an editor that must not execute the
              *   project it is editing. The sources are read with the same
-             *   parser `Application.Symbols` uses, the `extends` chain is
+             *   parser `Source.Symbols` uses, the `extends` chain is
              *   followed, and the walk goes back to the class table at the
              *   first base the sources do not declare — which is `Form`, and
              *   a hundred names. **A class the sources declare wins over a

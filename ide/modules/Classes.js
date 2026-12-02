@@ -518,7 +518,7 @@ export class Classes {
     /*
      * The classes of the project's `.js` files, and what each extends.
      *
-     * **Read and parsed, never run.** `Application.Symbols` is the parser the
+     * **Read and parsed, never run.** `Source.Symbols` is the parser the
      * completion and the checker already use; a class's `Super` is the name
      * written after `extends`, and a heritage that is an expression is empty.
      * That is exactly enough to know that `MyList extends ListBox` can be drawn
@@ -535,7 +535,7 @@ export class Classes {
             if (!Path.IsExtension(file, "js")) continue;
             try {
                 const source = File.Load(Path.Join(this.ide.project, file));
-                for (const sym of Application.Symbols(source))
+                for (const sym of Source.Symbols(source))
                     if (sym.Kind === "Class" && !map.has(sym.Name))
                         map.set(sym.Name, { super: sym.Super || "", file, source });
             } catch (e) {
@@ -805,7 +805,7 @@ export class Classes {
      * The components of the libraries this project `uses`, offered like its own.
      *
      * **Where a library lives is the runtime's answer and not the IDE's.**
-     * `Application.LibraryPath(name, project)` is the same six-place search
+     * `Runtime.LibraryPath(name, project)` is the same six-place search
      * `"uses"` itself resolves through, published for exactly this: the IDE opens
      * *other* projects, so it has to ask about their libraries rather than its
      * own, and a second copy of that list here would drift the first time either
@@ -831,7 +831,7 @@ export class Classes {
      */
     /*
      * **Every library a run loads**, a library's own `uses` included:
-     * `Application.Uses` is the run's own walk. Reading the project's list
+     * `Runtime.Uses` is the run's own walk. Reading the project's list
      * here stopped at the first level, so a project that names `report` had
      * no `Chart` in its palette though `charts` is loaded with it. A library
      * that is not installed makes the walk throw; then the names that do
@@ -841,14 +841,14 @@ export class Classes {
         const project = this.ide.project;
 
         try {
-            return Application.Uses(project)
+            return Runtime.Uses(project)
                        .map((dir) => ({ name: Path.Name(dir), dir }));
         } catch (e) {
             const config = this.ide.manifest.read();
             const out    = [];
 
             for (const name of (config ? config.Uses : []) || []) {
-                const dir = Application.LibraryPath(name, project);
+                const dir = Runtime.LibraryPath(name, project);
                 if (dir) out.push({ name, dir });
             }
             return out;
@@ -890,10 +890,10 @@ export class Classes {
         const out     = [];
         let   names   = [];
 
-        try { names = project ? Application.Libraries(project) : []; } catch (e) { names = []; }
+        try { names = project ? Runtime.Libraries(project) : []; } catch (e) { names = []; }
         for (const name of names) {
             if (loaded.has(name)) continue;
-            const dir = Application.LibraryPath(name, project);
+            const dir = Runtime.LibraryPath(name, project);
             if (!dir) continue;
             const components = this.componentsIn([{ name, dir }]).map((c) => c.name);
             if (components.length) out.push({ name, components });

@@ -278,7 +278,7 @@ class TestForm extends Form {
               Application.Directory);
         /*
          * Two versions, and the point of the pair is that they are different
-         * questions. `Application.RuntimeVersion` is the runtime's, out of the one place
+         * questions. `Runtime.Version` is the runtime's, out of the one place
          * CMakeLists declares it -- so `x.y.z` and not the empty string proves it
          * came from the build rather than from a literal somebody forgot.
          * `Application.Version` is the *project's*, and this project declares
@@ -286,8 +286,8 @@ class TestForm extends Form {
          * existed is in.
          */
         check("the runtime says which version it is",
-              /^\d+\.\d+\.\d+$/.test(Application.RuntimeVersion),
-              Application.RuntimeVersion);
+              /^\d+\.\d+\.\d+$/.test(Runtime.Version),
+              Runtime.Version);
         eq("...as a member of Application: the global it was is gone",
            typeof BTA_VERSION, "undefined");
         eq("and a project that declares none answers with nothing",
@@ -301,19 +301,19 @@ class TestForm extends Form {
          * mean two implementations had already drifted -- which is the whole
          * reason neither of them lives in the IDE.
          */
-        const libs = Application.Libraries();
+        const libs = Runtime.Libraries();
         check("the libraries that ship here are offered",
               libs.includes("charts") && libs.includes("report") &&
               libs.includes("dialog"),
               JSON.stringify(libs));
         check("every name it offers resolves",
-              libs.every((name) => Application.LibraryPath(name) !== ""),
-              JSON.stringify(libs.filter((n) => !Application.LibraryPath(n))));
+              libs.every((name) => Runtime.LibraryPath(name) !== ""),
+              JSON.stringify(libs.filter((n) => !Runtime.LibraryPath(n))));
         check("each one once, and in order",
               JSON.stringify(libs) === JSON.stringify([...new Set(libs)].sort()),
               JSON.stringify(libs));
         eq("and a name nothing has resolves to nothing",
-           Application.LibraryPath("no-such-library-here"), "");
+           Runtime.LibraryPath("no-such-library-here"), "");
     }
 
     /* --- `bintana test`: a project's own tests ------------------------------

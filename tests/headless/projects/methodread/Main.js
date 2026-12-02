@@ -7,11 +7,11 @@
 function Main() {
     const count = Printer.Names.length;
     const first = Screen.Monitors[0];
-    for (const g of Application.Globals) Console.WriteLine(g);
+    for (const g of Runtime.Globals) Console.WriteLine(g);
 
     const names = Printer.Names();
     const escaped = ["a"].map(Text.EscapeMarkup);
-    const again = Application.Globals.call(Application);
+    const again = Runtime.Globals.call(Application);
     const papers = Printer.Papers.A4;
     Console.WriteLine(count, first, names, escaped, again, papers);
 }

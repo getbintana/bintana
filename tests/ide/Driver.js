@@ -200,7 +200,7 @@ function typeInto(ide, key, text) {
 /* Compile without running: the only honest way to claim that a file the IDE
  * rewrote is still valid JavaScript. */
 function parses(source) {
-    return Application.CheckSource(source) === null;
+    return Source.Check(source) === null;
 }
 
 /* Deletes a folder and its contents: if it survives, the next run finds the
@@ -680,7 +680,7 @@ function* p_welcome(ide) {
     const about = ide.about;
     check("the about dialog opens", !!about);
     check("it says which version this is",
-          about.LblVersion.Text.includes(Application.RuntimeVersion), about.LblVersion.Text);
+          about.LblVersion.Text.includes(Runtime.Version), about.LblVersion.Text);
     check("...and which version the IDE itself is, which is the other question",
           about.LblVersion.Text.includes(Application.Version),
           `${about.LblVersion.Text} / ${Application.Version}`);
@@ -2557,7 +2557,7 @@ function* p_palette(ide) {
      * A project loads its own `.js` and nothing else, so until `uses` a shared
      * class could only be copied into every project that wanted one. The IDE's
      * half of that is this: read `uses`, ask the *runtime* where each library is
-     * -- `Application.LibraryPath`, the same six-place search the loader uses, so
+     * -- `Runtime.LibraryPath`, the same six-place search the loader uses, so
      * there is one copy of it -- and offer what it finds. A tab named after the
      * library, because the same components in a tab called `Project` would be
      * saying something untrue.
@@ -12953,15 +12953,15 @@ function* p_settings(ide) {
      * --- the version, which is two answers and not one -----------------------
      *
      * `Application.Version` is what *this* project declares, read out of its
-     * project.btp by the runtime; `RuntimeVersion` is the runtime's own, out of the
+     * project.btp by the runtime; `Runtime.Version` is the runtime's own, out of the
      * one place CMakeLists declares it. Confusing them is what the About dialog
      * did until there was a field to read.
      */
     eq("the runtime reads the project's declared version",
        Application.Version, "9.9.9");
     check("which is not the runtime's own",
-          Application.Version !== Application.RuntimeVersion,
-          `${Application.Version} vs ${Application.RuntimeVersion}`);
+          Application.Version !== Runtime.Version,
+          `${Application.Version} vs ${Runtime.Version}`);
 
     /* --- the project's own settings ----------------------------------------- */
     ide.MnuProjectSettings.Click();
@@ -13323,7 +13323,7 @@ function* p_settings(ide) {
      * `uses` was the one thing in a manifest that could only be written in a
      * text editor: the runtime resolved it, the palette offered what it found,
      * and nothing in the IDE could add one. What made it possible is the other
-     * direction of the same lookup -- `Application.Libraries`, the same six
+     * direction of the same lookup -- `Runtime.Libraries`, the same six
      * places `LibraryPath` searches, which is why the IDE still owns no copy of
      * that path.
      */
@@ -13364,7 +13364,7 @@ function* p_settings(ide) {
           ide.components.map((c) => `${c.library}:${c.name}`).join(","));
 
     /* A library's own `uses` reaches the palette too, because the palette asks
-     * `Application.Uses` -- the run's walk -- and not the manifest's list:
+     * `Runtime.Uses` -- the run's walk -- and not the manifest's list:
      * `report` names `charts`, so a project that ticks only `report` gets
      * `Chart` as well. It used to stop at the first level. */
     ide.MnuProjectSettings.Click();
@@ -16327,7 +16327,7 @@ function* p_modules(ide) {
 
     /* --- the file itself still completes its own private names --------------- */
 
-    const own = completionScopeNames(Application.Symbols(ide.Editor.Text), 6).map((e) => e.Text);
+    const own = completionScopeNames(Source.Symbols(ide.Editor.Text), 6).map((e) => e.Text);
     check("inside a module its private names are in scope",
           own.includes("MOD_IVA") && own.includes("modRound"), JSON.stringify(own));
 
@@ -16339,7 +16339,7 @@ function* p_modules(ide) {
     eq("F12 on an imported name goes to the file the import names",
        at && `${at.file}:${at.line}`, "ModCsv.js:1");
     check("...and an import is a name in scope where it is written",
-          completionScopeNames(Application.Symbols(ide.Editor.Text), 2)
+          completionScopeNames(Source.Symbols(ide.Editor.Text), 2)
               .some((e) => e.Text === "ModParser" && e.Detail === "import"));
 
     /* --- a name two modules export, used without an import ------------------- */
@@ -17551,7 +17551,7 @@ function* p_search(ide) {
 
     /* --- what a save says about the file ------------------------------------
      *
-     * `Application.CheckSource` compiles without running, so the IDE can say
+     * `Source.Check` compiles without running, so the IDE can say
      * where the file stopped making sense -- in the gutter, beside the line.
      */
     ide.openInTab("Needle.js");

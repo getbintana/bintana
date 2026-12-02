@@ -31,7 +31,7 @@ function language() {
     } catch (e) {
         Console.WriteLine(`File.Load: ${e.message.replace(dir, "<dir>")}`);
     }
-    Console.WriteLine(`Application: ${Application.Id} ${typeof Application.Replacements()}`);
+    Console.WriteLine(`Application: ${Application.Id} ${typeof Runtime.Replacements()}`);
     for (const [what, call] of [["Quit", () => Application.Quit("fail")],
                                 ["LineOf", () => Text.LineOf("a\nb", "two")]]) {
         try {
@@ -45,11 +45,11 @@ function language() {
     /* The sheets a document lays out on: one table in both hosts, where the
      * core had none and lib/report kept a copy. */
     Console.WriteLine(`Papers: ${JSON.stringify(Printer.Papers)}`);
-    /* `CheckSource` reads the line and column off the stack it builds, and a
+    /* `Source.Check` reads the line and column off the stack it builds, and a
      * program that set `Error.prepareStackTrace` must not change them: the
      * graphical host guarded it and the core's copy did not. */
     Error.prepareStackTrace = () => "a stack of the program's own";
-    const broken = Application.CheckSource("let ok = 1;\nlet = ;");
+    const broken = Source.Check("let ok = 1;\nlet = ;");
     Error.prepareStackTrace = undefined;
     Console.WriteLine(`CheckSource: ${broken.Line}:${broken.Column}`);
     try {

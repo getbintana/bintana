@@ -32,7 +32,7 @@
  * method inside a comment and none of them could tell a class body from an
  * object literal.
  *
- * `Application.Symbols` is the compiler's own parse with nothing run, so the
+ * `Source.Symbols` is the compiler's own parse with nothing run, so the
  * answer is right by construction and there is one of it. It is also faster:
  * measured on this IDE's own `MainForm.js`, 110 KB, the parse is 3.4 ms against
  * 5.1 ms for `handlersIn`'s pattern and 6.9 ms for the symbol one.
@@ -49,7 +49,7 @@
 
 /* The methods of a source, in the order they are written. */
 function methodsOf(source) {
-    return Application.Symbols(source).filter((s) => s.Kind === "Method");
+    return Source.Symbols(source).filter((s) => s.Kind === "Method");
 }
 
 export class Navigator {
@@ -119,7 +119,7 @@ export class Navigator {
         const file = this.ide.activeFile;
         if (!file || !Path.IsExtension(file, "js")) return null;
 
-        const binding = Application.Symbols(this.sourceOf(file))
+        const binding = Source.Symbols(this.sourceOf(file))
                                    .find((s) => s.Kind === "Import" && s.Name === name);
         if (!binding) return null;
 
@@ -146,7 +146,7 @@ export class Navigator {
         const target = parts.join("/");
         if (!File.Exists(Path.Join(this.ide.project, target))) return null;
 
-        const syms   = Application.Symbols(this.sourceOf(target));
+        const syms   = Source.Symbols(this.sourceOf(target));
         const wanted = binding.Parent;
         /* At the top level: a local of the same name inside a function is not
          * what another file can import. */
@@ -211,7 +211,7 @@ export class Navigator {
             if (!Path.IsExtension(file, "js")) continue;
 
             const source = this.sourceOf(file);
-            const found  = Application.Symbols(source)
+            const found  = Source.Symbols(source)
                                       .find((s) => s.Kind === "Class" &&
                                                    s.Name === name);
             if (found) return { file, line: found.Line };
@@ -244,7 +244,7 @@ export class Navigator {
     /* Every method and top-level function a `.js` declares, in the order they
      * are written: what the outline and the go-to-symbol list are made of. */
     symbols(source) {
-        return Application.Symbols(source)
+        return Source.Symbols(source)
             .filter((s) => s.Kind === "Method" || s.Kind === "Function")
             .map((s) => ({ name: s.Name, line: s.Line }));
     }
@@ -256,7 +256,7 @@ export class Navigator {
      * for a script, which publishes everything and so marks nothing.
      */
     exportsOf(source) {
-        const syms   = Application.Symbols(source);
+        const syms   = Source.Symbols(source);
         const scopes = syms.filter((s) => s.Kind === "Scope");
         const out    = [];
 
@@ -289,7 +289,7 @@ export class Navigator {
         for (const file of this.ide.classes.files) {
             if (!Path.IsExtension(file, "js")) continue;
 
-            for (const symbol of Application.Symbols(this.sourceOf(file))) {
+            for (const symbol of Source.Symbols(this.sourceOf(file))) {
                 if (symbol.Kind !== "Class" &&
                     symbol.Kind !== "Function" &&
                     symbol.Kind !== "Method") continue;

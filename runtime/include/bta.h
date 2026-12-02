@@ -134,7 +134,7 @@ typedef struct BtaWidget BtaWidget;
 typedef struct BtaApp    BtaApp;
 
 /*
- * The runtime's own release: `Application.RuntimeVersion`, and what
+ * The runtime's own release: `Runtime.Version`, and what
  * `bintana --version` prints.  CMake defines it from the one place it is
  * declared (`project(bintana VERSION ...)`), so the binary and this header
  * cannot disagree; the fallback is for a translation unit built outside that.
@@ -972,7 +972,7 @@ const char *bta_replacement_for(const char *name);
  * when the answer was built, and the caller frees it. */
 const char *bta_member_replacement_for(const char *owner, const char *member,
                                        char **owned);
-/* `Application.Replacements()`, off the same rows, for either host to install. */
+/* `Runtime.Replacements()`, off the same rows, for either host to install. */
 JSValue bta_application_replacements(JSContext *ctx, JSValueConst this_val,
                                      int argc, JSValueConst *argv);
 /* A renamed property's old name, left on `proto` as a refusal that names the
@@ -982,13 +982,13 @@ void bta_retire_properties(JSContext *ctx, JSValueConst proto, const char *owner
  * setter, which nothing else is. Whatever lists a class's members skips it. */
 bool bta_is_retired_accessor(JSContext *ctx, JSValueConst getter,
                              JSValueConst setter);
-/* `Application.LibraryPath` and `Application.Libraries` (bta_project.c): the
+/* `Runtime.LibraryPath` and `Runtime.Libraries` (bta_project.c): the
  * search `uses` resolves with, from the running project when none is named. */
 JSValue bta_application_library_path(JSContext *ctx, JSValueConst this_val,
                                      int argc, JSValueConst *argv);
 JSValue bta_application_libraries(JSContext *ctx, JSValueConst this_val,
                                   int argc, JSValueConst *argv);
-/* `Application.HasCommand` (bta_sys.c) and `Application.Globals`
+/* `Application.HasCommand` (bta_sys.c) and `Runtime.Globals`
  * (bta_language.c), the same in both hosts. */
 JSValue bta_application_has_command(JSContext *ctx, JSValueConst this_val,
                                     int argc, JSValueConst *argv);
@@ -1111,7 +1111,7 @@ bool  bta_part_installed(const char *part);
 void  bta_parts_worker_init(JSContext *ctx, JSValue global);
 
 /* What this host's parts are, each opened (not installed) to say so: a line
- * per part for `--parts`, owned by the caller, and `Application.Parts()`. */
+ * per part for `--parts`, owned by the caller, and `Runtime.Parts()`. */
 char   *bta_parts_text(void);
 JSValue bta_application_parts(JSContext *ctx, JSValueConst this_val,
                               int argc, JSValueConst *argv);
@@ -1131,14 +1131,14 @@ void    bta_logger_init(JSContext *ctx, JSValueConst global);
  * live in the global lexical scope rather than on globalThis. */
 JSValue bta_lookup_global(JSContext *ctx, const char *name);
 
-/* What a compile declares -- the array `Application.Symbols` hands back, and
+/* What a compile declares -- the array `Source.Symbols` hands back, and
  * what `Widget.Members` reads a class's own shape out of.  Takes the text and
  * owns the result. */
 JSValue bta_symbols(JSContext *ctx, const char *src);
 /* The same pass over a text known to be a script, for a host with no module
  * loader (bta_source.c). */
 JSValue bta_symbols_script(JSContext *ctx, const char *src);
-/* `Application.Symbols`, `FreeNames` and `CheckSource` (bta_source.c), which
+/* `Source.Symbols`, `FreeNames` and `Source.Check` (bta_source.c), which
  * every host with a module loader installs. */
 JSValue bta_application_symbols(JSContext *ctx, JSValueConst this_val,
                                 int argc, JSValueConst *argv);
@@ -1227,7 +1227,7 @@ int     bta_modules_check(JSContext *ctx);
  * a sentence naming both files. */
 void    bta_modules_explain(JSContext *ctx, const char *path);
 /* Whether a module put `name` on the global object -- a program's name, not
- * the runtime's, which is what `Application.Globals` needs to tell apart. */
+ * the runtime's, which is what `Runtime.Globals` needs to tell apart. */
 bool    bta_module_exported(JSContext *ctx, const char *name);
 /* Whether `name` was on the global object before the program's first file --
  * the runtime's own, and not the running program's. Yes when no photograph
@@ -1236,7 +1236,7 @@ bool    bta_module_exported(JSContext *ctx, const char *name);
 bool    bta_module_runtime_owns(JSContext *ctx, const char *name);
 /* Whether the runtime answers `name` before the program does: on the global
  * object in the photograph, or a top-level lexical binding of the prelude
- * (`hasOwn`). No when no photograph was taken. What `Application.FreeNames`
+ * (`hasOwn`). No when no photograph was taken. What `Source.FreeNames`
  * leaves out. */
 bool    bta_module_runtime_binds(JSContext *ctx, const char *name);
 /* Who exports what, for a context that is going away. */
@@ -2251,13 +2251,13 @@ void bta_record_init(JSContext *ctx, JSValueConst global, const char *dir,
 void bta_form_scope_install(JSContext *ctx, const char *dir, GPtrArray *libs,
                             GPtrArray *sources);
 void bta_form_scope_clear(JSContext *ctx);
-/* A one-class scope for one compile: `Application.FormUses` compiles a form's
+/* A one-class scope for one compile: `Source.FormUses` compiles a form's
  * text under its own names without making them the process's.  Push and pop are
  * nestable and restore the project's scope when the last one goes. */
 void bta_form_scope_push(JSContext *ctx, const char *class_name,
                          const char *const *names, int count);
 void bta_form_scope_pop(JSContext *ctx);
-/* `Application.FormUses(text, class, names)`: every bare form name the
+/* `Source.FormUses(text, class, names)`: every bare form name the
  * compiler resolves in `text`, as `{ Name, Line, Column }`, in source order. */
 JSValue bta_application_form_uses(JSContext *ctx, JSValueConst this_val,
                                   int argc, JSValueConst *argv);

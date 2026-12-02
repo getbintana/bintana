@@ -27,7 +27,7 @@ three controls, a handler, a run -- and what got in the way.
 - **What the language does not have says what to write instead**: `Promise`,
   `console`, `fetch`, `atob`/`btoa`, `performance`, `require`, `process`,
   `window`, `document`, `localStorage`, the typed arrays and more have rows in
-  `Application.Replacements`, so the `ReferenceError` and `bintana check` name
+  `Runtime.Replacements`, so the `ReferenceError` and `bintana check` name
   the replacement -- `check` also for a call through one (`console.log`).
 - `HasIcon` answers a boolean, `Text.Measure` declares the `Lines` it answers,
   `Dump()` is described as the text it answers, and 59 methods that answer
@@ -94,6 +94,16 @@ three controls, a handler, a run -- and what got in the way.
   `Path.Join(a, b)` and the rest now — the `File`, `Directory` and `Path` that
   .NET has in `System.IO`. `File` keeps what reads, writes or asks the disk.
   `File.Join(a, b)` and the other nine refuse naming the `Path` member.
+- **`Application` is the program; `Runtime` and `Source` are not.** What the
+  runtime answers about itself is `Runtime`: `Runtime.Version` (was
+  `Application.RuntimeVersion`), `Globals()`, `Parts()`, `Replacements()`,
+  `Libraries()`, `LibraryPath()` and `Uses()`. What the compiler answers about
+  a text is `Source`: `Source.Check` (was `Application.CheckSource`),
+  `Symbols`, `FreeNames` and `FormUses`. `Application` keeps the program's
+  identity, folders, arguments, forms, errors and desktop -- `Version` beside
+  `Runtime.Version` is no longer a pair to tell apart by reading. Each old
+  name refuses naming the new one, a read of `Application.RuntimeVersion`
+  included.
 - **Percent-encoding is `Uri.Encode(text)` and `Uri.Decode(text)`.**
   `encodeURIComponent` and `decodeURIComponent` are gone, with `encodeURI` and
   `decodeURI` (an address is built from parts, each encoded), and each names
@@ -153,7 +163,7 @@ three controls, a handler, a run -- and what got in the way.
   (the `dbus-daemon` package).
 - **`bintana check` names a method read as a property** on a global:
   `Printer.Names.length`, `Screen.Monitors[0]`, `for (… of
-  Application.Globals)` -- "is a method: write Printer.Names()". The call,
+  Runtime.Globals)` -- "is a method: write Printer.Names()". The call,
   the method handed on and a property are left alone.
 - **`Http.Server.Stop` waits for its own server's traffic only.** It
   defers while one of its handlers runs or one of its late answers is still
@@ -169,11 +179,11 @@ three controls, a handler, a run -- and what got in the way.
   `Desktop.Shortcut.Write`/`Remove` are `Install`/`Uninstall`, like
   `Desktop.Entries`; and a toast is made an error with `AsError()`, not
   `Error()`. **The old names are gone**, and each has a row in
-  `Application.Replacements`: `bintana check` names the new spelling where the
+  `Runtime.Replacements`: `bintana check` names the new spelling where the
   old one is written, and an uncaught `Text has no function Escape` says
   `use Text.EscapeMarkup(text)`. `Object.keys` and its kin get the same
   sentence at run time now.
-- **`BTA_VERSION` is `Application.RuntimeVersion`**, beside the project's
+- **`BTA_VERSION` is `Runtime.Version`**, beside the project's
   `Application.Version`; the global is gone and its `ReferenceError` names the
   member.
 - **`Connection.Tables()` is a method** (SQLite and ODBC), as the
@@ -282,7 +292,7 @@ three controls, a handler, a run -- and what got in the way.
   at `OnError`, and a half-written
   output never stays behind. `examples/convert` is now the command line around
   it.
-- **`bintana --parts` and `Application.Parts()` say which parts are here.**
+- **`bintana --parts` and `Runtime.Parts()` say which parts are here.**
   One line per part the host can have -- the file it opened, or why not:
   not installed (naming every place looked at), from another build, or a
   runtime built without the library. A program that plays nothing on a

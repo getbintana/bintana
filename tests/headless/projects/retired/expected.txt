@@ -6,4 +6,4 @@ Main.js:16: warning: Object.keys is not part of this language: use Dictionary.Ke
 Main.js:17: warning: print is not part of this language: use Console.WriteLine(...values) -- Console.Write leaves the line open
 Main.js:18: warning: Text.Escape is not part of this language: use Text.EscapeMarkup(text)
 Main.js:19: warning: File.Open is not part of this language: use Desktop.OpenFile(path)
-Main.js:20: warning: BTA_VERSION is not part of this language: use Application.RuntimeVersion
+Main.js:20: warning: BTA_VERSION is not part of this language: use Runtime.Version

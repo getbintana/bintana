@@ -1296,7 +1296,7 @@ control; a program drawing for paper pins its ink, as `lib/report` does and
   the line underlined the lines below (`1:9+21` for a 1-character token), a
   column past the end started on another line, and the column a parser gives
   for *unexpected end of input* -- one past the last character,
-  `CheckSource` says `2:10` on a 9-character line -- was an empty range,
+  `Source.Check` says `2:10` on a 9-character line -- was an empty range,
   dropped: the IDE's commonest syntax error had a gutter mark and no
   underline. `diagnostic_range` keeps it to the named line, with the last
   character for a column at or past the end and the nearest character above

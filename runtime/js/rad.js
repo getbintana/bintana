@@ -15,7 +15,7 @@
  * `Regex`, one with `function csvDetect` made `Csv.Parse` stop splitting, one
  * with a `const GLOBAL` did not load ("redeclaration of 'GLOBAL'"), and fifty
  * helpers -- `plainData`, `sameValue`, `runTests` -- were in
- * `Application.Globals()` for completion to offer. What this file publishes it
+ * `Runtime.Globals()` for completion to offer. What this file publishes it
  * publishes by assignment (`GLOBAL.Regex = ...`); what forms.js uses of it
  * goes through `__prelude__` and what C calls through `preludeHooks`, both at
  * the end, and the hatches delete both names. The body is not indented one
@@ -418,7 +418,7 @@ GLOBAL.Csv = {
  * A CSV file is read and written by `File`, beside `LoadJson` and `LoadXml`:
  * `Csv` turns text into rows and rows into text, and a path is `File`'s. These
  * were `Csv.Load` and `Csv.Save` until the 2026-12-01 audit -- the one format
- * whose file verbs lived on the format -- and `Application.Replacements` says so
+ * whose file verbs lived on the format -- and `Runtime.Replacements` says so
  * to a program that still calls them.
  */
 
@@ -4242,7 +4242,7 @@ GLOBAL.Dictionary = {
      *
      * Which is what .NET's `KeyValuePair`, Java's `Map.Entry` and Smalltalk's
      * `Association` all are, and what this runtime already does everywhere it
-     * hands back more than one thing: `File.Info`, `Bounds()`, `CheckSource`.
+     * hands back more than one thing: `File.Info`, `Bounds()`, `Source.Check`.
      * The cost is that it does not destructure, and it is paid in exactly one
      * place in this repository.
      */

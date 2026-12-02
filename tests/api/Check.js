@@ -215,7 +215,7 @@ const GLOBAL_INSTALL = new Regex(
  * `Multipart`, `Namespace`, `Painter` and `Record` are installed and were not
  * named anywhere in this file.
  *
- * **The runtime answers it now.** `Application.Globals()` is what is installed
+ * **The runtime answers it now.** `Runtime.Globals()` is what is installed
  * -- read off the global object rather than parsed out of the C and the
  * prelude, so a name added in either place is in it by construction -- and
  * `Widget.Members` says whether anything public hangs off it. What is left for
@@ -229,10 +229,10 @@ const GLOBAL_INSTALL = new Regex(
 function checkGlobalsListed(problems, catalog) {
     const listed  = new Set(catalog.Globals.map((g) => g.Name));
     const widgets = new Set(Widget.Types());
-    const globals = new Set(Application.Globals());
+    const globals = new Set(Runtime.Globals());
     let   counted = 0;
 
-    for (const name of Application.Globals()) {
+    for (const name of Runtime.Globals()) {
         if (widgets.has(name) || LANGUAGE_GLOBALS.has(name))
             continue;
         let members = [];
@@ -721,7 +721,7 @@ function checkDocs(root, problems) {
      * inherits a hundred members, and each is one thing written once. */
     const libSources = librarySources(root);
     for (const src of libSources)
-        for (const s of Application.Symbols(src))
+        for (const s of Source.Symbols(src))
             if (s.Kind === "Class") owners.add(s.Name);
     const written = new Set();
     const seen = new Set();

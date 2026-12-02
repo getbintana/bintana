@@ -16,7 +16,7 @@
  * or a progress line make sense. `Logger` is the diagnosis -- a level, a
  * prefix, a target that may be a journal or a file. `print`, the bare line
  * writer this runtime started with, is gone: `WriteLine` is the line, and
- * `Application.Replacements` says so to a program that still calls it. The
+ * `Runtime.Replacements` says so to a program that still calls it. The
  * widget `Terminal` is the other side of the same word: a terminal *inside* a
  * window.
  *

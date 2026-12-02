@@ -15,7 +15,7 @@
  * thing here that is not simply Visual Basic's drop-down drawn as a list.
  *
  * It knows nothing about parsing: the list it is handed comes from `Navigator`,
- * which asks the runtime's parser -- `Application.Symbols` -- what a declaration
+ * which asks the runtime's parser -- `Source.Symbols` -- what a declaration
  * is. This dialog filters it and hands back a line, or the symbol itself when
  * the file is part of the address.
  */

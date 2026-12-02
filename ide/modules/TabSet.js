@@ -1162,7 +1162,7 @@ export class TabSet {
     /*
      * What the file says the moment it lands on disk.
      *
-     * `Application.CheckSource` compiles without running, so asking is free of
+     * `Source.Check` compiles without running, so asking is free of
      * consequence -- and the answer says *where*, which is what puts the
      * complaint in the gutter beside the line rather than in a dialog about a
      * file.  The line is named in the console too, where `SOURCE_LINK` makes it
@@ -1193,8 +1193,8 @@ export class TabSet {
         const form  = this.ide.formOf(name);
         const scope = form ? this.ide.formFiles.formScopeOf(form) : null;
         const bad   = scope
-            ? Application.CheckSource(editor.Text, scope.Class, scope.Names)
-            : Application.CheckSource(editor.Text);
+            ? Source.Check(editor.Text, scope.Class, scope.Names)
+            : Source.Check(editor.Text);
 
         /* Its own source, keyed by the file: saving one file says nothing about
          * whether another still compiles, and a collector that let it would
@@ -1217,7 +1217,7 @@ export class TabSet {
     }
 
     /*
-     * How much to underline: `CheckSource` gives the point where the parser
+     * How much to underline: `Source.Check` gives the point where the parser
      * stopped, not how big the wrong thing is. The word at that point, or one
      * character when it stopped on punctuation or at the end of the line --
      * which is the `)` it expected and did not find.

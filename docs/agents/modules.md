@@ -23,7 +23,7 @@ before touching it:
   `SyntaxError` is a module. `JS_DetectModule` is not this; it answers true for
   nearly every strict script.
 - **Everything that compiles a project's text goes through `bta_compile`**: the
-  loader, a `Task`'s worker, `Application.CheckSource` and `bta_symbols`.
+  loader, a `Task`'s worker, `Source.Check` and `bta_symbols`.
   `bta_symbols` asks it **before** installing the symbol handler and then
   compiles once more in the answer's mode, because a failed script compile
   reports what it read before failing and a module would come out twice.
@@ -86,14 +86,14 @@ it settled:
   has position 0 against this name, and would otherwise lose to the script
   compile's *Unexpected token* on the `import` line. Position 0 now means
   "a module".
-- **`CheckSource` and `Symbols` never read the disk for an import**:
+- **`Source.Check` and `Symbols` never read the disk for an import**:
   `bta_modules_checking` makes the normaliser answer every specifier with one
   empty C module, `<import>`, which is enough to compile against (import names
   are resolved at link, not at compile).
 - **The loader's refusals are `ReferenceError`s and never `SyntaxError`s**, for
   the detection rule above: a positionless `SyntaxError` would hand the report
   to the script compile. Each names the importing file and what to do.
-- **A module compiled only to be checked is freed** by `CheckSource` and
+- **A module compiled only to be checked is freed** by `Source.Check` and
   `Symbols` (fork patch 14): the engine keeps a module record until the context
   goes, and it was a megabyte a check of a large file.
 
@@ -117,7 +117,7 @@ declares a local of the name anywhere is skipped whole rather than guessed at;
 the runtime's half reads the bytecode and has no such gap.
 
 **A name nothing declares is the third warning** (`Names.unresolved`, live and
-in the project check). `Application.FreeNames(text)` is patch 16's walk with
+in the project check). `Source.FreeNames(text)` is patch 16's walk with
 patch 18's `typeof` flag, less what the runtime answers before the program:
 the photograph (`take_runtime_names`) plus the prelude's top-level lexical
 names, which no photograph of the global object can see -- `hasOwn` is a
@@ -178,7 +178,7 @@ an import brought in.
 `tests/widgets`' `Modules` runs a child per rule (the markdown probes, reach,
 two owners, both collision orders, a runtime name, an `export default` that
 no longer stops a load, a live binding, a task class in a module) plus
-`CheckSource`/`Symbols` on a module and a module's top-level `await` (patch 13's half that needed a module), and
+`Source.Check`/`Symbols` on a module and a module's top-level `await` (patch 13's half that needed a module), and
 `modulesDebugger` stops in one. Taking the `export` off `lib/markdown` turns the
 two markdown assertions red.
 - **A worker's import arrives as a whole path, and on Windows that path starts

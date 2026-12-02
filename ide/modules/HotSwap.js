@@ -10,7 +10,7 @@
  * nothing is accepted in silence.
  *
  * **A member is its own lines**, from the line the parser reports it on to the
- * end of the function that starts there (`Application.Symbols`: the member row
+ * end of the function that starts there (`Source.Symbols`: the member row
  * and the `Scope` beside it). Everything else in the file is its **skeleton**:
  * fields, the constructor, the class's heading, imports, top-level code, and
  * two members that share a line (they cannot be told apart by lines). A change
@@ -47,7 +47,7 @@ export class HotSwap {
      */
     static Members(text) {
         let syms;
-        try { syms = Application.Symbols(text); } catch (e) { return null; }
+        try { syms = Source.Symbols(text); } catch (e) { return null; }
 
         const lines  = text.split("\n");
         const rows   = syms.filter((s) => SWAPPABLE.has(s.Kind) && s.Parent && s.Name !== "constructor");
@@ -83,8 +83,8 @@ export class HotSwap {
         if (before === after) return out;
 
         const bad = scope
-            ? Application.CheckSource(after, scope.Class, scope.Names)
-            : Application.CheckSource(after);
+            ? Source.Check(after, scope.Class, scope.Names)
+            : Source.Check(after);
         if (bad) {
             out.refused.push({ line: bad.Line,
                                why: Locale.Text("It does not compile, so nothing of it was applied: {0}",

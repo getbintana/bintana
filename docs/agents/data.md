@@ -496,7 +496,7 @@ bag. Eight things are worth knowing before touching either half:
   - **A schema error is a line and no column.** libxml2 reports the element
     (`e->line`) and `int2` is `0` for every schema error measured, unlike
     `Xml.Parse`, so `Validate` answers `{ Message, Line, Column }` with
-    `Column` always `0` -- uniform with `Application.CheckSource`, and honest
+    `Column` always `0` -- uniform with `Source.Check`, and honest
     about what the engine gives.
   - **The namespace mismatch is the caller's remap, measured both ways.**
     Project writes `http://schemas.microsoft.com/project` and the official XSD

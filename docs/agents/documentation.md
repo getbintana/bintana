@@ -116,7 +116,7 @@ the whole signal.
   absent. Measured when the check was added: **six** were in that state --
   `BTA_VERSION`, `Field`, `Multipart`, `Namespace`, `Painter` and `Record` were
   installed and named nowhere in that file.
-  **The runtime answers the installed half now**: `Application.Globals()` is
+  **The runtime answers the installed half now**: `Runtime.Globals()` is
   what is on the global object -- so a name added in the C or the prelude is in
   it by construction -- and `Widget.Members` says whether anything public hangs
   off it. A global **with members** must be in `api.json`, and a name with none
@@ -187,7 +187,7 @@ the whole signal.
   It checked 85 members against `llm/library.md` -- the pages and that check
   are `bintana-docs`' now, and here `checkGlobalsListed` holds every global with
   members to `api.json` -- and it found three real gaps
-  the day it was written: `Application.LibraryPath` (which the IDE calls) and
+  the day it was written: `Runtime.LibraryPath` (which the IDE calls) and
   `Decimal`'s `toString`/`toJSON` (which are why `${d}` and `JSON.stringify(d)`
   are exact).
 - **A deleted document leaves its links behind, and the prose around them reads

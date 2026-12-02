@@ -12779,7 +12779,7 @@
           "Params": 2,
           "Signature": "(type, [options])",
           "Returns": "{ Name, Kind, Params, Signature, Returns, Doc, Native }[]",
-          "Doc": "**every** public member of anything the name resolves to -- or of the class itself, given instead of a name: one no global holds, such as a part's (`FormPart.New(\"Model\").constructor`) -- each `{ Name, Kind, Params, Signature, Returns, Doc, Native }`, **`Doc` what the member is for** — the description written beside it in the C, or the JSDoc comment above it in JavaScript (rad.js, forms.js, a library read through `Sources`), the text these rows are written from — and **`Native` whether it is written in C**, `Kind` one of `Property`, `ReadOnly`, `Method`, `Static`, **`Returns` what a method or property declares it answers** — the text after the arrow in its signature comment, or in a JSDoc comment's `@returns {T}` (`Bytes`, `string[]`, `{ X, Y, Width, Height }`), `\"\"` when nothing is declared —, and **`Params` the number of arguments it takes, plus `Signature` — the parameter list with the real names: the comment beside a native member's C entry (a control's method, a class static, a global's verb), a class's `static Signatures`, or the parser — over a library's source for a class this process never ran, and over the member's own source for a function written in JavaScript (`Timer.After` is `(delay, tick)`)** — — read off the function value, so a library is checked without anybody writing its arity down. `Widget.Signature` is the better answer where it exists, because it has the names; `-1` means nobody knows, which is every property and every static accessor. **A getter with no setter is `ReadOnly`**, the word `Widget.Member` gives the same name, and a property carries no `Signature`. For a member read out of a source, `Params` is counted from the parser's list by `Function.length`'s rule — the names before the first `[x]` or `...x` — so the same method answers the same count read or built. **It is the one that answers for a class that is not a widget** — `Timer`, `QrCode`, `Package` — where the three above refuse, and it takes a global that is a bag of functions (`File`, `Locale`, `Printer`) as readily as a class. A lower-case name is the class talking to itself and is not listed. **A type no global holds** — `HttpClient`, `HttpServer`, `HttpRequest`, `Connection`, `XmlDocument`, `XmlNode`, the prototypes of what a verb hands back — is answered from its table in the runtime, properties included, and a global class (`Connection`) gains what its driver adds. `options` takes **`All: true`**, which lists the lower-case names too — what a builtin like `String` or `Array` is made of — and **`Own: true`**, which answers only what the class **itself** declares: the question a reference page is written around, since what a class inherits is documented where it is declared — and **`Sources`, an array of source texts**, and **`Forms`, an array of `.form` texts**, for a class that is a lexical binding in a file this process never runs — a library's class, read by an editor that must not execute the project it is editing. The sources are read with the same parser `Application.Symbols` uses, the `extends` chain is followed, and the walk goes back to the class table at the first base the sources do not declare — which is `Form`, and a hundred names. **A class the sources declare wins over a class of the same name in the runtime**, because in a program that uses that library the library's is the class being written. **With `Sources` — even `[]` — a name they do not declare is the runtime's or nobody's**: it resolves against what was on the global object before this program's first file, never against the program running the question, so an editor written in Bintana is not answered out of its own classes and libraries. The event verbs follow the same rule. A form's children are members too, and reading one needs no display: `JS_ParseJSON` and a walk of `children`, paired to the class by the form's own `class` key and not by the file's name. **They are offered for a class that is loaded as well as one only declared**, because a child is an *own property of the instance* and no prototype walk sees one either way. A lower-case child is not a member, a `.form` that does not parse is the loader's complaint rather than this verb's, and an entry that is not a string is refused; a name neither declared nor resolvable names both facts. **The source half answers in the loaded half's words**: a `static` is `Static`, a `get X` alone is `ReadOnly`, a getter with a setter is one `Property`, and a `static get` is a `Static` with `Params` `-1` — what the same class says once it is loaded. See *why there is a fifth verb*",
+          "Doc": "**every** public member of anything the name resolves to -- or of the class itself, given instead of a name: one no global holds, such as a part's (`FormPart.New(\"Model\").constructor`) -- each `{ Name, Kind, Params, Signature, Returns, Doc, Native }`, **`Doc` what the member is for** — the description written beside it in the C, or the JSDoc comment above it in JavaScript (rad.js, forms.js, a library read through `Sources`), the text these rows are written from — and **`Native` whether it is written in C**, `Kind` one of `Property`, `ReadOnly`, `Method`, `Static`, **`Returns` what a method or property declares it answers** — the text after the arrow in its signature comment, or in a JSDoc comment's `@returns {T}` (`Bytes`, `string[]`, `{ X, Y, Width, Height }`), `\"\"` when nothing is declared —, and **`Params` the number of arguments it takes, plus `Signature` — the parameter list with the real names: the comment beside a native member's C entry (a control's method, a class static, a global's verb), a class's `static Signatures`, or the parser — over a library's source for a class this process never ran, and over the member's own source for a function written in JavaScript (`Timer.After` is `(delay, tick)`)** — — read off the function value, so a library is checked without anybody writing its arity down. `Widget.Signature` is the better answer where it exists, because it has the names; `-1` means nobody knows, which is every property and every static accessor. **A getter with no setter is `ReadOnly`**, the word `Widget.Member` gives the same name, and a property carries no `Signature`. For a member read out of a source, `Params` is counted from the parser's list by `Function.length`'s rule — the names before the first `[x]` or `...x` — so the same method answers the same count read or built. **It is the one that answers for a class that is not a widget** — `Timer`, `QrCode`, `Package` — where the three above refuse, and it takes a global that is a bag of functions (`File`, `Locale`, `Printer`) as readily as a class. A lower-case name is the class talking to itself and is not listed. **A type no global holds** — `HttpClient`, `HttpServer`, `HttpRequest`, `Connection`, `XmlDocument`, `XmlNode`, the prototypes of what a verb hands back — is answered from its table in the runtime, properties included, and a global class (`Connection`) gains what its driver adds. `options` takes **`All: true`**, which lists the lower-case names too — what a builtin like `String` or `Array` is made of — and **`Own: true`**, which answers only what the class **itself** declares: the question a reference page is written around, since what a class inherits is documented where it is declared — and **`Sources`, an array of source texts**, and **`Forms`, an array of `.form` texts**, for a class that is a lexical binding in a file this process never runs — a library's class, read by an editor that must not execute the project it is editing. The sources are read with the same parser `Source.Symbols` uses, the `extends` chain is followed, and the walk goes back to the class table at the first base the sources do not declare — which is `Form`, and a hundred names. **A class the sources declare wins over a class of the same name in the runtime**, because in a program that uses that library the library's is the class being written. **With `Sources` — even `[]` — a name they do not declare is the runtime's or nobody's**: it resolves against what was on the global object before this program's first file, never against the program running the question, so an editor written in Bintana is not answered out of its own classes and libraries. The event verbs follow the same rule. A form's children are members too, and reading one needs no display: `JS_ParseJSON` and a walk of `children`, paired to the class by the form's own `class` key and not by the file's name. **They are offered for a class that is loaded as well as one only declared**, because a child is an *own property of the instance* and no prototype walk sees one either way. A lower-case child is not a member, a `.form` that does not parse is the loader's complaint rather than this verb's, and an entry that is not a string is refused; a name neither declared nor resolvable names both facts. **The source half answers in the loaded half's words**: a `static` is `Static`, a `get X` alone is `ReadOnly`, a getter with a setter is one `Property`, and a `static get` is a `Static` with `Params` `-1` — what the same class says once it is loaded. See *why there is a fifth verb*",
           "Native": true
         },
         {
@@ -13372,15 +13372,6 @@
           "Native": true
         },
         {
-          "Name": "CheckSource",
-          "Kind": "Method",
-          "Params": 3,
-          "Signature": "(text, [class], [names])",
-          "Returns": "{ Message, Line, Column }",
-          "Doc": "`null` when the text is valid JavaScript, else `{ Message, Line, Column }`. What an editor checks a file with before saving it, and the answer `new Function(src)` is not allowed to give.  With a form's class and the names its `.form` declares, a bare `Btn = 1` or `delete Btn` is refused here, before the form loads",
-          "Native": true
-        },
-        {
           "Name": "ConfigDirectory",
           "Kind": "Property",
           "Params": -1,
@@ -13432,33 +13423,6 @@
           "Signature": "",
           "Returns": "",
           "Doc": "the `bintana` binary that is running this, so a project can re-invoke it — which is how the IDE runs a project and how the test runner runs the suites",
-          "Native": true
-        },
-        {
-          "Name": "FormUses",
-          "Kind": "Method",
-          "Params": 3,
-          "Signature": "(text, class, names)",
-          "Returns": "{ Name, Line, Column }[]",
-          "Doc": "every bare name the compiler resolves to a `.form`'s scope in `text`, with the names of the form passed in. What an editor's rename moves: a local, a parameter, a static member, a constructor, a string and a comment look like a name and only the compiler knows which ones are the control.",
-          "Native": true
-        },
-        {
-          "Name": "FreeNames",
-          "Kind": "Method",
-          "Params": 1,
-          "Signature": "(text)",
-          "Returns": "{ Name, Line }[]",
-          "Doc": "every name the text reads, writes or calls that nothing in it declares and the runtime does not answer — one row per use, in the order of the code, out of the compiler and with nothing run. **What is left is what the rest of the program has to answer**: another file's export, a library's class, a script's top-level declaration — or nothing, which is a `ReferenceError` on the day that line runs. The runtime's answer is the one it had before the program's first file, so an editor asking about another project is not answered out of its own scope, and a name the language took away (`setTimeout`) is listed. **`typeof X` is not a use**, since it asks whether a name exists. In a script the file's own top-level names are listed too, because a script's top level is the global scope; in a module they are bound. `[]` for a text that does not compile — `CheckSource` says why",
-          "Native": true
-        },
-        {
-          "Name": "Globals",
-          "Kind": "Method",
-          "Params": 0,
-          "Signature": "()",
-          "Returns": "string[]",
-          "Doc": "every name on the global object: the runtime's own, the ones a library installed, and the JavaScript builtins -- `Math`, `JSON`, `Date`, `Map`, `Timer`, `File`, `Logger`. **A top-level `class` is a lexical binding and not a property of the global object**, so a library's and a project's classes are *not* in it -- nor what a module exports, which is on the global object and left out on purpose: it is the program's and not the runtime's -- read those out of the sources, which is what the IDE does. It exists because the alternative is a hand-written list of global names, and there are a hundred and sixty-four of them",
           "Native": true
         },
         {
@@ -13516,24 +13480,6 @@
           "Native": true
         },
         {
-          "Name": "Libraries",
-          "Kind": "Method",
-          "Params": 1,
-          "Signature": "([project])",
-          "Returns": "string[]",
-          "Doc": "the names of every library those same six places offer, sorted, each one once. The other direction of the lookup: `LibraryPath` resolves a name you already know, this is what a dialog that offers a choice needs",
-          "Native": true
-        },
-        {
-          "Name": "LibraryPath",
-          "Kind": "Method",
-          "Params": 2,
-          "Signature": "(name, [project])",
-          "Returns": "string",
-          "Doc": "where a library by that name is, or `\"\"` — **the same six-place search the runtime does for `uses`**. Published so that a tool which opens *other* projects asks about theirs rather than keeping a second copy of the path",
-          "Native": true
-        },
-        {
           "Name": "Name",
           "Kind": "Property",
           "Params": -1,
@@ -13561,48 +13507,12 @@
           "Native": false
         },
         {
-          "Name": "Parts",
-          "Kind": "Method",
-          "Params": 0,
-          "Signature": "()",
-          "Returns": "{ Name, File, Ready, Error }[]",
-          "Doc": "the runtime's own parts this host can have -- `media` (GStreamer: `Video`, `AudioPlayer`, `Media`), and in a `main` also `drawing` -- **whether each is here**: `File` where it was found (or `null`), `Ready` whether it opened, `Error` why not, as a sentence: not installed (naming every place looked at), from another build, or a runtime built without the library. Asking opens each part and installs none. A packaged application may leave a part out; this is how it tells which, and `bintana --parts` is the same from a shell",
-          "Native": true
-        },
-        {
           "Name": "Quit",
           "Kind": "Method",
           "Params": 1,
           "Signature": "(code)",
           "Returns": "",
           "Doc": "quit with that exit status. `0` is *it worked*, and a console tool that answers a question answers with this. A `code` that is not a number is **refused** — `Quit(\"fail\")` used to exit `0`, which a runner reads as success; `Quit()` is `0`. **An uncaught error makes a `main` project exit `1` unless `Quit` said otherwise** — a traceback that leaves the status at `0` is a failure a runner reads as success too",
-          "Native": true
-        },
-        {
-          "Name": "Replacements",
-          "Kind": "Method",
-          "Params": 0,
-          "Signature": "()",
-          "Returns": "object",
-          "Doc": "every name this language takes away, and what to write instead. It is a bag keyed by the name that went: `{ setTimeout: \"Timer.After(delay, tick) — the delay comes first\", \"Object.assign\": \"{ ...a, ...b }\", … }`. **`\"\"` where there is no word for that thing here**, which is an answer rather than a gap in the table. An editor asks it of an identifier nobody can find, so a beginner meets `Timer` at the token rather than a `ReferenceError` at the next run. **The same sentence is in a caught `ReferenceError`'s `message`**, because the engine asks the table while it builds the error",
-          "Native": true
-        },
-        {
-          "Name": "RuntimeVersion",
-          "Kind": "Property",
-          "Params": -1,
-          "Signature": "",
-          "Returns": "",
-          "Doc": "the version of the Bintana runtime the program is running on, as `major.minor.patch`, out of the one number CMakeLists declares. A bug report wants it beside `Version`, which is the project's own",
-          "Native": true
-        },
-        {
-          "Name": "Symbols",
-          "Kind": "Method",
-          "Params": 1,
-          "Signature": "(text)",
-          "Returns": "{ Name, Kind, Line, Parent, Super, From, Params, End, Doc, Returns }[]",
-          "Doc": "what the text declares — `[{ Name, Kind, Line, Parent, Super, From, Params, End, Doc, Returns }]`, out of the parser and with nothing run. **`Kind` is `\"Class\"`, `\"Function\"`, `\"Method\"`, `\"Static\"`, `\"Getter\"`, `\"Setter\"`, `\"StaticGetter\"`, `\"StaticSetter\"` or `\"Field\"`** (a public instance field of a class, `total = 0;`, with `Parent` the class), or **`\"Assigned\"`** (a function assigned at the top level, named by its target as written — `File.LoadJson`, `Widget.prototype.Dump` — and each function an object literal holds when the literal is assigned there, as `Target.Name`), or **`\"Variable\"`** (each `let`/`const`/`var`, destructured name, `for...of` variable and `catch` binding, at its line) and **`\"Scope\"`** (every function, anonymous ones included, with its `Params` and the lines it spans, `Line` to **`End`**; one that fails to parse spans up to where it broke) — together, what a name can mean where the cursor is — or, in a module, **`\"Export\"`** (one per name it publishes, at its `export`: `Name` the exported name, `default` or `*`, `Parent` the local name it stands for) and **`\"Import\"`** (one per binding, at its `import`: `Name` the local name, `Parent` the name imported, `default` or `*`), each with **`From`**, the specifier, `\"\"` for an export of the file's own — the member kinds are what separates `Value: T` from `Value(): T`, and a property of the class from one of the instance. **`Params` is the parameter list in the spelling a declaration uses** — `(message, [options], ...rest)`, `()` for a member that takes none, `\"\"` for a class — for members and top-level functions, and **it is the function's own**: an arrow in its body or in a default value does not replace it. It is the one answer a host cannot get elsewhere, because ECMAScript discards a parameter's name at parse time and `Function.length` is a lower bound the moment one has a default. **`Super` is the name in a class's `extends`** and `\"\"` for everything else, including an `extends` that is not a bare identifier. **`Doc` is the JSDoc comment touching the declaration** — the text before its first `@tag` — and **`Returns` the type in its `@returns {T}`**, both `\"\"` when there is none; a comment that does not end on the line above or the same line documents nothing. What an editor lists a file with, and the answer a pattern is not allowed to guess at",
           "Native": true
         },
         {
@@ -13615,21 +13525,12 @@
           "Native": true
         },
         {
-          "Name": "Uses",
-          "Kind": "Method",
-          "Params": 1,
-          "Signature": "([project])",
-          "Returns": "string[]",
-          "Doc": "the libraries a run of that project loads, as directories, dependencies first -- what `uses` resolves to, **a library's own `uses` included**, out of the same walk the run makes. With no project, the running one; `[]` for a project that uses nothing. A library that is not installed, or a cycle, throws the sentence the run would stop with",
-          "Native": true
-        },
-        {
           "Name": "Version",
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
           "Returns": "",
-          "Doc": "what the **project** calls its release; `\"\"` when it declares none. **`RuntimeVersion` is the runtime's** and is not this — showing the wrong one is what an About box does until it knows the difference",
+          "Doc": "what the **project** calls its release; `\"\"` when it declares none. **`Runtime.Version` is the runtime's** and is not this — showing the wrong one is what an About box does until it knows the difference",
           "Native": true
         }
       ]
@@ -17480,6 +17381,74 @@
       ]
     },
     {
+      "Name": "Runtime",
+      "Members": [
+        {
+          "Name": "Globals",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "string[]",
+          "Doc": "every name on the global object: the runtime's own, the ones a library installed, and the JavaScript builtins -- `Math`, `JSON`, `Date`, `Map`, `Timer`, `File`, `Logger`. **A top-level `class` is a lexical binding and not a property of the global object**, so a library's and a project's classes are *not* in it -- nor what a module exports, which is on the global object and left out on purpose: it is the program's and not the runtime's -- read those out of the sources, which is what the IDE does. It exists because the alternative is a hand-written list of global names, and there are a hundred and sixty-four of them",
+          "Native": true
+        },
+        {
+          "Name": "Libraries",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "([project])",
+          "Returns": "string[]",
+          "Doc": "the names of every library those same six places offer, sorted, each one once. The other direction of the lookup: `LibraryPath` resolves a name you already know, this is what a dialog that offers a choice needs",
+          "Native": true
+        },
+        {
+          "Name": "LibraryPath",
+          "Kind": "Method",
+          "Params": 2,
+          "Signature": "(name, [project])",
+          "Returns": "string",
+          "Doc": "where a library by that name is, or `\"\"` — **the same six-place search the runtime does for `uses`**. Published so that a tool which opens *other* projects asks about theirs rather than keeping a second copy of the path",
+          "Native": true
+        },
+        {
+          "Name": "Parts",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "{ Name, File, Ready, Error }[]",
+          "Doc": "the runtime's own parts this host can have -- `media` (GStreamer: `Video`, `AudioPlayer`, `Media`), and in a `main` also `drawing` -- **whether each is here**: `File` where it was found (or `null`), `Ready` whether it opened, `Error` why not, as a sentence: not installed (naming every place looked at), from another build, or a runtime built without the library. Asking opens each part and installs none. A packaged application may leave a part out; this is how it tells which, and `bintana --parts` is the same from a shell",
+          "Native": true
+        },
+        {
+          "Name": "Replacements",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "object",
+          "Doc": "every name this language takes away, and what to write instead. It is a bag keyed by the name that went: `{ setTimeout: \"Timer.After(delay, tick) — the delay comes first\", \"Object.assign\": \"{ ...a, ...b }\", … }`. **`\"\"` where there is no word for that thing here**, which is an answer rather than a gap in the table. An editor asks it of an identifier nobody can find, so a beginner meets `Timer` at the token rather than a `ReferenceError` at the next run. **The same sentence is in a caught `ReferenceError`'s `message`**, because the engine asks the table while it builds the error",
+          "Native": true
+        },
+        {
+          "Name": "Uses",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "([project])",
+          "Returns": "string[]",
+          "Doc": "the libraries a run of that project loads, as directories, dependencies first -- what `uses` resolves to, **a library's own `uses` included**, out of the same walk the run makes. With no project, the running one; `[]` for a project that uses nothing. A library that is not installed, or a cycle, throws the sentence the run would stop with",
+          "Native": true
+        },
+        {
+          "Name": "Version",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the version of the Bintana runtime the program is running on, as `major.minor.patch`, out of the one number CMakeLists declares. A bug report wants it beside `Version`, which is the project's own",
+          "Native": true
+        }
+      ]
+    },
+    {
       "Name": "Screen",
       "Members": [
         {
@@ -18135,6 +18104,47 @@
           "Signature": "(data)",
           "Returns": "",
           "Doc": "queue text (UTF-8) or `Bytes`; answers the socket. It throws when the socket is not connected, which is a mistake and not a late answer",
+          "Native": true
+        }
+      ]
+    },
+    {
+      "Name": "Source",
+      "Members": [
+        {
+          "Name": "Check",
+          "Kind": "Method",
+          "Params": 3,
+          "Signature": "(text, [class], [names])",
+          "Returns": "{ Message, Line, Column }",
+          "Doc": "`null` when the text is valid JavaScript, else `{ Message, Line, Column }`. What an editor checks a file with before saving it, and the answer `new Function(src)` is not allowed to give.  With a form's class and the names its `.form` declares, a bare `Btn = 1` or `delete Btn` is refused here, before the form loads",
+          "Native": true
+        },
+        {
+          "Name": "FormUses",
+          "Kind": "Method",
+          "Params": 3,
+          "Signature": "(text, class, names)",
+          "Returns": "{ Name, Line, Column }[]",
+          "Doc": "every bare name the compiler resolves to a `.form`'s scope in `text`, with the names of the form passed in. What an editor's rename moves: a local, a parameter, a static member, a constructor, a string and a comment look like a name and only the compiler knows which ones are the control.",
+          "Native": true
+        },
+        {
+          "Name": "FreeNames",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(text)",
+          "Returns": "{ Name, Line }[]",
+          "Doc": "every name the text reads, writes or calls that nothing in it declares and the runtime does not answer — one row per use, in the order of the code, out of the compiler and with nothing run. **What is left is what the rest of the program has to answer**: another file's export, a library's class, a script's top-level declaration — or nothing, which is a `ReferenceError` on the day that line runs. The runtime's answer is the one it had before the program's first file, so an editor asking about another project is not answered out of its own scope, and a name the language took away (`setTimeout`) is listed. **`typeof X` is not a use**, since it asks whether a name exists. In a script the file's own top-level names are listed too, because a script's top level is the global scope; in a module they are bound. `[]` for a text that does not compile — `Source.Check` says why",
+          "Native": true
+        },
+        {
+          "Name": "Symbols",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(text)",
+          "Returns": "{ Name, Kind, Line, Parent, Super, From, Params, End, Doc, Returns }[]",
+          "Doc": "what the text declares — `[{ Name, Kind, Line, Parent, Super, From, Params, End, Doc, Returns }]`, out of the parser and with nothing run. **`Kind` is `\"Class\"`, `\"Function\"`, `\"Method\"`, `\"Static\"`, `\"Getter\"`, `\"Setter\"`, `\"StaticGetter\"`, `\"StaticSetter\"` or `\"Field\"`** (a public instance field of a class, `total = 0;`, with `Parent` the class), or **`\"Assigned\"`** (a function assigned at the top level, named by its target as written — `File.LoadJson`, `Widget.prototype.Dump` — and each function an object literal holds when the literal is assigned there, as `Target.Name`), or **`\"Variable\"`** (each `let`/`const`/`var`, destructured name, `for...of` variable and `catch` binding, at its line) and **`\"Scope\"`** (every function, anonymous ones included, with its `Params` and the lines it spans, `Line` to **`End`**; one that fails to parse spans up to where it broke) — together, what a name can mean where the cursor is — or, in a module, **`\"Export\"`** (one per name it publishes, at its `export`: `Name` the exported name, `default` or `*`, `Parent` the local name it stands for) and **`\"Import\"`** (one per binding, at its `import`: `Name` the local name, `Parent` the name imported, `default` or `*`), each with **`From`**, the specifier, `\"\"` for an export of the file's own — the member kinds are what separates `Value: T` from `Value(): T`, and a property of the class from one of the instance. **`Params` is the parameter list in the spelling a declaration uses** — `(message, [options], ...rest)`, `()` for a member that takes none, `\"\"` for a class — for members and top-level functions, and **it is the function's own**: an arrow in its body or in a default value does not replace it. It is the one answer a host cannot get elsewhere, because ECMAScript discards a parameter's name at parse time and `Function.length` is a lower bound the moment one has a default. **`Super` is the name in a class's `extends`** and `\"\"` for everything else, including an `extends` that is not a bare identifier. **`Doc` is the JSDoc comment touching the declaration** — the text before its first `@tag` — and **`Returns` the type in its `@returns {T}`**, both `\"\"` when there is none; a comment that does not end on the line above or the same line documents nothing. What an editor lists a file with, and the answer a pattern is not allowed to guess at",
           "Native": true
         }
       ]

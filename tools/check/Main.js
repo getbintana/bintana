@@ -126,10 +126,10 @@ function main() {
      * manifest check's finding, and the check then reads what does resolve. */
     let libraries;
     try {
-        libraries = Application.Uses(root);
+        libraries = Runtime.Uses(root);
     } catch (e) {
         libraries = (Array.isArray(manifest.uses) ? manifest.uses : [])
-            .map((lib) => typeof lib === "string" ? Application.LibraryPath(lib, root) : "")
+            .map((lib) => typeof lib === "string" ? Runtime.LibraryPath(lib, root) : "")
             .filter((dir) => dir);
     }
     for (const dir of libraries)

@@ -40,7 +40,7 @@ a `Task` worker has no `Key`, `Keyring`, `Desktop` or `Network`, and a
 
 `Dialog`, `Screen`, `Clipboard`, `Printer` (all but `Papers`), `Tray`,
 `Notification`, `Popover`, `Probe`, `Media`, `AudioPlayer`, `Video` and
-`PdfDocument` are empty objects in the core, so `Application.Globals()` names
+`PdfDocument` are empty objects in the core, so `Runtime.Globals()` names
 them and `check` does not invent "not declared". Calling one is
 `TypeError: not a function`. Each should refuse with what it needs -- a
 display, GStreamer, poppler -- and the name of the host that has it.

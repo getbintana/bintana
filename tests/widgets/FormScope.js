@@ -80,10 +80,10 @@ class FormScope extends Form {
         check("object key", bag.Lbl, 7);
 
         /* ...and it is read-only: replacing or deleting the control is said
-         * where it is written, not done to the form.  `CheckSource` is the
+         * where it is written, not done to the form.  `Source.Check` is the
          * compiler's answer without running anything. */
         const refused = (source, needle) => {
-            const bad = Application.CheckSource(source);
+            const bad = Source.Check(source);
             return bad !== null && bad.Message.includes(needle);
         };
         check("assignment refused",
