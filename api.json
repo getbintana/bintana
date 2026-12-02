@@ -12474,6 +12474,15 @@
           "Native": true
         },
         {
+          "Name": "Capture",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "Bytes",
+          "Doc": "the control's content as a PNG, at the pixels GTK gave its content box (inside border and padding, the room `ClientBounds` reports -- not the desktop around it or a window's decorations). **It must be on screen and allocated**: a hidden control or one not yet laid out refuses rather than answering an empty image",
+          "Native": true
+        },
+        {
           "Name": "ClientBounds",
           "Kind": "Method",
           "Params": 1,

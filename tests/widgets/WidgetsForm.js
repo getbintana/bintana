@@ -768,7 +768,7 @@ const TESTS = [
      * the note below. */
     "DefaultButton", "ActivatesDefault", "Direction", "TabOrder", "Completion", "EventNames", "WindowState", "Frameless", "FormMargin", "HideOnClose", "Remember", "FormKeepalive", "PointerEvents", "On", "Field", "Separator",     "TableView", "TableBatch", "TableTree", "TableTreeColumn", "TableTreeMulti", "TableReorder", "TableOnDemand", "TableFilter", "TableSort", "TableHeaderMenu", "TableColumnVisible", "TableGeometry", "TableEditors", "TableCell", "TableCellHow", "TableIcon", "TableProse",
     "Arrangement", "Orientation", "Boxes", "Stacking", "Splits",
-    "Expand", "Spacing", "Designing", "CurrentPending", "IndexPending", "PageAt", "Scrolling", "FollowFocus", "FillScroll", "FileInfo", "FileWatch", "DesktopShortcut", "Bitmap", "Picture", "Media", "MediaAttach", "SmallOnes", "PropertyGrid", "Scrollbars", "Expander", "SourceEditor", "Format", "Diagnostics", "TextEditor", "EditorScroll", "CursorBounds", "PositionAt", "EditorMarks", "Allocated", "ClientBounds", "EditorReveal", "Search", "Tree", "TreeIcons", "TreeExpand",
+    "Expand", "Spacing", "Designing", "CurrentPending", "IndexPending", "PageAt", "Scrolling", "FollowFocus", "FillScroll", "FileInfo", "FileWatch", "DesktopShortcut", "Bitmap", "Picture", "Media", "MediaAttach", "SmallOnes", "PropertyGrid", "Scrollbars", "Expander", "SourceEditor", "Format", "Diagnostics", "TextEditor", "EditorScroll", "CursorBounds", "PositionAt", "EditorMarks", "Allocated", "Capture", "ClientBounds", "EditorReveal", "Search", "Tree", "TreeIcons", "TreeExpand",
     "CloseVeto",
     "ContextMenu", "Combo", "Spin", "Focus", "Cursor", "Theme", "ThemeWindows", "ThemeForced", "LoadQuiet", "WindowEvents", "MouseCancel", "LongPress", "Gestures", "Record", "Nested", "Database", "DatabaseCursor", "DatabaseOdbc", "Action", "Groups",
     "Toggle", "Switch", "Progress", "Slider", "DecimalBox", "DecimalBoxShown", "Date", "Calendar", "Drawing", "PrintPreview", "Pdf", "Metrics", "Library", "Plugin", "ListMulti", "MenuState", "MenuVisible", "HandlerRemakes",
@@ -3615,6 +3615,43 @@ class Form1 extends Form {
                 named.Delete();
                 pages.Delete();
             });
+        });
+    }
+
+    /* --- Capture ------------------------------------------------------------
+     *
+     * The control as a PNG at its allocated size. It is the native answer to
+     * a screen capture: no desktop, no window manager, no crop coordinates.
+     */
+    testCapture() {
+        const panel = new Panel();
+        panel.Arrangement = "Horizontal";
+        panel.Style = "frame";
+        panel.Move(20, 20);
+        panel.Resize(140, 80);
+        this.Fixed1.Add(panel);
+
+        const label = new Label();
+        label.Text = "captured";
+        panel.Add(label);
+
+        const hidden = new Panel();
+        hidden.Resize(20, 20);
+
+        throws("Capture refuses a control that is not on screen",
+               () => hidden.Capture());
+
+        until("the panel is laid out", () => panel.Bounds().Width > 0, () => {
+            const shot = panel.Capture();
+            const bmp  = Bitmap.FromBytes(shot);
+
+            check("Capture answers a PNG", shot.Length > 0, shot.Length);
+            eq("of the content box GTK allocated",
+               `${bmp.Width}x${bmp.Height}`,
+               `${panel.ClientBounds().Width}x${panel.ClientBounds().Height}`);
+
+            hidden.Delete();
+            panel.Delete();
         });
     }
 

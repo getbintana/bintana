@@ -6462,6 +6462,70 @@ static JSValue w_client_bounds(JSContext *ctx, JSValueConst this_val,
     return o;
 }
 
+/* The control's content as a PNG, at the pixels GTK gave the content box --
+ * inside its border and padding, the same room ClientBounds reports.
+ *
+ * A widget that is not in a mapped window has no renderer to draw with, and
+ * one that was never allocated has no size; both refuse rather than answer an
+ * empty image. The same snapshot a capture tool would make, without a screen
+ * capture and without a platform to differ on: a test can ask a control for
+ * its pixels on Xvfb, Wayland or Windows alike.
+ */
+static JSValue w_capture(JSContext *ctx, JSValueConst this_val,
+                         int argc, JSValueConst *argv)
+{
+    (void)argc;
+    (void)argv;
+
+    BtaWidget *w = bta_this(ctx, this_val);
+    if (!w)
+        return JS_EXCEPTION;
+    if (!gtk_widget_get_mapped(w->gtk) || !gtk_widget_get_realized(w->gtk))
+        return JS_ThrowPlainError(ctx, "Capture: the control is not on screen");
+
+    int width  = gtk_widget_get_width(w->gtk);
+    int height = gtk_widget_get_height(w->gtk);
+
+    if (width <= 0 || height <= 0)
+        return JS_ThrowPlainError(ctx, "Capture: the control has no size yet");
+
+    GtkNative   *native   = gtk_widget_get_native(w->gtk);
+    GskRenderer *renderer = native ? gtk_native_get_renderer(native) : NULL;
+
+    if (!renderer)
+        return JS_ThrowPlainError(ctx, "Capture: the window has no renderer");
+
+    GdkPaintable *paintable = gtk_widget_paintable_new(w->gtk);
+    GtkSnapshot  *snapshot  = gtk_snapshot_new();
+
+    gdk_paintable_snapshot(paintable, snapshot, width, height);
+
+    GskRenderNode *node = gtk_snapshot_free_to_node(snapshot);
+    GdkTexture    *tex  = node ? gsk_renderer_render_texture(renderer, node, NULL)
+                               : NULL;
+
+    if (node)
+        gsk_render_node_unref(node);
+    g_object_unref(paintable);
+
+    if (!tex)
+        return JS_ThrowPlainError(ctx, "Capture: the control could not be drawn");
+
+    GBytes      *png  = gdk_texture_save_to_png_bytes(tex);
+    JSValue      out  = JS_EXCEPTION;
+    const void  *data = NULL;
+    size_t       len  = 0;
+
+    g_object_unref(tex);
+    if (!png)
+        return JS_ThrowPlainError(ctx, "Capture: the PNG could not be written");
+
+    data = g_bytes_get_data(png, &len);
+    out  = bta_bytes_new(ctx, data, len);
+    g_bytes_unref(png);
+    return out;
+}
+
 /*
  * ------------------------------------------------------------- Allocated
  *
@@ -9008,6 +9072,14 @@ static const JSCFunctionListEntry widget_props[] = {
      *   with no children, its face less border and padding
      */
     JS_CFUNC_DEF("ClientBounds", 1, w_client_bounds),
+    /* Capture() -> Bytes
+     *   the control's content as a PNG, at the pixels GTK gave its content box
+     *   (inside border and padding, the room `ClientBounds` reports -- not the
+     *   desktop around it or a window's decorations). **It must be on screen
+     *   and allocated**: a hidden control or one not yet laid out refuses
+     *   rather than answering an empty image
+     */
+    JS_CFUNC_DEF("Capture",  0, w_capture),
     /* PropertyOptions(name) -> string[]
      *   the exact strings that property accepts, or an empty list. What fills
      *   a drop-down in the property grid, and the reason a list of values is
