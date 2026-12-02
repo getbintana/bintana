@@ -328,7 +328,7 @@ event with a handler; a deferred answer is `req.Hold()` (below) and WebSocket is
   and chunked would be ours to get wrong.
 - **A third-party QuickJS server module**: the client's door again, a second
   vocabulary plus `Promise` seating.
-- **`Exec(["python3", "-m", "http.server", …])`** was the workaround before, and
+- **`Exec.Run(["python3", "-m", "http.server", …])`** was the workaround before, and
   is no API: no routing, no verbs answered on purpose, no status or headers
   chosen, a process per server.
 - **Per-path `Add(path, handler)` registrations**: two registration vocabularies

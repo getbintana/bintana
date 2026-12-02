@@ -210,7 +210,7 @@ analyser either -- each is one more thing a declaration can say:
    already says `T[]`, and `Table.All()` would need *records of the shape*.
 4. **`@param {T}`** in a JSDoc comment, read like `@returns` already is.
 5. **A property's values** -- `this.Lbl.Alignment = "` from `PropertyOptions`.
-6. **The keys of an options object** -- `Exec(cmd, { | })`, where signatures
+6. **The keys of an options object** -- `Exec.Run(cmd, { | })`, where signatures
    declare them only sometimes.
 7. **An event declared by a JavaScript class** (`static Events`) has no
    description from the code yet; a native one does. **Built since**: the

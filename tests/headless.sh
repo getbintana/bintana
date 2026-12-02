@@ -927,7 +927,8 @@ for host in "$BINTANA_CORE" "$BINTANA"; do
                 "object|Object.keys is not part of this language: use Dictionary.Keys(bag)" \
                 "instance|toast.Error is not part of this language: use AsError(), on the toast: Toast.New(text).AsError() (if it is a Toast)" \
                 "prototype|bag.hasOwnProperty is not part of this language: use Dictionary.Has(bag, key)" \
-                "path|File.Join is not part of this language: use Path.Join(...parts)"; do
+                "path|File.Join is not part of this language: use Path.Join(...parts)" \
+                "call|Exec(...) is not part of this language: use Exec.Run(argv, [options], [onLine], [onExit])"; do
         which=${pair%%|*} want=${pair#*|}
         "$host" tests/headless/projects/renamed "$which" >"$tmp/ren.out" 2>"$tmp/ren.err"
         if ! grep -qF -- "$want" "$tmp/ren.err"; then

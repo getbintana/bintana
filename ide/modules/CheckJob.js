@@ -122,7 +122,7 @@ export class CheckJob {
         argv.push(project);
 
         try {
-            this.job = Exec(argv, { Stderr: "separate" },
+            this.job = Exec.Run(argv, { Stderr: "separate" },
                 (line, from) => this.line(line, from, generation, project),
                 (code)       => this.done(code, generation, project));
         } catch (e) {

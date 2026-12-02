@@ -262,7 +262,7 @@ function run(projects, wrap, extra, i, failed) {
                   String(Environment.ProcessId)];
     if (extra) argv.push(extra);
 
-    const job = Exec(argv,
+    const job = Exec.Run(argv,
         { Environment: { ...wrap.env, XDG_DATA_HOME: DATA_HOME,
                          APPDATA: DATA_HOME },
           Timeout: TIMEOUT * 1000, KillAfter: GRACE },

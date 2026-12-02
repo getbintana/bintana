@@ -523,7 +523,7 @@ function opens(prefix, work, done) {
     let ended = null;
     /* **The manifest file and not the directory**, which is what the desktop
      * hands over (`%f`): the install is also the test of that road. */
-    const ide = Exec([Path.Join(prefix, "bin", "bintana-ide"),
+    const ide = Exec.Run([Path.Join(prefix, "bin", "bintana-ide"),
                       Path.Join(project, "project.btp")],
         {
             Environment: {
@@ -638,7 +638,7 @@ function display() {
          * that ended badly left nowhere to start. */
         if (xdo(name, ["getdisplaygeometry"])) continue;
 
-        const handle = Exec(["Xvfb", name, "-screen", "0", "1280x1024x24"]);
+        const handle = Exec.Run(["Xvfb", name, "-screen", "0", "1280x1024x24"]);
         for (let i = 0; i < 40; i++) {
             /* Being able to ask it something is the only proof it is up, and it
              * is the same question everything after this asks. */

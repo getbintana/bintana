@@ -574,10 +574,10 @@ export class Debugger {
          * arguments than running it would be a second answer to the question
          * *how is this project started*. */
         const tests = this.tests;
-        this.job = Exec([Application.Executable, ...argv],
-                        { ...plan.options, Control: (line) => this.heard(line) },
-                        (line) => (tests ? tests.onLine(line) : this.ide.log(`${line}\n`)),
-                        (code) => this.finished(code));
+        this.job = Exec.Run([Application.Executable, ...argv],
+                            { ...plan.options, Control: (line) => this.heard(line) },
+                            (line) => (tests ? tests.onLine(line) : this.ide.log(`${line}\n`)),
+                            (code) => this.finished(code));
         /*
          * What the configuration says about stopping, applied before anything
          * runs -- which is the first memory this switch has ever had. It was a

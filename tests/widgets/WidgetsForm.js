@@ -1748,7 +1748,7 @@ class WidgetsForm extends Form {
                () => File.Watch(undefined, () => {}));
 
         throws("Exec refuses an environment value that cannot become text",
-               () => Exec(["true"], { Environment: { BAD: bad } }, () => {}));
+               () => Exec.Run(["true"], { Environment: { BAD: bad } }, () => {}));
         throws("Http refuses a header value that cannot become text",
                () => Http.Get("http://127.0.0.1:1/", { Headers: { X: bad } }, () => {}));
         throws("Http refuses a query value that cannot become text",
@@ -5890,6 +5890,15 @@ class Form1 extends Form {
            "TypeError: Application.RuntimeVersion is not part of this language: use Runtime.Version");
         check("...which is the runtime's version", /^\d+\.\d+\.\d+/.test(Runtime.Version), Runtime.Version);
         eq("Source.Check answers null for a text that compiles", Source.Check("let a = 1;"), null);
+
+        /* `Exec` is an object with `Run` and `Wait`, and calling it names `Run`. */
+        eq("Exec is no longer called", typeof Exec, "object");
+        eq("...Run and Wait are its verbs", [typeof Exec.Run, typeof Exec.Wait].join(), "function,function");
+        eq("...the call has its row", rows["Exec()"], "Exec.Run(argv, [options], [onLine], [onExit])");
+        check("...and Run's signature is published",
+              Widget.Members("Exec").some((m) => m.Name === "Run" &&
+                                                m.Signature === "(argv, [options], [onLine], [onExit])"),
+              JSON.stringify(Widget.Members("Exec").map((m) => `${m.Name}${m.Signature}`)));
         l.Delete();
     }
 
@@ -7599,7 +7608,7 @@ class Form1 extends Form {
         let   value  = null;
 
         waiting++;
-        const job = Exec([Application.Executable, "--debug", proj],
+        const job = Exec.Run([Application.Executable, "--debug", proj],
             {
                 Timeout: 20000,
                 Control: (line) => {
@@ -7819,7 +7828,7 @@ class Form1 extends Form {
                   "}\n");
         waiting++;
         const lines = [];
-        Exec([Application.Executable, proj], { Timeout: 20000 }, (line) => lines.push(line), () => {
+        Exec.Run([Application.Executable, proj], { Timeout: 20000 }, (line) => lines.push(line), () => {
             waiting--;
             const said = lines.join("\n");
             check("an uncaught error is reported", said.includes("on purpose"), said);
@@ -7855,21 +7864,21 @@ class Form1 extends Form {
 
         waiting++;
         const lines = [];
-        Exec([Application.Executable, "check", proj], { Timeout: 20000 },
-             (line) => lines.push(line), () => {
+        Exec.Run([Application.Executable, "check", proj], { Timeout: 20000 },
+                 (line) => lines.push(line), () => {
             waiting--;
             const said = lines.filter((l) => l.includes("hides"));
             const at = (file, line) => said.find((l) => l.startsWith(`${file}:${line}:`)) || "";
             check("a method hiding a control's property is said, naming both",
-                  at("Grid.js", 3).includes("Grid.Expand(key) hides") && at("Grid.js", 3).includes("property"),
-                  said.join("\n"));
+                      at("Grid.js", 3).includes("Grid.Expand(key) hides") && at("Grid.js", 3).includes("property"),
+                      said.join("\n"));
             check("...a property hiding a control's method, once for its getter and setter",
-                  at("Grid.js", 4).includes("Grid.Remove hides") && said.filter((l) => l.includes("Grid.Remove")).length === 1,
-                  said.join("\n"));
+                      at("Grid.js", 4).includes("Grid.Remove hides") && said.filter((l) => l.includes("Grid.Remove")).length === 1,
+                      said.join("\n"));
             check("...a method with another number of parameters, through a class in another file",
-                  at("Form1.js", 2).includes("Big.Show(x) hides"), said.join("\n"));
+                      at("Form1.js", 2).includes("Big.Show(x) hides"), said.join("\n"));
             eq("...and an override of the same shape, a rest parameter and a lower-case helper are not",
-               said.length, 3, said.join("\n"));
+                   said.length, 3, said.join("\n"));
         });
     }
 
@@ -7888,27 +7897,27 @@ class Form1 extends Form {
          * says. */
         const out = [];
         const err = [];
-        Exec([Application.Executable, dir, "--selftest"],
-             { Timeout: 20000, Stderr: "separate" },
-             (line, from) => (from === "out" ? out : err).push(line),
-             (code) => {
+        Exec.Run([Application.Executable, dir, "--selftest"],
+                 { Timeout: 20000, Stderr: "separate" },
+                 (line, from) => (from === "out" ? out : err).push(line),
+                 (code) => {
           waiting--;
           const output = out.concat(err).join("\n");
           try {
             eq("the example's self-test ends cleanly", code, 0, output);
             eq("...and saw what the example is for", out.join("\n").trim(),
-               "rows 400\n" +
-               "frozen Sale,Client\n" +
-               "totals 8101 72174411.50\n" +
-               "edit refused false\n" +
-               "edit kept 10 amount 84000.00\n" +
-               "filter keeps 48\n" +
-               "accentless finds true\n" +
-               "copy V-1002|Casa Rivas\n" +
-               "sorted true\n" +
-               "grouped Centro (120), Litoral (83), Norte (93), Sur (104)\n" +
-               "group total 22743643.00\n" +
-               "folded true");
+                   "rows 400\n" +
+                   "frozen Sale,Client\n" +
+                   "totals 8101 72174411.50\n" +
+                   "edit refused false\n" +
+                   "edit kept 10 amount 84000.00\n" +
+                   "filter keeps 48\n" +
+                   "accentless finds true\n" +
+                   "copy V-1002|Casa Rivas\n" +
+                   "sorted true\n" +
+                   "grouped Centro (120), Litoral (83), Norte (93), Sur (104)\n" +
+                   "group total 22743643.00\n" +
+                   "folded true");
           } catch (e) { check("ExampleSales answered without throwing", false, String(e)); }
         });
     }
@@ -9461,40 +9470,40 @@ class Showcase extends Form {
 `);
 
         const said = {};
-        Exec([Application.Executable, proj],
-             { Environment: { BINTANA_LIB_PATH: libs, LANGUAGE: "es" }, Timeout: 20000 },
-             (line) => {
-                 const at = line.indexOf(":");
-                 if (at > 0) said[line.slice(0, at)] = line.slice(at + 1);
-             },
-             (code) => {
-                 eq("a project that uses a library runs", code, 0);
-                 eq("the library's class arrived",      said.class, "true");
-                 /* Its `.form` was indexed *and* its prose went through its own
-                  * catalogue -- which is two facts in one string, and the second
-                  * one is the reason a library has a `po/` at all. */
-                 eq("...and its .form was indexed, and its prose translated",
-                    said.form, "de la biblioteca");
-                 eq("...as a component of the project's own form",
-                    said.component, "true");
+        Exec.Run([Application.Executable, proj],
+                 { Environment: { BINTANA_LIB_PATH: libs, LANGUAGE: "es" }, Timeout: 20000 },
+                 (line) => {
+                     const at = line.indexOf(":");
+                     if (at > 0) said[line.slice(0, at)] = line.slice(at + 1);
+                 },
+                 (code) => {
+                     eq("a project that uses a library runs", code, 0);
+                     eq("the library's class arrived",      said.class, "true");
+                     /* Its `.form` was indexed *and* its prose went through its own
+                      * catalogue -- which is two facts in one string, and the second
+                      * one is the reason a library has a `po/` at all. */
+                     eq("...and its .form was indexed, and its prose translated",
+                        said.form, "de la biblioteca");
+                     eq("...as a component of the project's own form",
+                        said.component, "true");
 
-                 /* Its own load order: `Marca extends Zocalo`, which by path
-                  * would have loaded the child first and thrown. */
-                 eq("a library's own sources order is honoured", said.order, "true");
+                     /* Its own load order: `Marca extends Zocalo`, which by path
+                      * would have loaded the child first and thrown. */
+                     eq("a library's own sources order is honoured", said.order, "true");
 
-                 /* Its own catalogue, read before the project's -- so a library
-                  * ships its prose and the project can still overrule a word. */
-                 eq("a library's catalogue is read too",
-                    said.catalogue, "de la biblioteca");
-                 eq("...and the project wins where both translate the same string",
-                    said.tie, "el proyecto");
-                 eq("...while a language only a library has is still offered",
-                    said.languages, '["es"]');
+                     /* Its own catalogue, read before the project's -- so a library
+                      * ships its prose and the project can still overrule a word. */
+                     eq("a library's catalogue is read too",
+                        said.catalogue, "de la biblioteca");
+                     eq("...and the project wins where both translate the same string",
+                        said.tie, "el proyecto");
+                     eq("...while a language only a library has is still offered",
+                        said.languages, '["es"]');
 
-                 /* And its icons, on the search path after the project's. */
-                 eq("a library's icons are found", said.icon, "true");
-                 this.shippedLibrary();
-             });
+                     /* And its icons, on the search path after the project's. */
+                     eq("a library's icons are found", said.icon, "true");
+                     this.shippedLibrary();
+                 });
         waiting++;
     }
 
@@ -9630,48 +9639,48 @@ class Spike extends Form {
 `);
 
         const said = {};
-        Exec([Application.Executable, proj], { Timeout: 20000 },
-             (line) => {
-                 const at = line.indexOf(":");
-                 if (at > 0) said[line.slice(0, at)] = line.slice(at + 1);
-             },
-             (code) => {
-                 eq("the shipped chart library loads and draws", code, 0);
-                 check("a rounded line is drawn as curves",
-                       Number(said.curves) >= 8, said.curves);
-                 eq("...and not one control point leaves the data's own range",
-                    said.outside, "0");
-                 check("and the PNG it wrote is there",
-                       File.Exists(Path.Join(SCRATCH, "spike.png")));
+        Exec.Run([Application.Executable, proj], { Timeout: 20000 },
+                 (line) => {
+                     const at = line.indexOf(":");
+                     if (at > 0) said[line.slice(0, at)] = line.slice(at + 1);
+                 },
+                 (code) => {
+                     eq("the shipped chart library loads and draws", code, 0);
+                     check("a rounded line is drawn as curves",
+                           Number(said.curves) >= 8, said.curves);
+                     eq("...and not one control point leaves the data's own range",
+                        said.outside, "0");
+                     check("and the PNG it wrote is there",
+                           File.Exists(Path.Join(SCRATCH, "spike.png")));
 
-                 /*
-                  * **The window into a long series**: `From` and `Count` are
-                  * ordinary properties, so the wheel and the drag are only
-                  * another way of setting them -- and the map from an index to an
-                  * x has an inverse that has to agree with it, or the hover
-                  * points at the wrong reading and the chart looks fine.
-                  */
-                 eq("a chart can be given a window",  said.count, "100");
-                 eq("...starting where it was told",  said.from, "500");
-                 eq("...and the index-to-x map round-trips", said.roundtrip, "true");
-                 eq("zoomed in, every sample in the window is drawn, by its own "
-                    + "index", said.samples, "100,500,599");
-                 eq("a window bigger than the data is the whole of it",
-                    said.clamped, "true");
-                 eq("...and one starting past the end is pulled back",
-                    said.pulled, "3900");
-                 eq("the wheel zooms in", said.closer, "true");
-                 eq("...and keeps the reading under the pointer where it was",
-                    said.kept, "0");
-                 eq("a series' Format reaches the axis and the values",
-                    said.percent, "true");
-                 eq("a threshold is a line across the plot", said.threshold, "true");
-                 eq("a mirrored series writes the absolute value", said.mirror, "true");
-                 eq("a tooltip is measured and formatted", said.tooltip, "true");
-                 eq("a click on the legend hides the series", said.hidden, "true");
-                 eq("...and the next shows it again", said.shown, "true");
-                 this.libraryMissing();
-             });
+                     /*
+                      * **The window into a long series**: `From` and `Count` are
+                      * ordinary properties, so the wheel and the drag are only
+                      * another way of setting them -- and the map from an index to an
+                      * x has an inverse that has to agree with it, or the hover
+                      * points at the wrong reading and the chart looks fine.
+                      */
+                     eq("a chart can be given a window",  said.count, "100");
+                     eq("...starting where it was told",  said.from, "500");
+                     eq("...and the index-to-x map round-trips", said.roundtrip, "true");
+                     eq("zoomed in, every sample in the window is drawn, by its own "
+                        + "index", said.samples, "100,500,599");
+                     eq("a window bigger than the data is the whole of it",
+                        said.clamped, "true");
+                     eq("...and one starting past the end is pulled back",
+                        said.pulled, "3900");
+                     eq("the wheel zooms in", said.closer, "true");
+                     eq("...and keeps the reading under the pointer where it was",
+                        said.kept, "0");
+                     eq("a series' Format reaches the axis and the values",
+                        said.percent, "true");
+                     eq("a threshold is a line across the plot", said.threshold, "true");
+                     eq("a mirrored series writes the absolute value", said.mirror, "true");
+                     eq("a tooltip is measured and formatted", said.tooltip, "true");
+                     eq("a click on the legend hides the series", said.hidden, "true");
+                     eq("...and the next shows it again", said.shown, "true");
+                     this.libraryMissing();
+                 });
     }
 
     /*
@@ -9688,24 +9697,24 @@ class Spike extends Form {
         File.Save(Path.Join(proj, "Main.js"), "function Main() { Console.WriteLine('ran'); }\n");
 
         const said = [];
-        Exec([Application.Executable, proj], { Timeout: 20000 },
-             (line) => said.push(line),
-             (code) => {
-                 eq("a library that is not there stops the program", code, 2);
-                 const all = said.join("\n");
-                 check("saying what it looked for",
-                       all.includes('uses "nosuchlibrary"'), all);
-                 /* Each place is a path ending in the name, with the
-                  * platform's separator; Windows has no system data folder
-                  * beside the project's, the user's and the runtime's own. */
-                 const places = (all.split("/nosuchlibrary").length - 1) +
-                                (all.split("\\nosuchlibrary").length - 1);
-                 check("...and every place it looked",
-                       places >= (Environment.OS === "Windows" ? 3 : 4), all);
-                 check("and the main never ran", !all.includes("ran"), all);
-                 waiting--;
-                 this.errorIsNotColoured();
-             });
+        Exec.Run([Application.Executable, proj], { Timeout: 20000 },
+                 (line) => said.push(line),
+                 (code) => {
+                     eq("a library that is not there stops the program", code, 2);
+                     const all = said.join("\n");
+                     check("saying what it looked for",
+                           all.includes('uses "nosuchlibrary"'), all);
+                     /* Each place is a path ending in the name, with the
+                      * platform's separator; Windows has no system data folder
+                      * beside the project's, the user's and the runtime's own. */
+                     const places = (all.split("/nosuchlibrary").length - 1) +
+                                    (all.split("\\nosuchlibrary").length - 1);
+                     check("...and every place it looked",
+                           places >= (Environment.OS === "Windows" ? 3 : 4), all);
+                     check("and the main never ran", !all.includes("ran"), all);
+                     waiting--;
+                     this.errorIsNotColoured();
+                 });
     }
 
     /* --- a plugin: native code inside a library -------------------------- */
@@ -9793,49 +9802,49 @@ function Main() {
 
         const lines = [];
         const said  = {};
-        Exec([Application.Executable, proj],
-             { Environment: { BINTANA_LIB_PATH: libs }, Timeout: 20000 },
-             (line) => {
-                 lines.push(line);
-                 const at = line.indexOf(":");
-                 if (at > 0) said[line.slice(0, at)] = line.slice(at + 1);
-             },
-             (code) => {
-                 eq("a project that uses a library with a plugin in it runs",
-                    code, 0);
-                 eq("a plugin function answers a string", said.echo, "hola");
-                 eq("...a number", said.add, "5");
-                 eq("...and kind() names what it was given",
-                    said.prims, "null,number,string,bool,undefined");
-                 eq("an array it built with push()", said.pair, "[4,5]");
-                 eq("an object it built with set()", said.fields,
-                    '{"Name":"testplug","Abi":1,"Native":true,"Nil":null,"Nested":{}}');
-                 eq("get() reads a property", said.length, "3");
-                 eq("a missing argument arrives undefined at the declared arity",
-                    said.arity, '[2,"undefined"]');
-                 eq("...and extra arguments are still there",
-                    said.extra, '[3,"number"]');
-                 eq("every value kind it can make", said.values,
-                    '[null,null,false,2.5,"hecho",{},[]]');
-                 eq("release() drops a value without complaint", said.drop, "true");
-                 eq("the library's .js ran after the native half", said.glue, "saw:true");
-                 eq("fail() raises an Error the caller can catch",
-                    said.boom, "bang,true");
-                 eq("a plugin can call a JavaScript function it was given",
-                    said.apply, "hola!");
-                 eq("...and the error that function throws reaches the caller",
-                    said.called, "thrown in the callback");
-                 eq("...while a value that is not a function is refused",
-                    said.notfn, "true");
+        Exec.Run([Application.Executable, proj],
+                 { Environment: { BINTANA_LIB_PATH: libs }, Timeout: 20000 },
+                 (line) => {
+                     lines.push(line);
+                     const at = line.indexOf(":");
+                     if (at > 0) said[line.slice(0, at)] = line.slice(at + 1);
+                 },
+                 (code) => {
+                     eq("a project that uses a library with a plugin in it runs",
+                        code, 0);
+                     eq("a plugin function answers a string", said.echo, "hola");
+                     eq("...a number", said.add, "5");
+                     eq("...and kind() names what it was given",
+                        said.prims, "null,number,string,bool,undefined");
+                     eq("an array it built with push()", said.pair, "[4,5]");
+                     eq("an object it built with set()", said.fields,
+                        '{"Name":"testplug","Abi":1,"Native":true,"Nil":null,"Nested":{}}');
+                     eq("get() reads a property", said.length, "3");
+                     eq("a missing argument arrives undefined at the declared arity",
+                        said.arity, '[2,"undefined"]');
+                     eq("...and extra arguments are still there",
+                        said.extra, '[3,"number"]');
+                     eq("every value kind it can make", said.values,
+                        '[null,null,false,2.5,"hecho",{},[]]');
+                     eq("release() drops a value without complaint", said.drop, "true");
+                     eq("the library's .js ran after the native half", said.glue, "saw:true");
+                     eq("fail() raises an Error the caller can catch",
+                        said.boom, "bang,true");
+                     eq("a plugin can call a JavaScript function it was given",
+                        said.apply, "hola!");
+                     eq("...and the error that function throws reaches the caller",
+                        said.called, "thrown in the callback");
+                     eq("...while a value that is not a function is refused",
+                        said.notfn, "true");
 
-                 const all = lines.join("\n");
-                 check("its log() line reaches the application's logger",
-                       all.includes("Debug: from the plugin"), all);
-                 check("and cleanup() ran at teardown",
-                       all.includes("testplug: cleanup"), all);
+                     const all = lines.join("\n");
+                     check("its log() line reaches the application's logger",
+                           all.includes("Debug: from the plugin"), all);
+                     check("and cleanup() ran at teardown",
+                           all.includes("testplug: cleanup"), all);
 
-                 this.pluginOld(libs, built);
-             });
+                     this.pluginOld(libs, built);
+                 });
     }
 
     /* A `.so` that says it was built for another ABI: refused by name. */
@@ -9854,18 +9863,18 @@ function Main() {
                   "function Main() { Console.WriteLine('ran'); }\n");
 
         const said = [];
-        Exec([Application.Executable, proj],
-             { Environment: { BINTANA_LIB_PATH: libs }, Timeout: 20000 },
-             (line) => said.push(line),
-             (code) => {
-                 eq("a plugin built for another ABI stops the program", code, 2);
-                 const all = said.join("\n");
-                 check("...saying which ABI it was built for and which this is",
-                       all.includes("ABI 0") && all.includes("speaks 1"), all);
-                 check("...and the project itself never ran",
-                       !all.includes("ran"), all);
-                 this.pluginBare(libs, built);
-             });
+        Exec.Run([Application.Executable, proj],
+                 { Environment: { BINTANA_LIB_PATH: libs }, Timeout: 20000 },
+                 (line) => said.push(line),
+                 (code) => {
+                     eq("a plugin built for another ABI stops the program", code, 2);
+                     const all = said.join("\n");
+                     check("...saying which ABI it was built for and which this is",
+                           all.includes("ABI 0") && all.includes("speaks 1"), all);
+                     check("...and the project itself never ran",
+                           !all.includes("ran"), all);
+                     this.pluginBare(libs, built);
+                 });
     }
 
     /* And a shared object that is not a plugin: refused, naming the file. */
@@ -9884,19 +9893,19 @@ function Main() {
                   "function Main() { Console.WriteLine('ran'); }\n");
 
         const said = [];
-        Exec([Application.Executable, proj],
-             { Environment: { BINTANA_LIB_PATH: libs }, Timeout: 20000 },
-             (line) => said.push(line),
-             (code) => {
-                 eq("a shared object with no entry point stops the program",
-                    code, 2);
-                 const all = said.join("\n");
-                 check("...saying which file is not a Bintana plugin",
-                       all.includes("exports no bta_plugin"), all);
-                 check("...and the project itself never ran",
-                       !all.includes("ran"), all);
-                 this.pluginAbi1(libs, built);
-             });
+        Exec.Run([Application.Executable, proj],
+                 { Environment: { BINTANA_LIB_PATH: libs }, Timeout: 20000 },
+                 (line) => said.push(line),
+                 (code) => {
+                     eq("a shared object with no entry point stops the program",
+                        code, 2);
+                     const all = said.join("\n");
+                     check("...saying which file is not a Bintana plugin",
+                           all.includes("exports no bta_plugin"), all);
+                     check("...and the project itself never ran",
+                           !all.includes("ran"), all);
+                     this.pluginAbi1(libs, built);
+                 });
     }
 
     /*
@@ -9931,22 +9940,22 @@ function Main() {
 `);
 
         const said = {};
-        Exec([Application.Executable, proj],
-             { Environment: { BINTANA_LIB_PATH: libs }, Timeout: 20000 },
-             (line) => {
-                 const at = line.indexOf(":");
-                 if (at > 0) said[line.slice(0, at)] = line.slice(at + 1);
-             },
-             (code) => {
-                 eq("a plugin built against the version-1 header still runs",
-                    code, 0);
-                 eq("...its strings arrive", said.echo, "version 1");
-                 eq("...its numbers arrive", said.add, "5");
-                 eq("...and its setters land where version 1 put them",
-                    said.fields,
-                    '{"Name":"testplug","Abi":1,"Native":true,"Nil":null,"Nested":{}}');
-                 waiting--;
-             });
+        Exec.Run([Application.Executable, proj],
+                 { Environment: { BINTANA_LIB_PATH: libs }, Timeout: 20000 },
+                 (line) => {
+                     const at = line.indexOf(":");
+                     if (at > 0) said[line.slice(0, at)] = line.slice(at + 1);
+                 },
+                 (code) => {
+                     eq("a plugin built against the version-1 header still runs",
+                        code, 0);
+                     eq("...its strings arrive", said.echo, "version 1");
+                     eq("...its numbers arrive", said.add, "5");
+                     eq("...and its setters land where version 1 put them",
+                        said.fields,
+                        '{"Name":"testplug","Abi":1,"Native":true,"Nil":null,"Nested":{}}');
+                     waiting--;
+                 });
     }
 
     /*
@@ -9974,17 +9983,17 @@ function Main() {
                   "function Main() { throw new Error('a purpose'); }\n");
 
         const said = [];
-        Exec([Application.Executable, proj], { Timeout: 20000 },
-             (line) => said.push(line),
-             () => {
-                 const all = said.join("\n");
-                 check("a traceback still says what went wrong",
-                       all.includes("a purpose"), all);
-                 check("...and down a pipe it says it with no escape in it",
-                       !all.includes("\x1b"), JSON.stringify(all.slice(0, 120)));
-                 waiting--;
-                 this.nameTakenByForm();
-             });
+        Exec.Run([Application.Executable, proj], { Timeout: 20000 },
+                 (line) => said.push(line),
+                 () => {
+                     const all = said.join("\n");
+                     check("a traceback still says what went wrong",
+                           all.includes("a purpose"), all);
+                     check("...and down a pipe it says it with no escape in it",
+                           !all.includes("\x1b"), JSON.stringify(all.slice(0, 120)));
+                     waiting--;
+                     this.nameTakenByForm();
+                 });
     }
 
     /*
@@ -10029,25 +10038,25 @@ function Main() {
                   "class Taken extends Form { Form_Open() { Console.WriteLine('ran'); } }\n");
 
         const said = [];
-        Exec([Application.Executable, proj], { Timeout: 20000 },
-             (line) => said.push(line),
-             (code) => {
-                 const all = said.join("\n");
-                 /* `check` and not a `neq`, which this project does not have --
-                  * and reaching for one threw inside this very callback, which
-                  * stopped the chain and read as a *hang* rather than as a red
-                  * line. The exception was printed; the run still looked frozen. */
-                 check("a control named after a Form member stops the form",
-                       code !== 0, String(code));
-                 check("...saying which control and why",
-                       all.includes("Panel 'Actions'") &&
-                       all.includes("a Form already has a member of that name"), all);
-                 check("...and the form never opened", !all.includes("ran"), all);
-                 check("...with the hook reaching it too",
-                       all.includes("caught: TypeError"), all);
-                 waiting--;
-                 this.methodNameTakenByForm();
-             });
+        Exec.Run([Application.Executable, proj], { Timeout: 20000 },
+                 (line) => said.push(line),
+                 (code) => {
+                     const all = said.join("\n");
+                     /* `check` and not a `neq`, which this project does not have --
+                      * and reaching for one threw inside this very callback, which
+                      * stopped the chain and read as a *hang* rather than as a red
+                      * line. The exception was printed; the run still looked frozen. */
+                     check("a control named after a Form member stops the form",
+                           code !== 0, String(code));
+                     check("...saying which control and why",
+                           all.includes("Panel 'Actions'") &&
+                           all.includes("a Form already has a member of that name"), all);
+                     check("...and the form never opened", !all.includes("ran"), all);
+                     check("...with the hook reaching it too",
+                           all.includes("caught: TypeError"), all);
+                     waiting--;
+                     this.methodNameTakenByForm();
+                 });
     }
 
     /*
@@ -10075,17 +10084,17 @@ function Main() {
                   "Application.OnError = (m) => { Console.WriteLine('caught: ' + m); };\n" +
                   "class Taken extends Form { Form_Open() { Console.WriteLine('ran'); } }\n");
         const said = [];
-        Exec([Application.Executable, proj], { Timeout: 20000 },
-             (line) => said.push(line),
-             (code) => {
-                 const all = said.join("\n");
-                 check("a control named after a Form method stops the form too",
-                       code !== 0 && all.includes("Button 'Close'") &&
-                       all.includes("a Form already has a member of that name"), all);
-                 check("...and the form never opened", !all.includes("ran"), all);
-                 waiting--;
-                 this.menuNameTakenByForm();
-             });
+        Exec.Run([Application.Executable, proj], { Timeout: 20000 },
+                 (line) => said.push(line),
+                 (code) => {
+                     const all = said.join("\n");
+                     check("a control named after a Form method stops the form too",
+                           code !== 0 && all.includes("Button 'Close'") &&
+                           all.includes("a Form already has a member of that name"), all);
+                     check("...and the form never opened", !all.includes("ran"), all);
+                     waiting--;
+                     this.menuNameTakenByForm();
+                 });
     }
 
     /*
@@ -10126,20 +10135,20 @@ function Main() {
                   "class Taken2 extends Form { Form_Open() { Console.WriteLine('ran'); } }\n");
 
         const said = [];
-        Exec([Application.Executable, proj], { Timeout: 20000 },
-             (line) => said.push(line),
-             (code) => {
-                 const all = said.join("\n");
+        Exec.Run([Application.Executable, proj], { Timeout: 20000 },
+                 (line) => said.push(line),
+                 (code) => {
+                     const all = said.join("\n");
 
-                 check("a menu item named after a Form member stops the form",
-                       code !== 0, String(code));
-                 check("...saying which item and why",
-                       all.includes("menu item 'Actions'") &&
-                       all.includes("the form already has a member of that name"), all);
-                 check("...and the form never opened", !all.includes("ran"), all);
-                 waiting--;
-                 this.commandNameTakenByForm();
-             });
+                     check("a menu item named after a Form member stops the form",
+                           code !== 0, String(code));
+                     check("...saying which item and why",
+                           all.includes("menu item 'Actions'") &&
+                           all.includes("the form already has a member of that name"), all);
+                     check("...and the form never opened", !all.includes("ran"), all);
+                     waiting--;
+                     this.commandNameTakenByForm();
+                 });
     }
 
     /* The command half, which is a different call site in the same file. */
@@ -10162,20 +10171,20 @@ function Main() {
                   "class Taken3 extends Form { Form_Open() { Console.WriteLine('ran'); } }\n");
 
         const said = [];
-        Exec([Application.Executable, proj], { Timeout: 20000 },
-             (line) => said.push(line),
-             (code) => {
-                 const all = said.join("\n");
+        Exec.Run([Application.Executable, proj], { Timeout: 20000 },
+                 (line) => said.push(line),
+                 (code) => {
+                     const all = said.join("\n");
 
-                 check("a command named after a Form member stops the form too",
-                       code !== 0, String(code));
-                 check("...saying which command and why",
-                       all.includes("action 'Controls'") &&
-                       all.includes("a Form already has a member of that name"), all);
-                 check("...and the form never opened", !all.includes("ran"), all);
-                 waiting--;
-                 this.commandOldHandler();
-             });
+                     check("a command named after a Form member stops the form too",
+                           code !== 0, String(code));
+                     check("...saying which command and why",
+                           all.includes("action 'Controls'") &&
+                           all.includes("a Form already has a member of that name"), all);
+                     check("...and the form never opened", !all.includes("ran"), all);
+                     waiting--;
+                     this.commandOldHandler();
+                 });
     }
 
     /*
@@ -10206,20 +10215,20 @@ function Main() {
                   "}\n");
 
         const said = [];
-        Exec([Application.Executable, proj], { Timeout: 20000 },
-             (line) => said.push(line),
-             (code) => {
-                 const all = said.join("\n");
+        Exec.Run([Application.Executable, proj], { Timeout: 20000 },
+                 (line) => said.push(line),
+                 (code) => {
+                     const all = said.join("\n");
 
-                 check("a command's old Click handler stops the form",
-                       code !== 0, String(code));
-                 check("...naming the method and the name it wants",
-                       all.includes("ActGo_Click: a command raises Execute, not Click") &&
-                       all.includes("ActGo_Execute"), all);
-                 check("...and the form never opened", !all.includes("ran"), all);
-                 waiting--;
-                 this.strictChecks();
-             });
+                     check("a command's old Click handler stops the form",
+                           code !== 0, String(code));
+                     check("...naming the method and the name it wants",
+                           all.includes("ActGo_Click: a command raises Execute, not Click") &&
+                           all.includes("ActGo_Execute"), all);
+                     check("...and the form never opened", !all.includes("ran"), all);
+                     waiting--;
+                     this.strictChecks();
+                 });
     }
 
     /*
@@ -10333,50 +10342,50 @@ function Main() {
                   "}\n");
 
         const said = [];
-        Exec([Application.Executable, "--strict", proj], { Timeout: 20000 },
-             (line) => said.push(line),
-             (code) => {
-                 const all = said.join("\n");
+        Exec.Run([Application.Executable, "--strict", proj], { Timeout: 20000 },
+                 (line) => said.push(line),
+                 (code) => {
+                     const all = said.join("\n");
 
-                 check("the run finishes", code === 0, `${code}: ${all}`);
-                 check("a form still takes fields of its own",
-                       all.includes("form field: 1"), all);
-                 check("...and a real property still reaches its setter",
-                       all.includes("text: written"), all);
-                 check("a misspelt property throws where it is written",
-                       all.includes("refused: "), all);
-                 check("...naming the property, which is the whole point",
-                       all.includes("no 'Txt' to assign"), all);
-                 check("a menu item refuses one too",
-                       all.includes("no 'Enabld' to assign"), all);
-                 check("...and so does a command",
-                       all.split("no 'Enabld' to assign").length - 1 === 2, all);
+                     check("the run finishes", code === 0, `${code}: ${all}`);
+                     check("a form still takes fields of its own",
+                           all.includes("form field: 1"), all);
+                     check("...and a real property still reaches its setter",
+                           all.includes("text: written"), all);
+                     check("a misspelt property throws where it is written",
+                           all.includes("refused: "), all);
+                     check("...naming the property, which is the whole point",
+                           all.includes("no 'Txt' to assign"), all);
+                     check("a menu item refuses one too",
+                           all.includes("no 'Enabld' to assign"), all);
+                     check("...and so does a command",
+                           all.split("no 'Enabld' to assign").length - 1 === 2, all);
 
-                 /* The two that used to arrive *after* the control was built,
-                  * and would have made this mode impossible. */
-                 check("a table still takes its columns under the mode",
-                       all.includes("columns: 1"), all);
-                 check("...and a drawing area still makes its painter",
-                       all.includes("painted: true"), all);
+                     /* The two that used to arrive *after* the control was built,
+                      * and would have made this mode impossible. */
+                     check("a table still takes its columns under the mode",
+                           all.includes("columns: 1"), all);
+                     check("...and a drawing area still makes its painter",
+                           all.includes("painted: true"), all);
 
-                 /* The component, both ways round: the field its class declares
-                  * is writable, and the name it never declared is not. */
-                 check("a component takes the fields its class declares",
-                       all.includes("component: set"), all);
-                 check("...and refuses one it does not have",
-                       all.includes("no 'Nope' to assign"), all);
+                     /* The component, both ways round: the field its class declares
+                      * is writable, and the name it never declared is not. */
+                     check("a component takes the fields its class declares",
+                           all.includes("component: set"), all);
+                     check("...and refuses one it does not have",
+                           all.includes("no 'Nope' to assign"), all);
 
-                 /* A record is a shape, so the mode reaches it too. */
-                 check("a record takes the fields its shape declares",
-                       all.includes("record: 4"), all);
-                 check("...and refuses one it does not have",
-                       all.includes("no 'Agee' to assign"), all);
-                 check("...with nothing quietly accepted",
-                       !all.includes("accepted"), all);
-                 check("and the form still serialises",
-                       /saved: \d\d+/.test(all), all);
-                 waiting--;
-             });
+                     /* A record is a shape, so the mode reaches it too. */
+                     check("a record takes the fields its shape declares",
+                           all.includes("record: 4"), all);
+                     check("...and refuses one it does not have",
+                           all.includes("no 'Agee' to assign"), all);
+                     check("...with nothing quietly accepted",
+                           !all.includes("accepted"), all);
+                     check("and the form still serialises",
+                           /saved: \d\d+/.test(all), all);
+                     waiting--;
+                 });
     }
 
     /*
@@ -27930,18 +27939,18 @@ function Main() {
          */
         const linkDir = Path.Join(SCRATCH, "links");
         Directory.Make(linkDir);
-        Exec(["ln", "-sfn", Path.Join(SCRATCH, "one.js"), Path.Join(linkDir, "linked.js")],
-             null,
-             () => Exec(["ln", "-sfn", SCRATCH, Path.Join(linkDir, "loop")], null, () => {
-                 const found = Directory.Files(linkDir, { Recursive: true });
-                 check("a symlinked file is a file",
-                       found.includes(Path.Join(linkDir, "linked.js")), JSON.stringify(found));
-                 check("and a symlinked directory is not walked into",
-                       !found.some((p) => p.includes("/loop/")), JSON.stringify(found));
-                 check("though it is listed as a folder",
-                       Directory.Folders(linkDir).includes(Path.Join(linkDir, "loop")));
-                 waiting--;
-             }));
+        Exec.Run(["ln", "-sfn", Path.Join(SCRATCH, "one.js"), Path.Join(linkDir, "linked.js")],
+                 null,
+                 () => Exec.Run(["ln", "-sfn", SCRATCH, Path.Join(linkDir, "loop")], null, () => {
+                     const found = Directory.Files(linkDir, { Recursive: true });
+                     check("a symlinked file is a file",
+                           found.includes(Path.Join(linkDir, "linked.js")), JSON.stringify(found));
+                     check("and a symlinked directory is not walked into",
+                           !found.some((p) => p.includes("/loop/")), JSON.stringify(found));
+                     check("though it is listed as a folder",
+                           Directory.Folders(linkDir).includes(Path.Join(linkDir, "loop")));
+                     waiting--;
+                 }));
         waiting++;
 
         throws("Files needs a directory", () => Directory.Files("/no/such/dir"));
@@ -28515,24 +28524,24 @@ export class UriChild extends Form {
 `);
 
         const lines = [];
-        Exec([Application.Executable, proj],
-             { Environment: { XDG_DATA_HOME: data, XDG_CONFIG_HOME: config,
-                              GDK_DEBUG: "no-portals",
-                              DBUS_SESSION_BUS_ADDRESS: "unix:path=" + Path.Join(root, "no-bus") },
-               Timeout: 30000 },
-             (line) => lines.push(line),
-             (code) => {
-                 eq("a program that opens an address runs", code, 0);
-                 check("the request was made, not refused",
-                       lines.includes("requested"), lines.join("\n"));
-                 check("the desktop's handler for the scheme ran",
-                       File.Exists(said), lines.join("\n"));
-                 if (File.Exists(said))
-                     eq("and it was given the address exactly", File.Load(said),
-                        address + "\n");
-                 if (File.IsDir(root)) Directory.DeleteTree(root);
-                 waiting--;
-             });
+        Exec.Run([Application.Executable, proj],
+                 { Environment: { XDG_DATA_HOME: data, XDG_CONFIG_HOME: config,
+                                  GDK_DEBUG: "no-portals",
+                                  DBUS_SESSION_BUS_ADDRESS: "unix:path=" + Path.Join(root, "no-bus") },
+                   Timeout: 30000 },
+                 (line) => lines.push(line),
+                 (code) => {
+                     eq("a program that opens an address runs", code, 0);
+                     check("the request was made, not refused",
+                           lines.includes("requested"), lines.join("\n"));
+                     check("the desktop's handler for the scheme ran",
+                           File.Exists(said), lines.join("\n"));
+                     if (File.Exists(said))
+                         eq("and it was given the address exactly", File.Load(said),
+                            address + "\n");
+                     if (File.IsDir(root)) Directory.DeleteTree(root);
+                     waiting--;
+                 });
         waiting++;
     }
 
@@ -28600,24 +28609,24 @@ export class FileChild extends Form {
 `);
 
         const lines = [];
-        Exec([Application.Executable, proj],
-             { Environment: { XDG_DATA_HOME: data, XDG_CONFIG_HOME: config,
-                              GDK_DEBUG: "no-portals",
-                              DBUS_SESSION_BUS_ADDRESS: "unix:path=" + Path.Join(root, "no-bus") },
-               Timeout: 30000 },
-             (line) => lines.push(line),
-             (code) => {
-                 eq("a program that opens a file runs", code, 0);
-                 check("the request was made, not refused",
-                       lines.includes("requested"), lines.join("\n"));
-                 check("the desktop's handler for its type ran",
-                       File.Exists(said), lines.join("\n"));
-                 if (File.Exists(said))
-                     eq("and it was given the file, spaces and all", File.Load(said),
-                        probe + "\n");
-                 if (File.IsDir(root)) Directory.DeleteTree(root);
-                 waiting--;
-             });
+        Exec.Run([Application.Executable, proj],
+                 { Environment: { XDG_DATA_HOME: data, XDG_CONFIG_HOME: config,
+                                  GDK_DEBUG: "no-portals",
+                                  DBUS_SESSION_BUS_ADDRESS: "unix:path=" + Path.Join(root, "no-bus") },
+                   Timeout: 30000 },
+                 (line) => lines.push(line),
+                 (code) => {
+                     eq("a program that opens a file runs", code, 0);
+                     check("the request was made, not refused",
+                           lines.includes("requested"), lines.join("\n"));
+                     check("the desktop's handler for its type ran",
+                           File.Exists(said), lines.join("\n"));
+                     if (File.Exists(said))
+                         eq("and it was given the file, spaces and all", File.Load(said),
+                            probe + "\n");
+                     if (File.IsDir(root)) Directory.DeleteTree(root);
+                     waiting--;
+                 });
         waiting++;
     }
 
@@ -30089,9 +30098,9 @@ export class FileChild extends Form {
         if (Environment.OS === "Windows") {
             let firstExit = null;
 
-            Exec([Application.Executable, proj], { Timeout: 60000 },
-                 () => {},
-                 (code) => { firstExit = code; });
+            Exec.Run([Application.Executable, proj], { Timeout: 60000 },
+                     () => {},
+                     (code) => { firstExit = code; });
 
             until("the first instance came up",
                   () => File.Exists(Path.Join(proj, "started")), () => {
@@ -31639,9 +31648,9 @@ export class FileChild extends Form {
                 eq(`${label} absent from the call's PATH is Linux's exception, not a run`,
                    msg, "Exec.Wait failed: no such file or directory");
             }
-            eq("...and Exec refuses it the same way",
-               refusal(() => Exec(["bta-no-such-tool"], { Environment: { PATH: nowhere } })),
-               "Exec failed: no such file or directory");
+            eq("...and Exec.Run refuses it the same way",
+               refusal(() => Exec.Run(["bta-no-such-tool"], { Environment: { PATH: nowhere } })),
+               "Exec.Run failed: no such file or directory");
         }
 
         /*
@@ -31661,7 +31670,7 @@ export class FileChild extends Form {
              * child ran on the defaults and the throw waited for the next call. */
             for (const key of ["Directory", "Environment", "Timeout", "KillAfter", "Stderr", "Control"]) {
                 eq(`Exec throws what the ${key} getter threw, before it starts anything`,
-                   refusal(() => Exec(["sh", "-c", "exit 0"], boom(key))), `${key} getter boom`);
+                   refusal(() => Exec.Run(["sh", "-c", "exit 0"], boom(key))), `${key} getter boom`);
             }
             eq("Exec.Wait takes no Control and does not read one",
                Exec.Wait(["sh", "-c", "exit 0"], boom("Control")).ExitCode, 0);
@@ -31675,7 +31684,7 @@ export class FileChild extends Form {
             const both = { get Timeout() { throw new Error("Timeout getter boom"); },
                            get Directory() { throw new Error("Directory getter boom"); } };
             eq("the first option getter that throws is the one reported",
-               refusal(() => Exec(["sh", "-c", "exit 0"], both)), "Timeout getter boom");
+               refusal(() => Exec.Run(["sh", "-c", "exit 0"], both)), "Timeout getter boom");
             eq("...and Exec.Wait reports it the same",
                refusal(() => Exec.Wait(["sh", "-c", "exit 0"], both)), "Timeout getter boom");
             eq("...and nothing is left pending for the next call",
@@ -31991,9 +32000,9 @@ export class FileChild extends Form {
            refusal(() => Http.PostWait("http://127.0.0.1:9/", { Cancellable: raised })),
            "Http.PostWait: a Cancellable is the last argument, not an option");
 
-        const fast = Exec(["python3", "-m", "http.server", "8471",
+        const fast = Exec.Run(["python3", "-m", "http.server", "8471",
                            "--directory", "/tmp"]);
-        const slow = Exec(["python3", "-c", [
+        const slow = Exec.Run(["python3", "-c", [
             "from http.server import BaseHTTPRequestHandler, HTTPServer",
             "import time",
             "class H(BaseHTTPRequestHandler):",
@@ -32005,7 +32014,7 @@ export class FileChild extends Form {
         ].join("\n")]);
         /* And one that answers -- a status, headers, ten bytes -- and then
          * says nothing more. */
-        const stalls = Exec(["python3", "-c", [
+        const stalls = Exec.Run(["python3", "-c", [
             "from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer",
             "import time",
             "class H(BaseHTTPRequestHandler):",
@@ -32348,7 +32357,7 @@ export class FileChild extends Form {
             return;
         }
 
-        const srv = Exec(["python3", "-c", [
+        const srv = Exec.Run(["python3", "-c", [
             "from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer",
             "import base64",
             "import time",
@@ -32828,7 +32837,7 @@ export class FileChild extends Form {
                     });
                 };
                 try {
-                    fwd = Exec(["python3", "-u", "-c", [
+                    fwd = Exec.Run(["python3", "-u", "-c", [
                     "import socket, threading",
                     "def pipe(a, b):",
                     "    try:",
@@ -32959,7 +32968,7 @@ export class FileChild extends Form {
 
         /* `python3 -u`: a buffered interpreter holds the dribble back and the
          * whole point of the test with it. */
-        const srv = Exec(["python3", "-u", "-c", [
+        const srv = Exec.Run(["python3", "-u", "-c", [
             "from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer",
             "import json, time",
             "class H(BaseHTTPRequestHandler):",
@@ -33191,7 +33200,7 @@ export class FileChild extends Form {
          * on the port by a run that was cut short would otherwise be the one
          * this talks to, with the routes it had then. */
         const token = Random.Uuid();
-        const srv = Exec(["python3", "-u", "-c", [
+        const srv = Exec.Run(["python3", "-u", "-c", [
             "from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer",
             "import hashlib, sys, time",
             "class H(BaseHTTPRequestHandler):",
@@ -33818,25 +33827,25 @@ export class FileChild extends Form {
                      `'held'; Start-Sleep -Milliseconds 400; $f.Close()`;
         let tried = false;
         waiting++;
-        Exec(["powershell", "-NoProfile", "-Command", hold], { Timeout: 30000 },
-             (line) => {
-                 if (tried || String(line).trim() !== "held") return;
-                 tried = true;
-                 eq("a rename waits out another process holding the file",
-                    refusal(() => File.Rename(from, to)), null);
-                 check("...and the file is there under its new name",
-                       File.Exists(to) && !File.Exists(from));
-             },
-             (code) => {
-                 try {
-                     if (!tried) failures.push(`RenameHeld: the holder never held the file (exit ${code})`);
-                     if (File.IsDir(dir)) Directory.DeleteTree(dir);
-                 } catch (e) {
-                     failures.push(`RenameHeld cleanup: ${e.Message}`);
-                 } finally {
-                     waiting--;
-                 }
-             });
+        Exec.Run(["powershell", "-NoProfile", "-Command", hold], { Timeout: 30000 },
+                 (line) => {
+                     if (tried || String(line).trim() !== "held") return;
+                     tried = true;
+                     eq("a rename waits out another process holding the file",
+                        refusal(() => File.Rename(from, to)), null);
+                     check("...and the file is there under its new name",
+                           File.Exists(to) && !File.Exists(from));
+                 },
+                 (code) => {
+                     try {
+                         if (!tried) failures.push(`RenameHeld: the holder never held the file (exit ${code})`);
+                         if (File.IsDir(dir)) Directory.DeleteTree(dir);
+                     } catch (e) {
+                         failures.push(`RenameHeld cleanup: ${e.Message}`);
+                     } finally {
+                         waiting--;
+                     }
+                 });
     }
 
     /*
@@ -33859,24 +33868,24 @@ export class FileChild extends Form {
                      `'held'; Start-Sleep -Milliseconds 400; $f.Close()`;
         let tried = false;
         waiting++;
-        Exec(["powershell", "-NoProfile", "-Command", hold], { Timeout: 30000 },
-             (line) => {
-                 if (tried || String(line).trim() !== "held") return;
-                 tried = true;
-                 eq("File.Save waits out another process holding the file",
-                    refusal(() => File.Save(file, "after")), null);
-                 eq("...and the file has the new contents", File.Load(file), "after");
-             },
-             (code) => {
-                 try {
-                     if (!tried) failures.push(`SaveHeld: the holder never held the file (exit ${code})`);
-                     if (File.IsDir(dir)) Directory.DeleteTree(dir);
-                 } catch (e) {
-                     failures.push(`SaveHeld cleanup: ${e.Message}`);
-                 } finally {
-                     waiting--;
-                 }
-             });
+        Exec.Run(["powershell", "-NoProfile", "-Command", hold], { Timeout: 30000 },
+                 (line) => {
+                     if (tried || String(line).trim() !== "held") return;
+                     tried = true;
+                     eq("File.Save waits out another process holding the file",
+                        refusal(() => File.Save(file, "after")), null);
+                     eq("...and the file has the new contents", File.Load(file), "after");
+                 },
+                 (code) => {
+                     try {
+                         if (!tried) failures.push(`SaveHeld: the holder never held the file (exit ${code})`);
+                         if (File.IsDir(dir)) Directory.DeleteTree(dir);
+                     } catch (e) {
+                         failures.push(`SaveHeld cleanup: ${e.Message}`);
+                     } finally {
+                         waiting--;
+                     }
+                 });
     }
 
     /*
@@ -33898,24 +33907,24 @@ export class FileChild extends Form {
                      `'held'; Start-Sleep -Milliseconds 400; $f.Close()`;
         let tried = false;
         waiting++;
-        Exec(["powershell", "-NoProfile", "-Command", hold], { Timeout: 30000 },
-             (line) => {
-                 if (tried || String(line).trim() !== "held") return;
-                 tried = true;
-                 eq("DeleteTree waits out another process holding a file",
-                    refusal(() => Directory.DeleteTree(dir)), null);
-                 check("...and the tree is gone", !File.IsDir(dir));
-             },
-             (code) => {
-                 try {
-                     if (!tried) failures.push(`DeleteTreeHeld: the holder never held the file (exit ${code})`);
-                     if (File.IsDir(dir)) Directory.DeleteTree(dir);
-                 } catch (e) {
-                     failures.push(`DeleteTreeHeld cleanup: ${e.Message}`);
-                 } finally {
-                     waiting--;
-                 }
-             });
+        Exec.Run(["powershell", "-NoProfile", "-Command", hold], { Timeout: 30000 },
+                 (line) => {
+                     if (tried || String(line).trim() !== "held") return;
+                     tried = true;
+                     eq("DeleteTree waits out another process holding a file",
+                        refusal(() => Directory.DeleteTree(dir)), null);
+                     check("...and the tree is gone", !File.IsDir(dir));
+                 },
+                 (code) => {
+                     try {
+                         if (!tried) failures.push(`DeleteTreeHeld: the holder never held the file (exit ${code})`);
+                         if (File.IsDir(dir)) Directory.DeleteTree(dir);
+                     } catch (e) {
+                         failures.push(`DeleteTreeHeld cleanup: ${e.Message}`);
+                     } finally {
+                         waiting--;
+                     }
+                 });
     }
 
     /*
@@ -34013,24 +34022,24 @@ export class FileChild extends Form {
                      `'held'; Start-Sleep -Milliseconds 400; $f.Close()`;
         let tried = false;
         waiting++;
-        Exec(["powershell", "-NoProfile", "-Command", hold], { Timeout: 30000 },
-             (line) => {
-                 if (tried || String(line).trim() !== "held") return;
-                 tried = true;
-                 eq("a delete waits out another process holding the file",
-                    refusal(() => File.Delete(file)), null);
-                 check("...and the file is gone", !File.Exists(file));
-             },
-             (code) => {
-                 try {
-                     if (!tried) failures.push(`RemoveHeld: the holder never held the file (exit ${code})`);
-                     if (File.IsDir(dir)) Directory.DeleteTree(dir);
-                 } catch (e) {
-                     failures.push(`RemoveHeld cleanup: ${e.Message}`);
-                 } finally {
-                     waiting--;
-                 }
-             });
+        Exec.Run(["powershell", "-NoProfile", "-Command", hold], { Timeout: 30000 },
+                 (line) => {
+                     if (tried || String(line).trim() !== "held") return;
+                     tried = true;
+                     eq("a delete waits out another process holding the file",
+                        refusal(() => File.Delete(file)), null);
+                     check("...and the file is gone", !File.Exists(file));
+                 },
+                 (code) => {
+                     try {
+                         if (!tried) failures.push(`RemoveHeld: the holder never held the file (exit ${code})`);
+                         if (File.IsDir(dir)) Directory.DeleteTree(dir);
+                     } catch (e) {
+                         failures.push(`RemoveHeld cleanup: ${e.Message}`);
+                     } finally {
+                         waiting--;
+                     }
+                 });
     }
 
     testHttpProxy() {
@@ -34066,7 +34075,7 @@ function Main() {
         waiting++;
         const lines = [];
         const done  = (why) => { a.Stop(); b.Stop(); waiting--; if (why) failures.push(why); };
-        Exec([Application.Executable, dir, a.Url], {
+        Exec.Run([Application.Executable, dir, a.Url], {
             Timeout: LOOPBACK,
             Environment: { HTTP_PROXY: b.Url.replace(/\/$/, ""),
                            NO_PROXY: "example.org, .skip.invalid" },
@@ -35769,7 +35778,7 @@ function Main() {
             let child = null, started = false;
             const done = () => { if (child && child.Running) child.Kill(); then(); };
             try {
-                child = Exec(["python3", "-c", script], (line) => {
+                child = Exec.Run(["python3", "-c", script], (line) => {
                     const m = /^PORT (\d+)/.exec(line);
                     if (!m || started) return;
                     started = true;
@@ -35984,7 +35993,7 @@ function Main() {
             check("https url", srv.Url.startsWith("https://"), srv.Url);
 
             try {
-                Exec(["python3", "-c", [
+                Exec.Run(["python3", "-c", [
                     "import http.client, ssl",
                     "ctx = ssl._create_unverified_context()",
                     `c = http.client.HTTPSConnection("127.0.0.1", ${srv.Port}, context=ctx, timeout=10)`,
@@ -37322,12 +37331,12 @@ function Main() {
             : `sleep ${ms / 1000}`;
         const killed = win ? 1 : -1;
 
-        throws("Exec needs an array", () => Exec("ls"));
-        throws("Exec rejects an empty argv", () => Exec([]));
-        throws("Exec reports a missing binary", () => Exec(["/no/such/binary"]));
+        throws("Exec needs an array", () => Exec.Run("ls"));
+        throws("Exec rejects an empty argv", () => Exec.Run([]));
+        throws("Exec reports a missing binary", () => Exec.Run(["/no/such/binary"]));
         eq("...and names it the same way on every desktop",
-           refusal(() => Exec(["/no/such/binary"])),
-           "Exec failed: no such file or directory");
+           refusal(() => Exec.Run(["/no/such/binary"])),
+           "Exec.Run failed: no such file or directory");
         eq("as does the blocking spelling",
            refusal(() => Exec.Wait(["/no/such/binary"])),
            "Exec.Wait failed: no such file or directory");
@@ -37346,7 +37355,7 @@ function Main() {
               waited.ExitCode === 0 && patient.Elapsed >= (win ? 750 : 250),
               `${waited.ExitCode} in ${patient.Elapsed.toFixed(0)} ms`);
 
-        const running = Exec(shell(nap(30000)));
+        const running = Exec.Run(shell(nap(30000)));
         check("a child starts out running", running.Running === true);
         check("with no exit code yet", running.ExitCode === null);
         check("and a process id", typeof running.ProcessId === "number" &&
@@ -37367,7 +37376,7 @@ function Main() {
          * that it was the one asking, which is what that example's `stopping`
          * flag is for, and this pins the half of it that is the runtime's.
          */
-        const cancelled = Exec(shell(nap(30000)), null, (code) => {
+        const cancelled = Exec.Run(shell(nap(30000)), null, (code) => {
             check("a stopped child still runs its exit callback", true);
             check("...and says it is no longer running", cancelled.Running === false);
             if (win) {
@@ -37388,7 +37397,7 @@ function Main() {
          * there is nothing to signal. Reading it *later* was a NULL dereference:
          * a crash the sanitizer found here, one run in two hundred.
          */
-        const quick = Exec(win ? ["cmd", "/c", "exit 0"] : ["/bin/true"], null, (code) => {
+        const quick = Exec.Run(win ? ["cmd", "/c", "exit 0"] : ["/bin/true"], null, (code) => {
             eq("a child that ends at once still reports its status", code, 0);
             check("and its handle knows", quick.Running === false && quick.ExitCode === 0);
             check("with nothing left to stop", quick.Stop() === false);
@@ -37399,7 +37408,7 @@ function Main() {
 
         const lines = [];
         const said  = [];
-        const job = Exec(shell(win ? "echo uno&echo dos>&2&echo mas&exit /b 3"
+        const job = Exec.Run(shell(win ? "echo uno&echo dos>&2&echo mas&exit /b 3"
                                    : "echo uno; echo dos >&2; exit 3"),
              (line, from) => { lines.push(line); said.push(from); },
              (code) => {
@@ -37424,7 +37433,7 @@ function Main() {
                   * a caller say "timed out" instead of keeping a flag of its
                   * own, as tests/runner had to before this existed.
                   */
-                 const guarded = Exec(shell(`echo vivo; ${nap(30000)}`)
+                 const guarded = Exec.Run(shell(`echo vivo; ${nap(30000)}`)
                                           .slice(0, 2).concat(
                                       [win ? `echo vivo& ${nap(30000)}`
                                            : `echo vivo; sleep 30`]),
@@ -37439,9 +37448,9 @@ function Main() {
 
                      /* A child that ends on its own must not be reported as
                       * having been cut off. */
-                     const inTime = Exec(shell(win ? "echo ya" : "echo ya"),
-                                         { Timeout: 4000 },
-                                         null, (c) => {
+                     const inTime = Exec.Run(shell(win ? "echo ya" : "echo ya"),
+                                             { Timeout: 4000 },
+                                             null, (c) => {
                          check("one that ends in time is not flagged",
                                inTime.TimedOut === false && c === 0,
                                JSON.stringify([inTime.TimedOut, c]));
@@ -38367,7 +38376,7 @@ function Main() {
                   '}\n');
 
         const lines = [];
-        Exec([Application.Executable, dir], (line) => lines.push(line), (code) => {
+        Exec.Run([Application.Executable, dir], (line) => lines.push(line), (code) => {
             eq("a project in directories starts", code, 0);
             check("a class in a folder found its own .form",
                   lines.includes("shown L7"), JSON.stringify(lines));
@@ -38401,7 +38410,7 @@ function Main() {
         File.Save(Path.Join(dir, "a", "Twin.js"), "class Twin extends Form {}\n");
 
         const lines = [];
-        Exec([Application.Executable, dir], (line) => lines.push(line), (code) => {
+        Exec.Run([Application.Executable, dir], (line) => lines.push(line), (code) => {
             check("two forms with one name is an error", code !== 0, `exit ${code}`);
             check("and it says which name",
                   lines.some((l) => l.includes("Twin.form")), JSON.stringify(lines));
@@ -38472,7 +38481,7 @@ function Main() {
                   'Away.Loose = class Loose extends Component {};\n');
 
         const lines = [];
-        Exec([Application.Executable, dir], (line) => lines.push(line), (code) => {
+        Exec.Run([Application.Executable, dir], (line) => lines.push(line), (code) => {
             eq("a project of namespaces starts", code, 0);
             check("a qualified startup class was found",
                   lines.length > 0, JSON.stringify(lines));
@@ -38518,34 +38527,34 @@ function Main() {
 
         const blind = { Environment: { DISPLAY: null, WAYLAND_DISPLAY: null } };
         const lines = [];
-        Exec([Application.Executable, dir, "uno", "dos"], blind,
-             (line) => lines.push(line),
-             (code) => {
-                 eq("a console project quits with the status main asked for", code, 7);
-                 check("it runs with no display at all",
-                       lines.includes("args uno,dos"), JSON.stringify(lines));
-                 check("Environment.Get reads the environment",
-                       lines.includes("path set true"), JSON.stringify(lines));
-                 check("and answers null for a name that is not there",
-                       lines.includes("absent null"), JSON.stringify(lines));
-                 /*
-                  * `HasDisplay` is the runtime's own question, and on Windows
-                  * the answer is always yes: a window station is there whether
-                  * or not X11's `DISPLAY` is.  The console half this test is
-                  * about -- no GTK, a timer, the status `Quit` asked for -- is
-                  * the same on both.
-                  */
-                 check(Environment.OS === "Windows"
-                           ? "a console child keeps the display Windows always has"
-                           : "a child with no DISPLAY says it has none",
-                       lines.includes(Environment.OS === "Windows"
-                                          ? "display true" : "display false"),
-                       JSON.stringify(lines));
-                 check("the loop stays up while a timer is armed",
-                       lines.includes("timer ran"), JSON.stringify(lines));
+        Exec.Run([Application.Executable, dir, "uno", "dos"], blind,
+                 (line) => lines.push(line),
+                 (code) => {
+                     eq("a console project quits with the status main asked for", code, 7);
+                     check("it runs with no display at all",
+                           lines.includes("args uno,dos"), JSON.stringify(lines));
+                     check("Environment.Get reads the environment",
+                           lines.includes("path set true"), JSON.stringify(lines));
+                     check("and answers null for a name that is not there",
+                           lines.includes("absent null"), JSON.stringify(lines));
+                     /*
+                      * `HasDisplay` is the runtime's own question, and on Windows
+                      * the answer is always yes: a window station is there whether
+                      * or not X11's `DISPLAY` is.  The console half this test is
+                      * about -- no GTK, a timer, the status `Quit` asked for -- is
+                      * the same on both.
+                      */
+                     check(Environment.OS === "Windows"
+                               ? "a console child keeps the display Windows always has"
+                               : "a child with no DISPLAY says it has none",
+                           lines.includes(Environment.OS === "Windows"
+                                              ? "display true" : "display false"),
+                           JSON.stringify(lines));
+                     check("the loop stays up while a timer is armed",
+                           lines.includes("timer ran"), JSON.stringify(lines));
 
-                 this.testConsoleControl();
-             });
+                     this.testConsoleControl();
+                 });
     }
 
     /* The control: the same directory as an ordinary project, which needs the
@@ -38576,7 +38585,7 @@ function Main() {
             File.Save(Path.Join(bad, "Main.js"), "function Main() { Console.WriteLine('no'); }\n");
 
             const lines = [];
-            Exec([Application.Executable, bad], blind, (line) => lines.push(line), (rc) => {
+            Exec.Run([Application.Executable, bad], blind, (line) => lines.push(line), (rc) => {
                 check("a missing main is a failure", rc !== 0, `exit ${rc}`);
                 check("and it says which name it looked for",
                       lines.some((l) => l.includes("Absent")), JSON.stringify(lines));
@@ -38595,7 +38604,7 @@ function Main() {
             return;
         }
 
-        Exec([Application.Executable, dir], blind, () => {}, (code) => {
+        Exec.Run([Application.Executable, dir], blind, () => {}, (code) => {
             check("a project with a form still needs a display", code !== 0, `exit ${code}`);
             missingMain();
         });
@@ -38614,40 +38623,40 @@ function Main() {
         Environment.Set("BTA_EXPORTED", "desde el padre");
 
         const lines = [];
-        Exec(win
-             ? ["cmd", "/c", "cd&echo mark=%BTA_MARK%&if defined PATH echo path=set"
-                              + "&echo up=%BTA_EXPORTED%"]
-             : ["/bin/sh", "-c",
-                "pwd; echo mark=$BTA_MARK; echo path=${PATH:+set}; echo up=$BTA_EXPORTED"],
-             { Directory: dir, Environment: { BTA_MARK: "here" } },
-             (line) => lines.push(line),
-             (code) => {
-                 eq("a child with options runs", code, 0);
-                 check("a child inherits what Environment.Set put there",
-                       lines.includes("up=desde el padre"), JSON.stringify(lines));
-                 Environment.Set("BTA_EXPORTED", null);
-                 check("Dir is where it starts",
-                       lines.some((l) => win
-                           ? l.toLowerCase() === dir.toLowerCase()
-                           : l.endsWith("/cwd")), JSON.stringify(lines));
-                 check("Env adds a name", lines.includes("mark=here"), JSON.stringify(lines));
-                 check("and the rest of the environment comes through",
-                       lines.includes("path=set"), JSON.stringify(lines));
+        Exec.Run(win
+                 ? ["cmd", "/c", "cd&echo mark=%BTA_MARK%&if defined PATH echo path=set"
+                                  + "&echo up=%BTA_EXPORTED%"]
+                 : ["/bin/sh", "-c",
+                    "pwd; echo mark=$BTA_MARK; echo path=${PATH:+set}; echo up=$BTA_EXPORTED"],
+                 { Directory: dir, Environment: { BTA_MARK: "here" } },
+                 (line) => lines.push(line),
+                 (code) => {
+                     eq("a child with options runs", code, 0);
+                     check("a child inherits what Environment.Set put there",
+                           lines.includes("up=desde el padre"), JSON.stringify(lines));
+                     Environment.Set("BTA_EXPORTED", null);
+                     check("Dir is where it starts",
+                           lines.some((l) => win
+                               ? l.toLowerCase() === dir.toLowerCase()
+                               : l.endsWith("/cwd")), JSON.stringify(lines));
+                     check("Env adds a name", lines.includes("mark=here"), JSON.stringify(lines));
+                     check("and the rest of the environment comes through",
+                           lines.includes("path=set"), JSON.stringify(lines));
 
-                 /* Removing one, which is the other half of Env and the half a
-                  * replacement environment would make expensive. */
-                 const gone = [];
-                 Exec(win ? ["cmd", "/c",
-                             "if defined HOME (echo home=[%HOME%]) else (echo home=[])"]
-                          : ["/bin/sh", "-c", "echo home=[$HOME]"],
-                      { Environment: { HOME: null } },
-                      (line) => gone.push(line),
-                      () => {
-                          check("a null value takes a name away",
-                                gone.includes("home=[]"), JSON.stringify(gone));
-                          this.testExecStreams();
-                      });
-             });
+                     /* Removing one, which is the other half of Env and the half a
+                      * replacement environment would make expensive. */
+                     const gone = [];
+                     Exec.Run(win ? ["cmd", "/c",
+                                 "if defined HOME (echo home=[%HOME%]) else (echo home=[])"]
+                              : ["/bin/sh", "-c", "echo home=[$HOME]"],
+                          { Environment: { HOME: null } },
+                          (line) => gone.push(line),
+                          () => {
+                              check("a null value takes a name away",
+                                    gone.includes("home=[]"), JSON.stringify(gone));
+                              this.testExecStreams();
+                          });
+                 });
     }
 
     /*
@@ -38665,26 +38674,26 @@ function Main() {
         const odd = [];
         const win = Environment.OS === "Windows";
 
-        Exec(win
-             ? ["cmd", "/c", "echo salida&echo error>&2&echo mas&exit /b 4"]
-             : ["/bin/sh", "-c", "echo salida; echo error >&2; echo mas; exit 4"],
-             { Stderr: "separate" },
-             (line, from) => {
-                 if (from === "out") out.push(line);
-                 else if (from === "err") err.push(line);
-                 else odd.push(`${from}: ${line}`);
-             },
-             (code) => {
-                 eq("a child with its streams apart still reports its status", code, 4);
-                 eq("stdout arrives as stdout", JSON.stringify(out),
-                    JSON.stringify(["salida", "mas"]));
-                 eq("stderr arrives as stderr", JSON.stringify(err),
-                    JSON.stringify(["error"]));
-                 check("and nothing arrives as anything else", odd.length === 0,
-                       JSON.stringify(odd));
+        Exec.Run(win
+                 ? ["cmd", "/c", "echo salida&echo error>&2&echo mas&exit /b 4"]
+                 : ["/bin/sh", "-c", "echo salida; echo error >&2; echo mas; exit 4"],
+                 { Stderr: "separate" },
+                 (line, from) => {
+                     if (from === "out") out.push(line);
+                     else if (from === "err") err.push(line);
+                     else odd.push(`${from}: ${line}`);
+                 },
+                 (code) => {
+                     eq("a child with its streams apart still reports its status", code, 4);
+                     eq("stdout arrives as stdout", JSON.stringify(out),
+                        JSON.stringify(["salida", "mas"]));
+                     eq("stderr arrives as stderr", JSON.stringify(err),
+                        JSON.stringify(["error"]));
+                     check("and nothing arrives as anything else", odd.length === 0,
+                           JSON.stringify(odd));
 
-                 this.testDebugger();
-             });
+                     this.testDebugger();
+                 });
     }
 
     /*
@@ -38726,7 +38735,7 @@ function Main() {
         let   locals = null;
         let   armed  = null;
 
-        const job = Exec([Application.Executable, "--debug", proj],
+        const job = Exec.Run([Application.Executable, "--debug", proj],
             {
                 Timeout: 20000,
                 Control: (line) => {
@@ -38824,7 +38833,7 @@ function Main() {
         let   watched = null;
 
         waiting++;
-        const job = Exec([Application.Executable, "--debug", proj],
+        const job = Exec.Run([Application.Executable, "--debug", proj],
             {
                 Timeout: 20000,
                 Control: (line) => {
@@ -38926,7 +38935,7 @@ function Main() {
             const answers = {};
 
             waiting++;
-            const job = Exec([Application.Executable, "--debug", proj],
+            const job = Exec.Run([Application.Executable, "--debug", proj],
                 {
                     Timeout: 20000,
                     Control: (line) => {
@@ -39032,7 +39041,7 @@ function Main() {
         const stops   = [];
 
         waiting++;
-        const job = Exec([Application.Executable, "--debug", proj],
+        const job = Exec.Run([Application.Executable, "--debug", proj],
             {
                 Timeout: 20000,
                 Control: (line) => {
@@ -39106,7 +39115,7 @@ function Main() {
         const longExpr = "1" + " + 0".repeat(3000);
 
         waiting++;
-        const job = Exec([Application.Executable, "--debug", proj],
+        const job = Exec.Run([Application.Executable, "--debug", proj],
             {
                 Timeout: 20000,
                 Control: (line) => {
@@ -39211,7 +39220,7 @@ function Main() {
          * completing into freed memory.
          */
         waiting++;
-        Exec(["/bin/sh", "-c",
+        Exec.Run(["/bin/sh", "-c",
               "(sleep 2; echo late >&3) >/dev/null 2>&1 & exit 0"],
              { Control: (line) => late.push(line) },
              null,
@@ -39243,16 +39252,16 @@ function Main() {
         let   back  = 0;
 
         waiting++;
-        const job = Exec(["cat"], { Timeout: 20000 },
-                         (line) => {
-                             if (line === row) back++;
-                             if (back === LINES) job.Stop();
-                         },
-                         () => {
-                             waiting--;
-                             eq("every line written to a child comes back through it",
-                                back, LINES);
-                         });
+        const job = Exec.Run(["cat"], { Timeout: 20000 },
+                             (line) => {
+                                 if (line === row) back++;
+                                 if (back === LINES) job.Stop();
+                             },
+                             () => {
+                                 waiting--;
+                                 eq("every line written to a child comes back through it",
+                                    back, LINES);
+                             });
 
         let queued = true;
         for (let i = 0; i < LINES; i++) queued = job.Write(row) && queued;
@@ -39274,20 +39283,20 @@ function Main() {
         let   first = null;
 
         waiting++;
-        const job = Exec(["sort"],
-                         (line) => got.push(line),
-                         (code) => {
-                             waiting--;
-                             eq("the filter answers once its input ends",
-                                got.join("|"), "a|b|c");
-                             eq("and exits 0", code, 0);
-                             check("CloseInput answered true while the pipe was open",
-                                   first === true);
-                             /* Asked again at the end, when the pipe is closed
-                              * and the job is still there to be asked. */
-                             check("and false once it is closed",
-                                   job.CloseInput() === false);
-                         });
+        const job = Exec.Run(["sort"],
+                             (line) => got.push(line),
+                             (code) => {
+                                 waiting--;
+                                 eq("the filter answers once its input ends",
+                                    got.join("|"), "a|b|c");
+                                 eq("and exits 0", code, 0);
+                                 check("CloseInput answered true while the pipe was open",
+                                       first === true);
+                                 /* Asked again at the end, when the pipe is closed
+                                  * and the job is still there to be asked. */
+                                 check("and false once it is closed",
+                                       job.CloseInput() === false);
+                             });
 
         job.Write("b");
         job.Write("a");
@@ -39339,17 +39348,17 @@ class PQ extends Form {
         const said = [];
 
         waiting++;
-        Exec([Application.Executable, proj],
-             { Timeout: 20000,
-               Environment: { GDK_DEBUG: "no-portals",
-                              DBUS_SESSION_BUS_ADDRESS: "unix:path=" + Path.Join(proj, "no-bus") } },
-             (line) => said.push(line),
-             (code) => {
-                 waiting--;
-                 check("the child opened the dialog", said.includes("sent"), said.join(" | "));
-                 eq("quitting with a print dialog open ends cleanly", code, 0,
-                    said.join(" | "));
-             });
+        Exec.Run([Application.Executable, proj],
+                 { Timeout: 20000,
+                   Environment: { GDK_DEBUG: "no-portals",
+                                  DBUS_SESSION_BUS_ADDRESS: "unix:path=" + Path.Join(proj, "no-bus") } },
+                 (line) => said.push(line),
+                 (code) => {
+                     waiting--;
+                     check("the child opened the dialog", said.includes("sent"), said.join(" | "));
+                     eq("quitting with a print dialog open ends cleanly", code, 0,
+                        said.join(" | "));
+                 });
     }
 
     /*
@@ -39376,7 +39385,7 @@ class PQ extends Form {
         let   timedOut = null;
 
         waiting++;
-        const guarded = Exec(behind, { Timeout: 400 },
+        const guarded = Exec.Run(behind, { Timeout: 400 },
             null,
             () => {
                 waiting--;
@@ -39388,7 +39397,7 @@ class PQ extends Form {
 
         let stopped = null;
         waiting++;
-        const asked = Exec(behind, {},
+        const asked = Exec.Run(behind, {},
             (line) => { if (line.trim() === "up") Timer.After(100, () => { stopped = asked.Stop(); }); },
             () => {
                 waiting--;
@@ -39455,7 +39464,7 @@ class PQ extends Form {
             },
         ];
 
-        const job = Exec([Application.Executable, "--debug", proj],
+        const job = Exec.Run([Application.Executable, "--debug", proj],
             {
                 Timeout: 20000,
                 Control: (line) => {
@@ -39564,7 +39573,7 @@ class PQ extends Form {
         const out   = [];
         let   asked = false;
 
-        const job = Exec([Application.Executable, "--debug", proj],
+        const job = Exec.Run([Application.Executable, "--debug", proj],
             {
                 Timeout: 20000,
                 Control: (line) => {
@@ -39644,7 +39653,7 @@ class PQ extends Form {
         const stops = [];
         const out   = [];
 
-        const job = Exec([Application.Executable, "--debug", proj],
+        const job = Exec.Run([Application.Executable, "--debug", proj],
             {
                 Timeout: 20000,
                 Control: (line) => {
@@ -39732,7 +39741,7 @@ class PQ extends Form {
         const send    = (o) => job.Write(JSON.stringify(o));
 
         waiting++;
-        const job = Exec([Application.Executable, "--debug", proj],
+        const job = Exec.Run([Application.Executable, "--debug", proj],
             {
                 Timeout: 20000,
                 Control: (line) => {
@@ -39811,7 +39820,7 @@ class PQ extends Form {
         let names = null;
         const send = (o) => job.Write(JSON.stringify(o));
         waiting++;
-        const job = Exec([Application.Executable, "--debug", proj],
+        const job = Exec.Run([Application.Executable, "--debug", proj],
             {
                 Timeout: 20000,
                 Control: (line) => {
@@ -39875,7 +39884,7 @@ class PQ extends Form {
         let   asked   = null;
         const send = (o) => job.Write(JSON.stringify(o));
         waiting++;
-        const job = Exec([Application.Executable, "--debug", proj],
+        const job = Exec.Run([Application.Executable, "--debug", proj],
             {
                 Timeout: 20000,
                 Control: (line) => {
@@ -39939,7 +39948,7 @@ class PQ extends Form {
         let   stopped = 0;
         let   answered = 0;
         waiting++;
-        const job = Exec([Application.Executable, "--debug", proj],
+        const job = Exec.Run([Application.Executable, "--debug", proj],
             {
                 Timeout: 30000,
                 Control: (line) => {
@@ -40021,7 +40030,7 @@ class PQ extends Form {
         const send = (o) => job.Write(JSON.stringify(o));
 
         waiting++;
-        const job = Exec([Application.Executable, "--debug", proj],
+        const job = Exec.Run([Application.Executable, "--debug", proj],
             {
                 Timeout: 20000,
                 Control: (line) => {
@@ -40111,7 +40120,7 @@ class PQ extends Form {
         const send  = (o) => job.Write(JSON.stringify(o));
 
         waiting++;
-        const job = Exec([Application.Executable, "--debug", proj],
+        const job = Exec.Run([Application.Executable, "--debug", proj],
             {
                 Timeout: 20000,
                 Control: (line) => {
@@ -40175,7 +40184,7 @@ class PQ extends Form {
         const send    = (o) => job.Write(JSON.stringify(o));
 
         waiting++;
-        const job = Exec([Application.Executable, "--debug", proj],
+        const job = Exec.Run([Application.Executable, "--debug", proj],
             {
                 Timeout: 20000,
                 Control: (line) => {
@@ -40249,7 +40258,7 @@ class PQ extends Form {
         const send  = (o) => job.Write(JSON.stringify(o));
 
         waiting++;
-        const job = Exec([Application.Executable, "--debug", proj],
+        const job = Exec.Run([Application.Executable, "--debug", proj],
             {
                 Timeout: 30000,
                 Control: (line) => {
@@ -40356,7 +40365,7 @@ class PQ extends Form {
         const send    = (o) => job.Write(JSON.stringify(o));
 
         waiting++;
-        const job = Exec([Application.Executable, "--debug", proj],
+        const job = Exec.Run([Application.Executable, "--debug", proj],
             {
                 Timeout: 20000,
                 Control: (line) => {
@@ -40418,20 +40427,20 @@ class PQ extends Form {
         }
 
         const said = [];
-        const job = Exec(["/bin/sh", "-c", "sleep 30 & echo $!; wait"],
-                         (line) => said.push(line),
-                         (code) => {
-                             eq("a child stopped by a signal did not exit", code, -1);
-                             check("and stopping it again finds nothing to stop",
-                                   job.Stop() === false);
-                             check("nor is there anything left to kill",
-                                   job.Kill() === false);
+        const job = Exec.Run(["/bin/sh", "-c", "sleep 30 & echo $!; wait"],
+                             (line) => said.push(line),
+                             (code) => {
+                                 eq("a child stopped by a signal did not exit", code, -1);
+                                 check("and stopping it again finds nothing to stop",
+                                       job.Stop() === false);
+                                 check("nor is there anything left to kill",
+                                       job.Kill() === false);
 
-                             const grandchild = Number(said[0]);
-                             check("the child said what it started", grandchild > 0,
-                                   JSON.stringify(said));
-                             this.checkGone(grandchild, 0);
-                         });
+                                 const grandchild = Number(said[0]);
+                                 check("the child said what it started", grandchild > 0,
+                                       JSON.stringify(said));
+                                 this.checkGone(grandchild, 0);
+                             });
 
         check("Exec hands back a process id",
               typeof job.ProcessId === "number" && job.ProcessId > 0,
@@ -40460,7 +40469,7 @@ class PQ extends Form {
      * scheduler.  Ten tries at 50 ms, which is twenty times what it takes.
      */
     checkGone(pid, tries) {
-        Exec(["/bin/sh", "-c", `kill -0 ${pid} 2>/dev/null`], () => {}, (code) => {
+        Exec.Run(["/bin/sh", "-c", `kill -0 ${pid} 2>/dev/null`], () => {}, (code) => {
             if (code === 0 && tries < 10) {
                 Timer.After(50, () => this.checkGone(pid, tries + 1));
                 return;

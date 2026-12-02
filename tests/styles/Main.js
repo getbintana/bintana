@@ -129,14 +129,14 @@ function defaultTheme(then) {
     }
 
     const lines = [];
-    Exec(["gresource", "extract", lib, "/org/gtk/libgtk/theme/Default/Default-light.css"],
-         (line) => lines.push(line),
-         (code) => {
-             if (code !== 0)
-                 then(null, `gresource could not read the theme out of ${lib}`);
-             else
-                 then(lines.join("\n"), Path.Name(lib));
-         });
+    Exec.Run(["gresource", "extract", lib, "/org/gtk/libgtk/theme/Default/Default-light.css"],
+             (line) => lines.push(line),
+             (code) => {
+                 if (code !== 0)
+                     then(null, `gresource could not read the theme out of ${lib}`);
+                 else
+                     then(lines.join("\n"), Path.Name(lib));
+             });
 }
 
 /* The versioned file and not the linker's symlink: `libgtk-4.so` is a

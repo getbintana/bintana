@@ -3524,7 +3524,7 @@ static int exec_control_fd(JSContext *ctx, bool wanted,
      * answer.
      */
     if (pipe(ends) != 0) {
-        JS_ThrowPlainError(ctx, "Exec: Control could not be opened: %s",
+        JS_ThrowPlainError(ctx, "Exec.Run: Control could not be opened: %s",
                            bta_errno_text(errno));
         return -2;
     }
@@ -3644,7 +3644,7 @@ static JSValue sys_exec(JSContext *ctx, JSValueConst this_val,
 {
     if (argc < 1 || !JS_IsArray(argv[0]))
         return JS_ThrowTypeError(ctx,
-            "Exec(argv, [options], onLine, onExit): argv must be an array");
+            "Exec.Run(argv, [options], onLine, onExit): argv must be an array");
 
     /* The options are optional and sit where a callback used to, so the two are
      * told apart by what they are: a function is a callback, an object is the
@@ -3657,10 +3657,10 @@ static JSValue sys_exec(JSContext *ctx, JSValueConst this_val,
         cb   = 2;
     }
 
-    GPtrArray *args = exec_build_argv(ctx, argv[0], "Exec");
+    GPtrArray *args = exec_build_argv(ctx, argv[0], "Exec.Run");
     if (!args)
         return JS_EXCEPTION;
-    if (!exec_use_helper(ctx, opts, args, "Exec")) {
+    if (!exec_use_helper(ctx, opts, args, "Exec.Run")) {
         g_ptr_array_unref(args);
         return JS_EXCEPTION;
     }
@@ -3698,7 +3698,7 @@ static JSValue sys_exec(JSContext *ctx, JSValueConst this_val,
 
         control_win = exec_control_new(launcher, &why);
         if (!control_win) {
-            JS_ThrowPlainError(ctx, "Exec: Control could not be opened: %s",
+            JS_ThrowPlainError(ctx, "Exec.Run: Control could not be opened: %s",
                                why ? why : "the control pipe could not be made");
             g_free(why);
             JS_FreeValue(ctx, control_cb);
@@ -3728,7 +3728,7 @@ static JSValue sys_exec(JSContext *ctx, JSValueConst this_val,
     g_ptr_array_unref(args);
 
     if (!proc) {
-        JSValue e = JS_ThrowPlainError(ctx, "Exec failed: %s",
+        JSValue e = JS_ThrowPlainError(ctx, "Exec.Run failed: %s",
                                        bta_gerror_text(err));
         g_clear_error(&err);
         JS_FreeValue(ctx, control_cb);
@@ -5687,7 +5687,7 @@ static JSValue sys_file_save_bytes(JSContext *ctx, JSValueConst this_val,
  * needing: a file compared against a published digest, a cache key off a value
  * in memory, a password checked against what was stored.
  *
- * Before this the answer was `Exec(["sha256sum", path])` and parsing the first
+ * Before this the answer was `Exec.Run(["sha256sum", path])` and parsing the first
  * field -- a child process, a tool that has to be installed, and an output
  * format the program does not own -- and for a value that was never on disk
  * there was no answer at all.
@@ -6360,9 +6360,25 @@ void bta_sys_init(JSContext *ctx, JSValue global)
                       JS_NewCFunction(ctx, sys_dir_delete_tree, "DeleteTree", 2));
     JS_SetPropertyStr(ctx, global, "Directory", dir);
 
-    /* Wait hangs off Exec the way After hangs off Timer: asynchronous is this
-     * language's default, so the plain call keeps the plain name. */
-    JSValue exec = JS_NewCFunction(ctx, sys_exec, "Exec", 4);
+    /* `Run` and `Wait`, as `Privilege` has them. `Exec` was itself the call
+     * until the second audit of the language (2026-12-01): the one global a
+     * program called, whose signature nothing published -- completion offered
+     * `Exec.` and nothing but `Wait`. A call of the object now names `Run`
+     * (`bta_call_replacement_for`). */
+    JSValue exec = JS_NewObject(ctx);
+    /* Run(argv, [options], [onLine], [onExit]) -> Process
+     *   starts a child and answers a handle at once: `ProcessId`, `Running`,
+     *   `ExitCode`, `TimedOut`, `Stop()`, `Kill()`, `Write(text)`,
+     *   `CloseInput()`. **`argv` is an array, never a shell string.**
+     *   `onLine(line)` is called per line as the child prints, stdout and
+     *   stderr merged unless `{ Stderr: "separate" }`; `onExit(code)` once
+     *   both pipes are done, so everything printed has arrived. `options` is
+     *   told from a callback by being an object, so it may be left out. A
+     *   bare command name is looked up on the PATH the child is given -- the
+     *   options' `Environment` one when there is one, else the program's
+     */
+    JS_SetPropertyStr(ctx, exec, "Run",
+                      JS_NewCFunction(ctx, sys_exec, "Run", 4));
     /* Wait(argv, [options], [cancellable]) -> { ExitCode, Output }
      *   runs it and **waits**, answering what it printed: `{ ExitCode, Output
      *   }`. It blocks the main loop, so it is for programs that answer in
@@ -6373,7 +6389,7 @@ void bta_sys_init(JSContext *ctx, JSValue global)
      *   is no place for a default that never ends — and `Timeout: 0` is the
      *   explicit *wait forever*. A `Cancellable` last ends the child when
      *   raised, and raised already starts none; in a task,
-     *   `this.Cancellable` is how `Stop` reaches it. Here as in `Exec`, a bare
+     *   `this.Cancellable` is how `Stop` reaches it. Here as in `Run`, a bare
      *   command name is looked up on the PATH the child is given -- the
      *   options' `Environment` one when there is one, else the program's --
      *   with a relative entry read from `Directory`; one not found there

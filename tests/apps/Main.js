@@ -107,10 +107,10 @@ function main() {
 function apps(argv, done) {
     const lines = [];
 
-    Exec([Application.Executable, "apps"].concat(argv),
-         { Timeout: 20000 },
-         (line) => lines.push(line),
-         (code) => done(code, lines.join("\n")));
+    Exec.Run([Application.Executable, "apps"].concat(argv),
+             { Timeout: 20000 },
+             (line) => lines.push(line),
+             (code) => done(code, lines.join("\n")));
 }
 
 function list(done) {

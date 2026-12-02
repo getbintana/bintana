@@ -6190,7 +6190,7 @@ static void node_style_all(BtaWidget *w, BtaTableRow *node, const char *style)
  * means *build a widget from a `.form` node*, and a word that means two things
  * is the thing this vocabulary is small in order to avoid. An options object is
  * what this runtime already reaches for when the same call has more said about
- * it -- `Directory.Files(dir, { Pattern, Recursive })`, `Exec(argv, { Timeout })`
+ * it -- `Directory.Files(dir, { Pattern, Recursive })`, `Exec.Run(argv, { Timeout })`
  * -- and it keeps `Add(values)` exactly as it was.
  *
  * The key is the application's -- a path, an id -- and it is what everything

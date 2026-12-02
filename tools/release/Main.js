@@ -80,7 +80,7 @@ function today() {
 
 function capture(argv, done) {
     const lines = [];
-    Exec(argv, { Directory: ROOT, Timeout: 120000 },
+    Exec.Run(argv, { Directory: ROOT, Timeout: 120000 },
         (line) => lines.push(line),
         (code) => done(code, lines.join("\n")));
 }
@@ -440,7 +440,7 @@ function runSteps(plan, i) {
         Console.WriteLine("   " + step.argv.join(" "));
 
     const lines = [];
-    Exec(step.argv, { Directory: ROOT, Timeout: 0 },
+    Exec.Run(step.argv, { Directory: ROOT, Timeout: 0 },
         (line) => {
             if (plan.verbose) Console.WriteLine(line);
             else lines.push(line);
@@ -474,16 +474,16 @@ function commitAndTag(plan) {
         }
 
         Console.WriteLine("== commit");
-        Exec(["git", "add", "-A"], { Directory: ROOT, Timeout: 120000 },
+        Exec.Run(["git", "add", "-A"], { Directory: ROOT, Timeout: 120000 },
             () => {},
             (added) => {
                 if (added !== 0) { fail("git add failed"); return; }
-                Exec(["git", "commit", "-m", plan.message], { Directory: ROOT, Timeout: 120000 },
+                Exec.Run(["git", "commit", "-m", plan.message], { Directory: ROOT, Timeout: 120000 },
                     (line) => Console.WriteLine(line),
                     (committed) => {
                         if (committed !== 0) { fail("git commit failed"); return; }
                         Console.WriteLine(`== tag ${plan.tag}`);
-                        Exec(["git", "tag", plan.tag], { Directory: ROOT, Timeout: 120000 },
+                        Exec.Run(["git", "tag", plan.tag], { Directory: ROOT, Timeout: 120000 },
                             () => {},
                             (tagged) => {
                                 if (tagged !== 0) { fail("git tag failed"); return; }

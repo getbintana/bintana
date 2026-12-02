@@ -967,6 +967,9 @@ void       bta_prelude_hooks_free(void);
 /* What to write instead of a name the language took away: `""` when nothing
  * replaces it, NULL for a name that was never taken. */
 const char *bta_replacement_for(const char *name);
+/* What to write instead of calling a global that is an object now (`Exec`),
+ * or NULL. */
+const char *bta_call_replacement_for(const char *name);
 /* The same for a member -- `Object.keys`, or one this runtime renamed
  * (`Text.Escape`) -- given the engine's receiver and member; `*owned` is set
  * when the answer was built, and the caller frees it. */

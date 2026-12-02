@@ -125,7 +125,7 @@ class TaskWork extends Task {
                  * thread's own state. */
                 timer:     typeof Timer,
                 settings:  typeof Settings,
-                exec:      typeof Exec,
+                exec:      typeof Exec.Wait,
                 /* **Locale is here whole, built on this thread**: the facts
                  * come from the process locale and the catalogue from the
                  * `.po` files, with the language the application had at
@@ -440,7 +440,7 @@ class TaskWork extends Task {
             const r = Exec.Wait(TaskWork.say("hi"));
             let   async = "";
 
-            try { Exec(["/bin/true"]); }
+            try { Exec.Run(["/bin/true"]); }
             catch (e) { async = e.message; }
 
             return { code: r.ExitCode, out: String(r.Output), async: async };

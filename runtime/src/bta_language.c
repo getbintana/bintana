@@ -467,6 +467,29 @@ const char *bta_replacement_for(const char *name)
  * A **verb** and not a read-only property, and it is the shape every "give me
  * the list this runtime has" answer already has -- `Runtime.Globals()`,
  * `Runtime.Libraries()`, `Widget.Types()`, `Widget.EventNames()`. */
+/*
+ * **Globals that are no longer called**, only their members: `Exec(argv, …)`
+ * is `Exec.Run(argv, …)` since the second audit (2026-12-01). The object is
+ * still there, so a row in `bta_replacements` -- whose names are deleted --
+ * cannot hold it; the engine's sentence for the call is `Exec is an object,
+ * not a function`, and `bta_dump_error` reads this table for it. Published as
+ * `"Exec()"`, the call and not the name, so `bintana check` marks the call
+ * and leaves `Exec.Wait` alone.
+ */
+static const BtaReplacement bta_uncalled[] = {
+    { "Exec", "Exec.Run(argv, [options], [onLine], [onExit])" },
+};
+
+const char *bta_call_replacement_for(const char *name)
+{
+    if (!name)
+        return NULL;
+    for (size_t i = 0; i < G_N_ELEMENTS(bta_uncalled); i++)
+        if (!strcmp(bta_uncalled[i].name, name))
+            return bta_uncalled[i].use;
+    return NULL;
+}
+
 JSValue bta_application_replacements(JSContext *ctx, JSValueConst this_val,
                                     int argc, JSValueConst *argv)
 {
@@ -494,6 +517,11 @@ JSValue bta_application_replacements(JSContext *ctx, JSValueConst this_val,
                                 bta_renamed_properties[i].old, NULL);
         JS_SetPropertyStr(ctx, out, key,
                           JS_NewString(ctx, bta_renamed_properties[i].use));
+        g_free(key);
+    }
+    for (size_t i = 0; i < G_N_ELEMENTS(bta_uncalled); i++) {
+        char *key = g_strconcat(bta_uncalled[i].name, "()", NULL);
+        JS_SetPropertyStr(ctx, out, key, JS_NewString(ctx, bta_uncalled[i].use));
         g_free(key);
     }
     return out;

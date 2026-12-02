@@ -206,10 +206,10 @@ export class Runner {
          * environment. A project that declares none plans an empty run, which
          * is exactly what this line was before there were any.
          */
-        this.job = Exec([Application.Executable, ...args],
-                        options,
-                        (line) => this.heard(line),
-                        (code) => this.finished(code));
+        this.job = Exec.Run([Application.Executable, ...args],
+                            options,
+                            (line) => this.heard(line),
+                            (code) => this.finished(code));
     }
 
     /*
@@ -238,12 +238,12 @@ export class Runner {
         const argv    = [...wanted.args, ide.project, ...plan.arguments];
 
         ide.log(`> LANGUAGE=${wanted.environment.LANGUAGE} bintana ${argv.join(" ")}\n`);
-        const job = Exec([Application.Executable, ...argv], options,
-                         (line) => this.log(`${line}\n`),
-                         (code) => {
-                             if (this.previewJob === job) this.previewJob = null;
-                             if (code !== 0) this.log(Locale.Text("[preview ended with code {0}]\n", code));
-                         });
+        const job = Exec.Run([Application.Executable, ...argv], options,
+                             (line) => this.log(`${line}\n`),
+                             (code) => {
+                                 if (this.previewJob === job) this.previewJob = null;
+                                 if (code !== 0) this.log(Locale.Text("[preview ended with code {0}]\n", code));
+                             });
         this.previewJob = job;
     }
 
@@ -360,7 +360,7 @@ export class Runner {
             return;
         }
         if (this.openCaptures)
-            Exec(["sysprof", path], {}, () => {}, () => {});
+            Exec.Run(["sysprof", path], {}, () => {}, () => {});
     }
 
     /*

@@ -286,7 +286,7 @@ export class Translations {
 
         const path = Path.Join(this.ide.project, file);
         try {
-            Exec([cmd, path]);
+            Exec.Run([cmd, path]);
             Logger.Info(`${cmd} ${path}`);
         } catch (e) {
             Message.Error("Cannot run {0}: {1}", cmd, e.message);
@@ -387,13 +387,13 @@ export class Translations {
                 return;
             }
             const po = Path.Join(this.dir, cats[i]);
-            Exec(["msgmerge", "--update", "--backup=none", "--quiet", po, pot],
-                 (line) => Logger.Info(`msgmerge: ${line}`),
-                 (code) => {
-                     if (code === 0) done.push(cats[i]);
-                     else Logger.Warning(`msgmerge failed on ${cats[i]} (${code})`);
-                     next(i + 1);
-                 });
+            Exec.Run(["msgmerge", "--update", "--backup=none", "--quiet", po, pot],
+                     (line) => Logger.Info(`msgmerge: ${line}`),
+                     (code) => {
+                         if (code === 0) done.push(cats[i]);
+                         else Logger.Warning(`msgmerge failed on ${cats[i]} (${code})`);
+                         next(i + 1);
+                     });
         };
         next(0);
     }

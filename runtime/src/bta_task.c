@@ -1240,7 +1240,7 @@ static JSValue task_log(JSContext *ctx, JSValueConst this_val,
  * whole ones.  `File.Delete` and `File.Rename` are `unlink` and `rename`, a
  * syscall each.  What is left -- `File.Copy`, `Directory.Copy`, `DeleteTree` --
  * leaves an intermediate state a reader can see, and so does the
- * `Exec(["cp", ...])` nobody ever proposed to refuse.
+ * `Exec.Run(["cp", ...])` nobody ever proposed to refuse.
  *
  * What concurrency actually costs here is the **lost update**: read, change,
  * write from two threads and the second one wins, so the first one's change
@@ -1318,7 +1318,7 @@ static void task_settings_readonly(JSContext *ctx, JSValue global)
 static JSValue task_exec_async(JSContext *ctx, JSValueConst this_val,
                                int argc, JSValueConst *argv)
 {
-    return JS_ThrowTypeError(ctx, "Exec: a task takes no callbacks -- use "
+    return JS_ThrowTypeError(ctx, "Exec.Run: a task takes no callbacks -- use "
                                   "Exec.Wait, which runs and answers");
 }
 
@@ -1327,8 +1327,10 @@ static void task_exec_wait_only(JSContext *ctx, JSValue global)
     JSValue exec = JS_GetPropertyStr(ctx, global, "Exec");
     JSValue wait = JS_IsObject(exec) ? JS_GetPropertyStr(ctx, exec, "Wait")
                                      : JS_UNDEFINED;
-    JSValue only = JS_NewCFunction(ctx, task_exec_async, "Exec", 0);
+    JSValue only = JS_NewObject(ctx);
 
+    JS_SetPropertyStr(ctx, only, "Run",
+                      JS_NewCFunction(ctx, task_exec_async, "Run", 0));
     if (!JS_IsUndefined(wait))
         JS_SetPropertyStr(ctx, only, "Wait", wait);
     else

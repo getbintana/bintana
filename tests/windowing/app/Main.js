@@ -64,7 +64,7 @@ class Main extends Form {
 
     *type(text) {
         let done = false;
-        Exec(["xdotool", "type", "--delay", "120", text], {}, () => {}, () => { done = true; });
+        Exec.Run(["xdotool", "type", "--delay", "120", text], {}, () => {}, () => { done = true; });
         for (let i = 0; i < 100 && !done; i++) yield 50;
         yield 600;
     }
@@ -160,7 +160,7 @@ class Main extends Form {
         for (let i = 0; i < 30 && !this.Focused; i++) yield 100;
         let otherDone = false;
         const otherDir = Path.Join(Application.Directory, "..", "other");
-        Exec([Application.Executable, otherDir], {}, () => {}, () => { otherDone = true; });
+        Exec.Run([Application.Executable, otherDir], {}, () => {}, () => { otherDone = true; });
         let otherWin = "";
         for (let i = 0; i < 60 && !otherWin; i++) {
             otherWin = Exec.Wait(["xdotool", "search", "--onlyvisible", "--name", "^windowing: other$"])

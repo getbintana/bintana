@@ -100,7 +100,7 @@ function ask(argv, then) {
     if (!Application.HasCommand(argv[0])) { then(null); return; }
 
     let first = null;
-    Exec(argv, (line) => { if (first === null) first = line.trim(); },
+    Exec.Run(argv, (line) => { if (first === null) first = line.trim(); },
                (code) => then(code === 0 && first ? first : null));
 }
 
@@ -261,13 +261,13 @@ function embeddedNames(into, then) {
     if (!lib || !Application.HasCommand("gresource")) { then(0); return; }
 
     let found = 0;
-    Exec(["gresource", "list", lib],
-         (line) => {
-             if (!line.includes("/icons/")) return;
-             into.add(Path.Stem(Path.Name(line.trim())));
-             found++;
-         },
-         () => then(found));
+    Exec.Run(["gresource", "list", lib],
+             (line) => {
+                 if (!line.includes("/icons/")) return;
+                 into.add(Path.Stem(Path.Name(line.trim())));
+                 found++;
+             },
+             () => then(found));
 }
 
 function gtkLibrary() {

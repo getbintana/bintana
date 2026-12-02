@@ -127,9 +127,9 @@ export class Tests {
         const argv = ["test", "--json", ide.project, ...(filter ? [filter] : [])];
         ide.log(`> bintana ${argv.join(" ")}\n`);
 
-        const job = Exec([Application.Executable, ...argv], plan.options,
-                         (line) => this.line(line),
-                         (code) => this.finished(job, code));
+        const job = Exec.Run([Application.Executable, ...argv], plan.options,
+                             (line) => this.line(line),
+                             (code) => this.finished(job, code));
         this.job = job;
         ide.refresh();
     }

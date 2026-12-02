@@ -104,6 +104,13 @@ three controls, a handler, a run -- and what got in the way.
   `Runtime.Version` is no longer a pair to tell apart by reading. Each old
   name refuses naming the new one, a read of `Application.RuntimeVersion`
   included.
+- **`Exec(argv, …)` is `Exec.Run(argv, …)`**, beside `Exec.Wait` — the
+  `Run` and `Wait` that `Privilege` already has. `Exec` was the one global a
+  program called, and its signature was published nowhere: completion offered
+  `Exec.` and nothing but `Wait`. `Exec` is an object now, a call of it says
+  `Exec(...) is not part of this language: use Exec.Run(…)`, and
+  `bintana check` marks the call (its row is `Exec()` in
+  `Runtime.Replacements()`) and leaves `Exec.Wait` alone.
 - **Percent-encoding is `Uri.Encode(text)` and `Uri.Decode(text)`.**
   `encodeURIComponent` and `decodeURIComponent` are gone, with `encodeURI` and
   `decodeURI` (an address is built from parts, each encoded), and each names

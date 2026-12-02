@@ -127,7 +127,7 @@ p.Write("something for its stdin\n");
 ```
 
 Following `Timer` rather than the widgets — a handler property and a class, with
-`Exec(...)` staying as the one-line shorthand exactly as `Timer.After` stands
+`Exec.Run(...)` staying as the one-line shorthand exactly as `Timer.After` stands
 beside `new Timer`.
 
 **Not built, because it buys coherence and not capability**, and it costs a

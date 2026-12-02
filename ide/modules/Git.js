@@ -246,18 +246,18 @@ export class Git {
         if (this.job) return false;
 
         this.ide.log(`> git ${args.join(" ")}\n`);
-        this.job = Exec(["git", ...GIT_LITERAL, "-C", this.ide.project, ...args],
-                        { Directory: this.ide.project, Environment: NO_PROMPT },
-                        (line) => this.ide.log(`${line}\n`),
-                        (code) => {
-                            this.job = null;
-                            this.ide.log(code === 0 ? "[git ok]\n"
-                                                    : `[git failed: ${code}]\n`);
-                            /* The worktree may be another one now. */
-                            this.refresh();
-                            this.ide.refresh();
-                            if (done) done(code === 0);
-                        });
+        this.job = Exec.Run(["git", ...GIT_LITERAL, "-C", this.ide.project, ...args],
+                            { Directory: this.ide.project, Environment: NO_PROMPT },
+                            (line) => this.ide.log(`${line}\n`),
+                            (code) => {
+                                this.job = null;
+                                this.ide.log(code === 0 ? "[git ok]\n"
+                                                        : `[git failed: ${code}]\n`);
+                                /* The worktree may be another one now. */
+                                this.refresh();
+                                this.ide.refresh();
+                                if (done) done(code === 0);
+                            });
         this.ide.refresh();
         return true;
     }
@@ -490,16 +490,16 @@ export class Git {
         if (this.job || !this.available) return false;
 
         this.ide.log(`> git clone ${url}\n`);
-        this.job = Exec(["git", "clone", "--", url, where],
-                        { Directory: Path.Parent(where), Environment: NO_PROMPT },
-                        (line) => this.ide.log(`${line}\n`),
-                        (code) => {
-                            this.job = null;
-                            this.ide.log(code === 0 ? "[git ok]\n"
-                                                    : `[git failed: ${code}]\n`);
-                            this.ide.refresh();
-                            if (done) done(code === 0);
-                        });
+        this.job = Exec.Run(["git", "clone", "--", url, where],
+                            { Directory: Path.Parent(where), Environment: NO_PROMPT },
+                            (line) => this.ide.log(`${line}\n`),
+                            (code) => {
+                                this.job = null;
+                                this.ide.log(code === 0 ? "[git ok]\n"
+                                                        : `[git failed: ${code}]\n`);
+                                this.ide.refresh();
+                                if (done) done(code === 0);
+                            });
         this.ide.refresh();
         return true;
     }

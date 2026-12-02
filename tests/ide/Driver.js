@@ -9553,7 +9553,7 @@ function* p_projects(ide) {
      * the one thing this suite can start without a display. */
     const said = [];
     let ran = null;
-    Exec([Application.Executable, CONSOLE], (line) => said.push(line),
+    Exec.Run([Application.Executable, CONSOLE], (line) => said.push(line),
                                             (code) => { ran = code; });
     yield* until(() => ran !== null, 200);
     eq("what the IDE created runs", ran, 0);
@@ -14322,7 +14322,7 @@ function* p_export(ide) {
     let listed    = null;
     const tarArgs = Exporter.tar();
     tarArgs.push("-tf", out);
-    Exec(tarArgs, (line) => members.push(line),
+    Exec.Run(tarArgs, (line) => members.push(line),
                   (code) => { listed = code; });
     yield* until(() => listed !== null, 200);
     eq("and tar reads it back", listed, 0);

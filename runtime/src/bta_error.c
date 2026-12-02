@@ -234,6 +234,22 @@ static char *reference_hint(JSContext *ctx, JSValueConst exc, const char *msg)
         g_free(owner);
     }
 
+    /*
+     * **A global that is no longer called**: `Exec([...])` meets the engine's
+     * `Exec is an object, not a function`, and the name is everything before
+     * that -- one word, or it is somebody's member and not the global.
+     */
+    const char *obj = is_type && !hint ? strstr(text, " is an object, not a function") : NULL;
+    if (obj && obj[strlen(" is an object, not a function")] == '\0') {
+        char       *name = g_strndup(text, obj - text);
+        const char *use  = strpbrk(name, " .[") ? NULL : bta_call_replacement_for(name);
+
+        if (use)
+            hint = g_strdup_printf("%s(...) is not part of this language: use %s",
+                                   name, use);
+        g_free(name);
+    }
+
     JS_FreeCString(ctx, text);
     JS_FreeValue(ctx, text_v);
     return hint;

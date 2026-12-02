@@ -177,9 +177,9 @@ export class Exporter {
         args.push("-cf", abs, "-C", parent, this.name);
 
         this.ide.log(`> ${args.join(" ")}\n`);
-        Exec(args,
-             (line) => this.ide.log(`${line}\n`),
-             (code) => this.finished(code, abs));
+        Exec.Run(args,
+                 (line) => this.ide.log(`${line}\n`),
+                 (code) => this.finished(code, abs));
     }
 
     /*

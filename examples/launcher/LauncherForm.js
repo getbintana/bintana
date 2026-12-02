@@ -4,7 +4,7 @@
  *
  * ## Three ways to run a program, and when each is right
  *
- *   Exec(argv, options, onLine, onExit)
+ *   Exec.Run(argv, options, onLine, onExit)
  *       The ordinary one. The child runs on its own, each line it prints
  *       arrives as it is printed, and `onExit(code)` comes once both pipes
  *       are drained -- so the last line is already in when it does. Into a
@@ -147,7 +147,7 @@ class LauncherForm extends Form {
 
         /* `Stderr: "separate"` hands each line its stream, so an error can be
          * marked as one; merged (the default) keeps the order exactly. */
-        this.job = Exec(argv, { Stderr: "separate" },
+        this.job = Exec.Run(argv, { Stderr: "separate" },
             (line, stream) => TxtOut.Append(stream === "err" ? `! ${line}\n` : `${line}\n`),
             (code) => this.ended(code));
     }

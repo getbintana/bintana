@@ -268,19 +268,14 @@ static JSValue privilege_exec(JSContext *ctx, bool wait,
     JSValue fn;
     JSValue r;
 
-    if (wait) {
-        fn = JS_IsObject(exec) ? JS_GetPropertyStr(ctx, exec, "Wait")
-                               : JS_UNDEFINED;
-        JS_FreeValue(ctx, exec);
-    } else {
-        fn = JS_DupValue(ctx, exec);
-        JS_FreeValue(ctx, exec);
-    }
+    fn = JS_IsObject(exec) ? JS_GetPropertyStr(ctx, exec, wait ? "Wait" : "Run")
+                           : JS_UNDEFINED;
+    JS_FreeValue(ctx, exec);
     if (JS_IsFunction(ctx, fn))
         r = JS_Call(ctx, fn, JS_UNDEFINED, argc, argv);
     else
-        r = JS_ThrowTypeError(ctx, "Privilege: this runtime has no Exec%s",
-                              wait ? ".Wait" : "");
+        r = JS_ThrowTypeError(ctx, "Privilege: this runtime has no Exec.%s",
+                              wait ? "Wait" : "Run");
 
     JS_FreeValue(ctx, fn);
     JS_FreeValue(ctx, global);
