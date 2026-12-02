@@ -166,7 +166,10 @@ The rest of the rule:
   the entry, signature on the first line, description after it
   (`/* Load(path) -> string` …). JavaScript (`rad.js`, `forms.js`, `lib/`): a
   JSDoc comment that *touches* the declaration; a plain `/* */` is never read.
-  `tests/api.sh` fails on a public member with no description.
+  `tests/api.sh` fails on a public member with no description. **A member that
+  takes `options` ends that comment with `@options Key, Key`** -- the keys the
+  code reads; the IDE completes them and `bintana check` holds a written key
+  to them, and `tests/api.sh` fails on one that declares none.
 - **A new property, method, event or global is not finished until
   `./tests/api.sh` passes** — and it also fails while `api.json` or
   `llms-full.txt` is stale, or a relative link in the docs lands nowhere.

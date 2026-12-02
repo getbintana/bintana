@@ -1330,9 +1330,9 @@ static bool install_globals(BtaApp *app)
      * pattern, and the answer belongs to the compiler and not to one
      * application.
      */
-    /* Symbols(text) -> { Name, Kind, Line, Parent, Super, From, Params, End, Doc, Returns }[]
+    /* Symbols(text) -> { Name, Kind, Line, Parent, Super, From, Params, End, Doc, Returns, Options }[]
      *   what the text declares — `[{ Name, Kind, Line, Parent, Super, From,
-     *   Params, End, Doc, Returns }]`, out of the parser and with nothing run.
+     *   Params, End, Doc, Returns, Options }]`, out of the parser and with nothing run.
      *   **`Kind` is `"Class"`, `"Function"`, `"Method"`, `"Static"`,
      *   `"Getter"`, `"Setter"`, `"StaticGetter"`, `"StaticSetter"` or
      *   `"Field"`** (a public instance field of a class, `total = 0;`, with
@@ -1364,7 +1364,8 @@ static bool install_globals(BtaApp *app)
      *   `""` for everything else, including an `extends` that is not a bare
      *   identifier. **`Doc` is the JSDoc comment touching the declaration**
      *   — the text before its first `@tag` — and **`Returns` the type in its
-     *   `@returns {T}`**, both `""` when there is none; a comment that does
+     *   `@returns {T}`**, both `""` when there is none, and **`Options` the
+     *   keys its `@options A, B` names**, `[]` when none; a comment that does
      *   not end on the line above or the same line documents nothing. What
      *   an editor lists a file with, and the answer a pattern is not allowed
      *   to guess at

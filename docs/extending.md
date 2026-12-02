@@ -526,6 +526,25 @@ where its table is, with `/* type HttpClient */` on the line above the
 `JSCFunctionListEntry`, and `Widget.Members("HttpClient")` then answers from that
 table alone.
 
+**A verb that takes options names their keys**, on the last line of the same
+comment -- in C or in a JSDoc alike:
+
+```c
+/* Wait(argv, [options], [cancellable]) -> { ExitCode, Output }
+ *   runs it and **waits**, answering what it printed …
+ *   @options Directory, Environment, Timeout, KillAfter, Stderr, Input
+ */
+```
+
+The description stops before the tag; the names are published as the member's
+`Options` (`Widget.Members`, `api.json`), which is what the IDE offers inside
+the `{ }` that sits where `options` is in the signature, and what `bintana check`
+holds a written key to (`Exec.Wait has no option Timout: did you mean
+Timeout?`). **The list is the keys the code reads**, not the ones the prose
+happens to mention: a key kept in a table only to be refused (`Http`'s
+`Cancellable`) is not one. `tests/api.sh` fails on a member whose signature has
+an `options` parameter and no `@options`.
+
 The extractor works out the owner itself, by following the variable to the
 `JS_SetPropertyStr(ctx, global, "File", file)` that installs it, so nothing else
 names it; the IDE's completion shows `Load(path)`, and `tests/api.sh` fails on a

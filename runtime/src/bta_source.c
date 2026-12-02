@@ -291,17 +291,20 @@ static const char *symbol_kind_name(JSSymbolKind kind)
 }
 
 /*
- * A JSDoc comment as two answers: the description -- every line before the
+ * A JSDoc comment as three answers: the description -- every line before the
  * first `@tag`, the leading `*` of each taken off, a blank line a paragraph --
- * and the type of `@returns {T}` (or `@return`), which is what lets a chain
+ * the type of `@returns {T}` (or `@return`), which is what lets a chain
  * complete past a call to a function written in JavaScript the way it does
- * past a native one. The other tags are left where they are: nothing here
- * reads them, and the parser already names the parameters.
+ * past a native one, and the keys of `@options A, B, C`, which is what the
+ * IDE offers inside the `{ }` a verb takes its options in and what `bintana
+ * check` holds a written key to. The other tags are left where they are:
+ * nothing here reads them, and the parser already names the parameters.
  */
-void bta_split_doc(const char *doc, char **text, char **returns)
+void bta_split_doc(const char *doc, char **text, char **returns, char **options)
 {
     *text = NULL;
     *returns = NULL;
+    if (options) *options = NULL;
     if (!doc || !*doc)
         return;
 
@@ -330,6 +333,9 @@ void bta_split_doc(const char *doc, char **text, char **returns)
         }
         if (*line == '@') {
             tags = true;
+            if (options && !*options && g_str_has_prefix(line, "@options") &&
+                (line[8] == ' ' || line[8] == '\t'))
+                *options = g_strstrip(g_strdup(line + 8));
             if (!*returns &&
                 (g_str_has_prefix(line, "@returns") || g_str_has_prefix(line, "@return"))) {
                 const char *open  = strchr(line, '{');
@@ -354,6 +360,48 @@ void bta_split_doc(const char *doc, char **text, char **returns)
     while (out->len && out->str[out->len - 1] == '\n')
         g_string_truncate(out, out->len - 1);
     *text = g_string_free(out, out->len == 0);
+}
+
+/* `@options` at the end of a C member's description -- the extractor joins a
+ * comment's lines with a space, or a newline at a paragraph -- cut off, and
+ * the names after it handed back. Only a tag that starts a word counts: a
+ * description may say `user@host`. */
+void bta_doc_take_options(const char *doc, char **text, char **options)
+{
+    *text = NULL;
+    *options = NULL;
+    if (!doc || !*doc)
+        return;
+    const char *at = NULL;
+    for (const char *p = strstr(doc, "@options"); p; p = strstr(p + 1, "@options")) {
+        if ((p == doc || g_ascii_isspace(p[-1])) && (p[8] == ' ' || p[8] == '\t')) {
+            at = p;
+            break;
+        }
+    }
+    if (!at) {
+        *text = g_strdup(doc);
+        return;
+    }
+    *text = g_strchomp(g_strndup(doc, at - doc));
+    const char *end = strchr(at, '\n');
+    *options = g_strstrip(end ? g_strndup(at + 8, end - at - 8) : g_strdup(at + 8));
+}
+
+JSValue bta_options_array(JSContext *ctx, const char *options)
+{
+    JSValue  out = JS_NewArray(ctx);
+    uint32_t n   = 0;
+    if (!options)
+        return out;
+    char **names = g_strsplit(options, ",", -1);
+    for (char **k = names; *k; k++) {
+        char *name = g_strstrip(*k);
+        if (*name)
+            JS_SetPropertyUint32(ctx, out, n++, JS_NewString(ctx, name));
+    }
+    g_strfreev(names);
+    return out;
 }
 
 static void symbol_report(void *opaque, JSSymbolKind kind, const char *name,
@@ -396,12 +444,15 @@ static void symbol_report(void *opaque, JSSymbolKind kind, const char *name,
     /* What a JSDoc (a comment opening with two stars) comment right above the declaration says: its
      * description, and the type after `@returns {…}`. */
     {
-        char *text = NULL, *ret = NULL;
-        bta_split_doc(doc, &text, &ret);
+        char *text = NULL, *ret = NULL, *opts = NULL;
+        bta_split_doc(doc, &text, &ret, &opts);
         JS_SetPropertyStr(ctx, obj, "Doc", JS_NewString(ctx, text ? text : ""));
         JS_SetPropertyStr(ctx, obj, "Returns", JS_NewString(ctx, ret ? ret : ""));
+        /* The keys an `@options` tag names, as a list; `[]` when none. */
+        JS_SetPropertyStr(ctx, obj, "Options", bta_options_array(ctx, opts));
         g_free(text);
         g_free(ret);
+        g_free(opts);
     }
 
     /* The value is taken either way; the count only moves when it landed, so

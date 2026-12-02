@@ -251,6 +251,35 @@ function checkGlobalsListed(problems, catalog) {
     return counted;
 }
 
+/*
+ * **A member that takes options says which**: an `@options A, B` line in its
+ * description, beside it in the C or in its JSDoc. A signature with an
+ * `options` parameter and no keys is a member whose `{ }` the IDE offers
+ * nothing in and `bintana check` cannot hold a misspelt key to -- which is
+ * what every one of them was before this, the keys known only to the prose
+ * and to whoever had read it. Answers how many were checked.
+ */
+const OPTIONS_PARAM = new Regex(/(^|[(,\s[])options\]?(?=[,)\s]|$)/);
+
+function checkOptionsDeclared(catalog, problems) {
+    let checked = 0;
+    const walk = (owners, where) => {
+        for (const o of owners)
+            for (const m of o.Members || []) {
+                if (!OPTIONS_PARAM.IsMatch(m.Signature || "")) continue;
+                checked++;
+                if (!m.Options || !m.Options.length)
+                    problems.push(`${where}${o.Name}.${m.Name}${m.Signature} takes options and ` +
+                                  `declares none -- an @options line in its description`);
+            }
+    };
+    walk(catalog.Globals, "");
+    walk(catalog.Types || [], "");
+    walk(catalog.Widgets, "");
+    for (const lib of catalog.Libraries) walk(lib.Classes, `${lib.Name}: `);
+    return checked;
+}
+
 /* The first place two JSON values disagree, as a path: `api.json.Widgets[3].Members[7].Doc`. */
 function firstDifference(a, b, path) {
     if (a === b)
@@ -905,6 +934,7 @@ function Main() {
     const shadows = checkShadows(root, members, problems);
     const api     = checkApiJson(root, problems, members, events);
     const named   = api.ok ? checkGlobalsListed(problems, api.catalog) : 0;
+    const options = api.ok ? checkOptionsDeclared(api.catalog, problems) : 0;
     const links   = checkLinks(root, problems);
     const tour    = checkTour(root, problems);
 
@@ -915,7 +945,8 @@ function Main() {
           `${libs.names} names in lib/`
         : `api: ${statics} class statics, ${verbs} global verbs with their ` +
           `parameters named, ${docs} members and events saying what they are for, ` +
-          `in C and in JavaScript, ${shadows} member${shadows === 1 ? "" : "s"} ` +
+          `in C and in JavaScript, ${options} taking options with their keys declared, ` +
+          `${shadows} member${shadows === 1 ? "" : "s"} ` +
           `checked for shadowing a base one, ${api.checked} members held to ` +
           `api.json, ${libs.names} top-level names in lib/ with no two ` +
           `libraries claiming one and ${prelude} in the prelude with none ` +

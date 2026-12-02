@@ -104,6 +104,14 @@ three controls, a handler, a run -- and what got in the way.
   `Runtime.Version` is no longer a pair to tell apart by reading. Each old
   name refuses naming the new one, a read of `Application.RuntimeVersion`
   included.
+- **The IDE completes the keys of an options object, and `bintana check`
+  names a misspelt one.** Every verb that takes `options` declares its keys
+  with an `@options` line beside it (C) or in its JSDoc, published as the
+  member's `Options` in `Widget.Members` and `api.json`, and as `Options` in
+  `Source.Symbols`. Inside the `{ }` written where a call's `options` go, the
+  completion offers the keys not yet written; `bintana check` says
+  `Exec.Wait has no option Timout: did you mean Timeout?`. `tests/api.sh`
+  fails on a member whose signature takes options and declares none.
 - **A match's groups have one door: `Group(n)` or `Group("name")`.** The
   `Groups` array beside it answered the numbered ones too, and the tree used
   both by who wrote the line; reading `Groups` now says to use `Group`, and

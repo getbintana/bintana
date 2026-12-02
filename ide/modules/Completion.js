@@ -365,6 +365,16 @@ export class Completion {
         word  = word  || "";
         before = before || "";
 
+        /* Inside the `{ }` a call takes its options in, where a key goes: the
+         * member's own keys. Asked of the text up to the word, over as many
+         * lines as the call has, which `before` alone is not. */
+        const ed = this.ide.Editor;
+        if (ed && this.ide.callTip) {
+            const upTo = this.ide.callTip.textBeforeCursor(ed);
+            const keys = this.optionsAt(upTo.slice(0, upTo.length - word.length));
+            if (keys) return keys.map((k) => ({ Text: k, Detail: "option" }));
+        }
+
         /* `Ok_`, `Ok_Cl`: a handler being written. A local called `my_thing`
          * matches the same shape, so it only answers when the name really is a
          * control -- and falls through to the paths below when it is not. */
@@ -517,6 +527,63 @@ export class Completion {
      * own parameter list -- resolves to nothing and shows nothing.
      */
     callAt(text) {
+        const stack = Completion.brackets(text);
+        if (!stack) return null;
+
+        /* The innermost call: an object or a list being written inside one is
+         * still that call's argument. */
+        let call = null;
+        for (let k = stack.length - 1; k >= 0; k--)
+            if (stack[k].c === "(") { call = stack[k]; break; }
+        if (!call) return null;
+        return this.callFor(text, call);
+    }
+
+    /*
+     * **The keys of the options being written**, when the cursor is where a
+     * key goes in the `{ }` a call takes its options in: `Exec.Run(argv, { Ti|`
+     * offers `Timeout`. The keys are the member's own -- the `@options` line
+     * beside it, published as `Options` -- so nothing here knows a verb, and
+     * a key already written is not offered twice. A value being written
+     * (`{ Timeout: |`) is not a key's place, and answers nothing.
+     */
+    optionsAt(text) {
+        const stack = Completion.brackets(text);
+        if (!stack || stack.length < 2) return null;
+        const obj  = stack[stack.length - 1];
+        const call = stack[stack.length - 2];
+        if (obj.c !== "{" || call.c !== "(") return null;
+
+        const info = this.callFor(text, call);
+        if (!info || !info.Member || !info.Member.Options) return null;
+        const params = CallTip.split(new Regex(/^\(|\)$/).Replace(info.Signature, ""));
+        const param  = new Regex(/^\[|\]$/).Replace(params[info.Index] || "", "");
+        if (param !== "options") return null;
+
+        /* The object so far, at its own depth: the keys before a `:`, and
+         * whether the cursor is after one. */
+        const inside = text.slice(obj.at + 1);
+        const written = new Set();
+        let depth = 0, segment = "";
+        for (const ch of inside) {
+            if (ch === "(" || ch === "[" || ch === "{") depth++;
+            else if (ch === ")" || ch === "]" || ch === "}") depth--;
+            if (depth === 0 && ch === ",") {
+                const key = new Regex(/^\s*["']?([\w$]+)["']?\s*:/).Match(segment);
+                if (key) written.add(key.Group(1));
+                segment = "";
+                continue;
+            }
+            segment += ch;
+        }
+        if (segment.includes(":")) return null;
+        return info.Member.Options.filter((k) => !written.has(k));
+    }
+
+    /* Every bracket still open at the end of `text`, innermost last, each with
+     * the commas written inside it so far -- or null when the end is inside a
+     * comment. Strings are stepped over. */
+    static brackets(text) {
         const stack = [];
         let quote = null;
         for (let i = 0; i < text.length; i++) {
@@ -543,22 +610,21 @@ export class Completion {
             else if (c === ")" || c === "]" || c === "}") stack.pop();
             else if (c === "," && stack.length) stack[stack.length - 1].commas++;
         }
+        return stack;
+    }
 
-        /* The innermost call: an object or a list being written inside one is
-         * still that call's argument. */
-        let call = null;
-        for (let k = stack.length - 1; k >= 0; k--)
-            if (stack[k].c === "(") { call = stack[k]; break; }
-        if (!call) return null;
-
+    /* The call a bracket opened: its member's name, signature and the member
+     * itself, and which argument the text has reached. */
+    callFor(text, call) {
         const expr  = completionChain(text.slice(0, call.at) + ".");
         const steps = completionSteps(expr);
         if (!steps) return null;
         const last = steps[steps.length - 1];
         if (last.index || last.call) return null;
 
-        const found = (sig) => sig
-            ? { Name: last.name, Signature: sig, Index: call.commas, At: call.at } : null;
+        const found = (sig, member) => sig
+            ? { Name: last.name, Signature: sig, Index: call.commas, At: call.at,
+                Member: member || null } : null;
 
         /* `this.go(`: a method of the class being edited, named by the parser. */
         if (steps.length === 2 && steps[0].name === "this") {
@@ -572,7 +638,7 @@ export class Completion {
         if (!t) return null;
         const m = this.membersOfTypeRaw(t).find((x) => x.Name === last.name &&
                                                  (x.Kind === "Method" || x.Kind === "Static"));
-        return m ? found(m.Signature) : null;
+        return m ? found(m.Signature, m) : null;
     }
 
     /*

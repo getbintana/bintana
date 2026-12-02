@@ -1895,20 +1895,24 @@ static JSValue js_text_get_font(JSContext *ctx, JSValueConst this_val)
 static const JSCFunctionListEntry text_props[] = {
     /* Width(text, [font], [options]) -> number
      *   how wide it lays out, in pixels
+     *   @options Width, Markup, Align
      */
     JS_CFUNC_MAGIC_DEF("Width",  3, js_text_measure, TEXT_WIDTH),
     /* Height(text, [font], [options]) -> number
      *   how tall — one line's height, or the whole block's when it wraps
+     *   @options Width, Markup, Align
      */
     JS_CFUNC_MAGIC_DEF("Height", 3, js_text_measure, TEXT_HEIGHT),
     /* Measure(text, [font], [options]) -> { Width, Height, Lines }
      *   `{ Width, Height, Lines }` in **one** measurement, which is one
      *   layout instead of three
+     *   @options Width, Markup, Align
      */
     JS_CFUNC_MAGIC_DEF("Measure", 3, js_text_measure, TEXT_MEASURE),
     /* Lines(text, [font], [options]) -> string[]
      *   the lines it breaks into, as an array — for a caller that will draw
      *   them one by one. **Refused with `Markup`** — see below
+     *   @options Width, Markup, Align
      */
     JS_CFUNC_MAGIC_DEF("Lines",  3, js_text_measure, TEXT_LINES),
     /* EscapeMarkup(text) -> string
@@ -1919,12 +1923,14 @@ static const JSCFunctionListEntry text_props[] = {
      *   which character is at that point, as an index into the text **as it
      *   was laid out** — a markup run's tags already consumed. Above the text
      *   is `0` and below it is the end
+     *   @options Width, Markup, Align
      */
     JS_CFUNC_DEF("IndexAt", 5, js_text_index_at),
     /* Bounds(text, from, to, [font], [options]) -> { X, Y, Width, Height }[]
      *   the rectangles covering those characters: `{ X, Y, Width, Height }`,
      *   one per line the range crosses and more than one on a line that
      *   changes direction
+     *   @options Width, Markup, Align
      */
     JS_CFUNC_DEF("Bounds",  5, js_text_bounds),
     /* LineOf(text, index) -> number
@@ -2434,6 +2440,7 @@ static const JSCFunctionListEntry painter_props[] = {
     /* Text(text, x, y, [options])
      *   the text with its top-left corner there, in `Font`. Leaves no path
      *   behind. `options` is `{ Width, Markup, Align }` — see below
+     *   @options Width, Markup, Align
      */
     JS_CFUNC_DEF("Text", 4, painter_text),
     /* Image(source, x, y, [width], [height])
@@ -2457,12 +2464,14 @@ static const JSCFunctionListEntry painter_props[] = {
     JS_CFUNC_DEF("Image", 5, painter_image),
     /* TextWidth(text, [options]) -> number
      *   how wide it would be, which is how a label is right-aligned
+     *   @options Width, Markup, Align
      */
     JS_CFUNC_MAGIC_DEF("TextWidth",  2, painter_measure_js, MEASURE_WIDTH),
     /* TextHeight(text, [options]) -> number
      *   how tall it would be. A chart asking for a line's height passes
      *   `"0"`; the same options, so a wrapped or styled run measures as what
      *   it will be
+     *   @options Width, Markup, Align
      */
     JS_CFUNC_MAGIC_DEF("TextHeight", 2, painter_measure_js, MEASURE_HEIGHT),
     /* Push()

@@ -1261,7 +1261,12 @@ GPtrArray *bta_library_worker_sources(JSContext *ctx, const char *dir);
 /* A JSDoc comment's description and its `@returns {T}` type, each NULL when
  * absent; the caller frees both. */
 void    bta_prelude_sources(const char **rad, const char **forms);
-void    bta_split_doc(const char *doc, char **text, char **returns);
+void    bta_split_doc(const char *doc, char **text, char **returns, char **options);
+/* A C member's description with its `@options A, B` taken off the end: the
+ * text before it and the names after it, each NULL when absent. */
+void    bta_doc_take_options(const char *doc, char **text, char **options);
+/* `"A, B, C"` as a JS array of names; an empty array for NULL or "". */
+JSValue bta_options_array(JSContext *ctx, const char *options);
 
 /* --- widgets ------------------------------------------------------------ */
 void       bta_widgets_init(JSContext *ctx, JSValue global);

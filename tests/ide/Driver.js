@@ -5169,6 +5169,22 @@ function* p_completion(ide) {
     check("a method of the file being edited is read by the parser",
           own && own.Name === "go" && own.Signature === "()", JSON.stringify(own));
 
+    /* **The keys of the options being written**, which the member declares
+     * with `@options`: offered where a key goes in the `{ }` that sits in the
+     * `options` place of the call, the ones already written left out, and
+     * nothing where a value goes or in any other braces. */
+    const keys = (t) => ide.completion.optionsAt(t);
+    eq("inside a call's options, its keys",
+       (keys("        Exec.Wait(argv, { ") || []).join(),
+       "Directory,Environment,Timeout,KillAfter,Stderr,Input");
+    eq("...without the ones already written",
+       (keys("        Exec.Wait(argv, {\n            Timeout: 5000,\n            ") || []).join(),
+       "Directory,Environment,KillAfter,Stderr,Input");
+    eq("...each verb its own", (keys("        Exec.Run(argv, { Directory: d, ") || []).includes("Control"), true);
+    eq("...nothing where a value goes", keys("        Exec.Wait(argv, { Timeout: "), null);
+    eq("...nor in an argument that is not the options", keys("        Exec.Wait({ "), null);
+    eq("...nor in braces inside the options", keys("        Exec.Wait(argv, { Environment: { "), null);
+
     /* **And on screen, pointed at the cursor.** A popover that does not hide
      * itself, so typing goes on underneath it; Escape puts it away for this
      * call and it stays away until the cursor is in another. */

@@ -8386,6 +8386,7 @@ static const JSCFunctionListEntry table_props[] = {
      *   theme class on every cell of the row (`"heading"` for a group's), so
      *   a node need not be added and then decorated. **For many rows at once,
      *   `AddRows`**: one change to the list instead of one per row
+     *   @options Key, Parent, Icon, Style
      */
     JS_CFUNC_DEF("Add",     2, table_add),
     /* AddRows(rows)

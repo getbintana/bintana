@@ -4244,22 +4244,33 @@ static void mark_decl(JSContext *ctx, JSValue out, uint32_t was, uint32_t now,
     JSValue item = JS_GetPropertyUint32(ctx, out, now - 1);
     if (*e->returns)
         JS_SetPropertyStr(ctx, item, "Returns", JS_NewString(ctx, e->returns));
-    if (*e->doc)
-        JS_SetPropertyStr(ctx, item, "Doc", JS_NewString(ctx, e->doc));
+    if (*e->doc) {
+        char *text = NULL, *options = NULL;
+        bta_doc_take_options(e->doc, &text, &options);
+        if (text && *text)
+            JS_SetPropertyStr(ctx, item, "Doc", JS_NewString(ctx, text));
+        if (options && *options)
+            JS_SetPropertyStr(ctx, item, "Options", bta_options_array(ctx, options));
+        g_free(text);
+        g_free(options);
+    }
     JS_FreeValue(ctx, item);
 }
 
 /* The same for a member written in JavaScript: what its JSDoc comment says. */
 static void mark_jsdoc(JSContext *ctx, JSValue out, uint32_t was, uint32_t now,
-                       const char *doc, const char *returns)
+                       const char *doc, const char *returns, const char *options)
 {
-    if (now <= was || ((!doc || !*doc) && (!returns || !*returns)))
+    if (now <= was || ((!doc || !*doc) && (!returns || !*returns) &&
+                       (!options || !*options)))
         return;
     JSValue item = JS_GetPropertyUint32(ctx, out, now - 1);
     if (returns && *returns)
         JS_SetPropertyStr(ctx, item, "Returns", JS_NewString(ctx, returns));
     if (doc && *doc)
         JS_SetPropertyStr(ctx, item, "Doc", JS_NewString(ctx, doc));
+    if (options && *options)
+        JS_SetPropertyStr(ctx, item, "Options", bta_options_array(ctx, options));
     JS_FreeValue(ctx, item);
 }
 
@@ -4555,6 +4566,7 @@ typedef struct {
     char *params;
     char *doc;       /* what its JSDoc comment says, or NULL */
     char *returns;   /* the type after its `@returns`, or NULL */
+    char *options;   /* the keys its `@options` names, "A, B", or NULL */
 } DeclMember;
 
 static void decl_member_free(gpointer data)
@@ -4565,6 +4577,7 @@ static void decl_member_free(gpointer data)
     g_free(m->params);
     g_free(m->doc);
     g_free(m->returns);
+    g_free(m->options);
     g_free(m);
 }
 
@@ -4773,6 +4786,32 @@ static GPtrArray *form_children_of(JSContext *ctx, const char *form_text,
     return out;
 }
 
+/* A symbol's `Options` (from `Source.Symbols`) as "A, B", or NULL. */
+static char *symbol_options(JSContext *ctx, JSValueConst sym)
+{
+    JSValue  ov = JS_GetPropertyStr(ctx, sym, "Options");
+    GString *out = NULL;
+    uint32_t len = 0;
+    if (JS_IsArray(ov)) {
+        JSValue lv = JS_GetPropertyStr(ctx, ov, "length");
+        JS_ToUint32(ctx, &len, lv);
+        JS_FreeValue(ctx, lv);
+    }
+    for (uint32_t i = 0; i < len; i++) {
+        JSValue     v = JS_GetPropertyUint32(ctx, ov, i);
+        const char *c = JS_ToCString(ctx, v);
+        if (c && *c) {
+            if (!out) out = g_string_new(NULL);
+            else g_string_append(out, ", ");
+            g_string_append(out, c);
+        }
+        if (c) JS_FreeCString(ctx, c);
+        JS_FreeValue(ctx, v);
+    }
+    JS_FreeValue(ctx, ov);
+    return out ? g_string_free(out, false) : NULL;
+}
+
 /* One member the parser reported, in the vocabulary a loaded class answers
  * with.  **An accessor is two reports and one member**: `get X` alone is
  * `ReadOnly`, a `set X` beside it makes it a `Property`, which is what
@@ -4783,7 +4822,7 @@ static GPtrArray *form_children_of(JSContext *ctx, const char *form_text,
  * loaded walk gives a static accessor. */
 static void decl_add_member(DeclClass *d, const char *name, const char *kind,
                             const char *params, const char *doc,
-                            const char *returns)
+                            const char *returns, const char *options)
 {
     bool getter = g_str_equal(kind, "Getter");
     bool setter = g_str_equal(kind, "Setter");
@@ -4804,6 +4843,7 @@ static void decl_add_member(DeclClass *d, const char *name, const char *kind,
         }
         if (!m->doc && doc && *doc) m->doc = g_strdup(doc);
         if (!m->returns && returns && *returns) m->returns = g_strdup(returns);
+        if (!m->options && options && *options) m->options = g_strdup(options);
         return;
     }
 
@@ -4816,6 +4856,7 @@ static void decl_add_member(DeclClass *d, const char *name, const char *kind,
     m->params = g_strdup((accessor || static_accessor || !params) ? "" : params);
     m->doc     = doc && *doc ? g_strdup(doc) : NULL;
     m->returns = returns && *returns ? g_strdup(returns) : NULL;
+    m->options = options && *options ? g_strdup(options) : NULL;
     g_ptr_array_add(d->members, m);
 }
 
@@ -5452,6 +5493,7 @@ static GHashTable *decl_index_build(JSContext *ctx, char **sources, int count)
                 JSValue  rv = JS_GetPropertyStr(ctx, sym, "Returns");
                 const char *ret = JS_ToCString(ctx, rv);
                 JS_FreeValue(ctx, rv);
+                char *opts = symbol_options(ctx, sym);
                 if (parent && *parent) {
                     /* **The runtime's own convention, and the source walk is
                      * bound by it like the class-table one is.** A lower-case
@@ -5461,8 +5503,9 @@ static GHashTable *decl_index_build(JSContext *ctx, char **sources, int count)
                      * different surface depending on which reader found it. */
                     if (g_ascii_isupper(name[0]))
                         decl_add_member(decl_class_get(index, parent),
-                                        name, kind, params, doc, ret);
+                                        name, kind, params, doc, ret, opts);
                 }
+                g_free(opts);
                 if (doc) JS_FreeCString(ctx, doc);
                 if (ret) JS_FreeCString(ctx, ret);
                 if (params) JS_FreeCString(ctx, params);
@@ -5483,18 +5526,20 @@ static GHashTable *decl_index_build(JSContext *ctx, char **sources, int count)
                 JSValue  rv = JS_GetPropertyStr(ctx, sym, "Returns");
                 const char *ret = JS_ToCString(ctx, rv);
                 JS_FreeValue(ctx, rv);
+                char *opts = symbol_options(ctx, sym);
                 char **parts = g_strsplit(name, ".", -1);
                 guint  np    = g_strv_length(parts);
                 const char *last = np ? parts[np - 1] : "";
                 if (np >= 3 && g_str_equal(parts[np - 2], "prototype") &&
                     g_ascii_isupper(last[0]))
                     decl_add_member(decl_class_get(index, parts[np - 3]), last,
-                                    "Method", params, doc, ret);
+                                    "Method", params, doc, ret, opts);
                 else if (np >= 2 && g_ascii_isupper(last[0]) &&
                          !g_str_equal(parts[np - 2], "prototype"))
                     decl_add_member(decl_class_get(index, parts[np - 2]), last,
-                                    "Static", params, doc, ret);
+                                    "Static", params, doc, ret, opts);
                 g_strfreev(parts);
+                g_free(opts);
                 if (doc) JS_FreeCString(ctx, doc);
                 if (ret) JS_FreeCString(ctx, ret);
                 if (params) JS_FreeCString(ctx, params);
@@ -5669,7 +5714,7 @@ static void prelude_mark(JSContext *ctx, JSValue out, uint32_t was,
     }
 
     if (m)
-        mark_jsdoc(ctx, out, was, now, m->doc, m->returns);
+        mark_jsdoc(ctx, out, was, now, m->doc, m->returns, m->options);
 }
 
 
@@ -5884,7 +5929,7 @@ static JSValue w_members_by_type(JSContext *ctx, JSValueConst this_val,
                     DeclMember *m = g_ptr_array_index(d->members, i);
                     uint32_t was = n;
                     take_sig(ctx, out, names, &n, m->name, m->kind, m->params);
-                    mark_jsdoc(ctx, out, was, n, m->doc, m->returns);
+                    mark_jsdoc(ctx, out, was, n, m->doc, m->returns, m->options);
                 }
 
                 /* A form class's own children, ahead of the base chain: they
@@ -10867,11 +10912,14 @@ void bta_widgets_init(JSContext *ctx, JSValue global)
              *   **every** public member of anything the name resolves to --
              *   or of the class itself, given instead of a name: one no global
              *   holds, such as a part's (`FormPart.New("Model").constructor`) --
-             *   each `{ Name, Kind, Params, Signature, Returns, Doc, Native }`,
+             *   each `{ Name, Kind, Params, Signature, Returns, Doc, Native, Options }`,
              *   **`Doc` what the member is for** — the description written
              *   beside it in the C, or the JSDoc comment above it in
              *   JavaScript (rad.js, forms.js, a library read through
-             *   `Sources`), the text these rows are written from — and
+             *   `Sources`), the text these rows are written from —
+             *   **`Options` the keys a member that takes options names
+             *   with `@options`** (left out when it takes none), what the
+             *   IDE offers inside its `{ }` — and
              *   **`Native` whether it is written in C**, `Kind` one
              *   of `Property`, `ReadOnly`, `Method`, `Static`, **`Returns`
              *   what a method or property declares it answers** — the text
@@ -10942,6 +10990,7 @@ void bta_widgets_init(JSContext *ctx, JSValue global)
              *   setter is one `Property`, and a `static get` is a `Static`
              *   with `Params` `-1` — what the same class says once it is
              *   loaded. See *why there is a fifth verb*
+             *   @options Sources, Forms, All, Own
              */
             JS_SetPropertyStr(ctx, ctor, "Members",
                               JS_NewCFunction(ctx, w_members_by_type,
@@ -10952,6 +11001,7 @@ void bta_widgets_init(JSContext *ctx, JSValue global)
              *   `{ Sources: [...] }` answers for a class of a project this
              *   process never ran, and then it is the class's own events --
              *   what it declares and raises
+             *   @options Sources
              */
             JS_SetPropertyStr(ctx, ctor, "EventNames",
                               JS_NewCFunction(ctx, w_event_names_by_type,
@@ -10961,6 +11011,7 @@ void bta_widgets_init(JSContext *ctx, JSValue global)
              *   the class row that declares it, walked up the chain like
              *   `EventSignature`, since an event is emitted and not defined.
              *   `{ Sources: [...] }` reads it from the comment above the raise
+             *   @options Sources
              */
             JS_SetPropertyStr(ctx, ctor, "EventDoc",
                               JS_NewCFunction(ctx, w_event_doc_by_type,
@@ -11015,6 +11066,7 @@ void bta_widgets_init(JSContext *ctx, JSValue global)
              *   the same for an **event**: `"(x, y, button, ctrl, shift)"`. A
              *   name that is both — `ListBox.Select` — is answered by each.
              *   `{ Sources: [...] }` reads it from the comment above the raise
+             *   @options Sources
              */
             JS_SetPropertyStr(ctx, ctor, "EventSignature",
                               JS_NewCFunction(ctx, w_event_signature_by_type,

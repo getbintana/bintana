@@ -4318,6 +4318,7 @@ static const JSCFunctionListEntry http_client_props[] = {
     /* Request(method, url, [body], [options], onDone, [onError]) -> { Running, TimedOut, Url, Method, Stop }
      *   any verb: `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`; anything
      *   else is refused, in the blocking spelling too
+     *   @options Query, Headers, Timeout, FollowRedirects, ContentType, Body, Auth, Http1, SaveTo, Progress, MaxSize
      */
     JS_CFUNC_DEF("Request",     5, http_client_request),
     /* Get(url, [options], onDone, [onError]) -> { Running, TimedOut, Url, Method, Stop }
@@ -4333,28 +4334,34 @@ static const JSCFunctionListEntry http_client_props[] = {
      *   cut. `Request` takes the same, with any verb but `HEAD`.
      *   **`MaxSize`** (256 MiB unless asked, `0` no ceiling) is what `Body`
      *   may hold: past it the answer is `Kind: "TooLarge"`
+     *   @options Query, Headers, Timeout, FollowRedirects, ContentType, Body, Auth, Http1, SaveTo, Progress, MaxSize
      */
     JS_CFUNC_DEF("Get",         4, http_client_get),
     /* Post(url, body, [options], onDone, [onError]) -> { Running, TimedOut, Url, Method, Stop }
      *   `body` is text, [`Bytes`](docs/reference/globals/Bytes.md), an object
      *   (canonical JSON, `application/json`) or a
      *   [`Multipart`](docs/reference/globals/Http.md#uploads)
+     *   @options Query, Headers, Timeout, FollowRedirects, ContentType, Body, Auth, Http1, SaveTo, Progress, MaxSize
      */
     JS_CFUNC_DEF("Post",        5, http_client_post),
     /* Put(url, body, [options], onDone, [onError]) -> { Running, TimedOut, Url, Method, Stop }
      *   the same, for a replacement
+     *   @options Query, Headers, Timeout, FollowRedirects, ContentType, Body, Auth, Http1, SaveTo, Progress, MaxSize
      */
     JS_CFUNC_DEF("Put",         5, http_client_put),
     /* Patch(url, body, [options], onDone, [onError]) -> { Running, TimedOut, Url, Method, Stop }
      *   the same, for part of one
+     *   @options Query, Headers, Timeout, FollowRedirects, ContentType, Body, Auth, Http1, SaveTo, Progress, MaxSize
      */
     JS_CFUNC_DEF("Patch",       5, http_client_patch),
     /* Delete(url, [options], onDone, [onError]) -> { Running, TimedOut, Url, Method, Stop }
      *   no body, like `Get`
+     *   @options Query, Headers, Timeout, FollowRedirects, ContentType, Body, Auth, Http1, SaveTo, Progress, MaxSize
      */
     JS_CFUNC_DEF("Delete",      4, http_client_delete),
     /* Head(url, [options], onDone, [onError]) -> { Running, TimedOut, Url, Method, Stop }
      *   the headers and no body, for *is it there* and *has it changed*
+     *   @options Query, Headers, Timeout, FollowRedirects, ContentType, Body, Auth, Http1, MaxSize
      */
     JS_CFUNC_DEF("Head",        4, http_client_head),
     /* Stream(method, url, [body], [options], onLine, [onDone], [onError]) -> { Running, TimedOut, Url, Method, Stop }
@@ -4364,6 +4371,7 @@ static const JSCFunctionListEntry http_client_props[] = {
      *   name. **A line may be 1 MiB**: one that grows past it with no end
      *   ends the stream with `Kind: "TooLarge"`, and an answer that is not a
      *   2xx is read into `Body` up to `MaxSize`
+     *   @options Query, Headers, Timeout, FollowRedirects, ContentType, Body, Auth, Http1, MaxSize
      */
     JS_CFUNC_DEF("Stream",      6, http_client_stream),
     /* RequestWait(method, url, [body], [options], [cancellable]) -> { Status, Reason, Headers, Body, Url }
@@ -4373,6 +4381,7 @@ static const JSCFunctionListEntry http_client_props[] = {
      *   gives up after 30 s**, and `{ Timeout: 0 }` waits forever. A
      *   `Cancellable` last ends the flight when raised -- in a task,
      *   `this.Cancellable` is how `Stop` reaches it
+     *   @options Query, Headers, Timeout, FollowRedirects, ContentType, Body, Auth, Http1, SaveTo, Progress, MaxSize
      */
     JS_CFUNC_DEF("RequestWait", 5, http_client_requestwait),
     /* GetWait(url, [options], [cancellable]) -> { Status, Reason, Headers, Body, Url }
@@ -4381,31 +4390,37 @@ static const JSCFunctionListEntry http_client_props[] = {
      *   download goes to the file, `Progress` is called on this thread --
      *   in a task, `this.Report` hands it to the window -- and the 30 s are
      *   then 30 s with nothing arriving
+     *   @options Query, Headers, Timeout, FollowRedirects, ContentType, Body, Auth, Http1, SaveTo, Progress, MaxSize
      */
     JS_CFUNC_DEF("GetWait",     3, http_client_getwait),
     /* PostWait(url, body, [options], [cancellable]) -> { Status, Reason, Headers, Body, Url }
      *   the blocking `Post`. **With no `Timeout` it gives up after 30 s**, and
      *   `{ Timeout: 0 }` waits forever
+     *   @options Query, Headers, Timeout, FollowRedirects, ContentType, Body, Auth, Http1, SaveTo, Progress, MaxSize
      */
     JS_CFUNC_DEF("PostWait",    4, http_client_postwait),
     /* PutWait(url, body, [options], [cancellable]) -> { Status, Reason, Headers, Body, Url }
      *   the blocking `Put`. **With no `Timeout` it gives up after 30 s**, and
      *   `{ Timeout: 0 }` waits forever
+     *   @options Query, Headers, Timeout, FollowRedirects, ContentType, Body, Auth, Http1, SaveTo, Progress, MaxSize
      */
     JS_CFUNC_DEF("PutWait",     4, http_client_putwait),
     /* PatchWait(url, body, [options], [cancellable]) -> { Status, Reason, Headers, Body, Url }
      *   the blocking `Patch`. **With no `Timeout` it gives up after 30 s**, and
      *   `{ Timeout: 0 }` waits forever
+     *   @options Query, Headers, Timeout, FollowRedirects, ContentType, Body, Auth, Http1, SaveTo, Progress, MaxSize
      */
     JS_CFUNC_DEF("PatchWait",   4, http_client_patchwait),
     /* DeleteWait(url, [options], [cancellable]) -> { Status, Reason, Headers, Body, Url }
      *   the blocking `Delete`. **With no `Timeout` it gives up after 30 s**,
      *   and `{ Timeout: 0 }` waits forever
+     *   @options Query, Headers, Timeout, FollowRedirects, ContentType, Body, Auth, Http1, SaveTo, Progress, MaxSize
      */
     JS_CFUNC_DEF("DeleteWait",  3, http_client_deletewait),
     /* HeadWait(url, [options], [cancellable]) -> { Status, Reason, Headers, Body, Url }
      *   the blocking `Head`. **With no `Timeout` it gives up after 30 s**, and
      *   `{ Timeout: 0 }` waits forever
+     *   @options Query, Headers, Timeout, FollowRedirects, ContentType, Body, Auth, Http1, MaxSize
      */
     JS_CFUNC_DEF("HeadWait",    3, http_client_headwait),
 };
@@ -4828,17 +4843,20 @@ static const JSCFunctionListEntry http_props[] = {
      *   `UserAgent`, `Proxy`, `Auth`, `Cookies`, `IdleTimeout`, `MaxConns`,
      *   `MaxPerHost`, `MaxSize` (bytes an answer may hold in memory, 256 MiB
      *   unless asked). The options are an object — a bare URL is refused
+     *   @options BaseUrl, Headers, Timeout, FollowRedirects, Http1, Language, UserAgent, Proxy, Auth, Cookies, IdleTimeout, MaxConns, MaxPerHost, MaxSize, SocketPath, Tls, Log
      */
     JS_CFUNC_DEF("Client",      1, js_http_client),
     /* Server([options]) -> HttpServer
      *   a listener of its own, for a static file server, a local API, a
      *   callback endpoint. Everything about it is on
      *   [`HttpServer`](docs/reference/globals/HttpServer.md)
+     *   @options Port, Host, ServerName, SocketPath, Tls, Allow, Auth
      */
     JS_CFUNC_DEF("Server",      1, js_http_server),
     /* Request(method, url, [body], [options], onDone, [onError]) -> { Running, TimedOut, Url, Method, Stop }
      *   any verb: `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`; anything
      *   else is refused, in the blocking spelling too
+     *   @options Query, Headers, Timeout, FollowRedirects, ContentType, Body, Auth, Http1, SaveTo, Progress, MaxSize
      */
     JS_CFUNC_DEF("Request",     5, js_http_request),
     /* Get(url, [options], onDone, [onError]) -> { Running, TimedOut, Url, Method, Stop }
@@ -4854,28 +4872,34 @@ static const JSCFunctionListEntry http_props[] = {
      *   cut. `Request` takes the same, with any verb but `HEAD`.
      *   **`MaxSize`** (256 MiB unless asked, `0` no ceiling) is what `Body`
      *   may hold: past it the answer is `Kind: "TooLarge"`
+     *   @options Query, Headers, Timeout, FollowRedirects, ContentType, Body, Auth, Http1, SaveTo, Progress, MaxSize
      */
     JS_CFUNC_DEF("Get",         4, js_http_get),
     /* Post(url, body, [options], onDone, [onError]) -> { Running, TimedOut, Url, Method, Stop }
      *   `body` is text, [`Bytes`](docs/reference/globals/Bytes.md), an object
      *   (canonical JSON, `application/json`) or a
      *   [`Multipart`](docs/reference/globals/Http.md#uploads)
+     *   @options Query, Headers, Timeout, FollowRedirects, ContentType, Body, Auth, Http1, SaveTo, Progress, MaxSize
      */
     JS_CFUNC_DEF("Post",        5, js_http_post),
     /* Put(url, body, [options], onDone, [onError]) -> { Running, TimedOut, Url, Method, Stop }
      *   the same, for a replacement
+     *   @options Query, Headers, Timeout, FollowRedirects, ContentType, Body, Auth, Http1, SaveTo, Progress, MaxSize
      */
     JS_CFUNC_DEF("Put",         5, js_http_put),
     /* Patch(url, body, [options], onDone, [onError]) -> { Running, TimedOut, Url, Method, Stop }
      *   the same, for part of one
+     *   @options Query, Headers, Timeout, FollowRedirects, ContentType, Body, Auth, Http1, SaveTo, Progress, MaxSize
      */
     JS_CFUNC_DEF("Patch",       5, js_http_patch),
     /* Delete(url, [options], onDone, [onError]) -> { Running, TimedOut, Url, Method, Stop }
      *   no body, like `Get`
+     *   @options Query, Headers, Timeout, FollowRedirects, ContentType, Body, Auth, Http1, SaveTo, Progress, MaxSize
      */
     JS_CFUNC_DEF("Delete",      4, js_http_delete),
     /* Head(url, [options], onDone, [onError]) -> { Running, TimedOut, Url, Method, Stop }
      *   the headers and no body, for *is it there* and *has it changed*
+     *   @options Query, Headers, Timeout, FollowRedirects, ContentType, Body, Auth, Http1, MaxSize
      */
     JS_CFUNC_DEF("Head",        4, js_http_head),
     /* Stream(method, url, [body], [options], onLine, [onDone], [onError]) -> { Running, TimedOut, Url, Method, Stop }
@@ -4885,6 +4909,7 @@ static const JSCFunctionListEntry http_props[] = {
      *   name. **A line may be 1 MiB**: one that grows past it with no end
      *   ends the stream with `Kind: "TooLarge"`, and an answer that is not a
      *   2xx is read into `Body` up to `MaxSize`
+     *   @options Query, Headers, Timeout, FollowRedirects, ContentType, Body, Auth, Http1, MaxSize
      */
     JS_CFUNC_DEF("Stream",      6, js_http_stream),
     /* RequestWait(method, url, [body], [options], [cancellable]) -> { Status, Reason, Headers, Body, Url }
@@ -4893,31 +4918,38 @@ static const JSCFunctionListEntry http_props[] = {
      *   `Status` the callback would have been handed. A `Cancellable` last
      *   ends the flight when raised -- in a task, `this.Cancellable` is how
      *   `Stop` reaches it
+     *   @options Query, Headers, Timeout, FollowRedirects, ContentType, Body, Auth, Http1, SaveTo, Progress, MaxSize
      */
     JS_CFUNC_DEF("RequestWait", 5, js_http_requestwait),
     /* GetWait(url, [options], [cancellable]) -> { Status, Reason, Headers, Body, Url }
      *   the blocking `Get`. `SaveTo` and `Progress` as on `Get`; in a task,
      *   `Progress` runs on the worker and `this.Report` hands it on
+     *   @options Query, Headers, Timeout, FollowRedirects, ContentType, Body, Auth, Http1, SaveTo, Progress, MaxSize
      */
     JS_CFUNC_DEF("GetWait",     3, js_http_getwait),
     /* PostWait(url, body, [options], [cancellable]) -> { Status, Reason, Headers, Body, Url }
      *   the blocking `Post`
+     *   @options Query, Headers, Timeout, FollowRedirects, ContentType, Body, Auth, Http1, SaveTo, Progress, MaxSize
      */
     JS_CFUNC_DEF("PostWait",    4, js_http_postwait),
     /* PutWait(url, body, [options], [cancellable]) -> { Status, Reason, Headers, Body, Url }
      *   the blocking `Put`
+     *   @options Query, Headers, Timeout, FollowRedirects, ContentType, Body, Auth, Http1, SaveTo, Progress, MaxSize
      */
     JS_CFUNC_DEF("PutWait",     4, js_http_putwait),
     /* PatchWait(url, body, [options], [cancellable]) -> { Status, Reason, Headers, Body, Url }
      *   the blocking `Patch`
+     *   @options Query, Headers, Timeout, FollowRedirects, ContentType, Body, Auth, Http1, SaveTo, Progress, MaxSize
      */
     JS_CFUNC_DEF("PatchWait",   4, js_http_patchwait),
     /* DeleteWait(url, [options], [cancellable]) -> { Status, Reason, Headers, Body, Url }
      *   the blocking `Delete`
+     *   @options Query, Headers, Timeout, FollowRedirects, ContentType, Body, Auth, Http1, SaveTo, Progress, MaxSize
      */
     JS_CFUNC_DEF("DeleteWait",  3, js_http_deletewait),
     /* HeadWait(url, [options], [cancellable]) -> { Status, Reason, Headers, Body, Url }
      *   the blocking `Head`
+     *   @options Query, Headers, Timeout, FollowRedirects, ContentType, Body, Auth, Http1, MaxSize
      */
     JS_CFUNC_DEF("HeadWait",    3, js_http_headwait),
 };
@@ -6570,6 +6602,7 @@ static const JSCFunctionListEntry http_request_props[] = {
      *   after that is an ordinary outcome. **A client that closed its end is
      *   noticed only when the answer is written**, so `true` means handed to
      *   the connection, not read. A second `Answer` throws
+     *   @options Headers, ContentType
      */
     JS_CFUNC_DEF("Answer", 3, http_request_answer),
     /* Hold([timeout]) -> HttpRequest

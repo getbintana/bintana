@@ -352,6 +352,7 @@ GLOBAL.Csv = {
      * `Separator` (one character; `""` or absent finds it among comma,
      * semicolon, tab and vertical bar), `Quote` (default `"`). A last line
      * break makes no empty row
+     * @options Separator, Quote
      * @returns {string[][]}
      */
     Parse(text, options = undefined) {
@@ -395,6 +396,7 @@ GLOBAL.Csv = {
      * `null` and `undefined` are empty, and a number is written as the
      * language writes it, never in the desktop's format. `options`:
      * `Separator` (default `,`), `Quote`, `LineEnd` (default LF)
+     * @options Separator, Quote, LineEnd
      * @returns {string}
      */
     Stringify(rows, options = undefined) {
@@ -425,6 +427,7 @@ GLOBAL.Csv = {
 /**
  * the rows of a CSV file, as [`Csv.Parse`](docs/reference/globals/Csv.md)
  * reads them, with the same `options`. **The error names the file**
+ * @options Separator, Quote
  * @returns {string[][]}
  */
 File.LoadCsv = function (path, options = undefined) {
@@ -439,6 +442,7 @@ File.LoadCsv = function (path, options = undefined) {
 /**
  * rows as a CSV file, atomically, as `Csv.Stringify` writes them with the same
  * `options`
+ * @options Separator, Quote, LineEnd
  */
 File.SaveCsv = function (path, rows, options = undefined) {
     File.Save(path, Csv.Stringify(rows, options));
@@ -485,6 +489,7 @@ const BINARY_UNITS = ["KiB", "MiB", "GiB", "TiB", "PiB", "EiB"];
  * this desktop's decimal comma and one decimal. Units of 1000 (`kB`, `MB` --
  * what file managers show); `{ Binary: true }` is units of 1024 (`KiB`,
  * `MiB`); `{ Decimals: n }` another precision
+ * @options Binary, Decimals
  * @returns {string}
  */
 Locale.Size = function (bytes, options = undefined) {
@@ -516,6 +521,7 @@ Locale.Size = function (bytes, options = undefined) {
  * second; `{ Hundredths: true }` keeps two decimals with this desktop's
  * decimal mark (`"4:05,27"`), cut rather than rounded, as a stopwatch reads.
  * A negative length keeps its sign
+ * @options Hundredths
  * @returns {string}
  */
 Locale.Duration = function (seconds, options = undefined) {
@@ -3924,6 +3930,7 @@ GLOBAL.Test = class Test {
      * waits: asks `cond` every 10 ms and runs `callback` once it holds. The test
      * is not over until it has; if it never holds within `ms` (default
      * `5000`) the test fails, saying `what`
+     * @options Ms, What
      * @param {function} cond
      * @param {function} callback
      * @param {{Ms?: number, What?: string}} [options]
@@ -4108,6 +4115,7 @@ if (typeof Network !== "undefined") {
  * `Refused`…). A plain-HTTP request to `Url` (default Google's
  * `generate_204`), which must answer `204`; `Timeout` in ms, default `5000`.
  * Needs `Http`. The options come before the callback, as everywhere
+ * @options Url, Timeout
  * @param {{Url?: string, Timeout?: number}} [options]
  * @param {function} callback
  */
@@ -5482,9 +5490,15 @@ GLOBAL.Field = {
      */
     Spec: (spec) => fieldOfSpec(spec, "Field.Spec"),
 
-    /** a string. Options: `required`, `max` (characters) */
+    /**
+     * a string. Options: `required`, `max` (characters)
+     * @options required, max, as, def, key, attribute, always
+     */
     Text:     (options = undefined) => makeField("text",     options),
-    /** a whole number. Options: `required`, `min`, `max` */
+    /**
+     * a whole number. Options: `required`, `min`, `max`
+     * @options required, min, max, as, def, key, attribute, always
+     */
     Int:      (options = undefined) => makeField("int",      options),
     /**
      * a number. Options: `required`, `min`, `max`, `decimals`. **`decimals`
@@ -5492,21 +5506,30 @@ GLOBAL.Field = {
      * whose double sits below the half rounds down: `1.005` comes out `1` and
      * `8.575` comes out `8.57`, where `Decimal("1.005").Round(2)` is `1.01`. An
      * amount that has to round the way it is written is a `Field.Decimal`
+     * @options required, min, max, decimals, as, def, key, attribute, always
      */
     Number:   (options = undefined) => makeField("number",   options),
-    /** `"YYYY-MM-DD"`, checked against the calendar. Options: `required` */
+    /**
+     * `"YYYY-MM-DD"`, checked against the calendar. Options: `required`
+     * @options required, as, def, key, attribute, always
+     */
     Date:     (options = undefined) => makeField("date",     options),
-    /** `"HH:MM"` or `"HH:MM:SS"`. Options: `required`, `min`, `max` */
+    /**
+     * `"HH:MM"` or `"HH:MM:SS"`. Options: `required`, `min`, `max`
+     * @options required, min, max, as, def, key, attribute, always
+     */
     Time:     (options = undefined) => makeField("time",     options),
     /**
      * `"YYYY-MM-DDTHH:MM"` or `"...:SS"` — a date and a time — with `Z` or
      * `+HH:MM` when the moment has a zone, kept as written. Options:
      * `required`, `min`, `max` (local time only)
+     * @options required, min, max, as, def, key, attribute, always
      */
     DateTime: (options = undefined) => makeField("datetime", options),
     /**
      * a [`Bytes`](docs/reference/globals/Bytes.md) — a file in a record.
      * Options: `required`, `max` (bytes)
+     * @options required, max, as, def, key, attribute, always
      */
     Bytes:    (options = undefined) => makeField("bytes",    options),
 
@@ -5524,6 +5547,7 @@ GLOBAL.Field = {
      * `true`/`false`, and SQL's `0`/`1`. Where it starts is `def`: the first
      * argument (`Field.Bool(true)`) or an option (`Field.Bool({ def: true })`),
      * not both
+     * @options def, as, key, attribute, always
      */
     Bool: (def = undefined, options = undefined) => {
         if (def !== null && typeof def === "object" && !Array.isArray(def) &&
@@ -5548,7 +5572,10 @@ GLOBAL.Field = {
     /* The values it accepts, which is also what PropertyOptions hands to
      * whoever is editing it -- the same thing BTA_CLASS_ENUM does in C, and for
      * the same reason: the list cannot drift from what the setter takes. */
-    /** one of `values`, starting at `def`. Options: `required` */
+    /**
+     * one of `values`, starting at `def`. Options: `required`
+     * @options required, as, key, attribute, always
+     */
     Enum: (values, def = undefined, options = undefined) => {
         if (!Array.isArray(values) || values.length === 0)
             throw new TypeError("Field.Enum: expected a list of values");
@@ -5583,6 +5610,7 @@ GLOBAL.Field = {
      * does it in silence, and `Load` says so in `Problems` (`Price: 19.999
      * has 3 decimal places, the field 2 -- rounded to 20.00`), since the next
      * save writes the rounded value over the file's
+     * @options required, min, max, decimals, def, as, key, attribute, always
      */
     Decimal: (options = undefined) => {
         const places = options && options.decimals !== undefined ? options.decimals : 2;
@@ -5629,6 +5657,7 @@ GLOBAL.Field = {
     /**
      * another record: the class, or `() => the class` for a shape that contains
      * itself. Starts at `null`. Options: `required`
+     * @options required, as, def, key
      */
     Record: (of, options = undefined) => {
         const field = makeField("record", options);
@@ -5644,6 +5673,7 @@ GLOBAL.Field = {
     /**
      * an array, each entry through `item` — a `Field` or a `Record` class.
      * Options: `required`, `max`
+     * @options required, max, as, def, key, in, element
      */
     List: (item, options = undefined) => {
         /*
@@ -8122,6 +8152,7 @@ if (GLOBAL.Connection) {
     /**
      * a [`Cursor`](docs/reference/globals/Database.md): the rows a statement
      * answers, counted, and read a window at a time
+     * @options Window
      * @returns {Cursor}
      */
     GLOBAL.Connection.prototype.Cursor = function (sql, params = undefined, options = undefined) {

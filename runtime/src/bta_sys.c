@@ -6315,12 +6315,14 @@ void bta_sys_init(JSContext *ctx, JSValue global)
      *   the **full paths** of the files, sorted. A folder it cannot read
      *   throws, as `List` does; one met on the way down is skipped. A
      *   `Cancellable` last stops the walk
+     *   @options Pattern, Recursive
      */
     JS_SetPropertyStr(ctx, dir, "Files",
                       JS_NewCFunctionMagic(ctx, sys_dir_walk, "Files", 3,
                                            JS_CFUNC_generic_magic, 0));
     /* Folders(path, [options], [cancellable]) -> string[]
      *   the same for the directories
+     *   @options Pattern, Recursive
      */
     JS_SetPropertyStr(ctx, dir, "Folders",
                       JS_NewCFunctionMagic(ctx, sys_dir_walk, "Folders", 3,
@@ -6335,6 +6337,7 @@ void bta_sys_init(JSContext *ctx, JSValue global)
      *   copies what each link points at instead, for a copy that must stand
      *   on its own, and refuses a link that leads back into the copy. A
      *   `Cancellable` last stops it part way, leaving what was copied
+     *   @options FollowLinks
      */
     JS_SetPropertyStr(ctx, dir, "Copy", JS_NewCFunction(ctx, sys_dir_copy, "Copy", 4));
     /* Delete(path, [recursive], [cancellable])
@@ -6376,6 +6379,7 @@ void bta_sys_init(JSContext *ctx, JSValue global)
      *   told from a callback by being an object, so it may be left out. A
      *   bare command name is looked up on the PATH the child is given -- the
      *   options' `Environment` one when there is one, else the program's
+     *   @options Directory, Environment, Timeout, KillAfter, Stderr, Control
      */
     JS_SetPropertyStr(ctx, exec, "Run",
                       JS_NewCFunction(ctx, sys_exec, "Run", 4));
@@ -6394,6 +6398,7 @@ void bta_sys_init(JSContext *ctx, JSValue global)
      *   options' `Environment` one when there is one, else the program's --
      *   with a relative entry read from `Directory`; one not found there
      *   throws `no such file or directory`
+     *   @options Directory, Environment, Timeout, KillAfter, Stderr, Input
      */
     JS_SetPropertyStr(ctx, exec, "Wait",
                       JS_NewCFunction(ctx, sys_exec_wait, "Wait", 3));
@@ -6507,12 +6512,14 @@ void bta_sys_init(JSContext *ctx, JSValue global)
      *   for a directory. Was `SelectFolder`; the four choosers are named as
      *   the desktop names them: `OpenFile`, `OpenFiles`, `SaveFile`,
      *   `OpenFolder`
+     *   @options Folder, Name, Filters
      */
     JS_SetPropertyStr(ctx, dialog, "OpenFolder",
                       JS_NewCFunctionMagic(ctx, sys_dialog, "OpenFolder", 2,
                                            JS_CFUNC_generic_magic, DLG_FOLDER));
     /* OpenFile(title, [options], callback)
      *   the file chooser, for something that exists
+     *   @options Folder, Name, Filters
      */
     JS_SetPropertyStr(ctx, dialog, "OpenFile",
                       JS_NewCFunctionMagic(ctx, sys_dialog, "OpenFile", 2,
@@ -6521,12 +6528,14 @@ void bta_sys_init(JSContext *ctx, JSValue global)
      *   the file chooser letting several be picked at once: the callback is
      *   handed **an array of paths**, and is not called when the person
      *   cancels. The same options as `OpenFile`
+     *   @options Folder, Name, Filters
      */
     JS_SetPropertyStr(ctx, dialog, "OpenFiles",
                       JS_NewCFunctionMagic(ctx, sys_dialog, "OpenFiles", 2,
                                            JS_CFUNC_generic_magic, DLG_FILES));
     /* SaveFile(title, [options], callback)
      *   the same, for somewhere to write
+     *   @options Folder, Name, Filters
      */
     JS_SetPropertyStr(ctx, dialog, "SaveFile",
                       JS_NewCFunctionMagic(ctx, sys_dialog, "SaveFile", 2,
@@ -6537,6 +6546,7 @@ void bta_sys_init(JSContext *ctx, JSValue global)
      *   `rgb(…)`/`rgba(…)` string — **exactly what
      *   [`Background`](docs/reference/widgets/Widget.md#how-it-looks) and
      *   `Painter.Color` take**
+     *   @options Current
      */
     JS_SetPropertyStr(ctx, dialog, "Color",
                       JS_NewCFunction(ctx, sys_color_dialog, "Color", 3));
@@ -6545,6 +6555,7 @@ void bta_sys_init(JSContext *ctx, JSValue global)
      *   description) when given. Answers a Pango description — **exactly what
      *   [`Font`](docs/reference/widgets/Widget.md#how-it-looks) takes** — or
      *   nothing when the person cancels
+     *   @options Current
      */
     JS_SetPropertyStr(ctx, dialog, "Font",
                       JS_NewCFunction(ctx, sys_font_dialog, "Font", 3));

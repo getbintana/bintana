@@ -398,6 +398,7 @@ static const JSCFunctionListEntry task_props[] = {
      *   `Cancellable` last stops it when raised, and stops every task given
      *   the same one; raised already, `Run` is not called and the task ends
      *   `Cancelled`
+     *   @options Timeout
      */
     JS_CFUNC_DEF("Start",  3, task_start),
     /* Stop([options])
@@ -406,6 +407,7 @@ static const JSCFunctionListEntry task_props[] = {
      *   `this.Cancellable` at once, so a blocking call `Run` handed it
      *   returns; at `KillAfter` every blocking call ends, handed it or not,
      *   as at the `Timeout`. Answers whether there was a live job to ask
+     *   @options KillAfter
      */
     JS_CFUNC_DEF("Stop",   1, task_stop),
     /* Report(value)

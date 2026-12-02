@@ -556,6 +556,7 @@ static const JSCFunctionListEntry network_props[] = {
      *   `"NotAllowed"` or `"Error"`. A real connection, closed at once --
      *   inside a sandbox the desktop portal asks instead. `{ Timeout }` in ms,
      *   default `5000`. The options come before the callback, as everywhere
+     *   @options Timeout
      */
     JS_CFUNC_DEF("Reach", 4, net_reach),
 };

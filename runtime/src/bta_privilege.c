@@ -481,15 +481,17 @@ static const JSCFunctionListEntry privilege_props[] = {
      *   runs a helper project declared in `project.btp`'s `"privileged"` list,
      *   with the platform's consent dialog.  `helper` is a project directory
      *   with a `main`; `args` are its `Application.Arguments`; `options` are
-     *   `Exec`'s (`Timeout`, `Env`, `Dir`).  Answers the same job handle `Exec`
+     *   `Exec.Run`'s (`Directory`, `Environment`, `Timeout` …).  Answers the same job handle `Exec`
      *   does, so `Stop`/`Kill` and the callbacks are the ones the language
      *   already has.  On Windows the helper's output arrives when it exits,
      *   because the unelevated launcher forwards the file UAC let it write
+     *   @options Directory, Environment, Timeout, KillAfter, Stderr, Control
      */
     JS_CFUNC_DEF("Run", 5, js_privilege_run),
     /* Wait(helper, [args], [options]) -> { ExitCode, Output }
      *   the same, run to the end.  It blocks the main loop: use `Run` from a
      *   window, and `Wait` from a console project or a place that can wait
+     *   @options Directory, Environment, Timeout, KillAfter, Stderr, Input
      */
     JS_CFUNC_DEF("Wait", 3, js_privilege_wait),
 };

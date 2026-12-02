@@ -2714,6 +2714,7 @@ static const JSCFunctionListEntry locale_props[] = {
     /* Number(value, [options]) -> string
      *   grouped, with this desktop's separators. As many decimals as the
      *   value has, unless told
+     *   @options Decimals, Group, Currency, Prefix, Suffix, Symbol, Before, Space
      */
     JS_CFUNC_DEF("Number",  2, js_locale_number),
     /* Date(when, [format]) -> string
@@ -2725,12 +2726,14 @@ static const JSCFunctionListEntry locale_props[] = {
     /* Currency(value, [options]) -> string
      *   money, with the symbol where this desktop puts it — which is before
      *   the number in some places and after it in others
+     *   @options Decimals, Group, Prefix, Suffix, Symbol, Before, Space
      */
     JS_CFUNC_DEF("Currency", 2, js_locale_currency),
     /* Parse(text, [options]) -> Decimal or null
      *   a [`Decimal`](docs/reference/globals/Decimal.md), or `null` when the
      *   text is not a number. **`null` and not a throw**: a field being typed
      *   into is not an error. The same format read backwards
+     *   @options Decimals, Group, Currency, Prefix, Suffix, Symbol, Before, Space
      */
     JS_CFUNC_DEF("Parse",   2, js_locale_parse),
     /* Compare(a, b) -> number

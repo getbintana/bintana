@@ -2132,11 +2132,12 @@ void bta_odbc_init(JSContext *ctx, JSValue global)
     /* Odbc(connection, [options]) -> OdbcConnection
      *   connects through an ODBC driver: `connection` is the driver's own
      *   string, `"DSN=name"` or `"Driver={…};Server=…;Database=…"`, passed as
-     *   written; `options` are `{ User, Password, Timeout }` (milliseconds, 10000
+     *   written; `options` are `{ User, Password, Timeout, StatementTimeout }` (milliseconds, 10000
      *   unless told). Never opens a dialog. A failure throws with the driver's
      *   message, its SQLSTATE in `Code` and the engine's number in `Native`. A
      *   build without a driver manager has the name and refuses, naming the
      *   package
+     *   @options User, Password, Timeout, StatementTimeout
      */
     bta_database_driver(ctx, "Odbc", database_odbc, 2);
 }
@@ -2158,11 +2159,12 @@ void bta_odbc_init(JSContext *ctx, JSValue global)
     /* Odbc(connection, [options]) -> OdbcConnection
      *   connects through an ODBC driver: `connection` is the driver's own
      *   string, `"DSN=name"` or `"Driver={…};Server=…;Database=…"`, passed as
-     *   written; `options` are `{ User, Password, Timeout }` (milliseconds, 10000
+     *   written; `options` are `{ User, Password, Timeout, StatementTimeout }` (milliseconds, 10000
      *   unless told). Never opens a dialog. A failure throws with the driver's
      *   message, its SQLSTATE in `Code` and the engine's number in `Native`. A
      *   build without a driver manager has the name and refuses, naming the
      *   package
+     *   @options User, Password, Timeout, StatementTimeout
      */
     bta_database_driver(ctx, "Odbc", database_odbc, 2);
 }

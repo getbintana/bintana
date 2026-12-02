@@ -775,7 +775,7 @@ const TESTS = [
     "RowList", "RowFilter", "Reveal", "PropertyOptions", "CssNode", "TabAction", "Popover", "Image", "Switcher", "Reorder", "Aspect",
     "Removal", "AddMoves", "NumericSetters", "MissingArgs", "StrictArgs",
     "Caption", "LabelWrap", "LabelEllipsize", "ChildRefs", "DragDrop", "Errors", "Component", "Namespace", "FormScope",
-    "CuratedLanguage", "RenamedProperties", "ReferenceHint", "NotAFunction", "LongAppend", "StringSearch", "StyleSameValue", "StyleIsLocal", "StyleNoAccumulation", "Dictionary", "Csv", "Regex", "Bytes", "Hash", "Cipher", "Random", "Gzip", "Zlib", "Zip", "ZipWrite", "Screen", "JsonFiles", "XmlFiles", "XmlWrite", "XmlRecord", "XmlOrder", "XmlSchema", "Keyring", "Log", "Privilege", "Apply", "TimerShorthand", "Terminal", "Console",
+    "CuratedLanguage", "RenamedProperties", "OptionsDeclared", "ReferenceHint", "NotAFunction", "LongAppend", "StringSearch", "StyleSameValue", "StyleIsLocal", "StyleNoAccumulation", "Dictionary", "Csv", "Regex", "Bytes", "Hash", "Cipher", "Random", "Gzip", "Zlib", "Zip", "ZipWrite", "Screen", "JsonFiles", "XmlFiles", "XmlWrite", "XmlRecord", "XmlOrder", "XmlSchema", "Keyring", "Log", "Privilege", "Apply", "TimerShorthand", "Terminal", "Console",
     "Settings", "Parts", "PartSurface", "Timer", "ArgumentRefusals", "Icons", "Font", "Style", "Radius", "Padding", "Shadow", "StyleRule",
     "Toast",
     "ColorButton",
@@ -5788,6 +5788,38 @@ class Form1 extends Form {
         check("...and Csv splits", out.includes('csv=[["a","b"]]'), out);
         check("...and a Record still serialises", out.includes('record={"name":"x"}'), out);
         Directory.DeleteTree(dir);
+    }
+
+    /* --- OptionsDeclared ----------------------------------------------------
+     *
+     * A member that takes options names its keys with `@options` -- beside it
+     * in the C, or in its JSDoc -- and the runtime publishes them as
+     * `Options`, which is what the IDE offers inside the `{ }` and what
+     * `bintana check` holds a written key to. The description stops before
+     * the tag, so the prose does not end in a list of names.
+     */
+    testOptionsDeclared() {
+        const wait = Widget.Members("Exec").find((m) => m.Name === "Wait");
+        eq("a C member publishes its options",
+           (wait.Options || []).join(), "Directory,Environment,Timeout,KillAfter,Stderr,Input");
+        check("...and its description stops before the tag",
+              !wait.Doc.includes("@options") && wait.Doc.length > 0, wait.Doc.slice(-80));
+        const run = Widget.Members("Exec").find((m) => m.Name === "Run");
+        check("...each verb its own: Run has Control and no Input",
+              run.Options.includes("Control") && !run.Options.includes("Input"),
+              JSON.stringify(run.Options));
+
+        const sym = Source.Symbols("/**\n * reads it\n * @options A, B\n * @returns {string}\n */\n" +
+                                   "function f(x, options) {}").find((x) => x.Name === "f");
+        eq("Symbols reads @options out of a JSDoc", sym.Options.join(), "A,B");
+        eq("...beside its description", sym.Doc, "reads it");
+        eq("...and its @returns", sym.Returns, "string");
+        eq("...and an empty list when there is none",
+           Source.Symbols("/** x */\nfunction g() {}").find((x) => x.Name === "g").Options.length, 0);
+
+        const csv = Widget.Members("Csv").find((m) => m.Name === "Parse");
+        check("a member written in JavaScript publishes them too",
+              csv && (csv.Options || []).includes("Separator"), JSON.stringify(csv && csv.Options));
     }
 
     /* --- RenamedProperties --------------------------------------------------

@@ -9773,6 +9773,12 @@
           "Signature": "(values, [options])",
           "Returns": "",
           "Doc": "one row, as an array of strings. A row shorter than there are columns reads `\"\"` for the rest. Clears an on-demand `Count`. **`options` is `{ Key, Parent, Icon, Style }`, and a row with a `Key` is a node**: the first one makes this table a tree, `Parent` is the key of the node it goes under (absent is a root), `Icon` is the picture for its first column — the same one `TreeView.Add` takes — and `Style` the theme class on every cell of the row (`\"heading\"` for a group's), so a node need not be added and then decorated. **For many rows at once, `AddRows`**: one change to the list instead of one per row",
+          "Options": [
+            "Key",
+            "Parent",
+            "Icon",
+            "Style"
+          ],
           "Native": true
         },
         {
@@ -12573,6 +12579,9 @@
           "Signature": "(type, name, [options])",
           "Returns": "string",
           "Doc": "what an event is for, or `null`: the description written above the class row that declares it, walked up the chain like `EventSignature`, since an event is emitted and not defined. `{ Sources: [...] }` reads it from the comment above the raise",
+          "Options": [
+            "Sources"
+          ],
           "Native": true
         },
         {
@@ -12591,6 +12600,9 @@
           "Signature": "(type, name, [options])",
           "Returns": "",
           "Doc": "the same for an **event**: `\"(x, y, button, ctrl, shift)\"`. A name that is both — `ListBox.Select` — is answered by each. `{ Sources: [...] }` reads it from the comment above the raise",
+          "Options": [
+            "Sources"
+          ],
           "Native": true
         },
         {
@@ -12779,7 +12791,13 @@
           "Params": 2,
           "Signature": "(type, [options])",
           "Returns": "{ Name, Kind, Params, Signature, Returns, Doc, Native }[]",
-          "Doc": "**every** public member of anything the name resolves to -- or of the class itself, given instead of a name: one no global holds, such as a part's (`FormPart.New(\"Model\").constructor`) -- each `{ Name, Kind, Params, Signature, Returns, Doc, Native }`, **`Doc` what the member is for** — the description written beside it in the C, or the JSDoc comment above it in JavaScript (rad.js, forms.js, a library read through `Sources`), the text these rows are written from — and **`Native` whether it is written in C**, `Kind` one of `Property`, `ReadOnly`, `Method`, `Static`, **`Returns` what a method or property declares it answers** — the text after the arrow in its signature comment, or in a JSDoc comment's `@returns {T}` (`Bytes`, `string[]`, `{ X, Y, Width, Height }`), `\"\"` when nothing is declared —, and **`Params` the number of arguments it takes, plus `Signature` — the parameter list with the real names: the comment beside a native member's C entry (a control's method, a class static, a global's verb), a class's `static Signatures`, or the parser — over a library's source for a class this process never ran, and over the member's own source for a function written in JavaScript (`Timer.After` is `(delay, tick)`)** — — read off the function value, so a library is checked without anybody writing its arity down. `Widget.Signature` is the better answer where it exists, because it has the names; `-1` means nobody knows, which is every property and every static accessor. **A getter with no setter is `ReadOnly`**, the word `Widget.Member` gives the same name, and a property carries no `Signature`. For a member read out of a source, `Params` is counted from the parser's list by `Function.length`'s rule — the names before the first `[x]` or `...x` — so the same method answers the same count read or built. **It is the one that answers for a class that is not a widget** — `Timer`, `QrCode`, `Package` — where the three above refuse, and it takes a global that is a bag of functions (`File`, `Locale`, `Printer`) as readily as a class. A lower-case name is the class talking to itself and is not listed. **A type no global holds** — `HttpClient`, `HttpServer`, `HttpRequest`, `Connection`, `XmlDocument`, `XmlNode`, the prototypes of what a verb hands back — is answered from its table in the runtime, properties included, and a global class (`Connection`) gains what its driver adds. `options` takes **`All: true`**, which lists the lower-case names too — what a builtin like `String` or `Array` is made of — and **`Own: true`**, which answers only what the class **itself** declares: the question a reference page is written around, since what a class inherits is documented where it is declared — and **`Sources`, an array of source texts**, and **`Forms`, an array of `.form` texts**, for a class that is a lexical binding in a file this process never runs — a library's class, read by an editor that must not execute the project it is editing. The sources are read with the same parser `Source.Symbols` uses, the `extends` chain is followed, and the walk goes back to the class table at the first base the sources do not declare — which is `Form`, and a hundred names. **A class the sources declare wins over a class of the same name in the runtime**, because in a program that uses that library the library's is the class being written. **With `Sources` — even `[]` — a name they do not declare is the runtime's or nobody's**: it resolves against what was on the global object before this program's first file, never against the program running the question, so an editor written in Bintana is not answered out of its own classes and libraries. The event verbs follow the same rule. A form's children are members too, and reading one needs no display: `JS_ParseJSON` and a walk of `children`, paired to the class by the form's own `class` key and not by the file's name. **They are offered for a class that is loaded as well as one only declared**, because a child is an *own property of the instance* and no prototype walk sees one either way. A lower-case child is not a member, a `.form` that does not parse is the loader's complaint rather than this verb's, and an entry that is not a string is refused; a name neither declared nor resolvable names both facts. **The source half answers in the loaded half's words**: a `static` is `Static`, a `get X` alone is `ReadOnly`, a getter with a setter is one `Property`, and a `static get` is a `Static` with `Params` `-1` — what the same class says once it is loaded. See *why there is a fifth verb*",
+          "Doc": "**every** public member of anything the name resolves to -- or of the class itself, given instead of a name: one no global holds, such as a part's (`FormPart.New(\"Model\").constructor`) -- each `{ Name, Kind, Params, Signature, Returns, Doc, Native, Options }`, **`Doc` what the member is for** — the description written beside it in the C, or the JSDoc comment above it in JavaScript (rad.js, forms.js, a library read through `Sources`), the text these rows are written from — **`Options` the keys a member that takes options names with `@options`** (left out when it takes none), what the IDE offers inside its `{ }` — and **`Native` whether it is written in C**, `Kind` one of `Property`, `ReadOnly`, `Method`, `Static`, **`Returns` what a method or property declares it answers** — the text after the arrow in its signature comment, or in a JSDoc comment's `@returns {T}` (`Bytes`, `string[]`, `{ X, Y, Width, Height }`), `\"\"` when nothing is declared —, and **`Params` the number of arguments it takes, plus `Signature` — the parameter list with the real names: the comment beside a native member's C entry (a control's method, a class static, a global's verb), a class's `static Signatures`, or the parser — over a library's source for a class this process never ran, and over the member's own source for a function written in JavaScript (`Timer.After` is `(delay, tick)`)** — — read off the function value, so a library is checked without anybody writing its arity down. `Widget.Signature` is the better answer where it exists, because it has the names; `-1` means nobody knows, which is every property and every static accessor. **A getter with no setter is `ReadOnly`**, the word `Widget.Member` gives the same name, and a property carries no `Signature`. For a member read out of a source, `Params` is counted from the parser's list by `Function.length`'s rule — the names before the first `[x]` or `...x` — so the same method answers the same count read or built. **It is the one that answers for a class that is not a widget** — `Timer`, `QrCode`, `Package` — where the three above refuse, and it takes a global that is a bag of functions (`File`, `Locale`, `Printer`) as readily as a class. A lower-case name is the class talking to itself and is not listed. **A type no global holds** — `HttpClient`, `HttpServer`, `HttpRequest`, `Connection`, `XmlDocument`, `XmlNode`, the prototypes of what a verb hands back — is answered from its table in the runtime, properties included, and a global class (`Connection`) gains what its driver adds. `options` takes **`All: true`**, which lists the lower-case names too — what a builtin like `String` or `Array` is made of — and **`Own: true`**, which answers only what the class **itself** declares: the question a reference page is written around, since what a class inherits is documented where it is declared — and **`Sources`, an array of source texts**, and **`Forms`, an array of `.form` texts**, for a class that is a lexical binding in a file this process never runs — a library's class, read by an editor that must not execute the project it is editing. The sources are read with the same parser `Source.Symbols` uses, the `extends` chain is followed, and the walk goes back to the class table at the first base the sources do not declare — which is `Form`, and a hundred names. **A class the sources declare wins over a class of the same name in the runtime**, because in a program that uses that library the library's is the class being written. **With `Sources` — even `[]` — a name they do not declare is the runtime's or nobody's**: it resolves against what was on the global object before this program's first file, never against the program running the question, so an editor written in Bintana is not answered out of its own classes and libraries. The event verbs follow the same rule. A form's children are members too, and reading one needs no display: `JS_ParseJSON` and a walk of `children`, paired to the class by the form's own `class` key and not by the file's name. **They are offered for a class that is loaded as well as one only declared**, because a child is an *own property of the instance* and no prototype walk sees one either way. A lower-case child is not a member, a `.form` that does not parse is the loader's complaint rather than this verb's, and an entry that is not a string is refused; a name neither declared nor resolvable names both facts. **The source half answers in the loaded half's words**: a `static` is `Static`, a `get X` alone is `ReadOnly`, a getter with a setter is one `Property`, and a `static get` is a `Static` with `Params` `-1` — what the same class says once it is loaded. See *why there is a fifth verb*",
+          "Options": [
+            "Sources",
+            "Forms",
+            "All",
+            "Own"
+          ],
           "Native": true
         },
         {
@@ -14016,6 +14034,9 @@
           "Signature": "(sql, [params], [options])",
           "Returns": "Cursor",
           "Doc": "a [`Cursor`](docs/reference/globals/Database.md): the rows a statement answers, counted, and read a window at a time",
+          "Options": [
+            "Window"
+          ],
           "Native": false
         },
         {
@@ -14242,6 +14263,10 @@
           "Signature": "(text, [options])",
           "Returns": "string[][]",
           "Doc": "the rows of a CSV text, each an array of strings. `options`: `Separator` (one character; `\"\"` or absent finds it among comma, semicolon, tab and vertical bar), `Quote` (default `\"`). A last line break makes no empty row",
+          "Options": [
+            "Separator",
+            "Quote"
+          ],
           "Native": false
         },
         {
@@ -14251,6 +14276,11 @@
           "Signature": "(rows, [options])",
           "Returns": "string",
           "Doc": "rows (arrays of values) as CSV text -- the inverse of `Parse`, named the way `JSON.stringify` and `Xml.Stringify` are. A value is quoted when it holds the separator, the quote, a line break or space at either end; `null` and `undefined` are empty, and a number is written as the language writes it, never in the desktop's format. `options`: `Separator` (default `,`), `Quote`, `LineEnd` (default LF)",
+          "Options": [
+            "Separator",
+            "Quote",
+            "LineEnd"
+          ],
           "Native": false
         }
       ]
@@ -14323,7 +14353,13 @@
           "Params": 2,
           "Signature": "(connection, [options])",
           "Returns": "OdbcConnection",
-          "Doc": "connects through an ODBC driver: `connection` is the driver's own string, `\"DSN=name\"` or `\"Driver={…};Server=…;Database=…\"`, passed as written; `options` are `{ User, Password, Timeout }` (milliseconds, 10000 unless told). Never opens a dialog. A failure throws with the driver's message, its SQLSTATE in `Code` and the engine's number in `Native`. A build without a driver manager has the name and refuses, naming the package",
+          "Doc": "connects through an ODBC driver: `connection` is the driver's own string, `\"DSN=name\"` or `\"Driver={…};Server=…;Database=…\"`, passed as written; `options` are `{ User, Password, Timeout, StatementTimeout }` (milliseconds, 10000 unless told). Never opens a dialog. A failure throws with the driver's message, its SQLSTATE in `Code` and the engine's number in `Native`. A build without a driver manager has the name and refuses, naming the package",
+          "Options": [
+            "User",
+            "Password",
+            "Timeout",
+            "StatementTimeout"
+          ],
           "Native": true
         },
         {
@@ -14669,6 +14705,9 @@
           "Signature": "(title, [options], callback)",
           "Returns": "",
           "Doc": "the desktop's colour chooser, opening on `{ Current }` (a CSS colour) when given -- the shape every dialog here has. Answers an `rgb(…)`/`rgba(…)` string — **exactly what [`Background`](docs/reference/widgets/Widget.md#how-it-looks) and `Painter.Color` take**",
+          "Options": [
+            "Current"
+          ],
           "Native": true
         },
         {
@@ -14678,6 +14717,9 @@
           "Signature": "(title, [options], callback)",
           "Returns": "",
           "Doc": "the desktop's font chooser, opening on `{ Current }` (a Pango description) when given. Answers a Pango description — **exactly what [`Font`](docs/reference/widgets/Widget.md#how-it-looks) takes** — or nothing when the person cancels",
+          "Options": [
+            "Current"
+          ],
           "Native": true
         },
         {
@@ -14687,6 +14729,11 @@
           "Signature": "(title, [options], callback)",
           "Returns": "",
           "Doc": "the file chooser, for something that exists",
+          "Options": [
+            "Folder",
+            "Name",
+            "Filters"
+          ],
           "Native": true
         },
         {
@@ -14696,6 +14743,11 @@
           "Signature": "(title, [options], callback)",
           "Returns": "",
           "Doc": "the file chooser letting several be picked at once: the callback is handed **an array of paths**, and is not called when the person cancels. The same options as `OpenFile`",
+          "Options": [
+            "Folder",
+            "Name",
+            "Filters"
+          ],
           "Native": true
         },
         {
@@ -14705,6 +14757,11 @@
           "Signature": "(title, [options], callback)",
           "Returns": "",
           "Doc": "for a directory. Was `SelectFolder`; the four choosers are named as the desktop names them: `OpenFile`, `OpenFiles`, `SaveFile`, `OpenFolder`",
+          "Options": [
+            "Folder",
+            "Name",
+            "Filters"
+          ],
           "Native": true
         },
         {
@@ -14714,6 +14771,11 @@
           "Signature": "(title, [options], callback)",
           "Returns": "",
           "Doc": "the same, for somewhere to write",
+          "Options": [
+            "Folder",
+            "Name",
+            "Filters"
+          ],
           "Native": true
         }
       ]
@@ -14787,6 +14849,9 @@
           "Signature": "(from, to, [options], [cancellable])",
           "Returns": "",
           "Doc": "a whole tree. A symbolic link inside it is copied as a link, as `cp -R` does; `from` itself may be one. `{ FollowLinks: true }` copies what each link points at instead, for a copy that must stand on its own, and refuses a link that leads back into the copy. A `Cancellable` last stops it part way, leaving what was copied",
+          "Options": [
+            "FollowLinks"
+          ],
           "Native": true
         },
         {
@@ -14814,6 +14879,10 @@
           "Signature": "(path, [options], [cancellable])",
           "Returns": "string[]",
           "Doc": "the **full paths** of the files, sorted. A folder it cannot read throws, as `List` does; one met on the way down is skipped. A `Cancellable` last stops the walk",
+          "Options": [
+            "Pattern",
+            "Recursive"
+          ],
           "Native": true
         },
         {
@@ -14823,6 +14892,10 @@
           "Signature": "(path, [options], [cancellable])",
           "Returns": "string[]",
           "Doc": "the same for the directories",
+          "Options": [
+            "Pattern",
+            "Recursive"
+          ],
           "Native": true
         },
         {
@@ -15009,6 +15082,14 @@
           "Signature": "(argv, [options], [onLine], [onExit])",
           "Returns": "Process",
           "Doc": "starts a child and answers a handle at once: `ProcessId`, `Running`, `ExitCode`, `TimedOut`, `Stop()`, `Kill()`, `Write(text)`, `CloseInput()`. **`argv` is an array, never a shell string.** `onLine(line)` is called per line as the child prints, stdout and stderr merged unless `{ Stderr: \"separate\" }`; `onExit(code)` once both pipes are done, so everything printed has arrived. `options` is told from a callback by being an object, so it may be left out. A bare command name is looked up on the PATH the child is given -- the options' `Environment` one when there is one, else the program's",
+          "Options": [
+            "Directory",
+            "Environment",
+            "Timeout",
+            "KillAfter",
+            "Stderr",
+            "Control"
+          ],
           "Native": true
         },
         {
@@ -15018,6 +15099,14 @@
           "Signature": "(argv, [options], [cancellable])",
           "Returns": "{ ExitCode, Output }",
           "Doc": "runs it and **waits**, answering what it printed: `{ ExitCode, Output }`. It blocks the main loop, so it is for programs that answer in milliseconds -- `msgfmt`, `git rev-parse`, `which` -- and never for one that might sit there; `Input` is the text or `Bytes` the child reads, which is what makes `Exec.Wait([\"sort\"], { Input: text })` a filter. **With no `Timeout` it gives up after 30 s** — a frozen window is no place for a default that never ends — and `Timeout: 0` is the explicit *wait forever*. A `Cancellable` last ends the child when raised, and raised already starts none; in a task, `this.Cancellable` is how `Stop` reaches it. Here as in `Run`, a bare command name is looked up on the PATH the child is given -- the options' `Environment` one when there is one, else the program's -- with a relative entry read from `Directory`; one not found there throws `no such file or directory`",
+          "Options": [
+            "Directory",
+            "Environment",
+            "Timeout",
+            "KillAfter",
+            "Stderr",
+            "Input"
+          ],
           "Native": true
         }
       ]
@@ -15032,6 +15121,13 @@
           "Signature": "([def], [options])",
           "Returns": "",
           "Doc": "`true`/`false`, and SQL's `0`/`1`. Where it starts is `def`: the first argument (`Field.Bool(true)`) or an option (`Field.Bool({ def: true })`), not both",
+          "Options": [
+            "def",
+            "as",
+            "key",
+            "attribute",
+            "always"
+          ],
           "Native": false
         },
         {
@@ -15041,6 +15137,15 @@
           "Signature": "([options])",
           "Returns": "",
           "Doc": "a [`Bytes`](docs/reference/globals/Bytes.md) — a file in a record. Options: `required`, `max` (bytes)",
+          "Options": [
+            "required",
+            "max",
+            "as",
+            "def",
+            "key",
+            "attribute",
+            "always"
+          ],
           "Native": false
         },
         {
@@ -15050,6 +15155,14 @@
           "Signature": "([options])",
           "Returns": "",
           "Doc": "`\"YYYY-MM-DD\"`, checked against the calendar. Options: `required`",
+          "Options": [
+            "required",
+            "as",
+            "def",
+            "key",
+            "attribute",
+            "always"
+          ],
           "Native": false
         },
         {
@@ -15059,6 +15172,16 @@
           "Signature": "([options])",
           "Returns": "",
           "Doc": "`\"YYYY-MM-DDTHH:MM\"` or `\"...:SS\"` — a date and a time — with `Z` or `+HH:MM` when the moment has a zone, kept as written. Options: `required`, `min`, `max` (local time only)",
+          "Options": [
+            "required",
+            "min",
+            "max",
+            "as",
+            "def",
+            "key",
+            "attribute",
+            "always"
+          ],
           "Native": false
         },
         {
@@ -15068,6 +15191,17 @@
           "Signature": "([options])",
           "Returns": "",
           "Doc": "a [`Decimal`](docs/reference/globals/Decimal.md) at a fixed scale. Options: `required`, `min`, `max`, `decimals` (2 by default), `def` (rounded to those places). A value with more places is **rounded** to them, away from zero: an assignment does it in silence, and `Load` says so in `Problems` (`Price: 19.999 has 3 decimal places, the field 2 -- rounded to 20.00`), since the next save writes the rounded value over the file's",
+          "Options": [
+            "required",
+            "min",
+            "max",
+            "decimals",
+            "def",
+            "as",
+            "key",
+            "attribute",
+            "always"
+          ],
           "Native": false
         },
         {
@@ -15077,6 +15211,13 @@
           "Signature": "(values, [def], [options])",
           "Returns": "",
           "Doc": "one of `values`, starting at `def`. Options: `required`",
+          "Options": [
+            "required",
+            "as",
+            "key",
+            "attribute",
+            "always"
+          ],
           "Native": false
         },
         {
@@ -15086,6 +15227,16 @@
           "Signature": "([options])",
           "Returns": "",
           "Doc": "a whole number. Options: `required`, `min`, `max`",
+          "Options": [
+            "required",
+            "min",
+            "max",
+            "as",
+            "def",
+            "key",
+            "attribute",
+            "always"
+          ],
           "Native": false
         },
         {
@@ -15104,6 +15255,15 @@
           "Signature": "(item, [options])",
           "Returns": "",
           "Doc": "an array, each entry through `item` — a `Field` or a `Record` class. Options: `required`, `max`",
+          "Options": [
+            "required",
+            "max",
+            "as",
+            "def",
+            "key",
+            "in",
+            "element"
+          ],
           "Native": false
         },
         {
@@ -15113,6 +15273,17 @@
           "Signature": "([options])",
           "Returns": "",
           "Doc": "a number. Options: `required`, `min`, `max`, `decimals`. **`decimals` rounds the double**, as `Math.round(v * 10^n) / 10^n` does, so a value whose double sits below the half rounds down: `1.005` comes out `1` and `8.575` comes out `8.57`, where `Decimal(\"1.005\").Round(2)` is `1.01`. An amount that has to round the way it is written is a `Field.Decimal`",
+          "Options": [
+            "required",
+            "min",
+            "max",
+            "decimals",
+            "as",
+            "def",
+            "key",
+            "attribute",
+            "always"
+          ],
           "Native": false
         },
         {
@@ -15122,6 +15293,12 @@
           "Signature": "(of, [options])",
           "Returns": "",
           "Doc": "another record: the class, or `() => the class` for a shape that contains itself. Starts at `null`. Options: `required`",
+          "Options": [
+            "required",
+            "as",
+            "def",
+            "key"
+          ],
           "Native": false
         },
         {
@@ -15140,6 +15317,15 @@
           "Signature": "([options])",
           "Returns": "",
           "Doc": "a string. Options: `required`, `max` (characters)",
+          "Options": [
+            "required",
+            "max",
+            "as",
+            "def",
+            "key",
+            "attribute",
+            "always"
+          ],
           "Native": false
         },
         {
@@ -15149,6 +15335,16 @@
           "Signature": "([options])",
           "Returns": "",
           "Doc": "`\"HH:MM\"` or `\"HH:MM:SS\"`. Options: `required`, `min`, `max`",
+          "Options": [
+            "required",
+            "min",
+            "max",
+            "as",
+            "def",
+            "key",
+            "attribute",
+            "always"
+          ],
           "Native": false
         }
       ]
@@ -15244,6 +15440,10 @@
           "Signature": "(path, [options])",
           "Returns": "string[][]",
           "Doc": "the rows of a CSV file, as [`Csv.Parse`](docs/reference/globals/Csv.md) reads them, with the same `options`. **The error names the file**",
+          "Options": [
+            "Separator",
+            "Quote"
+          ],
           "Native": false
         },
         {
@@ -15298,6 +15498,11 @@
           "Signature": "(path, rows, [options])",
           "Returns": "",
           "Doc": "rows as a CSV file, atomically, as `Csv.Stringify` writes them with the same `options`",
+          "Options": [
+            "Separator",
+            "Quote",
+            "LineEnd"
+          ],
           "Native": false
         },
         {
@@ -15597,6 +15802,25 @@
           "Signature": "([options])",
           "Returns": "HttpClient",
           "Doc": "a client with its own session: `BaseUrl`, `Headers`, `Timeout` (ms, `0` waits forever for the callback verbs), `FollowRedirects` (default `true`), `Http1` (default `false`), `Language`, `UserAgent`, `Proxy`, `Auth`, `Cookies`, `IdleTimeout`, `MaxConns`, `MaxPerHost`, `MaxSize` (bytes an answer may hold in memory, 256 MiB unless asked). The options are an object — a bare URL is refused",
+          "Options": [
+            "BaseUrl",
+            "Headers",
+            "Timeout",
+            "FollowRedirects",
+            "Http1",
+            "Language",
+            "UserAgent",
+            "Proxy",
+            "Auth",
+            "Cookies",
+            "IdleTimeout",
+            "MaxConns",
+            "MaxPerHost",
+            "MaxSize",
+            "SocketPath",
+            "Tls",
+            "Log"
+          ],
           "Native": true
         },
         {
@@ -15606,6 +15830,19 @@
           "Signature": "(url, [options], onDone, [onError])",
           "Returns": "{ Running, TimedOut, Url, Method, Stop }",
           "Doc": "no body, like `Get`",
+          "Options": [
+            "Query",
+            "Headers",
+            "Timeout",
+            "FollowRedirects",
+            "ContentType",
+            "Body",
+            "Auth",
+            "Http1",
+            "SaveTo",
+            "Progress",
+            "MaxSize"
+          ],
           "Native": true
         },
         {
@@ -15615,6 +15852,19 @@
           "Signature": "(url, [options], [cancellable])",
           "Returns": "{ Status, Reason, Headers, Body, Url }",
           "Doc": "the blocking `Delete`",
+          "Options": [
+            "Query",
+            "Headers",
+            "Timeout",
+            "FollowRedirects",
+            "ContentType",
+            "Body",
+            "Auth",
+            "Http1",
+            "SaveTo",
+            "Progress",
+            "MaxSize"
+          ],
           "Native": true
         },
         {
@@ -15624,6 +15874,19 @@
           "Signature": "(url, [options], onDone, [onError])",
           "Returns": "{ Running, TimedOut, Url, Method, Stop }",
           "Doc": "the ordinary read. **`{ SaveTo: path }` writes the answer to that file as it arrives**, one block in memory whatever its size: the record then has `Saved` (the path) and `Length` (the bytes written) and an empty `Body`, and nothing is left under any name if it does not finish. A 2xx goes to the file; anything else is answered into `Body` with no file made. `Progress(received, total, handle)` beside it is told how far it got, at most ten times a second and once at the end (`total` `-1` with no declared length), and **`Timeout` is then the silence allowed, not the length** -- a download that keeps arriving is never cut. `Request` takes the same, with any verb but `HEAD`. **`MaxSize`** (256 MiB unless asked, `0` no ceiling) is what `Body` may hold: past it the answer is `Kind: \"TooLarge\"`",
+          "Options": [
+            "Query",
+            "Headers",
+            "Timeout",
+            "FollowRedirects",
+            "ContentType",
+            "Body",
+            "Auth",
+            "Http1",
+            "SaveTo",
+            "Progress",
+            "MaxSize"
+          ],
           "Native": true
         },
         {
@@ -15633,6 +15896,19 @@
           "Signature": "(url, [options], [cancellable])",
           "Returns": "{ Status, Reason, Headers, Body, Url }",
           "Doc": "the blocking `Get`. `SaveTo` and `Progress` as on `Get`; in a task, `Progress` runs on the worker and `this.Report` hands it on",
+          "Options": [
+            "Query",
+            "Headers",
+            "Timeout",
+            "FollowRedirects",
+            "ContentType",
+            "Body",
+            "Auth",
+            "Http1",
+            "SaveTo",
+            "Progress",
+            "MaxSize"
+          ],
           "Native": true
         },
         {
@@ -15642,6 +15918,17 @@
           "Signature": "(url, [options], onDone, [onError])",
           "Returns": "{ Running, TimedOut, Url, Method, Stop }",
           "Doc": "the headers and no body, for *is it there* and *has it changed*",
+          "Options": [
+            "Query",
+            "Headers",
+            "Timeout",
+            "FollowRedirects",
+            "ContentType",
+            "Body",
+            "Auth",
+            "Http1",
+            "MaxSize"
+          ],
           "Native": true
         },
         {
@@ -15651,6 +15938,17 @@
           "Signature": "(url, [options], [cancellable])",
           "Returns": "{ Status, Reason, Headers, Body, Url }",
           "Doc": "the blocking `Head`",
+          "Options": [
+            "Query",
+            "Headers",
+            "Timeout",
+            "FollowRedirects",
+            "ContentType",
+            "Body",
+            "Auth",
+            "Http1",
+            "MaxSize"
+          ],
           "Native": true
         },
         {
@@ -15660,6 +15958,19 @@
           "Signature": "(url, body, [options], onDone, [onError])",
           "Returns": "{ Running, TimedOut, Url, Method, Stop }",
           "Doc": "the same, for part of one",
+          "Options": [
+            "Query",
+            "Headers",
+            "Timeout",
+            "FollowRedirects",
+            "ContentType",
+            "Body",
+            "Auth",
+            "Http1",
+            "SaveTo",
+            "Progress",
+            "MaxSize"
+          ],
           "Native": true
         },
         {
@@ -15669,6 +15980,19 @@
           "Signature": "(url, body, [options], [cancellable])",
           "Returns": "{ Status, Reason, Headers, Body, Url }",
           "Doc": "the blocking `Patch`",
+          "Options": [
+            "Query",
+            "Headers",
+            "Timeout",
+            "FollowRedirects",
+            "ContentType",
+            "Body",
+            "Auth",
+            "Http1",
+            "SaveTo",
+            "Progress",
+            "MaxSize"
+          ],
           "Native": true
         },
         {
@@ -15678,6 +16002,19 @@
           "Signature": "(url, body, [options], onDone, [onError])",
           "Returns": "{ Running, TimedOut, Url, Method, Stop }",
           "Doc": "`body` is text, [`Bytes`](docs/reference/globals/Bytes.md), an object (canonical JSON, `application/json`) or a [`Multipart`](docs/reference/globals/Http.md#uploads)",
+          "Options": [
+            "Query",
+            "Headers",
+            "Timeout",
+            "FollowRedirects",
+            "ContentType",
+            "Body",
+            "Auth",
+            "Http1",
+            "SaveTo",
+            "Progress",
+            "MaxSize"
+          ],
           "Native": true
         },
         {
@@ -15687,6 +16024,19 @@
           "Signature": "(url, body, [options], [cancellable])",
           "Returns": "{ Status, Reason, Headers, Body, Url }",
           "Doc": "the blocking `Post`",
+          "Options": [
+            "Query",
+            "Headers",
+            "Timeout",
+            "FollowRedirects",
+            "ContentType",
+            "Body",
+            "Auth",
+            "Http1",
+            "SaveTo",
+            "Progress",
+            "MaxSize"
+          ],
           "Native": true
         },
         {
@@ -15696,6 +16046,19 @@
           "Signature": "(url, body, [options], onDone, [onError])",
           "Returns": "{ Running, TimedOut, Url, Method, Stop }",
           "Doc": "the same, for a replacement",
+          "Options": [
+            "Query",
+            "Headers",
+            "Timeout",
+            "FollowRedirects",
+            "ContentType",
+            "Body",
+            "Auth",
+            "Http1",
+            "SaveTo",
+            "Progress",
+            "MaxSize"
+          ],
           "Native": true
         },
         {
@@ -15705,6 +16068,19 @@
           "Signature": "(url, body, [options], [cancellable])",
           "Returns": "{ Status, Reason, Headers, Body, Url }",
           "Doc": "the blocking `Put`",
+          "Options": [
+            "Query",
+            "Headers",
+            "Timeout",
+            "FollowRedirects",
+            "ContentType",
+            "Body",
+            "Auth",
+            "Http1",
+            "SaveTo",
+            "Progress",
+            "MaxSize"
+          ],
           "Native": true
         },
         {
@@ -15714,6 +16090,19 @@
           "Signature": "(method, url, [body], [options], onDone, [onError])",
           "Returns": "{ Running, TimedOut, Url, Method, Stop }",
           "Doc": "any verb: `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`; anything else is refused, in the blocking spelling too",
+          "Options": [
+            "Query",
+            "Headers",
+            "Timeout",
+            "FollowRedirects",
+            "ContentType",
+            "Body",
+            "Auth",
+            "Http1",
+            "SaveTo",
+            "Progress",
+            "MaxSize"
+          ],
           "Native": true
         },
         {
@@ -15723,6 +16112,19 @@
           "Signature": "(method, url, [body], [options], [cancellable])",
           "Returns": "{ Status, Reason, Headers, Body, Url }",
           "Doc": "the blocking spelling: answers with the record, **throws** on transport failure — and what it throws carries the same `Kind` and `Status` the callback would have been handed. A `Cancellable` last ends the flight when raised -- in a task, `this.Cancellable` is how `Stop` reaches it",
+          "Options": [
+            "Query",
+            "Headers",
+            "Timeout",
+            "FollowRedirects",
+            "ContentType",
+            "Body",
+            "Auth",
+            "Http1",
+            "SaveTo",
+            "Progress",
+            "MaxSize"
+          ],
           "Native": true
         },
         {
@@ -15732,6 +16134,15 @@
           "Signature": "([options])",
           "Returns": "HttpServer",
           "Doc": "a listener of its own, for a static file server, a local API, a callback endpoint. Everything about it is on [`HttpServer`](docs/reference/globals/HttpServer.md)",
+          "Options": [
+            "Port",
+            "Host",
+            "ServerName",
+            "SocketPath",
+            "Tls",
+            "Allow",
+            "Auth"
+          ],
           "Native": true
         },
         {
@@ -15741,6 +16152,17 @@
           "Signature": "(method, url, [body], [options], onLine, [onDone], [onError])",
           "Returns": "{ Running, TimedOut, Url, Method, Stop }",
           "Doc": "the answer **as it arrives**: `onLine(line, handle)` once per text line, the newline stripped, blank lines included. Method-first like `Request`, so a `POST` whose answer comes in pieces needs no second name. **A line may be 1 MiB**: one that grows past it with no end ends the stream with `Kind: \"TooLarge\"`, and an answer that is not a 2xx is read into `Body` up to `MaxSize`",
+          "Options": [
+            "Query",
+            "Headers",
+            "Timeout",
+            "FollowRedirects",
+            "ContentType",
+            "Body",
+            "Auth",
+            "Http1",
+            "MaxSize"
+          ],
           "Native": true
         }
       ]
@@ -15936,6 +16358,15 @@
           "Signature": "(value, [options])",
           "Returns": "string",
           "Doc": "money, with the symbol where this desktop puts it — which is before the number in some places and after it in others",
+          "Options": [
+            "Decimals",
+            "Group",
+            "Prefix",
+            "Suffix",
+            "Symbol",
+            "Before",
+            "Space"
+          ],
           "Native": true
         },
         {
@@ -15972,6 +16403,9 @@
           "Signature": "(seconds, [options])",
           "Returns": "string",
           "Doc": "a length of time as a clock shows it: `\"0:07\"`, `\"4:05\"`, `\"1:02:03\"` -- minutes and seconds, and hours only when there are some. Rounded to the second; `{ Hundredths: true }` keeps two decimals with this desktop's decimal mark (`\"4:05,27\"`), cut rather than rounded, as a stopwatch reads. A negative length keeps its sign",
+          "Options": [
+            "Hundredths"
+          ],
           "Native": false
         },
         {
@@ -15981,6 +16415,16 @@
           "Signature": "(value, [options])",
           "Returns": "string",
           "Doc": "grouped, with this desktop's separators. As many decimals as the value has, unless told",
+          "Options": [
+            "Decimals",
+            "Group",
+            "Currency",
+            "Prefix",
+            "Suffix",
+            "Symbol",
+            "Before",
+            "Space"
+          ],
           "Native": true
         },
         {
@@ -15990,6 +16434,16 @@
           "Signature": "(text, [options])",
           "Returns": "Decimal or null",
           "Doc": "a [`Decimal`](docs/reference/globals/Decimal.md), or `null` when the text is not a number. **`null` and not a throw**: a field being typed into is not an error. The same format read backwards",
+          "Options": [
+            "Decimals",
+            "Group",
+            "Currency",
+            "Prefix",
+            "Suffix",
+            "Symbol",
+            "Before",
+            "Space"
+          ],
           "Native": true
         },
         {
@@ -16017,6 +16471,10 @@
           "Signature": "(bytes, [options])",
           "Returns": "string",
           "Doc": "a count of bytes as a person reads it: `\"0 B\"`, `\"512 B\"`, `\"1,5 MB\"`, with this desktop's decimal comma and one decimal. Units of 1000 (`kB`, `MB` -- what file managers show); `{ Binary: true }` is units of 1024 (`KiB`, `MiB`); `{ Decimals: n }` another precision",
+          "Options": [
+            "Binary",
+            "Decimals"
+          ],
           "Native": false
         },
         {
@@ -16272,6 +16730,10 @@
           "Signature": "([options], callback)",
           "Returns": "",
           "Doc": "asks whether the internet answers or a captive portal does instead, and calls `callback({ Connectivity, Url, Why })`: `\"Full\"` (it answered 204), `\"Portal\"` with `Url` the sign-in page (a redirect, or another page in its place), `\"Limited\"` (an error status where the internet would have said 204) or `\"None\"` with `Why` the `Http` error kind (`Dns`, `Timeout`, `Refused`…). A plain-HTTP request to `Url` (default Google's `generate_204`), which must answer `204`; `Timeout` in ms, default `5000`. Needs `Http`. The options come before the callback, as everywhere",
+          "Options": [
+            "Url",
+            "Timeout"
+          ],
           "Native": false
         },
         {
@@ -16281,6 +16743,9 @@
           "Signature": "(host, port, [options], callback)",
           "Returns": "",
           "Doc": "whether `host` answers on `port`, which no global property can say: calls `callback(ok, why)` with `why` `\"\"`, `\"NotFound\"` (the name did not resolve), `\"Refused\"`, `\"Unreachable\"`, `\"Timeout\"`, `\"NotAllowed\"` or `\"Error\"`. A real connection, closed at once -- inside a sandbox the desktop portal asks instead. `{ Timeout }` in ms, default `5000`. The options come before the callback, as everywhere",
+          "Options": [
+            "Timeout"
+          ],
           "Native": true
         }
       ]
@@ -16322,6 +16787,12 @@
           "Signature": "(title, [body], [options])",
           "Returns": "string",
           "Doc": "shows a desktop notification and answers its id. With no body, the second argument may be the options: `{ Id, Urgency, Icon, Buttons }`. `Urgency` is `\"Low\"`, `\"Normal\"` (the default), `\"High\"` or `\"Urgent\"`; `Icon` is a theme icon name (the Windows toast uses the shortcut's icon and ignores it); `Buttons` is `[{ Label, Action }]`, where `Label` is prose and `Action` is the key `OnActivate` is handed. Sending again with the same `Id` **replaces** what is showing. The title, body and labels are not looked up in a catalogue -- wrap them in `Locale.Text`. Refused in a project with a `main`, which has no application to send from. On Windows the first send also writes a Start Menu shortcut with the project's `id`, which is what registers the toast's AppUserModelID",
+          "Options": [
+            "Id",
+            "Urgency",
+            "Icon",
+            "Buttons"
+          ],
           "Native": true
         },
         {
@@ -16597,6 +17068,11 @@
           "Signature": "(text, x, y, [options])",
           "Returns": "",
           "Doc": "the text with its top-left corner there, in `Font`. Leaves no path behind. `options` is `{ Width, Markup, Align }` — see below",
+          "Options": [
+            "Width",
+            "Markup",
+            "Align"
+          ],
           "Native": true
         },
         {
@@ -16606,6 +17082,11 @@
           "Signature": "(text, [options])",
           "Returns": "number",
           "Doc": "how tall it would be. A chart asking for a line's height passes `\"0\"`; the same options, so a wrapped or styled run measures as what it will be",
+          "Options": [
+            "Width",
+            "Markup",
+            "Align"
+          ],
           "Native": true
         },
         {
@@ -16615,6 +17096,11 @@
           "Signature": "(text, [options])",
           "Returns": "number",
           "Doc": "how wide it would be, which is how a label is right-aligned",
+          "Options": [
+            "Width",
+            "Markup",
+            "Align"
+          ],
           "Native": true
         },
         {
@@ -17053,7 +17539,15 @@
           "Params": 5,
           "Signature": "(helper, [args], [options], [onLine], [onExit])",
           "Returns": "Exec",
-          "Doc": "runs a helper project declared in `project.btp`'s `\"privileged\"` list, with the platform's consent dialog.  `helper` is a project directory with a `main`; `args` are its `Application.Arguments`; `options` are `Exec`'s (`Timeout`, `Env`, `Dir`).  Answers the same job handle `Exec` does, so `Stop`/`Kill` and the callbacks are the ones the language already has.  On Windows the helper's output arrives when it exits, because the unelevated launcher forwards the file UAC let it write",
+          "Doc": "runs a helper project declared in `project.btp`'s `\"privileged\"` list, with the platform's consent dialog.  `helper` is a project directory with a `main`; `args` are its `Application.Arguments`; `options` are `Exec.Run`'s (`Directory`, `Environment`, `Timeout` …).  Answers the same job handle `Exec` does, so `Stop`/`Kill` and the callbacks are the ones the language already has.  On Windows the helper's output arrives when it exits, because the unelevated launcher forwards the file UAC let it write",
+          "Options": [
+            "Directory",
+            "Environment",
+            "Timeout",
+            "KillAfter",
+            "Stderr",
+            "Control"
+          ],
           "Native": true
         },
         {
@@ -17063,6 +17557,14 @@
           "Signature": "(helper, [args], [options])",
           "Returns": "{ ExitCode, Output }",
           "Doc": "the same, run to the end.  It blocks the main loop: use `Run` from a window, and `Wait` from a console project or a place that can wait",
+          "Options": [
+            "Directory",
+            "Environment",
+            "Timeout",
+            "KillAfter",
+            "Stderr",
+            "Input"
+          ],
           "Native": true
         }
       ]
@@ -18161,8 +18663,8 @@
           "Kind": "Method",
           "Params": 1,
           "Signature": "(text)",
-          "Returns": "{ Name, Kind, Line, Parent, Super, From, Params, End, Doc, Returns }[]",
-          "Doc": "what the text declares — `[{ Name, Kind, Line, Parent, Super, From, Params, End, Doc, Returns }]`, out of the parser and with nothing run. **`Kind` is `\"Class\"`, `\"Function\"`, `\"Method\"`, `\"Static\"`, `\"Getter\"`, `\"Setter\"`, `\"StaticGetter\"`, `\"StaticSetter\"` or `\"Field\"`** (a public instance field of a class, `total = 0;`, with `Parent` the class), or **`\"Assigned\"`** (a function assigned at the top level, named by its target as written — `File.LoadJson`, `Widget.prototype.Dump` — and each function an object literal holds when the literal is assigned there, as `Target.Name`), or **`\"Variable\"`** (each `let`/`const`/`var`, destructured name, `for...of` variable and `catch` binding, at its line) and **`\"Scope\"`** (every function, anonymous ones included, with its `Params` and the lines it spans, `Line` to **`End`**; one that fails to parse spans up to where it broke) — together, what a name can mean where the cursor is — or, in a module, **`\"Export\"`** (one per name it publishes, at its `export`: `Name` the exported name, `default` or `*`, `Parent` the local name it stands for) and **`\"Import\"`** (one per binding, at its `import`: `Name` the local name, `Parent` the name imported, `default` or `*`), each with **`From`**, the specifier, `\"\"` for an export of the file's own — the member kinds are what separates `Value: T` from `Value(): T`, and a property of the class from one of the instance. **`Params` is the parameter list in the spelling a declaration uses** — `(message, [options], ...rest)`, `()` for a member that takes none, `\"\"` for a class — for members and top-level functions, and **it is the function's own**: an arrow in its body or in a default value does not replace it. It is the one answer a host cannot get elsewhere, because ECMAScript discards a parameter's name at parse time and `Function.length` is a lower bound the moment one has a default. **`Super` is the name in a class's `extends`** and `\"\"` for everything else, including an `extends` that is not a bare identifier. **`Doc` is the JSDoc comment touching the declaration** — the text before its first `@tag` — and **`Returns` the type in its `@returns {T}`**, both `\"\"` when there is none; a comment that does not end on the line above or the same line documents nothing. What an editor lists a file with, and the answer a pattern is not allowed to guess at",
+          "Returns": "{ Name, Kind, Line, Parent, Super, From, Params, End, Doc, Returns, Options }[]",
+          "Doc": "what the text declares — `[{ Name, Kind, Line, Parent, Super, From, Params, End, Doc, Returns, Options }]`, out of the parser and with nothing run. **`Kind` is `\"Class\"`, `\"Function\"`, `\"Method\"`, `\"Static\"`, `\"Getter\"`, `\"Setter\"`, `\"StaticGetter\"`, `\"StaticSetter\"` or `\"Field\"`** (a public instance field of a class, `total = 0;`, with `Parent` the class), or **`\"Assigned\"`** (a function assigned at the top level, named by its target as written — `File.LoadJson`, `Widget.prototype.Dump` — and each function an object literal holds when the literal is assigned there, as `Target.Name`), or **`\"Variable\"`** (each `let`/`const`/`var`, destructured name, `for...of` variable and `catch` binding, at its line) and **`\"Scope\"`** (every function, anonymous ones included, with its `Params` and the lines it spans, `Line` to **`End`**; one that fails to parse spans up to where it broke) — together, what a name can mean where the cursor is — or, in a module, **`\"Export\"`** (one per name it publishes, at its `export`: `Name` the exported name, `default` or `*`, `Parent` the local name it stands for) and **`\"Import\"`** (one per binding, at its `import`: `Name` the local name, `Parent` the name imported, `default` or `*`), each with **`From`**, the specifier, `\"\"` for an export of the file's own — the member kinds are what separates `Value: T` from `Value(): T`, and a property of the class from one of the instance. **`Params` is the parameter list in the spelling a declaration uses** — `(message, [options], ...rest)`, `()` for a member that takes none, `\"\"` for a class — for members and top-level functions, and **it is the function's own**: an arrow in its body or in a default value does not replace it. It is the one answer a host cannot get elsewhere, because ECMAScript discards a parameter's name at parse time and `Function.length` is a lower bound the moment one has a default. **`Super` is the name in a class's `extends`** and `\"\"` for everything else, including an `extends` that is not a bare identifier. **`Doc` is the JSDoc comment touching the declaration** — the text before its first `@tag` — and **`Returns` the type in its `@returns {T}`**, both `\"\"` when there is none, and **`Options` the keys its `@options A, B` names**, `[]` when none; a comment that does not end on the line above or the same line documents nothing. What an editor lists a file with, and the answer a pattern is not allowed to guess at",
           "Native": true
         }
       ]
@@ -18358,6 +18860,9 @@
           "Signature": "(data, [options], [cancellable])",
           "Returns": "",
           "Doc": "serialises the message, loads the class's file in a fresh runtime on a fresh thread, builds the class, and calls `Run(msg)`. **Once** — a second `Start` is refused; work that repeats is a new `Task`. A `Cancellable` last stops it when raised, and stops every task given the same one; raised already, `Run` is not called and the task ends `Cancelled`",
+          "Options": [
+            "Timeout"
+          ],
           "Native": true
         },
         {
@@ -18367,6 +18872,9 @@
           "Signature": "([options])",
           "Returns": "",
           "Doc": "**asks** it to end, and enforces `KillAfter` ms later (5000 by default, 0 = at once). Two stages like `Exec`'s guard. Raises `this.Cancellable` at once, so a blocking call `Run` handed it returns; at `KillAfter` every blocking call ends, handed it or not, as at the `Timeout`. Answers whether there was a live job to ask",
+          "Options": [
+            "KillAfter"
+          ],
           "Native": true
         },
         {
@@ -18444,6 +18952,10 @@
           "Signature": "(cond, callback, [options])",
           "Returns": "",
           "Doc": "waits: asks `cond` every 10 ms and runs `callback` once it holds. The test is not over until it has; if it never holds within `ms` (default `5000`) the test fails, saying `what`",
+          "Options": [
+            "Ms",
+            "What"
+          ],
           "Native": false
         }
       ]
@@ -18458,6 +18970,11 @@
           "Signature": "(text, from, to, [font], [options])",
           "Returns": "{ X, Y, Width, Height }[]",
           "Doc": "the rectangles covering those characters: `{ X, Y, Width, Height }`, one per line the range crosses and more than one on a line that changes direction",
+          "Options": [
+            "Width",
+            "Markup",
+            "Align"
+          ],
           "Native": true
         },
         {
@@ -18485,6 +19002,11 @@
           "Signature": "(text, [font], [options])",
           "Returns": "number",
           "Doc": "how tall — one line's height, or the whole block's when it wraps",
+          "Options": [
+            "Width",
+            "Markup",
+            "Align"
+          ],
           "Native": true
         },
         {
@@ -18494,6 +19016,11 @@
           "Signature": "(text, x, y, [font], [options])",
           "Returns": "number",
           "Doc": "which character is at that point, as an index into the text **as it was laid out** — a markup run's tags already consumed. Above the text is `0` and below it is the end",
+          "Options": [
+            "Width",
+            "Markup",
+            "Align"
+          ],
           "Native": true
         },
         {
@@ -18512,6 +19039,11 @@
           "Signature": "(text, [font], [options])",
           "Returns": "string[]",
           "Doc": "the lines it breaks into, as an array — for a caller that will draw them one by one. **Refused with `Markup`** — see below",
+          "Options": [
+            "Width",
+            "Markup",
+            "Align"
+          ],
           "Native": true
         },
         {
@@ -18521,6 +19053,11 @@
           "Signature": "(text, [font], [options])",
           "Returns": "{ Width, Height, Lines }",
           "Doc": "`{ Width, Height, Lines }` in **one** measurement, which is one layout instead of three",
+          "Options": [
+            "Width",
+            "Markup",
+            "Align"
+          ],
           "Native": true
         },
         {
@@ -18539,6 +19076,11 @@
           "Signature": "(text, [font], [options])",
           "Returns": "number",
           "Doc": "how wide it lays out, in pixels",
+          "Options": [
+            "Width",
+            "Markup",
+            "Align"
+          ],
           "Native": true
         }
       ]
@@ -19814,6 +20356,9 @@
           "Signature": "(sql, [params], [options])",
           "Returns": "Cursor",
           "Doc": "a [`Cursor`](docs/reference/globals/Database.md): the rows a statement answers, counted, and read a window at a time",
+          "Options": [
+            "Window"
+          ],
           "Native": false
         },
         {
@@ -20108,6 +20653,19 @@
           "Signature": "(url, [options], onDone, [onError])",
           "Returns": "{ Running, TimedOut, Url, Method, Stop }",
           "Doc": "no body, like `Get`",
+          "Options": [
+            "Query",
+            "Headers",
+            "Timeout",
+            "FollowRedirects",
+            "ContentType",
+            "Body",
+            "Auth",
+            "Http1",
+            "SaveTo",
+            "Progress",
+            "MaxSize"
+          ],
           "Native": true
         },
         {
@@ -20117,6 +20675,19 @@
           "Signature": "(url, [options], [cancellable])",
           "Returns": "{ Status, Reason, Headers, Body, Url }",
           "Doc": "the blocking `Delete`. **With no `Timeout` it gives up after 30 s**, and `{ Timeout: 0 }` waits forever",
+          "Options": [
+            "Query",
+            "Headers",
+            "Timeout",
+            "FollowRedirects",
+            "ContentType",
+            "Body",
+            "Auth",
+            "Http1",
+            "SaveTo",
+            "Progress",
+            "MaxSize"
+          ],
           "Native": true
         },
         {
@@ -20135,6 +20706,19 @@
           "Signature": "(url, [options], onDone, [onError])",
           "Returns": "{ Running, TimedOut, Url, Method, Stop }",
           "Doc": "the ordinary read. **`{ SaveTo: path }` writes the answer to that file as it arrives**, one block in memory whatever its size: the record then has `Saved` (the path) and `Length` (the bytes written) and an empty `Body`, and nothing is left under any name if it does not finish. A 2xx goes to the file; anything else is answered into `Body` with no file made. `Progress(received, total, handle)` beside it is told how far it got, at most ten times a second and once at the end (`total` `-1` with no declared length), and **`Timeout` is then the silence allowed, not the length** -- a download that keeps arriving is never cut. `Request` takes the same, with any verb but `HEAD`. **`MaxSize`** (256 MiB unless asked, `0` no ceiling) is what `Body` may hold: past it the answer is `Kind: \"TooLarge\"`",
+          "Options": [
+            "Query",
+            "Headers",
+            "Timeout",
+            "FollowRedirects",
+            "ContentType",
+            "Body",
+            "Auth",
+            "Http1",
+            "SaveTo",
+            "Progress",
+            "MaxSize"
+          ],
           "Native": true
         },
         {
@@ -20144,6 +20728,19 @@
           "Signature": "(url, [options], [cancellable])",
           "Returns": "{ Status, Reason, Headers, Body, Url }",
           "Doc": "the blocking `Get`. **With no `Timeout` it gives up after 30 s**, and `{ Timeout: 0 }` waits forever. `SaveTo` and `Progress` as on `Get`: the download goes to the file, `Progress` is called on this thread -- in a task, `this.Report` hands it to the window -- and the 30 s are then 30 s with nothing arriving",
+          "Options": [
+            "Query",
+            "Headers",
+            "Timeout",
+            "FollowRedirects",
+            "ContentType",
+            "Body",
+            "Auth",
+            "Http1",
+            "SaveTo",
+            "Progress",
+            "MaxSize"
+          ],
           "Native": true
         },
         {
@@ -20153,6 +20750,17 @@
           "Signature": "(url, [options], onDone, [onError])",
           "Returns": "{ Running, TimedOut, Url, Method, Stop }",
           "Doc": "the headers and no body, for *is it there* and *has it changed*",
+          "Options": [
+            "Query",
+            "Headers",
+            "Timeout",
+            "FollowRedirects",
+            "ContentType",
+            "Body",
+            "Auth",
+            "Http1",
+            "MaxSize"
+          ],
           "Native": true
         },
         {
@@ -20162,6 +20770,17 @@
           "Signature": "(url, [options], [cancellable])",
           "Returns": "{ Status, Reason, Headers, Body, Url }",
           "Doc": "the blocking `Head`. **With no `Timeout` it gives up after 30 s**, and `{ Timeout: 0 }` waits forever",
+          "Options": [
+            "Query",
+            "Headers",
+            "Timeout",
+            "FollowRedirects",
+            "ContentType",
+            "Body",
+            "Auth",
+            "Http1",
+            "MaxSize"
+          ],
           "Native": true
         },
         {
@@ -20243,6 +20862,19 @@
           "Signature": "(url, body, [options], onDone, [onError])",
           "Returns": "{ Running, TimedOut, Url, Method, Stop }",
           "Doc": "the same, for part of one",
+          "Options": [
+            "Query",
+            "Headers",
+            "Timeout",
+            "FollowRedirects",
+            "ContentType",
+            "Body",
+            "Auth",
+            "Http1",
+            "SaveTo",
+            "Progress",
+            "MaxSize"
+          ],
           "Native": true
         },
         {
@@ -20252,6 +20884,19 @@
           "Signature": "(url, body, [options], [cancellable])",
           "Returns": "{ Status, Reason, Headers, Body, Url }",
           "Doc": "the blocking `Patch`. **With no `Timeout` it gives up after 30 s**, and `{ Timeout: 0 }` waits forever",
+          "Options": [
+            "Query",
+            "Headers",
+            "Timeout",
+            "FollowRedirects",
+            "ContentType",
+            "Body",
+            "Auth",
+            "Http1",
+            "SaveTo",
+            "Progress",
+            "MaxSize"
+          ],
           "Native": true
         },
         {
@@ -20261,6 +20906,19 @@
           "Signature": "(url, body, [options], onDone, [onError])",
           "Returns": "{ Running, TimedOut, Url, Method, Stop }",
           "Doc": "`body` is text, [`Bytes`](docs/reference/globals/Bytes.md), an object (canonical JSON, `application/json`) or a [`Multipart`](docs/reference/globals/Http.md#uploads)",
+          "Options": [
+            "Query",
+            "Headers",
+            "Timeout",
+            "FollowRedirects",
+            "ContentType",
+            "Body",
+            "Auth",
+            "Http1",
+            "SaveTo",
+            "Progress",
+            "MaxSize"
+          ],
           "Native": true
         },
         {
@@ -20270,6 +20928,19 @@
           "Signature": "(url, body, [options], [cancellable])",
           "Returns": "{ Status, Reason, Headers, Body, Url }",
           "Doc": "the blocking `Post`. **With no `Timeout` it gives up after 30 s**, and `{ Timeout: 0 }` waits forever",
+          "Options": [
+            "Query",
+            "Headers",
+            "Timeout",
+            "FollowRedirects",
+            "ContentType",
+            "Body",
+            "Auth",
+            "Http1",
+            "SaveTo",
+            "Progress",
+            "MaxSize"
+          ],
           "Native": true
         },
         {
@@ -20288,6 +20959,19 @@
           "Signature": "(url, body, [options], onDone, [onError])",
           "Returns": "{ Running, TimedOut, Url, Method, Stop }",
           "Doc": "the same, for a replacement",
+          "Options": [
+            "Query",
+            "Headers",
+            "Timeout",
+            "FollowRedirects",
+            "ContentType",
+            "Body",
+            "Auth",
+            "Http1",
+            "SaveTo",
+            "Progress",
+            "MaxSize"
+          ],
           "Native": true
         },
         {
@@ -20297,6 +20981,19 @@
           "Signature": "(url, body, [options], [cancellable])",
           "Returns": "{ Status, Reason, Headers, Body, Url }",
           "Doc": "the blocking `Put`. **With no `Timeout` it gives up after 30 s**, and `{ Timeout: 0 }` waits forever",
+          "Options": [
+            "Query",
+            "Headers",
+            "Timeout",
+            "FollowRedirects",
+            "ContentType",
+            "Body",
+            "Auth",
+            "Http1",
+            "SaveTo",
+            "Progress",
+            "MaxSize"
+          ],
           "Native": true
         },
         {
@@ -20306,6 +21003,19 @@
           "Signature": "(method, url, [body], [options], onDone, [onError])",
           "Returns": "{ Running, TimedOut, Url, Method, Stop }",
           "Doc": "any verb: `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`; anything else is refused, in the blocking spelling too",
+          "Options": [
+            "Query",
+            "Headers",
+            "Timeout",
+            "FollowRedirects",
+            "ContentType",
+            "Body",
+            "Auth",
+            "Http1",
+            "SaveTo",
+            "Progress",
+            "MaxSize"
+          ],
           "Native": true
         },
         {
@@ -20315,6 +21025,19 @@
           "Signature": "(method, url, [body], [options], [cancellable])",
           "Returns": "{ Status, Reason, Headers, Body, Url }",
           "Doc": "the blocking spelling: answers with the record, **throws** on transport failure — and what it throws carries the same `Kind` and `Status` the callback would have been handed. **With no `Timeout` it gives up after 30 s**, and `{ Timeout: 0 }` waits forever. A `Cancellable` last ends the flight when raised -- in a task, `this.Cancellable` is how `Stop` reaches it",
+          "Options": [
+            "Query",
+            "Headers",
+            "Timeout",
+            "FollowRedirects",
+            "ContentType",
+            "Body",
+            "Auth",
+            "Http1",
+            "SaveTo",
+            "Progress",
+            "MaxSize"
+          ],
           "Native": true
         },
         {
@@ -20333,6 +21056,17 @@
           "Signature": "(method, url, [body], [options], onLine, [onDone], [onError])",
           "Returns": "{ Running, TimedOut, Url, Method, Stop }",
           "Doc": "the answer **as it arrives**: `onLine(line, handle)` once per text line, the newline stripped, blank lines included. Method-first like `Request`, so a `POST` whose answer comes in pieces needs no second name. **A line may be 1 MiB**: one that grows past it with no end ends the stream with `Kind: \"TooLarge\"`, and an answer that is not a 2xx is read into `Body` up to `MaxSize`",
+          "Options": [
+            "Query",
+            "Headers",
+            "Timeout",
+            "FollowRedirects",
+            "ContentType",
+            "Body",
+            "Auth",
+            "Http1",
+            "MaxSize"
+          ],
           "Native": true
         },
         {
@@ -20374,6 +21108,10 @@
           "Signature": "(status, [body], [options])",
           "Returns": "boolean",
           "Doc": "`body` follows the client's rules — an object serialises as canonical JSON — and `opts` carries `Headers` and `ContentType`. **The second argument is always the body and the third always the options**. Answers `true`; **`false` for a held request that already ended** — the deadline answered first, or the server stopped — since answering after that is an ordinary outcome. **A client that closed its end is noticed only when the answer is written**, so `true` means handed to the connection, not read. A second `Answer` throws",
+          "Options": [
+            "Headers",
+            "ContentType"
+          ],
           "Native": true
         },
         {
@@ -25612,6 +26350,16 @@
               "Signature": "([options])",
               "Returns": "",
               "Doc": "builds the about box, shows it modal, and answers the shown window. The name, version and icon come out of `project.btp` unless given; the summary, copyright and website are shown only when given, and the path of the runtime binary only when `Executable` is true. There is no callback: nothing is asked",
+              "Options": [
+                "Name",
+                "Version",
+                "Title",
+                "Icon",
+                "Summary",
+                "Website",
+                "Copyright",
+                "Executable"
+              ],
               "Native": false
             }
           ],
@@ -25628,6 +26376,12 @@
               "Signature": "(label, onAccept, [options])",
               "Returns": "",
               "Doc": "the whole dialog. The callback takes the trimmed text (as typed, for a `Password`) and, when a checkbox was asked for, whether it was ticked",
+              "Options": [
+                "Title",
+                "Initial",
+                "Option",
+                "Password"
+              ],
               "Native": false
             }
           ],
@@ -25644,6 +26398,11 @@
               "Signature": "(message, onConfirm, [options])",
               "Returns": "",
               "Doc": "builds the dialog, shows it, focuses the cancel button, and answers the shown window. **Returning it is what lets a caller keep a handle** — to move it, or to close it from somewhere else — and almost no caller needs to. `message` is the question; the callback takes no argument, because the only thing it can mean is yes",
+              "Options": [
+                "Title",
+                "Accept",
+                "Cancel"
+              ],
               "Native": false
             }
           ],
@@ -25949,6 +26708,16 @@
               "Signature": "(input, output, [options])",
               "Returns": "",
               "Doc": "starts turning `input` into `output`, whose extension says what it is, and answers the running `Transcode`. `options`: `Bitrate` (the sound's, kbit/s, a lossy format only), `VideoBitrate` (kbit/s), `Width` (pixels across, the picture's shape kept), `At` (for a `.png` or `.jpg`, the second the frame is taken at; refused for anything else), `Overwrite` (write over an output that is there), `OnProgress(seconds, total)` about once a second, `OnDone({ Output, Bytes, Seconds })` once the file is complete, `OnError(message)` when it failed -- the half-written output is deleted then. **What is wrong before converting is thrown here**, before any file is touched: an extension it does not write, a bitrate for a lossless one, an input that is not there, not media, with no sound for a sound file or no picture for a picture, shorter than `At`, an output that is there (without `Overwrite`), an encoder this machine lacks, a runtime without its media part. A running conversion keeps a `main` going until it ends",
+              "Options": [
+                "Bitrate",
+                "VideoBitrate",
+                "Width",
+                "At",
+                "Overwrite",
+                "OnProgress",
+                "OnDone",
+                "OnError"
+              ],
               "Native": false
             },
             {
@@ -25985,6 +26754,9 @@
               "Signature": "(script, exe, [options])",
               "Returns": "",
               "Doc": "compiles the script into the setup executable. Windows only, and it says so anywhere else",
+              "Options": [
+                "Makensis"
+              ],
               "Native": false
             },
             {
@@ -26003,6 +26775,10 @@
               "Signature": "(project, out, [options])",
               "Returns": "",
               "Doc": "writes the installer script from the metainfo, and answers where everything went: `{ Id, Command, Version, Script, Icon, Payload, Note, Setup }`, `Setup` being the setup's default file name, after the application. `options.Files` -- `[{ Extension, Description }]` -- are the file types the installed application opens, and `options.Schemes` -- `[\"myapp\"]` -- the URL schemes; both are registered for the user and removed by the uninstaller, and the file or URL reaches the program as the first of `Application.Arguments`",
+              "Options": [
+                "Files",
+                "Schemes"
+              ],
               "Native": false
             },
             {
@@ -26012,6 +26788,10 @@
               "Signature": "(project, out, [options])",
               "Returns": "",
               "Doc": "copies the payload the script installs into `<out>/payload`",
+              "Options": [
+                "Prefix",
+                "With"
+              ],
               "Native": false
             }
           ],
@@ -26028,6 +26808,15 @@
               "Signature": "(project, out, [options])",
               "Returns": "",
               "Doc": "writes `<id>.metainfo.xml`, `<id>.desktop`, the icon as `<id>.svg\\|png`, a copy of the project and `<id>.json`; answers where each went, and in `Data` the database files the copy carries (`dataFiles`)",
+              "Options": [
+                "Runtime",
+                "RuntimeVersion",
+                "Sdk",
+                "Base",
+                "BaseVersion",
+                "Branch",
+                "FinishArgs"
+              ],
               "Native": false
             }
           ],
@@ -26265,6 +27054,12 @@
               "Signature": "(text, [options])",
               "Returns": "",
               "Doc": "the whole encoder. `text` is a string or `Bytes`; a string is encoded in the narrowest mode that holds all of it, as UTF-8 when that is byte mode, and `Bytes` is byte mode as it stands. Answers a `QrCode`",
+              "Options": [
+                "Ecc",
+                "MinVersion",
+                "MaxVersion",
+                "Mask"
+              ],
               "Native": false
             },
             {
@@ -26292,6 +27087,11 @@
               "Signature": "(p, x, y, side, [options])",
               "Returns": "",
               "Doc": "the symbol onto any [`Painter`](docs/llm/controls.md#painter) — a `DrawingArea`'s frame, a PNG through `Save`, a PDF page. `side` is the whole square **including the quiet zone**, and the modules are laid out inside it",
+              "Options": [
+                "QuietZone",
+                "Ink",
+                "Paper"
+              ],
               "Native": false
             },
             {
@@ -26310,6 +27110,11 @@
               "Signature": "([options])",
               "Returns": "",
               "Doc": "the symbol as an SVG document, one module to a unit of the view box, `shape-rendering=\"crispEdges\"` so no viewer blurs it. Same `QuietZone`, `Ink` and `Paper` options as `Paint`",
+              "Options": [
+                "QuietZone",
+                "Ink",
+                "Paper"
+              ],
               "Native": false
             },
             {
@@ -26319,6 +27124,10 @@
               "Signature": "([options])",
               "Returns": "",
               "Doc": "two rows of modules per line in `█ ▀ ▄` — a console program, and what `tests/qr` reads. `QuietZone`, and `Invert` (`true` draws dark as ink, which is the spelling that scans on a terminal with a dark ground)",
+              "Options": [
+                "QuietZone",
+                "Invert"
+              ],
               "Native": false
             },
             {

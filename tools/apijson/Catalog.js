@@ -91,6 +91,11 @@ function apiMemberList(members) {
         Signature: m.Signature,
         Returns:   m.Returns,
         Doc:       m.Doc,
+        /* The keys an `@options` line declares, for a member that takes them:
+         * what the IDE offers inside the `{ }` and what `bintana check` holds
+         * a written key to. Left out for the rest, so a member that takes no
+         * options reads as it always did. */
+        ...(m.Options && m.Options.length ? { Options: m.Options.slice() } : {}),
         Native:    !!m.Native,
     })).sort((a, b) => a.Name < b.Name ? -1 : a.Name > b.Name ? 1 : 0);
 }

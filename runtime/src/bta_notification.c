@@ -633,6 +633,7 @@ static const JSCFunctionListEntry notification_props[] = {
      *   application to send from. On Windows the first send also writes a
      *   Start Menu shortcut with the project's `id`, which is what registers
      *   the toast's AppUserModelID
+     *   @options Id, Urgency, Icon, Buttons
      */
     JS_CFUNC_DEF("Send", 3, notification_send),
     /* Withdraw(id)
