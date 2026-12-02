@@ -460,6 +460,11 @@ export class PropertyGrid {
          * what `PropGrid_Filter` answers from, since what GTK hands us is a row
          * index and the rows themselves say nothing about which key they edit. */
         this.rowInfo = [];
+        /* The groups' headers, and where each property row is: a header is
+         * GTK's, not a row, so `rowInfo` has none and the header moves to the
+         * first row of its group the filter still shows. */
+        this.headers  = [];
+        this.rowIndex = new Map();
     }
 
     get ide() { return this.designer.ide; }
@@ -534,6 +539,7 @@ export class PropertyGrid {
 
         this.filter = wanted;
         this.designer.workspace.propGrid.Refilter();
+        this.placeHeaders();
     }
 
     /* What the filter lets through: the property's own name, matched anywhere
@@ -543,9 +549,10 @@ export class PropertyGrid {
     }
 
     /*
-     * And what one row of the grid answers, which is what GTK asks us: a property
-     * row when its own name matches, a heading when anything under it does -- so a
-     * group whose every row is filtered out takes its title with it.
+     * And what one row of the grid answers, which is what GTK asks us: a
+     * property row when its own name matches. A heading is GTK's header on a
+     * row and not a row of its own, so `placeHeaders` is what keeps it with the
+     * first property still shown -- and takes it away when none is.
      */
     rowVisible(index) {
         const info = this.rowInfo[index];
@@ -809,37 +816,50 @@ export class PropertyGrid {
         this.editors    = {};
         this.names      = {};
         this.rowInfo    = [];
+        this.headers    = [];
+        this.rowIndex   = new Map();
 
         /*
          * Every row the selection has, whatever is typed in the filter box: the
          * grid is built for a *control* and hidden for a *search*, which is what
          * lets a keystroke cost a question per row instead of a rebuild.
+         *
+         * **A group's heading is not one of its rows.** It is GTK's header on
+         * the first row the filter shows, so it is not selectable, not counted
+         * and not offered as a row; `placeHeaders` puts it there, and moves it
+         * when filtering hides that row.
          */
         for (const group of this.groupsOf(keys)) {
-            if (group.title) this.addHeading(group.title, group.keys);
+            const row = this.rowInfo.length;
             for (const key of group.keys) this.addRow(key);
+            if (group.title)
+                this.headers.push({ title: group.title, keys: group.keys, row });
         }
-
         /* The rows were filtered as they arrived -- GTK asks on insertion -- but
          * only for a row whose content was already in place. Asking once more
-         * over the finished grid costs one pass and owes nothing to that order. */
+         * over the finished grid costs one pass and owes nothing to that order.
+         * The headers go after it: GTK drops them when the filter changes. */
         grid.Refilter();
+        this.placeHeaders();
     }
 
-    /* A heading is a row like any other -- the grid is a list -- wearing the
-     * theme's `heading` for the type and the IDE's own `prop-group` for the
-     * band: a class the theme has no word for, which is what `ide/app.css` is
-     * for.  `HAlign` spans it across the row, since a band narrower than the
-     * list it heads reads as a label that happens to be tinted.
-     * It is shown while anything under it is, which is what `keys` is for. */
-    addHeading(title, keys) {
-        const head = new Label();
-        head.Text   = title;
-        head.Style  = "heading prop-group";
-        head.HAlign = "Fill";
+    /* The header of each group, on the first row the filter still shows. **All
+     * of them are taken away first**: a group whose old row is another group's
+     * new one would otherwise lose the header it just received. The row is an
+     * index into the list, which is property rows and nothing else. */
+    placeHeaders() {
+        const grid = this.designer.workspace.propGrid;
 
-        this.rowInfo.push(keys);      // before Add: GTK filters on insertion
-        this.designer.workspace.propGrid.Add(head);
+        for (const h of this.headers) {
+            if (h.row !== undefined) grid.Header(h.row, "");
+            h.row = undefined;
+        }
+        for (const h of this.headers) {
+            const key = h.keys.find((k) => this.matches(k));
+            if (key === undefined || !this.rowIndex.has(key)) continue;
+            h.row = this.rowIndex.get(key);
+            grid.Header(h.row, h.title, "heading prop-group");
+        }
     }
 
     addRow(key) {
@@ -849,6 +869,7 @@ export class PropertyGrid {
         row.Margin  = 2;
 
         this.rowInfo.push([key]);
+        this.rowIndex.set(key, this.rowInfo.length - 1);
         this.designer.workspace.propGrid.Add(row);   // the row first, then what goes inside it
 
         /* Markup, because a property that is not at its default is shown in

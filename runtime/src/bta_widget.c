@@ -9625,6 +9625,7 @@ bool bta_container_attach(JSContext *ctx, BtaWidget *parent, BtaWidget *child)
         /* Appended, not put: GTK wraps it in a row, which is what gives the
          * highlight and the keyboard navigation. */
         gtk_list_box_append(GTK_LIST_BOX(slot), child->gtk);
+        bta_list_row_added(slot, gtk_widget_get_parent(child->gtk));
     } else if (GTK_IS_GRID(slot)) {
         /* Placed at the end and then re-flowed: a grid's order *is* its layout,
          * so where a child goes follows from how many came before it. */

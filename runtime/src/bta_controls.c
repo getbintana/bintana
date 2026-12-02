@@ -4244,6 +4244,37 @@ static JSValue listbox_set_single(JSContext *ctx, JSValueConst this_val,
     return JS_UNDEFINED;
 }
 
+static JSValue listbox_get_homogeneous(JSContext *ctx, JSValueConst this_val)
+{
+    BtaWidget *w = bta_this(ctx, this_val);
+    if (!w)
+        return JS_EXCEPTION;
+    return JS_NewBool(ctx, bta_list_homogeneous_get(w->inner));
+}
+
+static JSValue listbox_set_homogeneous(JSContext *ctx, JSValueConst this_val,
+                                       JSValueConst val)
+{
+    BtaWidget *w = bta_this(ctx, this_val);
+    if (!w)
+        return JS_EXCEPTION;
+
+    int b = JS_ToBool(ctx, val);
+    if (b < 0)
+        return JS_EXCEPTION;
+    bta_list_homogeneous_set(w->inner, b != 0);
+    return JS_UNDEFINED;
+}
+
+static JSValue listbox_header(JSContext *ctx, JSValueConst this_val,
+                              int argc, JSValueConst *argv)
+{
+    BtaWidget *w = bta_this(ctx, this_val);
+    if (!w)
+        return JS_EXCEPTION;
+    return bta_list_header(ctx, w, GTK_LIST_BOX(w->inner), argc, argv);
+}
+
 static int listbox_count(BtaWidget *w)
 {
     int n = 0;
@@ -4279,13 +4310,14 @@ static void listbox_append(BtaWidget *w, const char *text, const char *key)
     gtk_widget_set_margin_end(label, 4);
     gtk_list_box_append(GTK_LIST_BOX(w->inner), label);
 
-    if (key && *key) {
-        GtkListBoxRow *row = gtk_list_box_get_row_at_index(GTK_LIST_BOX(w->inner),
-                                                           listbox_count(w) - 1);
-        if (row)
-            g_object_set_data_full(G_OBJECT(row), LISTBOX_ROW_KEY,
-                                   g_strdup(key), g_free);
-    }
+    GtkListBoxRow *row = gtk_list_box_get_row_at_index(GTK_LIST_BOX(w->inner),
+                                                       listbox_count(w) - 1);
+    if (row)
+        bta_list_row_added(w->inner, GTK_WIDGET(row));
+
+    if (key && *key && row)
+        g_object_set_data_full(G_OBJECT(row), LISTBOX_ROW_KEY,
+                               g_strdup(key), g_free);
 }
 
 static void listbox_clear(BtaWidget *w)
@@ -4840,11 +4872,26 @@ static const JSCFunctionListEntry listbox_props[] = {
      */
     JS_CGETSET_DEF("ActivateOnSingleClick",
                    listbox_get_single, listbox_set_single),
+    /* Homogeneous
+     *   every row the same height, the tallest one's. Rows keep their content
+     *   and their own requests; this is the size group GTK has no list
+     *   property for. Default `false`
+     */
+    JS_CGETSET_DEF("Homogeneous",
+                   listbox_get_homogeneous, listbox_set_homogeneous),
     /* Add(text, [key])
      *   one row at the end, which is what a list being filled a row at a time
      *   wants. `key` is the application's own name for it
      */
     JS_CFUNC_DEF("Add",    2, listbox_add),
+    /* Header(index, [text], [style])
+     *   the band above that row, or `""` when it has none. Assigning text
+     *   makes it a header GTK lays out across the list, **outside the rows
+     *   `Count` numbers and the selection can reach**; `style` is one or more
+     *   CSS classes, like `Style`, and `""` takes it away. A header is not a
+     *   row: it does not change an index, and it goes when its row does
+     */
+    JS_CFUNC_DEF("Header", 3, listbox_header),
     /* KeyAt(index)
      *   that row's key, without selecting it. **`RangeError`** when there is
      *   no such row

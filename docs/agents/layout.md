@@ -627,3 +627,33 @@ is drawn.
   version broke on a resize, and the reason generalises: **N controls is N
   independent anchoring decisions, no default is right, and getting one wrong is
   invisible at the size the form was drawn at.**
+
+## A list's header and equal rows
+
+**A group heading is not a row.** `ListBox.Header`/`RowList.Header` sit on
+GTK's own `gtk_list_box_row_set_header`, which allocates the widget above its
+row and across the list: it is not selectable, a click never reaches a row, and
+`Count` does not number it. The property grid keeps only the text and puts it
+on the first row each group still shows after a filter; the band's colour is
+`ide/app.css`'s `.prop-group`, and the geometry is GTK's.
+
+Two traps shape this:
+
+- **`gtk_list_box_invalidate_filter` drops every header.** `RowList.Refilter`
+  therefore keeps the text and style on the row and builds the header again
+  after the invalidation (`list_headers_reapply`). A caller that sets a header
+  and then filters must not be surprised by an empty `Header(index)`.
+- **`gtk_list_box_row_set_header` does not take the floating reference every
+  GTK widget is born with.** The header widget is held in the row's own object
+  data with `g_object_unref` as the destroy notify; without that it is gone by
+  the next frame, and the getter answers `""` while a debug read inside the
+  setter still works.
+
+**`Homogeneous` is a vertical `GtkSizeGroup`** kept on the list box's object
+data, never exposed: `ListBox` and `RowList` add each row as it arrives (the
+generic packer calls `bta_list_row_added`), and turning it on adds the rows
+already there. The rows keep their own content and requests; only their heights
+are equal. Turning it off **removes every row from the group before freeing
+it** and queues each row for resize: destroying the group alone left the
+allocated heights in place, measured as rows that stayed even after
+`Homogeneous = false`.

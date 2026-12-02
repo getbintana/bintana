@@ -823,6 +823,8 @@ static gboolean rowlist_filter(GtkListBoxRow *row, gpointer user_data)
  * change. This is the whole of the API on this side, and it is `Refilter` and not
  * `Invalidate` because what one wants is the verb, not GTK's word for the cache.
  */
+static void list_headers_reapply(GtkListBox *lb);
+
 static JSValue rowlist_refilter(JSContext *ctx, JSValueConst this_val,
                                 int argc, JSValueConst *argv)
 {
@@ -831,7 +833,206 @@ static JSValue rowlist_refilter(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
 
     gtk_list_box_invalidate_filter(GTK_LIST_BOX(w->slot));
+    list_headers_reapply(GTK_LIST_BOX(w->slot));
     return JS_UNDEFINED;
+}
+
+/* ------------------------------------------------------- list furniture
+ *
+ * `Header(index, [text], [style])` and `Homogeneous`, the two halves a list
+ * could not ask for. A header is GTK's own: `gtk_list_box_row_set_header`
+ * puts a widget above that row, at the list's width, outside the rows GTK
+ * selects and numbers -- so a click on it reaches no row and `Count` does not
+ * see it. `Homogeneous` is a vertical `GtkSizeGroup` kept here, never exposed
+ * as a GTK object: rows keep their own heights but the tallest one wins.
+ */
+#define LIST_HOMOGENEOUS_KEY "bta-list-homogeneous"
+#define LIST_HEADER_TEXT      "bta-list-header-text"
+#define LIST_HEADER_STYLE     "bta-list-header-style"
+#define LIST_HEADER_WIDGET    "bta-list-header-widget"
+
+/* GTK drops a row's header when its filter is invalidated, so the text and
+ * style are kept on the row and the widget is made again from them. The
+ * widget is held here as well as given to GTK: `gtk_list_box_row_set_header`
+ * stores it without taking the floating reference every widget is born with.
+ */
+static void list_header_apply(GtkListBoxRow *row)
+{
+    gtk_list_box_row_set_header(row, NULL);
+    g_object_set_data(G_OBJECT(row), LIST_HEADER_WIDGET, NULL);
+
+    const char *text = g_object_get_data(G_OBJECT(row), LIST_HEADER_TEXT);
+    if (!text || !*text)
+        return;
+
+    GtkWidget *label = gtk_label_new(text);
+    g_object_ref_sink(label);
+    gtk_label_set_xalign(GTK_LABEL(label), 0.0f);
+    gtk_widget_set_hexpand(label, TRUE);
+    gtk_widget_set_margin_start(label, 12);
+    gtk_widget_set_margin_end(label, 6);
+    gtk_widget_set_margin_top(label, 6);
+    gtk_widget_set_margin_bottom(label, 6);
+
+    const char *style = g_object_get_data(G_OBJECT(row), LIST_HEADER_STYLE);
+    if (style) {
+        char **classes = g_strsplit(style, " ", -1);
+        for (char **c = classes; *c; c++)
+            if (**c)
+                gtk_widget_add_css_class(label, *c);
+        g_strfreev(classes);
+    }
+
+    g_object_set_data_full(G_OBJECT(row), LIST_HEADER_WIDGET, label, g_object_unref);
+    gtk_list_box_row_set_header(row, label);
+}
+
+static void list_headers_reapply(GtkListBox *lb)
+{
+    int n = 0;
+    GtkListBoxRow *row;
+
+    while ((row = gtk_list_box_get_row_at_index(lb, n++)))
+        if (g_object_get_data(G_OBJECT(row), LIST_HEADER_TEXT))
+            list_header_apply(row);
+}
+
+JSValue bta_list_header(JSContext *ctx, BtaWidget *w, GtkListBox *lb,
+                        int argc, JSValueConst *argv)
+{
+    if (argc < 1)
+        return JS_ThrowTypeError(ctx, "%s.Header(index, [text], [style]) needs "
+                                      "a row index",
+                                 w && w->name ? w->name : "list");
+
+    int32_t i;
+    if (!bta_to_int(ctx, argv[0], "Header", &i))
+        return JS_EXCEPTION;
+
+    GtkListBoxRow *row = i < 0 ? NULL : gtk_list_box_get_row_at_index(lb, i);
+
+    /* `argc` is padded to the function's length, so the missing text is
+     * `undefined` and not a smaller count. */
+    if (JS_IsUndefined(argv[1])) {
+        const char *text = row
+            ? g_object_get_data(G_OBJECT(row), LIST_HEADER_TEXT) : NULL;
+        return JS_NewString(ctx, text ? text : "");
+    }
+    if (!row)
+        return JS_ThrowRangeError(ctx, "Header: there is no row %d", i);
+
+    if (JS_IsNull(argv[1]) || JS_IsUndefined(argv[1])) {
+        g_object_set_data(G_OBJECT(row), LIST_HEADER_TEXT, NULL);
+        g_object_set_data(G_OBJECT(row), LIST_HEADER_STYLE, NULL);
+        list_header_apply(row);
+        return JS_UNDEFINED;
+    }
+
+    const char *text = JS_ToCString(ctx, argv[1]);
+    if (!text)
+        return JS_EXCEPTION;
+
+    /* The style is converted before the row is touched, so a bad one leaves
+     * the header as it was: the refusal rule every setter here follows. */
+    char *style = NULL;
+    if (argc > 2 && !JS_IsUndefined(argv[2]) && !JS_IsNull(argv[2])) {
+        const char *s = JS_ToCString(ctx, argv[2]);
+        if (!s) {
+            JS_FreeCString(ctx, text);
+            return JS_EXCEPTION;
+        }
+        style = g_strdup(s);
+        JS_FreeCString(ctx, s);
+    }
+
+    if (*text)
+        g_object_set_data_full(G_OBJECT(row), LIST_HEADER_TEXT,
+                               g_strdup(text), g_free);
+    else
+        g_object_set_data(G_OBJECT(row), LIST_HEADER_TEXT, NULL);
+    g_object_set_data_full(G_OBJECT(row), LIST_HEADER_STYLE, style, g_free);
+    JS_FreeCString(ctx, text);
+    list_header_apply(row);
+    return JS_UNDEFINED;
+}
+
+bool bta_list_homogeneous_get(GtkWidget *slot)
+{
+    return slot && g_object_get_data(G_OBJECT(slot), LIST_HOMOGENEOUS_KEY) != NULL;
+}
+
+void bta_list_row_added(GtkWidget *slot, GtkWidget *row)
+{
+    GtkSizeGroup *group = slot
+        ? g_object_get_data(G_OBJECT(slot), LIST_HOMOGENEOUS_KEY) : NULL;
+
+    if (group && row && GTK_IS_LIST_BOX_ROW(row))
+        gtk_size_group_add_widget(group, row);
+}
+
+void bta_list_homogeneous_set(GtkWidget *slot, bool on)
+{
+    if (!slot)
+        return;
+
+    if (!on) {
+        GtkSizeGroup *group = g_object_get_data(G_OBJECT(slot),
+                                                 LIST_HOMOGENEOUS_KEY);
+        int n = 0;
+        GtkListBoxRow *row;
+
+        while ((row = gtk_list_box_get_row_at_index(GTK_LIST_BOX(slot), n++))) {
+            if (group)
+                gtk_size_group_remove_widget(group, GTK_WIDGET(row));
+            gtk_widget_queue_resize(GTK_WIDGET(row));
+        }
+        g_object_set_data(G_OBJECT(slot), LIST_HOMOGENEOUS_KEY, NULL);
+        gtk_widget_queue_resize(slot);
+        return;
+    }
+    if (bta_list_homogeneous_get(slot))
+        return;
+
+    GtkSizeGroup *group = gtk_size_group_new(GTK_SIZE_GROUP_VERTICAL);
+    g_object_set_data_full(G_OBJECT(slot), LIST_HOMOGENEOUS_KEY, group,
+                           g_object_unref);
+
+    int n = 0;
+    GtkListBoxRow *row;
+    while ((row = gtk_list_box_get_row_at_index(GTK_LIST_BOX(slot), n++)))
+        gtk_size_group_add_widget(group, GTK_WIDGET(row));
+    gtk_widget_queue_resize(slot);
+}
+
+static JSValue rowlist_get_homogeneous(JSContext *ctx, JSValueConst this_val)
+{
+    BtaWidget *w = bta_this(ctx, this_val);
+    if (!w)
+        return JS_EXCEPTION;
+    return JS_NewBool(ctx, bta_list_homogeneous_get(w->slot));
+}
+
+static JSValue rowlist_set_homogeneous(JSContext *ctx, JSValueConst this_val,
+                                       JSValueConst val)
+{
+    BtaWidget *w = bta_this(ctx, this_val);
+    if (!w)
+        return JS_EXCEPTION;
+
+    int b = JS_ToBool(ctx, val);
+    if (b < 0)
+        return JS_EXCEPTION;
+    bta_list_homogeneous_set(w->slot, b != 0);
+    return JS_UNDEFINED;
+}
+
+static JSValue rowlist_header(JSContext *ctx, JSValueConst this_val,
+                              int argc, JSValueConst *argv)
+{
+    BtaWidget *w = bta_this(ctx, this_val);
+    if (!w)
+        return JS_EXCEPTION;
+    return bta_list_header(ctx, w, GTK_LIST_BOX(w->slot), argc, argv);
 }
 
 static void build_rowlist(BtaWidget *w)
@@ -1460,6 +1661,21 @@ static const JSCFunctionListEntry rowlist_props[] = {
      */
     JS_CGETSET_DEF("ActivateOnSingleClick",
                    rowlist_get_single, rowlist_set_single),
+    /* Homogeneous
+     *   every row the same height, the tallest one's. The rows are the widgets
+     *   you put there, each in its own GTK row; this is the size group GTK has
+     *   no list property for. Default `false`
+     */
+    JS_CGETSET_DEF("Homogeneous",
+                   rowlist_get_homogeneous, rowlist_set_homogeneous),
+    /* Header(index, [text], [style])
+     *   the band above that row, or `""` when it has none. Assigning text
+     *   makes it a header GTK lays out across the list, **outside the rows
+     *   `Count` numbers and the selection can reach**; `style` is one or more
+     *   CSS classes, like `Style`, and `""` takes it away. A header is not a
+     *   row: it does not change an index, and it goes when its row does
+     */
+    JS_CFUNC_DEF("Header", 3, rowlist_header),
     /* Refilter()
      *   says the answer to `Filter` may have changed. The whole of the API on
      *   this side — what a handler answers *from* is yours

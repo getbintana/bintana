@@ -5721,6 +5721,24 @@
           "Native": true
         },
         {
+          "Name": "Header",
+          "Kind": "Method",
+          "Params": 3,
+          "Signature": "(index, [text], [style])",
+          "Returns": "",
+          "Doc": "the band above that row, or `\"\"` when it has none. Assigning text makes it a header GTK lays out across the list, **outside the rows `Count` numbers and the selection can reach**; `style` is one or more CSS classes, like `Style`, and `\"\"` takes it away. A header is not a row: it does not change an index, and it goes when its row does",
+          "Native": true
+        },
+        {
+          "Name": "Homogeneous",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "every row the same height, the tallest one's. Rows keep their content and their own requests; this is the size group GTK has no list property for. Default `false`",
+          "Native": true
+        },
+        {
           "Name": "Index",
           "Kind": "Property",
           "Params": -1,
@@ -7175,6 +7193,24 @@
           "Signature": "()",
           "Returns": "",
           "Doc": "selects nothing",
+          "Native": true
+        },
+        {
+          "Name": "Header",
+          "Kind": "Method",
+          "Params": 3,
+          "Signature": "(index, [text], [style])",
+          "Returns": "",
+          "Doc": "the band above that row, or `\"\"` when it has none. Assigning text makes it a header GTK lays out across the list, **outside the rows `Count` numbers and the selection can reach**; `style` is one or more CSS classes, like `Style`, and `\"\"` takes it away. A header is not a row: it does not change an index, and it goes when its row does",
+          "Native": true
+        },
+        {
+          "Name": "Homogeneous",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "every row the same height, the tallest one's. The rows are the widgets you put there, each in its own GTK row; this is the size group GTK has no list property for. Default `false`",
           "Native": true
         },
         {

@@ -1411,6 +1411,16 @@ GtkWidget *bta_child_holder(GtkWidget *child);
  * walk over a slot starts here, so a wrapper GTK puts in between has one place
  * to be looked through. */
 GtkWidget *bta_slot_first_child(GtkWidget *slot);
+/* One row's header, and the size group that makes rows equal -- the two
+ * pieces `ListBox` and `RowList` share (bta_layout.c). `Header` is the method
+ * itself: `index`, then optional text and style. */
+JSValue    bta_list_header(JSContext *ctx, BtaWidget *w, GtkListBox *lb,
+                           int argc, JSValueConst *argv);
+bool       bta_list_homogeneous_get(GtkWidget *slot);
+void       bta_list_homogeneous_set(GtkWidget *slot, bool on);
+/* The hook a list's own insertion path calls after GTK wraps a child in a
+ * row, so a homogeneous list keeps its new row in the group. */
+void       bta_list_row_added(GtkWidget *slot, GtkWidget *row);
 /* How many of ours a slot holds, wrappers looked through -- what an index in
  * `Reorder` is counted against. */
 int        bta_container_count(GtkWidget *slot);

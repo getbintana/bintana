@@ -2867,8 +2867,8 @@ function* p_palette(ide) {
      * this panel.
      */
     const groups = ide.designer.grid.groupsOf(ide.designer.grid.propKeys);
-    eq("a row per property, and a heading per group",
-       ide.PropGrid.Count, ide.designer.grid.propKeys.length + groups.length);
+    eq("a row per property, and a header per group",
+       ide.PropGrid.Count, ide.designer.grid.propKeys.length);
 
     eq("what it is comes first",
        JSON.stringify(groups.map((g) => g.title)),
@@ -3144,20 +3144,26 @@ function* p_palette(ide) {
           editor(ide, "Text").Tooltip === "", editor(ide, "Text").Tooltip);
 
     /*
-     * The headings are rows of the same list, so they have to be *drawn* -- a
-     * heading that measures nothing is a heading nobody sees, and this panel is
-     * 200 px wide with a filter box now sitting above it.
+     * **The headings are headers, not rows.** GTK allocates one above its row,
+     * across the list, so it is not selectable and `Count` does not number it.
+     * Each group's header is on the row where the group starts, and the header
+     * is readable back through the same verb that put it there.
      */
     yield* settled(ide);
-    const rows  = ide.PropGrid.Children;
-    const heads = rows.filter((r) => r instanceof Label);
+    const list  = ide.designer.workspace.propGrid;
+    const rows  = list.Children;
+    const heads = ide.designer.grid.headers.filter((h) => h.row !== undefined);
 
-    eq("every group heading is a row of the list", heads.length, groups.length);
-    check("and each one is drawn",
-          heads.every((h) => h.Bounds().Height > 0),
-          JSON.stringify(heads.map((h) => h.Bounds().Height)));
+    eq("every group has a header on its first row", heads.length, groups.length);
+    check("and the list answers the text it was given",
+          heads.every((h) => list.Header(h.row) === h.title),
+          JSON.stringify(heads.map((h) => [h.row, list.Header(h.row)])));
+    check("a header is not a row of the list",
+          rows.length === ide.designer.grid.propKeys.length &&
+          rows.every((r) => !(r instanceof Label)),
+          `${rows.length} rows and ${ide.designer.grid.propKeys.length} properties`);
     check("with the grid still holding the panel",
-          ide.PropGrid.Bounds().Height > 200, `${ide.PropGrid.Bounds().Height}`);
+          list.Bounds().Height > 200, `${list.Bounds().Height}`);
     check("under a filter box that is on screen",
           ide.PropFind.Bounds().Height > 0 && ide.PropFind.Bounds().Width > 0,
           JSON.stringify(ide.PropFind.Bounds()));
@@ -3200,12 +3206,14 @@ function* p_palette(ide) {
     check("which is a whole word of neither of them",
           shown.some((keys) => keys.includes("GridColumnSpan")),
           JSON.stringify(shown));
-    check("the heading over it comes along, so the row is not orphaned",
-          shown.some((keys) => keys.length > 1 && keys.includes("GridColumnSpan")),
-          JSON.stringify(shown));
+    const colGroup = grid.headers.find((h) => h.keys.includes("GridColumnSpan"));
+    check("the header moves to the first row the filter still shows",
+          !!colGroup && colGroup.row !== undefined &&
+          list.Header(colGroup.row) === colGroup.title,
+          JSON.stringify(colGroup));
 
     eq("nothing was rebuilt: the grid still holds every row it had",
-       ide.PropGrid.Count, wasRows);
+       list.Count, wasRows);
     check("and they are the same editors, not new ones",
           editor(ide, "Text") === wasEditor);
     check("what matched rises to the top, which is what hiding the rest means",

@@ -772,7 +772,7 @@ const TESTS = [
     "CloseVeto",
     "ContextMenu", "Combo", "Spin", "Focus", "Cursor", "Theme", "ThemeWindows", "ThemeForced", "LoadQuiet", "WindowEvents", "MouseCancel", "LongPress", "Gestures", "Record", "Nested", "Database", "DatabaseCursor", "DatabaseOdbc", "Action", "Groups",
     "Toggle", "Switch", "Progress", "Slider", "DecimalBox", "DecimalBoxShown", "Date", "Calendar", "Drawing", "PrintPreview", "Pdf", "Metrics", "Library", "Plugin", "ListMulti", "MenuState", "MenuVisible", "HandlerRemakes",
-    "RowList", "RowFilter", "Reveal", "PropertyOptions", "CssNode", "TabAction", "Popover", "Image", "Switcher", "Reorder", "Aspect",
+    "RowList", "RowFilter", "ListFurniture", "Reveal", "PropertyOptions", "CssNode", "TabAction", "Popover", "Image", "Switcher", "Reorder", "Aspect",
     "Removal", "AddMoves", "NumericSetters", "MissingArgs", "StrictArgs",
     "Caption", "LabelWrap", "LabelEllipsize", "ChildRefs", "DragDrop", "Errors", "Component", "Namespace", "FormScope",
     "CuratedLanguage", "RenamedProperties", "OptionsDeclared", "OptionsRefused", "ReferenceHint", "NotAFunction", "LongAppend", "StringSearch", "StyleSameValue", "StyleIsLocal", "StyleNoAccumulation", "Dictionary", "Csv", "Regex", "Bytes", "Hash", "Cipher", "Random", "Gzip", "Zlib", "Zip", "ZipWrite", "Screen", "JsonFiles", "XmlFiles", "XmlWrite", "XmlRecord", "XmlOrder", "XmlSchema", "Keyring", "Log", "Privilege", "Apply", "TimerShorthand", "Terminal", "Console",
@@ -16170,6 +16170,25 @@ class Form1 extends Form {
         eq("Children sees through GTK's row", list.Children.length, 3);
         check("and returns the widgets, not the rows", list.Children[0] === rows[0]);
 
+        /* A header is GTK's, above its row: not selectable, not another row. */
+        eq("a row has no header by default", list.Header(0), "");
+        list.Header(1, "Grupo", "heading prop-group");
+        eq("the header answers its text", list.Header(1), "Grupo");
+        list.Refilter();
+        eq("and survives a refilter", list.Header(1), "Grupo");
+        eq("and the list still has three rows", list.Count, 3);
+        list.Header(1, "");
+        eq("an empty text takes it away", list.Header(1), "");
+        throws("a header on a missing row is refused",
+               () => list.Header(99, "nowhere"));
+
+        /* Equal heights, kept by the runtime's own size group. */
+        eq("rows are not homogeneous by default", list.Homogeneous, false);
+        list.Homogeneous = true;
+        eq("and can be made equal", list.Homogeneous, true);
+        list.Homogeneous = false;
+        eq("and ragged again", list.Homogeneous, false);
+
         list.Index = 1;
         eq("Index selects a row", list.Index, 1);
         eq("y avisa", this.rowSelects, 1);
@@ -16268,6 +16287,62 @@ class Form1 extends Form {
      * *sets* anything, which is exactly the point, so what proves a row is hidden
      * is that GTK gave it no room.
      */
+    /* --- ListFurniture ------------------------------------------------------
+     *
+     * `Homogeneous` is a size group, so the effect is the spacing between the
+     * rows: with it on, every step down the list is the same; with it off each
+     * row keeps the height it asked for.
+     */
+    testListFurniture() {
+        const list = new RowList();
+        this.Fixed1.Add(list);
+        list.Name = "EvenRows";
+        list.Move(4, 4);
+        list.Resize(180, 200);
+
+        const rows = [];
+        for (const height of [60, 24, 36]) {
+            const row = new Panel();
+            row.Arrangement = "Horizontal";
+            row.Height = height;
+            const label = new Label();
+            label.Text = `fila ${height}`;
+            row.Add(label);
+            list.Add(row);
+            rows.push(row);
+        }
+
+        const steps = () => rows.map((r) => r.Bounds(list).Y);
+
+        until("the rows are laid out", () => rows.every((r) => r.Bounds(list).Height > 0), () => {
+            const was = steps();
+            check("the rows start their own heights",
+                  was[1] - was[0] !== was[2] - was[1], JSON.stringify(was));
+
+            list.Homogeneous = true;
+            until("and become one height", () => {
+                const y = steps();
+                return y[1] - y[0] > 0 && y[1] - y[0] === y[2] - y[1];
+            }, () => {
+                const even = steps();
+                eq("every row steps the same distance",
+                   even[1] - even[0], even[2] - even[1]);
+
+                list.Homogeneous = false;
+                eq("...and says it is off", list.Homogeneous, false);
+                until("and ragged again", () => {
+                    const y = steps();
+                    return y[1] - y[0] !== y[2] - y[1];
+                }, () => {
+                    check("each row keeps its own height when off",
+                          steps()[1] - steps()[0] !== steps()[2] - steps()[1],
+                          JSON.stringify(steps()));
+                    list.Delete();
+                });
+            });
+        });
+    }
+
     /*
      * `Reveal(index)` -- the row into view, which selecting from code does not
      * do and which a list built from a search result needs.
@@ -16949,6 +17024,17 @@ class Form1 extends Form {
         const list = new ListBox();
         list.Items = ["A", "B", "C"];
         list.Index = 2;
+
+        list.Header(1, "Grupo", "heading prop-group");
+        eq("ListBox.Header answers its text", list.Header(1), "Grupo");
+        eq("...and is not a row", list.Count, 3);
+        list.Header(1, "");
+        eq("...and an empty text takes it away", list.Header(1), "");
+        eq("ListBox.Homogeneous starts off", list.Homogeneous, false);
+        list.Homogeneous = true;
+        eq("...and can be turned on", list.Homogeneous, true);
+        list.Homogeneous = false;
+
         const node = list.Serialize();
         eq("the serialiser writes Index", node.properties.Index, 2);
 

@@ -13,18 +13,15 @@
  */
 
 /*
- * The property grid's group heading (`PropertyGrid.addHeading`): the band over
- * the group of rows it names.  It is worn *with* the theme's `heading`, which
- * keeps the type; this is the half the theme has no class for.
+ * The property grid's group heading: the band over the group of rows it
+ * names. It is worn *with* the theme's `heading`, which keeps the type; this
+ * is the half the theme has no class for.
  *
- * The vertical padding is what makes the band as tall as a property row --
- * measured: `3px` left it a 26px strip beside 44px rows, `12` comes out at
- * ~41 beside ~45, which is the likeness the reference keeps (gtk4's widget
- * factory: 37 beside 40) -- so the grid reads as groups of equal rows and not
- * as thin dividers between them.  (The real fix for this is
- * `docs/plans/list-headers-plan.md`.)
+ * **Only the colour is here now.** The room around the text is the list's
+ * `Header`, which GTK allocates above the row it heads and across the list,
+ * so the height is no longer an arithmetic against a property row (3px left a
+ * 26px strip beside 44px rows; 12px came out at 44 beside 45).
  */
 .prop-group {
     background-color: alpha(currentColor, 0.06);
-    padding: 8px;
 }
