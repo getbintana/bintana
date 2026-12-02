@@ -24,6 +24,13 @@ three controls, a handler, a run -- and what got in the way.
   display means now (`Inhibit` is `{ Active: false }`, as documented), with
   their arguments checked as in a window. `HasIcon(3)` and
   `OnSecondInstance = 5` are refused in the graphical host too.
+- **A `main` that calls a graphical global is told what it needs.** `Dialog`,
+  `Screen`, `Clipboard`, `Printer`, `Tray`, `Notification`, `Popover`, `Probe`,
+  `Media`, `AudioPlayer`, `Video`, `PdfDocument` and the drawing globals are
+  still names in the console host -- `bintana check` must not call them
+  undeclared -- but their members now refuse with "needs a display -- run it
+  with bintana-gui" (or GStreamer, poppler, the drawing module) instead of
+  `TypeError: not a function`.
 - **What the language does not have says what to write instead**: `Promise`,
   `console`, `fetch`, `atob`/`btoa`, `performance`, `require`, `process`,
   `window`, `document`, `localStorage`, the typed arrays and more have rows in

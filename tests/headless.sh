@@ -879,6 +879,20 @@ for host in "$BINTANA_CORE" "$BINTANA"; do
 done
 [[ $nd_ok == 1 ]] && echo "Application answers the same with no display in both hosts"
 
+# The graphical globals a `main` still has -- Dialog, Screen, Clipboard,
+# Printer, Tray, Notification, Popover -- are objects whose members refuse with
+# what they need and the host that has it, not `TypeError: not a function`.
+# The fixture runs only in the core: the graphical host would open the dialogs.
+gn_ok=1
+if ! "$BINTANA_CORE" tests/headless/projects/guinames >"$tmp/gn.out" 2>"$tmp/gn.err" ||
+   ! diff -u tests/headless/projects/guinames/expected.txt "$tmp/gn.out" >"$tmp/gn.diff"; then
+    echo "a main asking for a graphical global is not told what it needs:" >&2
+    cat "$tmp/gn.diff" "$tmp/gn.err" >&2
+    gn_ok=0
+    fail=1
+fi
+[[ $gn_ok == 1 ]] && echo "a main that asks for a graphical global is told what it needs"
+
 # --- What the language does not have, named by check ------------------------
 #
 # Every name in Runtime.Replacements is reported with its replacement --

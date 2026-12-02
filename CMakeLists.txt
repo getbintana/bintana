@@ -878,6 +878,7 @@ set(BTA_HEADLESS_SOURCES
         ${BTA_NOTIFICATION_SOURCE}
         ${PRELUDE_H}
         ${OPTIONS_H}
+        ${SIGNATURES_H}
     )
     if(WIN32)
         # `Desktop.Shortcut` and `Notification` share one WinRT/COM backend;

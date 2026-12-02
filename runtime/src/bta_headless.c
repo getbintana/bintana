@@ -26,6 +26,7 @@
  */
 #include "bta.h"
 #include "bta_prelude.h"
+#include "bta_signatures.h"
 
 #include <errno.h>
 #include <locale.h>
@@ -282,8 +283,10 @@ static bool eval_file(JSContext *ctx, const char *path)
  * `lib/check` asks `Runtime.Globals()` what a program may write. A project
  * that names `Printer` must not be told the name does not exist because the
  * console host has no window: the names are the same surface, and the verb
- * behind one is what refuses. Empty objects are enough for the name pass;
- * Phase 3 replaces each with the sentence its call refuses with.
+ * behind one is what refuses. Each member the signatures know is a function
+ * (or a property getter) that says what it needs -- a display, GStreamer, the
+ * drawing module, poppler -- and the host that has it, rather than a
+ * `TypeError: not a function` with nothing in it.
  *
  * **Only what needs a display, GStreamer or poppler is here.** `Http`,
  * `Database`, `Task`, `Zip`, `Random`, `Desktop` and the rest of what a
@@ -313,10 +316,72 @@ void bta_strict_init(JSContext *ctx, JSValueConst global)
                       JS_NewCFunction(ctx, headless_strict_seal, "strictSeal", 1));
 }
 
+/* What the call needs that this host does not have. The member is named by
+ * the caller's own sentence, so a `Screen.Width` read and a `Dialog.OpenFile`
+ * call each say which one was asked for. */
+static const char *gui_stub_why(const char *owner)
+{
+    if (g_str_equal(owner, "Media") || g_str_equal(owner, "AudioPlayer") ||
+        g_str_equal(owner, "Video"))
+        return "needs GStreamer and the media part -- run it with bintana-gui";
+    if (g_str_equal(owner, "PdfDocument"))
+        return "needs poppler -- run it with bintana-gui";
+    if (g_str_equal(owner, "Bitmap") || g_str_equal(owner, "Drawing") ||
+        g_str_equal(owner, "Painter"))
+        return "needs the drawing module, which this host does not load on its own";
+    return "needs a display -- run it with bintana-gui";
+}
+
+static JSValue gui_stub_refuse(JSContext *ctx, JSValueConst this_val,
+                               int argc, JSValueConst *argv, int magic,
+                               JSValueConst *data)
+{
+    const char *who = JS_ToCString(ctx, data[0]);
+    const char *why = JS_ToCString(ctx, data[1]);
+    JSValue     e   = JS_ThrowTypeError(ctx, "%s: %s", who ? who : "this verb",
+                                        why ? why : "this host cannot answer it");
+
+    if (who) JS_FreeCString(ctx, who);
+    if (why) JS_FreeCString(ctx, why);
+    return e;
+}
+
+/* One member of a stub global: a method that refuses, or a property whose
+ * getter does. Both carry `Owner.Member` and the reason as function data, so
+ * the names are the signatures' and not a list written twice here. */
+static void gui_stub_member(JSContext *ctx, JSValue obj, const char *owner,
+                            const BtaSignature *sig, const char *why)
+{
+    if (sig->kind == BTA_SIG_EVENT)
+        return;
+
+    char   *who  = g_strdup_printf("%s.%s", owner, sig->member);
+    JSValue data[2] = { JS_NewString(ctx, who), JS_NewString(ctx, why) };
+    JSValue fn   = JS_NewCFunctionData(ctx, gui_stub_refuse, 0, 0, 2, data);
+    JSValue set  = sig->kind == BTA_SIG_PROPERTY
+                 ? JS_NewCFunctionData(ctx, gui_stub_refuse, 1, 0, 2, data)
+                 : JS_UNDEFINED;
+
+    JS_FreeValue(ctx, data[0]);
+    JS_FreeValue(ctx, data[1]);
+    g_free(who);
+
+    if (sig->kind == BTA_SIG_PROPERTY) {
+        JSAtom atom = JS_NewAtom(ctx, sig->member);
+
+        JS_DefinePropertyGetSet(ctx, obj, atom, fn, set,
+                                JS_PROP_CONFIGURABLE | JS_PROP_ENUMERABLE);
+        JS_FreeAtom(ctx, atom);
+    } else {
+        JS_SetPropertyStr(ctx, obj, sig->member, fn);
+    }
+}
+
 static void install_gui_stubs(JSContext *ctx, JSValueConst global)
 {
     for (size_t i = 0; i < G_N_ELEMENTS(GUI_GLOBALS); i++) {
-        JSValue existing = JS_GetPropertyStr(ctx, global, GUI_GLOBALS[i]);
+        const char *owner = GUI_GLOBALS[i];
+        JSValue existing = JS_GetPropertyStr(ctx, global, owner);
         bool    present  = !JS_IsUndefined(existing) && !JS_IsException(existing);
 
         if (JS_IsException(existing))
@@ -325,9 +390,16 @@ static void install_gui_stubs(JSContext *ctx, JSValueConst global)
         if (present)
             continue;
 
-        /* Names a check reads, not objects a program uses. A run replaces the
-         * drawing ones with getters that load the module. */
-        JS_SetPropertyStr(ctx, global, GUI_GLOBALS[i], JS_NewObject(ctx));
+        JSValue     obj  = JS_NewObject(ctx);
+        const char *why  = gui_stub_why(owner);
+
+        for (size_t k = 0; k < G_N_ELEMENTS(bta_signatures); k++)
+            if (g_str_equal(bta_signatures[k].owner, owner))
+                gui_stub_member(ctx, obj, owner, &bta_signatures[k], why);
+
+        /* A run replaces the drawing and media ones with getters that load
+         * the part; `check` reads the names and calls nothing. */
+        JS_SetPropertyStr(ctx, global, owner, obj);
     }
 }
 

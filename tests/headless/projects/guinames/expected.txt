@@ -1,0 +1,9 @@
+Dialog.OpenFile: needs a display -- run it with bintana-gui
+Screen.Monitors: needs a display -- run it with bintana-gui
+Screen.Width: needs a display -- run it with bintana-gui
+Screen.Width: needs a display -- run it with bintana-gui
+Clipboard.Copy: needs a display -- run it with bintana-gui
+Printer.Names: needs a display -- run it with bintana-gui
+Tray.Show: needs a display -- run it with bintana-gui
+Notification.Send: needs a display -- run it with bintana-gui
+Popover.Show: needs a display -- run it with bintana-gui

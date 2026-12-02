@@ -276,10 +276,12 @@ fake in place and must not dispatch at all.
 **What is deliberately a stub.** `Dialog`, `Screen`, `Clipboard`, `Printer`,
 `Tray`, `Notification`, `Popover`, `Probe`, `Media`, `AudioPlayer`, `Video`,
 `PdfDocument` and -- until the drawing module loads -- `Bitmap`, `Drawing` and
-`Painter` are **empty objects**, so `Runtime.Globals()` answers the same
-names the graphical host has and a check does not report a false "not
-declared". A project that calls one gets a `TypeError` today; Phase 3 replaces
-each with its refusal sentence. The widget classes are not stubs in the binary:
+`Painter` are objects whose **members refuse**, so `Runtime.Globals()` answers
+the same names the graphical host has, a check does not report a false "not
+declared", and a call says what it needs -- a display, GStreamer, the drawing
+module, poppler -- and the host that has it, instead of `TypeError: not a
+function`. The member list is the generated `bta_signatures` table, not a
+second list written by hand. The widget classes are not stubs in the binary:
 they do not exist until `check` loads the metadata; then `widget-meta.js`
 installs names that throw on construction and answer the metadata questions.
 
