@@ -6220,7 +6220,9 @@ GLOBAL.Record = class Record {
      * Two of the three in this tree do, and being able to see which is the point.
      */
     /**
-     * **the report of one `Load`**: what the file said that could not be taken
+     * **the report of one `Load`**: what the file said that could not be
+     * taken, `[]` when everything fit. It stays on the record and nothing
+     * clears it; what the record holds *now* is `Validate()`
      */
     get Problems() { return Record.#fileProblems(this, ""); }
 
@@ -6381,7 +6383,10 @@ GLOBAL.Record = class Record {
      */
     /**
      * a record from a file's object, read **leniently**: what fits is taken and
-     * what does not is reported in `Problems`
+     * what does not is reported in the record's `Problems`. **Nothing throws
+     * for a field that does not fit** -- a file an older version of the
+     * program wrote still opens -- so read `Problems` right after, when what
+     * the file lost matters
      */
     static Load(json) {
         const rec = new this();
