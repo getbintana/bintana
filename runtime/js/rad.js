@@ -4278,6 +4278,25 @@ GLOBAL.Dictionary = {
         const held = dictionaryBag(bag, "Has");
         return held ? hasOwn.call(held, key) : false;
     },
+
+    /*
+     * The reading half of `Has`. `bag[key]` with a key that came from outside
+     * -- a column name, a word typed, a key in a file -- answers what every
+     * object inherits for the names `Object.prototype` has: `bag["constructor"]`
+     * is a function, and a lookup table read that way hands it to whatever
+     * expected a value. Asked of the second audit (2026-12-02) as a
+     * null-prototype `Dictionary.New()`, which would have guarded only the
+     * bags made with it and none that `JSON.parse` or a `.form` hands over.
+     */
+    /**
+     * the value the bag itself holds under `key`, or `undefined` -- never one
+     * every object inherits (`bag["constructor"]`)
+     * @returns {any}
+     */
+    Get(bag, key) {
+        const held = dictionaryBag(bag, "Get");
+        return held && hasOwn.call(held, key) ? held[key] : undefined;
+    },
 };
 
 /* ------------------------------------------------------------------------

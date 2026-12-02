@@ -20359,6 +20359,16 @@ class Form1 extends Form {
         eq("2 != 2 is false", looseNot(2, 2), false);
         eq("== compiles", at("let a = 1; a == 2 || a != 3;"), "compiles");
 
+        /* `var` is refused where it declares, whichever road: let and const
+         * are the two words. A property called `var` is still a name. */
+        const VAR_SAID = "SyntaxError: var is not available: use let, or const for a name that does not change";
+        for (const [src, col] of [["var x = 1;", 1], ["for (var i = 0; i < 1; i++) {}", 6],
+                                  ["for (var k in {}) {}", 6], ["for (var k of []) {}", 6],
+                                  ["function f() { var y; }", 16]])
+            eq(`var is refused, at the word: ${src}`, at(src), `1:${col} ${VAR_SAID}`);
+        eq("...and a property named var is not a declaration",
+           at("const o = { var: 1 }; o.var = 2;"), "compiles");
+
         /*
          * **The global number readers, which converted text first**:
          * `isNaN("x")` was true and `isFinite(" ")` true. `Number.isNaN` and
@@ -20902,6 +20912,11 @@ class Form1 extends Form {
         /* `key in bag` would say true here, and would be answering about the
          * prototype rather than about the data. */
         check("Has does not look at the prototype", !Dictionary.Has(bag, "toString"));
+        eq("Get reads what the bag holds", Dictionary.Get(bag, "Width"), 90);
+        eq("...a false is a value, not an absence", Dictionary.Get(bag, "Enabled"), false);
+        eq("...and not what every object inherits", Dictionary.Get(bag, "constructor"), undefined);
+        eq("...nor from a bag JSON made", Dictionary.Get(JSON.parse('{"a":1}'), "toString"), undefined);
+        eq("...and nothing from no bag", Dictionary.Get(null, "Width"), undefined);
 
         /* The pairs, with their halves named -- KeyValuePair, Map.Entry,
          * Association.  It does not destructure, which is the whole cost. */

@@ -1051,9 +1051,9 @@ names for both classes. `tests/widgets`' namespace test is the one that says so:
 the root class names `Down` and the namespaced one `Bump`, and with the file
 ignored the root's setter answers *ReferenceError: Down is not defined*.
 
-### 28. `==` is `===`, and `__proto__` and `using` are refused
+### 28. `==` is `===`, and `__proto__`, `using` and `var` are refused
 
-`JS_SetCuratedSyntax(rt, true)`, which `bta_new_context` calls, changes three
+`JS_SetCuratedSyntax(rt, true)`, which `bta_new_context` calls, changes four
 things in the parser:
 
 - **`==` and `!=` compile to `===` and `!==`** (`OP_strict_eq`,
@@ -1082,6 +1082,12 @@ things in the parser:
   is. `using` as a name is still a name; `DisposableStack`,
   `AsyncDisposableStack` and `SuppressedError` went from the global object with
   rows.
+- **`var`** (2026-12-02), a `SyntaxError` at the word -- asked where the
+  caller still stands on it (a statement, a `for` head, `for (var x in/of`),
+  and again in `js_parse_var` for `export var`, which has read past it and so
+  points at the name. Function scope, hoisting and a second declaration of the
+  same name accepted are the traps; `let` and `const` are the two words, and
+  nothing in this tree wrote `var`. A property called `var` is a name.
 
 **A switch and not unconditional, unlike patches 5 and 13**, because upstream's
 own tests rely on `==` converting: unconditional, the fork's `make test` would

@@ -104,6 +104,14 @@ three controls, a handler, a run -- and what got in the way.
   `Runtime.Version` is no longer a pair to tell apart by reading. Each old
   name refuses naming the new one, a read of `Application.RuntimeVersion`
   included.
+- **`var` is refused**, a `SyntaxError` at the word: `let`, or `const` for a
+  name that does not change. Nothing in this tree used it; function scope,
+  hoisting and a second declaration of one name were all it added (fork
+  patch 28, under the same switch as `==`, `__proto__` and `using`).
+- **`Dictionary.Get(bag, key)`**, the reading half of `Has`: the value the bag
+  itself holds, or `undefined` -- never what every object inherits, as
+  `bag["constructor"]` is. For a key that comes from outside the program, on
+  any bag, whatever made it.
 - **A regular expression literal is a pattern for `Regex`, and runs nothing on
   its own.** `new Regex(/\d+\.\d+/i)` takes a literal -- no backslash doubled,
   `i`/`m`/`s`/`u` as the options -- and `new Regex(text)` stays for a pattern

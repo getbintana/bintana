@@ -14740,6 +14740,15 @@
           "Native": false
         },
         {
+          "Name": "Get",
+          "Kind": "Method",
+          "Params": 2,
+          "Signature": "(bag, key)",
+          "Returns": "any",
+          "Doc": "the value the bag itself holds under `key`, or `undefined` -- never one every object inherits (`bag[\"constructor\"]`)",
+          "Native": false
+        },
+        {
           "Name": "Has",
           "Kind": "Method",
           "Params": 2,

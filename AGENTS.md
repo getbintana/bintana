@@ -327,9 +327,11 @@ Each of these was paid for; the evidence is in the linked file.
 **The language** ([`quickjs.md`](docs/agents/quickjs.md)):
 
 - Most of `Object` is gone (`Object.assign`, `keys`, `freeze` …), as are
-  `RegExp` (use `Regex`), `Promise`, `async`, `await`, `import()` and
-  `localeCompare` (use `Locale.Compare`). Use `Dictionary.Has(bag, key)` (inside
-  the prelude, `hasOwn.call`), never `key in bag`, which answers for `toString`.
+  `RegExp` (use `Regex`; a literal `/x/` is only its pattern, `new Regex(/x/)`),
+  `Promise`, `async`, `await`, `import()`, `var` and `localeCompare` (use
+  `Locale.Compare`). Use `Dictionary.Has(bag, key)` and `Dictionary.Get(bag,
+  key)` (inside the prelude, `hasOwn.call`), never `key in bag` or `bag[key]`
+  with a key from outside, which answer for `toString` and `constructor`.
 - **The prelude is two blocks** (`rad.js`, `forms.js`): a helper declared in
   either is private, and a global is published by assignment. What crosses goes
   through `__prelude__`, `preludeHooks` and `formsHooks`; see
