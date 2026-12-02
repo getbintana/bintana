@@ -155,14 +155,14 @@ function report(css, all, json) {
     const clean = new Regex(/\/\*[\s\S]*?\*\//g).Replace(css, " ");
     const sels  = [];
     for (const m of new Regex(/([^{}]+)\{/).Matches(clean))
-        for (const one of m.Groups[1].split(","))
+        for (const one of m.Group(1).split(","))
             sels.push(one.trim());
 
     if (all) {
         const count = new Map();
         for (const sel of sels)
             for (const m of new Regex(/\.([a-z][a-z0-9_-]*)/).Matches(sel))
-                count.set(m.Groups[1], (count.get(m.Groups[1]) || 0) + 1);
+                count.set(m.Group(1), (count.get(m.Group(1)) || 0) + 1);
 
         for (const [name, n] of [...count].sort((a, b) => b[1] - a[1]))
             Console.WriteLine(`  ${name.padEnd(24)}${String(n).padStart(5)}`);
@@ -233,7 +233,7 @@ function look(sels, name) {
 
             const tail  = PSEUDO.Replace(sel.slice(m.Index + m.Value.length), "", 1);
             const child = new Regex(/^\s*[>+~]\s*([a-z-]+)/).Match(tail);
-            if (child) kids.add(child.Groups[1]);
+            if (child) kids.add(child.Group(1));
         }
     }
     return { n, hosts: [...hosts].sort(), kids: [...kids].sort() };

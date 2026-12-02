@@ -155,7 +155,7 @@ function sidesText(s) {
 function borderWidth(v) {
     for (const x of new Regex(/\s+/).Split(String(v === undefined || v === null ? "" : v))) {
         const m = new Regex(/^(\d+)(px)?$/).Match(x);
-        if (m) return Number.parseInt(m.Groups[1], 10);
+        if (m) return Number.parseInt(m.Group(1), 10);
     }
     return 0;
 }

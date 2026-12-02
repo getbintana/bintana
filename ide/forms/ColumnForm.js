@@ -314,7 +314,7 @@ export class ColumnForm extends Form {
         } catch (e) {
             Message.Error("{0}", e.message);
             const at = new Regex(/Columns\[(\d+)\]/).Match(e.message);
-            if (at) this.show(Number(at.Groups[1]));
+            if (at) this.show(Number(at.Group(1)));
             return;
         }
 

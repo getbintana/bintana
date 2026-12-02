@@ -207,7 +207,7 @@ class Tiles {
         const age   = new Regex(/(?:^|,)\s*max-age=(\d+)/).Match(cache);
 
         if (age)
-            return Date.now() + Number(age.Groups[1]) * 1000;
+            return Date.now() + Number(age.Group(1)) * 1000;
 
         const at = Date.parse(headers["expires"] || "");
         if (Number.isFinite(at))

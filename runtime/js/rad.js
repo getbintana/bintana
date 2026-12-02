@@ -3964,7 +3964,7 @@ function testLine(e, file) {
         const at = line.lastIndexOf(file);
         if (at < 0) continue;
         const m = new Regex(/:(\d+)(?::\d+)?\)?\s*$/).Match(line.slice(at + file.length));
-        if (m) return Number(m.Groups[1]);
+        if (m) return Number(m.Group(1));
     }
     return 0;
 }
@@ -4482,7 +4482,7 @@ function numberedGroup(spec, at, match) {
     for (let i = at; i < spec.length && spec[i] >= "0" && spec[i] <= "9"; i++) {
         digits += spec[i];
     }
-    while (digits.length > 1 && Number(digits) >= match.Groups.length) {
+    while (digits.length > 1 && Number(digits) >= match.GroupCount) {
         digits = digits.slice(0, -1);
     }
     return digits;
@@ -4545,6 +4545,7 @@ function expandReplacement(spec, match, subject) {
  */
 class Match {
 
+    #groups;
     #named;
 
     constructor(found) {
@@ -4552,26 +4553,43 @@ class Match {
         this.Index  = found.index;
         this.Length = found[0].length;
 
-        /* Numbered as .NET numbers them: Groups[0] is the whole match, so
-         * Groups[1] is the first thing in parentheses. */
-        this.Groups = [];
+        /* Numbered as .NET numbers them: group 0 is the whole match, so group
+         * 1 is the first thing in parentheses. */
+        this.#groups = [];
         for (let i = 0; i < found.length; i++) {
-            this.Groups.push(found[i] === undefined ? "" : found[i]);
+            this.#groups.push(found[i] === undefined ? "" : found[i]);
         }
         this.#named = found.groups || {};
     }
 
     /* By number or by name -- `(?<name>...)` -- since both are groups and a
-     * caller should not need a different door for each. */
+     * caller should not need a different door for each. It was one of two:
+     * a `Groups` array beside it answered the numbered ones too, and the tree
+     * used both, by who wrote the line (2026-12-02). One door now, and
+     * `GroupCount` for a walk over them. */
     /**
      * a group's text, by number or by name; `""` for one that did not take part
      */
     Group(which) {
         if (typeof which === "number") {
-            return which >= 0 && which < this.Groups.length ? this.Groups[which] : "";
+            return which >= 0 && which < this.#groups.length ? this.#groups[which] : "";
         }
         const found = this.#named[which];
         return found === undefined ? "" : found;
+    }
+
+    /**
+     * how many numbered groups, the whole match included: `Group(0)` up to
+     * `Group(GroupCount - 1)`
+     * @returns {number}
+     */
+    get GroupCount() { return this.#groups.length; }
+
+    /* Retired, and said so on a read: an `undefined` here is a `[1]` of
+     * nothing, a TypeError with no word about what to write. */
+    get Groups() {
+        throw new TypeError("Match.Groups is not part of this language: use Group(n), " +
+                            "or Group(\"name\"), and GroupCount for how many");
     }
 }
 
@@ -4669,7 +4687,7 @@ GLOBAL.Regex = class Regex {
     /* The first match at or after `start`, or `null`. */
     /**
      * the first match at or after `start`, or `null`
-     * @returns {{ Value, Index, Length, Groups } or null}
+     * @returns {{ Value, Index, Length, Group(n), GroupCount } or null}
      */
     Match(text, start = 0) {
         this.#re.lastIndex = Math.max(0, start);
@@ -4679,7 +4697,7 @@ GLOBAL.Regex = class Regex {
 
     /**
      * every match, for a `for…of`
-     * @returns {{ Value, Index, Length, Groups }[]}
+     * @returns {{ Value, Index, Length, Group(n), GroupCount }[]}
      */
     Matches(text) {
         const subject = String(text);
@@ -4730,7 +4748,7 @@ GLOBAL.Regex = class Regex {
      * the text with the matches replaced. **All of them** unless a count says
      * how many. The replacement is a text (`$1`, `${name}`, `$&`, `$$`) or a
      * function handed **one argument, the `Match`** -- a group is
-     * `m.Groups[1]`, not a second parameter -- that answers text or a number;
+     * `m.Group(1)`, not a second parameter -- that answers text or a number;
      * a function declaring more parameters, or answering anything else, is
      * refused
      * @returns {string}
@@ -4745,7 +4763,7 @@ GLOBAL.Regex = class Regex {
             ? replacement : null;
         if (evaluate && evaluate.length > 1)
             throw new TypeError("Regex.Replace: the function is handed one argument, the Match "
-                                + "-- a group is m.Groups[1], not a second parameter");
+                                + "-- a group is m.Group(1), not a second parameter");
         const spec = evaluate ? "" : String(replacement);
 
         let out = "";
@@ -4781,7 +4799,7 @@ GLOBAL.Regex = class Regex {
 
         for (const match of this.Matches(subject)) {
             out.push(subject.slice(at, match.Index));
-            for (let i = 1; i < match.Groups.length; i++) out.push(match.Groups[i]);
+            for (let i = 1; i < match.GroupCount; i++) out.push(match.Group(i));
             at = match.Index + match.Length;
         }
         out.push(subject.slice(at));
@@ -5263,11 +5281,9 @@ function fieldValue(field, name, v, mayBeEmpty, notes) {
         const found = ISO_DATE.Match(v);
         if (!found)
             throw new RangeError(`${name}: '${v}' is not a date (expected YYYY-MM-DD)`);
-        const parts = found.Groups;
-
         /* A date that reads as one and is not: February the 30th parses and then
          * comes back as March. */
-        const y = +parts[1], m = +parts[2], d = +parts[3];
+        const y = +found.Group(1), m = +found.Group(2), d = +found.Group(3);
         const when = new Date(y, m - 1, d);
         if (when.getFullYear() !== y || when.getMonth() !== m - 1 ||
             when.getDate() !== d)
@@ -5312,8 +5328,7 @@ function fieldValue(field, name, v, mayBeEmpty, notes) {
 
         /* A timestamp that reads as one and is not: February the 30th parses
          * and then comes back as March, exactly as `date` says. */
-        const parts = found.Groups;
-        const y = +parts[1], m = +parts[2], d = +parts[3];
+        const y = +found.Group(1), m = +found.Group(2), d = +found.Group(3);
         const when = new Date(y, m - 1, d);
         if (when.getFullYear() !== y || when.getMonth() !== m - 1 ||
             when.getDate() !== d)

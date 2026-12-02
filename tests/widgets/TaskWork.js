@@ -96,7 +96,7 @@ class TaskWork extends Task {
         if (msg.mode === "prelude") {
             return {
                 keys:      Dictionary.Keys(msg).sort().join(","),
-                regex:     new Regex("^a(b+)c$").Match("abbbc").Groups[1],
+                regex:     new Regex("^a(b+)c$").Match("abbbc").Group(1),
                 stopwatch: typeof Stopwatch,
                 record:    typeof Record,
                 table:     typeof Table,

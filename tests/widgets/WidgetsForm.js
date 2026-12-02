@@ -2659,7 +2659,7 @@ class WidgetsForm extends Form {
               new Regex(/found=\d+/).IsMatch(out), out);
         const size = new Regex(/size=(\d+)x(\d+)/).Match(out);
         check("...wide enough to read, not the size of its button",
-              size !== null && Number(size.Groups[1]) >= 250, out);
+              size !== null && Number(size.Group(1)) >= 250, out);
         eq("Escape closed it and done ran", File.Exists(Path.Join(proj, "out"))
            ? File.Load(Path.Join(proj, "out")) : "", "done");
         check("...and done could quit the program", out.includes("child=0"), out);
@@ -6448,8 +6448,8 @@ class Form1 extends Form {
         const m   = new Regex(/H (\d+) (\d+)/).Match(ran.Output);
         check("the child measured its panel", !!m, ran.Output);
         if (!m) return;
-        eq("opened 100 short, a Fill panel keeps its 10 px gaps", Number(m.Groups[1]), 280);
-        eq("...and grows with the window after", Number(m.Groups[2]), 460);
+        eq("opened 100 short, a Fill panel keeps its 10 px gaps", Number(m.Group(1)), 280);
+        eq("...and grows with the window after", Number(m.Group(2)), 460);
     }
 
     /*
@@ -6492,10 +6492,10 @@ class Form1 extends Form {
         check("the child measured its panel", !!m, ran.Output);
         if (!m) return;
         eq("a Fill panel drawn flush with the padding is flush at run time: width",
-           Number(m.Groups[1]), 400);
-        eq("...and height", Number(m.Groups[2]), 264);
-        eq("...and still flush after the window grows: width", Number(m.Groups[3]), 500);
-        eq("...and height", Number(m.Groups[4]), 364);
+           Number(m.Group(1)), 400);
+        eq("...and height", Number(m.Group(2)), 264);
+        eq("...and still flush after the window grows: width", Number(m.Group(3)), 500);
+        eq("...and height", Number(m.Group(4)), 364);
     }
 
     /*
@@ -9550,7 +9550,7 @@ class Spike extends Form {
             if (!line.startsWith("CurveTo")) continue;
             curves++;
             for (const m of new Regex(/\\(([-\\d.]+),([-\\d.]+)\\)/).Matches(line)) {
-                const y = Number(m.Groups[2]);
+                const y = Number(m.Group(2));
                 if (y > zero + 0.51 || y < top - 0.51) out++;
             }
         }
@@ -21041,6 +21041,19 @@ class Form1 extends Form {
         /* A pattern that can match nothing would never advance. */
         eq("an empty match still moves along", new Regex("x*").Matches("abc").length, 4);
 
+        /* --- one door to a group: Group(n | "name"), and GroupCount --- */
+        const dated = new Regex(/(?<y>\d{4})-(\d{2})(-(\d{2}))?/).Match("on 2026-12");
+        eq("Group by number and by name are one door",
+           [dated.Group(0), dated.Group(1), dated.Group("y"), dated.Group(2)].join("|"),
+           "2026-12|2026|2026|12");
+        eq("...a group that took no part is empty, not undefined", dated.Group(4), "");
+        eq("...and one past the end is empty too", dated.Group(9), "");
+        eq("GroupCount counts the whole match and every parenthesis", dated.GroupCount, 5);
+        let groupsSaid = "";
+        try { dated.Groups; } catch (e) { groupsSaid = e.message; }
+        eq("Groups, the second door, is gone and says which to use", groupsSaid,
+           'Match.Groups is not part of this language: use Group(n), or Group("name"), and GroupCount for how many');
+
         /* --- a literal is a way to write the pattern, and nothing runs it but a Regex --- */
         const lit = new Regex(/(?<n>\d+)\.(\d+)/i);
         eq("a literal is taken as the pattern, no backslash doubled",
@@ -21081,8 +21094,8 @@ class Form1 extends Form {
         eq("Value", m.Value, "x=1");
         eq("Index", m.Index, 2);
         eq("Length", m.Length, 3);
-        eq("Groups[0] is the whole match, as .NET numbers them", m.Groups[0], "x=1");
-        eq("so Groups[1] is the first parenthesis", m.Groups[1], "x");
+        eq("Groups[0] is the whole match, as .NET numbers them", m.Group(0), "x=1");
+        eq("so Groups[1] is the first parenthesis", m.Group(1), "x");
         eq("Group by name", m.Group("name"), "x");
         eq("Group by number", m.Group(2), "1");
         eq("a group nobody declared is empty", m.Group("nope"), "");
@@ -21153,7 +21166,7 @@ class Form1 extends Form {
          * "undefined" in place of every match. */
         const habit = refusal(() => pair.Replace("a=1", (m, key) => key));
         check(`a second parameter is refused, naming the Match: ${habit}`,
-              habit !== null && habit.includes("m.Groups[1]"));
+              habit !== null && habit.includes("m.Group(1)"));
         const empty = refusal(() => pair.Replace("a=1 b=2", (m) => {}));
         check(`an answer that is not text is refused, naming the match: ${empty}`,
               empty !== null && empty.includes("'a=1' at 0"));
@@ -31511,7 +31524,7 @@ export class FileChild extends Form {
          * indented further.) */
         const strings = (c) => c.split("\n").filter((l) => new Regex(/^ {3}string "/).IsMatch(l))
                                 .map((l) => new Regex(/^ {3}string "(.*)"$/).Replace(l, "$1", 1));
-        const urgency = (c) => { const m = new Regex(/variant\s+byte (\d)/).Match(c); return m ? Number(m.Groups[1]) : -1; };
+        const urgency = (c) => { const m = new Regex(/variant\s+byte (\d)/).Match(c); return m ? Number(m.Group(1)) : -1; };
 
         const first = strings(calls[0]);
         eq("it is sent in the name of the project's id", first[0], "org.example.NotifyProbe");
@@ -35830,7 +35843,7 @@ function Main() {
                     const m = new Regex(/^PORT (\d+)/).Match(line);
                     if (!m || started) return;
                     started = true;
-                    const url = `https://127.0.0.1:${m.Groups[1]}/`;
+                    const url = `https://127.0.0.1:${m.Group(1)}/`;
                     Http.Client({ Timeout: 5000, Tls: { Ca: TlsCert } }).Get(url, {}, (r) => {
                         eq("a ticket-issuing server is accepted with Tls { Ca }", r.Status, 200);
                         Http.Client({ Timeout: 5000 }).Get(url, {}, (r2) => {

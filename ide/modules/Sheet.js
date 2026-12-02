@@ -126,7 +126,7 @@ export class Sheet {
 
         for (const rule of Sheet.rules(text)) {
             const m = new Regex(/^\.([A-Za-z_][A-Za-z0-9_-]*)$/).Match(rule.selector);
-            if (m && !out.includes(m.Groups[1])) out.push(m.Groups[1]);
+            if (m && !out.includes(m.Group(1))) out.push(m.Group(1));
         }
         return out;
     }

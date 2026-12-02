@@ -117,7 +117,7 @@ function completionSteps(expr) {
     while (i < expr.length) {
         if (expr[i] === ".") { i++; continue; }
         const name = new Regex(/^[A-Za-z_$][\w$]*/).Match(expr.slice(i));
-        if (name) { steps.push({ name: name.Groups[0], call: false }); i += name.Groups[0].length; continue; }
+        if (name) { steps.push({ name: name.Group(0), call: false }); i += name.Group(0).length; continue; }
         if (expr[i] === "(" && steps.length) {
             if (!skip("(", ")")) return null;
             steps[steps.length - 1].call = true;
@@ -367,7 +367,7 @@ export class Completion {
          * control -- and falls through to the paths below when it is not. */
         const handler = HANDLER_WORD.Match(word);
         if (handler) {
-            const events = this.eventsOf(handler.Groups[1]);
+            const events = this.eventsOf(handler.Group(1));
             if (events.length) return events;
         }
 
@@ -417,7 +417,7 @@ export class Completion {
                                    .filter((g) => !this._scopeNames.has(g.Text)));
         }
 
-        const parts = path.Groups[1].split(".");
+        const parts = path.Group(1).split(".");
 
         if (parts[0] === "this") {
             if (parts.length === 1) return this.membersOfForm(word);
@@ -427,9 +427,9 @@ export class Completion {
                 const own = this.propertiesOf(parts[1]);
                 if (own.length) return own;
                 const declared = this.membersOfDeclared(parts[1]);
-                return declared.length ? declared : this.chainAnswer(path.Groups[1]);
+                return declared.length ? declared : this.chainAnswer(path.Group(1));
             }
-            return this.chainAnswer(path.Groups[1]);  /* deeper: follow what each step answers */
+            return this.chainAnswer(path.Group(1));  /* deeper: follow what each step answers */
         }
 
         /*
@@ -458,13 +458,13 @@ export class Completion {
             if (ns.length) return ns.map((m) => ({ Text: m, Detail: "" }));
 
             const declared = this.membersOfDeclared(parts[0]);
-            return declared.length ? declared : this.chainAnswer(path.Groups[1]);
+            return declared.length ? declared : this.chainAnswer(path.Group(1));
         }
 
         /* Deeper than one name: follow what each step declares it answers, and
          * a path nothing declares answers nothing -- no guess dressed as
          * knowledge. */
-        return this.chainAnswer(path.Groups[1]);
+        return this.chainAnswer(path.Group(1));
     }
 
     /* --- the call the cursor is in ------------------------------------------ */
@@ -1257,7 +1257,7 @@ export class Completion {
         if (js) {
             try {
                 const text = File.Load(Path.Join(this.ide.project, js));
-                for (const m of METHOD_LINE.Matches(text)) add(m.Groups[1], "method");
+                for (const m of METHOD_LINE.Matches(text)) add(m.Group(1), "method");
             } catch (e) {
                 /* Likewise. */
             }
@@ -1503,7 +1503,7 @@ export class Completion {
 
         const names = [];
         for (const m of METHOD_LINE.Matches(editor.Text))
-            if (!names.includes(m.Groups[1])) names.push(m.Groups[1]);
+            if (!names.includes(m.Group(1))) names.push(m.Group(1));
 
         this.methods = { names };
         return names;

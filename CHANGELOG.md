@@ -104,6 +104,10 @@ three controls, a handler, a run -- and what got in the way.
   `Runtime.Version` is no longer a pair to tell apart by reading. Each old
   name refuses naming the new one, a read of `Application.RuntimeVersion`
   included.
+- **A match's groups have one door: `Group(n)` or `Group("name")`.** The
+  `Groups` array beside it answered the numbered ones too, and the tree used
+  both by who wrote the line; reading `Groups` now says to use `Group`, and
+  `GroupCount` says how many there are (the whole match included).
 - **`var` is refused**, a `SyntaxError` at the word: `let`, or `const` for a
   name that does not change. Nothing in this tree used it; function scope,
   hoisting and a second declaration of one name were all it added (fork

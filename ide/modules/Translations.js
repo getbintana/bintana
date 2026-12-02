@@ -110,7 +110,7 @@ export class Translations {
         const header   = entries.find((e) => e.msgid === "");
         const declared = header && new Regex(/nplurals\s*=\s*(\d+)/).Match(header.forms[0] || "");
 
-        return { entries, nplurals: declared ? Number(declared.Groups[1]) : 2 };
+        return { entries, nplurals: declared ? Number(declared.Group(1)) : 2 };
     }
 
     /*
@@ -188,7 +188,7 @@ export class Translations {
      * three forms and two slots cannot say the third. */
     formCount(headerText) {
         const m = new Regex(/nplurals\s*=\s*(\d+)/).Match(headerText);
-        return m ? Math.max(1, Number(m.Groups[1])) : 2;
+        return m ? Math.max(1, Number(m.Group(1))) : 2;
     }
 
     /*

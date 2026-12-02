@@ -449,7 +449,7 @@ export class Runner {
      */
     clicked(text) {
         const at = new Regex(/^(.*):(\d+)(?::\d+)?$/).Match(text);
-        return at ? this.open(at.Groups[1], Number(at.Groups[2])) : false;
+        return at ? this.open(at.Group(1), Number(at.Group(2))) : false;
     }
 
     /*
@@ -500,12 +500,12 @@ export class Runner {
         for (const m of new Regex(`(${SOURCE_LINK})`).Matches(where)) {
             const at = new Regex(/^(.*):(\d+)$/).Match(m.Group(1));
             if (!at) continue;
-            const path = at.Groups[1];
+            const path = at.Group(1);
             /* Ours, or the runtime's? Only the first question has an answer the
              * IDE can act on. */
             if (Path.IsAbsolute(path) &&
                 !Path.Within(path, this.ide.project)) continue;
-            return { path, line: Number(at.Groups[2]) };
+            return { path, line: Number(at.Group(2)) };
         }
         return null;
     }

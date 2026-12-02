@@ -17356,7 +17356,7 @@
           "Kind": "Method",
           "Params": 1,
           "Signature": "(text, [start])",
-          "Returns": "{ Value, Index, Length, Groups } or null",
+          "Returns": "{ Value, Index, Length, Group(n), GroupCount } or null",
           "Doc": "the first match at or after `start`, or `null`",
           "Native": false
         },
@@ -17365,7 +17365,7 @@
           "Kind": "Method",
           "Params": 1,
           "Signature": "(text)",
-          "Returns": "{ Value, Index, Length, Groups }[]",
+          "Returns": "{ Value, Index, Length, Group(n), GroupCount }[]",
           "Doc": "every match, for a `for…of`",
           "Native": false
         },
@@ -17384,7 +17384,7 @@
           "Params": 3,
           "Signature": "(text, replacement, count)",
           "Returns": "string",
-          "Doc": "the text with the matches replaced. **All of them** unless a count says how many. The replacement is a text (`$1`, `${name}`, `$&`, `$$`) or a function handed **one argument, the `Match`** -- a group is `m.Groups[1]`, not a second parameter -- that answers text or a number; a function declaring more parameters, or answering anything else, is refused",
+          "Doc": "the text with the matches replaced. **All of them** unless a count says how many. The replacement is a text (`$1`, `${name}`, `$&`, `$$`) or a function handed **one argument, the `Match`** -- a group is `m.Group(1)`, not a second parameter -- that answers text or a number; a function declaring more parameters, or answering anything else, is refused",
           "Native": false
         },
         {

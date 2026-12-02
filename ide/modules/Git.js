@@ -462,7 +462,7 @@ export class Git {
 
         for (const line of r.out.split("\n")) {
             const m = new Regex(/^# branch\.ab \+(\d+) -(\d+)$/).Match(line);
-            if (m) return { ahead: Number(m.Groups[1]), behind: Number(m.Groups[2]) };
+            if (m) return { ahead: Number(m.Group(1)), behind: Number(m.Group(2)) };
         }
         return null;
     }

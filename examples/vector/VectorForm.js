@@ -95,11 +95,11 @@ const MIN_PAGE = 64;
  * writes, so both are read -- the pair `lib/charts` reads. */
 function withAlpha(colour, a) {
     const rgb = new Regex(/^rgba?\((\d+),\s*(\d+),\s*(\d+)/).Match(colour);
-    if (rgb) return `rgba(${rgb.Groups[1]},${rgb.Groups[2]},${rgb.Groups[3]},${a})`;
+    if (rgb) return `rgba(${rgb.Group(1)},${rgb.Group(2)},${rgb.Group(3)},${a})`;
 
     const hex = new Regex(/^#([0-9a-f]{6})$/i).Match(colour);
     if (hex) {
-        const n = Number.parseInt(hex.Groups[1], 16);
+        const n = Number.parseInt(hex.Group(1), 16);
         return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`;
     }
     return colour;

@@ -149,15 +149,15 @@ export class ReportForm extends Form {
 
         const m = new Regex(/^Groups\[(\d+)\]\.(Header|Footer)$/).Match(name);
         if (m) {
-            const g = (this.sections.Groups || [])[Number(m.Groups[1])];
-            return g ? g[m.Groups[2]] || null : null;
+            const g = (this.sections.Groups || [])[Number(m.Group(1))];
+            return g ? g[m.Group(2)] || null : null;
         }
         return this.sections[name] || null;
     }
 
     groupAt(name) {
         const m = new Regex(/^Groups\[(\d+)\]\.(Header|Footer)$/).Match(name || "");
-        return m ? Number(m.Groups[1]) : -1;
+        return m ? Number(m.Group(1)) : -1;
     }
 
     /* What a band is called on screen, in the IDE's language: the list, the
@@ -171,8 +171,8 @@ export class ReportForm extends Form {
 
         const m = new Regex(/^Groups\[(\d+)\]\.(Header|Footer)$/).Match(name);
         if (m) {
-            const n = Number(m.Groups[1]) + 1;
-            return m.Groups[2] === "Header" ? Locale.Text("Group {0} header", n)
+            const n = Number(m.Group(1)) + 1;
+            return m.Group(2) === "Header" ? Locale.Text("Group {0} header", n)
                                      : Locale.Text("Group {0} footer", n);
         }
         return name;

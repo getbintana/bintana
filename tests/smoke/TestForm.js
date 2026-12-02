@@ -783,7 +783,7 @@ class TestForm extends Form {
         const run = (...opts) => {
             const res = Exec.Wait([Application.Executable, ...opts, dir], { Timeout: 15000 });
             const m = new Regex(/opened (\w+)(?: dark=(\w+) wide=(\d+) rtl=(\w+))?/).Match(res.Output);
-            return m ? { form: m.Groups[1], dark: m.Groups[2], wide: Number(m.Groups[3]), rtl: m.Groups[4], code: res.ExitCode }
+            return m ? { form: m.Group(1), dark: m.Group(2), wide: Number(m.Group(3)), rtl: m.Group(4), code: res.ExitCode }
                      : { form: "", code: res.ExitCode, out: res.Output };
         };
 

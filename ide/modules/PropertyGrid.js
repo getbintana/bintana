@@ -1472,7 +1472,7 @@ export class PropertyGrid {
                  * `button.danger` is one.  A number cannot be caught by it --
                  * "0.55" has no letter after the dot. */
                 for (const m of new Regex(/\.([A-Za-z_-][A-Za-z0-9_-]*)/).Matches(src))
-                    if (!own.includes(m.Groups[1])) own.push(m.Groups[1]);
+                    if (!own.includes(m.Group(1))) own.push(m.Group(1));
             }
         } catch (e) {
             /* Unreadable sheet: the theme's classes are still true. */

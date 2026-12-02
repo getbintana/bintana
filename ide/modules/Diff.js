@@ -159,7 +159,7 @@ export class Diff {
             const head = HUNK.Match(line);
 
             if (head) {
-                hunk = { from: Number(head.Groups[1]) - 1, to: Number(head.Groups[3]) - 1,
+                hunk = { from: Number(head.Group(1)) - 1, to: Number(head.Group(3)) - 1,
                          line: here, body: [] };
                 out.push(hunk);
                 continue;

@@ -690,7 +690,7 @@ function translated(prefix, msgid) {
 
     const m = new Regex(/^msgstr "(.*)"$/).Match(lines[at + 1] || "");
     check("...as a single-line msgstr", m !== null, lines[at + 1]);
-    return m ? m.Groups[1] : msgid;
+    return m ? m.Group(1) : msgid;
 }
 
 /* There is no blocking sleep in the language -- `Timer` is a callback, and

@@ -1284,7 +1284,7 @@ class ReportTest extends Form {
 
         if (said && Application.HasCommand("pdfinfo")) {
             const info = Exec.Wait(["pdfinfo", out], { Timeout: 10000 }).Output;
-            eq("of that many pages", new Regex(/Pages:\s+(\d+)/).Match(info)?.Groups[1], said.Groups[1]);
+            eq("of that many pages", new Regex(/Pages:\s+(\d+)/).Match(info)?.Group(1), said.Group(1));
             check("on A5 landscape", new Regex(/Page size:\s+595(\.\d+)? x 420/).IsMatch(info), info);
         }
         if (Application.HasCommand("pdftotext")) {
@@ -1592,7 +1592,7 @@ class ReportTest extends Form {
         let low = -Infinity;
         for (const l of path2) {
             const m = new Regex(/^(?:MoveTo|LineTo) \([-\d.]+,([-\d.]+)\)/).Match(l);
-            if (m) low = Math.max(low, Number(m.Groups[1]));
+            if (m) low = Math.max(low, Number(m.Group(1)));
         }
         const base = c.Document.yOf(c.Document.lastBox, 0);
         check("a decimated stack's second band stays on the first",
@@ -1613,7 +1613,7 @@ class ReportTest extends Form {
         eq("the pointer in the lower band is on the first", (c.Document.at(sx, c.Document.yOf(c.Document.lastBox, 2)) || {}).series, 0);
         c.Document.hover = onTop;
         const marked = draw().split("\n").find((l) => l.startsWith("Arc") && l.includes(" r3.5 ")) || "";
-        const markY  = Number(new Regex(/^Arc \([-\d.]+,([-\d.]+)\)/).Match(marked)?.Groups[1]);
+        const markY  = Number(new Regex(/^Arc \([-\d.]+,([-\d.]+)\)/).Match(marked)?.Group(1));
         check("the mark sits on the top of its band",
               Math.abs(markY - c.Document.yOf(c.Document.lastBox, 8)) < 0.6,
               `${marked} against ${c.Document.yOf(c.Document.lastBox, 8)}`);
@@ -1733,7 +1733,7 @@ class ReportTest extends Form {
         eq("a threshold is one line across the plot", crossing.length, 2);
         const crossAt = new Regex(/^MoveTo \(([-\d.]+),([-\d.]+)\)/).Match(crossing[0] || "");
         check("...at the y of its value",
-              crossAt && Math.abs(Number(crossAt.Groups[2]) - thr.yOf(thr.lastBox, 99.9)) < 0.01, crossing[0]);
+              crossAt && Math.abs(Number(crossAt.Group(2)) - thr.yOf(thr.lastBox, 99.9)) < 0.01, crossing[0]);
         check("...across the whole plot",
               crossing[1] && crossing[1].startsWith(`LineTo (${thr.lastBox.right},`), crossing[1]);
         check("...with its text at the right edge", thrDump.includes("SLO"), thrDump.slice(-200));
