@@ -1467,15 +1467,12 @@ export class PropertyGrid {
             if (path && File.Exists(path)) {
                 /* Comments out of the way first: prose is full of things that
                  * read as a class ("e.g.") and none of them are one. */
-                const src = File.Load(path).replace(/\/\*[^]*?\*\//g, " ");
+                const src = new Regex(/\/\*[^]*?\*\//g).Replace(File.Load(path), " ");
                 /* `.name`, wherever it appears: `.a.b` is two classes and
                  * `button.danger` is one.  A number cannot be caught by it --
                  * "0.55" has no letter after the dot. */
-                const re = /\.([A-Za-z_-][A-Za-z0-9_-]*)/g;
-                let m;
-
-                while ((m = re.exec(src)) !== null)
-                    if (!own.includes(m[1])) own.push(m[1]);
+                for (const m of new Regex(/\.([A-Za-z_-][A-Za-z0-9_-]*)/).Matches(src))
+                    if (!own.includes(m.Groups[1])) own.push(m.Groups[1]);
             }
         } catch (e) {
             /* Unreadable sheet: the theme's classes are still true. */

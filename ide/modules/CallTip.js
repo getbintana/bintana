@@ -48,7 +48,7 @@ export class CallTip {
     /* The signature with the argument the cursor is in made bold. A rest
      * parameter is every argument from where it stands. */
     markup(info) {
-        const inner = info.Signature.replace(/^\(|\)$/g, "");
+        const inner = new Regex(/^\(|\)$/g).Replace(info.Signature, "");
         const parts = CallTip.split(inner);
         let at = info.Index;
         if (at >= parts.length && parts.length && parts[parts.length - 1].startsWith("..."))

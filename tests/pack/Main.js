@@ -347,7 +347,7 @@ function checkCreateIsValid(root) {
     if (Application.HasCommand("appstreamcli")) {
         const r = Exec.Wait(["appstreamcli", "validate", "--no-net", "--no-color", path],
                             { Timeout: 30000, Stderr: "separate" });
-        const errors = (r.Output + r.Errors).split("\n").filter((l) => /^E:/.test(l));
+        const errors = (r.Output + r.Errors).split("\n").filter((l) => new Regex(/^E:/).IsMatch(l));
         eq("and appstreamcli validate reports no error in it", errors.join("\n"), "");
     } else {
         Console.WriteLine("no appstreamcli: the created metainfo is unvalidated");

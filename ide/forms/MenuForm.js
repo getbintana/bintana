@@ -17,7 +17,7 @@
 "use strict";
 
 /* An item's name is the prefix of its handler, so it has to be an identifier. */
-const MENU_IDENT = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
+const MENU_IDENT = new Regex(/^[A-Za-z_$][A-Za-z0-9_$]*$/);
 
 /* What a separator looks like in the tree: it has no text of its own. */
 const MENU_RULE = "—————";
@@ -294,7 +294,7 @@ export class MenuForm extends Form {
         if (!node) return;
 
         const name = TxtName.Text.trim();
-        if (name && !MENU_IDENT.test(name)) {
+        if (name && !MENU_IDENT.IsMatch(name)) {
             Message.Error("\"{0}\" is not usable as a menu item name.", name);
             TxtName.Text = node.name || "";
             return;
@@ -400,7 +400,7 @@ export class MenuForm extends Form {
                     bad.push(`"${node.text}" needs a name, or a submenu of its own.`);
                 }
                 if (node.name) {
-                    if (!MENU_IDENT.test(node.name)) {
+                    if (!MENU_IDENT.IsMatch(node.name)) {
                         bad.push(`"${node.name}" is not usable as a name.`);
                     } else if (seen.includes(node.name)) {
                         bad.push(`${node.name} is used by more than one item.`);

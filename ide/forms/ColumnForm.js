@@ -313,8 +313,8 @@ export class ColumnForm extends Form {
             new TableView().Columns = this.cols;
         } catch (e) {
             Message.Error("{0}", e.message);
-            const at = /Columns\[(\d+)\]/.exec(e.message);
-            if (at) this.show(Number(at[1]));
+            const at = new Regex(/Columns\[(\d+)\]/).Match(e.message);
+            if (at) this.show(Number(at.Groups[1]));
             return;
         }
 

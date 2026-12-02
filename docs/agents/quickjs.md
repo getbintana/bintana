@@ -1160,6 +1160,23 @@ that still compile; with the switch off it is red on all of them.
   years that this "would buy little" and left it; `architecture.md` and
   `runtime-api.md` now say what changed, and the 14 `new RegExp(…)` in the IDE
   and `tests/styles` are `Regex` and literal patterns.
+  **And the literal stopped being a second contract on 2026-12-02.** It was
+  kept only because a global's deletion cannot reach syntax, never on merit.
+  Now it is a way to write a pattern for `Regex` (`new Regex(/\d+/)`, which
+  reads `source` and the `imsu` flags) and runs nothing itself: rad.js
+  replaces `RegExp.prototype.test`, `exec` and the `Symbol.replace`/`split`/
+  `match`/`matchAll`/`search` hooks with refusals that name the `Regex` call,
+  *after* capturing `exec` for `Regex`'s own use. Three things measured on the
+  way: a hook must be **replaced, not deleted** -- `"axb".replace(/x/, "-")`
+  with no `Symbol.replace` reads the pattern as the text `"/x/"` and answers
+  `"axb"`; the engine's `test` looks `exec` up on the object, so `Regex` calls
+  the captured `exec` and never `test`; and `new RegExp(re)` with no flags
+  **shares the compiled bytecode** (`js_regexp_constructor`), which is what
+  lets `compiledPattern` cache one template per pattern and hand each `Regex`
+  a copy with its own `lastIndex`, so `new Regex(/x/)` in a loop compiles once.
+  `Symbol.match` stays a function, or the engine would stop knowing a literal
+  for a pattern (`IsRegExp`). The metadata host evaluates `forms.js` without
+  rad.js, so a `Regex` there is made when first asked.
   **And the flag that was only reachable through the constructor is
   `{ Unicode: true }`.** Measured: without it `\p{L}` does not throw -- it
   compiles and matches the literal text `p{L}`, so a Unicode pattern that is not

@@ -82,8 +82,8 @@ const MENU_KEYS = ["Menu", "HeaderMenu"];
  * line going unseen, which is a missing msgid and not a wrong one.
  */
 function withoutComments(src) {
-    return src.replace(/"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g,
-                       (m) => m[0] === "/" ? m.replace(/[^\n]/g, " ") : m);
+    return new Regex(/"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`|\/\*[\s\S]*?\*\/|\/\/[^\n]*/)
+        .Replace(src, (m) => m.Value[0] === "/" ? new Regex(/[^\n]/).Replace(m.Value, " ") : m.Value);
 }
 
 /* One string literal, single or double quoted, with its escapes intact. */
@@ -95,7 +95,7 @@ const LITERAL = `(?:"(?:\\\\.|[^"\\\\])*"|'(?:\\\\.|[^'\\\\])*')`;
 function literalValue(text) {
     try {
         if (text.startsWith("'")) {
-            const inner = text.slice(1, -1).replace(/\\'/g, "'").replace(/"/g, '\\"');
+            const inner = new Regex(/"/g).Replace(new Regex(/\\'/g).Replace(text.slice(1, -1), "'"), '\\"');
             return JSON.parse(`"${inner}"`);
         }
         return JSON.parse(text);
@@ -385,8 +385,8 @@ export class Strings {
         for (const spec of CALLS) {
             const re = new Regex(`${spec.call.replace(".", "\\.")}\\(\\s*\`([^\`]*)\``);
             for (const m of re.Matches(src)) {
-                const prose = m.Group(1).replace(/\$\{[^}]*\}/g, "");
-                if (!/\p{L}/u.test(prose)) continue;
+                const prose = new Regex(/\$\{[^}]*\}/g).Replace(m.Group(1), "");
+                if (!new Regex(/\p{L}/u).IsMatch(prose)) continue;
 
                 const line = Text.LineOf(src, m.Index);
                 this.warn(rel, line,
@@ -426,7 +426,7 @@ export class Strings {
             const re = new Regex(`\\.${key}\\s*=\\s*(${LITERAL})`);
             for (const m of re.Matches(src)) {
                 const value = literalValue(m.Group(1));
-                if (!value || !/\p{L}/u.test(value)) continue;
+                if (!value || !new Regex(/\p{L}/u).IsMatch(value)) continue;
 
                 const line = Text.LineOf(src, m.Index);
                 this.warn(rel, line,
@@ -446,8 +446,8 @@ export class Strings {
              */
             const tmpl = new Regex(`\\.${key}\\s*=\\s*\`([^\`]*)\``);
             for (const m of tmpl.Matches(src)) {
-                const prose = m.Group(1).replace(/\$\{[^}]*\}/g, "");
-                if (!/\p{L}/u.test(prose)) continue;
+                const prose = new Regex(/\$\{[^}]*\}/g).Replace(m.Group(1), "");
+                if (!new Regex(/\p{L}/u).IsMatch(prose)) continue;
 
                 const line = Text.LineOf(src, m.Index);
                 this.warn(rel, line,

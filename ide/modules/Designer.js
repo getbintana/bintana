@@ -134,7 +134,7 @@ function formLookDefault(key) {
 
 /* A `Padding` as CSS spells it -- one to four sizes -- as the four sides. */
 function paddingSides(v) {
-    const n = String(v === undefined || v === null ? "" : v).split(/[\s,]+/)
+    const n = new Regex(/[\s,]+/).Split(String(v === undefined || v === null ? "" : v))
         .filter((x) => x !== "").map((x) => Number.parseFloat(x) || 0);
     if (n.length === 0) return { t: 0, r: 0, b: 0, l: 0 };
     const [t, r = t, b = t, l = r] = n;
@@ -153,9 +153,9 @@ function sidesText(s) {
  * is no border at all, which is what `Border: "0"` means.
  */
 function borderWidth(v) {
-    for (const x of String(v === undefined || v === null ? "" : v).split(/\s+/)) {
-        const m = /^(\d+)(px)?$/.exec(x);
-        if (m) return Number.parseInt(m[1], 10);
+    for (const x of new Regex(/\s+/).Split(String(v === undefined || v === null ? "" : v))) {
+        const m = new Regex(/^(\d+)(px)?$/).Match(x);
+        if (m) return Number.parseInt(m.Groups[1], 10);
     }
     return 0;
 }
@@ -2529,7 +2529,7 @@ export class Designer {
      * property, is GTK's and never reaches this rule.
      */
     keepsRoom(control) {
-        return /(^|[;\s])margin-(left|right|top|bottom):/.test(control.StyleRule());
+        return new Regex(/(^|[;\s])margin-(left|right|top|bottom):/).IsMatch(control.StyleRule());
     }
 
     /*

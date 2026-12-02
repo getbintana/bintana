@@ -117,7 +117,7 @@ class WizardForm extends Form {
     /* The rules a field cannot state about itself. */
     rule(field) {
         const s = this.signup;
-        if (field === "Email" && !/^[^@\s]+@[^@\s]+\.[^@\s.]+$/.test(s.Email))
+        if (field === "Email" && !new Regex(/^[^@\s]+@[^@\s]+\.[^@\s.]+$/).IsMatch(s.Email))
             return Locale.Text("Email does not look like an address: it wants a name, an @ and a domain.");
         if (field === "Born" && s.Born && WizardForm.age(s.Born) < 18)
             return Locale.Text("The sign-up is for people of 18 or more.");

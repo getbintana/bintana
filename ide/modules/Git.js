@@ -99,8 +99,8 @@ function porcelainRenamed(index, tree) {
  * say *this is a character*.
  */
 function gitignoreEntry(name) {
-    const escaped = name.replace(/[\\*?[\]]/g, "\\$&")
-                        .replace(/ +$/, (gap) => gap.replace(/ /g, "\\ "));
+    const escaped = new Regex(/ +$/).Replace(new Regex(/[\\*?[\]]/g).Replace(name, "\\$&"),
+                                             (gap) => new Regex(/ /g).Replace(gap.Value, "\\ "));
 
     return `/${escaped}`;
 }
@@ -461,8 +461,8 @@ export class Git {
         if (!r.ok) return null;
 
         for (const line of r.out.split("\n")) {
-            const m = /^# branch\.ab \+(\d+) -(\d+)$/.exec(line);
-            if (m) return { ahead: Number(m[1]), behind: Number(m[2]) };
+            const m = new Regex(/^# branch\.ab \+(\d+) -(\d+)$/).Match(line);
+            if (m) return { ahead: Number(m.Groups[1]), behind: Number(m.Groups[2]) };
         }
         return null;
     }
@@ -649,7 +649,7 @@ export class Git {
 
         if (known.length) this.act(["restore", "--"], known);
         for (const f of fresh) {
-            const path = Path.Join(this.ide.project, f.replace(/\/$/, ""));
+            const path = Path.Join(this.ide.project, new Regex(/\/$/).Replace(f, "", 1));
             if (!File.Exists(path)) continue;
             try {
                 try {

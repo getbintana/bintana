@@ -88,7 +88,7 @@ function desktopTheme(then) {
 
         ask(["gsettings", "get", "org.gnome.desktop.interface", "icon-theme"], (gnome) => {
             /* gsettings quotes its answer, xfconf does not. */
-            then(gnome ? gnome.replace(/^'|'$/g, "") : "hicolor");
+            then(gnome ? new Regex(/^'|'$/g).Replace(gnome, "") : "hicolor");
         });
     });
 }

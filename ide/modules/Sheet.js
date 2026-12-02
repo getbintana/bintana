@@ -31,13 +31,13 @@ const WEIGHTS = { 100: "Thin", 200: "Ultra-Light", 300: "Light", 400: "",
 
 /* A CSS class name, which is not the same as an identifier: a dash is legal and
  * common (`dim-label`), a leading digit is not. */
-const CSS_CLASS_NAME = /^[A-Za-z_][A-Za-z0-9_-]*$/;
+const CSS_CLASS_NAME = new Regex(/^[A-Za-z_][A-Za-z0-9_-]*$/);
 
 export class Sheet {
 
     static get props() { return SHEET_PROPS; }
 
-    static isName(name) { return CSS_CLASS_NAME.test(String(name || "")); }
+    static isName(name) { return CSS_CLASS_NAME.IsMatch(String(name || "")); }
 
     /*
      * The top-level rules of a stylesheet, with where each one starts and ends.
@@ -79,8 +79,7 @@ export class Sheet {
                     /* A comment before the selector is not part of it -- and a
                      * file that opens with one is the common case, which is how
                      * the first class in a sheet came to be invisible. */
-                    const selector = css.slice(start, i)
-                        .replace(/\/\*[\s\S]*?\*\//g, "").trim();
+                    const selector = new Regex(/\/\*[\s\S]*?\*\//g).Replace(css.slice(start, i), "").trim();
                     const body     = Sheet.blockAt(css, i);
 
                     if (body) {
@@ -126,8 +125,8 @@ export class Sheet {
         const out = [];
 
         for (const rule of Sheet.rules(text)) {
-            const m = /^\.([A-Za-z_][A-Za-z0-9_-]*)$/.exec(rule.selector);
-            if (m && !out.includes(m[1])) out.push(m[1]);
+            const m = new Regex(/^\.([A-Za-z_][A-Za-z0-9_-]*)$/).Match(rule.selector);
+            if (m && !out.includes(m.Groups[1])) out.push(m.Groups[1]);
         }
         return out;
     }
@@ -170,7 +169,7 @@ export class Sheet {
             case "box-shadow":       props.Shadow  = Sheet.unpx(value); break;
             case "opacity":          props.Opacity = Number(value); break;
             case "background-image": break;          /* ours, and always `none` */
-            case "font-family":      font.family = value.replace(/^"|"$/g, ""); break;
+            case "font-family":      font.family = new Regex(/^"|"$/g).Replace(value, ""); break;
             case "font-size":
                 /* Per cent is the relative size a class usually wants -- it is
                  * how every one of the theme's own headings is written -- and it
@@ -201,7 +200,7 @@ export class Sheet {
     /* `4px 8px` -> `4 8`, which is the shape the properties take: the units are
      * added on the way out, in C, and never stored. */
     static unpx(value) {
-        return String(value).replace(/(\d)px\b/g, "$1");
+        return new Regex(/(\d)px\b/g).Replace(String(value), "$1");
     }
 
     /*
@@ -227,7 +226,7 @@ export class Sheet {
     /* Two bodies saying the same thing, whatever the order and the spacing. */
     static same(a, b) {
         const norm = (body) => Sheet.declarations(body)
-            .map(([k, v]) => `${k}:${v.replace(/\s+/g, " ")}`)
+            .map(([k, v]) => `${k}:${new Regex(/\s+/g).Replace(v, " ")}`)
             .sort().join(";");
 
         return norm(a) === norm(b);
@@ -267,7 +266,7 @@ export class Sheet {
      */
     static put(text, name, body) {
         const sheet   = String(text || "");
-        const written = `.${name} {\n    ${body.replace(/;\s*/g, ";\n    ").trim()}\n}`;
+        const written = `.${name} {\n    ${new Regex(/;\s*/g).Replace(body, ";\n    ").trim()}\n}`;
         const rule    = Sheet.ruleFor(sheet, name);
 
         if (rule) {
@@ -285,7 +284,7 @@ export class Sheet {
         const rule  = Sheet.ruleFor(sheet, name);
         if (!rule) return sheet;
 
-        const after = sheet.slice(rule.end).replace(/^\n{1,2}/, "\n");
+        const after = new Regex(/^\n{1,2}/).Replace(sheet.slice(rule.end), "\n", 1);
         return sheet.slice(0, rule.start) + after;
     }
 }

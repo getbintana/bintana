@@ -78,7 +78,7 @@
  */
 
 /* `this.Btn1.` and `File.` both end in a path; this is what it looks like. */
-const PATH_BEFORE_DOT = /([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)\.$/;
+const PATH_BEFORE_DOT = new Regex(/([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)\.$/);
 
 /*
  * `File.Info(p).`, `db.Query(sql)[0].`, `this.Btn.Bounds().`: the expression a
@@ -95,7 +95,7 @@ function completionChain(before) {
         const c = text[i - 1];
         if (c === ")" || c === "]") { depth++; i--; continue; }
         if (c === "(" || c === "[") { if (depth === 0) break; depth--; i--; continue; }
-        if (depth > 0 || /[\w$.]/.test(c)) { i--; continue; }
+        if (depth > 0 || new Regex(/[\w$.]/).IsMatch(c)) { i--; continue; }
         break;
     }
     return depth === 0 ? text.slice(i) : "";
@@ -116,8 +116,8 @@ function completionSteps(expr) {
     };
     while (i < expr.length) {
         if (expr[i] === ".") { i++; continue; }
-        const name = /^[A-Za-z_$][\w$]*/.exec(expr.slice(i));
-        if (name) { steps.push({ name: name[0], call: false }); i += name[0].length; continue; }
+        const name = new Regex(/^[A-Za-z_$][\w$]*/).Match(expr.slice(i));
+        if (name) { steps.push({ name: name.Groups[0], call: false }); i += name.Groups[0].length; continue; }
         if (expr[i] === "(" && steps.length) {
             if (!skip("(", ")")) return null;
             steps[steps.length - 1].call = true;
@@ -165,8 +165,8 @@ export function completionScopeNames(symbols, line) {
     };
 
     for (const sc of open)
-        for (const p of (sc.Params || "").replace(/^\(|\)$/g, "").split(","))
-            add(p.trim().replace(/^\[|\]$/g, "").replace(/^\.\.\./, ""), "parameter");
+        for (const p of new Regex(/^\(|\)$/g).Replace(sc.Params || "", "").split(","))
+            add(new Regex(/^\.\.\./).Replace(new Regex(/^\[|\]$/g).Replace(p.trim(), ""), "", 1), "parameter");
 
     for (const v of symbols) {
         if (v.Kind !== "Variable") continue;
@@ -206,13 +206,11 @@ function completionPublished(symbols) {
  */
 function completionSummary(doc) {
     if (!doc) return "";
-    let t = doc.split("\n")[0]
-               .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
-               .replace(/\*\*|`/g, "");
-    const end = /[.:;](?=\s+[A-Z(`"*]|\s*$)/.exec(t);
+    let t = new Regex(/\*\*|`/g).Replace(new Regex(/\[([^\]]*)\]\([^)]*\)/g).Replace(doc.split("\n")[0], "$1"), "");
+    const end = new Regex(/[.:;](?=\s+[A-Z(`"*]|\s*$)/).Match(t);
     /* The same cut `tools/docs` makes for an index row, so the popup and the
      * reference say the same first sentence. */
-    if (end) t = t.slice(0, end.index);
+    if (end) t = t.slice(0, end.Index);
     return t.trim();
 }
 
@@ -229,8 +227,8 @@ function completionType(ret) {
         return { k: "array", of };
     }
     if (t.startsWith("{")) {
-        const fields = t.replace(/^\{|\}$/g, "").split(",")
-                        .map((f) => f.trim()).filter((f) => /^[A-Za-z_$][\w$]*$/.test(f));
+        const fields = new Regex(/^\{|\}$/g).Replace(t, "").split(",")
+                        .map((f) => f.trim()).filter((f) => new Regex(/^[A-Za-z_$][\w$]*$/).IsMatch(f));
         return { k: "shape", fields };
     }
     if (t === "string") return { k: "builtin", name: "String" };
@@ -248,7 +246,7 @@ function completionType(ret) {
  * left of the word is the mistake that made this case answer for exactly one
  * keystroke and then stop.
  */
-const HANDLER_WORD = /^([A-Za-z_$][\w$]*)_[\w$]*$/;
+const HANDLER_WORD = new Regex(/^([A-Za-z_$][\w$]*)_[\w$]*$/);
 
 /*
  * **The provider is called from inside GTK, so its arguments arrive the way GTK
@@ -274,7 +272,7 @@ const HANDLER_WORD = /^([A-Za-z_$][\w$]*)_[\w$]*$/;
 
 /* A method of the class being edited: four spaces, a name, a bracket. The same
  * shape `FormFiles` writes and reads when it inserts a handler. */
-const METHOD_LINE = /^ {4}(?:static\s+|get\s+|set\s+|async\s+)*([A-Za-z_$][\w$]*)\s*\(/gm;
+const METHOD_LINE = new Regex(/^ {4}(?:static\s+|get\s+|set\s+|async\s+)*([A-Za-z_$][\w$]*)\s*\(/m);
 
 /*
  * The two things written in a file that say what a name *is*.
@@ -367,19 +365,19 @@ export class Completion {
         /* `Ok_`, `Ok_Cl`: a handler being written. A local called `my_thing`
          * matches the same shape, so it only answers when the name really is a
          * control -- and falls through to the paths below when it is not. */
-        const handler = HANDLER_WORD.exec(word);
+        const handler = HANDLER_WORD.Match(word);
         if (handler) {
-            const events = this.eventsOf(handler[1]);
+            const events = this.eventsOf(handler.Groups[1]);
             if (events.length) return events;
         }
 
         /* After a call or an index -- `File.Info(p).` -- the path pattern sees
          * nothing, and before this the line fell through to the bare-name case
          * and offered every global after a dot. */
-        if (/[)\]]\.$/.test(before))
+        if (new Regex(/[)\]]\.$/).IsMatch(before))
             return this.chainAnswer(completionChain(before));
 
-        const path = PATH_BEFORE_DOT.exec(before);
+        const path = PATH_BEFORE_DOT.Match(before);
         if (!path) {
             /* **No dot: the name itself, and the guard is only that it is a
              * name.** A handler-shaped word was taken above, and a member
@@ -410,8 +408,8 @@ export class Completion {
              * shape of it: making the no-dot case answer everything is what a
              * name needs and is wrong for a handler, so the two have to be told
              * apart on the one piece of evidence that distinguishes them. */
-            if (!/[\w$]/.test(word)) return [];
-            if (HANDLER_WORD.test(word)) return [];
+            if (!new Regex(/[\w$]/).IsMatch(word)) return [];
+            if (HANDLER_WORD.IsMatch(word)) return [];
             return this.inScope(word, line)
                        .concat(this.formControls(word)
                                    .filter((c) => !this._scopeNames.has(c.Text)))
@@ -419,7 +417,7 @@ export class Completion {
                                    .filter((g) => !this._scopeNames.has(g.Text)));
         }
 
-        const parts = path[1].split(".");
+        const parts = path.Groups[1].split(".");
 
         if (parts[0] === "this") {
             if (parts.length === 1) return this.membersOfForm(word);
@@ -429,9 +427,9 @@ export class Completion {
                 const own = this.propertiesOf(parts[1]);
                 if (own.length) return own;
                 const declared = this.membersOfDeclared(parts[1]);
-                return declared.length ? declared : this.chainAnswer(path[1]);
+                return declared.length ? declared : this.chainAnswer(path.Groups[1]);
             }
-            return this.chainAnswer(path[1]);  /* deeper: follow what each step answers */
+            return this.chainAnswer(path.Groups[1]);  /* deeper: follow what each step answers */
         }
 
         /*
@@ -460,13 +458,13 @@ export class Completion {
             if (ns.length) return ns.map((m) => ({ Text: m, Detail: "" }));
 
             const declared = this.membersOfDeclared(parts[0]);
-            return declared.length ? declared : this.chainAnswer(path[1]);
+            return declared.length ? declared : this.chainAnswer(path.Groups[1]);
         }
 
         /* Deeper than one name: follow what each step declares it answers, and
          * a path nothing declares answers nothing -- no guess dressed as
          * knowledge. */
-        return this.chainAnswer(path[1]);
+        return this.chainAnswer(path.Groups[1]);
     }
 
     /* --- the call the cursor is in ------------------------------------------ */
@@ -566,7 +564,7 @@ export class Completion {
         }
         if (steps.length < 2) return null;
 
-        const owner = expr.slice(0, expr.length - last.name.length).replace(/\.$/, "");
+        const owner = new Regex(/\.$/).Replace(expr.slice(0, expr.length - last.name.length), "", 1);
         const t = this.resolveChain(owner, 0);
         if (!t) return null;
         const m = this.membersOfTypeRaw(t).find((x) => x.Name === last.name &&
@@ -585,7 +583,7 @@ export class Completion {
      * a handler name (`Btn_Click`) is resolved to the event it answers.
      */
     topic(word) {
-        const name = (word || "").replace(/^\.+|\.+$/g, "");
+        const name = new Regex(/^\.+|\.+$/g).Replace((word || ""), "");
         if (!name)
             return null;
 
@@ -616,7 +614,7 @@ export class Completion {
                          Doc: own.Doc || "", Returns: own.Returns || "" };
         }
 
-        const owner = expr.slice(0, expr.length - last.name.length).replace(/\.$/, "");
+        const owner = new Regex(/\.$/).Replace(expr.slice(0, expr.length - last.name.length), "", 1);
         const t     = this.resolveChain(owner, 0);
         if (!t)
             return null;
@@ -678,7 +676,7 @@ export class Completion {
         for (const m of members) {
             const sig = (m.Kind === "Method" || m.Kind === "Static")
                         ? (m.Signature || "(...)") : "";
-            const doc = (m.Doc || "").replace(/\|/g, "\\|").replace(/\n+/g, " ");
+            const doc = new Regex(/\n+/g).Replace(new Regex(/\|/g).Replace((m.Doc || ""), "\\|"), " ");
             lines.push(`| \`${m.Name}${sig}\` | ${doc} |`);
         }
         return this.topicPage(name, member, lines);
@@ -1137,8 +1135,8 @@ export class Completion {
         const root    = this.ide.project;
         const rel     = (p) => {
             if (!root || !Path.Within(p, root))
-                return p.replace(/\\/g, "/");
-            return Path.Relative(p, root).replace(/\\/g, "/");
+                return new Regex(/\\/g).Replace(p, "/");
+            return new Regex(/\\/g).Replace(Path.Relative(p, root), "/");
         };
         const walk    = (dir, into) => {
             for (const f of Directory.List(dir)) {
@@ -1259,7 +1257,7 @@ export class Completion {
         if (js) {
             try {
                 const text = File.Load(Path.Join(this.ide.project, js));
-                for (const m of text.matchAll(METHOD_LINE)) add(m[1], "method");
+                for (const m of METHOD_LINE.Matches(text)) add(m.Groups[1], "method");
             } catch (e) {
                 /* Likewise. */
             }
@@ -1504,8 +1502,8 @@ export class Completion {
         if (word && this.methods.names.length) return this.methods.names;
 
         const names = [];
-        for (const m of editor.Text.matchAll(METHOD_LINE))
-            if (!names.includes(m[1])) names.push(m[1]);
+        for (const m of METHOD_LINE.Matches(editor.Text))
+            if (!names.includes(m.Groups[1])) names.push(m.Groups[1]);
 
         this.methods = { names };
         return names;

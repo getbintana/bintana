@@ -132,7 +132,7 @@ export class Navigator {
         if (from.startsWith(root)) {
             from  = from.slice(root.length);
             parts = [];
-        } else if (!/^\.\.?\//.test(from)) {
+        } else if (!new Regex(/^\.\.?\//).IsMatch(from)) {
             return null;
         }
         for (const part of from.split("/")) {

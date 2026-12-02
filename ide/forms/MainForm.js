@@ -3314,12 +3314,12 @@ export class MainForm extends Form {
         const at   = Math.max(0, Math.min(line.length, editor.Column));
 
         let from = at, to = at;
-        const part = (c) => c !== undefined && /[\w.]/.test(c);
+        const part = (c) => c !== undefined && new Regex(/[\w.]/).IsMatch(c);
 
         while (from > 0 && part(line[from - 1])) from--;
         while (to < line.length && part(line[to])) to++;
 
-        return line.slice(from, to).replace(/^\.+|\.+$/g, "");
+        return new Regex(/^\.+|\.+$/g).Replace(line.slice(from, to), "");
     }
 
     /* F12. Everything about *which* definition is `Navigator`'s; what is here
@@ -3762,7 +3762,7 @@ export class MainForm extends Form {
      * arrives before anything runs.
      */
     cloneInto(url, into) {
-        const name  = Path.Stem(url.replace(/\/+$/, ""));
+        const name  = Path.Stem(new Regex(/\/+$/).Replace(url, "", 1));
         const where = Path.Join(into, name);
 
         if (File.Exists(where)) {
@@ -3895,7 +3895,7 @@ export class MainForm extends Form {
         const name = this.qualifiedName(form);
         const dir  = Path.Join(this.project, "po");
         const langs = File.Exists(dir)
-            ? Directory.List(dir, "*.po").map((f) => f.replace(/\.po$/, "")).sort()
+            ? Directory.List(dir, "*.po").map((f) => new Regex(/\.po$/).Replace(f, "", 1)).sort()
             : [];
         this.previewDialog = PreviewForm.ask(name, langs,
                                              (look) => this.runner.preview(name, look));

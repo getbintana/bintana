@@ -94,12 +94,12 @@ const MIN_PAGE = 64;
  * `rgb(...)` is what the chooser answers with and `#rrggbb` is what a `.form`
  * writes, so both are read -- the pair `lib/charts` reads. */
 function withAlpha(colour, a) {
-    const rgb = colour.match(/^rgba?\((\d+),\s*(\d+),\s*(\d+)/);
-    if (rgb) return `rgba(${rgb[1]},${rgb[2]},${rgb[3]},${a})`;
+    const rgb = new Regex(/^rgba?\((\d+),\s*(\d+),\s*(\d+)/).Match(colour);
+    if (rgb) return `rgba(${rgb.Groups[1]},${rgb.Groups[2]},${rgb.Groups[3]},${a})`;
 
-    const hex = colour.match(/^#([0-9a-f]{6})$/i);
+    const hex = new Regex(/^#([0-9a-f]{6})$/i).Match(colour);
     if (hex) {
-        const n = Number.parseInt(hex[1], 16);
+        const n = Number.parseInt(hex.Groups[1], 16);
         return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`;
     }
     return colour;

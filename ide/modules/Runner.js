@@ -68,7 +68,7 @@ export class Runner {
     heard(line) {
         this.log(`${line}\n`);
 
-        const plain = line.replace(/\x1b\[[0-9;]*m/g, "");
+        const plain = new Regex(/\x1b\[[0-9;]*m/g).Replace(line, "");
         if (plain.includes("Bintana error:")) {
             this.endTrace();
             this.trace = [plain];
@@ -401,7 +401,7 @@ export class Runner {
      * place, and a click at either end of that line is on neither of them.
      */
     linkAt(line, column, text) {
-        const row = ((text || "").split("\n")[line - 1] || "").replace(/\\/g, "/");
+        const row = new Regex(/\\/g).Replace(((text || "").split("\n")[line - 1] || ""), "/");
         if (!row) return "";
 
         /*
@@ -422,7 +422,7 @@ export class Runner {
                 return m.Value;
         }
 
-        const TOKEN = /[\w./+:\\-]/;
+        const TOKEN = new Regex(/[\w./+:\\-]/);
         let from = column - 1;
 
         /* The cursor clamps to the end of the line, so a click anywhere in the
@@ -432,12 +432,12 @@ export class Runner {
 
         /* A click just past the end of a word does land on the space after it,
          * and there the character before is the one that was aimed at. */
-        if (!TOKEN.test(row[from])) from--;
-        if (from < 0 || !TOKEN.test(row[from])) return "";
+        if (!TOKEN.IsMatch(row[from])) from--;
+        if (from < 0 || !TOKEN.IsMatch(row[from])) return "";
 
         let to = from;
-        while (from > 0 && TOKEN.test(row[from - 1])) from--;
-        while (to + 1 < row.length && TOKEN.test(row[to + 1])) to++;
+        while (from > 0 && TOKEN.IsMatch(row[from - 1])) from--;
+        while (to + 1 < row.length && TOKEN.IsMatch(row[to + 1])) to++;
 
         const found = new Regex(SOURCE_LINK).Match(row.slice(from, to + 1));
         return found ? found.Value : "";
@@ -448,8 +448,8 @@ export class Runner {
      * and ignored.  Answers whether it went anywhere.
      */
     clicked(text) {
-        const at = /^(.*):(\d+)(?::\d+)?$/.exec(text);
-        return at ? this.open(at[1], Number(at[2])) : false;
+        const at = new Regex(/^(.*):(\d+)(?::\d+)?$/).Match(text);
+        return at ? this.open(at.Groups[1], Number(at.Groups[2])) : false;
     }
 
     /*
@@ -495,17 +495,17 @@ export class Runner {
         /* The last error and not the first: a program can survive several, and
          * the one worth going to is the one that just happened. */
         const said  = text.lastIndexOf("Bintana error:");
-        const where = (said >= 0 ? text.slice(said) : text).replace(/\\/g, "/");
+        const where = new Regex(/\\/g).Replace((said >= 0 ? text.slice(said) : text), "/");
 
         for (const m of new Regex(`(${SOURCE_LINK})`).Matches(where)) {
-            const at = /^(.*):(\d+)$/.exec(m.Group(1));
+            const at = new Regex(/^(.*):(\d+)$/).Match(m.Group(1));
             if (!at) continue;
-            const path = at[1];
+            const path = at.Groups[1];
             /* Ours, or the runtime's? Only the first question has an answer the
              * IDE can act on. */
             if (Path.IsAbsolute(path) &&
                 !Path.Within(path, this.ide.project)) continue;
-            return { path, line: Number(at[2]) };
+            return { path, line: Number(at.Groups[2]) };
         }
         return null;
     }
@@ -548,7 +548,7 @@ export class Runner {
         if (said < 0) return Locale.Text("the run ended badly");
 
         const line = text.slice(said + "Bintana error:".length).split("\n")[0];
-        return line.replace(/\x1b\[[0-9;]*m/g, "").trim()
+        return new Regex(/\x1b\[[0-9;]*m/g).Replace(line, "").trim()
             || Locale.Text("the run ended badly");
     }
 

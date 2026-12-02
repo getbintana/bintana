@@ -24,7 +24,7 @@
 const CONN_KINDS = ["sqlite", "odbc"];
 
 /* An environment variable's name, as a shell would take it. */
-const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
+const ENV_NAME = new Regex(/^[A-Za-z_][A-Za-z0-9_]*$/);
 
 /* Whether a connection string carries a password of its own -- a key `PWD` or
  * `Password` at the start of one of its pairs. */
@@ -37,7 +37,7 @@ function carriesPassword(cs) {
 
 /* A connection's name is the part of a `Source` before its first dot, so a dot
  * in it could never be reached -- and it is a file name at the project's root. */
-const CONN_NAME = /^[A-Za-z_][A-Za-z0-9_-]*$/;
+const CONN_NAME = new Regex(/^[A-Za-z_][A-Za-z0-9_-]*$/);
 
 export class ConnectionForm extends Form {
 
@@ -167,7 +167,7 @@ export class ConnectionForm extends Form {
             const name = TxtConnName.Text.trim();
             if (!name)
                 return Locale.Text("A connection needs a name: the forms reach its tables by it.");
-            if (!CONN_NAME.test(name))
+            if (!CONN_NAME.IsMatch(name))
                 return Locale.Text("\"{0}\" cannot be a connection's name: letters, digits, _ and -, and no dot, since a source is <name>.<table>.", name);
             if (File.Exists(Path.Join(this.project, `${name}.conn`)))
                 return Locale.Text("{0}.conn already exists.", name);
@@ -179,7 +179,7 @@ export class ConnectionForm extends Form {
                 return Locale.Text("The driver's connection string: DSN=… or Driver={…};Server=…;Database=….");
             if (carriesPassword(cs))
                 return Locale.Text("Keep the password out of the project: name the environment variable that holds it.");
-            if (env && !ENV_NAME.test(env))
+            if (env && !ENV_NAME.IsMatch(env))
                 return Locale.Text("\"{0}\" cannot be an environment variable's name.", env);
             return "";
         }

@@ -263,7 +263,7 @@ class ReportTest extends Form {
         }
         const tall = logged.filter((l) => l.includes("Detail band is 5000 points"));
         eq("a band taller than the page is warned about once", tall.length, 1);
-        check("as a warning", tall.length && /warn/i.test(tall[0]), JSON.stringify(logged));
+        check("as a warning", tall.length && new Regex(/warn/i).IsMatch(tall[0]), JSON.stringify(logged));
     }
 
     /* ------------------------------------------------------- Page and events */
@@ -527,7 +527,7 @@ class ReportTest extends Form {
         eq("the page is moved before it is scaled", lines[1].startsWith("Translate"), true);
         eq("and scaled after",                     lines[2].startsWith("Scale"), true);
         check("the offset is the frame's, not the page's",
-              lines[1] === `Translate (${ox.toFixed(4).replace(/0+$/, "").replace(/\.$/, "")},0)` ||
+              lines[1] === `Translate (${new Regex(/\.$/).Replace(new Regex(/0+$/).Replace(ox.toFixed(4), "", 1), "", 1)},0)` ||
               Math.abs(Number(lines[1].slice(11).split(",")[0]) - ox) < 0.01,
               `${lines[1]}, expected about ${ox}`);
     }
@@ -596,11 +596,11 @@ class ReportTest extends Form {
          * not one of these; what is left is the shading, and its `y` says which
          * row on that page it belongs to (the first band is at the top margin). */
         const shades = all.flatMap((ls) => ls.filter((l) => l.startsWith("Rectangle") &&
-                                                         !/^Rectangle \(0,0\)/.test(l)));
+                                                         !new Regex(/^Rectangle \(0,0\)/).IsMatch(l)));
 
         eq("every odd row is shaded and no other is", shades.length, 3);
         check("and each page's shade is its first row",
-              all.every((ls) => ls.filter((l) => /^Rectangle \(40,40\)/.test(l)).length === 1),
+              all.every((ls) => ls.filter((l) => new Regex(/^Rectangle \(40,40\)/).IsMatch(l)).length === 1),
               shades.join(" | "));
 
         /* The width is the content area, which the author did not have to know:
@@ -997,7 +997,7 @@ class ReportTest extends Form {
 
         if (Application.HasCommand("pdfinfo")) {
             const info = Exec.Wait(["pdfinfo", pdf], { Timeout: 10000 }).Output;
-            check("...and it says it is an AcroForm", /Form:\s+AcroForm/.test(info), info);
+            check("...and it says it is an AcroForm", new Regex(/Form:\s+AcroForm/).IsMatch(info), info);
         }
         if (Application.HasCommand("pdfsig")) {
             const sig = Exec.Wait(["pdfsig", pdf], { Timeout: 10000 }).Output;
@@ -1020,7 +1020,7 @@ class ReportTest extends Form {
            "application/pdf");
         if (Application.HasCommand("pdfinfo")) {
             const info = Exec.Wait(["pdfinfo", controlPdf], { Timeout: 10000 }).Output;
-            check("...with the same AcroForm", /Form:\s+AcroForm/.test(info), info);
+            check("...with the same AcroForm", new Regex(/Form:\s+AcroForm/).IsMatch(info), info);
         }
     }
 
@@ -1275,17 +1275,17 @@ class ReportTest extends Form {
         const r = Exec.Wait([Application.Executable, dir, out, chart],
                             { Timeout: 30000, Environment: { DISPLAY: "", WAYLAND_DISPLAY: "" } });
         eq("a main project writes a report", r.ExitCode, 0);
-        const said = /pages=(\d+)/.exec(r.Output || "");
+        const said = new Regex(/pages=(\d+)/).Match(r.Output || "");
         check("and says how many pages", said !== null, r.Output);
         eq("which is a PDF", File.Exists(out) ? File.Info(out).Type : "nothing", "application/pdf");
         eq("and a chart is a PNG of the size asked for", JSON.stringify(Probe.Image(chart)),
            JSON.stringify({ Width: 320, Height: 200 }));
-        check("which ToPng answers as bytes too", /chartbytes=[1-9]\d+/.test(r.Output || ""), r.Output);
+        check("which ToPng answers as bytes too", new Regex(/chartbytes=[1-9]\d+/).IsMatch(r.Output || ""), r.Output);
 
         if (said && Application.HasCommand("pdfinfo")) {
             const info = Exec.Wait(["pdfinfo", out], { Timeout: 10000 }).Output;
-            eq("of that many pages", /Pages:\s+(\d+)/.exec(info)?.[1], said[1]);
-            check("on A5 landscape", /Page size:\s+595(\.\d+)? x 420/.test(info), info);
+            eq("of that many pages", new Regex(/Pages:\s+(\d+)/).Match(info)?.Groups[1], said.Groups[1]);
+            check("on A5 landscape", new Regex(/Page size:\s+595(\.\d+)? x 420/).IsMatch(info), info);
         }
         if (Application.HasCommand("pdftotext")) {
             const text = Exec.Wait(["pdftotext", out, "-"], { Timeout: 10000 }).Output;
@@ -1349,7 +1349,7 @@ class ReportTest extends Form {
 
         check("the design draws the heading", drawn.includes('Text "Invoice"'), drawn);
         check("the field's sample value", drawn.includes('Text "Widget"'), drawn);
-        check("the aggregate's formatted value", /Text ".*12.*50/.test(drawn), drawn);
+        check("the aggregate's formatted value", new Regex(/Text ".*12.*50/).IsMatch(drawn), drawn);
         area.Delete();
 
         /* A file that is not there yet is the ordinary state of an Image being
@@ -1591,8 +1591,8 @@ class ReportTest extends Form {
         const path2 = band2.slice(band2.findIndex((l) => l.startsWith("Stroke")) + 1);
         let low = -Infinity;
         for (const l of path2) {
-            const m = l.match(/^(?:MoveTo|LineTo) \([-\d.]+,([-\d.]+)\)/);
-            if (m) low = Math.max(low, Number(m[1]));
+            const m = new Regex(/^(?:MoveTo|LineTo) \([-\d.]+,([-\d.]+)\)/).Match(l);
+            if (m) low = Math.max(low, Number(m.Groups[1]));
         }
         const base = c.Document.yOf(c.Document.lastBox, 0);
         check("a decimated stack's second band stays on the first",
@@ -1613,7 +1613,7 @@ class ReportTest extends Form {
         eq("the pointer in the lower band is on the first", (c.Document.at(sx, c.Document.yOf(c.Document.lastBox, 2)) || {}).series, 0);
         c.Document.hover = onTop;
         const marked = draw().split("\n").find((l) => l.startsWith("Arc") && l.includes(" r3.5 ")) || "";
-        const markY  = Number((marked.match(/^Arc \([-\d.]+,([-\d.]+)\)/) || [])[1]);
+        const markY  = Number(new Regex(/^Arc \([-\d.]+,([-\d.]+)\)/).Match(marked)?.Groups[1]);
         check("the mark sits on the top of its band",
               Math.abs(markY - c.Document.yOf(c.Document.lastBox, 8)) < 0.6,
               `${marked} against ${c.Document.yOf(c.Document.lastBox, 8)}`);
@@ -1731,9 +1731,9 @@ class ReportTest extends Form {
         const thrDump = show(thr, 320, 240);
         const crossing = thrDump.split("\n").filter((l) => l.startsWith("MoveTo") || l.startsWith("LineTo"));
         eq("a threshold is one line across the plot", crossing.length, 2);
-        const crossAt = /^MoveTo \(([-\d.]+),([-\d.]+)\)/.exec(crossing[0] || "");
+        const crossAt = new Regex(/^MoveTo \(([-\d.]+),([-\d.]+)\)/).Match(crossing[0] || "");
         check("...at the y of its value",
-              crossAt && Math.abs(Number(crossAt[2]) - thr.yOf(thr.lastBox, 99.9)) < 0.01, crossing[0]);
+              crossAt && Math.abs(Number(crossAt.Groups[2]) - thr.yOf(thr.lastBox, 99.9)) < 0.01, crossing[0]);
         check("...across the whole plot",
               crossing[1] && crossing[1].startsWith(`LineTo (${thr.lastBox.right},`), crossing[1]);
         check("...with its text at the right edge", thrDump.includes("SLO"), thrDump.slice(-200));

@@ -84,12 +84,12 @@ export class Tooltip {
         const chars = Array.from(line);
         let   from  = Math.max(0, Math.min(chars.length, at.Column - 1));
         let   to    = from;
-        const part  = (c) => /[\w.]/.test(c);
+        const part  = (c) => new Regex(/[\w.]/).IsMatch(c);
 
         while (from > 0 && part(chars[from - 1])) from--;
         while (to < chars.length && part(chars[to])) to++;
 
-        return chars.slice(from, to).join("").replace(/^\.+|\.+$/g, "");
+        return new Regex(/^\.+|\.+$/g).Replace(chars.slice(from, to).join(""), "");
     }
 
     show(ed, x, y) {
@@ -160,9 +160,7 @@ export class Tooltip {
     markup(info) {
         const head = `<b>${Text.EscapeMarkup(info.Title)}</b>` +
                      (info.Signature ? ` ${Text.EscapeMarkup(info.Signature)}` : "");
-        const doc  = (info.Doc || "")
-                        .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
-                        .replace(/\*\*|`/g, "");
+        const doc  = new Regex(/\*\*|`/g).Replace(new Regex(/\[([^\]]*)\]\([^)]*\)/g).Replace((info.Doc || ""), "$1"), "");
         if (!doc)
             return head;
         const lines = doc.split("\n").map((l) => Text.EscapeMarkup(l.trim())).filter((l) => l);

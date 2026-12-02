@@ -33,7 +33,7 @@
 
 /* `@@ -12,7 +12,9 @@` -- the counts are optional and mean 1 when absent, which
  * is what a one-line hunk looks like. */
-const HUNK = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
+const HUNK = new Regex(/^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/);
 
 export class Diff {
 
@@ -156,10 +156,10 @@ export class Diff {
          */
         for (const line of lines(text)) {
             const here = at++;
-            const head = HUNK.exec(line);
+            const head = HUNK.Match(line);
 
             if (head) {
-                hunk = { from: Number(head[1]) - 1, to: Number(head[3]) - 1,
+                hunk = { from: Number(head.Groups[1]) - 1, to: Number(head.Groups[3]) - 1,
                          line: here, body: [] };
                 out.push(hunk);
                 continue;

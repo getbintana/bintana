@@ -178,7 +178,7 @@ refuseLocale(objectProto, "toLocaleString",
  */
 function retireProperty(klass, old, use) {
     const refuse = function () {
-        throw new TypeError(`${klass.name.replace(/Part$/, "")}.${old} is not part ` +
+        throw new TypeError(`${new Regex(/Part$/).Replace(klass.name, "", 1)}.${old} is not part ` +
                             `of this language: use ${use}`);
     };
     defineProperty(klass.prototype, old, { configurable: true, get: refuse, set: refuse });
@@ -403,7 +403,7 @@ GLOBAL.Csv = {
         const sep = o.Separator || ",", q = o.Quote;
         const one = (v) => {
             const s = v === null || v === undefined ? "" : String(v);
-            const needs = s.indexOf(sep) >= 0 || s.indexOf(q) >= 0 || /[\r\n]/.test(s) ||
+            const needs = s.indexOf(sep) >= 0 || s.indexOf(q) >= 0 || new Regex(/[\r\n]/).IsMatch(s) ||
                           (s.length && (s[0] === " " || s[s.length - 1] === " "));
             return needs ? q + s.split(q).join(q + q) + q : s;
         };
@@ -1624,7 +1624,7 @@ class ModelPart extends FormPart {
         const quote   = dialect.Quote;
         const table   = this._tableName || this._record;
 
-        if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(table))
+        if (!new Regex(/^[A-Za-z_][A-Za-z0-9_]*$/).IsMatch(table))
             throw new TypeError(`Model: '${table}' is not a usable table name`);
 
         /*
@@ -2505,7 +2505,7 @@ class SmtpClient {
     /** the envelope sender, used when the message does not name one */
     get From() { return this._from; }
     set From(value) {
-        if (typeof value !== "string" || /[\r\n]/.test(value))
+        if (typeof value !== "string" || new Regex(/[\r\n]/).IsMatch(value))
             throw new TypeError("SmtpClient.From: expected one address");
         this._from = value;
     }
@@ -2537,7 +2537,7 @@ class SmtpClient {
     }
 
     _address(value, who) {
-        if (typeof value !== "string" || !value || /[\r\n]/.test(value))
+        if (typeof value !== "string" || !value || new Regex(/[\r\n]/).IsMatch(value))
             throw new TypeError(`SmtpClient.Send: ${who} is one address`);
         return value;
     }
@@ -2550,13 +2550,13 @@ class SmtpClient {
         return list.map((a) => this._address(a, who));
     }
 
-    _body(text) { return String(text).replace(/\r\n|\r|\n/g, "\r\n"); }
+    _body(text) { return new Regex(/\r\n|\r|\n/g).Replace(String(text), "\r\n"); }
 
     /* RFC 2047: an encoded word is at most 75 characters, so the text is cut
      * into UTF-8 chunks of 45 bytes -- 60 base64 characters and the wrapper --
      * and one character is never split across two words. */
     _subject(text) {
-        if (/^[\x20-\x7E]*$/.test(text)) return text;
+        if (new Regex(/^[\x20-\x7E]*$/).IsMatch(text)) return text;
         const words = [];
         let chunk = "", size = 0;
         for (const ch of text) {
@@ -2587,11 +2587,11 @@ class SmtpClient {
         if (!a || typeof a !== "object")
             throw new TypeError("SmtpClient.Send: an attachment is a path or { Name, Path|Bytes, Type }");
         const name = a.Name !== undefined ? String(a.Name) : (a.Path ? Path.Stem(a.Path) : "");
-        if (!name || /[\r\n"]/.test(name))
+        if (!name || new Regex(/[\r\n"]/).IsMatch(name))
             throw new TypeError("SmtpClient.Send: an attachment needs a name without quotes or newlines");
         let bytes;
         let type = a.Type;
-        if (type !== undefined && (typeof type !== "string" || /[\r\n"]/.test(type)))
+        if (type !== undefined && (typeof type !== "string" || new Regex(/[\r\n"]/).IsMatch(type)))
             throw new TypeError("SmtpClient.Send: an attachment Type is a MIME type without quotes or newlines");
         if (a.Bytes !== undefined) {
             if (!(a.Bytes instanceof Bytes))
@@ -2628,7 +2628,7 @@ class SmtpClient {
             throw new TypeError("SmtpClient.Send: Html is text");
 
         const subject = message.Subject === undefined ? "" : message.Subject;
-        if (/[\r\n]/.test(subject))
+        if (new Regex(/[\r\n]/).IsMatch(subject))
             throw new TypeError("SmtpClient.Send: Subject cannot hold a newline");
         const encoded = this._subject(subject);
         const text = this._body(message.Body === undefined ? "" : message.Body);
@@ -2679,9 +2679,9 @@ class SmtpClient {
             for (const name in message.Headers) {
                 if (!hasOwn.call(message.Headers, name)) continue;
                 const value = message.Headers[name];
-                if (!name || /[\r\n:]/.test(name))
+                if (!name || new Regex(/[\r\n:]/).IsMatch(name))
                     throw new TypeError("SmtpClient.Send: a header name has no colon or newline");
-                if (typeof value !== "string" || /[\r\n]/.test(value))
+                if (typeof value !== "string" || new Regex(/[\r\n]/).IsMatch(value))
                     throw new TypeError("SmtpClient.Send: a header is text without newlines");
                 headers.push(`${name}: ${value}`);
             }
@@ -2789,15 +2789,15 @@ class SmtpClient {
         this._touch();
         if (this._multi) {
             this._multi.push(line);
-            if (/^\d{3} /.test(line)) {
+            if (new Regex(/^\d{3} /).IsMatch(line)) {
                 this._reply = this._multi;
                 this._multi  = null;
                 this._dispatch();
             }
             return;
         }
-        if (/^\d{3}-/.test(line)) { this._multi = [line]; return; }
-        if (!/^\d{3} /.test(line)) return this._fail("Smtp", `unexpected reply: ${line}`);
+        if (new Regex(/^\d{3}-/).IsMatch(line)) { this._multi = [line]; return; }
+        if (!new Regex(/^\d{3} /).IsMatch(line)) return this._fail("Smtp", `unexpected reply: ${line}`);
         this._reply = [line];
         this._dispatch();
     }
@@ -2814,7 +2814,7 @@ class SmtpClient {
             throw new Error("SmtpClient.Send: Host is empty");
 
         const data = this._message(message);
-        this._data = data.replace(/(^|\r\n)\./g, "$1..");
+        this._data = new Regex(/(^|\r\n)\./g).Replace(data, "$1..");
         this._recipients = [
             ...this._addresses(message.To, "To"),
             ...this._addresses(message.Cc, "Cc"),
@@ -2935,7 +2935,7 @@ class SmtpClientPart extends FormPart {
     /** the envelope sender used when the message does not name one */
     get From() { return this._from; }
     set From(value) {
-        if (typeof value !== "string" || /[\r\n]/.test(value))
+        if (typeof value !== "string" || new Regex(/[\r\n]/).IsMatch(value))
             throw new TypeError("SmtpClient.From: expected one address");
         this._from = value;
         this._drop();
@@ -3963,8 +3963,8 @@ function testLine(e, file) {
     for (const line of stack.split("\n")) {
         const at = line.lastIndexOf(file);
         if (at < 0) continue;
-        const m = /:(\d+)(?::\d+)?\)?\s*$/.exec(line.slice(at + file.length));
-        if (m) return Number(m[1]);
+        const m = new Regex(/:(\d+)(?::\d+)?\)?\s*$/).Match(line.slice(at + file.length));
+        if (m) return Number(m.Groups[1]);
     }
     return 0;
 }
@@ -3979,7 +3979,7 @@ function testMethods(klass) {
             if (seen.has(name)) continue;
             seen.add(name);
             const d = ownDescriptor(p, name);
-            if (/^test/.test(name) && d && typeof d.value === "function") out.push(name);
+            if (new Regex(/^test/).IsMatch(name) && d && typeof d.value === "function") out.push(name);
         }
     }
     return out;
@@ -4130,7 +4130,7 @@ Network.Probe = function (options = undefined, callback) {
             throw new TypeError(`Network.Probe: no option called '${k}'; there are Url and Timeout`);
     const url     = opts.Url === undefined ? PROBE_URL : opts.Url;
     const timeout = opts.Timeout === undefined ? 5000 : opts.Timeout;
-    if (typeof url !== "string" || !/^http:\/\//.test(url))
+    if (typeof url !== "string" || !new Regex(/^http:\/\//).IsMatch(url))
         throw new TypeError("Network.Probe: Url is a plain http:// address that answers 204 -- a portal cannot answer https");
     if (typeof timeout !== "number" || !(timeout >= 1))
         throw new RangeError("Network.Probe: Timeout is milliseconds, 1 or more");
@@ -4285,11 +4285,14 @@ GLOBAL.Dictionary = {
  *
  * The engine is the engine's own `RegExp` -- `RegularExpression` below is the
  * capture that outlives the name, since `close_hatches` takes `RegExp` out of
- * the language -- and this is the only door to it.  `/x/g` is still syntax and
- * still produces one, which is why the name could go at all; what it buys is
- * that a pattern **built from strings** has one spelling and it is this one,
- * with the options below and not a flags string.  The same bargain Timer makes
- * with setInterval, completed.
+ * the language -- and this is the only door to it.  **A literal `/x/` is a way
+ * to write the pattern and nothing else**: `new Regex(/\d+/)` takes it, with no
+ * backslash doubled, and the literal's own `test`, `exec` and the string
+ * methods that would run it (`replace`, `split`, `match`, `matchAll`,
+ * `search`) refuse at the end of this file, naming the `Regex` call to write
+ * (2026-12-02). Before that the literal was a second contract -- `lastIndex`,
+ * a `replace` that did one unless `/g`, a function handed loose groups --
+ * kept only because a global's deletion could not reach syntax.
  *
  * Three things change, and each one is a bug this repository has actually
  * written:
@@ -4327,6 +4330,32 @@ GLOBAL.Dictionary = {
  * decides to call itself, this file still needs the thing underneath. */
 const RegularExpression = RegExp;
 
+/* `exec` as the engine has it, called on the patterns this file compiles. The
+ * prototype's own is a refusal by the time a program runs, and the engine's
+ * `test` looks `exec` up on the object, so only this one is ever called. */
+const regexpExec = RegularExpression.prototype.exec;
+
+/*
+ * Compiled once per pattern and flags, and copied for each `Regex`: a copy of
+ * a `RegExp` with no new flags **shares the compiled bytecode** (quickjs's
+ * constructor), and has its own `lastIndex`, which is the state a copy must
+ * not share. So `new Regex(/x/).IsMatch(s)` inside a loop compiles nothing
+ * after the first turn. Bounded, since a pattern built around a name -- the
+ * IDE's `\bBtnSave\b` -- is a new key per name.
+ */
+const regexCompiled = new Map();
+
+function compiledPattern(source, flags) {
+    const key = `${flags}/${source}`;
+    let template = regexCompiled.get(key);
+    if (!template) {
+        template = new RegularExpression(source, flags);
+        if (regexCompiled.size >= 512) regexCompiled.clear();
+        regexCompiled.set(key, template);
+    }
+    return new RegularExpression(template);
+}
+
 /* The options that are a flag, and what each one is.  `Unicode` is the `u` the
  * language's own `new RegExp(p, "u")` used to be the only way to reach -- and
  * it matters here beyond `.` on an astral character: `\p{L}` **compiles** in a
@@ -4348,7 +4377,7 @@ const REGEX_REWRITES = ["IgnorePatternWhitespace"];
 const REGEX_SYNTAX = ".*+?^$()[]{}|\\/";
 
 /* Asked of one character at a time by Escape, so it carries no state to reset. */
-const WHITESPACE = /\s/;
+const WHITESPACE = new RegularExpression("\\s");
 
 function regexFlags(options) {
     /* Always global: Matches walks with it and every method resets lastIndex
@@ -4537,13 +4566,28 @@ GLOBAL.Regex = class Regex {
     #unicode;
 
     constructor(pattern, options) {
-        const written = String(pattern);
-        const flags   = regexFlags(options);
+        /* Text, or a literal for the pattern: `String(/x/)` is "/x/", slashes
+         * and all, and that was matched -- silently nothing -- as was
+         * "undefined" for a pattern left out. */
+        const literal = pattern instanceof RegularExpression;
+        if (!literal && typeof pattern !== "string")
+            throw new TypeError(`Regex: the pattern is text or a /literal/, not ${
+                pattern === null ? "null" : typeof pattern}`);
+        let flags = regexFlags(options);
+        if (literal) {
+            for (const f of pattern.flags) {
+                if (f === "y" || f === "v")
+                    throw new TypeError(`Regex: /${pattern.source}/${pattern.flags} -- the '${f}' flag ` +
+                                        "is not one of its options; IsMatchAt is the anchored question");
+                if ("imsu".includes(f) && !flags.includes(f)) flags += f;
+            }
+        }
+        const written = literal ? pattern.source : pattern;
         const source  = options && options.IgnorePatternWhitespace
             ? freeSpacing(written) : written;
 
         try {
-            this.#re = new RegularExpression(source, flags);
+            this.#re = compiledPattern(source, flags);
         } catch (e) {
             /* The pattern as it was *written*: under free spacing the text that
              * failed to compile is not the text anyone can go and look at. */
@@ -4565,7 +4609,7 @@ GLOBAL.Regex = class Regex {
      */
     IsMatch(text) {
         this.#re.lastIndex = 0;
-        return this.#re.test(String(text));
+        return regexpExec.call(this.#re, String(text)) !== null;
     }
 
     /*
@@ -4598,9 +4642,9 @@ GLOBAL.Regex = class Regex {
         const subject = String(text);
         if (index < 0 || index > subject.length) return false;
 
-        if (!this.#sticky) this.#sticky = new RegularExpression(this.#source, `${this.#flags}y`);
+        if (!this.#sticky) this.#sticky = compiledPattern(this.#source, `${this.#flags}y`);
         this.#sticky.lastIndex = index;
-        return this.#sticky.test(subject);
+        return regexpExec.call(this.#sticky, subject) !== null;
     }
 
     /* The first match at or after `start`, or `null`. */
@@ -4610,7 +4654,7 @@ GLOBAL.Regex = class Regex {
      */
     Match(text, start = 0) {
         this.#re.lastIndex = Math.max(0, start);
-        const found = this.#re.exec(String(text));
+        const found = regexpExec.call(this.#re, String(text));
         return found ? new Match(found) : null;
     }
 
@@ -4623,7 +4667,8 @@ GLOBAL.Regex = class Regex {
         const out     = [];
 
         this.#re.lastIndex = 0;
-        for (let found = this.#re.exec(subject); found; found = this.#re.exec(subject)) {
+        for (let found = regexpExec.call(this.#re, subject); found;
+             found = regexpExec.call(this.#re, subject)) {
             out.push(new Match(found));
 
             /* A pattern that can match nothing ("x*") would otherwise never
@@ -4739,7 +4784,7 @@ GLOBAL.Regex = class Regex {
     static Escape(text) {
         let out = "";
         for (const c of String(text)) {
-            out += REGEX_SYNTAX.includes(c) || c === "#" || WHITESPACE.test(c)
+            out += REGEX_SYNTAX.includes(c) || c === "#" || regexpExec.call(WHITESPACE, c) !== null
                 ? escapedChar(c) : c;
         }
         return out;
@@ -4762,7 +4807,7 @@ GLOBAL.Regex = class Regex {
  * step because that is a sane convention, not because anything requires it.
  * ---------------------------------------------------------------------- */
 
-const IDENTIFIER = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
+const IDENTIFIER = new Regex(/^[A-Za-z_$][A-Za-z0-9_$]*$/);
 
 /* Every namespace object ever declared, with the name it goes by.  Small by
  * construction -- one entry per namespace, not per class. */
@@ -4774,7 +4819,7 @@ const namespaces = [];
  */
 GLOBAL.Namespace = function (path) {
     const parts = String(path).split(".");
-    if (!parts.length || !parts.every((p) => IDENTIFIER.test(p))) {
+    if (!parts.length || !parts.every((p) => IDENTIFIER.IsMatch(p))) {
         throw new TypeError(`"${path}" is not usable as a namespace`);
     }
 
@@ -4956,24 +5001,24 @@ const FIELD_KINDS = {
  */
 const FIELD_COMMON = ["as", "def", "key"];
 
-const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const ISO_DATE = new Regex(/^(\d{4})-(\d{2})-(\d{2})$/);
 /* `YYYY-MM-DDTHH:MM` or `...:SS`, with `Z` or `±HH:MM` when the moment has a
  * zone.  A fraction of a second is not accepted: nothing here reads one and
  * half a value is worse than none. */
-const ISO_DATETIME =
-    /^(\d{4})-(\d{2})-(\d{2})T([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?(Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)?$/;
+const ISO_DATETIME = new Regex(
+    /^(\d{4})-(\d{2})-(\d{2})T([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?(Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)?$/);
 /* And the zone alone, because min/max compare as text and a text order over
  * moments is a wrong answer that looks right. */
-const ZONED = /(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/;
+const ZONED = new Regex(/(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/);
 
 /* What XML spells a number with: a dot and never the desktop's comma, since
  * this reads a file and not a person. */
-const XML_WHOLE = /^-?\d+$/;
-const XML_DEC   = /^-?(\d+(\.\d+)?|\.\d+)([eE][+-]?\d+)?$/;
+const XML_WHOLE = new Regex(/^-?\d+$/);
+const XML_DEC   = new Regex(/^-?(\d+(\.\d+)?|\.\d+)([eE][+-]?\d+)?$/);
 /* `"HH:MM"` or `"HH:MM:SS"`, and nothing looser: a value that is sometimes five
  * characters and sometimes four does not sort, and sorting is most of what a
  * time held as text is for. The same rule the `Time` global parses by. */
-const CLOCK = /^([01]\d|2[0-3]):([0-5]\d)(:([0-5]\d))?$/;
+const CLOCK = new Regex(/^([01]\d|2[0-3]):([0-5]\d)(:([0-5]\d))?$/);
 
 
 /*
@@ -4990,7 +5035,7 @@ const CLOCK = /^([01]\d|2[0-3]):([0-5]\d)(:([0-5]\d))?$/;
 const NAMINGS = {
     same:  (name) => name,
     lower: (name) => name.toLowerCase(),
-    snake: (name) => name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase(),
+    snake: (name) => new Regex(/([a-z0-9])([A-Z])/g).Replace(name, "$1_$2").toLowerCase(),
 };
 
 /* A fresh array per record: one shared between them is a bug that surfaces as
@@ -5196,9 +5241,10 @@ function fieldValue(field, name, v, mayBeEmpty, notes) {
             if (field.required) throw new RangeError(`${name} is required`);
             return v;
         }
-        const parts = ISO_DATE.exec(v);
-        if (!parts)
+        const found = ISO_DATE.Match(v);
+        if (!found)
             throw new RangeError(`${name}: '${v}' is not a date (expected YYYY-MM-DD)`);
+        const parts = found.Groups;
 
         /* A date that reads as one and is not: February the 30th parses and then
          * comes back as March. */
@@ -5217,7 +5263,7 @@ function fieldValue(field, name, v, mayBeEmpty, notes) {
             if (field.required) throw new RangeError(`${name} is required`);
             return v;
         }
-        if (!CLOCK.test(v))
+        if (!CLOCK.IsMatch(v))
             throw new RangeError(`${name}: '${v}' is not a time ` +
                                  `(expected HH:MM or HH:MM:SS)`);
         /* Compared as text, which is the whole reason the shape is fixed:
@@ -5239,14 +5285,15 @@ function fieldValue(field, name, v, mayBeEmpty, notes) {
             return v;
         }
 
-        const parts = ISO_DATETIME.exec(v);
-        if (!parts)
+        const found = ISO_DATETIME.Match(v);
+        if (!found)
             throw new RangeError(`${name}: '${v}' is not a date and time ` +
                                  `(expected YYYY-MM-DDTHH:MM[:SS], with an ` +
                                  `optional Z or ±HH:MM)`);
 
         /* A timestamp that reads as one and is not: February the 30th parses
          * and then comes back as March, exactly as `date` says. */
+        const parts = found.Groups;
         const y = +parts[1], m = +parts[2], d = +parts[3];
         const when = new Date(y, m - 1, d);
         if (when.getFullYear() !== y || when.getMonth() !== m - 1 ||
@@ -5262,9 +5309,9 @@ function fieldValue(field, name, v, mayBeEmpty, notes) {
          * instants is the program's, where the value means something.
          */
         if (field.min !== undefined || field.max !== undefined) {
-            if (ZONED.test(v) ||
-                (field.min !== undefined && ZONED.test(field.min)) ||
-                (field.max !== undefined && ZONED.test(field.max)))
+            if (ZONED.IsMatch(v) ||
+                (field.min !== undefined && ZONED.IsMatch(field.min)) ||
+                (field.max !== undefined && ZONED.IsMatch(field.max)))
                 throw new RangeError(`${name}: min/max compare local text, and ` +
                                      `'${v}' is a moment -- a text order is not ` +
                                      `a time order, so keep the range in the ` +
@@ -6717,8 +6764,8 @@ GLOBAL.Record = class Record {
      * the field's own check writes the sentence -- one place composes them. */
     static #xmlValue(field, text) {
         switch (field.kind) {
-        case "int":    return XML_WHOLE.test(text) ? Number(text) : text;
-        case "number": return XML_DEC.test(text) ? Number(text) : text;
+        case "int":    return XML_WHOLE.IsMatch(text) ? Number(text) : text;
+        case "number": return XML_DEC.IsMatch(text) ? Number(text) : text;
         case "bool":
             if (text === "true" || text === "1")  return true;
             if (text === "false" || text === "0") return false;
@@ -8217,6 +8264,36 @@ GLOBAL.Cursor = class Cursor {
  * C calls the test run by name, through the door the hosts that run tests
  * install. A worker's thread has none, so its rad.js hands nothing over.
  */
+/*
+ * **A literal is a pattern for `Regex`, and nothing runs it but `Regex`.** Its
+ * own `test` and `exec`, and the hooks `String.prototype.replace`, `split`,
+ * `match`, `matchAll` and `search` call, are refusals that name the `Regex`
+ * call to write -- installed last, after everything above captured
+ * `regexpExec`. A hook is replaced and not deleted: without one the string
+ * method reads the pattern as the text "/x/" and answers nothing, silently.
+ * `Symbol.match` stays a function, so the engine still knows a literal for a
+ * pattern (`IsRegExp`) and `startsWith(/x/)` still refuses it.
+ */
+{
+    const proto = RegularExpression.prototype;
+    const shown = (re) => (re instanceof RegularExpression
+        ? `/${re.source}/${re.flags}` : "pattern");
+    const all   = (re) => re instanceof RegularExpression && re.flags.includes("g");
+    const refuse = (asked, use) => function () {
+        throw new TypeError(`${asked(this)} is not part of this language: ` +
+                            `use new Regex(${shown(this)}).${use(this)}`);
+    };
+    proto.test = refuse((re) => `${shown(re)}.test(text)`, () => "IsMatch(text)");
+    proto.exec = refuse((re) => `${shown(re)}.exec(text)`, () => "Match(text)");
+    proto[Symbol.replace] = refuse((re) => `text.replace(${shown(re)}, …)`,
+        (re) => (all(re) ? "Replace(text, replacement)" : "Replace(text, replacement, 1)"));
+    proto[Symbol.split] = refuse((re) => `text.split(${shown(re)})`, () => "Split(text)");
+    proto[Symbol.match] = refuse((re) => `text.match(${shown(re)})`,
+        (re) => (all(re) ? "Matches(text)" : "Match(text)"));
+    proto[Symbol.matchAll] = refuse((re) => `text.matchAll(${shown(re)})`, () => "Matches(text)");
+    proto[Symbol.search] = refuse((re) => `text.search(${shown(re)})`, () => "Match(text), and its Index");
+}
+
 defineProperty(GLOBAL, "__prelude__", {
     configurable: true,
     value: { defineProperty, prototypeOf, ownNames, ownDescriptor, objectProto,

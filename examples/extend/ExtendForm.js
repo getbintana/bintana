@@ -77,7 +77,7 @@ class ExtendForm extends Form {
             if (!owners.get(name).includes(owner)) owners.get(name).push(owner);
         };
         for (const g of Runtime.Globals())
-            if (/^[A-Z]/.test(g)) add(g, "global");
+            if (new Regex(/^[A-Z]/).IsMatch(g)) add(g, "global");
         for (const type of Widget.Types()) {
             add(type, "control");
             for (const m of Widget.Members(type)) add(m.Name, type);

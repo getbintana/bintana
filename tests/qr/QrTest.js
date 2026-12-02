@@ -204,9 +204,9 @@ class QrTest extends Form {
             QrCode.Encode("a".repeat(200), { Ecc: "H", MaxVersion: 5 });
             failures.push("text past MaxVersion was accepted");
         } catch (e) {
-            check("the refusal says which version and level", /version 5 at level H/.test(e.message),
+            check("the refusal says which version and level", new Regex(/version 5 at level H/).IsMatch(e.message),
                   e.message);
-            check("and how much room there was", /\(\d+ bits of data\)/.test(e.message), e.message);
+            check("and how much room there was", new Regex(/\(\d+ bits of data\)/).IsMatch(e.message), e.message);
         }
         eq("MaxVersion is honoured below its limit",
            QrCode.Encode("a".repeat(30), { MaxVersion: 3 }).Version, 3);
@@ -314,7 +314,7 @@ class QrTest extends Form {
 
         v.Text = "a".repeat(3000);
         eq("text that does not fit leaves no code", v.Code, null);
-        check("and says why", /do not fit version 40/.test(v.Problem), v.Problem);
+        check("and says why", new Regex(/do not fit version 40/).IsMatch(v.Problem), v.Problem);
         throws("ToSvg refuses when there is nothing", () => v.ToSvg());
 
         v.Text = "";

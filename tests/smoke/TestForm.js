@@ -274,7 +274,7 @@ class TestForm extends Form {
 
         check("Message is available", typeof Message.Info === "function");
         check("Application.Directory points at the project",
-              Application.Directory.replace(/\\/g, "/").endsWith("tests/smoke"),
+              new Regex(/\\/g).Replace(Application.Directory, "/").endsWith("tests/smoke"),
               Application.Directory);
         /*
          * Two versions, and the point of the pair is that they are different
@@ -286,7 +286,7 @@ class TestForm extends Form {
          * existed is in.
          */
         check("the runtime says which version it is",
-              /^\d+\.\d+\.\d+$/.test(Runtime.Version),
+              new Regex(/^\d+\.\d+\.\d+$/).IsMatch(Runtime.Version),
               Runtime.Version);
         eq("...as a member of Application: the global it was is gone",
            typeof BTA_VERSION, "undefined");
@@ -782,8 +782,8 @@ class TestForm extends Form {
 
         const run = (...opts) => {
             const res = Exec.Wait([Application.Executable, ...opts, dir], { Timeout: 15000 });
-            const m = /opened (\w+)(?: dark=(\w+) wide=(\d+) rtl=(\w+))?/.exec(res.Output);
-            return m ? { form: m[1], dark: m[2], wide: Number(m[3]), rtl: m[4], code: res.ExitCode }
+            const m = new Regex(/opened (\w+)(?: dark=(\w+) wide=(\d+) rtl=(\w+))?/).Match(res.Output);
+            return m ? { form: m.Groups[1], dark: m.Groups[2], wide: Number(m.Groups[3]), rtl: m.Groups[4], code: res.ExitCode }
                      : { form: "", code: res.ExitCode, out: res.Output };
         };
 

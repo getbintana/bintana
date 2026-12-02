@@ -54,9 +54,9 @@ export function isDateFormat(id, code) {
     if (!code)
         return false;
 
-    const bare = code.replace(/"[^"]*"/g, "").replace(/\[[^\]]*\]/g, "").replace(/\\./g, "");
+    const bare = new Regex(/\\./g).Replace(new Regex(/\[[^\]]*\]/g).Replace(new Regex(/"[^"]*"/g).Replace(code, ""), ""), "");
 
-    return /[ymdhs]/i.test(bare);
+    return new Regex(/[ymdhs]/i).IsMatch(bare);
 }
 
 /* A date serial as text. Day 0 is 1899-12-30 -- not 12-31, because the format

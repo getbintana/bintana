@@ -79,7 +79,7 @@ const PLURAL_DEFAULT = "nplurals=2; plural=(n != 1);";
 /* A locale name, which is what a catalogue's file name has to be for the runtime
  * to ever pick it: `es`, `pt_BR`, `zh_Hans`.  A file called `Español.po` is one
  * nothing will ever load, and saying so when it is typed beats never. */
-const LOCALE_NAME = /^[a-z]{2,3}(_[A-Za-z]{2,4})?$/;
+const LOCALE_NAME = new Regex(/^[a-z]{2,3}(_[A-Za-z]{2,4})?$/);
 
 /* Where the chosen one is remembered.  `Settings` and not `project.btp`: a path
  * to a program on this machine is not a property of the project, and putting it
@@ -108,9 +108,9 @@ export class Translations {
     read(path) {
         const entries  = Locale.Read(path);
         const header   = entries.find((e) => e.msgid === "");
-        const declared = header && /nplurals\s*=\s*(\d+)/.exec(header.forms[0] || "");
+        const declared = header && new Regex(/nplurals\s*=\s*(\d+)/).Match(header.forms[0] || "");
 
-        return { entries, nplurals: declared ? Number(declared[1]) : 2 };
+        return { entries, nplurals: declared ? Number(declared.Groups[1]) : 2 };
     }
 
     /*
@@ -167,10 +167,10 @@ export class Translations {
 
         for (const line of String(text).split("\n")) {
             if (line === "") continue;
-            if (/^Language\s*:/i.test(line)) {
+            if (new Regex(/^Language\s*:/i).IsMatch(line)) {
                 out.push(`Language: ${lang}`);
                 hasLang = true;
-            } else if (/^Plural-Forms\s*:/i.test(line)) {
+            } else if (new Regex(/^Plural-Forms\s*:/i).IsMatch(line)) {
                 out.push(`Plural-Forms: ${rule}`);
                 hasPlural = true;
             } else {
@@ -187,8 +187,8 @@ export class Translations {
      * plural entry needs.  Getting this wrong is not cosmetic: a language with
      * three forms and two slots cannot say the third. */
     formCount(headerText) {
-        const m = /nplurals\s*=\s*(\d+)/.exec(headerText);
-        return m ? Math.max(1, Number(m[1])) : 2;
+        const m = new Regex(/nplurals\s*=\s*(\d+)/).Match(headerText);
+        return m ? Math.max(1, Number(m.Groups[1])) : 2;
     }
 
     /*
@@ -211,7 +211,7 @@ export class Translations {
                            "", (value) => {
             const lang = String(value).trim();
 
-            if (!LOCALE_NAME.test(lang)) {
+            if (!LOCALE_NAME.IsMatch(lang)) {
                 Message.Error("{0} is not a locale name. Use a code like es, pt_BR or zh_Hans -- it is what the file is named after, and what the desktop is matched against.", lang);
                 return;
             }

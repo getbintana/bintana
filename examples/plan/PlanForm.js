@@ -186,10 +186,10 @@ class PlanForm extends Form {
     }
 
     isDate(text) {
-        const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+        const m = new Regex(/^(\d{4})-(\d{2})-(\d{2})$/).Match(text);
         if (!m)
             return false;
-        const month = Number(m[2]), day = Number(m[3]);
+        const month = Number(m.Groups[2]), day = Number(m.Groups[3]);
         return month >= 1 && month <= 12 && day >= 1 && day <= 31;
     }
 

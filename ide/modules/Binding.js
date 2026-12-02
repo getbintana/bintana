@@ -288,11 +288,11 @@ export class Binding {
 
         /* A quoted name is a name; anything else that is not an identifier is
          * not a field, and a key is either. */
-        const quoted = /^["']([^"']+)["']$/.exec(name);
-        if (quoted) return quoted[1];
+        const quoted = new Regex(/^["']([^"']+)["']$/).Match(name);
+        if (quoted) return quoted.Groups[1];
 
-        const plain = /^([A-Za-z_$][\w$]*)$/.exec(name);
-        return plain ? plain[1] : "";
+        const plain = new Regex(/^([A-Za-z_$][\w$]*)$/).Match(name);
+        return plain ? plain.Groups[1] : "";
     }
 
     /*

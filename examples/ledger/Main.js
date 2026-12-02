@@ -35,7 +35,7 @@ function Main() {
     for (let i = 0; i < args.length; i++) {
         if (args[i] === "--title") {
             title = args[++i] || title;
-        } else if (!haveIn && (args[i] === "-" || /\.csv$/i.test(args[i]))) {
+        } else if (!haveIn && (args[i] === "-" || new Regex(/\.csv$/i).IsMatch(args[i]))) {
             input = args[i];
             haveIn = true;
         } else if (!haveOut) {

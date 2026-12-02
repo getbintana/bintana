@@ -670,7 +670,7 @@ function devices() {
     const d = all[0];
 
     check("a device has a name", typeof d.Name === "string" && d.Name !== "", d.Name);
-    check("and a class", /\//.test(d.Class), d.Class);
+    check("and a class", new Regex(/\//).IsMatch(d.Class), d.Class);
     check("its modes are an array of typed modes, each with its caps",
           Array.isArray(d.Modes) &&
           d.Modes.every((m) => typeof m.Type === "string" && typeof m.Caps === "string" &&

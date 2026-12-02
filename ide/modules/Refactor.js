@@ -32,7 +32,7 @@
 /* What a name can be: the parser's own rule for an identifier, and nothing
  * else. Both sides of a rename go through it, because `to` becomes the text of
  * a file. */
-const REFACTOR_WORD = /^[A-Za-z_$][\w$]*$/;
+const REFACTOR_WORD = new Regex(/^[A-Za-z_$][\w$]*$/);
 
 /* The kinds `Source.Symbols` reports that name something a rename can
  * move. `Variable` is not one: a local belongs to a scope this cannot see. A
@@ -164,7 +164,7 @@ export class Refactor {
             return found;
         };
         const params = (scope) =>
-            (scope.Params || "").split(/[^A-Za-z0-9_$]+/).includes(word);
+            new Regex(/[^A-Za-z0-9_$]+/).Split((scope.Params || "")).includes(word);
 
         const variableOf = (scope) => syms.find((s) =>
             s.Kind === "Variable" && s.Name === word && within(scope, s.Line) &&
@@ -207,10 +207,10 @@ export class Refactor {
      */
     blockedVariable(source, variable, scope) {
         const line = (source.split("\n")[variable.Line - 1] || "");
-        if (!/\b(let|const)\b/.test(line))
-            return /\bcatch\b/.test(line);   /* a catch binding is block-scoped */
+        if (!new Regex(/\b(let|const)\b/).IsMatch(line))
+            return new Regex(/\bcatch\b/).IsMatch(line);   /* a catch binding is block-scoped */
 
-        if (/\b(for|if|while|switch|catch)\b/.test(line))
+        if (new Regex(/\b(for|if|while|switch|catch)\b/).IsMatch(line))
             return true;
 
         const limit = scope ? 1 : 0;
@@ -239,7 +239,7 @@ export class Refactor {
                 (s.Kind === "Variable" || REFACTOR_DECLS.includes(s.Kind)))
                 return true;
             if (s.Kind === "Scope" &&
-                (s.Params || "").split(/[^A-Za-z0-9_$]+/).includes(name))
+                new Regex(/[^A-Za-z0-9_$]+/).Split((s.Params || "")).includes(name))
                 return true;
         }
         return false;
@@ -560,9 +560,9 @@ export class Refactor {
      * against. Nothing is written before every refusal has been checked.
      */
     rename(word, to, where) {
-        if (!REFACTOR_WORD.test(word || ""))
+        if (!REFACTOR_WORD.IsMatch(word || ""))
             return { Refused: "Put the cursor on a name first." };
-        if (!REFACTOR_WORD.test(to || ""))
+        if (!REFACTOR_WORD.IsMatch(to || ""))
             return { Refused: `"${to}" is not a name -- letters, digits, _ and $, and not starting with a digit.` };
         if (word === to)
             return { Refused: "The new name is the same as the old one." };
@@ -825,7 +825,7 @@ export class Refactor {
         for (const s of Source.Symbols(source)) {
             if (s.Kind === "Variable" && s.Name === word) return true;
             if (s.Kind === "Scope" &&
-                (s.Params || "").split(/[^A-Za-z0-9_$]+/).includes(word))
+                new Regex(/[^A-Za-z0-9_$]+/).Split((s.Params || "")).includes(word))
                 return true;
         }
         return false;
@@ -840,11 +840,11 @@ export class Refactor {
      */
     shapeAt(source, at, word) {
         const before = source.slice(Math.max(0, at - 6), at);
-        if (/\.$/.test(before))
-            return /\bthis\.$/.test(before) ? "this" : "member";
+        if (new Regex(/\.$/).IsMatch(before))
+            return new Regex(/\bthis\.$/).IsMatch(before) ? "this" : "member";
 
         const after = source.slice(at + word.length);
-        if (/^[ \t]*:/.test(after) && !/^[ \t]*::/.test(after))
+        if (new Regex(/^[ \t]*:/).IsMatch(after) && !new Regex(/^[ \t]*::/).IsMatch(after))
             return "key";
 
         return "bare";

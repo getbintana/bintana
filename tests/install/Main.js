@@ -61,7 +61,7 @@ const BUILD = Path.Parent(Application.Executable);
  * check about the install must not turn into a red line.  A driver *error* is
  * the same chatter: the IDE is not what loads VA-API, and a machine that
  * cannot use it still draws. */
-const NOISE = /Gdk-WARNING|Gtk-WARNING|libEGL warning|MESA-EGL|Gtk-Message|libva (?:info|error):/;
+const NOISE = new Regex(/Gdk-WARNING|Gtk-WARNING|libEGL warning|MESA-EGL|Gtk-Message|libva (?:info|error):/);
 
 /* How long the IDE gets to put a window up, in quarter seconds. Generous: this
  * runs after a cold install, on a virtual display, and the cost of it being too
@@ -366,7 +366,7 @@ function pluginDev(prefix, work) {
     const out  = Path.Join(work, "stage-testplug.so");
     const argv = ["cc", "-shared", "-fPIC", "-o", out,
                   Path.Join(ROOT, "tests", "plugins", "testplug.c")]
-                     .concat(flags.Output.trim().split(/\s+/).filter((s) => s));
+                     .concat(new Regex(/\s+/).Split(flags.Output.trim()).filter((s) => s));
     const r = Exec.Wait(argv, { Timeout: 60000, Stderr: "separate" });
 
     check("a plugin compiles against the installed header", r.ExitCode === 0,
@@ -550,7 +550,7 @@ function opens(prefix, work, done) {
          * one in front of every warning it prints, so filtering the warning and
          * keeping the empty line before it reports *something was said* with
          * nothing to show for it. */
-        (line) => { if (line.trim() && !NOISE.test(line)) output.push(line); },
+        (line) => { if (line.trim() && !NOISE.IsMatch(line)) output.push(line); },
         (code) => { ended = code; });
 
     /* What the window should say, read out of the catalogue that was installed
@@ -658,7 +658,7 @@ function display() {
  * `io.github.getbintana.Ide2` somebody is running beside it, and the dots are
  * escaped because in a regular expression they would match any character. */
 function windows(name, ideId) {
-    const exact = "^" + ideId.replace(/\./g, "\\.") + "$";
+    const exact = "^" + new Regex(/\./g).Replace(ideId, "\\.") + "$";
     return xdo(name, ["search", "--classname", exact]).split("\n").filter(Boolean);
 }
 
@@ -688,9 +688,9 @@ function translated(prefix, msgid) {
     check(`the installed catalogue still translates "${msgid}"`, at >= 0);
     if (at < 0) return msgid;
 
-    const m = /^msgstr "(.*)"$/.exec(lines[at + 1] || "");
+    const m = new Regex(/^msgstr "(.*)"$/).Match(lines[at + 1] || "");
     check("...as a single-line msgstr", m !== null, lines[at + 1]);
-    return m ? m[1] : msgid;
+    return m ? m.Groups[1] : msgid;
 }
 
 /* There is no blocking sleep in the language -- `Timer` is a callback, and

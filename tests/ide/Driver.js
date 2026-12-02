@@ -1035,7 +1035,7 @@ function* p_designer(ide) {
      * body -- the one part of the decoration a theme cannot be asked for, since
      * GTK rounds a window through a `window` node no designer can build. */
     check("and is rounded on top and square underneath",
-          /^[1-9]\d* [1-9]\d* 0 0$/.test(barOf.Radius), barOf.Radius);
+          new Regex(/^[1-9]\d* [1-9]\d* 0 0$/).IsMatch(barOf.Radius), barOf.Radius);
 
     /*
      * The buttons are the ones this desktop puts on a window, in the order it
@@ -1095,7 +1095,7 @@ function* p_designer(ide) {
      * cut to the same corners as the bar or the shadow would be square where the
      * window is round.
      */
-    check("the window casts a shadow", /^-?\d+ -?\d+ [1-9]/.test(canvasOf.board.Shadow),
+    check("the window casts a shadow", new Regex(/^-?\d+ -?\d+ [1-9]/).IsMatch(canvasOf.board.Shadow),
           canvasOf.board.Shadow);
     eq("shaped like the window itself", canvasOf.board.Radius, barOf.Radius);
 
@@ -1764,7 +1764,7 @@ function* p_designer(ide) {
     const elsewhere = offered.indexOf("error");
 
     check("a class for other controls names them, not their CSS nodes",
-          elsewhere >= 0 && /TextBox|Label|SpinBox/.test(styleDlg.boxes[elsewhere].Tooltip),
+          elsewhere >= 0 && new Regex(/TextBox|Label|SpinBox/).IsMatch(styleDlg.boxes[elsewhere].Tooltip),
           styleDlg.boxes[elsewhere].Tooltip);
 
     /* And one that is for a part a control keeps inside says so, with what to do
@@ -1773,7 +1773,7 @@ function* p_designer(ide) {
     const inside = offered.indexOf("data-table");
 
     check("and one for a part kept inside says so, and where to write it",
-          inside >= 0 && /app\.css/.test(styleDlg.boxes[inside].Tooltip),
+          inside >= 0 && new Regex(/app\.css/).IsMatch(styleDlg.boxes[inside].Tooltip),
           styleDlg.boxes[inside].Tooltip);
 
     /*
@@ -1855,7 +1855,7 @@ function* p_designer(ide) {
     const sheet = File.Load(Path.Join(TMP, "app.css"));
 
     check("the class is written into app.css, where it can be shared",
-          /\.made-here\s*\{/.test(sheet), sheet);
+          new Regex(/\.made-here\s*\{/).IsMatch(sheet), sheet);
     check("with what the runtime says it comes to, units and all",
           sheet.includes("border-radius: 8px") &&
           sheet.includes("border: 2px solid rgb(136,136,136)"), sheet);
@@ -1863,7 +1863,7 @@ function* p_designer(ide) {
           sheet.includes("font-size: 110%") && sheet.includes("font-weight: 700"),
           sheet);
     check("and no family frozen into it",
-          !/\.made-here[^}]*font-family/s.test(sheet), sheet);
+          !new Regex(/\.made-here[^}]*font-family/s).IsMatch(sheet), sheet);
     check("and everything that was already in the file is still there",
           sheet.includes(".danger") && sheet.includes("button.pill-ish") &&
           sheet.includes(".danger:hover"), sheet);
@@ -2261,7 +2261,7 @@ function* p_designer(ide) {
     const dump = ide.Surface.Dump();
     check("Dump names the controls it holds", dump.includes(wide.Name || "(unnamed)"),
           dump.slice(0, 200));
-    check("with their real size", /\d+x\d+ @\(\d+,\d+\)/.test(dump), dump.slice(0, 200));
+    check("with their real size", new Regex(/\d+x\d+ @\(\d+,\d+\)/).IsMatch(dump), dump.slice(0, 200));
 
     wide.Visible = false;
     check("and says when one is hidden", wide.Dump().includes("hidden"), wide.Dump());
@@ -4798,12 +4798,12 @@ function* p_completion(ide) {
      * it is not the parameter's, so `a1` in a popup is a claim nobody made. This
      * is a property of the whole list rather than of one member, which is what
      * makes it hold for a class nobody thought to test. */
-    const invented = ask("", "        File.").filter((e) => /a\d/.test(e.Detail))
+    const invented = ask("", "        File.").filter((e) => new Regex(/a\d/).IsMatch(e.Detail))
                         .map((e) => e.Text + "=" + e.Detail);
     check("no member of a global's list is annotated with an invented name",
           invented.length === 0, JSON.stringify(invented));
     check("and the same for a library class the process never ran",
-          ask("", "Dial.").filter((e) => /a\d/.test(e.Detail)).length === 0,
+          ask("", "Dial.").filter((e) => new Regex(/a\d/).IsMatch(e.Detail)).length === 0,
           JSON.stringify(ask("", "Dial.").map((e) => e.Detail).slice(0, 4)));
 
     check("a form's own child is offered, which no prototype walk can see",
@@ -4894,7 +4894,7 @@ function* p_completion(ide) {
     eq("the chosen row says what the member is for",
        ask("", "        File.").find((p) => p.Text === "Load").Doc, "the whole file as a string");
     check("...in plain text",
-          !/[`*]/.test(ask("", "        File.").find((p) => p.Text === "LoadBytes").Doc || "x`"),
+          !new Regex(/[`*]/).IsMatch(ask("", "        File.").find((p) => p.Text === "LoadBytes").Doc || "x`"),
           ask("", "        File.").find((p) => p.Text === "LoadBytes").Doc);
 
     /* --- a namespace of this project ------------------------------------------
@@ -7563,7 +7563,7 @@ function* p_forms(ide) {
     check("so did the property access",
           refactored.includes("this.BtnSave.Text"), refactored);
     check("and nothing is left under the old name",
-          !/\bBtn1\b/.test(refactored), refactored);
+          !new Regex(/\bBtn1\b/).IsMatch(refactored), refactored);
     check("a control that merely shares a prefix is untouched",
           refactored.includes("Btn10_Click()") &&
           refactored.includes("this.Btn10.Text"), refactored);
@@ -7613,7 +7613,7 @@ function* p_forms(ide) {
 
     const fromTree = File.Load(Path.Join(TMP, "Refactor.js"));
     check("with the handlers carried along, as from the grid",
-          fromTree.includes("BtnStore_Click()") && !/\bBtnSave\b/.test(fromTree),
+          fromTree.includes("BtnStore_Click()") && !new Regex(/\bBtnSave\b/).IsMatch(fromTree),
           fromTree);
 
     /* The form is not a control and is not renamed from here. */
@@ -12197,7 +12197,7 @@ function* p_strings(ide) {
 
     check("a template literal in a text position is reported",
           warned.includes("prose about") ||
-          /template literal in Message\.Info/.test(warned), warned);
+          new Regex(/template literal in Message\.Info/).IsMatch(warned), warned);
     check("but not one that is only punctuation around values",
           !warned.includes("punctuation"), warned);
     check("a caption assigned from code is reported",
@@ -12606,7 +12606,7 @@ function* p_strings(ide) {
     check("it shows up in the tree", ide.FileTree.Exists("po/ru.po"),
           JSON.stringify(Dictionary.Keys(ide.byKey).filter((k) => k.startsWith("po/"))));
     check("and it opens in the editor, not the template",
-          PoForm.openFiles.map((p) => p.replace(/\\/g, "/")).includes("po/ru.po"),
+          PoForm.openFiles.map((p) => new Regex(/\\/g).Replace(p, "/")).includes("po/ru.po"),
           JSON.stringify(PoForm.openFiles));
 
     /* Twice over the same locale is refused rather than silently overwriting a
@@ -12703,7 +12703,7 @@ function* p_strings(ide) {
                  * msgstr, and the answer used to be the same Toast as a
                  * catalogue with nothing to do (examples/i18n). */
                 check("a catalogue left with strings to translate says how many, in a Message",
-                      told.length === 1 && /es\.po: \d+ strings to translate/.test(told[0]),
+                      told.length === 1 && new Regex(/es\.po: \d+ strings to translate/).IsMatch(told[0]),
                       JSON.stringify(told));
                 eq("...and not a Toast", Toast.Current(ide), null);
 
@@ -13338,7 +13338,7 @@ function* p_settings(ide) {
     check("with nothing ticked in a project that uses none",
           boxes.every((b) => !b.Active));
     check("and each says where it is",
-          boxes.every((b) => b.Tooltip.replace(/\\/g, "/").includes("/lib/")),
+          boxes.every((b) => new Regex(/\\/g).Replace(b.Tooltip, "/").includes("/lib/")),
           boxes.map((b) => b.Tooltip).join(" | "));
 
     /* It is a copy until OK, like every other field here. */
@@ -13639,7 +13639,7 @@ function* p_columns(ide) {
         Message.Error = realError;
     }
     check("what the runtime refuses keeps the dialog open, and says why",
-          ide.columnEditor === cd && errors.length === 1 && /Min/.test(errors[0]),
+          ide.columnEditor === cd && errors.length === 1 && new Regex(/Min/).IsMatch(errors[0]),
           JSON.stringify(errors));
     cd.TxtColMin.Text = "";
     cd.TxtColMin_Change();
@@ -15116,7 +15116,7 @@ function* p_errors(ide) {
      */
     /* The reader normalizes a traceback to `/`, so a click on a Windows path
      * is one token; the expected names are normalized the same way. */
-    const TRACE = TMP.replace(/\\/g, "/");
+    const TRACE = new Regex(/\\/g).Replace(TMP, "/");
     const TRACE_LINE = `    at Form_Open (${TRACE}/Main.js:42:9)`;
 
     eq("a click on a place in the log names it",
@@ -16427,7 +16427,7 @@ function* p_modules(ide) {
     check("the pass over a file is linear in it",
           large.ms < small.ms * 8 + 50, `${large.ms} ms for 4x the text against ${small.ms} ms`);
     eq("...and a method read as a property at its end is still found",
-       large.out.map((s) => s.replace(/^\d+:/, "")).join("|"),
+       large.out.map((s) => new Regex(/^\d+:/).Replace(s, "", 1)).join("|"),
        "11:13 Printer.Names is a method: write Printer.Names() " +
        "-- without the call this is the function, not what it answers");
 
@@ -21172,7 +21172,7 @@ function* p_report(ide) {
 
     const info = rep.Children.find((c) => c.Name === "ReportInfo");
     if (info) {
-        check("the line says how to design it", /double click/.test(info.Text), info.Text);
+        check("the line says how to design it", new Regex(/double click/).IsMatch(info.Text), info.Text);
         /* A report is a page in the window unless told otherwise, and the
          * walkthrough's covered the table it was meant to print. */
         check("...and that Visible = false keeps it off the window",

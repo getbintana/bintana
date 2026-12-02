@@ -371,7 +371,7 @@ export class QuickForm extends Form {
  * in the IDE.
  */
 function quickStrip(text) {
-    return text.replace(/_/g, "");
+    return new Regex(/_/g).Replace(text, "");
 }
 
 /* `<Control><Shift>p` as a person reads it. GTK's spelling is for GTK, and an
@@ -380,10 +380,7 @@ function quickShortcut(shortcut) {
     const first = Array.isArray(shortcut) ? shortcut[0] : shortcut;
     if (!first) return "";
 
-    const said = first.replace(/<Control>/g, "Ctrl+")
-                      .replace(/<Primary>/g, "Ctrl+")
-                      .replace(/<Shift>/g, "Shift+")
-                      .replace(/<Alt>/g, "Alt+");
+    const said = new Regex(/<Alt>/g).Replace(new Regex(/<Shift>/g).Replace(new Regex(/<Primary>/g).Replace(new Regex(/<Control>/g).Replace(first, "Ctrl+"), "Ctrl+"), "Shift+"), "Alt+");
 
     /* The key itself is written lowercase in the spec -- `<Control>r` -- and
      * read uppercase everywhere a person sees it. `F9` is already the way it is
@@ -391,5 +388,5 @@ function quickShortcut(shortcut) {
      * be found is the last segment, not the whole string. */
     const cut = said.lastIndexOf("+");
     return said.slice(0, cut + 1) +
-           said.slice(cut + 1).replace(/^[a-z]$/, (c) => c.toUpperCase());
+           new Regex(/^[a-z]$/).Replace(said.slice(cut + 1), (c) => c.Value.toUpperCase(), 1);
 }

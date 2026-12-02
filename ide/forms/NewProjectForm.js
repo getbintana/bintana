@@ -17,7 +17,7 @@
 
 /* A project name is a folder name: it cannot carry separators, nor be a "."
  * that points somewhere else. */
-const BAD_NAME = /[/\\]|^\.\.?$/;
+const BAD_NAME = new Regex(/[/\\]|^\.\.?$/);
 
 /* The id's beginning the last project was made with: everything before its
  * last element, which is the person's or the organisation's and the same for
@@ -41,16 +41,16 @@ export class NewProjectForm extends Form {
     static suggestId(name) {
         let prefix = Settings.Get(ID_PREFIX_KEY, "");
         if (typeof prefix !== "string" || !ProjectFile.idValid(`${prefix}.App`)) {
-            const login = String(Environment.Get("USER") || Environment.Get("USERNAME") || "")
-                .toLowerCase().replace(/[^a-z0-9_-]/g, "");
-            prefix = `io.github.${/^[a-z_-]/.test(login) ? login : "you"}`;
+            const login = new Regex(/[^a-z0-9_-]/g).Replace(String(Environment.Get("USER") || Environment.Get("USERNAME") || "")
+                .toLowerCase(), "");
+            prefix = `io.github.${new Regex(/^[a-z_-]/).IsMatch(login) ? login : "you"}`;
         }
         /* The name as one element: its words joined and capitalised, only the
          * characters an id takes, and never starting with a digit. */
-        let last = String(name || "").split(/[^A-Za-z0-9_-]+/).filter((w) => w)
+        let last = new Regex(/[^A-Za-z0-9_-]+/).Split(String(name || "")).filter((w) => w)
             .map((w) => w[0].toUpperCase() + w.slice(1)).join("");
         if (!last) last = "App";
-        if (/^[0-9]/.test(last)) last = `App${last}`;
+        if (new Regex(/^[0-9]/).IsMatch(last)) last = `App${last}`;
         return `${prefix}.${last}`;
     }
 
@@ -107,7 +107,7 @@ export class NewProjectForm extends Form {
         const id   = TxtId.Text.trim();
 
         if (!name || !base) return;
-        if (BAD_NAME.test(name)) {
+        if (BAD_NAME.IsMatch(name)) {
             Message.Error("\"{0}\" is not usable as a folder name.", name);
             return;
         }

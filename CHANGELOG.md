@@ -104,6 +104,19 @@ three controls, a handler, a run -- and what got in the way.
   `Runtime.Version` is no longer a pair to tell apart by reading. Each old
   name refuses naming the new one, a read of `Application.RuntimeVersion`
   included.
+- **A regular expression literal is a pattern for `Regex`, and runs nothing on
+  its own.** `new Regex(/\d+\.\d+/i)` takes a literal -- no backslash doubled,
+  `i`/`m`/`s`/`u` as the options -- and `new Regex(text)` stays for a pattern
+  built at run time. The literal's `.test` and `.exec`, and `replace`, `split`,
+  `match`, `matchAll` and `search` of a string given one, throw naming the
+  `Regex` call (`/x/.test(text) is not part of this language: use
+  new Regex(/x/).IsMatch(text)`), and `bintana check` marks them where they are.
+  One contract instead of two: no `lastIndex`, groups as `m.Groups[1]`, and
+  `Replace` replacing every match unless given a count -- a `replace` without
+  `/g` did one, which is `Replace(s, y, 1)`. `new Regex(/x/)` used to read the
+  literal as the text `"/x/"` and match nothing, and `new Regex(undefined)`
+  searched for `"undefined"`; both are refused now. A compiled pattern is kept
+  and shared, so a `new Regex(/x/)` inside a loop compiles once.
 - **`Exec(argv, …)` is `Exec.Run(argv, …)`**, beside `Exec.Wait` — the
   `Run` and `Wait` that `Privilege` already has. `Exec` was the one global a
   program called, and its signature was published nowhere: completion offered

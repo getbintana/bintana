@@ -1228,8 +1228,8 @@ export class TabSet {
 
         if (start >= source.length) return 1;
 
-        const word = source.slice(start).match(/^[A-Za-z0-9_$]+/);
-        return word ? word[0].length : 1;
+        const word = new Regex(/^[A-Za-z0-9_$]+/).Match(source.slice(start));
+        return word ? word.Length : 1;
     }
 
     /* --- what happens to a file while it is open --------------------------

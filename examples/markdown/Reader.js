@@ -76,7 +76,7 @@ class Reader extends Form {
         /* An address with a scheme -- `https:`, `mailto:` -- is the desktop's:
          * `Desktop.OpenUri` hands it over and answers before the browser is up.
          * Two letters at least, so a Windows drive (`C:`) is not one. */
-        if (/^[a-z][a-z0-9+.-]+:/i.test(href)) {
+        if (new Regex(/^[a-z][a-z0-9+.-]+:/i).IsMatch(href)) {
             Desktop.OpenUri(href);
             return true;
         }

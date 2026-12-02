@@ -16,7 +16,7 @@
 "use strict";
 
 /* A command's name is a property of the form and the prefix of its handler. */
-const ACTION_IDENT = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
+const ACTION_IDENT = new Regex(/^[A-Za-z_$][A-Za-z0-9_$]*$/);
 
 export class ActionForm extends Form {
 
@@ -264,7 +264,7 @@ export class ActionForm extends Form {
                 bad.push(Locale.Text("A command has no name."));
                 continue;
             }
-            if (!ACTION_IDENT.test(name)) {
+            if (!ACTION_IDENT.IsMatch(name)) {
                 bad.push(Locale.Text("\"{0}\" is not usable as a command name.", name));
             } else if (seen.includes(name)) {
                 bad.push(Locale.Text("{0} is used by more than one command.", name));

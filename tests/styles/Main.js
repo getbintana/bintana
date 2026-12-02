@@ -64,7 +64,7 @@ const GROUPS = [
  * to be stepped over or `.linked:not(.vertical) > button` reads as styling
  * nothing.  Getting this wrong is what once offered `linked` on a Switch.
  */
-const PSEUDO = /^(?::[a-z-]+(?:\([^)]*\))?)+/;
+const PSEUDO = new Regex(/^(?::[a-z-]+(?:\([^)]*\))?)+/);
 
 function Main() {
     const args = Application.Arguments;
@@ -152,17 +152,17 @@ function gtkLibrary() {
 
 function report(css, all, json) {
     /* One selector per entry: `a, b > c { }` is two things said, not one. */
-    const clean = css.replace(/\/\*[\s\S]*?\*\//g, " ");
+    const clean = new Regex(/\/\*[\s\S]*?\*\//g).Replace(css, " ");
     const sels  = [];
-    for (const m of clean.matchAll(/([^{}]+)\{/g))
-        for (const one of m[1].split(","))
+    for (const m of new Regex(/([^{}]+)\{/).Matches(clean))
+        for (const one of m.Groups[1].split(","))
             sels.push(one.trim());
 
     if (all) {
         const count = new Map();
         for (const sel of sels)
-            for (const m of sel.matchAll(/\.([a-z][a-z0-9_-]*)/g))
-                count.set(m[1], (count.get(m[1]) || 0) + 1);
+            for (const m of new Regex(/\.([a-z][a-z0-9_-]*)/).Matches(sel))
+                count.set(m.Groups[1], (count.get(m.Groups[1]) || 0) + 1);
 
         for (const [name, n] of [...count].sort((a, b) => b[1] - a[1]))
             Console.WriteLine(`  ${name.padEnd(24)}${String(n).padStart(5)}`);
@@ -231,9 +231,9 @@ function look(sels, name) {
             n++;
             hosts.add(m.Group(1) || "any");
 
-            const tail  = sel.slice(m.Index + m.Value.length).replace(PSEUDO, "");
-            const child = /^\s*[>+~]\s*([a-z-]+)/.exec(tail);
-            if (child) kids.add(child[1]);
+            const tail  = PSEUDO.Replace(sel.slice(m.Index + m.Value.length), "", 1);
+            const child = new Regex(/^\s*[>+~]\s*([a-z-]+)/).Match(tail);
+            if (child) kids.add(child.Groups[1]);
         }
     }
     return { n, hosts: [...hosts].sort(), kids: [...kids].sort() };

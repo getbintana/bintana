@@ -205,7 +205,7 @@ export class PoForm extends Form {
     /* A msgid with newlines in it is one row of a list, so it is shown as one
      * line; the box below holds the real thing. */
     oneLine(text) {
-        const flat = String(text).replace(/\n/g, " ¶ ");
+        const flat = new Regex(/\n/g).Replace(String(text), " ¶ ");
         return flat.length > 90 ? `${flat.slice(0, 90)}…` : flat;
     }
 

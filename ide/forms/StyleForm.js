@@ -40,7 +40,7 @@ export class StyleForm extends Form {
         dlg.Modal    = true;
         dlg.Text     = who ? Locale.Text("Classes for a {0}", who)
                            : Locale.Text("Choose classes");
-        dlg.fill(String(current || "").split(/\s+/).filter(Boolean),
+        dlg.fill(new Regex(/\s+/).Split(String(current || "")).filter(Boolean),
                  offer || [], (about && about.node) || "", who,
                  !!(about && about.container));
 

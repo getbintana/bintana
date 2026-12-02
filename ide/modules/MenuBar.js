@@ -379,7 +379,7 @@ export class MenuBar {
      * was, which drops the marker and keeps the pair.
      */
     static plain(text) {
-        return text.replace(/_(_?)/g, "$1");
+        return new Regex(/_(_?)/g).Replace(text, "$1");
     }
 
     /* An item that points at a command shows the command's label unless it

@@ -67,7 +67,7 @@ const BINTANA_GUI = Environment.Get("BINTANA_GUI") ||
  * The prefix is GLib's own `(name:pid): ` stamp, which these lines carry when
  * they come from a running program and do not when they come from Mesa.
  */
-const NOISE = /^(?:\([^)]*\): )?(?:Gdk-WARNING|Gtk-WARNING|libEGL warning)/;
+const NOISE = new Regex(/^(?:\([^)]*\): )?(?:Gdk-WARNING|Gtk-WARNING|libEGL warning)/);
 
 /*
  * The guard against a hang, which is a real failure mode here: an uncaught throw
@@ -266,7 +266,7 @@ function run(projects, wrap, extra, i, failed) {
         { Environment: { ...wrap.env, XDG_DATA_HOME: DATA_HOME,
                          APPDATA: DATA_HOME },
           Timeout: TIMEOUT * 1000, KillAfter: GRACE },
-        (line) => { if (!NOISE.test(line)) Console.WriteLine(line); },
+        (line) => { if (!NOISE.IsMatch(line)) Console.WriteLine(line); },
         (code) => {
             const secs = (watch.Elapsed / 1000).toFixed(1);
             if (code !== 0) {

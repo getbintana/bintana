@@ -440,7 +440,7 @@ export class Changes {
         if (r.ok) {
             this.ide.TxtCommit.Text = "";
             Toast.New("Committed").Show(this.ide);
-        } else if (/(?:user\.name|user\.email|unable to auto-detect email)/i.test(r.out || "")) {
+        } else if (new Regex(/(?:user\.name|user\.email|unable to auto-detect email)/i).IsMatch(r.out || "")) {
             /* Git's own words, which already carry the two commands; the
              * message is the runtime's selectable window, so the commands can
              * be copied. It was only in `Salida`, where a first-time commit

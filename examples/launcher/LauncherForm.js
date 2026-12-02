@@ -54,7 +54,7 @@ const TASKS = [
 
 /* An array as a person reads it: a word with a space in it, in quotes. */
 function shown(argv) {
-    return argv.map((a) => (/\s/.test(a) ? `"${a}"` : a)).join(" ");
+    return argv.map((a) => (new Regex(/\s/).IsMatch(a) ? `"${a}"` : a)).join(" ");
 }
 
 class LauncherForm extends Form {
@@ -109,7 +109,7 @@ class LauncherForm extends Form {
         let word = null, quoted = false;
         for (const ch of TxtCommand.Text) {
             if (ch === "\"") { quoted = !quoted; word = word || ""; continue; }
-            if (!quoted && /\s/.test(ch)) {
+            if (!quoted && new Regex(/\s/).IsMatch(ch)) {
                 if (word !== null) out.push(word);
                 word = null;
                 continue;

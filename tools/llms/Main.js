@@ -59,7 +59,7 @@ function llmsText(root) {
     for (const part of LLMS_PARTS) {
         out.push("", "---", "", `# ${part}`, "", File.Load(Path.Join(root, part)));
     }
-    return `${out.join("\n").replace(/\n{3,}/g, "\n\n").trimEnd()}\n`;
+    return `${new Regex(/\n{3,}/g).Replace(out.join("\n"), "\n\n").trimEnd()}\n`;
 }
 
 function Main() {

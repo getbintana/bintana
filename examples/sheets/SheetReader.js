@@ -51,7 +51,7 @@ export class SheetReader extends Task {
         const part  = this.partOf(zip, names, sheets[index], index);
 
         const pr = book.Find("workbookPr");
-        const epoch1904 = pr && /^(1|true)$/i.test(pr.Attr("date1904") || "");
+        const epoch1904 = pr && new Regex(/^(1|true)$/i).IsMatch(pr.Attr("date1904") || "");
 
         const shared = names.includes("xl/sharedStrings.xml")
             ? Xml.ParseBytes(zip.Read("xl/sharedStrings.xml")).Root.FindAll("si").map(textOf)
@@ -80,7 +80,7 @@ export class SheetReader extends Task {
 
             for (const c of row.FindAll("c")) {
                 const ref = c.Attr("r");
-                const col = ref ? columnOf(ref.replace(/[0-9]/g, "")) : next;
+                const col = ref ? columnOf(new Regex(/[0-9]/g).Replace(ref, "")) : next;
 
                 next = col + 1;
                 if (col >= MAX_COLS) {

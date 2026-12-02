@@ -198,9 +198,9 @@ function readFeed(path) {
 function feedText(markup) {
     const text = String(markup).trim();
 
-    if (!/<[A-Za-z/!]/.test(text)) return text;
+    if (!new Regex(/<[A-Za-z/!]/).IsMatch(text)) return text;
     try {
-        return Xml.Parse(text).Root.Text.replace(/\s+/g, " ").trim();
+        return new Regex(/\s+/g).Replace(Xml.Parse(text).Root.Text, " ").trim();
     } catch (e) {
         return text;
     }

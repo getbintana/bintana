@@ -469,7 +469,7 @@ class ClientsForm extends Form {
             of[field].Tooltip = "";
         }
         for (const said of problems) {
-            const field = said.split(/[ :]/)[0];
+            const field = new Regex(/[ :]/).Split(said)[0];
             if (of[field]) {
                 of[field].Icon    = "dialog-warning-symbolic";
                 of[field].Tooltip = said;

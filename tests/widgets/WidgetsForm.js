@@ -288,7 +288,7 @@ function waitsFor(cond, then, tries = 50) {
  * line and compares it to a literal fails for the line ending and not for the
  * behaviour. */
 function outputLines(text) {
-    return text.replace(/\r\n/g, "\n").split("\n");
+    return new Regex(/\r\n/g).Replace(text, "\n").split("\n");
 }
 
 /* No .form of its own: the test generates one and instantiates it, to prove that
@@ -2619,7 +2619,7 @@ class WidgetsForm extends Form {
         check("with no display the message is printed",
               (plain.Output || "").includes("message: one 1"), plain.Output);
         check("...and done runs at once, before the next line",
-              /done one[\s\S]*after/.test(plain.Output || ""), plain.Output);
+              new Regex(/done one[\s\S]*after/).IsMatch(plain.Output || ""), plain.Output);
 
         if (!Application.HasCommand("xdotool")) {
             Console.WriteLine("  (skipping the message window: it needs xdotool)");
@@ -2656,10 +2656,10 @@ class WidgetsForm extends Form {
                               { Timeout: 60000 });
         const out = ran.Output || "";
         check("the message is a window titled with the application's name",
-              /found=\d+/.test(out), out);
-        const size = /size=(\d+)x(\d+)/.exec(out);
+              new Regex(/found=\d+/).IsMatch(out), out);
+        const size = new Regex(/size=(\d+)x(\d+)/).Match(out);
         check("...wide enough to read, not the size of its button",
-              size !== null && Number(size[1]) >= 250, out);
+              size !== null && Number(size.Groups[1]) >= 250, out);
         eq("Escape closed it and done ran", File.Exists(Path.Join(proj, "out"))
            ? File.Load(Path.Join(proj, "out")) : "", "done");
         check("...and done could quit the program", out.includes("child=0"), out);
@@ -2668,7 +2668,7 @@ class WidgetsForm extends Form {
         check("...and the done of a message nobody closed is not called",
               !File.Exists(Path.Join(proj, "late")), out);
         check("a message is titled with the name's translation when there is one",
-              /found_es=\d+/.test(out), out);
+              new Regex(/found_es=\d+/).IsMatch(out), out);
     }
 
     testEditorKeyPreview() {
@@ -5866,7 +5866,7 @@ class Form1 extends Form {
            PATH.filter((m) => !(rows[`File.${m}`] || "").startsWith(`Path.${m}(`)).join(), "");
         eq("...File.Join's row", rows["File.Join"], "Path.Join(...parts)");
         eq("Path answers about a path that is not there",
-           Path.Join("/no/such", "dir", "..", "x.txt").replace(/\\/g, "/"), "/no/such/x.txt");
+           new Regex(/\\/g).Replace(Path.Join("/no/such", "dir", "..", "x.txt"), "/"), "/no/such/x.txt");
         eq("...its name", Path.Name("/no/such/x.txt"), "x.txt");
         eq("...whether it is inside", Path.Within("/no/such/x.txt", "/no"), true);
         eq("...and its extension, folded", Path.IsExtension("/no/such/X.TXT", "txt"), true);
@@ -5888,7 +5888,7 @@ class Form1 extends Form {
         eq("a read of Application.RuntimeVersion names Runtime.Version",
            said(() => Application.RuntimeVersion),
            "TypeError: Application.RuntimeVersion is not part of this language: use Runtime.Version");
-        check("...which is the runtime's version", /^\d+\.\d+\.\d+/.test(Runtime.Version), Runtime.Version);
+        check("...which is the runtime's version", new Regex(/^\d+\.\d+\.\d+/).IsMatch(Runtime.Version), Runtime.Version);
         eq("Source.Check answers null for a text that compiles", Source.Check("let a = 1;"), null);
 
         /* `Exec` is an object with `Run` and `Wait`, and calling it names `Run`. */
@@ -5987,7 +5987,7 @@ class Form1 extends Form {
              */
             const v = new Video();
 
-            check("the missing package is named", /GStreamer/.test(refusal), refusal);
+            check("the missing package is named", new Regex(/GStreamer/).IsMatch(refusal), refusal);
             throws("and the audio spelling refuses again", () => { new AudioPlayer(); });
 
             v.Uri     = "clip.mp4";
@@ -6005,14 +6005,14 @@ class Form1 extends Form {
             } catch (e) {
                 said = e.message;
             }
-            check("Play names the package too", /GStreamer/.test(said), said);
+            check("Play names the package too", new Regex(/GStreamer/).IsMatch(said), said);
             said = "";
             try {
                 v.Seek(1);
             } catch (e) {
                 said = e.message;
             }
-            check("and so does Seek", /GStreamer/.test(said), said);
+            check("and so does Seek", new Regex(/GStreamer/).IsMatch(said), said);
             /* Save refuses for want of a frame, which is the truth here: with
              * no engine there is never going to be one. */
             throws("and Save has no frame to write",
@@ -6445,11 +6445,11 @@ class Form1 extends Form {
                   '}\n');
 
         const ran = Exec.Wait([Application.Executable, dir], { Timeout: 30000 });
-        const m   = ran.Output.match(/H (\d+) (\d+)/);
+        const m   = new Regex(/H (\d+) (\d+)/).Match(ran.Output);
         check("the child measured its panel", !!m, ran.Output);
         if (!m) return;
-        eq("opened 100 short, a Fill panel keeps its 10 px gaps", Number(m[1]), 280);
-        eq("...and grows with the window after", Number(m[2]), 460);
+        eq("opened 100 short, a Fill panel keeps its 10 px gaps", Number(m.Groups[1]), 280);
+        eq("...and grows with the window after", Number(m.Groups[2]), 460);
     }
 
     /*
@@ -6488,14 +6488,14 @@ class Form1 extends Form {
                   '}\n');
 
         const ran = Exec.Wait([Application.Executable, dir], { Timeout: 30000 });
-        const m   = ran.Output.match(/B (\d+) (\d+) (\d+) (\d+)/);
+        const m   = new Regex(/B (\d+) (\d+) (\d+) (\d+)/).Match(ran.Output);
         check("the child measured its panel", !!m, ran.Output);
         if (!m) return;
         eq("a Fill panel drawn flush with the padding is flush at run time: width",
-           Number(m[1]), 400);
-        eq("...and height", Number(m[2]), 264);
-        eq("...and still flush after the window grows: width", Number(m[3]), 500);
-        eq("...and height", Number(m[4]), 364);
+           Number(m.Groups[1]), 400);
+        eq("...and height", Number(m.Groups[2]), 264);
+        eq("...and still flush after the window grows: width", Number(m.Groups[3]), 500);
+        eq("...and height", Number(m.Groups[4]), 364);
     }
 
     /*
@@ -6766,8 +6766,8 @@ class Form1 extends Form {
          * grew 296 MB here with the patch in; with `quarantine_size_mb=0` both
          * are 4 KB. `tests/asan.sh` exports ASAN_OPTIONS, which is the sign. */
         if (File.Exists("/proc/self/status") && !Environment.Get("ASAN_OPTIONS")) {
-            const rss = () => Number(File.Load("/proc/self/status").split("\n")
-                .find((l) => l.startsWith("VmRSS")).split(/\s+/)[1]);
+            const rss = () => Number(new Regex(/\s+/).Split(File.Load("/proc/self/status").split("\n")
+                .find((l) => l.startsWith("VmRSS")))[1]);
             let big = "export const first = 1;\n";
             for (let i = 0; i < 1500; i++)
                 big += `export function f${i}(a, b) { const c = a * b + ${i}; return [c, a, b].join("-"); }\n`;
@@ -6788,7 +6788,7 @@ class Form1 extends Form {
         ]) {
             const no = Source.Check(text);
             check(`${what} at a module's top level is refused`,
-                  no !== null && /await is not available/.test(no.Message), JSON.stringify(no));
+                  no !== null && new Regex(/await is not available/).IsMatch(no.Message), JSON.stringify(no));
             eq(`...at the word`, no && no.Column, column);
         }
 
@@ -7324,7 +7324,7 @@ class Form1 extends Form {
             Directory.Make(dir);
             const sources = Dictionary.Keys(files).filter((f) => f.endsWith(".js"));
             File.SaveJson(Path.Join(dir, "project.btp"),
-                          { id: "io.github.getbintana.test.Record" + name.replace(/[^A-Za-z0-9]/g, ""),
+                          { id: "io.github.getbintana.test.Record" + new Regex(/[^A-Za-z0-9]/g).Replace(name, ""),
                             name: "record" + name, main: "Main", sources,
                             ...(project || {}) });
             for (const f of Dictionary.Keys(files)) {
@@ -7756,8 +7756,7 @@ class Form1 extends Form {
         until("a missing file answers with an error",
               () => !!this.mediaError, () => {
             check("and it names the player and the clip",
-                  /^Video: cannot play 'file:\/\/\/nonexistent-bta-media-clip\.mp4': ./
-                      .test(this.mediaError),
+                  new Regex(/^Video: cannot play 'file:\/\/\/nonexistent-bta-media-clip\.mp4': ./).IsMatch(this.mediaError),
                   JSON.stringify(this.mediaError));
             eq("and says what kind of failure it was", this.mediaKind, "NotFound");
             eq("a failed clip is not playing", w.Playing, false);
@@ -8347,7 +8346,7 @@ class Form1 extends Form {
               names.includes("ResizeHorizontal") && names.includes("ResizeTopLeft"),
               names.join(","));
         check("and the window manager's one-headed arrows are not offered",
-              !names.some((n) => /^Resize(Top|Bottom|Left|Right)$/.test(n)),
+              !names.some((n) => new Regex(/^Resize(Top|Bottom|Left|Right)$/).IsMatch(n)),
               names.join(","));
 
         /* A property on Widget is a property on all forty classes, so what it
@@ -9280,7 +9279,7 @@ class Form1 extends Form {
 
         this.dateSaid = 0;
 
-        check("a fresh picker holds a date", /^\d{4}-\d{2}-\d{2}$/.test(d.Value),
+        check("a fresh picker holds a date", new Regex(/^\d{4}-\d{2}-\d{2}$/).IsMatch(d.Value),
               JSON.stringify(d.Value));
 
         d.Value = "2026-08-11";
@@ -9550,8 +9549,8 @@ class Spike extends Form {
         for (const line of this.C.Canvas.Dump().split("\\n")) {
             if (!line.startsWith("CurveTo")) continue;
             curves++;
-            for (const m of line.matchAll(/\\(([-\\d.]+),([-\\d.]+)\\)/g)) {
-                const y = Number(m[2]);
+            for (const m of new Regex(/\\(([-\\d.]+),([-\\d.]+)\\)/).Matches(line)) {
+                const y = Number(m.Groups[2]);
                 if (y > zero + 0.51 || y < top - 0.51) out++;
             }
         }
@@ -10383,7 +10382,7 @@ function Main() {
                      check("...with nothing quietly accepted",
                            !all.includes("accepted"), all);
                      check("and the form still serialises",
-                           /saved: \d\d+/.test(all), all);
+                           new Regex(/saved: \d\d+/).IsMatch(all), all);
                      waiting--;
                  });
     }
@@ -11545,7 +11544,7 @@ function Main() {
          * a prefix test accepted it -- a colour `gdk_rgba_parse` refuses, which
          * made `Chart` throw from inside its own `Draw`. */
         check("the painter arrives knowing the theme's ink",
-              /^rgba?\(\d+,\d+,\d+(,\d+(\.\d+)?)?\)$/.test(this.plotInk),
+              new Regex(/^rgba?\(\d+,\d+,\d+(,\d+(\.\d+)?)?\)$/).IsMatch(this.plotInk),
               this.plotInk);
         eq("and whether the ground is dark, derived from it",
            typeof this.plotDark, "boolean");
@@ -12099,7 +12098,7 @@ function Main() {
      * to leave the calendar, because a clock has no end to fall off.
      */
     testTime() {
-        eq("Now is HH:MM:SS", /^([01]\d|2[0-3]):[0-5]\d:[0-5]\d$/.test(Time.Now),
+        eq("Now is HH:MM:SS", new Regex(/^([01]\d|2[0-3]):[0-5]\d:[0-5]\d$/).IsMatch(Time.Now),
            true, Time.Now);
 
         eq("adding minutes",           Time.Add("08:30", 40), "09:10");
@@ -12447,7 +12446,7 @@ class Form1 extends Form {
         for (const gone of ["geom", "out.json", "done"])
             if (File.Exists(Path.Join(proj, gone))) File.Delete(Path.Join(proj, gone));
         for (const gone of Directory.List(proj))
-            if (/^(snap|ack)\\d+$/.test(gone)) File.Delete(Path.Join(proj, gone));
+            if (new Regex(/^(snap|ack)\\d+$/).IsMatch(gone)) File.Delete(Path.Join(proj, gone));
 
         /* An arrow sits at the start of its cell, past the cell's padding: 14
          * pixels in is on it in every column. */
@@ -13036,7 +13035,7 @@ class Form1 extends Form {
         for (const gone of ["geom", "out.json", "done"])
             if (File.Exists(Path.Join(proj, gone))) File.Delete(Path.Join(proj, gone));
         for (const gone of Directory.List(proj))
-            if (/^(snap|ack)\\d+$/.test(gone)) File.Delete(Path.Join(proj, gone));
+            if (new Regex(/^(snap|ack)\\d+$/).IsMatch(gone)) File.Delete(Path.Join(proj, gone));
 
         /* `drag x0 x1 y1` presses at x0 on the headings and moves there in
          * steps, past the threshold, then lets go. */
@@ -13480,7 +13479,7 @@ class Form1 extends Form {
         eq("and a string is its UTF-8 bytes", Hash.Sha256("ñandú"),
            "43dbd6bf7148e6e6584eee6d8b61ab8e5dd76374c4587cdabd50a3274e11f9d3");
 
-        eq("every digest is lower-case hex", /^[0-9a-f]{64}$/.test(Hash.Sha256("x")), true);
+        eq("every digest is lower-case hex", new Regex(/^[0-9a-f]{64}$/).IsMatch(Hash.Sha256("x")), true);
 
         Directory.Make(SCRATCH);
         const path = Path.Join(SCRATCH, "hashed.txt");
@@ -13642,7 +13641,7 @@ class Form1 extends Form {
 
         const uuid = Random.Uuid();
         check("Uuid is a version 4 in the 8-4-4-4-12 spelling",
-              /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(uuid), uuid);
+              new Regex(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/).IsMatch(uuid), uuid);
         const ids = {};
         for (let i = 0; i < 1000; i++)
             ids[Random.Uuid()] = true;
@@ -13755,7 +13754,7 @@ class Form1 extends Form {
         throws("a destination in a folder that is not there is refused",
                () => Gzip.CompressFile(src, Path.Join(SCRATCH, "no-such-dir", "x.gz")));
         throws("a path that is not a string is refused", () => Gzip.CompressFile(undefined, dst));
-        const leftovers = Directory.List(SCRATCH).filter((n) => /^gz-.*\.[A-Za-z0-9]{6}$/.test(n));
+        const leftovers = Directory.List(SCRATCH).filter((n) => new Regex(/^gz-.*\.[A-Za-z0-9]{6}$/).IsMatch(n));
         eq("no temporary file is left behind by any of them", leftovers.length, 0);
 
         for (const f of [src, dst, back, keep, Path.Join(SCRATCH, "gz-junk.gz")])
@@ -13900,7 +13899,7 @@ class Form1 extends Form {
 
                 const a = Zip.Open(archive);
                 const have = {};
-                for (const e of a.Entries) have[e.Name.replace(/^\.\//, "")] = e;
+                for (const e of a.Entries) have[new Regex(/^\.\//).Replace(e.Name, "", 1)] = e;
 
                 eq(`${kind}: every file is listed`,
                    Dictionary.Keys(have).filter((n) => !n.endsWith("/")).sort().join(","),
@@ -14110,7 +14109,7 @@ class Form1 extends Form {
         Directory.Make(dir);
 
         const at = (n) => Path.Join(dir, n);
-        const leftovers = () => Directory.List(dir).filter((n) => /\.[A-Za-z0-9]{6}$/.test(n));
+        const leftovers = () => Directory.List(dir).filter((n) => new Regex(/\.[A-Za-z0-9]{6}$/).IsMatch(n));
 
         let big = "";
         for (let i = 0; i < 40000; i++) big += `line ${i}\n`;                      /* past the 64 KB block */
@@ -14532,7 +14531,7 @@ class Form1 extends Form {
         this.plotWhat = "font";
         area.Save(png, 200, 100);
         const [start, bold, italic, again, mono, empty] = this.fontSeen;
-        const family = start.replace(/\s+[\d.]+(px)?$/, "");
+        const family = new Regex(/\s+[\d.]+(px)?$/).Replace(start, "", 1);
         check("the painter starts at a font with a family", family.length > 0, start);
         eq("a partial font keeps that family", bold, family + " Bold 11");
         eq("and so does the next", italic, family + " Italic 9");
@@ -14541,7 +14540,7 @@ class Form1 extends Form {
         eq("nothing said is the start again", empty, start);
         eq("Text measures a partial font the same way",
            Text.Width(this.metricsText, "Bold 11"),
-           Text.Width(this.metricsText, Text.Font.replace(/\s+[\d.]+(px)?$/, "") + " Bold 11"));
+           Text.Width(this.metricsText, new Regex(/\s+[\d.]+(px)?$/).Replace(Text.Font, "", 1) + " Bold 11"));
         /* And a frame starts at the control's font, not at the last frame's. */
         area.Save(png, 200, 100);
         eq("the next frame starts at the control's font", this.fontSeen[0], start);
@@ -14569,7 +14568,7 @@ class Form1 extends Form {
         const lines = Text.Lines(long, Text.Font, { Width: 200 });
         eq("Lines gives that many", lines.length, box.Lines);
         eq("and they are the text, unchanged",
-           lines.join(" ").replace(/\s+/g, " ").trim(), long);
+           new Regex(/\s+/g).Replace(lines.join(" "), " ").trim(), long);
         check("each fits the width",
               lines.every((l) => Text.Width(l.trim(), Text.Font) <= 200),
               JSON.stringify(lines.map((l) => Text.Width(l.trim(), Text.Font))));
@@ -14789,7 +14788,7 @@ class Form1 extends Form {
 
         this.calSaid = 0;
 
-        check("a fresh calendar holds a date", /^\d{4}-\d{2}-\d{2}$/.test(c.Value),
+        check("a fresh calendar holds a date", new Regex(/^\d{4}-\d{2}-\d{2}$/).IsMatch(c.Value),
               JSON.stringify(c.Value));
 
         c.Value = "2026-03-08";
@@ -15850,7 +15849,7 @@ class Form1 extends Form {
 
         b.Value = new Decimal("1234.567");
         eq("a Decimal is rounded to the control's scale", b.Value.toString(), "1234.57");
-        check("and shown with this desktop's spelling", /^1234[.,]57$/.test(b.Text), b.Text);
+        check("and shown with this desktop's spelling", new Regex(/^1234[.,]57$/).IsMatch(b.Text), b.Text);
 
         b.Value = "1234.567";
         eq("machine text is what a .form carries", b.Value.toString(), "1234.57");
@@ -15867,13 +15866,13 @@ class Form1 extends Form {
 
         b.Suffix = " kg";
         eq("a unit is format and not value", b.Value.toString(), "1234.56");
-        check("and it is shown", /^1234[.,]56 kg$/.test(b.Text), b.Text);
+        check("and it is shown", new Regex(/^1234[.,]56 kg$/).IsMatch(b.Text), b.Text);
 
         /* Grouping follows the locale's rule; the C locale has none, so what is
          * asserted is that the digits survive and the unit stays. */
         b.Group = true;
         eq("every digit survives the grouping",
-           b.Text.replace(/[^0-9]/g, ""), "123456");
+           new Regex(/[^0-9]/g).Replace(b.Text, ""), "123456");
         check("and the unit is still there", b.Text.endsWith(" kg"), b.Text);
         b.Group = false;
 
@@ -15881,7 +15880,7 @@ class Form1 extends Form {
         b.Currency = "US$";
         b.Format = "Currency";
         check("another currency is placed by this desktop", b.Text.includes("US$"), b.Text);
-        eq("with the value's digits", b.Text.replace(/[^0-9]/g, ""), "123456");
+        eq("with the value's digits", new Regex(/[^0-9]/g).Replace(b.Text, ""), "123456");
         throws("Format takes two words", () => { b.Format = "Money"; });
         eq("and a refused one leaves it", b.Format, "Currency");
 
@@ -18598,7 +18597,7 @@ class Form1 extends Form {
         nsEl.SetNamespace("urn:a");
         nsEl.SetNamespace("urn:a");
         eq("the same namespace twice is one declaration",
-           (Xml.Stringify(nsEl).match(/xmlns=/g) || []).length, 1,
+           new Regex(/xmlns=/).Matches(Xml.Stringify(nsEl)).length, 1,
            Xml.Stringify(nsEl));
         let nsSaid = "";
         try { nsEl.SetNamespace("urn:b"); } catch (e) { nsSaid = e.message; }
@@ -18653,7 +18652,7 @@ class Form1 extends Form {
          * missing. */
         let said = "";
         try { Xml.Parse("<a>\n<b></a>"); } catch (e) { said = e.message; }
-        check("a malformed document names a line", /^2:/.test(said), said);
+        check("a malformed document names a line", new Regex(/^2:/).IsMatch(said), said);
         check("and says what was wrong", said.length > 5, said);
 
         Directory.Make(SCRATCH);
@@ -18868,7 +18867,7 @@ class Form1 extends Form {
               !xml.includes("<Author>"), xml.slice(0, 200));
         check("a list is wrapped", xml.includes("<Tasks>") && xml.includes("<Task>"), xml);
         check("...and one with no wrapper repeats",
-              (xml.match(/<PredecessorLink>/g) || []).length === 1, xml);
+              new Regex(/<PredecessorLink>/).Matches(xml).length === 1, xml);
         check("a bool is the schema's",
               xml.includes("<Milestone>true</Milestone>"), xml);
         check("a datetime is one",
@@ -20425,7 +20424,7 @@ class Form1 extends Form {
            typeof this.globalNamed("RegExp"), "undefined");
         eq("and a literal cannot hand the constructor back",
            (/(?:)/).constructor, Object);
-        check("while a literal is still a regular expression", /x/.test("x"));
+        check("while a literal is still a regular expression", new Regex(/x/).IsMatch("x"));
 
         /* Never used by any Bintana code, so never installed. */
         for (const absent of ["Promise", "Proxy", "Reflect", "WeakRef", "Symbol",
@@ -20745,7 +20744,7 @@ class Form1 extends Form {
             const no = Source.Check(src);
 
             check(`${what} with async is refused`,
-                  no !== null && /async functions are not available/.test(no.Message),
+                  no !== null && new Regex(/async functions are not available/).IsMatch(no.Message),
                   JSON.stringify(no));
             check(`...and says where ${what} was`, no !== null && no.Column > 0,
                   JSON.stringify(no));
@@ -20766,7 +20765,7 @@ class Form1 extends Form {
             const no = Source.Check(src);
 
             check(`${what} is refused`,
-                  no !== null && /import\(\) is not available/.test(no.Message),
+                  no !== null && new Regex(/import\(\) is not available/).IsMatch(no.Message),
                   JSON.stringify(no));
             eq(`...at the word`, no && no.Column, column);
         }
@@ -20781,7 +20780,7 @@ class Form1 extends Form {
             "class MainForm extends Form { M() { for (Btn of []) {} } }",
             "MainForm", ["Btn"]);
         check("a for loop cannot assign a form's control",
-              forBad !== null && /for loop cannot assign/.test(forBad.Message),
+              forBad !== null && new Regex(/for loop cannot assign/).IsMatch(forBad.Message),
               JSON.stringify(forBad));
     }
 
@@ -21027,6 +21026,40 @@ class Form1 extends Form {
         /* A pattern that can match nothing would never advance. */
         eq("an empty match still moves along", new Regex("x*").Matches("abc").length, 4);
 
+        /* --- a literal is a way to write the pattern, and nothing runs it but a Regex --- */
+        const lit = new Regex(/(?<n>\d+)\.(\d+)/i);
+        eq("a literal is taken as the pattern, no backslash doubled",
+           lit.Matches("1.5 and 22.75").map((m) => m.Group("n")).join(), "1,22");
+        eq("...and its Pattern is what is between the slashes", lit.Pattern, "(?<n>\\d+)\\.(\\d+)");
+        check("...with its flags as options", new Regex(/abc/i).IsMatch("ABC"));
+        eq("...the g a literal carries changes nothing", new Regex(/a/g).Replace("aaa", "b", 1), "baa");
+        const shared = new Regex(/\d/), other = new Regex(/\d/);
+        shared.Match("a1b2", 2);
+        eq("two from one literal do not share where they stopped", other.Match("a1b2").Index, 1);
+        const refusal = (f) => { try { f(); return "nothing"; } catch (e) { return `${e.name}: ${e.message}`; } };
+        eq("a pattern that is neither text nor a literal is refused", refusal(() => new Regex(undefined)),
+           "TypeError: Regex: the pattern is text or a /literal/, not undefined");
+        eq("...as is a sticky literal", refusal(() => new Regex(/x/y)),
+           "TypeError: Regex: /x/y -- the 'y' flag is not one of its options; IsMatchAt is the anchored question");
+        for (const [label, run, said] of [
+            ["test", () => /x/.test("x"), "/x/.test(text) is not part of this language: use new Regex(/x/).IsMatch(text)"],
+            ["exec", () => /x/.exec("x"), "/x/.exec(text) is not part of this language: use new Regex(/x/).Match(text)"],
+            ["replace", () => "axa".replace(/x/, "-"),
+             "text.replace(/x/, …) is not part of this language: use new Regex(/x/).Replace(text, replacement, 1)"],
+            ["replace with g", () => "axa".replace(/x/g, "-"),
+             "text.replace(/x/g, …) is not part of this language: use new Regex(/x/g).Replace(text, replacement)"],
+            ["split", () => "a,b".split(/,/), "text.split(/,/) is not part of this language: use new Regex(/,/).Split(text)"],
+            ["match", () => "a1".match(/\d/g),
+             "text.match(/\\d/g) is not part of this language: use new Regex(/\\d/g).Matches(text)"],
+            ["matchAll", () => [..."a1".matchAll(/\d/g)],
+             "text.matchAll(/\\d/g) is not part of this language: use new Regex(/\\d/g).Matches(text)"],
+            ["search", () => "a1".search(/\d/),
+             "text.search(/\\d/) is not part of this language: use new Regex(/\\d/).Match(text), and its Index"]])
+            eq(`a literal's ${label} refuses, naming the Regex call`, refusal(run), `TypeError: ${said}`);
+        eq("a string's own methods with text still work",
+           ["a,b".split(",").join("|"), "aXa".replace("X", "-"), "aXaX".replaceAll("X", "-")].join(" "),
+           "a|b a-a a-a-");
+
         /* --- one match, and what it caught --- */
         const kv = new Regex("(?<name>\\w+)=(\\w+)");
         const m  = kv.Match("  x=1  ");
@@ -21254,7 +21287,7 @@ class Form1 extends Form {
             for (const verb of [() => term.Run(["true"]), () => term.Stop(),
                                 () => term.Kill()]) {
                 try { verb(); refused.push("did not refuse"); }
-                catch (e) { refused.push(/VTE|libvterm/.test(e.message) ? "named" : e.message); }
+                catch (e) { refused.push(new Regex(/VTE|libvterm/).IsMatch(e.message) ? "named" : e.message); }
             }
             eq("the three verbs that need a child refuse, naming the package",
                JSON.stringify(refused), '["named","named","named"]');
@@ -21400,7 +21433,7 @@ function Main() {
             check("a line printed while it is up is printed whole, on a line of its own",
                   lines.includes("printed under the status"), screen);
             check("a status wider than the terminal is cut, so erasing it leaves nothing",
-                  !lines.some((l) => /x{10,}/.test(l)), screen);
+                  !lines.some((l) => new Regex(/x{10,}/).IsMatch(l)), screen);
             check("and the status left at exit is erased",
                   !screen.includes("left at exit") && !screen.includes("second"), screen);
             term.Delete();
@@ -21534,7 +21567,7 @@ function Main() {
         check("and the stack that says where",
               seen[0].stack.includes("Boom_Click"), seen[0].stack);
         check("naming the file and the line",
-              /WidgetsForm\.js:\d+/.test(seen[0].stack), seen[0].stack);
+              new Regex(/WidgetsForm\.js:\d+/).IsMatch(seen[0].stack), seen[0].stack);
 
         /* The application's own handler replaces the dialog, it does not add to
          * it: an application that logs errors its own way says so once. */
@@ -23209,11 +23242,11 @@ function Main() {
         check("and said what it heard", got !== null, ran.Output);
         if (!got) return;
 
-        const parts = got.log.join(",").split(/,?--/).slice(1).map((s) => s.replace(/^[a-z]+,?/, "")),
+        const parts = new Regex(/,?--/).Split(got.log.join(",")).slice(1).map((s) => new Regex(/^[a-z]+,?/).Replace(s, "", 1)),
               said  = got.log.join(" | ");
         eq("a click raises no LongPress", parts[0], "down,up");
         check("a press held still raises it once, at the point, and still ends in a MouseUp",
-              /^down,long \d+,\d+,up$/.test(parts[1] || ""), said);
+              new Regex(/^down,long \d+,\d+,up$/).IsMatch(parts[1] || ""), said);
         eq("a press that moves raises none", (parts[2] || "").includes("long"), false);
         check("and a mouse's long press cancels nothing: it opened no menu",
               !said.includes("cancel"), said);
@@ -27366,7 +27399,7 @@ function Main() {
          * writing the file back one loop with no special case. */
         const header = es.find((e) => e.msgid === "");
         check("the header is an entry like any other",
-              header && /nplurals=3/.test(header.forms[0]),
+              header && new Regex(/nplurals=3/).IsMatch(header.forms[0]),
               header && header.forms[0]);
 
         /*
@@ -27441,7 +27474,7 @@ function Main() {
          * same loop -- and its metadata block is the multi-line spelling. */
         check("the header keeps its comments and its block",
               once.startsWith("# A catalogue") &&
-              /msgid ""\nmsgstr ""\n"/.test(once), once.slice(0, 120));
+              new Regex(/msgid ""\nmsgstr ""\n"/).IsMatch(once), once.slice(0, 120));
 
         /* The `#~` tail has no msgid of its own, so it is written as the lines
          * it came in as. */
@@ -29102,9 +29135,9 @@ export class FileChild extends Form {
          */
         const grouped = Locale.Number(1234567.891, 2);
         eq("every digit survives the grouping",
-           grouped.replace(/[^0-9]/g, ""), "123456789");
+           new Regex(/[^0-9]/g).Replace(grouped, ""), "123456789");
         check("and something was put between them",
-              grouped.replace(/[0-9]/g, "").length >= 1, grouped);
+              new Regex(/[0-9]/g).Replace(grouped, "").length >= 1, grouped);
 
         /*
          * `1.5` and not a bigger number on purpose: with nothing to group, the
@@ -29114,8 +29147,8 @@ export class FileChild extends Form {
          */
         const three = Locale.Number(1.5, 3);
         eq("three decimals asked for are three decimals given",
-           /[0-9]+$/.exec(three)[0].length, 3);
-        eq("...and they are the right ones", three.replace(/[^0-9]/g, ""), "1500");
+           new Regex(/[0-9]+$/).Match(three).Length, 3);
+        eq("...and they are the right ones", new Regex(/[^0-9]/g).Replace(three, ""), "1500");
 
         eq("rounding to none", Locale.Number(2.6, 0), "3");
         check("a negative keeps its sign", Locale.Number(-5, 0).startsWith("-"),
@@ -29147,7 +29180,7 @@ export class FileChild extends Form {
          */
         const km = Locale.Number(new Decimal("1234.567"), { Decimals: 1, Suffix: " km" });
         check("an option says the places",
-              km.endsWith(" km") && km.replace(/[^0-9]/g, "") === "12346", km);
+              km.endsWith(" km") && new Regex(/[^0-9]/g).Replace(km, "") === "12346", km);
         eq("and the unit is outside the value",
            Locale.Parse(km, { Suffix: " km" }).toString(), "1234.6");
 
@@ -30573,7 +30606,7 @@ export class FileChild extends Form {
         const ran = Exec.Wait([Application.Executable, dir, out], { Timeout: 60000 });
 
         check("the workbook is written", ran.ExitCode === 0 && File.Exists(out), ran.Output);
-        eq("with no temporary beside it", Directory.List(dir).filter((n) => /\.xlsx\.[A-Za-z0-9]{6}$/.test(n)).length, 0);
+        eq("with no temporary beside it", Directory.List(dir).filter((n) => new Regex(/\.xlsx\.[A-Za-z0-9]{6}$/).IsMatch(n)).length, 0);
 
         if (Application.HasCommand("unzip")) {
             const t = Exec.Wait(["unzip", "-t", out], { Timeout: 30000 });
@@ -30717,7 +30750,7 @@ export class FileChild extends Form {
         check("a sheet name that starts with an apostrophe", said("apostrophe").includes("apostrophe"), refused);
         check("two sheets of one name, compared without case", said("twice").includes("two sheets are called"), refused);
         check("and every refusal left no file", refused.includes("left: false") && !File.Exists(never), refused);
-        eq("nor a temporary", Directory.List(dir).filter((n) => /never\.xlsx\./.test(n)).length, 0);
+        eq("nor a temporary", Directory.List(dir).filter((n) => new Regex(/never\.xlsx\./).IsMatch(n)).length, 0);
 
         Directory.DeleteTree(dir);
     }
@@ -30821,7 +30854,7 @@ export class FileChild extends Form {
             return;
         }
         const ran = Exec.Wait([Application.Executable, dir], { Timeout: 30000 });
-        const lines = outputLines(ran.Output).filter((l) => /^(ok  |FAIL)/.test(l));
+        const lines = outputLines(ran.Output).filter((l) => new Regex(/^(ok  |FAIL)/).IsMatch(l));
 
         eq("it exits 0 when every delivery was answered as it must be", ran.ExitCode, 0);
         eq("six deliveries were made", lines.length, 6);
@@ -30848,7 +30881,7 @@ export class FileChild extends Form {
             return;
         }
         const ran = Exec.Wait([Application.Executable, dir], { Timeout: 30000 });
-        const lines = outputLines(ran.Output).filter((l) => /^(ok |BAD)/.test(l));
+        const lines = outputLines(ran.Output).filter((l) => new Regex(/^(ok |BAD)/).IsMatch(l));
 
         eq("it exits 0 when every answer was the expected one", ran.ExitCode, 0);
         eq("thirteen requests were answered", lines.length, 13);
@@ -31343,7 +31376,7 @@ export class FileChild extends Form {
                                  Application.Executable, dir],
                                 { Timeout: 30000 });
         check("a session with no watcher refuses Show and names it",
-              /StatusNotifierWatcher/.test(child.Output) &&
+              new Regex(/StatusNotifierWatcher/).IsMatch(child.Output) &&
               !child.Output.includes("SENT"), child.Output);
         Directory.DeleteTree(dir);
     }
@@ -31446,12 +31479,12 @@ export class FileChild extends Form {
         check("the child ran on its own bus", ran.ExitCode === 0, ran.Output);
 
         const said = File.Load(Path.Join(dir, "child.txt"));
-        check("Send answers the id it used", /plain: 36\b/.test(said), said);
+        check("Send answers the id it used", new Regex(/plain: 36\b/).IsMatch(said), said);
         check("...and the one it was given", said.includes("options only: disk"), said);
         check("Withdraw answers nothing, and is no error for an id nothing is showing",
               said.includes("withdraw: undefined") && said.includes("withdraw nothing: undefined"), said);
 
-        const calls = File.Load(seen).split(/(?=^method call )/m)
+        const calls = new Regex(/(?=^method call )/m).Split(File.Load(seen))
                           .filter((c) => c.includes("member=Notify"));
         eq("six notifications were asked of the desktop", calls.length, 6);
         check("the buttons travelled in the actions",
@@ -31461,9 +31494,9 @@ export class FileChild extends Form {
         /* A `Notify` call's strings, in order: the application's name, its icon
          * parameter, the summary and the body. (The hints are variants and are
          * indented further.) */
-        const strings = (c) => c.split("\n").filter((l) => /^ {3}string "/.test(l))
-                                .map((l) => l.replace(/^ {3}string "(.*)"$/, "$1"));
-        const urgency = (c) => { const m = /variant\s+byte (\d)/.exec(c); return m ? Number(m[1]) : -1; };
+        const strings = (c) => c.split("\n").filter((l) => new Regex(/^ {3}string "/).IsMatch(l))
+                                .map((l) => new Regex(/^ {3}string "(.*)"$/).Replace(l, "$1", 1));
+        const urgency = (c) => { const m = new Regex(/variant\s+byte (\d)/).Match(c); return m ? Number(m.Groups[1]) : -1; };
 
         const first = strings(calls[0]);
         eq("it is sent in the name of the project's id", first[0], "org.example.NotifyProbe");
@@ -31938,7 +31971,7 @@ export class FileChild extends Form {
         try {
             Http.GetWait("http://127.0.0.1:9/", { Timeout: 200 });
         } catch (e) {
-            noSoup = /without libsoup/.test(e.message);
+            noSoup = new Regex(/without libsoup/).IsMatch(e.message);
         }
         if (noSoup) {
             for (const [what, fn] of [
@@ -32341,7 +32374,7 @@ export class FileChild extends Form {
         try {
             Http.GetWait("http://127.0.0.1:9/", { Timeout: 200 });
         } catch (e) {
-            noSoup = /without libsoup/.test(e.message);
+            noSoup = new Regex(/without libsoup/).IsMatch(e.message);
         }
         if (noSoup) {
             /* The Wait test asserts the whole stub; one refusal here proves
@@ -32961,7 +32994,7 @@ export class FileChild extends Form {
         try {
             Http.Stream("GET", "http://127.0.0.1:9/", () => 0).Stop();
         } catch (e) {
-            noSoup = /without libsoup/.test(e.message);
+            noSoup = new Regex(/without libsoup/).IsMatch(e.message);
         }
         if (noSoup)
             return;   /* the Wait test already asserts what the stub says */
@@ -33191,7 +33224,7 @@ export class FileChild extends Form {
         try {
             Http.GetWait("http://127.0.0.1:9/", { Timeout: 1 });
         } catch (e) {
-            noSoup = /without libsoup/.test(e.message);
+            noSoup = new Regex(/without libsoup/).IsMatch(e.message);
         }
         if (noSoup)
             return;
@@ -34077,7 +34110,7 @@ function Main() {
         const done  = (why) => { a.Stop(); b.Stop(); waiting--; if (why) failures.push(why); };
         Exec.Run([Application.Executable, dir, a.Url], {
             Timeout: LOOPBACK,
-            Environment: { HTTP_PROXY: b.Url.replace(/\/$/, ""),
+            Environment: { HTTP_PROXY: new Regex(/\/$/).Replace(b.Url, "", 1),
                            NO_PROXY: "example.org, .skip.invalid" },
         }, (line) => lines.push(line), (code) => {
             const row = lines.find((l) => l.startsWith("PROXY "));
@@ -34226,7 +34259,7 @@ function Main() {
             }
         };
         srv.Start();
-        const url = srv.Url.replace(/\/$/, "");
+        const url = new Regex(/\/$/).Replace(srv.Url, "", 1);
 
         waiting++;
         let finished = false;
@@ -34388,7 +34421,7 @@ function Main() {
         try {
             server = Http.Server({ Port: 0 });
         } catch (e) {
-            check("without libsoup there is no server to ask", /libsoup/.test(e.message), e.message);
+            check("without libsoup there is no server to ask", new Regex(/libsoup/).IsMatch(e.message), e.message);
             return;
         }
         server.Request = (req) => {
@@ -34604,7 +34637,7 @@ function Main() {
                         server.Listen();
                     } catch (e) {
                         check("Unix sockets are refused on this platform",
-                              /Unix sockets/.test(e.message), e.message);
+                              new Regex(/Unix sockets/).IsMatch(e.message), e.message);
                         return;
                     }
                     const unix = {};
@@ -35396,7 +35429,7 @@ function Main() {
         try {
             server = Http.Server({ Host: "local", Port: 0 });
         } catch (e) {
-            if (/without libsoup/.test(e.message)) {
+            if (new Regex(/without libsoup/).IsMatch(e.message)) {
                 Console.WriteLine("  (skipping the WebSocket step: it needs libsoup)");
                 return;
             }
@@ -35541,9 +35574,9 @@ function Main() {
                         }
                         return;
                     }
-                    if (/^EHLO /.test(line)) { store.ehlo = line; c.Write("250-test\r\n250 OK\r\n"); }
-                    else if (/^MAIL FROM:/.test(line)) { store.mail = line; c.Write("250 OK\r\n"); }
-                    else if (/^RCPT TO:/.test(line)) { store.rcpt.push(line); c.Write("250 OK\r\n"); }
+                    if (new Regex(/^EHLO /).IsMatch(line)) { store.ehlo = line; c.Write("250-test\r\n250 OK\r\n"); }
+                    else if (new Regex(/^MAIL FROM:/).IsMatch(line)) { store.mail = line; c.Write("250 OK\r\n"); }
+                    else if (new Regex(/^RCPT TO:/).IsMatch(line)) { store.rcpt.push(line); c.Write("250 OK\r\n"); }
                     else if (line === "DATA") { data = true; c.Write("354 go\r\n"); }
                     else if (line === "QUIT") { store.quit = true; c.Write("221 bye\r\n"); c.Close(); }
                     else c.Write("500 what\r\n");
@@ -35567,12 +35600,12 @@ function Main() {
 
         until("the plain SMTP message was sent", () => got.done || got.error, () => {
             eq("it connected", got.done, true);
-            eq("EHLO", /^EHLO /.test(got.ehlo || ""), true);
+            eq("EHLO", new Regex(/^EHLO /).IsMatch(got.ehlo || ""), true);
             eq("MAIL FROM", got.mail, "MAIL FROM:<app@example.com>");
             eq("two recipients", got.rcpt.length, 2);
             const line = got.data.find((l) => l.startsWith("Subject: "));
             check("the subject is two encoded words",
-                  /^Subject: =\?UTF-8\?B\?[^?]+\?= =\?UTF-8\?B\?[^?]+\?=$/.test(line || ""),
+                  new Regex(/^Subject: =\?UTF-8\?B\?[^?]+\?= =\?UTF-8\?B\?[^?]+\?=$/).IsMatch(line || ""),
                   line);
             check("the body is there", got.data.includes("line one"));
             check("the leading dot is stuffed", got.data.includes("..line two"));
@@ -35604,7 +35637,7 @@ function Main() {
         try {
             Http.Server({ Port: 0 });
         } catch (e) {
-            noSoup = /without libsoup/.test(e.message);
+            noSoup = new Regex(/without libsoup/).IsMatch(e.message);
             if (!noSoup)
                 throw e;
         }
@@ -35779,10 +35812,10 @@ function Main() {
             const done = () => { if (child && child.Running) child.Kill(); then(); };
             try {
                 child = Exec.Run(["python3", "-c", script], (line) => {
-                    const m = /^PORT (\d+)/.exec(line);
+                    const m = new Regex(/^PORT (\d+)/).Match(line);
                     if (!m || started) return;
                     started = true;
-                    const url = `https://127.0.0.1:${m[1]}/`;
+                    const url = `https://127.0.0.1:${m.Groups[1]}/`;
                     Http.Client({ Timeout: 5000, Tls: { Ca: TlsCert } }).Get(url, {}, (r) => {
                         eq("a ticket-issuing server is accepted with Tls { Ca }", r.Status, 200);
                         Http.Client({ Timeout: 5000 }).Get(url, {}, (r2) => {
@@ -37055,7 +37088,7 @@ function Main() {
             t.Done  = (r) => {
                 eq("a worker draws random bytes", r.bytes, 8);
                 check("...an integer in range", r.int >= 1 && r.int <= 3);
-                check("...and a UUID", /^[0-9a-f]{8}-[0-9a-f]{4}-4/.test(r.uuid), r.uuid);
+                check("...and a UUID", new Regex(/^[0-9a-f]{8}-[0-9a-f]{4}-4/).IsMatch(r.uuid), r.uuid);
                 eq("a worker signs", r.hmac,
                    "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843");
                 eq("...and checks a signature", r.verified, true);
@@ -38895,7 +38928,7 @@ function Main() {
                 const nosuch = opened.nosuch || {};
                 eq("an expression that means nothing here fails", nosuch.failed, true);
                 check("...with the engine's message",
-                      /nosuch is not defined/.test(nosuch.value || ""), nosuch.value);
+                      new Regex(/nosuch is not defined/).IsMatch(nosuch.value || ""), nosuch.value);
 
                 eq("a watch that holds an object says it opens", watched && watched.children, true);
             });

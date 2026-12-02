@@ -807,7 +807,7 @@ function checkLinks(root, problems) {
              * page's own. */
             const target = m.Group(2).split("#")[0];
 
-            if (target === "" || /^(?:https?|mailto):/.test(target))
+            if (target === "" || new Regex(/^(?:https?|mailto):/).IsMatch(target))
                 continue;
 
             links++;

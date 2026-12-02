@@ -242,8 +242,13 @@ mixIn(FormMembers, Form);
 const NOT_SAVED = ["Name", "Caption", "Modified", "Designing"];
 
 /* The name a `.form` may give a part: a JavaScript identifier, because the
- * name is the prefix of its handlers (`Clock_Tick`). */
-const FORM_PART_NAME = /^[A-Za-z_$][\w$]*$/;
+ * name is the prefix of its handlers (`Clock_Tick`). Made when first asked:
+ * the metadata host evaluates this file without rad.js, so with no `Regex`. */
+let formPartName = null;
+function isFormPartName(name) {
+    if (!formPartName) formPartName = new Regex(/^[A-Za-z_$][\w$]*$/);
+    return typeof name === "string" && formPartName.IsMatch(name);
+}
 
 /* Only meaningful when the parent lays children out by coordinate. */
 const POSITION = ["X", "Y"];
@@ -683,7 +688,7 @@ Form.prototype.BuildParts = function (root, designing = false) {
             throw new TypeError(`form: components[${i}] has no type`);
 
         const name = node.name;
-        if (typeof name !== "string" || !FORM_PART_NAME.test(name))
+        if (!isFormPartName(name))
             throw new TypeError(`form: '${name}' is not a usable component name`);
         if (seen.has(name) || name in this)
             throw new TypeError(`form: a form already has a member named '${name}'`);
@@ -702,7 +707,7 @@ Form.prototype.BuildParts = function (root, designing = false) {
 Form.prototype.AddPart = function (part) {
     if (!(part instanceof FormPart))
         throw new TypeError("Form.AddPart: expected a FormPart");
-    if (typeof part.Name !== "string" || !FORM_PART_NAME.test(part.Name))
+    if (!isFormPartName(part.Name))
         throw new TypeError(`Form.AddPart: '${part.Name}' is not a usable name`);
     if (this.Components.includes(part)) return part;
     if (this[part.Name] !== undefined && this[part.Name] !== part)

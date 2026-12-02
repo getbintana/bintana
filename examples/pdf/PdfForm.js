@@ -165,7 +165,7 @@ class PdfForm extends Form {
             if (password === undefined) Viewer.File = path;
             else Viewer.Open(path, password);
         } catch (e) {
-            if (password === undefined && /password/i.test(e.message)) {
+            if (password === undefined && new Regex(/password/i).IsMatch(e.message)) {
                 AskText.Prompt(Locale.Text("{0} is protected. Its password:", Path.Name(path)),
                                (pw) => this.show(path, pw),
                                { Title: Locale.Text("Open a PDF"), Password: true });
@@ -342,7 +342,7 @@ class PdfForm extends Form {
             check("the copy is open, with its password", Viewer.Document.Path === copy &&
                                                          Viewer.Document.Pages === 3);
             let refused = false;
-            try { PdfDocument.Load(copy).Close(); } catch (e) { refused = /password/i.test(e.message); }
+            try { PdfDocument.Load(copy).Close(); } catch (e) { refused = new Regex(/password/i).IsMatch(e.message); }
             check("and does not open without it", refused);
             File.Delete(copy);
         }

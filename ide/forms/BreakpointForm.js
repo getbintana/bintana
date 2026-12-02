@@ -15,7 +15,7 @@
 /* A hit count as the runtime reads one (`parse_hits` in bta_debug.c): a count,
  * `== n`, `>= n` or `% n`, n at least one. Checked here so a mistake is said in
  * the dialog, where it was typed, and not as a breakpoint that comes off. */
-const HIT_COUNT = /^\s*(==|>=|%)?\s*[1-9][0-9]*\s*$/;
+const HIT_COUNT = new Regex(/^\s*(==|>=|%)?\s*[1-9][0-9]*\s*$/);
 
 export class BreakpointForm extends Form {
 
@@ -23,7 +23,7 @@ export class BreakpointForm extends Form {
      * @param {string} text
      * @returns {boolean} */
     static IsHitCount(text) {
-        return !text || !text.trim() || HIT_COUNT.test(text);
+        return !text || !text.trim() || HIT_COUNT.IsMatch(text);
     }
 
     /*

@@ -112,7 +112,7 @@ export class SymbolForm extends Form {
         if (this.project) return 0;         /* no file of its own to number */
 
         const text = TxtFind.Text.trim();
-        if (!/^\d+$/.test(text)) return 0;
+        if (!new Regex(/^\d+$/).IsMatch(text)) return 0;
 
         const line = Number(text);
         return line >= 1 && line <= this.lines ? line : 0;
@@ -140,7 +140,7 @@ export class SymbolForm extends Form {
             return Locale.Contains(`${symbol.name} ${symbol.file}`, text);
 
         /* Digits are a line, so nothing in the list matches them. */
-        if (/^\d+$/.test(text)) return false;
+        if (new Regex(/^\d+$/).IsMatch(text)) return false;
 
         return symbol.name.toLowerCase().includes(text.toLowerCase());
     }
@@ -189,7 +189,7 @@ export class SymbolForm extends Form {
         }
 
         const text = TxtFind.Text.trim();
-        if (!this.project && /^\d+$/.test(text) && text !== "") {
+        if (!this.project && new Regex(/^\d+$/).IsMatch(text) && text !== "") {
             LblCount.Text = Locale.Plural("the file has {0} line",
                                                "the file has {0} lines", this.lines);
             return;

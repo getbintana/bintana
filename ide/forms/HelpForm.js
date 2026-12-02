@@ -377,7 +377,7 @@ export class HelpForm extends Form {
         }
 
         const target = Path.Absolute(Path.Join(Path.Parent(Doc.Path),
-                                               href.replace(/#.*$/, "")));
+                                               new Regex(/#.*$/).Replace(href, "", 1)));
         if (File.Exists(target) && Path.IsExtension(target, "md"))
             return this.go(target);
 

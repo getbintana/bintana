@@ -146,7 +146,7 @@ export class Document {
      * looks broken.
      */
     follow(href, text) {
-        if (/^[a-z][a-z0-9+.-]*:/i.test(href)) {
+        if (new Regex(/^[a-z][a-z0-9+.-]*:/i).IsMatch(href)) {
             this.ide.log(`${text}: ${href}\n`);
             return true;
         }
@@ -154,7 +154,7 @@ export class Document {
         /* Relative to the document and then made relative to the project, which
          * is the name every other part of the IDE calls a file by. */
         const target = Path.Absolute(Path.Join(Path.Parent(this.path),
-                                               href.replace(/#.*$/, "")));
+                                               new Regex(/#.*$/).Replace(href, "", 1)));
         if (!File.Exists(target)) {
             this.ide.log(Locale.Text("{0}: {1} is not here\n", text, href));
             return true;

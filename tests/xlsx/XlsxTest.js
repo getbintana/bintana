@@ -97,7 +97,7 @@ class XlsxTest extends Form {
         eq("Write answers the sheet count", Xlsx.Write(path, sheets), 2);
         check("the workbook is there", File.Exists(path), path);
         check("and leaves no temporary beside it",
-              Directory.List(SCRATCH).filter((n) => /\.xlsx\.[A-Za-z0-9]{6}$/.test(n)).length === 0,
+              Directory.List(SCRATCH).filter((n) => new Regex(/\.xlsx\.[A-Za-z0-9]{6}$/).IsMatch(n)).length === 0,
               Directory.List(SCRATCH).join(" "));
 
         const wb = Zip.Open(path);
@@ -110,7 +110,7 @@ class XlsxTest extends Form {
         eq("the workbook lists its sheets in order",
            workbook.Find("sheets").FindAll("sheet").map((s) => s.Attr("name")).join(","), "Kinds,Second");
         check("each pointing at its part through r:id",
-              workbook.Find("sheets").FindAll("sheet").every((s) => /^rId\d+$/.test(s.AttrNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id") || "")),
+              workbook.Find("sheets").FindAll("sheet").every((s) => new Regex(/^rId\d+$/).IsMatch(s.AttrNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id") || "")),
               workbook.Find("sheets").FindAll("sheet").map((s) => s.Attr("r:id")).join(" "));
 
         const sheet = Xml.ParseBytes(wb.Read("xl/worksheets/sheet1.xml")).Root;

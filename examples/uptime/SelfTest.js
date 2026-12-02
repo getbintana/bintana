@@ -46,7 +46,7 @@ export class SelfTest {
         };
         this.server.Start();
 
-        const base = this.server.Url.replace(/\/+$/, "");
+        const base = new Regex(/\/+$/).Replace(this.server.Url, "", 1);
         this.form.sites = [
             { Name: "local 200", Url: `${base}/ok` },
             { Name: "local 500", Url: `${base}/fail` },

@@ -177,7 +177,7 @@ export class Tests {
     testUnderCaret() {
         const file = this.ide.activeFile || "";
         const ed   = this.ide.Editor;
-        if (!ed || !/^tests\/.*Test\.js$/.test(file)) return "";
+        if (!ed || !new Regex(/^tests\/.*Test\.js$/).IsMatch(file)) return "";
 
         let syms;
         try { syms = Source.Symbols(ed.Text); } catch (e) { return ""; }
