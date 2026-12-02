@@ -85,6 +85,10 @@ three controls, a handler, a run -- and what got in the way.
 
   - `Decimal.Number()` is `Decimal.ToNumber()`: a conversion is `To…`, as
     `Bytes.ToText()` is.
+  - `Dialog.SelectFolder` is `Dialog.OpenFolder`, beside `OpenFile`,
+    `OpenFiles` and `SaveFile`: the four choosers as the desktop names them.
+  - `Desktop.Entries.Exec(argv)` is `Desktop.Entries.ExecLine(argv)`: it
+    builds the line after `Exec=` and runs nothing, beside an `Exec` that does.
 - **The options come before the callback, everywhere.** `Network.Probe` and
   `Network.Reach` took them after (`Reach(host, port, callback, { Timeout })`);
   they are `Probe([options], callback)` and

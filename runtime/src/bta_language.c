@@ -261,6 +261,10 @@ static const BtaReplacement bta_renamed_members[] = {
     /* A conversion is `To…` (`Bytes.ToText`, `ToHex`); an instance's member,
      * so read by the member alone, like `Toast.Error`. */
     { "Decimal.Number", "ToNumber(), on the decimal: d.ToNumber()" },
+    /* The four choosers as the desktop names them. */
+    { "Dialog.SelectFolder", "Dialog.OpenFolder(title, [options], callback)" },
+    /* It builds the line after `Exec=` and runs nothing. */
+    { "Desktop.Entries.Exec", "Desktop.Entries.ExecLine(argv)" },
 };
 
 /*

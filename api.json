@@ -14644,12 +14644,12 @@
           "Native": true
         },
         {
-          "Name": "Exec",
+          "Name": "ExecLine",
           "Kind": "Method",
           "Params": 1,
           "Signature": "(argv)",
           "Returns": "string",
-          "Doc": "the value for the `Exec` key: the arguments as an array — the shape `Exec` and `Terminal.Run` already take — quoted and escaped the format's way",
+          "Doc": "the value for the `Exec` key: the arguments as an array — the shape `Exec` and `Terminal.Run` already take — quoted and escaped the format's way. It runs nothing: it was `Exec`, which beside the `Exec` that runs a program read as a verb",
           "Native": true
         },
         {
@@ -14798,21 +14798,21 @@
           "Native": true
         },
         {
+          "Name": "OpenFolder",
+          "Kind": "Method",
+          "Params": 2,
+          "Signature": "(title, [options], callback)",
+          "Returns": "",
+          "Doc": "for a directory. Was `SelectFolder`; the four choosers are named as the desktop names them: `OpenFile`, `OpenFiles`, `SaveFile`, `OpenFolder`",
+          "Native": true
+        },
+        {
           "Name": "SaveFile",
           "Kind": "Method",
           "Params": 2,
           "Signature": "(title, [options], callback)",
           "Returns": "",
           "Doc": "the same, for somewhere to write",
-          "Native": true
-        },
-        {
-          "Name": "SelectFolder",
-          "Kind": "Method",
-          "Params": 2,
-          "Signature": "(title, [options], callback)",
-          "Returns": "",
-          "Doc": "for a directory",
           "Native": true
         }
       ]

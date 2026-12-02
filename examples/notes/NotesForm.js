@@ -170,7 +170,7 @@ class NotesForm extends Form {
     BtnFolder_Click() {
         this.write();               /* whatever is open goes to disk first */
 
-        Dialog.SelectFolder(Locale.Text("Where the notes are kept"),
+        Dialog.OpenFolder(Locale.Text("Where the notes are kept"),
                             { Folder: this.folder },
                             (chosen) => this.useFolder(chosen, ""));
     }

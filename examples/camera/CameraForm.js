@@ -352,7 +352,7 @@ class CameraForm extends Form {
     }
 
     askFolder(then) {
-        Dialog.SelectFolder(Locale.Text("Where photographs and recordings go"),
+        Dialog.OpenFolder(Locale.Text("Where photographs and recordings go"),
                             { Folder: this._dir || Environment.HomeDirectory },
                             (path) => {
                                 this._dir = path;

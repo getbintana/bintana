@@ -34,7 +34,7 @@
  *
  * *In the applications menu* writes a `.desktop` file with `Desktop.Entries`
  * -- for this user, no root and no package -- whose command starts this very
- * project with this very runtime (`Desktop.Entries.Exec` quotes it the
+ * project with this very runtime (`Desktop.Entries.ExecLine` quotes it the
  * format's way, which is three rules deep). Unticking removes it.
  *
  *   bintana examples/launcher
@@ -208,7 +208,7 @@ class LauncherForm extends Form {
                 Type: "Application",
                 Name: "Bintana Launcher",
                 Comment: "Run other programs from a window",
-                Exec: Desktop.Entries.Exec([Application.Executable, Application.Directory]),
+                Exec: Desktop.Entries.ExecLine([Application.Executable, Application.Directory]),
                 Icon: "utilities-terminal",
                 Categories: "Development;Utility;",
             },

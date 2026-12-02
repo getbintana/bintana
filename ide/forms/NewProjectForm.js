@@ -145,7 +145,7 @@ export class NewProjectForm extends Form {
          * runtime does not look a dialog title up. Written in Spanish and bare,
          * it read as Spanish in the English IDE and no catalogue could reach
          * it -- the failure mode this project's whole text story is about. */
-        Dialog.SelectFolder(Locale.Text("Base folder"), (dir) => {
+        Dialog.OpenFolder(Locale.Text("Base folder"), (dir) => {
             TxtBase.Text = dir;
             this.updateHint();
         });

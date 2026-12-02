@@ -1347,7 +1347,7 @@ the field must accept it. Worth doing after touching either, because a
 focused button that answers Enter itself are all invisible from inside.
 
 **A file chooser cannot be in the suite at all**, and it is the sharpest case of
-this: `Dialog.OpenFile`/`SaveFile`/`SelectFolder` are modal, nothing in JS can
+this: `Dialog.OpenFile`/`SaveFile`/`OpenFolder` are modal, nothing in JS can
 close one, so the chooser sits on top of the form the *next* test measures. One
 turned `testExec`'s pushed-surface assertions red while `testFileDialog` passed
 on its own — `Dialog.Color`'s and `Dialog.Font`'s two each get away with it, and a

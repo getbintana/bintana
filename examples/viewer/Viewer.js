@@ -100,7 +100,7 @@ class Viewer extends Form {
     }
 
     BtnOpen_Click() {
-        Dialog.SelectFolder(Locale.Text("Choose a folder of images"),
+        Dialog.OpenFolder(Locale.Text("Choose a folder of images"),
                             (folder) => this.open(folder));
     }
 

@@ -1982,7 +1982,7 @@ tripped on, each fixed and asserted in `tests/ide`:
   comes first and the dialog opens; the library's refusal after a folder was
   picked was too late to be useful. On success the Output carries
   `flatpak-builder <manifest>`, the command the next step copies. The `export`
-  phase stands in for `Metainfo.find`, `Package.Write`, `Dialog.SelectFolder`
+  phase stands in for `Metainfo.find`, `Package.Write`, `Dialog.OpenFolder`
   and `Message.Info`, so all of it is driven without a window.
 - **The installer's refusal for no id came after the chooser.** `Installer.run`
   reads `ide.manifest.read()` -- `Package.configOf` throws on exactly this --

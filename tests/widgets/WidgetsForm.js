@@ -22344,8 +22344,12 @@ function Main() {
      */
     testFileDialog() {
         check("SaveFile is there", typeof Dialog.SaveFile === "function");
+        /* The four as the desktop names them; `SelectFolder` was the odd one. */
+        eq("SelectFolder is OpenFolder now", typeof Dialog.SelectFolder, "undefined");
+        eq("...and its row says so", Application.Replacements()["Dialog.SelectFolder"],
+           "Dialog.OpenFolder(title, [options], callback)");
 
-        for (const name of ["SelectFolder", "OpenFile", "OpenFiles", "SaveFile"]) {
+        for (const name of ["OpenFolder", "OpenFile", "OpenFiles", "SaveFile"]) {
             throws(`${name} needs a callback, being async`,
                    () => Dialog[name]("t"));
             /* Options and no callback is the same mistake wearing the shape
@@ -28210,12 +28214,12 @@ function Main() {
          * the shell's -- and which is why this is a verb and not a line in an
          * application. */
         eq("a command line is quoted and escaped the format's way",
-           Desktop.Entries.Exec(["a b", "100%", 'a"b', "a$b", "a\\b", "café"]),
+           Desktop.Entries.ExecLine(["a b", "100%", 'a"b', "a$b", "a\\b", "café"]),
            "\"a b\" \"100%%\" \"a\\\"b\" \"a\\$b\" \"a\\\\b\" \"café\"");
         eq("a command with no arguments is the empty string",
-           Desktop.Entries.Exec([]), "");
+           Desktop.Entries.ExecLine([]), "");
 
-        const exec = Desktop.Entries.Exec(["/bin/true"]);
+        const exec = Desktop.Entries.ExecLine(["/bin/true"]);
         const path = Desktop.Entries.Install(id, {
             "Desktop Entry": {
                 Type:       "Application",
@@ -28263,9 +28267,14 @@ function Main() {
                () => Desktop.Entries.Install("bta-bad",
                        { "Desktop Entry": { Type: "Link", Name: 5 } }));
         throws("Read needs an id", () => Desktop.Entries.Read());
-        throws("Exec needs an array", () => Desktop.Entries.Exec("nope"));
+        throws("ExecLine needs an array", () => Desktop.Entries.ExecLine("nope"));
+        /* It builds a line and runs nothing; `Exec` beside the `Exec` that
+         * runs a program read as a verb. */
+        eq("Entries.Exec is ExecLine now", typeof Desktop.Entries.Exec, "undefined");
+        eq("...and its row says so", Application.Replacements()["Desktop.Entries.Exec"],
+           "Desktop.Entries.ExecLine(argv)");
         throws("and refuses an argument that is not text",
-               () => Desktop.Entries.Exec([7]));
+               () => Desktop.Entries.ExecLine([7]));
         throws("Uninstall needs an id", () => Desktop.Entries.Uninstall());
         check("and none of those wrote anything",
               !File.Exists(File.Join(Desktop.Entries.Directory, "bta-bad.desktop")));
@@ -28346,7 +28355,7 @@ function Main() {
             "Desktop Entry": {
                 Type:     "Application",
                 Name:     "Bta probe",
-                Exec:     Desktop.Entries.Exec([argv, "a b", "100%", 'a"b', "a$b", "a\\b", "café"]),
+                Exec:     Desktop.Entries.ExecLine([argv, "a b", "100%", 'a"b', "a$b", "a\\b", "café"]),
                 Terminal: "false",
             },
         });
@@ -28411,7 +28420,7 @@ function Main() {
             "Desktop Entry": {
                 Type:      "Application",
                 Name:      "Bta uri probe",
-                Exec:      Desktop.Entries.Exec([script]) + " %u",
+                Exec:      Desktop.Entries.ExecLine([script]) + " %u",
                 MimeType:  "x-scheme-handler/bta-uri-probe;",
                 NoDisplay: "true",
             },
@@ -28500,7 +28509,7 @@ export class UriChild extends Form {
             "Desktop Entry": {
                 Type:      "Application",
                 Name:      "Bta file probe",
-                Exec:      Desktop.Entries.Exec([script]) + " %f",
+                Exec:      Desktop.Entries.ExecLine([script]) + " %f",
                 MimeType:  "text/plain;",
                 NoDisplay: "true",
             },

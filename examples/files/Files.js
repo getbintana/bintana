@@ -305,7 +305,7 @@ class Files extends Form {
     }
 
     BtnFolder_Click() {
-        Dialog.SelectFolder(Locale.Text("Choose a folder to list"),
+        Dialog.OpenFolder(Locale.Text("Choose a folder to list"),
                             { Folder: this.folder },
                             (path) => this.open(path));
     }

@@ -98,7 +98,7 @@ static bool entries_id(JSContext *ctx, const char *id, const char *who)
 
 /* ---------------------------------------------------------------------- Exec
  *
- * `Desktop.Entries.Exec(argv)`: what goes after `Exec=` for that command.
+ * `Desktop.Entries.ExecLine(argv)`: what goes after `Exec=` for that command.
  *
  * **A desktop entry keeps a command as a string, and the string has its own
  * quoting** -- and it is not the shell's, it is not ours, and it is applied on
@@ -121,7 +121,7 @@ static JSValue entries_exec(JSContext *ctx, JSValueConst this_val,
 {
     if (argc < 1 || !JS_IsArray(argv[0]))
         return JS_ThrowTypeError(ctx,
-            "Desktop.Entries.Exec(argv) needs an array of arguments");
+            "Desktop.Entries.ExecLine(argv) needs an array of arguments");
 
     JSValue lenv = JS_GetPropertyStr(ctx, argv[0], "length");
     int32_t n = 0;
@@ -137,7 +137,7 @@ static JSValue entries_exec(JSContext *ctx, JSValueConst this_val,
         if (!s) {
             g_string_free(out, TRUE);
             JSValue e = JS_ThrowTypeError(ctx,
-                "Desktop.Entries.Exec: argument %d is not text", i);
+                "Desktop.Entries.ExecLine: argument %d is not text", i);
             JS_FreeValue(ctx, v);
             return e;
         }
@@ -1382,13 +1382,14 @@ void bta_desktop_init(JSContext *ctx, JSValue global)
      *   and no index to update
      */
     JS_SetPropertyStr(ctx, entries, "Directory", JS_NewString(ctx, dir));
-    /* Exec(argv) -> string
+    /* ExecLine(argv) -> string
      *   the value for the `Exec` key: the arguments as an array — the shape
      *   `Exec` and `Terminal.Run` already take — quoted and escaped the
-     *   format's way
+     *   format's way. It runs nothing: it was `Exec`, which beside the `Exec`
+     *   that runs a program read as a verb
      */
-    JS_SetPropertyStr(ctx, entries, "Exec",
-                      JS_NewCFunction(ctx, entries_exec, "Exec", 1));
+    JS_SetPropertyStr(ctx, entries, "ExecLine",
+                      JS_NewCFunction(ctx, entries_exec, "ExecLine", 1));
     /* Installed() -> string[]
      *   the ids in `Directory`, sorted, `.desktop` removed. Only this user's:
      *   a system entry is never listed, and asking whether an entry is

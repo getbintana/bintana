@@ -6479,11 +6479,13 @@ void bta_sys_init(JSContext *ctx, JSValue global)
 
 #ifndef BTA_HEADLESS
     JSValue dialog = JS_NewObject(ctx);
-    /* SelectFolder(title, [options], callback)
-     *   for a directory
+    /* OpenFolder(title, [options], callback)
+     *   for a directory. Was `SelectFolder`; the four choosers are named as
+     *   the desktop names them: `OpenFile`, `OpenFiles`, `SaveFile`,
+     *   `OpenFolder`
      */
-    JS_SetPropertyStr(ctx, dialog, "SelectFolder",
-                      JS_NewCFunctionMagic(ctx, sys_dialog, "SelectFolder", 2,
+    JS_SetPropertyStr(ctx, dialog, "OpenFolder",
+                      JS_NewCFunctionMagic(ctx, sys_dialog, "OpenFolder", 2,
                                            JS_CFUNC_generic_magic, DLG_FOLDER));
     /* OpenFile(title, [options], callback)
      *   the file chooser, for something that exists

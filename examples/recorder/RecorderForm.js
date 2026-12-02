@@ -124,7 +124,7 @@ class RecorderForm extends Form {
      * back is kept for the next run; cancelling calls nothing, which is how
      * everything stays as it was. */
     askFolder(then) {
-        Dialog.SelectFolder(Locale.Text("Where the recordings go"),
+        Dialog.OpenFolder(Locale.Text("Where the recordings go"),
                             { Folder: this._dir || Environment.HomeDirectory },
                             (path) => {
                                 this._dir = path;

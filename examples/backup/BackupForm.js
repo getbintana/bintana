@@ -66,13 +66,13 @@ class BackupForm extends Form {
     /* --- choosing -------------------------------------------------------- */
 
     BtnSource_Click() {
-        Dialog.SelectFolder(Locale.Text("Which folder to back up"),
+        Dialog.OpenFolder(Locale.Text("Which folder to back up"),
                             { Folder: TxtSource.Text },
                             (path) => { TxtSource.Text = path; });
     }
 
     BtnTarget_Click() {
-        Dialog.SelectFolder(Locale.Text("Where to save the copies"),
+        Dialog.OpenFolder(Locale.Text("Where to save the copies"),
                             { Folder: TxtTarget.Text },
                             (path) => { TxtTarget.Text = path; });
     }

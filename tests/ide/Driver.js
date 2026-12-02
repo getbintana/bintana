@@ -14361,7 +14361,7 @@ function* p_export(ide) {
      */
     check("and packaging for Flatpak is offered", ide.MnuPackage.Enabled);
 
-    const realFolder = Dialog.SelectFolder;
+    const realFolder = Dialog.OpenFolder;
     const realFind   = Metainfo.find;
     const realEdit   = ide.editMetainfo;
     const realInfo   = Message.Info;
@@ -14375,14 +14375,14 @@ function* p_export(ide) {
     Metainfo.find      = () => null;
     ide.editMetainfo   = () => { edited++; };
     Message.Info       = (...a) => { said.push(Locale.Text(...a)); };
-    Dialog.SelectFolder = (title, opts, cb) => { folderAsked = { title, opts, cb }; };
+    Dialog.OpenFolder = (title, opts, cb) => { folderAsked = { title, opts, cb }; };
     try {
         ide.MnuPackage_Click();
     } finally {
         Metainfo.find       = realFind;
         ide.editMetainfo    = realEdit;
         Message.Info        = realInfo;
-        Dialog.SelectFolder = realFolder;
+        Dialog.OpenFolder = realFolder;
     }
     check("no application info is said before a folder is chosen",
           folderAsked === null);
@@ -14392,12 +14392,12 @@ function* p_export(ide) {
 
     /* With one, the chooser is the next thing. */
     Metainfo.find       = () => "fake.metainfo.xml";
-    Dialog.SelectFolder = (title, opts, cb) => { folderAsked = { title, opts, cb }; };
+    Dialog.OpenFolder = (title, opts, cb) => { folderAsked = { title, opts, cb }; };
     try {
         ide.MnuPackage_Click();
     } finally {
         Metainfo.find       = realFind;
-        Dialog.SelectFolder = realFolder;
+        Dialog.OpenFolder = realFolder;
     }
 
     check("with application info the item reaches the folder chooser",
@@ -14820,7 +14820,7 @@ function* p_apps(ide) {
        installed.Entry.StartupWMClass, "io.github.getbintana.IdeChild");
     eq("running this runtime on this project",
        installed.Entry.Exec,
-       Desktop.Entries.Exec([Application.Executable, ide.project]));
+       Desktop.Entries.ExecLine([Application.Executable, ide.project]));
     eq("which is how the IDE finds it again",
        installed.Entry["X-Bintana-Project"], ide.project);
     eq("and opening no terminal", installed.Entry.Terminal, "false");

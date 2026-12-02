@@ -104,7 +104,7 @@ export class Exporter {
          * Export save first. */
         ide.saveAllDirty();
 
-        Dialog.SelectFolder(Locale.Text("Package for Flatpak"), {
+        Dialog.OpenFolder(Locale.Text("Package for Flatpak"), {
             Folder: File.Parent(File.Absolute(ide.project)),
         }, (dir) => this.writePackage(dir));
     }

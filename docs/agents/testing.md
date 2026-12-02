@@ -666,7 +666,7 @@ save will edit `examples/hello` for real.
   as the signature. Real users cannot hit this: a physical release routes by
   focus instead of at a corpse. Found driving `examples/kanban`.
 - **A test that opens a file chooser breaks the test after it, not itself.** A
-  `Dialog.OpenFile`/`SaveFile`/`SelectFolder` is modal and nothing in JS can
+  `Dialog.OpenFile`/`SaveFile`/`OpenFolder` is modal and nothing in JS can
   close one, so it stays on top of the form the next test measures: one left open
   turned `testExec`'s pushed-surface assertions red (`gap 16` read back `0`) while
   `testFileDialog` passed on its own, and the failure reads exactly like an anchor

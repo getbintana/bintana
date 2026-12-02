@@ -407,7 +407,7 @@ rest is JavaScript over the elements API.
   but it should be escaped with two backslashes`) or accepted and splits the
   argument in two at launch. **The parser to test against is `gio launch`**, a
   real `GDesktopAppInfo` and the same road a menu takes; `desktop-file-validate`
-  is the other half, and it only checks the file. `Desktop.Entries.Exec(argv)`
+  is the other half, and it only checks the file. `Desktop.Entries.ExecLine(argv)`
   is that whole job, and `tests/widgets` (`Desktop`) installs an entry, launches
   it with `gio` and reads the arguments back -- space, `%`, `"`, `$`, `\` and an
   accent in one command. Writing the string by hand in JS is the regression to

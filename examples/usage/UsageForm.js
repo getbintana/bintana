@@ -200,7 +200,7 @@ class UsageForm extends Form {
     BtnUp_Click()     { this.open(File.Parent(this.folder)); }
 
     BtnChoose_Click() {
-        Dialog.SelectFolder(Locale.Text("Which folder to measure"),
+        Dialog.OpenFolder(Locale.Text("Which folder to measure"),
                             { Folder: this.folder || Environment.HomeDirectory },
                             (path) => this.open(path));
     }

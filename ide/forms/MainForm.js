@@ -1764,7 +1764,7 @@ export class MainForm extends Form {
 
     ActOpen_Execute() {
         this.leaveProject(() =>
-            Dialog.SelectFolder("Open a Bintana project", (dir) => this.openProject(dir)));
+            Dialog.OpenFolder("Open a Bintana project", (dir) => this.openProject(dir)));
     }
 
     /* --- the welcome page -------------------------------------------------
@@ -3749,7 +3749,7 @@ export class MainForm extends Form {
     cloneFrom(url) {
         if (!url) return;
 
-        Dialog.SelectFolder(Locale.Text("Clone into"),
+        Dialog.OpenFolder(Locale.Text("Clone into"),
                             { Folder: Environment.HomeDirectory },
                             (into) => this.cloneInto(url, into));
     }
