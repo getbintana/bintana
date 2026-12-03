@@ -1,18 +1,20 @@
 # Bintana
 
-Bintana is a RAD environment for building desktop apps with visual forms and modern JavaScript on GTK4.
+Bintana is a RAD environment for building desktop apps with visual forms,
+curated JavaScript syntax and Visual Basic's model, on GTK4.
 
 A RAD environment in the spirit of Visual Basic and Gambas: forms laid out by
 absolute coordinates, one class per form, and handlers that wire themselves up
 by name. The engine is **QuickJS** embedded in a **GTK4** runtime written in C.
 
-The language is modern JavaScript with a small set of Bintana rules. A file with
-`export` is a module: what it exports reaches every other file by its bare name,
-and `import` is there for the name two modules share. In a form's instance
-methods the names its `.form` declares are in scope, so the code writes
-`Btn1.Text` and `this.` is for the form, its fields and a control made in code.
-What is VB-like is the *model* — forms, controls, `Control_Event` methods, no
-build step for the code.
+The syntax is JavaScript, curated: classes, closures and the object model are
+the ones you know, with a deliberately small standard library and no
+`Promise`/`async`. The *model* is Visual Basic's — forms, controls,
+`Control_Event` methods, no build step for the code. A file with `export` is a
+module: what it exports reaches every other file by its bare name, and `import`
+is there for the name two modules share. In a form's instance methods the names
+its `.form` declares are in scope, so the code writes `Btn1.Text` and `this.` is
+for the form, its fields and a control made in code.
 
 **The IDE is written in Bintana and runs on this runtime.** That is the rule of
 the project: the IDE has no privileges and no special API. When it needs
