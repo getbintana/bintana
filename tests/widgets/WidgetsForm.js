@@ -11511,6 +11511,32 @@ function Main() {
         eq("and DrawPage is told the same pages", this.plotPages.join(","), "1,2,3");
         eq("and the frame is the page, in points", JSON.stringify(this.plotSize), "[595,842]");
 
+        /* The document's own facts go beside the pages: metadata, an
+         * outline, a named destination and a link rectangle. */
+        const withOptions = Path.Join(SCRATCH, "with-options.pdf");
+        this.plotWhat = "grid";
+        area.SavePdf(withOptions, 300, 200, 2, null, {
+            Metadata: { Title: "Options", Author: "Tester",
+                        Subject: "Subject", Keywords: "one, two" },
+            Outline: [{ Title: "One", Page: 1, X: 20, Y: 30, Open: true },
+                      { Title: "Two", Page: 2, X: 20, Y: 30 }],
+            Destinations: [{ Name: "one", Page: 1, X: 20, Y: 30 }],
+            Links: [{ Page: 1, X: 20, Y: 40, Width: 50, Height: 12,
+                      Uri: "https://example.com" },
+                    { Page: 1, X: 20, Y: 60, Width: 50, Height: 12,
+                      Dest: "one" }]
+        });
+        check("SavePdf writes a PDF with options",
+              File.Info(withOptions).Type === "application/pdf");
+        if (PdfDocument.CanRead) {
+            const read = PdfDocument.Load(withOptions);
+            eq("its title is the metadata's", read.Title, "Options");
+            eq("and its author", read.Author, "Tester");
+            eq("and its subject", read.Subject, "Subject");
+            eq("and its keywords", read.Keywords, "one, two");
+            read.Close();
+        }
+
         eq("a page defaults to one", (() => {
             area.SavePdf(Path.Join(SCRATCH, "one.pdf"), 200, 200);
             return this.plotFrames;

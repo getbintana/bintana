@@ -2686,6 +2686,316 @@ static JSValue png_bytes(JSContext *ctx, const char *who, cairo_surface_t *surfa
     return bytes;
 }
 
+/* A string property of an options object: absent is NULL, not an error. */
+static bool pdf_option_string(JSContext *ctx, JSValueConst object,
+                              const char *key, char **out)
+{
+    *out = NULL;
+    JSValue value = JS_GetPropertyStr(ctx, object, key);
+    if (JS_IsException(value))
+        return false;
+    if (!JS_IsUndefined(value) && !JS_IsNull(value)) {
+        const char *text = JS_ToCString(ctx, value);
+        if (!text) {
+            JS_FreeValue(ctx, value);
+            return false;
+        }
+        *out = g_strdup(text);
+        JS_FreeCString(ctx, text);
+    }
+    JS_FreeValue(ctx, value);
+    return true;
+}
+
+/* A number property, with the value to use when it is absent. */
+static bool pdf_option_number(JSContext *ctx, JSValueConst object,
+                              const char *key, double fallback, double *out)
+{
+    *out = fallback;
+    JSValue value = JS_GetPropertyStr(ctx, object, key);
+    if (JS_IsException(value))
+        return false;
+    if (!JS_IsUndefined(value) && !JS_IsNull(value) &&
+        !bta_to_number(ctx, value, "SavePdf", out)) {
+        JS_FreeValue(ctx, value);
+        return false;
+    }
+    JS_FreeValue(ctx, value);
+    return true;
+}
+
+/* `options.metadata`: the title, author and the other strings a PDF keeps
+ * about itself.  Missing keys leave cairo's own defaults alone. */
+static bool pdf_apply_metadata(JSContext *ctx, cairo_surface_t *surface,
+                               JSValueConst options)
+{
+    JSValue metadata = JS_GetPropertyStr(ctx, options, "Metadata");
+    if (JS_IsException(metadata))
+        return false;
+    if (!JS_IsUndefined(metadata) && !JS_IsNull(metadata)) {
+        static const struct {
+            const char        *key;
+            cairo_pdf_metadata_t which;
+        } fields[] = {
+            { "Title",    CAIRO_PDF_METADATA_TITLE },
+            { "Author",   CAIRO_PDF_METADATA_AUTHOR },
+            { "Subject",  CAIRO_PDF_METADATA_SUBJECT },
+            { "Keywords", CAIRO_PDF_METADATA_KEYWORDS },
+            { "Creator",  CAIRO_PDF_METADATA_CREATOR },
+            { "Created",  CAIRO_PDF_METADATA_CREATE_DATE },
+            { "Modified", CAIRO_PDF_METADATA_MOD_DATE }
+        };
+        for (size_t i = 0; i < G_N_ELEMENTS(fields); i++) {
+            char *text = NULL;
+            if (!pdf_option_string(ctx, metadata, fields[i].key, &text)) {
+                JS_FreeValue(ctx, metadata);
+                return false;
+            }
+            if (text && *text)
+                cairo_pdf_surface_set_metadata(surface, fields[i].which, text);
+            g_free(text);
+        }
+    }
+    JS_FreeValue(ctx, metadata);
+    return true;
+}
+
+/* One outline item, then its children under the id it came back with. */
+static bool pdf_apply_outline_item(JSContext *ctx, cairo_surface_t *surface,
+                                   JSValueConst item, int parent,
+                                   int32_t pages)
+{
+    char *title = NULL;
+    if (!pdf_option_string(ctx, item, "Title", &title))
+        return false;
+    if (!title || !*title) {
+        g_free(title);
+        JS_ThrowTypeError(ctx, "SavePdf: every outline item needs a "
+                               "non-empty `title`");
+        return false;
+    }
+
+    double page = 1, x = 0, y = 0;
+    if (!pdf_option_number(ctx, item, "Page", 1, &page) ||
+        !pdf_option_number(ctx, item, "X", 0, &x) ||
+        !pdf_option_number(ctx, item, "Y", 0, &y)) {
+        g_free(title);
+        return false;
+    }
+    int32_t at = (int32_t) page;
+    if (at < 1)
+        at = 1;
+    if (at > pages)
+        at = pages;
+
+    cairo_pdf_outline_flags_t flags = 0;
+    JSValue open = JS_GetPropertyStr(ctx, item, "Open");
+    if (JS_IsException(open)) {
+        g_free(title);
+        return false;
+    }
+    if (!JS_IsUndefined(open) && JS_ToBool(ctx, open))
+        flags |= CAIRO_PDF_OUTLINE_FLAG_OPEN;
+    JS_FreeValue(ctx, open);
+
+    char attribs[192];
+    g_snprintf(attribs, sizeof attribs, "page=%d pos=[%g %g]", at, x, y);
+    int id = cairo_pdf_surface_add_outline(surface, parent, title, attribs,
+                                           flags);
+    g_free(title);
+
+    JSValue children = JS_GetPropertyStr(ctx, item, "Children");
+    if (JS_IsException(children))
+        return false;
+    if (!JS_IsUndefined(children) && !JS_IsNull(children) &&
+        JS_IsArray(children)) {
+        JSValue lengthv = JS_GetPropertyStr(ctx, children, "length");
+        int32_t length = 0;
+        bool ok = !JS_IsException(lengthv) &&
+                  JS_ToInt32(ctx, &length, lengthv) == 0;
+        JS_FreeValue(ctx, lengthv);
+        for (int32_t i = 0; ok && i < length; i++) {
+            JSValue child = JS_GetPropertyUint32(ctx, children, i);
+            if (JS_IsException(child)) {
+                ok = false;
+                break;
+            }
+            ok = pdf_apply_outline_item(ctx, surface, child, id, pages);
+            JS_FreeValue(ctx, child);
+        }
+        JS_FreeValue(ctx, children);
+        return ok;
+    }
+    JS_FreeValue(ctx, children);
+    return true;
+}
+
+/* `options.outline`: the document's own navigation, one item per bookmark. */
+static bool pdf_apply_outline(JSContext *ctx, cairo_surface_t *surface,
+                              JSValueConst options, int32_t pages)
+{
+    JSValue outline = JS_GetPropertyStr(ctx, options, "Outline");
+    if (JS_IsException(outline))
+        return false;
+    if (JS_IsUndefined(outline) || JS_IsNull(outline)) {
+        JS_FreeValue(ctx, outline);
+        return true;
+    }
+    if (!JS_IsArray(outline)) {
+        JS_FreeValue(ctx, outline);
+        JS_ThrowTypeError(ctx, "SavePdf: `outline` is an array of "
+                               "{ title, page, x, y, open, children }");
+        return false;
+    }
+    JSValue lengthv = JS_GetPropertyStr(ctx, outline, "length");
+    int32_t length = 0;
+    bool ok = !JS_IsException(lengthv) &&
+              JS_ToInt32(ctx, &length, lengthv) == 0;
+    JS_FreeValue(ctx, lengthv);
+    for (int32_t i = 0; ok && i < length; i++) {
+        JSValue item = JS_GetPropertyUint32(ctx, outline, i);
+        if (JS_IsException(item)) {
+            ok = false;
+            break;
+        }
+        ok = pdf_apply_outline_item(ctx, surface, item, CAIRO_PDF_OUTLINE_ROOT,
+                                    pages);
+        JS_FreeValue(ctx, item);
+    }
+    JS_FreeValue(ctx, outline);
+    return ok;
+}
+
+/* Cairo writes a tag when the page stream is flushed, and a destination or a
+ * link with no drawing inside it is not part of the page yet.  A transparent
+ * rectangle gives it an extent without putting ink on the paper. */
+static void pdf_tag_mark(cairo_t *cr, double x, double y,
+                         double width, double height)
+{
+    cairo_save(cr);
+    cairo_set_source_rgba(cr, 0, 0, 0, 0);
+    cairo_rectangle(cr, x, y, width, height);
+    cairo_fill(cr);
+    cairo_restore(cr);
+}
+
+static bool pdf_tag_ok(JSContext *ctx, const char *who, cairo_surface_t *surface)
+{
+    cairo_status_t status = cairo_surface_status(surface);
+    if (status == CAIRO_STATUS_SUCCESS)
+        return true;
+    bta_throw_text(ctx, "%s: the PDF tags are not valid: %s",
+                   who, cairo_status_to_string(status));
+    return false;
+}
+
+/* `options.destinations` and `options.links`, for this page: cairo tags go
+ * into the page stream, so they have to be written before `show_page`. */
+static bool pdf_page_tags(JSContext *ctx, const char *who, cairo_t *cr,
+                          cairo_surface_t *surface, int32_t page,
+                          JSValueConst options)
+{
+    JSValue destinations = JS_GetPropertyStr(ctx, options, "Destinations");
+    if (JS_IsException(destinations))
+        return false;
+    if (!JS_IsUndefined(destinations) && !JS_IsNull(destinations) &&
+        JS_IsArray(destinations)) {
+        JSValue lengthv = JS_GetPropertyStr(ctx, destinations, "length");
+        int32_t length = 0;
+        bool ok = !JS_IsException(lengthv) &&
+                  JS_ToInt32(ctx, &length, lengthv) == 0;
+        JS_FreeValue(ctx, lengthv);
+        for (int32_t i = 0; ok && i < length; i++) {
+            JSValue item = JS_GetPropertyUint32(ctx, destinations, i);
+            if (JS_IsException(item)) {
+                ok = false;
+                break;
+            }
+            double at = 0, x = 0, y = 0;
+            char *name = NULL;
+            ok = pdf_option_number(ctx, item, "Page", 0, &at) &&
+                 pdf_option_number(ctx, item, "X", 0, &x) &&
+                 pdf_option_number(ctx, item, "Y", 0, &y) &&
+                 pdf_option_string(ctx, item, "Name", &name);
+            if (ok && (int32_t) at == page && name && *name) {
+                char attribs[256];
+                g_snprintf(attribs, sizeof attribs, "name='%s' x=%g y=%g",
+                           name, x, y);
+                cairo_tag_begin(cr, CAIRO_TAG_DEST, attribs);
+                pdf_tag_mark(cr, x, y, 1, 1);
+                cairo_tag_end(cr, CAIRO_TAG_DEST);
+                ok = pdf_tag_ok(ctx, who, surface);
+            }
+            g_free(name);
+            JS_FreeValue(ctx, item);
+        }
+        JS_FreeValue(ctx, destinations);
+        if (!ok)
+            return false;
+    } else {
+        JS_FreeValue(ctx, destinations);
+    }
+
+    JSValue links = JS_GetPropertyStr(ctx, options, "Links");
+    if (JS_IsException(links))
+        return false;
+    if (!JS_IsUndefined(links) && !JS_IsNull(links) && JS_IsArray(links)) {
+        JSValue lengthv = JS_GetPropertyStr(ctx, links, "length");
+        int32_t length = 0;
+        bool ok = !JS_IsException(lengthv) &&
+                  JS_ToInt32(ctx, &length, lengthv) == 0;
+        JS_FreeValue(ctx, lengthv);
+        for (int32_t i = 0; ok && i < length; i++) {
+            JSValue item = JS_GetPropertyUint32(ctx, links, i);
+            if (JS_IsException(item)) {
+                ok = false;
+                break;
+            }
+            double at = 0, x = 0, y = 0, width = 0, height = 0;
+            double toPage = 0, toX = 0, toY = 0;
+            char *uri = NULL, *dest = NULL;
+            ok = pdf_option_number(ctx, item, "Page", 0, &at) &&
+                 pdf_option_number(ctx, item, "X", 0, &x) &&
+                 pdf_option_number(ctx, item, "Y", 0, &y) &&
+                 pdf_option_number(ctx, item, "Width", 0, &width) &&
+                 pdf_option_number(ctx, item, "Height", 0, &height) &&
+                 pdf_option_number(ctx, item, "ToPage", 0, &toPage) &&
+                 pdf_option_number(ctx, item, "ToX", 0, &toX) &&
+                 pdf_option_number(ctx, item, "ToY", 0, &toY) &&
+                 pdf_option_string(ctx, item, "Uri", &uri) &&
+                 pdf_option_string(ctx, item, "Dest", &dest);
+            if (ok && (int32_t) at == page && width > 0 && height > 0) {
+                GString *attribs = g_string_new(NULL);
+                g_string_append_printf(attribs,
+                                       "rect=[%g %g %g %g]", x, y, width, height);
+                if (uri && *uri)
+                    g_string_append_printf(attribs, " uri='%s'", uri);
+                else if (dest && *dest)
+                    g_string_append_printf(attribs, " dest='%s'", dest);
+                else if (toPage >= 1)
+                    g_string_append_printf(attribs, " page=%d pos=[%g %g]",
+                                           (int32_t) toPage, toX, toY);
+                else
+                    g_string_append(attribs, " uri=''");
+                cairo_tag_begin(cr, CAIRO_TAG_LINK, attribs->str);
+                pdf_tag_mark(cr, x, y, width, height);
+                cairo_tag_end(cr, CAIRO_TAG_LINK);
+                g_string_free(attribs, TRUE);
+                ok = pdf_tag_ok(ctx, who, surface);
+            }
+            g_free(uri);
+            g_free(dest);
+            JS_FreeValue(ctx, item);
+        }
+        JS_FreeValue(ctx, links);
+        if (!ok)
+            return false;
+    } else {
+        JS_FreeValue(ctx, links);
+    }
+    return true;
+}
+
 /*
  * A document of `pages` sheets, each one frame -- what `DrawingArea.SavePdf` and
  * `Drawing.SavePdf` both are once their arguments are read. False with an
@@ -2693,7 +3003,8 @@ static JSValue png_bytes(JSContext *ctx, const char *who, cairo_surface_t *surfa
  */
 static bool pdf_write(JSContext *ctx, const char *who, const char *path,
                       int32_t width, int32_t height, int32_t pages,
-                      JSValueConst before, BtaFrameFn frame, void *data)
+                      JSValueConst before, BtaFrameFn frame, void *data,
+                      JSValueConst options)
 {
     if (width <= 0 || height <= 0) {
         JS_ThrowRangeError(ctx, "%s: %dx%d is not a page -- the size is in "
@@ -2740,8 +3051,20 @@ static bool pdf_write(JSContext *ctx, const char *who, const char *path,
         }
         if (ok)
             ok = frame(data, cr, width, height, page);
+        /* Destinations and links are page content: they go between the
+         * drawing and `show_page`, which is what closes the page stream. */
+        if (ok && !JS_IsUndefined(options) && !JS_IsNull(options))
+            ok = pdf_page_tags(ctx, who, cr, surface, page, options);
         if (ok)
             cairo_show_page(cr);
+    }
+
+    /* The outline and the document's own metadata are surface-wide, and
+     * cairo reads them until the surface is finished. */
+    if (ok && !JS_IsUndefined(options) && !JS_IsNull(options)) {
+        ok = pdf_apply_metadata(ctx, surface, options) &&
+             pdf_apply_outline(ctx, surface, options, pages) &&
+             pdf_tag_ok(ctx, who, surface);
     }
 
     /* The whole document, from the first page to the last: `who` is
@@ -3188,7 +3511,7 @@ static JSValue area_save_pdf(JSContext *ctx, JSValueConst this_val,
     }
 
     bool ok = pdf_write(ctx, "SavePdf", path, width, height, pages, before,
-                        area_frame_fn, w);
+                        area_frame_fn, w, argc > 5 ? argv[5] : JS_UNDEFINED);
     JS_FreeCString(ctx, path);
     return ok ? JS_UNDEFINED : JS_EXCEPTION;
 }
@@ -3401,16 +3724,19 @@ static const JSCFunctionListEntry area_props[] = {
      *   answers nothing
      */
     JS_CFUNC_DEF("ToPng",   2, area_to_png),
-    /* SavePdf(path, width, height, [pages], [before])
+    /* SavePdf(path, width, height, [pages], [before], [options])
      *   the same `Draw`, once per page, into one **PDF**. The size is in
      *   **points**, 72 to the inch (A4 is 595×842, Letter 612×792) and is
      *   what the handler is given as its frame size; the surface is vector,
      *   so text stays text. `pages` defaults to 1. `before(page)` is called
      *   before each page — that is how the handler knows which one it is
-     *   drawing, since `Draw`'s own arguments do not say. A page that throws
-     *   leaves **no file**
+     *   drawing, since `Draw`'s own arguments do not say. `options` adds the
+     *   document's metadata, outline, named destinations and link
+     *   annotations; see `Drawing.SavePdf`. A page that throws leaves **no
+     *   file**
+     *   @options Metadata, Outline, Destinations, Links
      */
-    JS_CFUNC_DEF("SavePdf", 5, area_save_pdf),
+    JS_CFUNC_DEF("SavePdf", 6, area_save_pdf),
     /* InputMethod
      *   **typed text through the desktop's input method**: a dead key and its
      *   letter, a compose sequence or an input method's answer arrive as one
@@ -3666,7 +3992,7 @@ static JSValue drawing_save_pdf(JSContext *ctx, JSValueConst this_val,
     }
 
     bool ok = pdf_write(ctx, "SavePdf", path, w, h, pages, JS_UNDEFINED,
-                        free_frame, &f);
+                        free_frame, &f, argc > 5 ? argv[5] : JS_UNDEFINED);
 
     JS_FreeValue(ctx, f.obj);
     JS_FreeCString(ctx, path);
@@ -3686,15 +4012,25 @@ static const JSCFunctionListEntry drawing_props[] = {
      *   the same picture as `Save`, answered as `Bytes` instead of written
      */
     JS_CFUNC_DEF("ToPng",   3, drawing_to_png),
-    /* SavePdf(path, width, height, pages, draw)
+    /* SavePdf(path, width, height, pages, draw, [options])
      *   `draw(painter, page, width, height)` once per page into one **PDF** —
      *   `DrawingArea.SavePdf` with the drawing passed in place of the
      *   control, and `DrawPage`'s own arguments. The size is in **points**,
      *   72 to the inch (A4 is 595×842); `pages` may be `undefined` for one.
      *   What a `main` project prints with: **no widget and no display**. A
-     *   page that throws leaves **no file**
+     *   page that throws leaves **no file**.
+     *
+     *   `options` is where a document's own facts go, all optional:
+     *   `Metadata` is `{ Title, Author, Subject, Keywords, Creator,
+     *   Created, Modified }`; `Outline` is `[{ Title, Page, X, Y, Open,
+     *   Children }]`; `Destinations` is `[{ Name, Page, X, Y }]`; and
+     *   `Links` is `[{ Page, X, Y, Width, Height, Uri, Dest, ToPage, ToX,
+     *   ToY }]`, one link per rectangle. Coordinates are page points from
+     *   the top-left, the same frame `draw` uses. A link with `Uri` opens
+     *   outside, `Dest` goes to a named destination and `ToPage` to a page.
+     *   @options Metadata, Outline, Destinations, Links
      */
-    JS_CFUNC_DEF("SavePdf", 5, drawing_save_pdf),
+    JS_CFUNC_DEF("SavePdf", 6, drawing_save_pdf),
 };
 
 void bta_drawing_init(JSContext *ctx, JSValue global)
