@@ -11211,7 +11211,17 @@
     {
       "Name": "TextEditor",
       "Parent": "Editor",
-      "Members": [],
+      "Members": [
+        {
+          "Name": "Alignment",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "`Left` `Center` `Right`, default `\"Left\"` -- how every line of the text is aligned inside the editor, wrapped lines included. The same words as a [`Label`](docs/reference/widgets/Label.md)'s and `Painter.Text`'s `Align`, so a paragraph drawn centred is edited centred",
+          "Native": true
+        }
+      ],
       "Events": [
         {
           "Name": "Change",
@@ -11350,6 +11360,11 @@
         }
       ],
       "Options": {
+        "Alignment": [
+          "Left",
+          "Center",
+          "Right"
+        ],
         "Cursor": [
           "Auto",
           "Arrow",

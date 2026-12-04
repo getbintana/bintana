@@ -768,7 +768,7 @@ const TESTS = [
      * the note below. */
     "DefaultButton", "ActivatesDefault", "Direction", "TabOrder", "Completion", "EventNames", "WindowState", "Frameless", "FormMargin", "HideOnClose", "Remember", "FormKeepalive", "PointerEvents", "On", "Field", "Separator",     "TableView", "TableBatch", "TableTree", "TableTreeColumn", "TableTreeMulti", "TableReorder", "TableOnDemand", "TableFilter", "TableSort", "TableHeaderMenu", "TableColumnVisible", "TableGeometry", "TableEditors", "TableCell", "TableCellHow", "TableIcon", "TableProse",
     "Arrangement", "Orientation", "Boxes", "Stacking", "Splits",
-    "Expand", "Spacing", "Designing", "CurrentPending", "IndexPending", "PageAt", "Scrolling", "FollowFocus", "FillScroll", "FileInfo", "FileWatch", "DesktopShortcut", "Bitmap", "Picture", "Media", "MediaAttach", "SmallOnes", "PropertyGrid", "Scrollbars", "Expander", "SourceEditor", "Format", "Diagnostics", "TextEditor", "EditorScroll", "CursorBounds", "PositionAt", "EditorMarks", "Allocated", "Capture", "ClientBounds", "EditorReveal", "Search", "Tree", "TreeIcons", "TreeExpand",
+    "Expand", "Spacing", "Designing", "CurrentPending", "IndexPending", "PageAt", "Scrolling", "FollowFocus", "FillScroll", "FileInfo", "FileWatch", "DesktopShortcut", "Bitmap", "Picture", "Media", "MediaAttach", "SmallOnes", "PropertyGrid", "Scrollbars", "Expander", "SourceEditor", "Format", "Diagnostics", "TextEditor", "EditorScroll", "CursorBounds", "EditorAlignment", "PositionAt", "EditorMarks", "Allocated", "Capture", "ClientBounds", "EditorReveal", "Search", "Tree", "TreeIcons", "TreeExpand",
     "CloseVeto",
     "ContextMenu", "Combo", "Spin", "Focus", "Cursor", "Theme", "ThemeWindows", "ThemeForced", "LoadQuiet", "WindowEvents", "MouseCancel", "LongPress", "Gestures", "Record", "Nested", "Database", "DatabaseCursor", "DatabaseOdbc", "Action", "Groups",
     "Toggle", "Switch", "Progress", "Slider", "DecimalBox", "DecimalBoxShown", "Date", "Calendar", "Drawing", "PrintPreview", "Pdf", "Metrics", "Library", "Plugin", "ListMulti", "MenuState", "MenuVisible", "HandlerRemakes",
@@ -2305,6 +2305,42 @@ class WidgetsForm extends Form {
             check("...lower two lines down", c3.Y > c1.Y, JSON.stringify([c1, c3]));
             check("...and further right four columns along", c15.X > c1.X,
                   JSON.stringify([c1, c15]));
+            ed.Delete();
+        });
+    }
+
+    /* --- a paragraph's alignment ------------------------------------------
+     *
+     * A page that draws a paragraph centred (`Painter.Text`'s `Align`) and
+     * edits it in place needs the editor centred too, or the text jumps to the
+     * left the moment it is clicked.  The effect, not the flag: the cursor at
+     * the start of a short line is drawn further right as the alignment goes
+     * Left, Center, Right.
+     */
+    testEditorAlignment() {
+        const ed = new TextEditor();
+        this.Fixed1.Add(ed);
+        ed.Resize(240, 80);
+        ed.Text = "ab";
+
+        eq("a plain editor arrives left-aligned, like a Label", ed.Alignment, "Left");
+        throws("Alignment is one of three", () => { ed.Alignment = "Justify"; });
+        eq("...and a refusal leaves it as it was", ed.Alignment, "Left");
+        eq("Alignment names its choices", JSON.stringify(ed.PropertyOptions("Alignment")),
+           '["Left","Center","Right"]');
+
+        until("the aligned editor is laid out", () => ed.Bounds().Width > 0, () => {
+            const at = (alignment) => {
+                ed.Alignment = alignment;
+                ed.Select(1, 1, 0);
+                return ed.CursorBounds().X;
+            };
+            const left = at("Left"), center = at("Center"), right = at("Right");
+            eq("Alignment round-trips", ed.Alignment, "Right");
+            check("a centred line starts right of a left-aligned one",
+                  center > left + 50, JSON.stringify([left, center]));
+            check("...and a right-aligned one further still",
+                  right > center + 50, JSON.stringify([center, right]));
             ed.Delete();
         });
     }

@@ -1540,6 +1540,69 @@ static JSValue ed_format(JSContext *ctx, JSValueConst this_val,
     return JS_UNDEFINED;
 }
 
+/*
+ * Which way a paragraph's lines are aligned -- the same three words a `Label`,
+ * a `TextBox` and `Painter.Text`'s `Align` use, so a paragraph aligned on a
+ * page can be edited in place aligned the same way.  It is GtkTextView's
+ * `justification`, the default for every line that no tag overrides.  Only a
+ * `TextEditor`'s: source code is not centred.
+ */
+static JSValue te_get_alignment(JSContext *ctx, JSValueConst this_val)
+{
+    BtaWidget *w = bta_this(ctx, this_val);
+    if (!w)
+        return JS_EXCEPTION;
+
+    switch (gtk_text_view_get_justification(GTK_TEXT_VIEW(w->inner))) {
+    case GTK_JUSTIFY_CENTER: return JS_NewString(ctx, "Center");
+    case GTK_JUSTIFY_RIGHT:  return JS_NewString(ctx, "Right");
+    default:                 return JS_NewString(ctx, "Left");
+    }
+}
+
+static JSValue te_set_alignment(JSContext *ctx, JSValueConst this_val,
+                                JSValueConst val)
+{
+    BtaWidget *w = bta_this(ctx, this_val);
+    if (!w)
+        return JS_EXCEPTION;
+
+    const char *s = JS_ToCString(ctx, val);
+    if (!s)
+        return JS_EXCEPTION;
+
+    GtkJustification j;
+    if      (!strcmp(s, "Left"))   j = GTK_JUSTIFY_LEFT;
+    else if (!strcmp(s, "Center")) j = GTK_JUSTIFY_CENTER;
+    else if (!strcmp(s, "Right"))  j = GTK_JUSTIFY_RIGHT;
+    else {
+        JSValue e = JS_ThrowRangeError(ctx, "Alignment: '%s' is not Left, "
+                                            "Center or Right", s);
+        JS_FreeCString(ctx, s);
+        return e;
+    }
+    JS_FreeCString(ctx, s);
+
+    gtk_text_view_set_justification(GTK_TEXT_VIEW(w->inner), j);
+    return JS_UNDEFINED;
+}
+
+static const JSCFunctionListEntry text_editor_props[] = {
+    /* Alignment
+     *   `Left` `Center` `Right`, default `"Left"` -- how every line of the
+     *   text is aligned inside the editor, wrapped lines included. The same
+     *   words as a [`Label`](docs/reference/widgets/Label.md)'s and
+     *   `Painter.Text`'s `Align`, so a paragraph drawn centred is edited
+     *   centred
+     */
+    JS_CGETSET_DEF("Alignment", te_get_alignment, te_set_alignment),
+};
+
+static const char *text_editor_options(const char *prop)
+{
+    return !strcmp(prop, "Alignment") ? "Left,Center,Right" : NULL;
+}
+
 static const JSCFunctionListEntry editor_props[] = {
     /* Text
      *   everything in the buffer. Assigning replaces it all and **raises
@@ -1728,8 +1791,9 @@ void bta_text_register(void)
          * translated like any caption; a source file never goes near a
          * catalogue.
          */
-        BTA_CLASS_FULL("TextEditor", "Editor", build_text_editor, NULL, 0, false,
-                       NULL, "Text", NULL),
+        BTA_CLASS_FULL("TextEditor", "Editor", build_text_editor,
+                       text_editor_props, (int)G_N_ELEMENTS(text_editor_props),
+                       false, text_editor_options, "Text", NULL),
     };
     bta_register_classes(rows, (int)G_N_ELEMENTS(rows));
 }

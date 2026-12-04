@@ -37,6 +37,10 @@ three controls, a handler, a run -- and what got in the way.
   names whose verbs refuse with "report it and let the main thread do it"
   instead of `ReferenceError`s, and `tests/headless/projects/globals` prints
   what a task sees in both hosts.
+- **A `TextEditor` aligns its lines.** `Alignment` takes `Left`, `Center` or
+  `Right` -- the words a `Label`, a `TextBox` and `Painter.Text`'s `Align` use
+  -- and applies to every line, wrapped ones included, so a paragraph drawn
+  centred on a page is edited in place centred. A `SourceEditor` has none.
 - **A control can answer its own PNG, and the form finds it by name.**
   `Widget.Capture()` renders the control at the content box GTK allocated and
   answers `Bytes`, so a test or a tool needs no screenshot, crop coordinates or
