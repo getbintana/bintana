@@ -1549,6 +1549,23 @@ reaches the handler. `tests/widgets`' `EditorKeyPreview` runs a child under
 key a control's own widget handles wants the capture phase and a test that sends
 a real key.**
 
+**An input method in front of a key controller eats the key.**
+`DrawingArea.InputMethod` hands the widget's own key controller (the one
+`KeyPress` is raised from, published as `bta_widget_keys`) a
+`GtkIMMulticontext` with `gtk_event_controller_key_set_im_context`. GTK then
+filters every press through it **before** `key-pressed`, and a press it turns
+into text never becomes one: with the input method on, `a`, Space and a dead
+acute followed by `e` arrived as `TextInput("a")`, `TextInput(" ")` and one
+`TextInput("é")`, while Ctrl+B, BackSpace, the arrows and Return stayed keys
+(measured with `xdotool` on a bare `Xvfb`, the simple context: GTK's fallback
+when no `GTK_IM_MODULE` is running). The controller does not move the context's
+focus, so the property adds a focus controller of its own that calls
+`focus_in`/`focus_out` (and `reset` on leaving, so a dead key pressed in the
+drawing does not accent the next letter typed elsewhere). The property is off by
+default for exactly this reason: a canvas that reads letters from `KeyPress` goes
+quiet when it is turned on. `tests/widgets`' `DrawingInputMethod` types both ways
+in a child and is red with the `set_im_context` line taken out.
+
 **An editor with a minimap is a box, and four helpers learned it.** A
 `GtkSourceMap` sits beside the scroller, so a `SourceEditor`'s `w->gtk` is a
 `GtkBox` holding the `GtkScrolledWindow` (and the map, built the first time

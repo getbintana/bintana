@@ -1357,6 +1357,9 @@ void       bta_widget_watch(BtaWidget *w, gpointer object);
  * object go. A window that is realized again gets a *new* surface each time, and
  * a watch kept past its surface is one dead object per opening. */
 void       bta_widget_forget(BtaWidget *w, gpointer object);
+/* The key controller every widget gets, the one `KeyPress` is raised from; NULL
+ * before the widget is built. */
+GtkEventController *bta_widget_keys(BtaWidget *w);
 /* The inverse of adopting: drop the parent's JS reference to a child. Every way
  * of removing one has to call it, or the wrappers pile up. */
 void       bta_widget_release(JSContext *ctx, JSValueConst parent_val,

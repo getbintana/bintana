@@ -37,6 +37,16 @@ three controls, a handler, a run -- and what got in the way.
   names whose verbs refuse with "report it and let the main thread do it"
   instead of `ReferenceError`s, and `tests/headless/projects/globals` prints
   what a task sees in both hosts.
+- **A drawing can be typed into.** `DrawingArea.InputMethod = true` puts the
+  desktop's input method in front of its keys: a dead key and its letter, a
+  compose sequence or an input method's answer arrive as one
+  `TextInput(text)`, and what is still being composed as `Preedit(text,
+  cursor)`; `SetCaret(x, y, width, height)` says where the candidate window
+  goes. A key that becomes text is then not a `KeyPress` (Return, BackSpace,
+  the arrows and Ctrl shortcuts still are). Off by default.
+- **`Text.Caret(text, index, [font], [options])`** answers where a caret is
+  drawn before a character -- on an empty line and at the end of the text
+  too, where `Bounds` has no rectangle to give -- as `{ X, Y, Height }`.
 - **A `TextEditor` aligns its lines.** `Alignment` takes `Left`, `Center` or
   `Right` -- the words a `Label`, a `TextBox` and `Painter.Text`'s `Align` use
   -- and applies to every line, wrapped ones included, so a paragraph drawn

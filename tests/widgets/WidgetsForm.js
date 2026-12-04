@@ -676,6 +676,8 @@ const TESTS = [
     "Accessible",
     "EditorSnippet",
     "EditorKeyPreview",
+    /* Blocking too: a child types through the input method into a drawing. */
+    "DrawingInputMethod",
     /* Blocking too: a child shows a Message, and a real Escape closes it. */
     "MessageWindow",
     /* Blocking too: a child with a real pointer and keyboard on a tree. */
@@ -2777,6 +2779,105 @@ class WidgetsForm extends Form {
          * letters too, so a bubbling `KeyPress` heard none of them. */
         eq("and KeyPress, which bubbles, heard none of it: the editor took it all",
            got.press.join(), "");
+    }
+
+    /*
+     * `DrawingArea.InputMethod`: typed text, through the desktop's input
+     * method, into a control that draws its own.
+     *
+     * **A real keyboard, because the point is the road.**  A dead key and its
+     * letter are two presses and one character, and only the input method
+     * makes them one; `Emit("TextInput", ...)` would prove the handler and
+     * nothing else.  The child types `a b`, a dead acute and `e`, Ctrl+B,
+     * BackSpace and Return, once with the input method and once without, and
+     * writes what it heard.  Skipped, never failed, without `xdotool`.
+     */
+    testDrawingInputMethod() {
+        if (!Application.HasCommand("xdotool")) {
+            Console.WriteLine("  (skipping the input method: it needs xdotool)");
+            return;
+        }
+
+        const proj = Path.Join(SCRATCH, "input-method");
+        Directory.Make(proj);
+        File.SaveJson(Path.Join(proj, "project.btp"),
+                      { id: "io.github.getbintana.test.InputMethod",
+                        name: "inputmethod", startup: "Form1", sources: ["Form1.js"] });
+        File.SaveJson(Path.Join(proj, "Form1.form"),
+                      { format: "bintana-form/1", class: "Form1",
+                        properties: { Width: 400, Height: 240 } });
+        File.Save(Path.Join(proj, "Form1.js"),
+                  "class Form1 extends Form {\n" +
+                  "    Form_Open() {\n" +
+                  "        const area = new DrawingArea();\n" +
+                  "        area.Name = 'Area';\n" +
+                  "        area.Expand = true;\n" +
+                  "        area.Focusable = true;\n" +
+                  "        this.Add(area);\n" +
+                  "        this.area = area; this.heard = [];\n" +
+                  "        this.mode = Application.Arguments[0];\n" +
+                  "        area.InputMethod = this.mode === 'on';\n" +
+                  "        this.before = area.InputMethod;\n" +
+                  "        Timer.After(600, () => {\n" +
+                  "            area.SetFocus();\n" +
+                  "            area.SetCaret(10, 10, 1, 16);\n" +
+                  "            File.Save(Application.Directory + '/ready-' + this.mode, '1');\n" +
+                  "        });\n" +
+                  "    }\n" +
+                  "    Area_TextInput(text) { this.heard.push('text ' + text); }\n" +
+                  "    Area_KeyPress(key, ctrl) {\n" +
+                  "        if (key === 'Control_L') return false;\n" +
+                  "        this.heard.push('key ' + key + (ctrl ? ' ctrl' : ''));\n" +
+                  "        if (key === 'Return') {\n" +
+                  "            this.area.InputMethod = false;\n" +
+                  "            File.SaveJson(Application.Directory + '/out-' + this.mode + '.json',\n" +
+                  "                { heard: this.heard, before: this.before,\n" +
+                  "                  after: this.area.InputMethod });\n" +
+                  "            Application.Quit(0);\n" +
+                  "        }\n" +
+                  "        return false;\n" +
+                  "    }\n" +
+                  "}\n");
+        for (const gone of ["ready-on", "ready-off", "out-on.json", "out-off.json"])
+            if (File.Exists(Path.Join(proj, gone))) File.Delete(Path.Join(proj, gone));
+
+        const script = Path.Join(proj, "run.sh");
+        File.Save(script,
+                  "bin=$1; dir=$2; mode=$3\n" +
+                  "export GTK_A11Y=none\n" +
+                  "\"$bin\" \"$dir\" \"$mode\" &\n" +
+                  "child=$!\n" +
+                  "i=0; while [ ! -f \"$dir/ready-$mode\" ] && [ $i -lt 100 ]; do sleep 0.1; i=$((i+1)); done\n" +
+                  "xdotool mousemove 120 120 click 1; sleep 0.3\n" +
+                  "xdotool type --delay 60 'a b'\n" +
+                  "xdotool key dead_acute; sleep 0.1; xdotool key e\n" +
+                  "xdotool key ctrl+b BackSpace\n" +
+                  "xdotool key Return\n" +
+                  "wait $child; echo \"child=$?\"\n");
+
+        const heard = {};
+        for (const mode of ["on", "off"]) {
+            const ran = Exec.Wait(["/bin/sh", script, Application.Executable, proj, mode],
+                                  { Timeout: 60000 });
+            check(`the ${mode} child ended by itself`, ran.Output.includes("child=0"),
+                  ran.Output);
+            const out = Path.Join(proj, `out-${mode}.json`);
+            heard[mode] = File.Exists(out) ? File.LoadJson(out) : null;
+            check(`and the ${mode} child said what it heard`, heard[mode] !== null,
+                  ran.Output);
+        }
+        if (!heard.on || !heard.off) return;
+
+        eq("with the input method, the letters, Space and the accented letter are text",
+           heard.on.heard.join("|"),
+           "text a|text  |text b|text é|key b ctrl|key BackSpace|key Return");
+        eq("without it, every press is a key named as GTK names it",
+           heard.off.heard.join("|"),
+           "key a|key space|key b|key dead_acute|key e|key b ctrl|key BackSpace|key Return");
+        check("the property reads back what was set, and turns off",
+              heard.on.before === true && heard.on.after === false &&
+              heard.off.before === false,
+              JSON.stringify([heard.on.before, heard.on.after, heard.off.before]));
     }
 
     /*
@@ -14865,6 +14966,36 @@ class Form1 extends Form {
         eq("an empty range covers nothing", Text.Bounds(line, 5, 5).length, 0);
         eq("and a backwards one is the same as forwards",
            JSON.stringify(Text.Bounds(line, 3, 0)), JSON.stringify(Text.Bounds(line, 0, 3)));
+
+        /* **Where the caret goes**, which `Bounds` cannot say: an empty range
+         * covers nothing, and the end of the text and an empty line have no
+         * character to take a rectangle from. */
+        const caretStart = Text.Caret(line, 0);
+        eq("the caret before the first character is at the left edge", caretStart.X, 0);
+        check("and is a line tall", caretStart.Height > 0 &&
+              Math.abs(caretStart.Height - Text.Height("x")) <= 1,
+              JSON.stringify(caretStart));
+        check("the caret at the end is past the last character",
+              Math.abs(Text.Caret(line, line.length).X - Text.Width(line)) <= 1,
+              `${Text.Caret(line, line.length).X} against ${Text.Width(line)}`);
+        check("between two characters it is where the first one ends",
+              Math.abs(Text.Caret(line, 3).X - Text.Bounds(line, 0, 3)[0].Width) <= 1,
+              JSON.stringify(Text.Caret(line, 3)));
+        const caretBlank = Text.Caret("uno\n", 4);
+        check("an empty last line has a caret, on its own line",
+              caretBlank.X === 0 && caretBlank.Y >= caretStart.Height - 1, JSON.stringify(caretBlank));
+        const caretLines = Text.Lines(line, Text.Font, { Width: 120 });
+        const caretWrap = caretLines[0].length;
+        const caretAt = Text.Caret(line, caretWrap, Text.Font, { Width: 120 });
+        check("an index at a wrap is the start of the next line",
+              caretAt.X === 0 && caretAt.Y > 0 &&
+              caretAt.Y === Text.Bounds(line, caretWrap, caretWrap + 1, Text.Font,
+                                       { Width: 120 })[0].Y,
+              JSON.stringify(caretAt));
+        eq("markup is indexed by its text, as for IndexAt",
+           Text.Caret("The <span>quick</span> brown", 6, Text.Font, { Markup: true }).X,
+           Text.Caret("The quick brown", 6).X);
+        throws("an index is required", () => Text.Caret(line));
 
         /* A JS string index and not a code point: the caller slices with it. */
         const emoji = "a\u{1F600}b";

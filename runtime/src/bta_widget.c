@@ -9526,6 +9526,15 @@ static void on_key_released(GtkEventControllerKey *c, guint keyval, guint keycod
         JS_FreeValue(ctx, argv[i]);
 }
 
+/* The key controller behind `KeyPress`, kept on the widget so a control that
+ * types text (`DrawingArea.InputMethod`) can put an input method in front of it. */
+#define KEYS_KEY "bta-key-controller"
+
+GtkEventController *bta_widget_keys(BtaWidget *w)
+{
+    return w && w->gtk ? g_object_get_data(G_OBJECT(w->gtk), KEYS_KEY) : NULL;
+}
+
 /* Named for the mouse and long since about more than it: this is where every
  * controller a widget gets by default is installed. */
 static void attach_mouse(BtaWidget *w)
@@ -9574,6 +9583,7 @@ static void attach_mouse(BtaWidget *w)
     g_signal_connect(keys, "key-pressed",  G_CALLBACK(on_key_pressed),  w);
     g_signal_connect(keys, "key-released", G_CALLBACK(on_key_released), w);
     gtk_widget_add_controller(w->gtk, keys);
+    g_object_set_data(G_OBJECT(w->gtk), KEYS_KEY, keys);
 
     /* Held as well as added, because `Focused` asks the controller: whether the
      * focus is *within* a widget is a question only it can answer, and GTK's

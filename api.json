@@ -2569,6 +2569,15 @@
           "Native": true
         },
         {
+          "Name": "InputMethod",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "**typed text through the desktop's input method**: a dead key and its letter, a compose sequence or an input method's answer arrive as one `TextInput(text)`, and what is still being composed as `Preedit`. **A key that becomes text is then not a `KeyPress`** — letters, digits, punctuation and Space go to `TextInput`; Return, Tab, BackSpace, the arrows and anything with Ctrl stay keys. Off by default. For a drawing that edits text of its own; a `TextBox` has all of this already",
+          "Native": true
+        },
+        {
           "Name": "Redraw",
           "Kind": "Method",
           "Params": 0,
@@ -2596,6 +2605,15 @@
           "Native": true
         },
         {
+          "Name": "SetCaret",
+          "Kind": "Method",
+          "Params": 4,
+          "Signature": "(x, y, [width], [height])",
+          "Returns": "",
+          "Doc": "where the caret is drawn, in the control's pixels: an input method opens its candidate window beside it. Does nothing while `InputMethod` is off",
+          "Native": true
+        },
+        {
           "Name": "ToPng",
           "Kind": "Method",
           "Params": 2,
@@ -2620,6 +2638,16 @@
           "Name": "Paginate",
           "Signature": "(width, height)",
           "Doc": "**how many sheets this document is at that size**, answered back. Raised by [`Printer`](docs/llm/library.md#printer) once the dialog has settled the paper — the only moment it can be known, and the moment the count that was declared may be wrong. `width`/`height` are the printable area in points, which is the sheet **less the printer's own margins**. A control that declares none keeps the `Pages` it was given, and one whose layout does not move with the paper should declare none: `lib/report` scales to fit and does not, `lib/markdown` re-flows and does. It runs inside the print operation, so measure freely but **raise no events of your own** — one that re-entered the drawing hung the suite"
+        },
+        {
+          "Name": "TextInput",
+          "Signature": "(text)",
+          "Doc": "what the input method composed — a letter, an accented letter from a dead key, a compose sequence's result or an input method's whole answer. Raised only with `InputMethod` on; the text is to be inserted at the caret, replacing any selection"
+        },
+        {
+          "Name": "Preedit",
+          "Signature": "(text, cursor)",
+          "Doc": "what the input method is **still composing**, to be drawn at the caret and not inserted: the text so far and the cursor inside it, in string indices. An empty `text` ends it — the next `TextInput` is the result, or nothing if it was cancelled"
         },
         {
           "Name": "MouseDown",
@@ -19039,6 +19067,20 @@
           "Signature": "(text, from, to, [font], [options])",
           "Returns": "{ X, Y, Width, Height }[]",
           "Doc": "the rectangles covering those characters: `{ X, Y, Width, Height }`, one per line the range crosses and more than one on a line that changes direction",
+          "Options": [
+            "Width",
+            "Markup",
+            "Align"
+          ],
+          "Native": true
+        },
+        {
+          "Name": "Caret",
+          "Kind": "Method",
+          "Params": 4,
+          "Signature": "(text, index, [font], [options])",
+          "Returns": "{ X, Y, Height }",
+          "Doc": "where a caret before the character at `index` is drawn: `{ X, Y, Height }`, in the same pixels as `Bounds` but not rounded. It answers where `Bounds` cannot — on an empty line and at the end of the text — and an index at a line's wrap is the start of the next line. `index` is into the text as laid out, as for `IndexAt`",
           "Options": [
             "Width",
             "Markup",

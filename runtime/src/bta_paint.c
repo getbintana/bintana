@@ -1828,6 +1828,54 @@ static JSValue js_text_bounds(JSContext *ctx, JSValueConst this_val,
 }
 
 /*
+ * Where the caret is drawn before the character at `index`: the third
+ * question a text drawn by its program asks, after which character is under
+ * the pointer and which rectangles a selection covers.  `Bounds` cannot answer
+ * it -- an empty range covers nothing, and an empty line or the end of the
+ * text has no character to take a rectangle from -- and a guess from the
+ * neighbouring glyph lands on the wrong line at a wrap.  Pango's own cursor
+ * position answers it, the strong one: where text typed in the paragraph's
+ * direction appears.
+ *
+ * An index at a soft line break is the start of the next line, which is where
+ * a typed character would go.  Doubles, not whole pixels as `Bounds` answers:
+ * a layout whose glyphs do not fall on whole pixels keeps its fractions.
+ */
+static JSValue js_text_caret(JSContext *ctx, JSValueConst this_val,
+                             int argc, JSValueConst *argv)
+{
+    if (argc < 2)
+        return JS_ThrowTypeError(ctx, "Text.Caret(text, index, [font], [options]) "
+                                      "needs the text and an index");
+
+    int32_t index = 0;
+    if (!bta_to_int(ctx, argv[1], "Text.Caret", &index))
+        return JS_EXCEPTION;
+
+    JSValueConst shifted[3] = {
+        argv[0],
+        argc > 2 ? argv[2] : JS_UNDEFINED,
+        argc > 3 ? argv[3] : JS_UNDEFINED,
+    };
+    PangoLayout *l = metrics_prepare(ctx, "Text.Caret", 3, shifted);
+    if (!l)
+        return JS_EXCEPTION;
+
+    const char    *laid = pango_layout_get_text(l);
+    PangoRectangle strong;
+
+    pango_layout_get_cursor_pos(l, byte_of_utf16(laid, index < 0 ? 0 : index),
+                                &strong, NULL);
+
+    JSValue out = JS_NewObject(ctx);
+    JS_SetPropertyStr(ctx, out, "X", JS_NewFloat64(ctx, (double) strong.x / PANGO_SCALE));
+    JS_SetPropertyStr(ctx, out, "Y", JS_NewFloat64(ctx, (double) strong.y / PANGO_SCALE));
+    JS_SetPropertyStr(ctx, out, "Height",
+                      JS_NewFloat64(ctx, (double) strong.height / PANGO_SCALE));
+    return out;
+}
+
+/*
  * The text as markup that says exactly it: `&`, `<` and `>` are what a document
  * carries and what a tag is made of, and the difference is one call.
  *
@@ -1947,6 +1995,15 @@ static const JSCFunctionListEntry text_props[] = {
      *   @options Width, Markup, Align
      */
     JS_CFUNC_DEF("Bounds",  5, js_text_bounds),
+    /* Caret(text, index, [font], [options]) -> { X, Y, Height }
+     *   where a caret before the character at `index` is drawn: `{ X, Y,
+     *   Height }`, in the same pixels as `Bounds` but not rounded. It answers
+     *   where `Bounds` cannot — on an empty line and at the end of the text —
+     *   and an index at a line's wrap is the start of the next line. `index`
+     *   is into the text as laid out, as for `IndexAt`
+     *   @options Width, Markup, Align
+     */
+    JS_CFUNC_DEF("Caret",   4, js_text_caret),
     /* LineOf(text, index) -> number
      *   the line an index falls on, 1-based and clamped — `index` is the
      *   number a **search** gave, so it is counted in UTF-16 units
@@ -3136,6 +3193,189 @@ static JSValue area_save_pdf(JSContext *ctx, JSValueConst this_val,
     return ok ? JS_UNDEFINED : JS_EXCEPTION;
 }
 
+/* ---------------------------------------------------------- typed text
+ *
+ * **A drawing that is typed into.**  `KeyPress` hands over a key's *name*
+ * ("a", "aacute", "dead_acute"), which is what a shortcut is written in terms
+ * of and not what a person typed: a dead key and the letter after it are two
+ * presses and one character, a compose sequence is three, and an input method
+ * (Chinese, Japanese, a phonetic keyboard) answers with text no key is named
+ * after.  A `TextBox` gets all of that from GTK's own entry.  A `DrawingArea`
+ * that draws its own text -- a formula editor, a page edited where it prints --
+ * had no way to it.
+ *
+ * `InputMethod = true` puts the desktop's input method (a `GtkIMMulticontext`,
+ * the one every GTK entry uses) in front of the control's key controller.
+ * What it composes arrives as `TextInput(text)`; what it is still composing as
+ * `Preedit(text, cursor)`; and `SetCaret` tells it where the caret is drawn,
+ * so a candidate window opens beside it.  The cost is the point: **a key the
+ * input method turns into text is not a `KeyPress`** -- letters, digits,
+ * punctuation and Space go to `TextInput`, while Return, Tab, BackSpace, the
+ * arrows and anything with Ctrl still arrive as keys.
+ *
+ * Off by default, because a canvas that reads `KeyPress` for letters (a game,
+ * a designer's arrows, a formula editor written before this) would go quiet.
+ */
+#define IM_KEY       "bta-input-method"
+#define IM_FOCUS_KEY "bta-input-method-focus"
+
+static void im_release(gpointer data)
+{
+    GtkIMContext *im = data;
+
+    gtk_im_context_set_client_widget(im, NULL);
+    g_object_unref(im);
+}
+
+static GtkIMContext *area_im(BtaWidget *w)
+{
+    return w && w->gtk ? g_object_get_data(G_OBJECT(w->gtk), IM_KEY) : NULL;
+}
+
+static void on_im_commit(GtkIMContext *im, const char *text, gpointer user_data)
+{
+    BtaWidget *w   = user_data;
+    JSValue    arg = JS_NewString(w->ctx, text ? text : "");
+
+    bta_emit(w, "TextInput", 1, &arg);
+    JS_FreeValue(w->ctx, arg);
+}
+
+/* The cursor GTK reports is in characters; the caller slices a JS string, so
+ * it is handed over in UTF-16 units like every other offset on `Text`. */
+static void on_im_preedit(GtkIMContext *im, gpointer user_data)
+{
+    BtaWidget *w      = user_data;
+    char      *text   = NULL;
+    int        cursor = 0;
+
+    gtk_im_context_get_preedit_string(im, &text, NULL, &cursor);
+
+    const char *s     = text ? text : "";
+    const char *at    = s;
+    int         units = 0;
+    for (int i = 0; i < cursor && *at; i++) {
+        units += g_utf8_get_char(at) > 0xFFFF ? 2 : 1;
+        at = g_utf8_next_char(at);
+    }
+
+    JSValue argv[2] = { JS_NewString(w->ctx, s), JS_NewInt32(w->ctx, units) };
+    bta_emit(w, "Preedit", 2, argv);
+    JS_FreeValue(w->ctx, argv[0]);
+    JS_FreeValue(w->ctx, argv[1]);
+    g_free(text);
+}
+
+static void on_im_focus_in(GtkEventControllerFocus *c, gpointer user_data)
+{
+    GtkIMContext *im = area_im(user_data);
+    if (im)
+        gtk_im_context_focus_in(im);
+}
+
+/* Leaving drops a half-composed sequence: a dead key pressed here must not
+ * put its accent on the first letter typed somewhere else. */
+static void on_im_focus_out(GtkEventControllerFocus *c, gpointer user_data)
+{
+    GtkIMContext *im = area_im(user_data);
+    if (im) {
+        gtk_im_context_focus_out(im);
+        gtk_im_context_reset(im);
+    }
+}
+
+static JSValue area_get_input_method(JSContext *ctx, JSValueConst this_val)
+{
+    BtaWidget *w = bta_this(ctx, this_val);
+    if (!w)
+        return JS_EXCEPTION;
+    return JS_NewBool(ctx, area_im(w) != NULL);
+}
+
+static JSValue area_set_input_method(JSContext *ctx, JSValueConst this_val,
+                                     JSValueConst val)
+{
+    BtaWidget *w = bta_this(ctx, this_val);
+    if (!w)
+        return JS_EXCEPTION;
+
+    int on = JS_ToBool(ctx, val);
+    if (on < 0)
+        return JS_EXCEPTION;
+
+    GtkEventController *keys = bta_widget_keys(w);
+    GtkIMContext       *im   = area_im(w);
+
+    if (on && !im && keys) {
+        im = gtk_im_multicontext_new();
+        gtk_im_context_set_client_widget(im, w->gtk);
+        g_signal_connect(im, "commit", G_CALLBACK(on_im_commit), w);
+        g_signal_connect(im, "preedit-changed", G_CALLBACK(on_im_preedit), w);
+        bta_widget_watch(w, im);
+        g_object_set_data_full(G_OBJECT(w->gtk), IM_KEY, im, im_release);
+        gtk_event_controller_key_set_im_context(GTK_EVENT_CONTROLLER_KEY(keys), im);
+
+        /* Its own focus controller, added and taken away with it, so the
+         * widget's `GotFocus`/`LostFocus` controller is left alone. */
+        GtkEventController *focus = gtk_event_controller_focus_new();
+        g_signal_connect(focus, "enter", G_CALLBACK(on_im_focus_in), w);
+        g_signal_connect(focus, "leave", G_CALLBACK(on_im_focus_out), w);
+        gtk_widget_add_controller(w->gtk, focus);
+        g_object_set_data(G_OBJECT(w->gtk), IM_FOCUS_KEY, focus);
+
+        if (gtk_widget_has_focus(w->gtk))
+            gtk_im_context_focus_in(im);
+    } else if (!on && im) {
+        if (keys)
+            gtk_event_controller_key_set_im_context(GTK_EVENT_CONTROLLER_KEY(keys),
+                                                    NULL);
+        gtk_im_context_focus_out(im);
+        gtk_im_context_reset(im);
+        bta_widget_forget(w, im);
+
+        GtkEventController *focus = g_object_get_data(G_OBJECT(w->gtk), IM_FOCUS_KEY);
+        if (focus) {
+            g_object_set_data(G_OBJECT(w->gtk), IM_FOCUS_KEY, NULL);
+            gtk_widget_remove_controller(w->gtk, focus);
+        }
+        /* Last: the data's destructor unhooks the client and drops it. */
+        g_object_set_data(G_OBJECT(w->gtk), IM_KEY, NULL);
+    }
+    return JS_UNDEFINED;
+}
+
+/*
+ * `SetCaret(x, y, width, height)`: where the caret is drawn, in the control's
+ * pixels -- what an input method opens its candidate window beside.  Nothing
+ * else reads it, and with `InputMethod` off it does nothing.
+ */
+static JSValue area_set_caret(JSContext *ctx, JSValueConst this_val,
+                              int argc, JSValueConst *argv)
+{
+    BtaWidget *w = bta_this(ctx, this_val);
+    if (!w)
+        return JS_EXCEPTION;
+    if (argc < 2)
+        return JS_ThrowTypeError(ctx, "SetCaret(x, y, [width], [height]) "
+                                      "needs a point");
+
+    double v[4] = { 0, 0, 1, 1 };
+    for (int i = 0; i < 4 && i < argc; i++) {
+        if (i >= 2 && JS_IsUndefined(argv[i]))
+            continue;
+        if (!bta_to_number(ctx, argv[i], "SetCaret", &v[i]))
+            return JS_EXCEPTION;
+    }
+
+    GtkIMContext *im = area_im(w);
+    if (im) {
+        GdkRectangle r = { (int) v[0], (int) v[1],
+                           MAX(1, (int) v[2]), MAX(1, (int) v[3]) };
+        gtk_im_context_set_cursor_location(im, &r);
+    }
+    return JS_UNDEFINED;
+}
+
 static const JSCFunctionListEntry area_props[] = {
     /* Redraw()
      *   the drawing may have changed: ask again
@@ -3171,6 +3411,23 @@ static const JSCFunctionListEntry area_props[] = {
      *   leaves **no file**
      */
     JS_CFUNC_DEF("SavePdf", 5, area_save_pdf),
+    /* InputMethod
+     *   **typed text through the desktop's input method**: a dead key and its
+     *   letter, a compose sequence or an input method's answer arrive as one
+     *   `TextInput(text)`, and what is still being composed as `Preedit`.
+     *   **A key that becomes text is then not a `KeyPress`** — letters,
+     *   digits, punctuation and Space go to `TextInput`; Return, Tab,
+     *   BackSpace, the arrows and anything with Ctrl stay keys. Off by
+     *   default. For a drawing that edits text of its own; a `TextBox` has
+     *   all of this already
+     */
+    JS_CGETSET_DEF("InputMethod", area_get_input_method, area_set_input_method),
+    /* SetCaret(x, y, [width], [height])
+     *   where the caret is drawn, in the control's pixels: an input method
+     *   opens its candidate window beside it. Does nothing while
+     *   `InputMethod` is off
+     */
+    JS_CFUNC_DEF("SetCaret", 4, area_set_caret),
 };
 
 void bta_paint_register(void)
@@ -3206,8 +3463,20 @@ void bta_paint_register(void)
          *   events of your own** — one that re-entered the drawing hung the
          *   suite
          */
+        /* TextInput(text)
+         *   what the input method composed — a letter, an accented letter
+         *   from a dead key, a compose sequence's result or an input method's
+         *   whole answer. Raised only with `InputMethod` on; the text is to be
+         *   inserted at the caret, replacing any selection
+         */
+        /* Preedit(text, cursor)
+         *   what the input method is **still composing**, to be drawn at the
+         *   caret and not inserted: the text so far and the cursor inside it,
+         *   in string indices. An empty `text` ends it — the next
+         *   `TextInput` is the result, or nothing if it was cancelled
+         */
         BTA_CLASS("DrawingArea", "Control", build_drawing_area, area_props, false,
-                  "Draw,DrawPage,Paginate"),
+                  "Draw,DrawPage,Paginate,TextInput,Preedit"),
     };
     bta_register_classes(rows, (int)G_N_ELEMENTS(rows));
 }
