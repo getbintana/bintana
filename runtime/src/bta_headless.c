@@ -653,7 +653,7 @@ static int run_check(int argc, char **argv)
 static const char *const DRAWING_GLOBALS[] = { "Painter", "Drawing", "Bitmap" };
 static const char *const TEXT_MEASURES[]   = {
     "Width", "Height", "Measure", "Lines", "EscapeMarkup", "IndexAt", "Bounds",
-    "OffsetAt", "Font",
+    "Caret", "OffsetAt", "Font",
 };
 
 /* The main context's stand-ins: the three globals in place of the check's
