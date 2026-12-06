@@ -37,6 +37,14 @@ three controls, a handler, a run -- and what got in the way.
   names whose verbs refuse with "report it and let the main thread do it"
   instead of `ReferenceError`s, and `tests/headless/projects/globals` prints
   what a task sees in both hosts.
+- **A `Task` can have a library's native half.** A plugin that declares
+  `BTA_PLUGIN_WORKER_SAFE` -- one line, its author's promise that its C runs
+  on several threads -- is initialised again in every task, in the task's
+  context and on its thread, so a task uses the library as the window does
+  (`bintana-qalculate` makes the promise). A plugin without the line, any
+  built before it existed, is absent from a task, as before; the plugin ABI
+  did not change. `Runtime.Worker` is `true` in a task and `false` elsewhere,
+  so a library can say *not in a task* rather than *not built*.
 - **A drawing can be typed into.** `DrawingArea.InputMethod = true` puts the
   desktop's input method in front of its keys: a dead key and its letter, a
   compose sequence or an input method's answer arrive as one
