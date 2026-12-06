@@ -48,6 +48,27 @@
  * has to own the conversion: every `JS_ToCString` made during a call goes into
  * a list that is freed when the call ends.  Without it the pointer a plugin
  * holds would either dangle or leak, and both were possible.
+ *
+ * ## One table, a context per thread
+ *
+ * The table is one `static const` and a plugin keeps the pointer it was
+ * handed, so the table cannot say which context a value belongs in.  The
+ * thread does: every way into a plugin -- `init`, and the engine calling one of
+ * its functions -- knows its context and records it for the thread
+ * (`call_begin`), and every verb builds in the context recorded there.  The
+ * list of borrowed strings and its depth are per thread for the same reason.
+ * Until a `Task` could have a plugin the verbs asked for the application's
+ * context, which is the main thread's: right for every call there was, and a
+ * value built in another thread's heap for a call from a task.
+ *
+ * ## Tasks
+ *
+ * A plugin that exports `bta_plugin_worker` (`BTA_PLUGIN_WORKER_SAFE`) is
+ * initialised again in each task's context, on the task's thread
+ * (`bta_plugins_task_init`).  Nothing is loaded there: the task is handed, at
+ * `Start`, the plugins the process loaded at boot that made the promise, and
+ * the shared objects stay the main thread's to close.  A plugin that did not
+ * make it is not in a task at all.
  */
 #include "bta.h"
 #include "bta_plugin.h"
@@ -82,9 +103,17 @@ static JSValue to_js(BtaValue v)
     return out;
 }
 
+/* The context of the call this thread is in (see the header note): set by
+ * `call_begin`, put back by `call_end`. */
+static _Thread_local JSContext *plugin_here;
+
 static JSContext *plugin_ctx(void)
 {
-    BtaApp *app = bta_current_app();
+    BtaApp *app;
+
+    if (plugin_here)
+        return plugin_here;
+    app = bta_current_app();
     return app ? app->ctx : NULL;
 }
 
@@ -162,37 +191,50 @@ static void plugin_push(const BtaHost *h, BtaValue array, BtaValue value)
  * from inside another one the moment JavaScript gets a turn, and the inner exit
  * must not free what the outer call is still holding.
  */
-static GPtrArray *borrowed;
-static int        call_depth;
+/* Per thread: a task's strings are its context's, and its depth is its own.
+ * The list goes with the thread (`GPrivate`'s notify), the depth is a plain
+ * number. */
+static GPrivate         borrowed_key = G_PRIVATE_INIT((GDestroyNotify)g_ptr_array_unref);
+static _Thread_local int call_depth;
 
-static void call_begin(void)
+/* Entering a plugin: the context the thread's verbs build in from now until
+ * `call_end`, and the one to put back then (NULL, or the same one when a
+ * plugin's function is called from JavaScript a plugin called). */
+static JSContext *call_begin(JSContext *ctx)
 {
+    JSContext *was = plugin_here;
+
+    plugin_here = ctx;
     call_depth++;
+    return was;
 }
 
-static void call_end(JSContext *ctx)
+static void call_end(JSContext *ctx, JSContext *was)
 {
-    if (--call_depth > 0)
-        return;
+    GPtrArray *borrowed;
 
-    if (!borrowed)
-        return;
-
-    for (guint i = 0; i < borrowed->len; i++)
-        JS_FreeCString(ctx, borrowed->pdata[i]);
-    g_ptr_array_set_size(borrowed, 0);
+    if (--call_depth == 0 && (borrowed = g_private_get(&borrowed_key))) {
+        for (guint i = 0; i < borrowed->len; i++)
+            JS_FreeCString(ctx, borrowed->pdata[i]);
+        g_ptr_array_set_size(borrowed, 0);
+    }
+    plugin_here = was;
 }
 
 static const char *plugin_text(const BtaHost *h, BtaValue v)
 {
     JSContext  *ctx = plugin_ctx();
     const char *s   = JS_ToCString(ctx, to_js(v));
+    GPtrArray  *borrowed;
 
     if (!s)
         return NULL;
 
-    if (!borrowed)
+    borrowed = g_private_get(&borrowed_key);
+    if (!borrowed) {
         borrowed = g_ptr_array_new();
+        g_private_set(&borrowed_key, borrowed);
+    }
     g_ptr_array_add(borrowed, (gpointer)s);
     return s;
 }
@@ -235,9 +277,18 @@ static void plugin_fail(const BtaHost *h, const char *message)
     JS_ThrowTypeError(plugin_ctx(), "%s", message ? message : "plugin error");
 }
 
+/* In a task, the line the task's own `Logger.Debug` writes (`task_log`):
+ * `bta_log_debug` keeps the main thread's state and may call its
+ * `Logger.Handler`, a function of the main context. */
 static void plugin_log(const BtaHost *h, const char *text)
 {
-    bta_log_debug(plugin_ctx(), text ? text : "");
+    JSContext *ctx = plugin_ctx();
+
+    if (bta_task_is_worker(ctx)) {
+        fprintf(stderr, "Task Debug: %s\n", text ? text : "");
+        return;
+    }
+    bta_log_debug(ctx, text ? text : "");
 }
 
 /*
@@ -271,9 +322,9 @@ static BtaValue plugin_call(const BtaHost *h, BtaValue fn, BtaValue this_val,
 
     /* Depth, so strings this call's arguments were read from survive it: the
      * arena is freed when the outermost entry point ends, not here. */
-    call_begin();
+    JSContext *was = call_begin(ctx);
     r = JS_Call(ctx, f, to_js(this_val), argc, (JSValueConst *)args);
-    call_end(ctx);
+    call_end(ctx, was);
     g_free(args);
 
     return to_bta(r);
@@ -353,9 +404,9 @@ static JSValue plugin_fn_call(JSContext *ctx, JSValueConst this_val, int argc,
             args[i] = to_bta(i < argc ? argv[i] : JS_UNDEFINED);
     }
 
-    call_begin();
+    JSContext *was = call_begin(ctx);
     r = f->fn(&host, f->user, n, args);
-    call_end(ctx);
+    call_end(ctx, was);
     g_free(args);
 
     if (JS_HasException(ctx)) {
@@ -388,6 +439,7 @@ typedef struct {
     GModule         *module;
     const BtaPlugin *api;
     char            *path;
+    bool             worker;    /* exports `bta_plugin_worker`, non-zero */
 } LoadedPlugin;
 
 static void loaded_free(gpointer p)
@@ -510,7 +562,7 @@ bool bta_plugins_load(BtaApp *app, JSContext *ctx, JSValue global)
          * Borrowed and not owned: the plugin sets properties on it and lets it
          * go.  See the note beside `init` in bta_plugin.h.
          */
-        call_begin();
+        JSContext *was = call_begin(ctx);
         if (api->init(&host, to_bta(global)) != 0) {
             char *why = NULL;
 
@@ -528,7 +580,7 @@ bool bta_plugins_load(BtaApp *app, JSContext *ctx, JSValue global)
                 JS_FreeCString(ctx, msg);
                 JS_FreeValue(ctx, exc);
             }
-            call_end(ctx);
+            call_end(ctx, was);
 
             plugin_fatal(app, "plugin %s refused to install itself%s%s", path,
                          why ? ": " : "", why ? why : "");
@@ -538,13 +590,19 @@ bool bta_plugins_load(BtaApp *app, JSContext *ctx, JSValue global)
             g_free(base);
             return false;
         }
-        call_end(ctx);
+        call_end(ctx, was);
 
         {
             LoadedPlugin *lp = g_new0(LoadedPlugin, 1);
+            gpointer      worker = NULL;
+
             lp->module = m;
             lp->api    = api;
             lp->path   = path;
+            /* The promise is read here, once, on the main thread; a task is
+             * handed this record and never asks GModule anything. */
+            lp->worker = g_module_symbol(m, BTA_PLUGIN_WORKER_SYMBOL, &worker) &&
+                         worker && *(const int *)worker != 0;
 
             if (!app->plugins)
                 app->plugins = g_ptr_array_new();
@@ -556,14 +614,80 @@ bool bta_plugins_load(BtaApp *app, JSContext *ctx, JSValue global)
 }
 
 /*
+ * What a `Task` started now may have: the plugins loaded at boot that declared
+ * `BTA_PLUGIN_WORKER_SAFE`, in load order.  The array is the caller's; its
+ * records are not -- they live until `bta_plugins_cleanup`, which runs after
+ * every task has been joined, and does not free them when one could not be.
+ * NULL when there are none.
+ */
+GPtrArray *bta_plugins_for_tasks(BtaApp *app)
+{
+    GPtrArray *out = NULL;
+
+    for (guint i = 0; app && app->plugins && i < app->plugins->len; i++) {
+        LoadedPlugin *lp = g_ptr_array_index(app->plugins, i);
+
+        if (!lp->worker)
+            continue;
+        if (!out)
+            out = g_ptr_array_new();
+        g_ptr_array_add(out, lp);
+    }
+    return out;
+}
+
+/*
+ * A task's half of loading: each plugin's `init` again, with the task's global,
+ * on the task's thread -- in the place `bta_plugins_load` has on the main
+ * thread, after the runtime's own globals and before `rad.js`.  A plugin that
+ * refuses ends the task rather than the program: the sentence is thrown as the
+ * task's error, naming the file, and false is answered.
+ */
+bool bta_plugins_task_init(JSContext *ctx, JSValue global, GPtrArray *plugins)
+{
+    for (guint i = 0; plugins && i < plugins->len; i++) {
+        LoadedPlugin *lp  = g_ptr_array_index(plugins, i);
+        JSContext    *was = call_begin(ctx);
+        int           failed = lp->api->init(&host, to_bta(global));
+        char         *why = NULL;
+
+        if (failed && JS_HasException(ctx)) {
+            JSValue     exc = JS_GetException(ctx);
+            const char *msg = JS_ToCString(ctx, exc);
+
+            why = g_strdup(msg ? msg : "unknown error");
+            JS_FreeCString(ctx, msg);
+            JS_FreeValue(ctx, exc);
+        }
+        call_end(ctx, was);
+        if (failed) {
+            JS_ThrowPlainError(ctx, "plugin %s refused to install itself in "
+                                    "this task%s%s", lp->path,
+                               why ? ": " : "", why ? why : "");
+            g_free(why);
+            return false;
+        }
+    }
+    return true;
+}
+
+/*
  * Reverse order, because a plugin loaded later was allowed to build on one
  * loaded earlier -- the same reason a library's sources load in `uses` order.
  * The context is already gone when this runs, and the contract says `cleanup`
  * must not call the host, so there is nothing here to hand back.
+ *
+ * **Not at all while a task was cast adrift** (`bta_task_adrift`): that thread
+ * may be inside a plugin's function, and unmapping the code under it, or the
+ * `cleanup` freeing what it reads, is the crash the adrift rule exists to
+ * avoid.  The records and the shared objects are left to the process's exit,
+ * a line later.
  */
 void bta_plugins_cleanup(BtaApp *app)
 {
     if (!app->plugins)
+        return;
+    if (bta_task_adrift() > 0)
         return;
 
     for (guint i = app->plugins->len; i > 0; i--)

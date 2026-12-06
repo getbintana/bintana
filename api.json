@@ -18074,6 +18074,15 @@
           "Returns": "",
           "Doc": "the version of the Bintana runtime the program is running on, as `major.minor.patch`, out of the one number CMakeLists declares. A bug report wants it beside `Version`, which is the project's own",
           "Native": true
+        },
+        {
+          "Name": "Worker",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "`true` inside a `Task`, which runs on a thread and in a context of its own, and `false` everywhere else. A library asks it before saying why its native half is missing: in a task, a plugin that did not declare itself safe on a thread is left out rather than not built",
+          "Native": true
         }
       ]
     },

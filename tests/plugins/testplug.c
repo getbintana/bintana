@@ -223,3 +223,13 @@ BTA_PLUGIN_EXPORT BtaPlugin BTA_PLUGIN_ENTRY = {
     testplug_init,
     testplug_cleanup,
 };
+
+/*
+ * Every function above is pure and keeps nothing between calls, so a `Task`
+ * may have it: the suite's `PluginTask` calls it from two tasks and the window
+ * at once.  The copy built against the frozen version-1 header has no such
+ * macro and stays out of tasks, which is the other half of that test.
+ */
+#ifdef BTA_PLUGIN_WORKER_SAFE
+BTA_PLUGIN_WORKER_SAFE;
+#endif

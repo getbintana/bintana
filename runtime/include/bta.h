@@ -1545,6 +1545,12 @@ bool       bta_fixed_get_anchored(GtkWidget *fixed);
  */
 bool bta_plugins_load(BtaApp *app, JSContext *ctx, JSValue global);
 void bta_plugins_cleanup(BtaApp *app);
+/* A `Task`'s plugins: at `Start`, on the main thread, the ones loaded at boot
+ * that declared `BTA_PLUGIN_WORKER_SAFE` (the array is the caller's, the
+ * records are not); then, on the task's thread, each one's `init` with the
+ * task's global -- false, with the error thrown, when one refuses. */
+GPtrArray *bta_plugins_for_tasks(BtaApp *app);
+bool bta_plugins_task_init(JSContext *ctx, JSValue global, GPtrArray *plugins);
 
 /* --- sockets -----------------------------------------------------------
  *
@@ -1835,6 +1841,7 @@ bool bta_task_is_worker(JSContext *ctx);
 /* A Task still owed an answer, for the console loop's pending sum. */
 guint bta_task_pending(void);
 void bta_task_cleanup(void);   /* stops and joins workers still running */
+guint bta_task_adrift(void);   /* how many `bta_task_cleanup` could not join */
 
 /* --- Lock ----------------------------------------------------------------
  *

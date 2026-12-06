@@ -10218,6 +10218,137 @@ function Main() {
                      eq("...and its setters land where version 1 put them",
                         said.fields,
                         '{"Name":"testplug","Abi":1,"Native":true,"Nil":null,"Nested":{}}');
+                     this.pluginTask(libs, built);
+                 });
+    }
+
+    /*
+     * **A plugin in a `Task`**: `testplug` declares `BTA_PLUGIN_WORKER_SAFE`, so
+     * each task gets its own `TestPlug`, built in the task's context on the
+     * task's thread.  Two tasks and the window call it at once, twenty thousand
+     * `Echo`s each -- every one a `text()` borrowed in that thread's list and
+     * freed there -- while `Apply` calls back into the task's JavaScript,
+     * `Boom` raises in it and `Log` writes the task's line.  The window's own
+     * values must come back unharmed, and `cleanup` must still run once.
+     */
+    pluginTask(libs, built) {
+        const proj = Path.Join(SCRATCH, "plugtask");
+        Directory.Make(proj);
+        File.SaveJson(Path.Join(proj, "project.btp"),
+                      { id: "io.github.getbintana.test.PlugTask", name: "plugtask",
+                        main: "Main", uses: ["testplug"] });
+        File.Save(Path.Join(proj, "PlugTask.js"), `
+export class PlugTask extends Task {
+    Run(msg) {
+        const out = { worker: Runtime.Worker, echo: TestPlug.Echo(msg.word),
+                      add: TestPlug.Add(2, 3),
+                      fields: JSON.stringify(TestPlug.Fields()),
+                      apply: TestPlug.Apply((v) => v + "!", msg.word) };
+        try { TestPlug.Boom("bang"); } catch (e) { out.boom = e.message + "," + (e instanceof Error); }
+        let many = 0;
+        for (let i = 0; i < 20000; i++)
+            if (TestPlug.Echo(msg.word + i) === msg.word + i)
+                many++;
+        out.many = many;
+        TestPlug.Log("from a task");
+        return out;
+    }
+}
+`);
+        File.Save(Path.Join(proj, "Main.js"), `
+"use strict";
+function Main() {
+    Console.WriteLine("window:" + Runtime.Worker);
+    let left = 2;
+    for (const word of ["uno", "dos"]) {
+        const t = new PlugTask();
+        t.Done = (r) => {
+            Console.WriteLine(word + ":" + JSON.stringify(r));
+            if (--left === 0)
+                Application.Quit(0);
+        };
+        t.Error = (m) => { Console.WriteLine(word + ":error " + m); Application.Quit(1); };
+        t.Start({ word: word });
+    }
+    let many = 0;
+    for (let i = 0; i < 20000; i++)
+        if (TestPlug.Echo("w" + i) === "w" + i)
+            many++;
+    Console.WriteLine("many:" + many);
+}
+`);
+
+        const lines = [];
+        const said  = {};
+        Exec.Run([Application.Executable, proj],
+                 { Environment: { BINTANA_LIB_PATH: libs }, Timeout: 60000 },
+                 (line) => {
+                     lines.push(line);
+                     const at = line.indexOf(":");
+                     if (at > 0) said[line.slice(0, at)] = line.slice(at + 1);
+                 },
+                 (code) => {
+                     const all = lines.join("\n");
+                     eq("a project whose tasks use a worker-safe plugin runs", code, 0);
+                     eq("Runtime.Worker is false in the window", said.window, "false");
+                     eq("...and the window's calls during the tasks are whole",
+                        said.many, "20000");
+                     for (const word of ["uno", "dos"]) {
+                         let r = {};
+                         try { r = JSON.parse(said[word] || "{}"); } catch (e) { r = {}; }
+                         eq(`task ${word}: Runtime.Worker is true`, r.worker, true);
+                         eq(`task ${word}: the plugin's string, through text()`, r.echo, word);
+                         eq(`task ${word}: its number`, r.add, 5);
+                         eq(`task ${word}: an object built in the task's context`, r.fields,
+                            '{"Name":"testplug","Abi":1,"Native":true,"Nil":null,"Nested":{}}');
+                         eq(`task ${word}: call() reaches the task's function`, r.apply, word + "!");
+                         eq(`task ${word}: fail() raises in the task`, r.boom, "bang,true");
+                         eq(`task ${word}: twenty thousand borrowed strings, each its own`,
+                            r.many, 20000);
+                     }
+                     check("log() in a task writes the task's line",
+                           all.includes("Task Debug: from a task"), all);
+                     eq("cleanup() still runs once",
+                        all.split("testplug: cleanup").length - 1, 1);
+                     this.pluginTaskUnsafe(libs, built);
+                 });
+    }
+
+    /* A plugin that made no promise -- the version-1 build, compiled before
+     * the macro existed -- is the window's only: a task does not have it. */
+    pluginTaskUnsafe(libs, built) {
+        const proj = Path.Join(SCRATCH, "plugtaskabi1");
+        Directory.Make(proj);
+        File.SaveJson(Path.Join(proj, "project.btp"),
+                      { id: "io.github.getbintana.test.PlugTaskAbi1", name: "plugtaskabi1",
+                        main: "Main", uses: ["abi1plug"] });
+        File.Save(Path.Join(proj, "Abi1Task.js"), `
+export class Abi1Task extends Task {
+    Run(msg) { return { kind: typeof TestPlug, worker: Runtime.Worker }; }
+}
+`);
+        File.Save(Path.Join(proj, "Main.js"), `
+"use strict";
+function Main() {
+    Console.WriteLine("window:" + typeof TestPlug);
+    const t = new Abi1Task();
+    t.Done = (r) => { Console.WriteLine("task:" + JSON.stringify(r)); Application.Quit(0); };
+    t.Error = (m) => { Console.WriteLine("task:error " + m); Application.Quit(1); };
+    t.Start({});
+}
+`);
+        const said = {};
+        Exec.Run([Application.Executable, proj],
+                 { Environment: { BINTANA_LIB_PATH: libs }, Timeout: 20000 },
+                 (line) => {
+                     const at = line.indexOf(":");
+                     if (at > 0) said[line.slice(0, at)] = line.slice(at + 1);
+                 },
+                 (code) => {
+                     eq("a project with a plugin that is not worker-safe starts tasks", code, 0);
+                     eq("...the window has the plugin", said.window, "object");
+                     eq("...and the task does not", said.task,
+                        '{"kind":"undefined","worker":true}');
                      waiting--;
                  });
     }

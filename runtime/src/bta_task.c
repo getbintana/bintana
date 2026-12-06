@@ -199,6 +199,7 @@ struct BtaTaskJob {
     char      *app_dir;
     char      *language;    /* the catalogue in use at Start, for this worker */
     GPtrArray *app_libs;    /* what `uses` resolved to, for the file's imports */
+    GPtrArray *plugins;     /* bta_plugins_for_tasks at Start: records borrowed */
     char      *app_config;
     char      *app_data;
     char      *app_cache;
@@ -212,6 +213,16 @@ struct BtaTaskJob {
     char      *fail_msg;
     char      *fail_stack;
 };
+
+/* How many workers the last bta_task_cleanup cast adrift: written once, at
+ * teardown, by the thread that runs it, and read after it by the same thread
+ * (bta_plugins_cleanup). */
+static guint task_adrift_count;
+
+guint bta_task_adrift(void)
+{
+    return task_adrift_count;
+}
 
 guint bta_task_pending(void)
 {
@@ -294,6 +305,8 @@ static void task_job_unref(gpointer data)
     g_free(job->language);
     if (job->app_libs)
         g_ptr_array_unref(job->app_libs);
+    if (job->plugins)
+        g_ptr_array_unref(job->plugins);
     g_free(job->app_config);
     g_free(job->app_data);
     g_free(job->app_cache);
@@ -1471,6 +1484,7 @@ static bool task_build_worker(JSContext *ctx, BtaTaskJob *job)
      * not load. */
     JSValue runtime = JS_NewObject(ctx);
     JS_SetPropertyStr(ctx, runtime, "Version", JS_NewString(ctx, BTA_VERSION_STRING));
+    JS_SetPropertyStr(ctx, runtime, "Worker", JS_TRUE);
     JS_SetPropertyStr(ctx, global, "Runtime", runtime);
     bta_retire_properties(ctx, application, "Application");
 
@@ -1496,6 +1510,14 @@ static bool task_build_worker(JSContext *ctx, BtaTaskJob *job)
      * report sizing a logo on a thread) and the names `Tray` refuses with; the
      * core's `Bitmap` when its drawing module is loaded. */
     bta_task_worker_host(ctx, global);
+
+    /* The plugins that promised a thread, in the place bta_plugins_load has on
+     * the main thread: after the runtime's own globals, before rad.js and the
+     * library's JavaScript that wraps them.  A refusal is this task's error. */
+    if (!bta_plugins_task_init(ctx, global, job->plugins)) {
+        JS_FreeValue(ctx, global);
+        return false;
+    }
 
     /* rad.js, the same text the main thread runs: Dictionary, Regex,
      * Stopwatch, Record, Field, Table and Namespace come from here, and
@@ -2156,6 +2178,9 @@ static JSValue task_start(JSContext *ctx, JSValueConst this_val,
         job->app_libs    = g_ptr_array_new_with_free_func(g_free);
         for (guint i = 0; app->libs && i < app->libs->len; i++)
             g_ptr_array_add(job->app_libs, g_strdup(app->libs->pdata[i]));
+        /* The native halves that promised a thread (BTA_PLUGIN_WORKER_SAFE),
+         * chosen here, on the main thread, out of what boot loaded. */
+        job->plugins     = bta_plugins_for_tasks(app);
         /* The main thread made both at startup (`bta_app_dir`); the worker
          * is told the same paths, not given a second rule for them. */
         const char *id = app->id ? app->id : "";
@@ -2439,4 +2464,5 @@ void bta_task_cleanup(void)
                         "(a filesystem that stopped answering, most likely); "
                         "closing anyway\n",
                 adrift, adrift == 1 ? "" : "s");
+    task_adrift_count = adrift;
 }

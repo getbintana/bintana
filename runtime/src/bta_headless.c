@@ -190,6 +190,7 @@ static void install_application(JSContext *ctx, JSValueConst global,
                       JS_NewString(ctx, version ? version : ""));
     JS_SetPropertyStr(ctx, runtime, "Version",
                       JS_NewString(ctx, BTA_VERSION_STRING));
+    JS_SetPropertyStr(ctx, runtime, "Worker", JS_FALSE);
 
     /* The graphical host's directories, by the same id (`bta_app_dir`). */
     char *config = bta_app_dir(g_get_user_config_dir(), id, 0700);

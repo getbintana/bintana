@@ -62,6 +62,24 @@
  * while one is pending.  `init` returning non-zero is the same statement made
  * once at startup, and stops the program -- a library whose native half could
  * not install itself is not a state to carry on in.
+ *
+ * ## Tasks
+ *
+ * A `Task` runs in a JavaScript context of its own, on a thread of its own,
+ * and a plugin is not in it unless the plugin says it may be: one line,
+ *
+ *   BTA_PLUGIN_WORKER_SAFE;
+ *
+ * beside `BTA_PLUGIN_ENTRY`.  With it the runtime calls `init` again for every
+ * task that starts, with that task's global, on that task's thread -- while the
+ * window and other tasks go on calling the plugin's functions on theirs.  So
+ * the line is a promise about the plugin's C: its functions and the library it
+ * wraps may be called from several threads at once (a lock of its own where
+ * they may not), and `init` may run more than once.  The host table needs
+ * nothing from the plugin for this: each call builds its values in the context
+ * of the thread it is made on.  `cleanup` still runs once, at teardown.
+ * Without the line a task does not have the plugin's globals at all, which is
+ * the only safe answer for a plugin nobody has thought about threads for.
  */
 #ifndef BTA_PLUGIN_H
 #define BTA_PLUGIN_H
@@ -221,7 +239,10 @@ typedef struct BtaPlugin {
      * the global object -- **borrowed**, so set properties on it and do not
      * release it.  Install what the library publishes here.  Return 0 on
      * success; on failure call `host->fail(...)` and return non-zero, and the
-     * program stops with that message.
+     * program stops with that message.  A plugin that declares
+     * `BTA_PLUGIN_WORKER_SAFE` is also called once per `Task`, on the task's
+     * thread with the task's global, and a failure there ends that task with
+     * the message instead.
      *
      * The runtime's own globals are installed by this point (`Application`,
      * `Logger`, ...), so `host->get(global, "Application")` answers -- but the
@@ -268,6 +289,28 @@ typedef struct BtaPlugin {
 #define BTA_PLUGIN_EXPORT __attribute__((visibility("default")))
 #else
 #define BTA_PLUGIN_EXPORT
+#endif
+
+/*
+ * The promise that lets a `Task` have the plugin (see "Tasks" above): a second
+ * exported symbol, optional, read once when the plugin is loaded.  It is a
+ * symbol of its own rather than a field of `BtaPlugin` so that it needed no
+ * ABI number -- a plugin built before it exists simply does not have it, and is
+ * kept out of tasks.  Written as a statement at file scope:
+ *
+ *     BTA_PLUGIN_EXPORT BtaPlugin BTA_PLUGIN_ENTRY = { ... };
+ *     BTA_PLUGIN_WORKER_SAFE;
+ *
+ * The C++ spelling is inside `extern "C"`: a namespace-scope `const` is
+ * internal in C++ otherwise, and the loader would find nothing.
+ */
+#define BTA_PLUGIN_WORKER_SYMBOL "bta_plugin_worker"
+#ifdef __cplusplus
+#define BTA_PLUGIN_WORKER_SAFE \
+    extern "C" BTA_PLUGIN_EXPORT const int bta_plugin_worker = 1
+#else
+#define BTA_PLUGIN_WORKER_SAFE \
+    BTA_PLUGIN_EXPORT const int bta_plugin_worker = 1
 #endif
 
 #endif /* BTA_PLUGIN_H */

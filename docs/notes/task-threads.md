@@ -58,6 +58,19 @@
   generation where the answers land -- `examples/usage` is the shape -- and a
   second `Start` is refused rather than queued, because a queue of stale jobs
   is the thing the generation was built to drop.
+- **A plugin's host table answered for the main thread, whoever called.**
+  Every verb of `BtaHost` built its value in `bta_current_app()->ctx`, and the
+  list of strings `text()` lends was one static: right for every call there
+  was, and a value made in the window's heap from a task's thread the day a
+  task had a plugin (measured 2026-12-06: `Qalculate.Available` was `false` in
+  a task, the plugin simply not there). The table is one `static const` and a
+  plugin keeps the pointer, so the table cannot carry the context; the thread
+  does -- `call_begin` records it on every way in, and the borrowed list lives
+  in a `GPrivate`. `log()` was the second trap: `bta_log_debug` keeps the main
+  thread's state and may call the window's `Logger.Handler`, so a task writes
+  the line its own `Logger.Debug` writes. A plugin enters a task only with
+  `BTA_PLUGIN_WORKER_SAFE`, its author's promise that its C runs on threads
+  ([plugins.md](../plugins.md#in-a-task)).
 - **A task file is found by class name, and only the basename matches.** A
   second class in the same file is invisible to the worker: the index maps
   `<name>.js`, not declarations, so `class Helper extends Task` inside

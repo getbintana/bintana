@@ -127,6 +127,62 @@ appended to the table comes with a `BTA_PLUGIN_HAS_<NAME>` macro as well, so
 *source* that has to build against an older header can ask whether it is there
 (the suite's golden `testplug-abi1` is the one in this tree that does).
 
+### In a `Task`
+
+A [`Task`](https://github.com/getbintana/bintana-docs/blob/main/docs/reference/globals/Task.md)
+runs on a thread of its own, in a JavaScript context of its own, and a plugin
+is **not in it unless the plugin says it may be** -- one line at file scope,
+beside the entry:
+
+```c
+BTA_PLUGIN_EXPORT BtaPlugin BTA_PLUGIN_ENTRY = { BTA_PLUGIN_ABI, my_init, NULL };
+BTA_PLUGIN_WORKER_SAFE;
+```
+
+The macro exports a second symbol, `bta_plugin_worker`, which the loader reads
+once when it loads the plugin at boot.  With it, every task that starts calls
+`init` again with **the task's global, on the task's thread**, in the place it
+has on the main thread (after the runtime's globals, before `rad.js` and the
+library's `.js`), and the task's JavaScript sees the plugin's globals as the
+window does.  Without it the task simply does not have them, and
+`Runtime.Worker` -- `true` in a task -- is what a library's JavaScript half asks
+before it explains why.
+
+The line is a **promise about the plugin's C**, and only its author can make
+it:
+
+- its functions may run on several threads at the same time -- the window's
+  and each task's -- so the library it wraps is thread-safe, or the plugin
+  holds a lock of its own around it (`bintana-qalculate` does: libqalculate
+  has one process-wide calculator);
+- `init` may run more than once, and concurrently; state it creates once
+  belongs behind a `g_once`/`std::call_once` or a lock;
+- `cleanup` still runs **once**, at teardown, after every task has ended.
+
+The host needs nothing more from the plugin.  The table is the same pointer
+everywhere, and each verb builds its value **in the context of the thread the
+call is on**: every way into a plugin (its `init`, the engine calling one of
+its functions) records its context for that thread, and a string from `text()`
+is borrowed in that thread's list and freed when that thread's call ends.  A
+value built on one thread is never handed to another -- the rule that values
+live for the length of a call already said so.  `log()` in a task writes the
+line the task's own `Logger.Debug` writes (`Task Debug: …` on stderr), since the
+application's logger and its `Handler` are the main thread's.
+
+What does not change: nothing is loaded on a task's thread (the shared object
+is the one boot opened, and the task is handed the plugins that made the
+promise when it starts); a plugin's `init` that refuses in a task ends **that
+task** with `Error` and the plugin's sentence, not the program; and the
+shared objects are not closed, nor `cleanup` called, when teardown had to cast
+a task adrift that may still be inside one.  A blocking native call is not
+reached by `Stop()` -- give a long one a timeout of its own.
+
+The macro was added without moving `BTA_PLUGIN_ABI`: a plugin built before it
+exists has no such symbol and is left out of tasks, which is the safe answer
+for code nobody has thought about threads for.  `testplug` makes the promise
+and `testplug-abi1`, built against the frozen header, does not; the suite
+drives both (`tests/widgets`, `Plugin`).
+
 ### Errors
 
 There is no return code.  Call `fail(message)` and return `undefined()`; the
@@ -316,7 +372,8 @@ function ReadFolder(folder) {
 - **Use the runtime's helpers.**  `bta.h` is not installed and not part of the
   contract: a plugin has the table and the C library it wraps.
 - **Be unloaded and reloaded.**  A plugin is loaded once per process, in
-  `uses` order, before the project runs.
+  `uses` order, before the project runs; a `Task` initialises a loaded one
+  again (see [In a Task](#in-a-task)) and never loads one.
 
 ## How the runtime loads it
 

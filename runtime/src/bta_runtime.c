@@ -1136,6 +1136,13 @@ static bool install_globals(BtaApp *app)
      */
     JS_SetPropertyStr(ctx, runtime, "Version",
                       JS_NewString(ctx, BTA_VERSION_STRING));
+    /* Worker
+     *   `true` inside a `Task`, which runs on a thread and in a context of its
+     *   own, and `false` everywhere else. A library asks it before saying why
+     *   its native half is missing: in a task, a plugin that did not declare
+     *   itself safe on a thread is left out rather than not built
+     */
+    JS_SetPropertyStr(ctx, runtime, "Worker", JS_FALSE);
     /* Id
      *   from `project.btp`: the application's identity in reverse DNS —
      *   `io.github.you.App`. **Every project that runs declares one**, and a
