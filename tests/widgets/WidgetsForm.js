@@ -11537,6 +11537,15 @@ function Main() {
         eq("so a Picture reads them back at that size", shown.SourceWidth, 200);
         eq("...in both directions",                     shown.SourceHeight, 100);
 
+        /* `ToBitmap` is the same frame, kept as a value: no PNG on the way,
+         * and `Painter.Image` takes it where a picture would. */
+        const kept = area.ToBitmap(200, 100);
+        check("ToBitmap answers a Bitmap", kept instanceof Bitmap);
+        eq("of the size asked for", kept.Width, 200);
+        eq("...in both directions", kept.Height, 100);
+        check("and it still answers a PNG when asked",
+              kept.ToPng().Slice(1, 3).ToText() === "PNG");
+
         throws("a size a surface never had has to be given, here too",
                () => { new DrawingArea().ToPng(); });
         throws("and one no allocator should be asked for is refused",

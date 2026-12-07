@@ -2620,6 +2620,15 @@
           "Native": true
         },
         {
+          "Name": "ToBitmap",
+          "Kind": "Method",
+          "Params": 2,
+          "Signature": "([width], [height])",
+          "Returns": "",
+          "Doc": "the same frame as `ToPng`, kept as a `Bitmap` instead of PNG bytes",
+          "Native": true
+        },
+        {
           "Name": "ToPng",
           "Kind": "Method",
           "Params": 2,
@@ -15046,6 +15055,15 @@
             "Destinations",
             "Links"
           ],
+          "Native": true
+        },
+        {
+          "Name": "ToBitmap",
+          "Kind": "Method",
+          "Params": 3,
+          "Signature": "(width, height, draw)",
+          "Returns": "Bitmap",
+          "Doc": "the same picture as `ToPng`, kept as a `Bitmap` instead of encoded as PNG: the frame can be drawn again with `Painter.Image` with no file and no encode/decode in between",
           "Native": true
         },
         {

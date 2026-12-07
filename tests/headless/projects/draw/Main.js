@@ -23,6 +23,19 @@ function Main() {
     });
     Console.WriteLine(`png-bytes ${png.Length > 100}`);
 
+    const bitmap = Drawing.ToBitmap(200, 100, (p, w, h) => {
+        p.Color = "#336699";
+        p.Rectangle(0, 0, w, h);
+        p.Fill();
+        p.Color = "rgba(255,255,255,0.5)";
+        p.MoveTo(0, 0);
+        p.LineTo(w, h);
+        p.Stroke();
+        p.Text("bitmap", 12, 70);
+    });
+    Console.WriteLine(`bitmap ${bitmap.Width}x${bitmap.Height}`);
+    Console.WriteLine(`bitmap-png ${bitmap.ToPng().Length > 100}`);
+
     const file = Path.Join(dir, "out.png");
     Drawing.Save(file, 200, 100, (p, w, h) => {
         p.Color = "blue";

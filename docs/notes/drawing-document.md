@@ -9,13 +9,17 @@ then had nothing to draw it with. `bintana-zabbix`'s batch mode died with
 `xvfb-run`: a window nobody sees on a display nobody has, to write a file from
 a timer.
 
-`Drawing.Save(path, w, h, draw)`, `Drawing.ToPng(w, h, draw)` and
-`Drawing.SavePdf(path, w, h, pages, draw)` are `DrawingArea`'s three verbs with
+`Drawing.Save(path, w, h, draw)`, `Drawing.ToPng(w, h, draw)`,
+`Drawing.ToBitmap(w, h, draw)` and
+`Drawing.SavePdf(path, w, h, pages, draw)` are `DrawingArea`'s verbs with
 **the drawing passed where the control was** -- same names, same arguments,
 same refusals, and `draw` is handed `Draw`'s or `DrawPage`'s own arguments, so
 a drawing written for one is the drawing for the other. The writers are one
 function each underneath (`image_frame`, `pdf_write` in `bta_paint.c`, taking a
 `BtaFrameFn`), so the control and `Drawing` cannot drift in what they refuse.
+`ToBitmap` stops one step earlier: the same image surface becomes a `Bitmap`
+value (cairo's premultiplied ARGB32 is unpremultiplied into a pixbuf), which
+`Painter.Image` draws again without a PNG in between.
 Four things that are the design rather than detail:
 - **A painter with no control draws black, in `Text`'s font, at `Text`'s
   resolution.** `painter_ink` already answered black with no widget; the font

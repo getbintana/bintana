@@ -2686,6 +2686,58 @@ static JSValue png_bytes(JSContext *ctx, const char *who, cairo_surface_t *surfa
     return bytes;
 }
 
+/* The surface as a `Bitmap`, or a throw.  This is the same frame as
+ * `ToPng` without the PNG: cairo writes ARGB32 premultiplied, the pixbuf
+ * wants RGBA straight, so the copy also unpremultiplies.  No display is
+ * involved; a `main` project gets a `Bitmap` like a window does. */
+static JSValue surface_to_bitmap(JSContext *ctx, const char *who,
+                                 cairo_surface_t *surface)
+{
+    if (cairo_surface_status(surface) != CAIRO_STATUS_SUCCESS)
+        return JS_ThrowPlainError(ctx, "%s: %s", who,
+                                  cairo_status_to_string(cairo_surface_status(surface)));
+    cairo_surface_flush(surface);
+
+    const int width  = cairo_image_surface_get_width(surface);
+    const int height = cairo_image_surface_get_height(surface);
+    const unsigned char *src = cairo_image_surface_get_data(surface);
+    const int stride = cairo_image_surface_get_stride(surface);
+    if (!src || width <= 0 || height <= 0)
+        return JS_ThrowPlainError(ctx, "%s: the surface has no pixels", who);
+
+    GdkPixbuf *pixbuf = gdk_pixbuf_new(GDK_COLORSPACE_RGB, TRUE, 8, width, height);
+    if (!pixbuf)
+        return JS_ThrowPlainError(ctx, "%s: could not make a %dx%d bitmap",
+                                  who, width, height);
+    guchar *dst = gdk_pixbuf_get_pixels(pixbuf);
+    const int dstride = gdk_pixbuf_get_rowstride(pixbuf);
+
+    for (int y = 0; y < height; y++) {
+        const unsigned char *srow = src + y * stride;
+        guchar *drow = dst + y * dstride;
+        for (int x = 0; x < width; x++, drow += 4) {
+            unsigned char b, g, r, a;
+#if G_BYTE_ORDER == G_LITTLE_ENDIAN
+            b = srow[x * 4]; g = srow[x * 4 + 1];
+            r = srow[x * 4 + 2]; a = srow[x * 4 + 3];
+#else
+            a = srow[x * 4]; r = srow[x * 4 + 1];
+            g = srow[x * 4 + 2]; b = srow[x * 4 + 3];
+#endif
+            if (a == 0) {
+                r = g = b = 0;
+            } else if (a != 255) {
+                /* cairo stores premultiplied colour; a pixbuf does not */
+                r = (unsigned char)((r * 255 + a / 2) / a);
+                g = (unsigned char)((g * 255 + a / 2) / a);
+                b = (unsigned char)((b * 255 + a / 2) / a);
+            }
+            drow[0] = r; drow[1] = g; drow[2] = b; drow[3] = a;
+        }
+    }
+    return bta_bitmap_new(ctx, pixbuf);
+}
+
 /* A string property of an options object: absent is NULL, not an error. */
 static bool pdf_option_string(JSContext *ctx, JSValueConst object,
                               const char *key, char **out)
@@ -3457,6 +3509,25 @@ static JSValue area_to_png(JSContext *ctx, JSValueConst this_val,
     return bytes;
 }
 
+/* `ToBitmap([width], [height])`: the same frame as `ToPng`, as a `Bitmap`
+ * instead of PNG bytes, so a picture can be drawn again without encoding and
+ * decoding it in between. */
+static JSValue area_to_bitmap(JSContext *ctx, JSValueConst this_val,
+                              int argc, JSValueConst *argv)
+{
+    BtaWidget *w = bta_this(ctx, this_val);
+    if (!w)
+        return JS_EXCEPTION;
+
+    cairo_surface_t *surface = area_frame(ctx, w, "ToBitmap", argc, argv, 0);
+    if (!surface)
+        return JS_EXCEPTION;
+
+    JSValue bitmap = surface_to_bitmap(ctx, "ToBitmap", surface);
+    cairo_surface_destroy(surface);
+    return bitmap;
+}
+
 /*
  * `SavePdf(path, width, height, [pages], [before])`: the same `Draw`, once per
  * page, into one file.
@@ -3724,6 +3795,10 @@ static const JSCFunctionListEntry area_props[] = {
      *   answers nothing
      */
     JS_CFUNC_DEF("ToPng",   2, area_to_png),
+    /* ToBitmap([width], [height])
+     *   the same frame as `ToPng`, kept as a `Bitmap` instead of PNG bytes
+     */
+    JS_CFUNC_DEF("ToBitmap", 2, area_to_bitmap),
     /* SavePdf(path, width, height, [pages], [before], [options])
      *   the same `Draw`, once per page, into one **PDF**. The size is in
      *   **points**, 72 to the inch (A4 is 595×842, Letter 612×792) and is
@@ -3971,6 +4046,26 @@ static JSValue drawing_to_png(JSContext *ctx, JSValueConst this_val,
     return out;
 }
 
+static JSValue drawing_to_bitmap(JSContext *ctx, JSValueConst this_val,
+                                 int argc, JSValueConst *argv)
+{
+    int32_t w = 0, h = 0;
+    if (!drawing_size(ctx, "ToBitmap", argc, argv, 0, &w, &h))
+        return JS_EXCEPTION;
+
+    FreeFrame f;
+    if (!free_painter(ctx, "ToBitmap", argc > 2 ? argv[2] : JS_UNDEFINED, &f))
+        return JS_EXCEPTION;
+
+    cairo_surface_t *surface = image_frame(ctx, "ToBitmap", w, h, free_frame, &f);
+    JSValue out = surface ? surface_to_bitmap(ctx, "ToBitmap", surface) : JS_EXCEPTION;
+
+    if (surface)
+        cairo_surface_destroy(surface);
+    JS_FreeValue(ctx, f.obj);
+    return out;
+}
+
 static JSValue drawing_save_pdf(JSContext *ctx, JSValueConst this_val,
                                 int argc, JSValueConst *argv)
 {
@@ -4012,6 +4107,12 @@ static const JSCFunctionListEntry drawing_props[] = {
      *   the same picture as `Save`, answered as `Bytes` instead of written
      */
     JS_CFUNC_DEF("ToPng",   3, drawing_to_png),
+    /* ToBitmap(width, height, draw) -> Bitmap
+     *   the same picture as `ToPng`, kept as a `Bitmap` instead of encoded as
+     *   PNG: the frame can be drawn again with `Painter.Image` with no file
+     *   and no encode/decode in between
+     */
+    JS_CFUNC_DEF("ToBitmap", 3, drawing_to_bitmap),
     /* SavePdf(path, width, height, pages, draw, [options])
      *   `draw(painter, page, width, height)` once per page into one **PDF** —
      *   `DrawingArea.SavePdf` with the drawing passed in place of the

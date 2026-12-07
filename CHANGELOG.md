@@ -11,6 +11,12 @@ three controls, a handler, a run -- and what got in the way.
 
 ### Runtime and libraries
 
+- **A drawing can stay a `Bitmap`.** `Drawing.ToBitmap(width, height, draw)`
+  and `DrawingArea.ToBitmap([width], [height])` are `ToPng` without the PNG:
+  the same frame, kept as a `Bitmap` value, so a cached figure or a thumbnail
+  is drawn again without encoding and decoding it. The cairo ARGB32 is
+  unpremultiplied into the pixbuf; the same refusals as `ToPng`, no display
+  needed.
 - **What the documentation promised is now the surface.** `Timer.Delay` and
   `Tick`, and every part's `Name`, are accessors rather than fields set in a
   constructor, so completion and `api.json` see them (`Delay` refuses a

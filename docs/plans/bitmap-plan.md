@@ -20,7 +20,7 @@ and keep, and no way to read or write a pixel anywhere in the runtime:
 |---|---|
 | an image in process memory | **`Bitmap`, as a value** (`bta_bitmap.c`, a `GdkPixbuf`): loaded, scaled, cropped, turned and flipped, each answering a new one. It cannot be changed in place, which is the half an editor needs |
 | read/write one pixel | **Nothing.** `Bitmap` has `Width` and `Height` and no pixel access; `Probe.Image` reads a header |
-| draw into it with a painter | `Drawing.ToPng`/`Save` run a draw against a *throwaway* surface — the closest thing there is, and the mechanism this plan reuses |
+| draw into it with a painter | `Drawing.ToPng`/`Save` run a draw against a *throwaway* surface — the closest thing there is, and the mechanism this plan reuses. `Drawing.ToBitmap` keeps that frame as an immutable `Bitmap`, but not as a surface to paint into again |
 | composite with alpha, erase | `Painter.Image` paints with cairo's default operator only; there is no `Operator` |
 | show it | Done for the value: `Painter.Image` takes a path, `Bytes` or a `Bitmap`, and `Picture.Source` shows one |
 | load/save it | Both halves exist for files (`gdk_texture_new_from_filename`, the PNG writer behind `DrawingArea.Save`) |
