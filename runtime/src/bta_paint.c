@@ -37,6 +37,7 @@
 #include <errno.h>
 #include <math.h>
 #include <string.h>
+#include <hb.h>
 #include <pango/pangocairo.h>
 
 /* ---------------------------------------------------------------- Painter */
@@ -1954,6 +1955,208 @@ static JSValue js_text_get_font(JSContext *ctx, JSValueConst this_val)
     return out;
 }
 
+/* ------------------------------------------------------------- one glyph */
+
+/*
+ * `Glyph` -- one glyph's outline as the commands `Painter` draws, for a caller
+ * that sets its own type: a math font's radical variant, a music font's
+ * notehead.  `Text` measures a *run* of text; this is the single glyph a run
+ * is made of, which Pango addresses by character and not by name.
+ *
+ * `name` is an OpenType glyph name (`parenleft`, `uni221A.s2`), or one
+ * character -- how a font read by codepoint is asked, as SMuFL's music
+ * glyphs are (they live in the private use area).  The font is the one
+ * `Text` measures with: the description given over the desktop's own, at
+ * Pango's resolution, so a glyph and the text beside it come out the same
+ * size.  HarfBuzz draws the outline, from the same `PangoFont` the layout
+ * would use; the plugin this replaces resolved a family through Fontconfig
+ * and could disagree with the text around it.
+ *
+ * The answer is in pixels with the baseline at the origin and `y` pointing
+ * down, the direction `Painter` draws: `Commands` is a flat array -- 1 x y
+ * (move), 2 x y (line), 3 x1 y1 x2 y2 x y (cubic), 4 (close) -- and the
+ * four metrics are the **ink's**, which is what places a notehead or a
+ * radical part, not the advance box's.
+ */
+
+typedef struct {
+    GArray *values;      /* the flat Commands array, as doubles */
+    double  per_unit;    /* pixels per HarfBuzz unit (Pango's is 1/1024) */
+} GlyphPath;
+
+static void glyph_number(GlyphPath *g, double value)
+{
+    g_array_append_val(g->values, value);
+}
+
+static void glyph_at(GlyphPath *g, double x, double y)
+{
+    glyph_number(g, x * g->per_unit);
+    glyph_number(g, -y * g->per_unit);
+}
+
+static void glyph_move(hb_draw_funcs_t *funcs, void *data, hb_draw_state_t *st,
+                       float x, float y, void *user)
+{
+    (void)funcs; (void)st; (void)user;
+    glyph_number(data, 1);
+    glyph_at(data, x, y);
+}
+
+static void glyph_line(hb_draw_funcs_t *funcs, void *data, hb_draw_state_t *st,
+                       float x, float y, void *user)
+{
+    (void)funcs; (void)st; (void)user;
+    glyph_number(data, 2);
+    glyph_at(data, x, y);
+}
+
+static void glyph_cubic(hb_draw_funcs_t *funcs, void *data, hb_draw_state_t *st,
+                        float c1x, float c1y, float c2x, float c2y,
+                        float x, float y, void *user)
+{
+    (void)funcs; (void)st; (void)user;
+    glyph_number(data, 3);
+    glyph_at(data, c1x, c1y);
+    glyph_at(data, c2x, c2y);
+    glyph_at(data, x, y);
+}
+
+static void glyph_close(hb_draw_funcs_t *funcs, void *data, hb_draw_state_t *st,
+                        void *user)
+{
+    (void)funcs; (void)st; (void)user;
+    glyph_number(data, 4);
+}
+
+/* One table for every call: HarfBuzz asks for no per-call state here.  No
+ * quadratic handler is set on purpose -- HarfBuzz turns a TrueType glyph's
+ * quadratics into cubics when the caller only knows cubics, which is what
+ * `Painter` has. */
+static hb_draw_funcs_t *glyph_draw_funcs(void)
+{
+    static hb_draw_funcs_t *funcs;
+
+    if (!funcs) {
+        funcs = hb_draw_funcs_create();
+        hb_draw_funcs_set_move_to_func(funcs, glyph_move, NULL, NULL);
+        hb_draw_funcs_set_line_to_func(funcs, glyph_line, NULL, NULL);
+        hb_draw_funcs_set_cubic_to_func(funcs, glyph_cubic, NULL, NULL);
+        hb_draw_funcs_set_close_path_func(funcs, glyph_close, NULL, NULL);
+    }
+    return funcs;
+}
+
+static JSValue js_text_glyph(JSContext *ctx, JSValueConst this_val,
+                             int argc, JSValueConst *argv)
+{
+    (void)this_val;
+    if (argc < 1)
+        return JS_ThrowTypeError(ctx, "Glyph(name, [font]) needs a glyph name");
+
+    const char *name = JS_ToCString(ctx, argv[0]);
+    if (!name)
+        return JS_EXCEPTION;
+
+    /* The font is said over the default one, exactly as `Text.Measure` reads
+     * its own: `"Bold 11"` is the desktop's family in bold, and nothing is
+     * the desktop's font, so a glyph and its text are one size. */
+    char *fallback = metrics_default_font();
+    PangoFontDescription *base = fallback && *fallback
+        ? pango_font_description_from_string(fallback) : NULL;
+    PangoFontDescription *fd = NULL;
+
+    if (argc > 1 && !JS_IsUndefined(argv[1]) && !JS_IsNull(argv[1])) {
+        const char *given = JS_ToCString(ctx, argv[1]);
+        if (!given) {
+            JS_FreeCString(ctx, name);
+            if (base)
+                pango_font_description_free(base);
+            g_free(fallback);
+            return JS_EXCEPTION;
+        }
+        if (*given)
+            fd = font_over(base, given);
+        JS_FreeCString(ctx, given);
+    }
+    if (!fd)
+        fd = base ? pango_font_description_copy(base)
+                  : pango_font_description_new();
+    if (base)
+        pango_font_description_free(base);
+    g_free(fallback);
+
+    PangoLayout  *layout = metrics_layout();
+    PangoContext *pc     = pango_layout_get_context(layout);
+    PangoFont    *font   = pango_context_load_font(pc, fd);
+    pango_font_description_free(fd);
+
+    if (!font) {
+        JS_FreeCString(ctx, name);
+        return JS_ThrowTypeError(ctx, "Glyph: no font to read a glyph from");
+    }
+    hb_font_t *hb = pango_font_get_hb_font(font);
+    if (!hb) {
+        g_object_unref(font);
+        JS_FreeCString(ctx, name);
+        return JS_ThrowTypeError(ctx, "Glyph: the font has no HarfBuzz face");
+    }
+
+    /* A name first, then one character: `parenleft` is how a math font's
+     * post table spells it, while a music font is addressed by codepoint and
+     * leaves its glyphs unnamed.  Glyph 0 is `.notdef`, which is the font
+     * saying the same as "no". */
+    hb_codepoint_t glyph = 0;
+    bool found = hb_font_get_glyph_from_name(hb, name, -1, &glyph) && glyph;
+
+    if (!found && g_utf8_validate(name, -1, NULL) &&
+        g_utf8_strlen(name, -1) == 1) {
+        gunichar ch = g_utf8_get_char(name);
+        found = hb_font_get_nominal_glyph(hb, ch, &glyph) && glyph;
+    }
+
+    if (!found) {
+        JS_ThrowTypeError(ctx, "Glyph: the font has no glyph \"%s\"", name);
+        g_object_unref(font);
+        JS_FreeCString(ctx, name);
+        return JS_EXCEPTION;
+    }
+    JS_FreeCString(ctx, name);
+
+    GlyphPath path;
+    path.values   = g_array_new(FALSE, FALSE, sizeof(double));
+    path.per_unit = 1.0 / PANGO_SCALE;
+    hb_font_draw_glyph(hb, glyph, glyph_draw_funcs(), &path);
+
+    hb_glyph_extents_t ext;
+    bool               inked = hb_font_get_glyph_extents(hb, glyph, &ext);
+
+    JSValue out = JS_NewObject(ctx);
+    JSValue commands = JS_NewArray(ctx);
+
+    for (guint i = 0; i < path.values->len; i++)
+        JS_SetPropertyUint32(ctx, commands, i,
+            JS_NewFloat64(ctx, g_array_index(path.values, double, i)));
+    g_array_free(path.values, TRUE);
+
+    const double per = 1.0 / PANGO_SCALE;
+
+    JS_SetPropertyStr(ctx, out, "Commands", commands);
+    JS_SetPropertyStr(ctx, out, "Advance",
+        JS_NewFloat64(ctx, hb_font_get_glyph_h_advance(hb, glyph) * per));
+    JS_SetPropertyStr(ctx, out, "XMin",
+        JS_NewFloat64(ctx, inked ? ext.x_bearing * per : 0));
+    JS_SetPropertyStr(ctx, out, "XMax",
+        JS_NewFloat64(ctx, inked ? (ext.x_bearing + ext.width) * per : 0));
+    JS_SetPropertyStr(ctx, out, "YMin",
+        JS_NewFloat64(ctx, inked ? -ext.y_bearing * per : 0));
+    JS_SetPropertyStr(ctx, out, "YMax",
+        JS_NewFloat64(ctx, inked ? -(ext.y_bearing + ext.height) * per : 0));
+
+    g_object_unref(font);
+    return out;
+}
+
 static const JSCFunctionListEntry text_props[] = {
     /* Width(text, [font], [options]) -> number
      *   how wide it lays out, in pixels
@@ -1977,6 +2180,16 @@ static const JSCFunctionListEntry text_props[] = {
      *   @options Width, Markup, Align
      */
     JS_CFUNC_MAGIC_DEF("Lines",  3, js_text_measure, TEXT_LINES),
+    /* Glyph(name, [font]) -> { Commands, Advance, XMin, YMin, XMax, YMax }
+     *   one glyph's outline, for a caller that sets its own type: a math
+     *   font's radical variant, a music font's notehead. `name` is an
+     *   OpenType glyph name (`parenleft`, `uni221A.s2`) or one character, how
+     *   a font read by codepoint is asked. `Commands` is a flat array — 1 x y
+     *   move, 2 x y line, 3 x1 y1 x2 y2 x y cubic, 4 close — in pixels with
+     *   the baseline at the origin and `y` down, as `Painter` draws; the
+     *   metrics are the **ink's**. `font` is read as `Measure` reads it
+     */
+    JS_CFUNC_DEF("Glyph", 2, js_text_glyph),
     /* EscapeMarkup(text) -> string
      *   the text as markup that says exactly it: `&`, `<` and `>` escaped
      */

@@ -19155,6 +19155,15 @@
           "Native": true
         },
         {
+          "Name": "Glyph",
+          "Kind": "Method",
+          "Params": 2,
+          "Signature": "(name, [font])",
+          "Returns": "{ Commands, Advance, XMin, YMin, XMax, YMax }",
+          "Doc": "one glyph's outline, for a caller that sets its own type: a math font's radical variant, a music font's notehead. `name` is an OpenType glyph name (`parenleft`, `uni221A.s2`) or one character, how a font read by codepoint is asked. `Commands` is a flat array — 1 x y move, 2 x y line, 3 x1 y1 x2 y2 x y cubic, 4 close — in pixels with the baseline at the origin and `y` down, as `Painter` draws; the metrics are the **ink's**. `font` is read as `Measure` reads it",
+          "Native": true
+        },
+        {
           "Name": "Height",
           "Kind": "Method",
           "Params": 3,

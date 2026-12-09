@@ -53,5 +53,15 @@ function Main() {
     });
     Console.WriteLine(`pdf ${File.Info(pdf).Type}`);
     Console.WriteLine(`text ${Text.Width("draw") > 0}`);
+
+    /* One glyph as the commands a type is set with: the outline is non-empty,
+     * its ink is a box, its advance is the one `Text.Width` measures, and the
+     * character is the same glyph as its name. Printed as booleans, so the
+     * core's Sans and the desktop's own font answer alike. */
+    const paren = Text.Glyph("parenleft", "Sans 10");
+    Console.WriteLine(`glyph ${paren.Commands.length > 8} ${paren.XMax > paren.XMin} ` +
+                      `${paren.YMax > paren.YMin} ` +
+                      `${Math.abs(paren.Advance - Text.Width("(", "Sans 10")) < 0.01} ` +
+                      `${Math.abs(Text.Glyph("(", "Sans 10").Advance - paren.Advance) < 0.01}`);
     Directory.DeleteTree(dir);
 }
