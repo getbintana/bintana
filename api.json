@@ -18058,6 +18058,15 @@
           "Native": true
         },
         {
+          "Name": "LoadPlugin",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(name)",
+          "Returns": "boolean",
+          "Doc": "opens a native half that its library's own project.btp deferred with `\"plugin\": \"lazy\"`; true if it is loaded, and an Error naming the file when it cannot be. Main thread only: a Task gets the plugins loaded at its Start.",
+          "Native": true
+        },
+        {
           "Name": "Parts",
           "Kind": "Method",
           "Params": 0,

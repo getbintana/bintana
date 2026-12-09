@@ -1,0 +1,8 @@
+{
+  "id": "io.github.getbintana.test.HeadlessLazyPlugin",
+  "name": "headless-lazy-plugin",
+  "main": "Main",
+  "description": "A native plugin a library defers until Runtime.LoadPlugin asks for it",
+  "uses": ["testplug"],
+  "sources": ["Main.js"]
+}

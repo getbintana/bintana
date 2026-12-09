@@ -241,6 +241,13 @@ static void install_application(JSContext *ctx, JSValueConst global,
                                       "Libraries", 1));
     JS_SetPropertyStr(ctx, runtime, "Uses",
                       JS_NewCFunction(ctx, bta_application_uses, "Uses", 1));
+    /* LoadPlugin(name) -> boolean
+     *   opens a native half that its library's own project.btp deferred with
+     *   `"plugin": "lazy"`; true if it is loaded, and an Error naming the
+     *   file when it cannot be. Main thread only: a Task gets the plugins
+     *   loaded at its Start. */
+    JS_SetPropertyStr(ctx, runtime, "LoadPlugin",
+                      JS_NewCFunction(ctx, bta_plugin_load, "LoadPlugin", 1));
     JS_SetPropertyStr(ctx, application, "HasCommand",
                       JS_NewCFunction(ctx, bta_application_has_command,
                                       "HasCommand", 1));

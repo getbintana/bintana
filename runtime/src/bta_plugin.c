@@ -438,9 +438,17 @@ static BtaValue plugin_function(const BtaHost *h, const char *name, int length,
 typedef struct {
     GModule         *module;
     const BtaPlugin *api;
+    char            *name;      /* the library's directory name */
     char            *path;
     bool             worker;    /* exports `bta_plugin_worker`, non-zero */
 } LoadedPlugin;
+
+/* A native half a library deferred with `"plugin": "lazy"` in its own
+ * project.btp.  It is a path until Runtime.LoadPlugin asks for it. */
+typedef struct {
+    char *name;
+    char *path;
+} LazyPlugin;
 
 static void loaded_free(gpointer p)
 {
@@ -450,8 +458,18 @@ static void loaded_free(gpointer p)
         lp->api->cleanup();
     if (lp->module)
         g_module_close(lp->module);
+    g_free(lp->name);
     g_free(lp->path);
     g_free(lp);
+}
+
+static void lazy_free(gpointer p)
+{
+    LazyPlugin *lazy = p;
+
+    g_free(lazy->name);
+    g_free(lazy->path);
+    g_free(lazy);
 }
 
 static bool already_loaded(BtaApp *app, const char *path)
@@ -460,6 +478,28 @@ static bool already_loaded(BtaApp *app, const char *path)
         LoadedPlugin *lp = g_ptr_array_index(app->plugins, i);
 
         if (!strcmp(lp->path, path))
+            return true;
+    }
+    return false;
+}
+
+static bool plugin_named_loaded(BtaApp *app, const char *name)
+{
+    for (guint i = 0; app->plugins && i < app->plugins->len; i++) {
+        LoadedPlugin *lp = g_ptr_array_index(app->plugins, i);
+
+        if (!strcmp(lp->name, name))
+            return true;
+    }
+    return false;
+}
+
+static bool lazy_recorded(BtaApp *app, const char *path)
+{
+    for (guint i = 0; app->lazy_plugins && i < app->lazy_plugins->len; i++) {
+        LazyPlugin *lazy = g_ptr_array_index(app->lazy_plugins, i);
+
+        if (!strcmp(lazy->path, path))
             return true;
     }
     return false;
@@ -487,6 +527,132 @@ static bool plugin_fatal(BtaApp *app, const char *fmt, ...)
     return false;
 }
 
+/* Whether a library's own manifest defers its native half.  A manifest that
+ * is absent or is not JSON is the ordinary case: eager. */
+static bool library_plugin_lazy(JSContext *ctx, const char *dir)
+{
+    char   *manifest = g_build_filename(dir, "project.btp", NULL);
+    char   *text     = NULL;
+    bool    lazy     = false;
+
+    if (g_file_test(manifest, G_FILE_TEST_IS_REGULAR))
+        text = bta_read_file(manifest, NULL);
+    g_free(manifest);
+    if (!text)
+        return false;
+
+    JSValue cfg = JS_ParseJSON(ctx, text, strlen(text), "library");
+
+    if (JS_IsException(cfg)) {
+        JS_FreeValue(ctx, JS_GetException(ctx));
+    } else {
+        JSValue value = JS_GetPropertyStr(ctx, cfg, "plugin");
+
+        if (JS_IsString(value)) {
+            const char *word = JS_ToCString(ctx, value);
+
+            lazy = word && !strcmp(word, "lazy");
+            JS_FreeCString(ctx, word);
+        }
+        JS_FreeValue(ctx, value);
+        JS_FreeValue(ctx, cfg);
+    }
+    g_free(text);
+    return lazy;
+}
+
+/*
+ * Opens one shared object and lets it install its globals.  The caller decides
+ * whether a failure is fatal (the boot) or a JavaScript error (a lazy load);
+ * this answers NULL with `*error` set either way.
+ */
+static LoadedPlugin *plugin_open(BtaApp *app, JSContext *ctx, JSValueConst global,
+                                 const char *name, const char *path,
+                                 char **error)
+{
+    GModule   *m = g_module_open(path, G_MODULE_BIND_LOCAL);
+    gpointer   sym = NULL;
+    BtaPlugin *api;
+
+    if (!m) {
+        const char *why = g_module_error();
+
+        *error = g_strdup_printf("plugin %s could not be loaded: %s", path,
+                                 why ? why : "unknown error");
+        return NULL;
+    }
+
+    if (!g_module_symbol(m, BTA_PLUGIN_ENTRY_SYMBOL, &sym) || !sym) {
+        *error = g_strdup_printf("%s exports no %s, so it is not a Bintana "
+                                 "plugin", path, BTA_PLUGIN_ENTRY_SYMBOL);
+        g_module_close(m);
+        return NULL;
+    }
+
+    api = sym;
+    if (api->abi != BTA_PLUGIN_ABI) {
+        *error = g_strdup_printf("plugin %s was built for ABI %d, this "
+                                 "runtime speaks %d -- rebuild it against this "
+                                 "runtime", path, api->abi, BTA_PLUGIN_ABI);
+        g_module_close(m);
+        return NULL;
+    }
+
+    if (!api->init) {
+        *error = g_strdup_printf("plugin %s declares no init", path);
+        g_module_close(m);
+        return NULL;
+    }
+
+    /*
+     * Borrowed and not owned: the plugin sets properties on it and lets it
+     * go.  See the note beside `init` in bta_plugin.h.
+     */
+    JSContext *was = call_begin(ctx);
+    if (api->init(&host, to_bta(global)) != 0) {
+        char *why = NULL;
+
+        if (JS_HasException(ctx)) {
+            JSValue     exc = JS_GetException(ctx);
+            const char *msg = JS_ToCString(ctx, exc);
+
+            why = g_strdup(msg ? msg : "unknown error");
+            JS_FreeCString(ctx, msg);
+            JS_FreeValue(ctx, exc);
+        }
+        call_end(ctx, was);
+        *error = g_strdup_printf("plugin %s refused to install itself%s%s",
+                                 path, why ? ": " : "", why ? why : "");
+        g_free(why);
+        g_module_close(m);
+        return NULL;
+    }
+    call_end(ctx, was);
+
+    LoadedPlugin *lp = g_new0(LoadedPlugin, 1);
+    gpointer      worker = NULL;
+
+    lp->module = m;
+    lp->api    = api;
+    lp->name   = g_strdup(name);
+    lp->path   = g_strdup(path);
+    /* The promise is read here, once, on the main thread; a task is handed
+     * this record and never asks GModule anything. */
+    lp->worker = g_module_symbol(m, BTA_PLUGIN_WORKER_SYMBOL, &worker) &&
+                 worker && *(const int *)worker != 0;
+
+    if (!app->plugins)
+        app->plugins = g_ptr_array_new();
+    g_ptr_array_add(app->plugins, lp);
+    return lp;
+}
+
+/*
+ * The native halves of the libraries `uses` resolved, unless a library's
+ * manifest says `"plugin": "lazy"`: that one is recorded and opened by
+ * `Runtime.LoadPlugin` the first time a caller asks, so a program that never
+ * shows steps never maps the step engine.
+ */
 bool bta_plugins_load(BtaApp *app, JSContext *ctx, JSValue global)
 {
     for (guint i = 0; app->libs && i < app->libs->len; i++) {
@@ -494,9 +660,6 @@ bool bta_plugins_load(BtaApp *app, JSContext *ctx, JSValue global)
         char       *base = g_path_get_basename(dir);
         char       *path = g_strdup_printf("%s%c%s.%s", dir, G_DIR_SEPARATOR,
                                            base, G_MODULE_SUFFIX);
-        GModule    *m;
-        gpointer    sym = NULL;
-        BtaPlugin  *api;
 
         /*
          * Most libraries are JavaScript only, and a name that resolves to a
@@ -509,108 +672,108 @@ bool bta_plugins_load(BtaApp *app, JSContext *ctx, JSValue global)
             continue;
         }
 
-        if (already_loaded(app, path)) {
-            /* Two names for one file: `uses` listing the same library twice,
-             * or the same directory reached by two search paths.  One process
-             * loads a plugin once. */
+        if (already_loaded(app, path) || lazy_recorded(app, path)) {
             g_free(path);
             g_free(base);
             continue;
         }
 
-        m = g_module_open(path, G_MODULE_BIND_LOCAL);
-        if (!m) {
-            const char *why = g_module_error();
+        if (library_plugin_lazy(ctx, dir)) {
+            LazyPlugin *lazy = g_new0(LazyPlugin, 1);
 
-            plugin_fatal(app, "library \"%s\" has a plugin that could not be "
-                              "loaded:\n  %s\n  %s", base, path,
-                         why ? why : "unknown");
+            lazy->name = g_strdup(base);
+            lazy->path = g_strdup(path);
+            if (!app->lazy_plugins)
+                app->lazy_plugins = g_ptr_array_new_with_free_func(lazy_free);
+            g_ptr_array_add(app->lazy_plugins, lazy);
             g_free(path);
             g_free(base);
-            return false;
+            continue;
         }
 
-        if (!g_module_symbol(m, BTA_PLUGIN_ENTRY_SYMBOL, &sym) || !sym) {
-            plugin_fatal(app, "%s exports no %s, so it is not a Bintana plugin",
-                         path, BTA_PLUGIN_ENTRY_SYMBOL);
-            g_module_close(m);
-            g_free(path);
-            g_free(base);
-            return false;
-        }
+        char *why = NULL;
 
-        api = sym;
-        if (api->abi != BTA_PLUGIN_ABI) {
-            plugin_fatal(app, "plugin %s was built for ABI %d, this runtime "
-                              "speaks %d -- rebuild it against this runtime",
-                         path, api->abi, BTA_PLUGIN_ABI);
-            g_module_close(m);
-            g_free(path);
-            g_free(base);
-            return false;
-        }
-
-        if (!api->init) {
-            plugin_fatal(app, "plugin %s declares no init", path);
-            g_module_close(m);
-            g_free(path);
-            g_free(base);
-            return false;
-        }
-
-        /*
-         * Borrowed and not owned: the plugin sets properties on it and lets it
-         * go.  See the note beside `init` in bta_plugin.h.
-         */
-        JSContext *was = call_begin(ctx);
-        if (api->init(&host, to_bta(global)) != 0) {
-            char *why = NULL;
-
-            /*
-             * The exception becomes the sentence rather than being dumped with
-             * its stack: an init is one call the plugin wrote, and the message
-             * is what the alert can show -- a stack would be a paragraph in a
-             * dialog.  A plugin that wants more logs it itself.
-             */
-            if (JS_HasException(ctx)) {
-                JSValue     exc = JS_GetException(ctx);
-                const char *msg = JS_ToCString(ctx, exc);
-
-                why = g_strdup(msg ? msg : "unknown error");
-                JS_FreeCString(ctx, msg);
-                JS_FreeValue(ctx, exc);
-            }
-            call_end(ctx, was);
-
-            plugin_fatal(app, "plugin %s refused to install itself%s%s", path,
-                         why ? ": " : "", why ? why : "");
+        if (!plugin_open(app, ctx, global, base, path, &why)) {
+            plugin_fatal(app, "%s", why ? why : "a plugin could not be loaded");
             g_free(why);
-            g_module_close(m);
             g_free(path);
             g_free(base);
             return false;
         }
-        call_end(ctx, was);
-
-        {
-            LoadedPlugin *lp = g_new0(LoadedPlugin, 1);
-            gpointer      worker = NULL;
-
-            lp->module = m;
-            lp->api    = api;
-            lp->path   = path;
-            /* The promise is read here, once, on the main thread; a task is
-             * handed this record and never asks GModule anything. */
-            lp->worker = g_module_symbol(m, BTA_PLUGIN_WORKER_SYMBOL, &worker) &&
-                         worker && *(const int *)worker != 0;
-
-            if (!app->plugins)
-                app->plugins = g_ptr_array_new();
-            g_ptr_array_add(app->plugins, lp);
-        }
+        g_free(path);
         g_free(base);
     }
     return true;
+}
+
+/*
+ * Runtime.LoadPlugin(name): the lazy half of the loader.  Main thread only --
+ * a task's plugins are the ones loaded at its Start, and loading one into a
+ * running task would leave the others without it.  A missing name or a broken
+ * object is a JavaScript error naming the file, not the fatal boot sentence:
+ * the caller asked, and can carry on without.
+ */
+JSValue bta_plugin_load(JSContext *ctx, JSValueConst this_val, int argc,
+                        JSValueConst *argv)
+{
+    BtaApp *app = bta_current_app();
+
+    (void)this_val;
+    if (!app)
+        return JS_ThrowPlainError(ctx, "Runtime.LoadPlugin: no application");
+    if (bta_task_is_worker(ctx))
+        return JS_ThrowPlainError(ctx, "Runtime.LoadPlugin: a lazy plugin "
+                                       "cannot be loaded in a Task");
+    if (argc < 1 || !JS_IsString(argv[0]))
+        return JS_ThrowTypeError(ctx, "Runtime.LoadPlugin(name): expected a "
+                                      "library name");
+
+    const char *name = JS_ToCString(ctx, argv[0]);
+    if (!name)
+        return JS_EXCEPTION;
+
+    if (plugin_named_loaded(app, name)) {
+        JS_FreeCString(ctx, name);
+        return JS_TRUE;
+    }
+
+    LazyPlugin *found = NULL;
+    guint       at    = 0;
+
+    for (guint i = 0; app->lazy_plugins && i < app->lazy_plugins->len; i++) {
+        LazyPlugin *lazy = g_ptr_array_index(app->lazy_plugins, i);
+
+        if (!strcmp(lazy->name, name)) {
+            found = lazy;
+            at    = i;
+            break;
+        }
+    }
+    if (!found) {
+        JSValue error = JS_ThrowPlainError(
+            ctx, "Runtime.LoadPlugin(\"%s\"): no library of that name "
+                 "deferred a native plugin", name);
+        JS_FreeCString(ctx, name);
+        return error;
+    }
+
+    JSValue global = JS_GetGlobalObject(ctx);
+    char   *why    = NULL;
+    LoadedPlugin *lp = plugin_open(app, ctx, global, found->name, found->path,
+                                   &why);
+
+    JS_FreeValue(ctx, global);
+    JS_FreeCString(ctx, name);
+    /* The array owns its records: removing the index frees this one. */
+    g_ptr_array_remove_index(app->lazy_plugins, at);
+    if (!lp) {
+        JSValue error = JS_ThrowPlainError(
+            ctx, "Runtime.LoadPlugin: %s", why ? why : "the plugin failed");
+        g_free(why);
+        return error;
+    }
+    g_free(why);
+    return JS_TRUE;
 }
 
 /*
@@ -685,6 +848,10 @@ bool bta_plugins_task_init(JSContext *ctx, JSValue global, GPtrArray *plugins)
  */
 void bta_plugins_cleanup(BtaApp *app)
 {
+    if (app->lazy_plugins) {
+        g_ptr_array_free(app->lazy_plugins, TRUE);
+        app->lazy_plugins = NULL;
+    }
     if (!app->plugins)
         return;
     if (bta_task_adrift() > 0)

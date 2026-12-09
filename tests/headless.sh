@@ -246,6 +246,28 @@ else
     fail=1
 fi
 
+# A library whose project.btp says `"plugin": "lazy"` is not mapped at boot:
+# Runtime.LoadPlugin opens it on the main thread and installs its global, and a
+# second call answers true without another open.
+if [[ -f $plugin_so ]]; then
+    mkdir -p "$tmp/lazylib/testplug"
+    cp "$plugin_so" "$tmp/lazylib/testplug/testplug.so"
+    cat >"$tmp/lazylib/testplug/project.btp" <<'JSON'
+{ "name": "testplug", "plugin": "lazy" }
+JSON
+    if out=$(BINTANA_LIB_PATH="$tmp/lazylib" "$BINTANA_CORE" tests/headless/projects/lazyplugin 2>&1) &&
+       printf '%s\n' "$out" | grep -qx 'before: absent' &&
+       printf '%s\n' "$out" | grep -qx 'loaded: true' &&
+       printf '%s\n' "$out" | grep -qx 'after: lazy' &&
+       printf '%s\n' "$out" | grep -qx 'again: true'; then
+        echo "a lazy plugin is absent at boot and loads on demand"
+    else
+        echo "a lazy plugin was not deferred or did not load:" >&2
+        echo "$out" >&2
+        fail=1
+    fi
+fi
+
 # --- the drawing plugin spike ----------------------------------------------
 #
 # The same loop through a native plugin and through the linked `Drawing`. The

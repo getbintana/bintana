@@ -530,6 +530,13 @@ struct BtaApp {
      * here is only GPtrArray.
      */
     GPtrArray      *plugins;
+    /*
+     * The native plugins a library's `"plugin": "lazy"` deferred, with the
+     * directory and shared object they would load from.  `Runtime.LoadPlugin`
+     * opens one on the main thread and moves it to `plugins`; a program that
+     * never asks never maps it.
+     */
+    GPtrArray      *lazy_plugins;
     GHashTable     *forms;    /* class name -> its .form, anywhere in the tree */
     char          **args;     /* NULL-terminated; argv after the project dir */
 
@@ -1544,6 +1551,10 @@ bool       bta_fixed_get_anchored(GtkWidget *fixed);
  * after the context is gone.
  */
 bool bta_plugins_load(BtaApp *app, JSContext *ctx, JSValue global);
+/* Runtime.LoadPlugin(name): open a library's deferred native half on the main
+ * thread.  A missing name or a broken object throws; a loaded one is true. */
+JSValue bta_plugin_load(JSContext *ctx, JSValueConst this_val, int argc,
+                        JSValueConst *argv);
 void bta_plugins_cleanup(BtaApp *app);
 /* A `Task`'s plugins: at `Start`, on the main thread, the ones loaded at boot
  * that declared `BTA_PLUGIN_WORKER_SAFE` (the array is the caller's, the

@@ -28,6 +28,14 @@ before `rad.js`, exactly as the graphical host does, so a `main` project can use
 through it. That is also the road by which a heavy optional half -- `taglib`, or
 a future `drawing` plugin -- stays out of the core's link.
 
+**A library may defer its native half.**  `"plugin": "lazy"` in the library's
+own `project.btp` keeps the shared object unmapped at boot; the library's
+JavaScript calls `Runtime.LoadPlugin("<name>")` when it needs the globals, and
+that call maps the object and runs `init` on the main thread.  A program that
+never asks never pays for it.  The call is main-thread only (a `Task` takes the
+plugins that were loaded when it started), and its failures are that call's
+`Error`, not the fatal boot sentence an eager plugin gets.
+
 **When not to write one.**  If it can be a `.js` library, it should be -- see
 [extending.md](extending.md).  A plugin is for reaching a C library the runtime
 does not carry and should not: a format parser, a database driver, a device.
@@ -378,9 +386,11 @@ function ReadFolder(folder) {
 ## How the runtime loads it
 
 `bta_plugin.c`, from `install_globals`: for each library, `<dir>/<basename>.<suffix>`
-if it is a regular file, opened with GModule in the local namespace.  A name
-that resolves to a directory with no shared object is not a plugin and is
-silent; a shared object that is there and cannot be used **stops the program**
+if it is a regular file, opened with GModule in the local namespace.  A library
+whose manifest says `"plugin": "lazy"` is only recorded there; `Runtime.LoadPlugin`
+opens it later.  A name that resolves to a directory with no shared object is
+not a plugin and is silent; a shared object that is there and cannot be used,
+in the eager path, **stops the program**
 with a message naming the file, exactly as a library that is not there stops it.
 The message goes to stderr and, in a project with a window, into the same alert
 a JavaScript error gets — a form project started from a menu has no terminal to

@@ -646,7 +646,11 @@ Both binaries are installed; `bintana-meta` is the generator and is not.
   builder (`shape_of` through `bta_form_build`) is `#ifndef BTA_HEADLESS`; the
   `ClassFile` index and `bta_record_init` are shared, because `Record` needs
   them. A plugin that will not load is a sentence and exit 2, not a silent
-  library without its native half.
+  library without its native half. A library may say
+  `"plugin": "lazy"` in its own manifest: the loader records the path and
+  `Runtime.LoadPlugin(name)` maps it on the main thread, with that call's
+  Error instead of the fatal sentence; a `Task` takes the plugins loaded when
+  it starts, so a lazy one is refused there.
 - **A library's `project.btp` may name `uses`, and the resolver walks it.** The
   order is dependencies before the library that names them; a directory reached
   twice loads once; a cycle is a sentence and exit 2. `lib/report` uses
