@@ -473,7 +473,9 @@ char *bta_library_resolve(const char *project, const char *name, GString *tried)
  * What "uses" named, resolved. A name that is not there **stops the program**:
  * a library whose classes half the forms refer to is not something to carry on
  * without, and the failure a moment later would be `unknown widget type 'Chart'`
- * with nothing about a missing library in it.
+ * with nothing about a missing library in it.  A name ending in `?` is the
+ * exception: it is a capability the project can do without, so a missing one
+ * is skipped and a present one is loaded as usual.
  */
 /* The library graph, walked once. A library's own `project.btp` may name
  * `uses`; its dependencies load before it, and a name reached twice is loaded
@@ -498,15 +500,31 @@ static void lib_walk(JSContext *ctx, const char *base, const char *name,
     if (walk->error)
         return;
 
+    /* A name ending in `?` is optional: a library that is installed is used
+     * and one that is not is skipped, so a project can name a capability it
+     * works without (a native half, an optional plugin).  The marker is not
+     * part of the name. */
+    gboolean optional = FALSE;
+    char    *bare     = g_strdup(name);
+    size_t   length   = bare ? strlen(bare) : 0;
+
+    if (length > 0 && bare[length - 1] == '?') {
+        optional = TRUE;
+        bare[length - 1] = '\0';
+    }
+
     GString *tried = g_string_new(NULL);
-    char    *lib   = bta_library_resolve(base, name, tried);
+    char    *lib   = bta_library_resolve(base, bare, tried);
 
     if (!lib) {
-        walk->error = g_strdup_printf("project.btp uses \"%s\", which is not "
-                                      "in any of:%s", name, tried->str);
+        if (!optional)
+            walk->error = g_strdup_printf("project.btp uses \"%s\", which is "
+                                          "not in any of:%s", bare, tried->str);
+        g_free(bare);
         g_string_free(tried, TRUE);
         return;
     }
+    g_free(bare);
     g_string_free(tried, TRUE);
 
     char *canon = g_canonicalize_filename(lib, NULL);
@@ -575,7 +593,8 @@ static void lib_walk(JSContext *ctx, const char *base, const char *name,
 /*
  * The libraries a run of the project at `dir` loads, dependencies first, or
  * NULL with `*error` set (freed by the caller) for a name that is not
- * installed or a cycle. `bta_project_libs` is the run's: it says the sentence
+ * installed or a cycle.  A name ending in `?` is optional: a missing one is
+ * skipped and a present one is loaded as usual. `bta_project_libs` is the run's: it says the sentence
  * and stops the program, since a library half the forms refer to is not
  * something to carry on without. `Runtime.Uses` throws it instead.
  */

@@ -1,0 +1,5 @@
+{
+  "name": "greeting",
+  "description": "A tiny optional library for the uses test",
+  "sources": ["Greeting.js"]
+}

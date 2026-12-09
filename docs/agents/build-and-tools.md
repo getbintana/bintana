@@ -651,6 +651,11 @@ Both binaries are installed; `bintana-meta` is the generator and is not.
   order is dependencies before the library that names them; a directory reached
   twice loads once; a cycle is a sentence and exit 2. `lib/report` uses
   `charts` and `drawing`, so a project that uses `report` does not have to know.
+  **A name ending in `?` is optional**: a missing one is skipped (the `?` is
+  not part of the name and `Runtime.Uses` omits it), while one that is present
+  loads and a failure inside it still stops the program. It is how an
+  application names a native capability it can do without -- the math paper
+  names `giac?`, so a checkout with no step engine still starts.
   **Names in a library are global**, and a dependency adds its top-level names
   to the same scope: `lib/charts`'s `PALETTE` collided with the IDE's own
   exported `PALETTE` when `report` started pulling it in, and became

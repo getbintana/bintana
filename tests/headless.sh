@@ -616,7 +616,27 @@ if [[ $("$BINTANA_CORE" tests/headless/projects/transitive 2>&1) != "Bar drawing
 fi
 [[ $transitive_ok == 1 ]] && echo "check and Runtime.Uses follow a library's own uses"
 
-# `Painter.Color`'s syntax is the runtime's, the same in both hosts and on any
+# An optional library is a capability a project can do without: a name ending
+# in `?` that is not installed is skipped, while one that is installed loads as
+# usual.  `Runtime.Uses` answers the run's libraries, so the missing one is not
+# there; `check` sees the same list.
+optional_ok=1
+if [[ $("$BINTANA_CORE" tests/headless/projects/optional 2>&1) != $'hello, optional\nlibraries: 1' ]]; then
+    echo "an optional library was not loaded or its missing one was not skipped:" >&2
+    "$BINTANA_CORE" tests/headless/projects/optional >&2
+    optional_ok=0
+    fail=1
+fi
+if ! out=$("$BINTANA_CORE" check tests/headless/projects/optional 2>&1) ||
+   [[ -n $out ]]; then
+    echo "check disagrees with the run about an optional library:" >&2
+    echo "$out" >&2
+    optional_ok=0
+    fail=1
+fi
+[[ $optional_ok == 1 ]] && echo "an optional library is loaded or skipped, and check agrees"
+
+# `Painter.Color`'s syntax is the runtime's, the same in both hosts and on any# `Painter.Color`'s syntax is the runtime's, the same in both hosts and on any
 # GTK: seventy-eight strings, each taken or refused and drawn, printed as which
 # earlier sample drew the same pixels. `expected.txt` is GDK's answer on
 # GTK 4.20, when both hosts still asked it; the core's own parser disagreed on

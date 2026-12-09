@@ -1,0 +1,8 @@
+{
+  "id": "io.github.getbintana.test.HeadlessOptional",
+  "name": "headless-optional",
+  "main": "Main",
+  "description": "An installed optional library loads and a missing one is skipped",
+  "uses": ["greeting?", "nowhere?"],
+  "sources": ["Main.js"]
+}
