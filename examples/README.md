@@ -69,7 +69,7 @@ Folders, text, pictures and documents: a directory listed and filtered, a filter
 | [report](report/) | intermediate | A banded report: the Crystal Reports model, grouped and totalled, with a masthead, rows that grow, and the whole document out as one PDF |
 | [pdf](pdf/) | intermediate | A PDF read and protected: PdfView shows its pages, PdfDocument answers its text, metadata and signatures, a search finds the page, and Encrypt writes a copy that wants a password |
 | [ledger](ledger/) | intermediate, console | A console report from a CSV: grouped totals, a chart and a PDF, with no display |
-| [sheets](sheets/) | advanced | Open an .xlsx: Zip reads the container, Xml reads the parts, a Task does it off the window's thread, and a table that holds nothing asks for each cell it draws |
+| [sheets](sheets/) | advanced | Open an .xlsx: the xlsx library reads it in a Task, off the window's thread, and a table that holds nothing asks for each cell it draws |
 
 ## 5. Drawing
 

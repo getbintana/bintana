@@ -30973,9 +30973,10 @@ export class FileChild extends Form {
     /*
      * `examples/sheets`' reader, against a workbook built to be hard.
      *
-     * The reader is a `Task` in the example's own file, so this runs it the way the
-     * example does: a child project with a copy of `SheetReader.js` and a `Main` that
-     * prints what it answered. The workbook is built by hand (`zipBuild`) because
+     * The reader is a `Task` in the example's own file over the `xlsx` library, so
+     * this runs it the way the example does: a child project with a copy of
+     * `SheetReader.js`, the library in `uses`, and a `Main` that prints what it
+     * answered. The workbook is built by hand (`zipBuild`) because
      * the awkward parts of the format are exactly what a producer does not write
      * on a good day: sheets whose order does not match their file names, a date that
      * is only a number and a style, a format that mentions `d` inside quotes, rows and
@@ -30999,9 +31000,11 @@ export class FileChild extends Form {
             Directory.DeleteTree(dir);
         Directory.Make(dir);
         File.Save(Path.Join(dir, "SheetReader.js"), File.Load(src));
-        File.Save(Path.Join(dir, "SheetParts.js"), File.Load(Path.Join(Path.Parent(src), "SheetParts.js")));
+        /* The example's reader is a `Task` over the `xlsx` library now -- a worker
+         * loads the library it imports, so the copy declares it. */
         File.SaveJson(Path.Join(dir, "project.btp"),
-                      { id: "io.github.getbintana.test.SheetProbe", name: "sheetprobe", main: "Main", version: "1.0", sources: ["SheetReader.js", "Main.js"] });
+                      { id: "io.github.getbintana.test.SheetProbe", name: "sheetprobe", main: "Main", version: "1.0",
+                        uses: ["xlsx"], sources: ["SheetReader.js", "Main.js"] });
         File.Save(Path.Join(dir, "Main.js"),
                   'function Main() {\n' +
                   '    const t = new SheetReader();\n' +
@@ -31065,14 +31068,14 @@ export class FileChild extends Form {
             eq("a shared string in runs reads as one text, and its phonetic reading is not in it", first.rows[0][1], "rich");
             eq("rows that are absent are empty rows, and the numbering is the file's", first.rows.length, 6);
             eq("a row with no A cell starts with an empty one, and a hole is empty",
-               first.rows[3].join("|"), "|inline||TRUE|#DIV/0!");
+               first.rows[3].join("|"), "|inline||true|#DIV/0!");
             eq("cells with no `r` fall where they come, and a formula's cached string shows",
                first.rows[4].join("|"), "formula|7");
             eq("a built-in date style makes a number a date (1904: serial 1 is the 2nd)", first.rows[5][0], "1904-01-02");
             eq("and a custom one, with its time", first.rows[5][1], "1904-01-02 12:00");
-            eq("a format with a `d` inside quotes is not a date", first.rows[5][2], "1.5");
+            eq("a format with a `d` inside quotes is not a date", first.rows[5][2], 1.5);
             eq("a time alone is a time", first.rows[5][3], "18:00");
-            eq("a format that is only a colour is not a date", first.rows[5][4], "12");
+            eq("a format that is only a colour is not a date", first.rows[5][4], 12);
             eq("the width is the widest row", first.width, 5);
         }
 
@@ -31112,7 +31115,8 @@ export class FileChild extends Form {
         File.Save(Path.Join(dir, "text.xlsx"), "this is not a zip file at all, only text");
         const tx = run(Path.Join(dir, "text.xlsx"), 0);
 
-        check("a file that is not a zip says that", tx.ExitCode === 1 && tx.Output.includes("not a zip file"), tx.Output);
+        check("a file with an .xlsx name that is not a zip says it is damaged or protected",
+              tx.ExitCode === 1 && tx.Output.includes("not a readable zip"), tx.Output);
 
         Directory.DeleteTree(dir);
     }
@@ -31148,7 +31152,6 @@ export class FileChild extends Form {
             Directory.DeleteTree(dir);
         Directory.Make(dir);
         File.Save(Path.Join(dir, "SheetReader.js"), File.Load(sheets));
-        File.Save(Path.Join(dir, "SheetParts.js"), File.Load(Path.Join(Path.Parent(sheets), "SheetParts.js")));
         /* The writer is the library, not a copy of it: the scratch project
          * declares it, which is the whole point of the move. */
         File.SaveJson(Path.Join(dir, "project.btp"),
@@ -31198,15 +31201,15 @@ export class FileChild extends Form {
             eq("a header row and five rows", shown.rows.length, 6);
             eq("a name with &, < and > comes back", shown.rows[1][0], "Álvarez & Hijos <SA>");
             eq("a postal code that is text stays `01234`", shown.rows[1][1], "01234");
-            eq("a decimal is a number by its digits", shown.rows[1][2], "1234.5");
+            eq("a decimal is the double a spreadsheet keeps", shown.rows[1][2], 1234.5);
             eq("a date is a date (the reader recognises the format this writer declares)", shown.rows[1][3], "2024-03-01");
-            eq("a boolean", shown.rows[1][4], "TRUE");
+            eq("a boolean is a boolean", shown.rows[1][4], true);
             eq("a quote", shown.rows[2][0], 'dice "hola"');
             eq("an empty cell is empty", shown.rows[2][1], "");
             eq("spaces are kept", shown.rows[3][0], "  spaces kept  ");
             eq("a leap day", shown.rows[3][3], "2000-02-29");
             eq("a control character is dropped and a tab kept", shown.rows[4][0], "ctrlchar\ttab");
-            eq("a number that arrives as text is still a number", shown.rows[4][2], "7.25");
+            eq("a number that arrives as text is still a number", shown.rows[4][2], 7.25);
             eq("a newline inside a cell survives", shown.rows[5][0], "línea\ndos");
         }
 

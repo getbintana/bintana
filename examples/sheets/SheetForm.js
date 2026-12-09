@@ -1,10 +1,9 @@
 /*
  * A spreadsheet viewer: the `.xlsx` a customer sent, on screen.
  *
- * Four things meet here, each doing the one job it is for:
+ * Three things meet here, each doing the one job it is for:
  *
- *     Zip         the container: an .xlsx is a zip of XML parts
- *     Xml         the parts: workbook, shared strings, styles, the sheet
+ *     Xlsx        reads the workbook: the zip, its parts, and what a cell means
  *     Task        `SheetReader`, so a big sheet does not freeze the window
  *     TableView   in its on-demand mode: it holds *no rows*
  *
@@ -29,7 +28,7 @@
  * `.form`, `Form_FileDrop` here) or an argument:
  * `./build/bintana examples/sheets accounts.xlsx`.
  *
- * It needs libxml2, which is optional at build time: `Xml.Available` says whether it
+ * It needs libxml2, which is optional at build time: `Xlsx.Available` says whether it
  * is there, and without it this says so instead of failing on the first part.
  */
 "use strict";
@@ -56,7 +55,7 @@ class SheetForm extends Form {
     gen = 0;
 
     Form_Open() {
-        if (!Xml.Available) {
+        if (!Xlsx.Available) {
             LblStatus.Text = Locale.Text("This build of Bintana has no libxml2, which reading a spreadsheet needs.");
             BtnOpen.Enabled = false;
             return;
@@ -109,7 +108,10 @@ class SheetForm extends Form {
 
         this.job = t;
         LblStatus.Text = Locale.Text("Reading {0} …", Path.Name(path));
-        t.Start({ path, sheet });
+
+        /* The tab names the window already has are the ones for *this* file, and
+         * the reader takes them so another sheet of it is one open and not two. */
+        t.Start({ path, sheet, names: path === this.path ? Cmb.Items : null });
     }
 
     /* The run is over, whatever it says from now on. */
@@ -155,13 +157,16 @@ class SheetForm extends Form {
 
     /* --- the whole of showing it ------------------------------------------- */
 
-    /* The table needs a cell: the answer is the return value. */
+    /* The table needs a cell: the answer is the return value, as text. A cell is
+     * typed now -- a number is a number and a boolean is `true` -- and the table
+     * draws what `String` makes of it. */
     Grid1_Data(row, column) {
         if (column === 0)
             return String(row + 1);
 
         const cells = this.rows[row];
+        const value = cells ? cells[column - 1] : undefined;
 
-        return cells && cells[column - 1] !== undefined ? cells[column - 1] : "";
+        return value === undefined ? "" : String(value);
     }
 }

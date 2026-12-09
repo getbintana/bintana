@@ -76,8 +76,59 @@ own; it builds every part with `Xml` now (see *Xml and Record* below for what th
 in it were money without its style and a date as text -- the last one only went red once the XML assertions were
 added -- and leaving out its `clean()`, which now fails loudly instead of writing a corrupt workbook.
 
-`examples/sheets` is the caller: an `.xlsx` read in a `Task` (`SheetReader`, which carries
-its own helpers because a worker loads only the file of its task class) and shown in a
-`TableView` in its on-demand mode, so a hundred thousand rows are arrays of strings and a
+`examples/sheets` is the caller: an `.xlsx` read in a `Task` and shown in a
+`TableView` in its on-demand mode, so a hundred thousand rows are arrays of values and a
 screenful of widgets. Its reader is tested (`ExampleSheets`); the window was checked by a
 screenshot on an `Xvfb`.
+
+**Reading became a library too (`Xlsx.Read`, `ReadSheet`, `Sheets`), and the example now
+calls it.** It started in `examples/sheets` because a viewer needed it and a reader was
+not what the library promised; an application that imports a customer's workbook needed
+the same four parts put together, and a second copy of that logic is a second set of
+bugs. What the move settled:
+- **A cell arrives typed.** Text is a string, a number is a number (a spreadsheet keeps
+  it as a double, so `1234.50` is `1234.5`), a boolean is `true`/`false`, and a date --
+  a serial whose meaning is a style -- is text, `YYYY-MM-DD` or with its time. The cell's
+  own type decides and nothing is guessed from how a value looks, which is the one thing
+  this format has and a CSV does not. An earlier version answered every cell as the text
+  the file held; that made an importer parse `"01234"` and guess again, and a viewer is
+  the one caller that wanted strings all along. `examples/sheets` now `String`s each cell
+  for the table.
+- **The example's 200,000 by 1,000 cap became an option, not a rule.** The library
+  reads to the format's own grid (1,048,576 by 16,384, Excel's) unless the caller asks
+  for less, and answers `Truncated` so a viewer can say *only the first part*. A row or
+  cell outside the grid is a malformed workbook and is refused by name, where the old
+  reader stopped at its own ceiling and knew only that it had.
+- **A read can be stopped.** `Read` and `ReadSheet` take a trailing `Cancellable` and
+  check it between rows; `SheetReader` hands `this.Cancellable`, so opening another file
+  -- `Task.Stop` -- ends a parse nobody is waiting for instead of finishing it and
+  throwing the answer away.
+- **Merges, hidden rows and columns, and formulas are reported.** `<mergeCells>`,
+  `hidden` on a row or a `<col>` range and `<f>` become `Merges`, `HiddenRows`,
+  `HiddenColumns` and `Formulas`, because an import has to decide about them and a
+  viewer has to draw them. `FillMerges: true` copies the top-left across the range, the
+  file storing a merged value once; formulas are never evaluated, and `Rows` keeps the
+  value the saving program cached.
+- **What a file is, is the workbook's decision and not `Zip`'s.** A customer's `.xls`,
+  a workbook protected with a password and a Word document are all OLE containers, and
+  the first thing that fails on one is `Zip.Open`. The identification is in `Xlsx.open`,
+  using the desktop's content type (`File.Info`), so `Zip` stays a container reader with
+  no Excel in it; an `.xlsx` that is not a zip is told it is damaged or protected.
+- **A shared string is read in document order** (`t` directly or inside `r`, `rPh`
+  skipped), and not as two passes over the children: the two-pass version read every
+  direct `<t>` and then every run, so a `<t>` written after a run came out first.
+- **A relationship id and a sheet name can be `__proto__`.** The reader's
+  `rId` -> target table and the writer's duplicate-name check are plain objects, so
+  both are keyed with a prefix: without it a workbook whose relationship is called
+  `__proto__` fell back to `sheet1.xml` silently, and two sheets called `__proto__`
+  were not refused as duplicates. Both are in the tests.
+- **`tests/xlsx` builds a workbook by hand** (`zipBuild`, a copy of the builder the
+  widget suite uses) so the reader is held to the format even when the examples are not beside
+  the suite: shared strings, a sheet whose file name is not its position, an absolute
+  relationship target, absent rows and cells, the 1904 epoch, built-in and custom date
+  formats, a hidden row and column, a merge and a formula. A round trip through
+  `Xlsx.Write` says the two halves agree; it does not say the file is an `.xlsx`.
+- **And a real producer closes the circle.** When `soffice` is on the machine the test
+  converts a CSV to `.xlsx` with it and reads the result back: shared strings and the
+  deflate stream are LibreOffice's, not this repository's, and the values are checked as
+  the types they are. The check is skipped, by name, where `soffice` is not installed.

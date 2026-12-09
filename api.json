@@ -27668,7 +27668,44 @@
               "Params": -1,
               "Signature": "",
               "Returns": "",
-              "Doc": "whether this build can write a workbook: libxml2 is optional, and it is what the parts are written with",
+              "Doc": "whether this build can read and write a workbook: libxml2 is optional, and it is what the parts are parsed and written with",
+              "Native": false
+            },
+            {
+              "Name": "Read",
+              "Kind": "Static",
+              "Params": 3,
+              "Signature": "(path, options, cancellable)",
+              "Returns": "",
+              "Doc": "reads every sheet of the workbook at `path`, in the workbook's order, as `[{ Name, Rows, Width, Truncated, Merges, HiddenRows, HiddenColumns, Formulas }]`; a cell is the value the file holds, typed, and a date is text as `YYYY-MM-DD`. `options.MaxRows` (1,048,576 unless told) and `options.MaxColumns` (16,384) cap the read and `Truncated` says the sheet had more; `options.FillMerges` copies a merged range's value across it. A trailing `Cancellable` stops the read between rows. **Throws** naming the file for one that is not a zip, is not a workbook, or is malformed",
+              "Options": [
+                "MaxRows",
+                "MaxColumns",
+                "FillMerges"
+              ],
+              "Native": false
+            },
+            {
+              "Name": "ReadSheet",
+              "Kind": "Static",
+              "Params": 4,
+              "Signature": "(path, which, options, cancellable)",
+              "Returns": "",
+              "Doc": "reads one sheet of the workbook at `path`: `which` is its position (0 for the first, the default) or its name. Answers one item of `Read`. The options are `Read`'s, a trailing `Cancellable` stops it between rows, and it **throws** naming the sheet when `which` is neither there nor in range",
+              "Options": [
+                "MaxRows",
+                "MaxColumns",
+                "FillMerges"
+              ],
+              "Native": false
+            },
+            {
+              "Name": "Sheets",
+              "Kind": "Static",
+              "Params": 1,
+              "Signature": "(path)",
+              "Returns": "",
+              "Doc": "the workbook's sheet names, in the order the workbook lists them -- what a window puts in a list before reading one. Throws as `Read` does",
               "Native": false
             },
             {

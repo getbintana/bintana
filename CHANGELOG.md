@@ -11,6 +11,24 @@ three controls, a handler, a run -- and what got in the way.
 
 ### Runtime and libraries
 
+- **A workbook can be read.** `Xlsx.Read(path)`, `Xlsx.ReadSheet(path, which)` and
+  `Xlsx.Sheets(path)` are the other half of the library that wrote `.xlsx`: every
+  sheet in the workbook's order, **a cell as the value the file holds** -- text as a
+  string, a number as a number (`1234.50` is the double `1234.5`), a boolean as
+  `true`/`false`, a date serial as `YYYY-MM-DD` or with its time, an error its own
+  text -- and `Merges`, `HiddenRows`, `HiddenColumns` and `Formulas` beside the
+  cells. `MaxRows`/`MaxColumns` are a viewer's ceiling (`Truncated` says there was
+  more) and `FillMerges` copies a range's value across it; a trailing `Cancellable`
+  stops a read between rows, so the `Task` of a viewer ends a sheet nobody is
+  waiting for. An `.xls`, a password-protected workbook and a Word document are
+  named as OLE containers, with what reopens them, by the reader -- **the
+  identification is the workbook's and not `Zip`'s**. Reading is synchronous --
+  seconds for a big sheet -- and a worker reaches it with `import { Xlsx } from
+  "xlsx"`. `examples/sheets` is now a `Task` over the library instead of a second
+  reader, and `tests/xlsx` holds the reader to a workbook built by hand (shared
+  strings, a sheet whose file name is not its position, absent rows, the 1904
+  epoch, date formats, a merge, a hidden row) and to a workbook `soffice` produced,
+  as well as to the round trip.
 - **A drawing can stay a `Bitmap`.** `Drawing.ToBitmap(width, height, draw)`
   and `DrawingArea.ToBitmap([width], [height])` are `ToPng` without the PNG:
   the same frame, kept as a `Bitmap` value, so a cached figure or a thumbnail

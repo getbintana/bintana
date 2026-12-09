@@ -2,10 +2,11 @@
   "name": "Sheets",
   "id": "io.github.getbintana.Sheets",
   "startup": "SheetForm",
+  "uses": ["xlsx"],
   "sources": [
     "SheetReader.js",
     "SheetForm.js"
   ],
   "version": "1.0",
-  "description": "Open an .xlsx: Zip reads the container, Xml reads the parts, a Task does it off the window's thread, and a table that holds nothing asks for each cell it draws"
+  "description": "Open an .xlsx: the xlsx library reads it in a Task, off the window's thread, and a table that holds nothing asks for each cell it draws"
 }

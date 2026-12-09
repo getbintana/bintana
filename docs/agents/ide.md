@@ -1526,8 +1526,9 @@ project's `.Name = "..."` and `this.X = ...` names. `Names.members`/`handlers`
 run over `Lex.blank` like `curated` already did -- code inside a generated string
 is text, not a member assignment. And a `sources` list is not the only load: a
 relative `import` is one too, resolved with `Source.Symbols` and compared as
-a project-relative path, so `examples/sheets/SheetParts.js` is no longer "never
-loaded". **Measured on this repository:** `bintana check ide` went from 135
+a project-relative path, so a helper reached only by an import is no longer
+"never loaded" -- the case was `examples/sheets/SheetParts.js`, which the
+example imports from the library by name now. **Measured on this repository:** `bintana check ide` went from 135
 warnings (100 accessibility, 35 false) to 100, and the command-line tool from
 12.6 s to 3.7 s -- the CLI had been rebuilding `Owners.of` for every file it
 walked, which was O(files²). The pass still reads every source before it reports,
