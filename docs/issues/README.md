@@ -14,6 +14,8 @@ in the same form.
 
 | Issue | The missing capability |
 |---|---|
+| [ISSUE-fixed-height-for-width.md](ISSUE-fixed-height-for-width.md) | A Fixed slot (an `Expander`'s, a `Frame`'s) does not ask a child for its height-for-width, so a wrapping `Flow` gets the wrong height |
+| [ISSUE-split-divider-moved.md](ISSUE-split-divider-moved.md) | A `Split` does not report its divider moving; a drag has no event, so the application polls `Position` |
 | [ISSUE-appimage-packaging.md](ISSUE-appimage-packaging.md) | No AppImage, no deb or rpm, no signing, no updates |
 
 ## Upstream

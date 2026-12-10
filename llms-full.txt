@@ -1305,11 +1305,20 @@ Both binaries are installed; `bintana-meta` is the generator and is not.
   builder (`shape_of` through `bta_form_build`) is `#ifndef BTA_HEADLESS`; the
   `ClassFile` index and `bta_record_init` are shared, because `Record` needs
   them. A plugin that will not load is a sentence and exit 2, not a silent
-  library without its native half.
+  library without its native half. A library may say
+  `"plugin": "lazy"` in its own manifest: the loader records the path and
+  `Runtime.LoadPlugin(name)` maps it on the main thread, with that call's
+  Error instead of the fatal sentence; a `Task` takes the plugins loaded when
+  it starts, so a lazy one is refused there.
 - **A library's `project.btp` may name `uses`, and the resolver walks it.** The
   order is dependencies before the library that names them; a directory reached
   twice loads once; a cycle is a sentence and exit 2. `lib/report` uses
   `charts` and `drawing`, so a project that uses `report` does not have to know.
+  **A name ending in `?` is optional**: a missing one is skipped (the `?` is
+  not part of the name and `Runtime.Uses` omits it), while one that is present
+  loads and a failure inside it still stops the program. It is how an
+  application names a native capability it can do without -- the math paper
+  names `giac?`, so a checkout with no step engine still starts.
   **Names in a library are global**, and a dependency adds its top-level names
   to the same scope: `lib/charts`'s `PALETTE` collided with the IDE's own
   exported `PALETTE` when `report` started pulling it in, and became
@@ -17136,6 +17145,14 @@ before `rad.js`, exactly as the graphical host does, so a `main` project can use
 through it. That is also the road by which a heavy optional half -- `taglib`, or
 a future `drawing` plugin -- stays out of the core's link.
 
+**A library may defer its native half.**  `"plugin": "lazy"` in the library's
+own `project.btp` keeps the shared object unmapped at boot; the library's
+JavaScript calls `Runtime.LoadPlugin("<name>")` when it needs the globals, and
+that call maps the object and runs `init` on the main thread.  A program that
+never asks never pays for it.  The call is main-thread only (a `Task` takes the
+plugins that were loaded when it started), and its failures are that call's
+`Error`, not the fatal boot sentence an eager plugin gets.
+
 **When not to write one.**  If it can be a `.js` library, it should be -- see
 [extending.md](extending.md).  A plugin is for reaching a C library the runtime
 does not carry and should not: a format parser, a database driver, a device.
@@ -17486,9 +17503,11 @@ function ReadFolder(folder) {
 ## How the runtime loads it
 
 `bta_plugin.c`, from `install_globals`: for each library, `<dir>/<basename>.<suffix>`
-if it is a regular file, opened with GModule in the local namespace.  A name
-that resolves to a directory with no shared object is not a plugin and is
-silent; a shared object that is there and cannot be used **stops the program**
+if it is a regular file, opened with GModule in the local namespace.  A library
+whose manifest says `"plugin": "lazy"` is only recorded there; `Runtime.LoadPlugin`
+opens it later.  A name that resolves to a directory with no shared object is
+not a plugin and is silent; a shared object that is there and cannot be used,
+in the eager path, **stops the program**
 with a message naming the file, exactly as a library that is not there stops it.
 The message goes to stderr and, in a project with a window, into the same alert
 a JavaScript error gets — a form project started from a menu has no terminal to
@@ -20133,6 +20152,8 @@ needed and what it did instead.
 
 | Gap | Where it is written down |
 |---|---|
+| A wrapping `Flow` inside an `Expander` has no height for the width it is given -- a Fixed slot sizes by requests and does not ask height-for-width | [`ISSUE-fixed-height-for-width`](../issues/ISSUE-fixed-height-for-width.md) |
+| A `Split`'s divider cannot be watched while it is dragged -- the handle takes the drag and the control's `MouseUp` does not see it | [`ISSUE-split-divider-moved`](../issues/ISSUE-split-divider-moved.md) |
 | Git in the IDE stops at a fast-forward — a pull that cannot merge, a rebase and a conflict are the `Terminal` tab, and staging is per file rather than per hunk | [`docs/plans/git-plan.md`](../plans/git-plan.md) (all seven stages built, this is what is not in it), [git-collaboration-plan.md](../plans/git-collaboration-plan.md) (deferred while one person works alone, with the triggers) and [ide.md](https://github.com/getbintana/bintana-docs/blob/main/docs/ide.md#what-git-does-not-do) |
 | A word for *do this, then that* | [`docs/plans/async-plan.md`](../plans/async-plan.md) |
 | A **native PostgreSQL driver** — `Database.Odbc` reaches PostgreSQL, SQL Server, MySQL and Firebird through the machine's driver, but a program that cannot ask for one (a Flatpak, an installation that ships its own runtime) has no libpq driver | [`docs/plans/postgres-plan.md`](../plans/postgres-plan.md) |
