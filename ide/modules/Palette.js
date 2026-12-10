@@ -400,11 +400,17 @@ export class Palette {
         for (const tab of tabs) {
             /* A Flow and not rows of a fixed width: how many buttons go on a
              * line is the panel's business, so widening the side panel fits
-             * more across instead of leaving the space empty -- and a tab with
-             * a project's worth of components scrolls instead of overflowing. */
-            const page = new Flow();
-            page.Spacing = 4;
-            page.Margin  = 4;
+             * more across instead of leaving the space empty.  The Flow does
+             * not scroll itself, so the tab is a Scroller around it. */
+            const page = new Scroller();
+            page.Arrangement = "Vertical";
+            page.Scrollbars = "Vertical";
+            const flow = new Flow();
+            flow.Spacing = 4;
+            flow.Margin  = 4;
+            flow.HAlign = "Fill";
+            flow.HExpand = true;
+            page.Add(flow);
             book.Append(page);
 
             const label = new Label();
@@ -415,7 +421,7 @@ export class Palette {
              * is a class of somebody's, and the tab already says whose. */
             const component = tab.name === COMPONENT_TAB ||
                               libs.some((t) => t.name === tab.name);
-            for (const type of tab.types) page.Add(this.button(type, component));
+            for (const type of tab.types) flow.Add(this.button(type, component));
         }
 
         /*
@@ -428,9 +434,15 @@ export class Palette {
          */
         const more = this.more();
         if (more.length) {
-            const page = new Flow();
-            page.Spacing = 4;
-            page.Margin  = 4;
+            const page = new Scroller();
+            page.Arrangement = "Vertical";
+            page.Scrollbars = "Vertical";
+            const flow = new Flow();
+            flow.Spacing = 4;
+            flow.Margin  = 4;
+            flow.HAlign = "Fill";
+            flow.HExpand = true;
+            page.Add(flow);
             book.Append(page);
 
             const label = new Label();
@@ -447,7 +459,7 @@ export class Palette {
                     this.ide.manifest.useLibrary(lib.name);
                 });
                 this.libraryButtons[lib.name] = button;
-                page.Add(button);
+                flow.Add(button);
             }
         }
 

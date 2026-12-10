@@ -2540,11 +2540,14 @@ function* p_palette(ide) {
 
     /* Each tab is a gallery, not rows of a fixed width: how many buttons go on
      * a line is the panel's business, and a tab with a project's worth of
-     * components scrolls instead of losing the ones past the bottom. */
-    eq("a palette tab is a Flow", ide.Palette.Children[0].constructor.name, "Flow");
+     * components scrolls instead of losing the ones past the bottom.  A Flow
+     * does not scroll itself, so the tab is a Scroller around one. */
+    const palettePage = ide.Palette.Children[0];
+    eq("a palette tab is a Scroller", palettePage.constructor.name, "Scroller");
+    eq("around a Flow", palettePage.Children[0].constructor.name, "Flow");
     check("with the buttons as its own children, in no rows",
-          ide.Palette.Children[0].Children.length === PALETTE_TABS[0].types.length,
-          `${ide.Palette.Children[0].Children.length} children`);
+          palettePage.Children[0].Children.length === PALETTE_TABS[0].types.length,
+          `${palettePage.Children[0].Children.length} children`);
 
     /* The ones the desktop lacks come from the set the IDE draws, which travels
      * with the project: whatever the theme, no button comes out empty. */

@@ -932,12 +932,16 @@ class FactoryForm extends Form {
     }
 
     /* One tab: the samples wrapped into as many columns as the window fits.
-     * A `Flow` scrolls itself, so a page longer than the window needs no
-     * `Scroller` around it. */
+     * A `Flow` does not scroll itself, so the page is a `Scroller` around it. */
     buildPage(samples) {
+        const page = new Scroller();
+        page.Arrangement = "Vertical";
+        page.Scrollbars = "Vertical";
         const flow = new Flow();
         flow.RowSpacing = 18;
         flow.ColumnSpacing = 24;
+        flow.HAlign = "Fill";
+        flow.HExpand = true;
 
         for (const [caption, type, build] of samples) {
             let widget = null;
@@ -949,7 +953,13 @@ class FactoryForm extends Form {
             }
             flow.Add(this.block(caption, type, widget, bad));
         }
-        return flow;
+        const wrap = new Panel();
+        wrap.Arrangement = "Vertical";
+        wrap.HAlign = "Fill";
+        wrap.HExpand = true;
+        wrap.Add(flow);
+        page.Add(wrap);
+        return page;
     }
 
     /* A sample on the page: what configuration it is, over the control.  A

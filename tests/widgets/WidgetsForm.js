@@ -26424,7 +26424,7 @@ function Main() {
             TreeView: "scrolledwindow", TableView: "scrolledwindow",
             TextEditor: "scrolledwindow", SourceEditor: "scrolledwindow",
             Terminal: "scrolledwindow",
-            Flow: "scrolledwindow", Scroller: "scrolledwindow",
+            Flow: "flowbox", Scroller: "scrolledwindow",
             /* Ours, and it says so: BtaFixed sets its own CSS name. */
             Panel: "fixed", Component: "fixed",
             Grid: "grid", Split: "paned", Overlay: "overlay",

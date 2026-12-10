@@ -604,19 +604,15 @@ static void build_flow(BtaWidget *w)
     gtk_widget_set_valign(w->inner, GTK_ALIGN_START);
 
     /*
-     * It scrolls itself, the way a RowList does -- a wall of things is long by
-     * nature, and a gallery that needed to be put inside something to be
-     * scrolled would be a gallery nobody could use without knowing that.
-     *
-     * A GtkFlowBox is scrollable in its own right, so the scroller takes it
-     * directly with no viewport in between.  Never sideways: reflowing to the
-     * width is the point, and a horizontal scrollbar would mean it had given up
-     * on that.
+     * **A Flow does not scroll itself.** It is the wrapping, and scrolling is
+     * a decision the layout makes: a gallery that may be taller than its room
+     * is put inside a `Scroller` by whoever builds it, the way a `Grid` or a
+     * `Panel` is.  A Flow that brought its own Scroller could not be put in
+     * one -- a page with one scroll would have had one per section -- and
+     * every app that wanted the wrapping without a second bar had to avoid
+     * the control.
      */
-    w->gtk = gtk_scrolled_window_new();
-    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(w->gtk),
-                                   GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
-    gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(w->gtk), w->inner);
+    w->gtk = w->inner;
 }
 
 enum { FLOW_MIN, FLOW_MAX };

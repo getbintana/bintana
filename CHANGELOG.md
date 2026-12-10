@@ -11,6 +11,10 @@ three controls, a handler, a run -- and what got in the way.
 
 ### Runtime and libraries
 
+- **A `Flow` no longer scrolls itself.** It is the wrapping and nothing else,
+  so a page that needs a scroll puts a `Scroller` around it -- one for the
+  page, not one per section. The IDE's palette and the factory's gallery are
+  wrapped that way; the forms that only need the wrap are lighter for it.
 - **A workbook can be read.** `Xlsx.Read(path)`, `Xlsx.ReadSheet(path, which)` and
   `Xlsx.Sheets(path)` are the other half of the library that wrote `.xlsx`: every
   sheet in the workbook's order, **a cell as the value the file holds** -- text as a
