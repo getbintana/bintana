@@ -57,6 +57,10 @@ void bta_console_install(JSContext *ctx, JSValueConst global,
     bta_task_init(ctx, global);
     bta_lock_init(ctx, global);
     bta_random_init(ctx, global);
+    /* The checker is optional and lazy; in the graphical host it is
+     * libspelling, in the console and a task the same names with
+     * `Available: false`. See bta_spell.c. */
+    bta_spell_init(ctx, global);
     bta_gzip_init(ctx, global);
     bta_zlib_init(ctx, global);
     bta_cipher_init(ctx, global);

@@ -42,8 +42,10 @@
  * ## What it remembers
  *
  * `Remember: true` in the `.form` brings the window back at the size it was
- * left. The recent files and the View choices are `Settings`, one key each,
- * written the moment they change.
+ * left. The recent files and the View choices -- wrapping, line numbers, the
+ * map, the colour scheme and spell check -- are `Settings`, one key each,
+ * written the moment they change. Spell check is offered only when
+ * `Spell.Available` says this build and this machine have a dictionary.
  *
  *   bintana examples/editor
  *   bintana examples/editor --selftest     # opens, edits, saves, asks; exits 0
@@ -80,7 +82,8 @@ class EditorForm extends Form {
         this.MnuTheme.Items    = this.themes;
 
         this.view(Settings.Get("wrap", false), Settings.Get("numbers", true),
-                  Settings.Get("map", false), Settings.Get("theme", "classic"));
+                  Settings.Get("map", false), Settings.Get("spell", Spell.Available),
+                  Settings.Get("theme", "classic"));
         this.showRecent();
 
         const first = this.recent.find((p) => File.Exists(p)) ||
@@ -205,6 +208,13 @@ class EditorForm extends Form {
     MnuNumbers_Click(on) { Src.ShowLineNumbers = on; this.keep("numbers", on); }
     MnuMap_Click(on)     { Src.ShowMap = on;         this.keep("map", on); }
 
+    /* `Spell.Available` is false without libspelling or a dictionary; the
+     * item is then disabled and the editor stays unchecked. */
+    MnuSpell_Click(on) {
+        Src.SpellCheck = on && Spell.Available;
+        this.keep("spell", Src.SpellCheck);
+    }
+
     MnuLanguage_Click(index) { this.language(this.languages[index]); }
 
     MnuTheme_Click(index) {
@@ -215,10 +225,12 @@ class EditorForm extends Form {
     /* The saved choices, applied to the editor and shown in the menu.
      * Assigning a `check` or `radio` item's `Value` raises no `Click`, so
      * restoring a choice does not run the command again. */
-    view(wrap, numbers, map, theme) {
+    view(wrap, numbers, map, spell, theme) {
         Src.Wrap = this.MnuWrap.Value = wrap;
         Src.ShowLineNumbers = this.MnuNumbers.Value = numbers;
         Src.ShowMap = this.MnuMap.Value = map;
+        this.MnuSpell.Enabled = Spell.Available;
+        Src.SpellCheck = this.MnuSpell.Value = !!(spell && Spell.Available);
         if (this.themes.includes(theme)) Src.Theme = theme;
         this.MnuTheme.Value = this.themes.indexOf(Src.Theme);
     }
@@ -361,6 +373,10 @@ class EditorForm extends Form {
         check("it opens", this.load(copy));
         check("as Markdown", Src.Language === "markdown" || !this.languages.includes("markdown"));
         check("and clean, so Save is off", !Src.Modified && !this.ActSave.Enabled);
+        check("spell check is offered only with a dictionary",
+              this.MnuSpell.Enabled === Spell.Available);
+        check("and the editor's switch follows the menu",
+              Src.SpellCheck === (this.MnuSpell.Value && Spell.Available));
 
         Src.GotoLine(1);
         Src.Insert("Hello. ");

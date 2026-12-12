@@ -3044,6 +3044,24 @@
           "Native": true
         },
         {
+          "Name": "SpellCheck",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "underline the words `Spell` says are misspelt, as you type. Default `false`; the scan waits for a 300 ms pause, and without libspelling it draws nothing (ask `Spell.Available`). The language is `SpellLanguage`, or `Spell.Language` when that is empty",
+          "Native": true
+        },
+        {
+          "Name": "SpellLanguage",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the dictionary code this editor checks with, such as `es_AR`. **Empty follows `Spell.Language`**, which is what a normal application wants; a code with no installed dictionary leaves the editor unchecked rather than refusing, so a form stays portable",
+          "Native": true
+        },
+        {
           "Name": "Text",
           "Kind": "Property",
           "Params": -1,
@@ -18810,6 +18828,101 @@
           "Signature": "(text)",
           "Returns": "{ Name, Kind, Line, Parent, Super, From, Params, End, Doc, Returns, Options }[]",
           "Doc": "what the text declares — `[{ Name, Kind, Line, Parent, Super, From, Params, End, Doc, Returns, Options }]`, out of the parser and with nothing run. **`Kind` is `\"Class\"`, `\"Function\"`, `\"Method\"`, `\"Static\"`, `\"Getter\"`, `\"Setter\"`, `\"StaticGetter\"`, `\"StaticSetter\"` or `\"Field\"`** (a public instance field of a class, `total = 0;`, with `Parent` the class), or **`\"Assigned\"`** (a function assigned at the top level, named by its target as written — `File.LoadJson`, `Widget.prototype.Dump` — and each function an object literal holds when the literal is assigned there, as `Target.Name`), or **`\"Variable\"`** (each `let`/`const`/`var`, destructured name, `for...of` variable and `catch` binding, at its line) and **`\"Scope\"`** (every function, anonymous ones included, with its `Params` and the lines it spans, `Line` to **`End`**; one that fails to parse spans up to where it broke) — together, what a name can mean where the cursor is — or, in a module, **`\"Export\"`** (one per name it publishes, at its `export`: `Name` the exported name, `default` or `*`, `Parent` the local name it stands for) and **`\"Import\"`** (one per binding, at its `import`: `Name` the local name, `Parent` the name imported, `default` or `*`), each with **`From`**, the specifier, `\"\"` for an export of the file's own — the member kinds are what separates `Value: T` from `Value(): T`, and a property of the class from one of the instance. **`Params` is the parameter list in the spelling a declaration uses** — `(message, [options], ...rest)`, `()` for a member that takes none, `\"\"` for a class — for members and top-level functions, and **it is the function's own**: an arrow in its body or in a default value does not replace it. It is the one answer a host cannot get elsewhere, because ECMAScript discards a parameter's name at parse time and `Function.length` is a lower bound the moment one has a default. **`Super` is the name in a class's `extends`** and `\"\"` for everything else, including an `extends` that is not a bare identifier. **`Doc` is the JSDoc comment touching the declaration** — the text before its first `@tag` — and **`Returns` the type in its `@returns {T}`**, both `\"\"` when there is none, and **`Options` the keys its `@options A, B` names**, `[]` when none; a comment that does not end on the line above or the same line documents nothing. What an editor lists a file with, and the answer a pattern is not allowed to guess at",
+          "Native": true
+        }
+      ]
+    },
+    {
+      "Name": "Spell",
+      "Members": [
+        {
+          "Name": "Add",
+          "Kind": "Method",
+          "Params": 2,
+          "Signature": "(word, [language])",
+          "Returns": "",
+          "Doc": "adds the word to the user's **personal dictionary**, where it stays across runs. The explicit \"add to dictionary\" of a correction menu; use `Ignore` for this session only",
+          "Native": true
+        },
+        {
+          "Name": "Available",
+          "Kind": "ReadOnly",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "`true` when this build has libspelling and the current language has a dictionary. When it is false nothing is underlined and `Scan` is empty; assigning `Language` says what is missing",
+          "Native": true
+        },
+        {
+          "Name": "Check",
+          "Kind": "Method",
+          "Params": 2,
+          "Signature": "(word, [language])",
+          "Returns": "boolean",
+          "Doc": "whether the dictionary has the word. **No dictionary means `true`**, so a missing language marks nothing rather than everything; ask `Available` first. `language` is one `Code` from `Languages`",
+          "Native": true
+        },
+        {
+          "Name": "Corrections",
+          "Kind": "Method",
+          "Params": 2,
+          "Signature": "(word, [language])",
+          "Returns": "string[]",
+          "Doc": "the dictionary's suggestions, best first, at most ten. Empty when there are none rather than `null`",
+          "Native": true
+        },
+        {
+          "Name": "Ignore",
+          "Kind": "Method",
+          "Params": 2,
+          "Signature": "(word, [language])",
+          "Returns": "",
+          "Doc": "stops marking the word until the program ends. It is not written to the personal dictionary; `Add` is what survives a restart",
+          "Native": true
+        },
+        {
+          "Name": "Language",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the dictionary code in use, such as `es_AR` or `en_US`. It is an **exact code from `Languages`**, not a bare language: `es` is not a dictionary even when `es_AR` is. Assigning a code with no installed dictionary throws; assigning `\"\"` asks for the desktop's own",
+          "Native": true
+        },
+        {
+          "Name": "Languages",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "object[]",
+          "Doc": "every installed dictionary as `{ Code, Name, Group }`, where `Code` is what `Language` and the optional `language` arguments take. What a language menu is built from; the order is the provider's",
+          "Native": true
+        },
+        {
+          "Name": "Scan",
+          "Kind": "Method",
+          "Params": 2,
+          "Signature": "(text, [language])",
+          "Returns": "object[]",
+          "Doc": "the misspelt words of a text as `{ Word, Start, End }`, in order. **`Start` and `End` are JavaScript string indices** -- UTF-16 units, the ones `String.indexOf` and `slice` use -- and the range is `[Start, End)`. This is the call a surface that draws its own text uses: Math Paper maps the ranges through `Pdf.textSelection` and draws the wavy line itself. The last word of a text is included",
+          "Native": true
+        },
+        {
+          "Name": "Supports",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(language)",
+          "Returns": "boolean",
+          "Doc": "whether that exact dictionary code is installed. `false` for `es` on a machine that only has `es_AR`; `\"\"` asks about the current one",
+          "Native": true
+        },
+        {
+          "Name": "WordAt",
+          "Kind": "Method",
+          "Params": 3,
+          "Signature": "(text, at, [language])",
+          "Returns": "object|null",
+          "Doc": "the misspelt word the JavaScript index `at` falls in, with the same `{ Word, Start, End }` shape, or `null` when that place is not one. What a right-click asks before `Corrections`",
           "Native": true
         }
       ]

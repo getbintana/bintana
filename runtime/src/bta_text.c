@@ -46,7 +46,14 @@ static void on_buffer_changed(GtkTextBuffer *buf, gpointer user_data)
     if (g_object_get_data(G_OBJECT(buf), "bta-formatting"))
         return;
 
+    /* The handler can delete the editor, and with it the buffer; hold the
+     * buffer across the emit so the tagger hook below has something to ask. */
+    g_object_ref(buf);
     bta_emit((BtaWidget *)user_data, "Change", 0, NULL);
+    /* After `Change`, so a handler that reads or rewrites the text sees the
+     * edit first; the scan itself is a low-priority timeout. */
+    bta_spell_buffer_changed(buf);
+    g_object_unref(buf);
 }
 
 static void on_cursor_moved(GtkTextBuffer *buf, GParamSpec *pspec, gpointer user_data)
@@ -1587,6 +1594,63 @@ static JSValue te_set_alignment(JSContext *ctx, JSValueConst this_val,
     return JS_UNDEFINED;
 }
 
+/* `SpellCheck` and `SpellLanguage` are the same on both editors: the scan and
+ * the tag live in bta_spell.c, and what is kept here is only what the control
+ * was told. The language is remembered even while the underline is off, so a
+ * `.form` that sets both in either order ends with the same editor. */
+static JSValue ed_get_spell_check(JSContext *ctx, JSValueConst this_val)
+{
+    BtaWidget *w = bta_this(ctx, this_val);
+
+    if (!w)
+        return JS_EXCEPTION;
+    return JS_NewBool(ctx, bta_spell_editor_enabled(w));
+}
+
+static JSValue ed_set_spell_check(JSContext *ctx, JSValueConst this_val,
+                                  JSValueConst value)
+{
+    BtaWidget *w = bta_this(ctx, this_val);
+    int        on;
+
+    if (!w)
+        return JS_EXCEPTION;
+    on = JS_ToBool(ctx, value);
+    if (on < 0)
+        return JS_EXCEPTION;
+    bta_spell_editor_set(w, on != 0);
+    return JS_UNDEFINED;
+}
+
+static JSValue ed_get_spell_language(JSContext *ctx, JSValueConst this_val)
+{
+    BtaWidget *w = bta_this(ctx, this_val);
+
+    if (!w)
+        return JS_EXCEPTION;
+    return JS_NewString(ctx, bta_spell_editor_language(w));
+}
+
+static JSValue ed_set_spell_language(JSContext *ctx, JSValueConst this_val,
+                                     JSValueConst value)
+{
+    BtaWidget *w = bta_this(ctx, this_val);
+    const char *language;
+
+    if (!w)
+        return JS_EXCEPTION;
+    if (JS_IsUndefined(value) || JS_IsNull(value)) {
+        bta_spell_editor_set_language(w, "");
+        return JS_UNDEFINED;
+    }
+    language = JS_ToCString(ctx, value);
+    if (language == NULL)
+        return JS_EXCEPTION;
+    bta_spell_editor_set_language(w, language);
+    JS_FreeCString(ctx, language);
+    return JS_UNDEFINED;
+}
+
 static const JSCFunctionListEntry text_editor_props[] = {
     /* Alignment
      *   `Left` `Center` `Right`, default `"Left"` -- how every line of the
@@ -1665,6 +1729,20 @@ static const JSCFunctionListEntry editor_props[] = {
      *   the right default for each
      */
     JS_CGETSET_MAGIC_DEF("Wrap",     ed_get_flag, ed_set_flag, ED_WRAP),
+    /* SpellCheck
+     *   underline the words `Spell` says are misspelt, as you type. Default
+     *   `false`; the scan waits for a 300 ms pause, and without libspelling
+     *   it draws nothing (ask `Spell.Available`). The language is
+     *   `SpellLanguage`, or `Spell.Language` when that is empty
+     */
+    JS_CGETSET_DEF("SpellCheck", ed_get_spell_check, ed_set_spell_check),
+    /* SpellLanguage
+     *   the dictionary code this editor checks with, such as `es_AR`.
+     *   **Empty follows `Spell.Language`**, which is what a normal
+     *   application wants; a code with no installed dictionary leaves the
+     *   editor unchecked rather than refusing, so a form stays portable
+     */
+    JS_CGETSET_DEF("SpellLanguage", ed_get_spell_language, ed_set_spell_language),
     /* CanUndo
      *   whether there is anything to go back to — what an *Undo* item's
      *   `Enabled` is read from. **Not inside `Change`**: GTK closes the undo

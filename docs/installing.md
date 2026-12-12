@@ -406,6 +406,7 @@ project in [plugins.md](plugins.md#building-one) says where that is.
 |---|---|---|---|
 | `Database.Sqlite(path)` | `sqlite-devel` | `libsqlite3-dev` | the class is there and says which package is missing when called |
 | `Database.Odbc(connection)` | `unixODBC-devel` | `unixodbc-dev` | the name is there and says which package is missing when called. The runtime links the driver **manager** only: the drivers (`sqliteodbc`, `postgresql-odbc`, `mariadb-connector-odbc`, Microsoft's `msodbcsql18` …) are the machine's, installed and configured with `odbcinst` like any other ODBC program's. On Windows the manager is `odbc32`, part of the system, so `Database.Odbc` is always built there. On macOS, Homebrew's `unixodbc` -- iODBC is not supported |
+| `Spell`, `Editor.SpellCheck` (checking words and the wavy underline) | `libspelling-devel` plus a dictionary such as `hunspell-en` or `hunspell-es` | `libspelling-1-dev` plus `hunspell-en-us` or `hunspell-es` | `Spell` exists, `Available` is `false`, the editors underline nothing, and assigning `Language` says which package is missing. 0.2 or newer; the dictionaries are the person's choice and are found through Enchant |
 | `PdfDocument`, `Probe.Pdf`, `lib/pdfview` (reading a PDF) | `poppler-glib-devel` | `libpoppler-glib-dev` | `PdfDocument.Load` and `Probe.Pdf` exist and refuse with a sentence naming the package; a `PdfView` shows nothing and throws where a file is assigned. 22.02 or newer |
 | `Logger.Target = "Journal"` | `systemd-devel` | `libsystemd-dev` | logging goes to the terminal |
 | `Http`, `Http.Server`, `Http.Stream` | `libsoup3-devel` | `libsoup-3.0-dev` | `Http` exists and refuses by name |
@@ -427,8 +428,10 @@ call for `Database.Sqlite` and `Database.Odbc`.
 On Windows the same switches come from MSYS2 UCRT64: `mingw-w64-ucrt-x86_64-poppler`,
 `...-gstreamer` with `...-gst-plugins-base`, `...-gst-plugins-good`,
 `...-gst-plugins-bad`, `...-gst-libav` and `...-gst-plugins-rs` (the GTK4 sink),
-`...-sqlite3`, `...-libsoup3`, `...-libxml2`, `...-gnutls` and `...-libvterm`
-(the Windows terminal: ConPTY plus libvterm, since VTE has no Windows port).
+`...-sqlite3`, `...-libsoup3`, `...-libxml2`, `...-gnutls`, `...-libspelling`
+and `...-libvterm` (the Windows terminal: ConPTY plus libvterm, since VTE has
+no Windows port). `Spell` also needs Enchant dictionaries in the package; the
+MSYS2 `hunspell` packages carry their own.
 ODBC needs no package there: `odbc32` is part of Windows and MinGW-w64 carries
 its headers, so `Database.Odbc` is in every Windows build.
 libsystemd, sysprof-capture and PoDoFo have no UCRT64 package; `Keyring` uses
@@ -569,5 +572,5 @@ and a TagLib wrapper worked through.
 | `Package 'gtksourceview-5' not found` | `gtksourceview5-devel` / `libgtksourceview-5-dev` |
 | compile errors about `gtk_alert_dialog` or `gtk_file_dialog` | the GTK is older than 4.10 — Debian 13 / Ubuntu 24.04 or newer |
 | `no vte` / `no libvterm: Terminal exists and refuses to run one` | not an error: the optional table above |
-| `no sqlite3`, `no unixODBC`, `no libsoup`, `no gstreamer`, `no libxml2`, `no libsecret`, `no gnutls`, `no poppler-glib` | likewise — a build line, not a failure |
+| `no sqlite3`, `no unixODBC`, `no libsoup`, `no gstreamer`, `no libxml2`, `no libsecret`, `no gnutls`, `no poppler-glib`, `no libspelling` | likewise — a build line, not a failure. Without libspelling `Spell.Available` is false and the editors underline nothing |
 | `no sysprof-capture: --profile says so when asked` | likewise; a Sysprof run still shows the samples and GTK's frames |

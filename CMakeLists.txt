@@ -50,6 +50,13 @@ find_package(PkgConfig REQUIRED)
 # file is compiled, and says which one it found.
 pkg_check_modules(GTK4 REQUIRED IMPORTED_TARGET gtk4>=4.10)
 pkg_check_modules(GTKSOURCE REQUIRED IMPORTED_TARGET gtksourceview-5>=5.0)
+# Optional: libspelling is the checker behind `Spell` and the wavy underline
+# on both editors. 0.2 is the floor because that is what Ubuntu 24.04 ships;
+# 0.3 renamed the language types, which bta_spell.c handles with
+# `SPELLING_CHECK_VERSION`. Without it the names exist and `Available` is
+# false -- the sqlite mould, because a program that never checks a word needs
+# neither Enchant nor a dictionary.
+pkg_check_modules(LIBSPELLING IMPORTED_TARGET libspelling-1>=0.2.0)
 # Part of glib, and already installed wherever gtk4 is: `Exec`'s third stream
 # wraps a descriptor the child inherits, which is `g_unix_input_stream_new`.
 # **Unix only.**  Windows has no such stream and no gio-unix package at all;
@@ -400,6 +407,7 @@ add_executable(${BTA_GUI_TARGET}
     runtime/src/bta_paint.c
     runtime/src/bta_text.c
     runtime/src/bta_editor.c
+    runtime/src/bta_spell.c
     runtime/src/bta_terminal.c
     runtime/src/bta_terminal_win32.c
     runtime/src/bta_menu.c
@@ -535,6 +543,13 @@ target_include_directories(${BTA_GUI_TARGET} PRIVATE
 )
 target_link_libraries(${BTA_GUI_TARGET} PRIVATE quickjs PkgConfig::GTK4 PkgConfig::GTKSOURCE
                                        PkgConfig::GMODULE)
+if(LIBSPELLING_FOUND)
+    target_link_libraries(${BTA_GUI_TARGET} PRIVATE PkgConfig::LIBSPELLING)
+    target_compile_definitions(${BTA_GUI_TARGET} PRIVATE BTA_HAVE_SPELLING=1)
+    message(STATUS "libspelling ${LIBSPELLING_VERSION}: Spell and the editors' underline")
+else()
+    message(STATUS "no libspelling: Spell exists with Available false; the editors draw no underline")
+endif()
 if(WIN32)
     # `Shell_NotifyIconW` is shell32; the hidden window, the popup menu and the
     # icon handles are user32; the DIB behind a theme icon is gdi32.  The WinRT
@@ -754,6 +769,7 @@ set(BTA_META_SOURCES
     runtime/src/bta_paint.c
     runtime/src/bta_text.c
     runtime/src/bta_editor.c
+    runtime/src/bta_spell.c
     runtime/src/bta_terminal.c
     runtime/src/bta_menu.c
     runtime/src/bta_tree.c
@@ -863,6 +879,7 @@ set(BTA_HEADLESS_SOURCES
         runtime/src/bta_task.c
         runtime/src/bta_lock.c
         runtime/src/bta_random.c
+        runtime/src/bta_spell.c
         runtime/src/bta_deflate.c
         runtime/src/bta_gzip.c
         runtime/src/bta_zlib.c

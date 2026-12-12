@@ -770,7 +770,7 @@ const TESTS = [
      * the note below. */
     "DefaultButton", "ActivatesDefault", "Direction", "TabOrder", "Completion", "EventNames", "WindowState", "Frameless", "FormMargin", "HideOnClose", "Remember", "FormKeepalive", "PointerEvents", "On", "Field", "Separator",     "TableView", "TableBatch", "TableTree", "TableTreeColumn", "TableTreeMulti", "TableReorder", "TableOnDemand", "TableFilter", "TableSort", "TableHeaderMenu", "TableColumnVisible", "TableGeometry", "TableEditors", "TableCell", "TableCellHow", "TableIcon", "TableProse",
     "Arrangement", "Orientation", "Boxes", "Stacking", "Splits",
-    "Expand", "Spacing", "Designing", "CurrentPending", "IndexPending", "PageAt", "Scrolling", "FollowFocus", "FillScroll", "FileInfo", "FileWatch", "DesktopShortcut", "Bitmap", "Picture", "Media", "MediaAttach", "SmallOnes", "PropertyGrid", "Scrollbars", "Expander", "SourceEditor", "Format", "Diagnostics", "TextEditor", "EditorScroll", "CursorBounds", "EditorAlignment", "PositionAt", "EditorMarks", "Allocated", "Capture", "ClientBounds", "EditorReveal", "Search", "Tree", "TreeIcons", "TreeExpand",
+    "Expand", "Spacing", "Designing", "CurrentPending", "IndexPending", "PageAt", "Scrolling", "FollowFocus", "FillScroll", "FileInfo", "FileWatch", "DesktopShortcut", "Bitmap", "Picture", "Media", "MediaAttach", "SmallOnes", "PropertyGrid", "Scrollbars", "Expander", "SourceEditor", "Format", "Diagnostics", "TextEditor", "Spell", "EditorScroll", "CursorBounds", "EditorAlignment", "PositionAt", "EditorMarks", "Allocated", "Capture", "ClientBounds", "EditorReveal", "Search", "Tree", "TreeIcons", "TreeExpand",
     "CloseVeto",
     "ContextMenu", "Combo", "Spin", "Focus", "Cursor", "Theme", "ThemeWindows", "ThemeForced", "LoadQuiet", "WindowEvents", "MouseCancel", "LongPress", "Gestures", "Record", "Nested", "Database", "DatabaseCursor", "DatabaseOdbc", "Action", "Groups",
     "Toggle", "Switch", "Progress", "Slider", "DecimalBox", "DecimalBoxShown", "Date", "Calendar", "Drawing", "PrintPreview", "Pdf", "Metrics", "Library", "Plugin", "ListMulti", "MenuState", "MenuVisible", "HandlerRemakes",
@@ -15806,6 +15806,75 @@ class Form1 extends Form {
               JSON.stringify(memo.Serialize().properties));
 
         memo.Delete();
+    }
+
+    /* --- Spell: the checker behind both editors ------------------------- */
+    /*
+     * The words, the ranges and the two editors' switch. The tag itself is a
+     * `GtkTextTag` on the buffer, which JavaScript cannot read; what a test
+     * can prove is that the surface is there, that a misspelling has the
+     * UTF-16 range `Spell.Scan` promises, and that both editors take the
+     * property without disturbing their buffer. A machine with no dictionary
+     * still runs the surface half and says so, the way the optional builds do.
+     */
+    testSpell() {
+        check("Spell is a global", typeof Spell === "object" && Spell !== null);
+        check("with a scanner",    typeof Spell.Scan === "function");
+        check("and a language list", Array.isArray(Spell.Languages()));
+        check("and a language",    typeof Spell.Language === "string");
+        check("and a availability flag", typeof Spell.Available === "boolean");
+        check("the editor declares the switch",
+              Widget.PropertyNames("Editor").includes("SpellCheck"));
+        check("and the language",
+              Widget.PropertyNames("Editor").includes("SpellLanguage"));
+
+        const languages = Spell.Languages();
+        if (!languages.length) {
+            Console.WriteLine("spell: no dictionary installed; surface only");
+            return;
+        }
+        const code = languages[0].Code;
+        check("a listed code is supported", Spell.Supports(code));
+        check("a code nobody installed is not", !Spell.Supports("zz_ZZ"));
+        throws("a bare language is not a dictionary",
+               () => { Spell.Language = "zz_ZZ"; });
+        throws("and a call with one is refused",
+               () => { Spell.Check("zzzz", "zz_ZZ"); });
+        check("a nonsense word is not", !Spell.Check("zzzz", code));
+
+        const found = Spell.Scan("a😀b zzzz", code).find((r) => r.Word === "zzzz");
+        check("Scan finds the last word", !!found);
+        if (found) {
+            eq("with a UTF-16 start", found.Start, 5);
+            eq("and a UTF-16 end",    found.End, 9);
+        }
+        const at = Spell.WordAt("hola zzzz", 7, code);
+        check("WordAt names the word under an index", !!at && at.Word === "zzzz");
+        check("Corrections is a list",
+              Array.isArray(Spell.Corrections("zzzz", code)));
+
+        /* Session ignore, and not `Add`: the personal dictionary belongs to
+         * the person running the suite. */
+        Spell.Ignore("zzzz", code);
+        check("Ignore stops the word for this session", Spell.Check("zzzz", code));
+
+        const memo = new TextEditor();
+        memo.SpellLanguage = code;
+        memo.SpellCheck = true;
+        eq("a plain editor takes the switch", memo.SpellCheck, true);
+        eq("and keeps the language",          memo.SpellLanguage, code);
+        memo.Text = "hola zzzz";
+        memo.SpellCheck = false;
+        eq("and can turn it off",             memo.SpellCheck, false);
+        memo.Delete();
+
+        const source = new SourceEditor();
+        source.SpellLanguage = code;
+        source.SpellCheck = true;
+        source.Text = "hola zzzz";
+        eq("a source editor takes it too", source.SpellCheck, true);
+        source.SpellCheck = false;
+        source.Delete();
     }
 
     /* --- SourceEditor: search and replace ------------------------------- */

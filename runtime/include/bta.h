@@ -806,6 +806,18 @@ void bta_metrics_init(JSContext *ctx, JSValue global);
  * project with no display can draw a document. */
 void bta_drawing_init(JSContext *ctx, JSValue global);
 void bta_text_register(void);      /* bta_text.c: Editor and TextEditor */
+/* `Spell`: libspelling's checker as a global, and the wavy underline both
+ * editors draw from the same scanner. The file has a no-library branch so the
+ * console host and a task still have the name and can answer `Available`.
+ * `*-editor-*` is the per-control half: the value `SpellCheck`/`SpellLanguage`
+ * hold, and the buffer hook `Change` calls. */
+void bta_spell_init(JSContext *ctx, JSValue global);
+void bta_spell_cleanup(void);
+bool bta_spell_editor_enabled(BtaWidget *w);
+void bta_spell_editor_set(BtaWidget *w, bool on);
+void bta_spell_editor_set_language(BtaWidget *w, const char *language);
+const char *bta_spell_editor_language(BtaWidget *w);
+void bta_spell_buffer_changed(GtkTextBuffer *buf);
 /* The plumbing both editors need over whichever view they built: the scroller
  * that becomes `gtk`, the buffer's `Change` and `Cursor`, and the watch without
  * which those handlers outlive the widget. */

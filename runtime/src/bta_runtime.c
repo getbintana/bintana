@@ -1857,6 +1857,7 @@ void bta_app_free(BtaApp *app)
     bta_locale_cleanup();
     bta_widgets_cleanup(app->ctx);
     bta_form_scope_clear(app->ctx);
+    bta_spell_cleanup();
     JS_FreeContext(app->ctx);
     JS_FreeRuntime(app->rt);
     bta_pdf_cleanup();

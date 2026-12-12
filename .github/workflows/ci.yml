@@ -23,7 +23,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             build-essential cmake pkg-config \
-            libgtk-4-dev libgtksourceview-5-dev libvte-2.91-gtk4-dev \
+            libgtk-4-dev libgtksourceview-5-dev libspelling-1-dev hunspell-en-us libvte-2.91-gtk4-dev \
             libsqlite3-dev libsoup-3.0-dev libxml2-dev libpoppler-glib-dev \
             libsysprof-capture-4-dev libgnutls28-dev \
             unixodbc-dev libsqliteodbc odbc-postgresql \
@@ -173,7 +173,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             build-essential cmake pkg-config clang \
-            libgtk-4-dev libgtksourceview-5-dev libvte-2.91-gtk4-dev \
+            libgtk-4-dev libgtksourceview-5-dev libspelling-1-dev hunspell-en-us libvte-2.91-gtk4-dev \
             libsqlite3-dev libsoup-3.0-dev libxml2-dev libpoppler-glib-dev \
             libgstreamer1.0-dev gstreamer1.0-plugins-base gstreamer1.0-plugins-good \
             gstreamer1.0-tools \
@@ -220,7 +220,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             build-essential cmake pkg-config \
-            libgtk-4-dev libgtksourceview-5-dev \
+            libgtk-4-dev libgtksourceview-5-dev libspelling-1-dev hunspell-en-us \
             libsqlite3-dev libsoup-3.0-dev libxml2-dev libpoppler-glib-dev \
             libgstreamer1.0-dev gstreamer1.0-plugins-base gstreamer1.0-plugins-good \
             gstreamer1.0-tools \
@@ -282,7 +282,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             build-essential cmake pkg-config \
-            libgtk-4-dev libgtksourceview-5-dev \
+            libgtk-4-dev libgtksourceview-5-dev libspelling-1-dev hunspell-en-us \
             libsqlite3-dev libsoup-3.0-dev libxml2-dev libpoppler-glib-dev \
             xvfb dbus-daemon \
             librsvg2-common fonts-cantarell
@@ -380,7 +380,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             build-essential cmake pkg-config \
-            libgtk-4-dev libgtksourceview-5-dev \
+            libgtk-4-dev libgtksourceview-5-dev libspelling-1-dev hunspell-en-us \
             libsqlite3-dev libsoup-3.0-dev \
             xvfb dbus-daemon \
             librsvg2-common fonts-cantarell
@@ -438,7 +438,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             build-essential cmake pkg-config \
-            libgtk-4-dev libgtksourceview-5-dev \
+            libgtk-4-dev libgtksourceview-5-dev libspelling-1-dev hunspell-en-us \
             libsqlite3-dev libsoup-3.0-dev \
             xvfb dbus-daemon \
             librsvg2-common fonts-cantarell
@@ -490,7 +490,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             build-essential cmake pkg-config \
-            libgtk-4-dev libgtksourceview-5-dev \
+            libgtk-4-dev libgtksourceview-5-dev libspelling-1-dev hunspell-en-us \
             libsqlite3-dev libsoup-3.0-dev libpoppler-glib-dev \
             xvfb dbus-daemon \
             librsvg2-common fonts-cantarell
@@ -540,7 +540,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             build-essential cmake pkg-config \
-            libgtk-4-dev libgtksourceview-5-dev \
+            libgtk-4-dev libgtksourceview-5-dev libspelling-1-dev hunspell-en-us \
             libsqlite3-dev libsoup-3.0-dev \
             xvfb dbus-daemon \
             librsvg2-common fonts-cantarell
@@ -595,7 +595,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             build-essential cmake pkg-config \
-            libgtk-4-dev libgtksourceview-5-dev \
+            libgtk-4-dev libgtksourceview-5-dev libspelling-1-dev hunspell-en-us \
             libsqlite3-dev libsoup-3.0-dev \
             xvfb dbus-daemon \
             librsvg2-common fonts-cantarell
@@ -685,7 +685,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             build-essential cmake pkg-config \
-            libgtk-4-dev libgtksourceview-5-dev
+            libgtk-4-dev libgtksourceview-5-dev libspelling-1-dev hunspell-en-us
 
       # `--prefix <staging>` at install time, configured for `/usr`: the archive
       # is then exactly a prefix tree -- `bin/`, `share/`, `lib/`, `include/` --
@@ -828,7 +828,7 @@ jobs:
             mingw-w64-ucrt-x86_64-pkgconf
             mingw-w64-ucrt-x86_64-gtk4
             mingw-w64-ucrt-x86_64-vulkan-loader
-            mingw-w64-ucrt-x86_64-gtksourceview5
+            mingw-w64-ucrt-x86_64-gtksourceview5 mingw-w64-ucrt-x86_64-libspelling
             mingw-w64-ucrt-x86_64-sqlite3
             mingw-w64-ucrt-x86_64-libsoup3
             mingw-w64-ucrt-x86_64-libxml2

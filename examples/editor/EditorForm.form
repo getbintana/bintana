@@ -135,6 +135,11 @@
           "check": true
         },
         {
+          "name": "MnuSpell",
+          "text": "Spell check",
+          "check": true
+        },
+        {
           "separator": true
         },
         {
