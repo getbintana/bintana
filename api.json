@@ -15469,6 +15469,21 @@
       "Name": "Exec",
       "Members": [
         {
+          "Name": "Open",
+          "Kind": "Method",
+          "Params": 2,
+          "Signature": "(argv, [options])",
+          "Returns": "Session",
+          "Doc": "starts a program that answers questions and keeps it: `Ask(text)` writes a line and waits for the line it answers, in place -- in the window and in a `Task` alike, which `Run`'s callbacks are not -- so a caller asking hundreds of questions starts one process, not hundreds. Also `Write`, `ReadLine`, `CloseInput`, `Close()` (its exit code), `Kill()`, `Running`, `ExitCode`, `ProcessId`, `TimedOut`. `Timeout` is each call's deadline, 30 s unless set (`0` waits forever); **a call that does not end in time, is cancelled or is stopped with its task ends the program**, since its late answer would be read as the next one's. stderr is not read. A bare command name is looked up as `Run` and `Wait` do",
+          "Options": [
+            "Directory",
+            "Environment",
+            "Timeout",
+            "KillAfter"
+          ],
+          "Native": true
+        },
+        {
           "Name": "Run",
           "Kind": "Method",
           "Params": 4,
@@ -22615,6 +22630,107 @@
           "Signature": "",
           "Returns": "",
           "Doc": "`{ Cert, Key }`: the PEM files every accepted connection is wrapped with, or nothing for a plain listener. A file that cannot be read is refused where it is written",
+          "Native": true
+        }
+      ]
+    },
+    {
+      "Name": "Session",
+      "Members": [
+        {
+          "Name": "Ask",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(text, [options], [cancellable])",
+          "Returns": "string",
+          "Doc": "writes `text` as a line (a newline added when it has none) and waits for the line the program answers, which it returns without its newline. Within the session's `Timeout` or the call's own; one not met, a raised `Cancellable` or a task's `Stop` **end the program**, since its late answer would be read as the next question's, and throw. A program whose output ends without an answer throws with its exit code",
+          "Options": [
+            "Timeout"
+          ],
+          "Native": true
+        },
+        {
+          "Name": "Close",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "number",
+          "Doc": "closes the program's input and waits for it to end -- `KillAfter` ms, then ends it -- and answers its exit code (`-1` for one ended by a signal). The way to finish a session; one that is dropped ends its program when it is collected",
+          "Native": true
+        },
+        {
+          "Name": "CloseInput",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "bool",
+          "Doc": "the end of the program's input, which tells one that reads until it ends to finish; answers whether there was still an input to close",
+          "Native": true
+        },
+        {
+          "Name": "ExitCode",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "its exit code once it has ended, `-1` for a signal; `null` before",
+          "Native": true
+        },
+        {
+          "Name": "Kill",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "bool",
+          "Doc": "ends the program and its group now; answers whether it was still running",
+          "Native": true
+        },
+        {
+          "Name": "ProcessId",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the program's process id (on Windows, `bintana-exec.exe`'s, the head of its group)",
+          "Native": true
+        },
+        {
+          "Name": "ReadLine",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "([options], [cancellable])",
+          "Returns": "string",
+          "Doc": "waits for the next line the program prints, as `Ask` does after its question: for a greeting, or a second line of one answer",
+          "Options": [
+            "Timeout"
+          ],
+          "Native": true
+        },
+        {
+          "Name": "Running",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "whether the program is still there to be asked",
+          "Native": true
+        },
+        {
+          "Name": "TimedOut",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "whether a call's deadline is what ended it",
+          "Native": true
+        },
+        {
+          "Name": "Write",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(text, [cancellable])",
+          "Returns": "Session",
+          "Doc": "writes `text` as a line and reads nothing: for a program that is told things before it is asked. Answers the session",
           "Native": true
         }
       ]

@@ -621,6 +621,9 @@ const TESTS = [
      * Here nothing else has armed anything yet.
      */
     "ExecWait",
+    /* Blocking too, for the same reason: each `Ask` holds the loop until its
+     * program answers, and one waits out a 200 ms deadline. */
+    "ExecOpen",
     /* Blocking too, and for the same reason: it holds the loop while a local
      * server answers, so it runs before anything has armed a deadline. */
     "HttpWait",
@@ -32267,6 +32270,72 @@ export class FileChild extends Form {
         Directory.DeleteTree(dir);
     }
 
+    /*
+     * Exec.Open: a program kept and asked a line at a time, in place.  Each
+     * session iterates a context of its own, so `Ask` blocks the caller and
+     * nothing else; a call that does not end in time ends the program, since a
+     * late answer would be read as the next question's.
+     */
+    testExecOpen() {
+        if (Environment.OS === "Windows") {
+            check("Exec.Open is a verb", typeof Exec.Open === "function", typeof Exec.Open);
+            return;
+        }
+        const cat = Exec.Open(["cat"]);
+        check("a session starts running", cat.Running && cat.ProcessId > 0, cat.ProcessId);
+        eq("Ask answers the line the program prints", cat.Ask("hola"), "hola");
+        eq("a question's own newline is not doubled", cat.Ask("chau\n"), "chau");
+        eq("Write tells it something and reads nothing", cat.Write("uno"), cat);
+        eq("...which ReadLine then reads", cat.ReadLine(), "uno");
+        eq("Close answers its exit code", cat.Close(), 0);
+        check("...and it is no longer running", !cat.Running && cat.ExitCode === 0,
+              `${cat.Running} ${cat.ExitCode}`);
+        let after = "";
+        try { cat.Ask("x"); } catch (e) { after = e.message; }
+        check("a closed session refuses a question", after.includes("has ended"), after);
+
+        const sum = Exec.Open(["sh", "-c", "while read a b; do echo $((a + b)); done"]);
+        let total = 0;
+        for (let i = 0; i < 100; i++)
+            total += Number(sum.Ask(`${i} ${i}`));
+        eq("a hundred questions to one program", total, 9900);
+        sum.Close();
+
+        const slow = Exec.Open(["sh", "-c", "read x; sleep 10; echo late"]);
+        const watch = new Stopwatch().Start();
+        let late = "";
+        try { slow.Ask("q", { Timeout: 200 }); } catch (e) { late = e.message; }
+        check("a call past its Timeout throws", late.includes("no answer in 200 ms"), late);
+        check("...ends the program", slow.TimedOut && !slow.Running,
+              `${slow.TimedOut} ${slow.Running}`);
+        check("...and does not wait for it", watch.Elapsed < 3000, watch.Elapsed);
+
+        const token = new Cancellable();
+        const held = Exec.Open(["sh", "-c", "read x; sleep 10"]);
+        token.Cancel();
+        let cancelled = "";
+        try { held.Ask("q", token); } catch (e) { cancelled = e.message; }
+        check("a raised token asks nothing", cancelled.includes("cancelled"), cancelled);
+        held.Kill();
+
+        const quits = Exec.Open(["sh", "-c", "read x; exit 3"]);
+        let gone = "";
+        try { quits.Ask("q"); } catch (e) { gone = e.message; }
+        check("a program that ends without answering throws with its code",
+              gone.includes("without an answer (exit 3)") && quits.ExitCode === 3, gone);
+
+        const killed = Exec.Open(["cat"]);
+        eq("Kill ends one still running", killed.Kill(), true);
+        eq("...and once only", killed.Kill(), false);
+
+        let refused = "";
+        try { Exec.Open(["cat"], { Input: "x" }); } catch (e) { refused = e.message; }
+        check("Open names its options", refused.includes("has no option Input"), refused);
+        let missing = "";
+        try { Exec.Open(["/no/such/program"]); } catch (e) { missing = e.message; }
+        check("a program not found throws at Open", missing.includes("no such file"), missing);
+    }
+
     testExecWait() {
         const r = Exec.Wait(["sh", "-c", "echo hola; exit 0"]);
         eq("ExitCode of one that worked", r.ExitCode, 0);
@@ -37570,6 +37639,22 @@ function Main() {
                 next();
             };
             t.Start({ mode: "exec" });
+        });
+
+        steps.push(() => {
+            const t = new TaskWork();
+
+            t.Error = (m) => fail(`open errored: ${m}`);
+            t.Done  = (r) => {
+                if (Environment.OS !== "Windows")
+                    eq("a worker asks a kept program in place", r.said.join(","), "uno,dos,tres");
+                eq("...closes it with its exit code", r.code, 0);
+                check("...and a call past its Timeout ends the program",
+                      r.stopped.includes("no answer in 300 ms") && r.running === false,
+                      r.stopped);
+                next();
+            };
+            t.Start({ mode: "open" });
         });
 
         steps.push(() => {

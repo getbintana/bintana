@@ -4397,6 +4397,657 @@ static JSValue sys_exec_wait(JSContext *ctx, JSValueConst this_val,
     return result;
 }
 
+/* ------------------------------------------------------------ Exec.Open */
+
+/*
+ * Exec.Open: a child spoken to one line at a time, and waited for.
+ *
+ * The third spelling, for the case the other two make slow or impossible: a
+ * program that answers questions -- a computer-algebra server, a language
+ * server, `bc` -- asked many times in a row by code that needs each answer
+ * before it asks the next.  `Exec.Wait` per question starts a process per
+ * question (some milliseconds each, and a solver asks hundreds); `Exec.Run`
+ * keeps one alive but answers through callbacks on the main loop, which a
+ * `Task` does not have.  This keeps one alive and answers in place, in the
+ * window and in a task alike.
+ *
+ * **Each session has a main context of its own**, as `Exec.Wait` has for one
+ * call: the reads and writes are asynchronous on it, and a call iterates it
+ * until its line arrives, its deadline passes or its cancellable is raised --
+ * so a wait can end, and no handler of the application's runs inside it.
+ * The context is pushed as the thread's default around the spawn and around
+ * each call, since GIO attaches what it starts to the thread-default one.
+ *
+ * **A call that does not end in time ends the child.** The protocol is a line
+ * asked, a line answered; an answer that arrives after the caller gave up
+ * would be read as the answer to the next question.  So a `Timeout`, a raised
+ * `Cancellable` or a task's `Stop` kill the child (its whole group, as
+ * `Exec.Wait`'s timeout does) and the session is over: `Running` false, and
+ * the next call throws.  The caller opens another.
+ *
+ * stderr is not read: a protocol speaks on stdout, and a stream nobody reads
+ * would fill and block the child.  It is silenced.
+ */
+typedef struct {
+    GSubprocess      *proc;
+    GMainContext     *priv;
+    GOutputStream    *in;
+    GDataInputStream *out;
+    pid_t             pid;
+#ifdef G_OS_WIN32
+    HANDLE            win_job;
+#endif
+    unsigned          timeout;     /* a call's, unless it asks for its own */
+    unsigned          kill_after;
+    bool              ended;       /* killed, timed out, or its output ended */
+    bool              timed_out;
+    bool              input_closed;
+    bool              exit_known;
+    int               exit_code;   /* -1 for a child ended by a signal */
+} ExecSession;
+
+static JSClassID exec_session_class_id;
+
+static bool session_wait_exit(ExecSession *s, unsigned ms);
+
+/* The child and its group ended, now: a deadline passed, a token was raised,
+ * or the session is going away with the child still in it. */
+static void session_kill(ExecSession *s)
+{
+    if (!s->proc || s->exit_known)
+        return;
+#ifdef G_OS_WIN32
+    if (s->win_job)
+        exec_win_job_kill(s->win_job);
+    else
+        exec_signal_group(s->proc, s->pid, true);
+#else
+    exec_signal_group(s->proc, s->pid, true);
+#endif
+    s->ended = true;
+}
+
+typedef struct {
+    bool    done;
+    GError *err;
+} SessionWait;
+
+static void on_session_exit(GObject *src, GAsyncResult *res, gpointer data)
+{
+    SessionWait *w = data;
+
+    g_subprocess_wait_finish(G_SUBPROCESS(src), res, &w->err);
+    w->done = true;
+}
+
+/* Waits up to `ms` (0 for no deadline) for the child to be gone, and keeps
+ * its status.  The caller has pushed the session's context. */
+static bool session_wait_exit(ExecSession *s, unsigned ms)
+{
+    if (s->exit_known)
+        return true;
+    SessionWait w = { false, NULL };
+
+    g_subprocess_wait_async(s->proc, NULL, on_session_exit, &w);
+    if (!exec_wait_until(s->priv, &w.done, ms))
+        return false;               /* the operation goes when the context does */
+    g_clear_error(&w.err);
+    s->exit_known = true;
+    s->ended = true;
+    s->exit_code = g_subprocess_get_if_exited(s->proc)
+                 ? g_subprocess_get_exit_status(s->proc) : -1;
+    return true;
+}
+
+static void session_finalizer(JSRuntime *rt, JSValue val)
+{
+    ExecSession *s = JS_GetOpaque(val, exec_session_class_id);
+
+    (void)rt;
+    if (!s)
+        return;
+    /* A session dropped with its child alive takes the child with it: a
+     * server nobody can speak to any more is only a process to leak. */
+    if (s->proc && !s->exit_known) {
+        g_main_context_push_thread_default(s->priv);
+        session_kill(s);
+        session_wait_exit(s, 1000);
+        g_main_context_pop_thread_default(s->priv);
+    }
+#ifdef G_OS_WIN32
+    if (s->win_job)
+        CloseHandle(s->win_job);
+#endif
+    g_clear_object(&s->out);
+    g_clear_object(&s->in);
+    g_clear_object(&s->proc);
+    /* An operation still on the context (a wait the finalizer gave up on)
+     * holds its own references; iterating once more lets it go. */
+    while (g_main_context_iteration(s->priv, FALSE)) {}
+    g_main_context_unref(s->priv);
+    g_free(s);
+}
+
+static JSClassDef exec_session_class = {
+    "Session",
+    .finalizer = session_finalizer,
+};
+
+static ExecSession *session_of(JSContext *ctx, JSValueConst this_val, const char *who)
+{
+    ExecSession *s = JS_GetOpaque(this_val, exec_session_class_id);
+
+    if (!s)
+        JS_ThrowTypeError(ctx, "%s: not a session from Exec.Open", who);
+    return s;
+}
+
+typedef struct {
+    bool    done;
+    char   *line;
+    GError *err;
+} SessionRead;
+
+static void on_session_line(GObject *src, GAsyncResult *res, gpointer data)
+{
+    SessionRead *r = data;
+    gsize        len = 0;
+
+    r->line = g_data_input_stream_read_line_finish(G_DATA_INPUT_STREAM(src), res, &len,
+                                                   &r->err);
+    r->done = true;
+}
+
+static void on_session_written(GObject *src, GAsyncResult *res, gpointer data)
+{
+    SessionWait *w = data;
+
+    g_output_stream_write_all_finish(G_OUTPUT_STREAM(src), res, NULL, &w->err);
+    w->done = true;
+}
+
+/* Milliseconds left before `deadline` (monotonic microseconds, 0 for none):
+ * at least 1, so a deadline just passed still runs one turn. */
+static unsigned session_left(gint64 deadline)
+{
+    if (!deadline)
+        return 0;
+    gint64 left = (deadline - g_get_monotonic_time()) / 1000;
+
+    return left < 1 ? 1 : (unsigned)left;
+}
+
+/*
+ * One exchange: `text` written (when not NULL; a newline added when it has
+ * none), then a line read (when `read`), within `timeout` ms in all (0 for no
+ * deadline) and until `cancel` is raised.  Answers the line as a string, or
+ * `undefined` when nothing was to be read, or throws -- and a timeout or a
+ * cancel ends the child first, since the answer it owes would otherwise be read
+ * as the next one's.
+ */
+static JSValue session_exchange(JSContext *ctx, ExecSession *s, const char *who,
+                                const char *text, bool read, unsigned timeout,
+                                GCancellable *cancel)
+{
+    if (s->ended)
+        return JS_ThrowPlainError(ctx, "%s: the program has ended%s", who,
+                                  s->timed_out ? " (it did not answer in time)" : "");
+    if (text && s->input_closed)
+        return JS_ThrowPlainError(ctx, "%s: its input is closed", who);
+    if (cancel && g_cancellable_is_cancelled(cancel))
+        return JS_ThrowPlainError(ctx, "%s failed: the operation was cancelled", who);
+
+    g_main_context_push_thread_default(s->priv);
+    GCancellable *mine = g_cancellable_new();
+    gulong        link = cancel ? bta_cancellable_link(cancel, mine) : 0;
+    gint64        deadline = timeout ? g_get_monotonic_time() + (gint64)timeout * 1000 : 0;
+    bool          late = false;
+    GError       *err  = NULL;
+    char         *line = NULL;
+    char         *sent = NULL;
+
+    if (text) {
+        size_t n = strlen(text);
+
+        sent = (n && text[n - 1] == '\n') ? g_strdup(text) : g_strconcat(text, "\n", NULL);
+        SessionWait w = { false, NULL };
+
+        g_output_stream_write_all_async(s->in, sent, strlen(sent), G_PRIORITY_DEFAULT,
+                                        mine, on_session_written, &w);
+        if (!exec_wait_until(s->priv, &w.done, session_left(deadline))) {
+            late = true;
+            g_cancellable_cancel(mine);
+            exec_wait_until(s->priv, &w.done, 0);
+        }
+        err = w.err;
+    }
+    if (read && !late && !err) {
+        SessionRead r = { false, NULL, NULL };
+
+        g_data_input_stream_read_line_async(s->out, G_PRIORITY_DEFAULT, mine,
+                                            on_session_line, &r);
+        if (!exec_wait_until(s->priv, &r.done, session_left(deadline))) {
+            late = true;
+            g_cancellable_cancel(mine);
+            exec_wait_until(s->priv, &r.done, 0);
+        }
+        line = r.line;
+        err  = r.err;
+    }
+    bool cancelled = !late && err && g_error_matches(err, G_IO_ERROR, G_IO_ERROR_CANCELLED);
+    bool ended_out = read && !late && !err && !line;
+
+    if (late || cancelled) {
+        s->timed_out = late;
+        session_kill(s);
+        session_wait_exit(s, s->kill_after);
+    } else if (ended_out || err) {
+        /* its output ended (or a pipe broke): it is gone or going */
+        s->ended = true;
+        session_wait_exit(s, s->kill_after);
+    }
+    if (link)
+        g_cancellable_disconnect(cancel, link);
+    g_object_unref(mine);
+    g_main_context_pop_thread_default(s->priv);
+    g_free(sent);
+
+    JSValue out;
+    if (late) {
+        out = JS_ThrowPlainError(ctx, "%s: no answer in %u ms; the program was ended",
+                                 who, timeout);
+    } else if (cancelled) {
+        out = JS_ThrowPlainError(ctx, "%s failed: the operation was cancelled", who);
+    } else if (ended_out) {
+        if (s->exit_known && s->exit_code >= 0)
+            out = JS_ThrowPlainError(ctx, "%s: the program ended without an answer (exit %d)",
+                                     who, s->exit_code);
+        else
+            out = JS_ThrowPlainError(ctx, "%s: the program ended without an answer", who);
+    } else if (err) {
+        out = JS_ThrowPlainError(ctx, "%s failed: %s", who, bta_gerror_text(err));
+    } else if (read) {
+        /* a line ends at \n; a Windows child's \r goes with it */
+        size_t n = strlen(line);
+
+        if (n && line[n - 1] == '\r')
+            line[n - 1] = '\0';
+        out = JS_NewString(ctx, line);
+    } else {
+        out = JS_UNDEFINED;
+    }
+    g_clear_error(&err);
+    g_free(line);
+    return out;
+}
+
+/* A call's own `Timeout`, from `{ Timeout }` in the options slot, or the
+ * session's. */
+static bool session_timeout(JSContext *ctx, ExecSession *s, int argc, JSValueConst *argv,
+                            int at, const char *member, unsigned *out)
+{
+    *out = s->timeout;
+    if (argc <= at || JS_IsUndefined(argv[at]) || JS_IsNull(argv[at]))
+        return true;
+    if (!JS_IsObject(argv[at]) || JS_IsArray(argv[at]) || JS_IsFunction(ctx, argv[at])) {
+        JS_ThrowTypeError(ctx, "Session.%s: the options are an object, { Timeout }", member);
+        return false;
+    }
+    if (!bta_options_refuse(ctx, argv[at], "Session", member))
+        return false;
+    *out = exec_millis(ctx, argv[at], "Timeout", s->timeout);
+    return !JS_HasException(ctx);
+}
+
+static JSValue session_ask_in(JSContext *ctx, JSValueConst this_val, int argc,
+                              JSValueConst *argv, GCancellable *cancel)
+{
+    ExecSession *s = session_of(ctx, this_val, "Session.Ask");
+    unsigned     timeout;
+
+    if (!s)
+        return JS_EXCEPTION;
+    if (argc < 1 || !JS_IsString(argv[0]))
+        return JS_ThrowTypeError(ctx, "Session.Ask(text, [options]): text is a string");
+    if (!session_timeout(ctx, s, argc, argv, 1, "Ask", &timeout))
+        return JS_EXCEPTION;
+    const char *text = JS_ToCString(ctx, argv[0]);
+
+    if (!text)
+        return JS_EXCEPTION;
+    JSValue r = session_exchange(ctx, s, "Session.Ask", text, true, timeout, cancel);
+
+    JS_FreeCString(ctx, text);
+    return r;
+}
+BTA_CANCEL_SCOPED(session_ask, "Session.Ask")
+
+static JSValue session_read_in(JSContext *ctx, JSValueConst this_val, int argc,
+                               JSValueConst *argv, GCancellable *cancel)
+{
+    ExecSession *s = session_of(ctx, this_val, "Session.ReadLine");
+    unsigned     timeout;
+
+    if (!s)
+        return JS_EXCEPTION;
+    if (!session_timeout(ctx, s, argc, argv, 0, "ReadLine", &timeout))
+        return JS_EXCEPTION;
+    return session_exchange(ctx, s, "Session.ReadLine", NULL, true, timeout, cancel);
+}
+BTA_CANCEL_SCOPED(session_read, "Session.ReadLine")
+
+static JSValue session_write_in(JSContext *ctx, JSValueConst this_val, int argc,
+                                JSValueConst *argv, GCancellable *cancel)
+{
+    ExecSession *s = session_of(ctx, this_val, "Session.Write");
+
+    if (!s)
+        return JS_EXCEPTION;
+    if (argc < 1 || !JS_IsString(argv[0]))
+        return JS_ThrowTypeError(ctx, "Session.Write(text): text is a string");
+    const char *text = JS_ToCString(ctx, argv[0]);
+
+    if (!text)
+        return JS_EXCEPTION;
+    JSValue r = session_exchange(ctx, s, "Session.Write", text, false, s->timeout, cancel);
+
+    JS_FreeCString(ctx, text);
+    if (JS_IsException(r))
+        return r;
+    return JS_DupValue(ctx, this_val);
+}
+BTA_CANCEL_SCOPED(session_write, "Session.Write")
+
+static JSValue session_close_input(JSContext *ctx, JSValueConst this_val, int argc,
+                                   JSValueConst *argv)
+{
+    ExecSession *s = session_of(ctx, this_val, "Session.CloseInput");
+
+    (void)argc; (void)argv;
+    if (!s)
+        return JS_EXCEPTION;
+    if (s->input_closed || s->ended)
+        return JS_FALSE;
+    g_output_stream_close(s->in, NULL, NULL);
+    s->input_closed = true;
+    return JS_TRUE;
+}
+
+static JSValue session_close(JSContext *ctx, JSValueConst this_val, int argc,
+                             JSValueConst *argv)
+{
+    ExecSession *s = session_of(ctx, this_val, "Session.Close");
+
+    (void)argc; (void)argv;
+    if (!s)
+        return JS_EXCEPTION;
+    if (!s->input_closed && !s->ended) {
+        g_output_stream_close(s->in, NULL, NULL);
+        s->input_closed = true;
+    }
+    g_main_context_push_thread_default(s->priv);
+    if (!session_wait_exit(s, s->kill_after)) {
+        session_kill(s);
+        session_wait_exit(s, s->kill_after);
+    }
+    g_main_context_pop_thread_default(s->priv);
+    s->ended = true;
+    return s->exit_known ? JS_NewInt32(ctx, s->exit_code) : JS_NULL;
+}
+
+static JSValue session_kill_js(JSContext *ctx, JSValueConst this_val, int argc,
+                               JSValueConst *argv)
+{
+    ExecSession *s = session_of(ctx, this_val, "Session.Kill");
+
+    (void)argc; (void)argv;
+    if (!s)
+        return JS_EXCEPTION;
+    if (s->exit_known)
+        return JS_FALSE;
+    g_main_context_push_thread_default(s->priv);
+    session_kill(s);
+    session_wait_exit(s, s->kill_after);
+    g_main_context_pop_thread_default(s->priv);
+    return JS_TRUE;
+}
+
+static JSValue session_get_running(JSContext *ctx, JSValueConst this_val)
+{
+    ExecSession *s = session_of(ctx, this_val, "Session.Running");
+
+    if (!s)
+        return JS_EXCEPTION;
+    if (!s->ended && !s->exit_known) {
+        /* gone by itself since the last call: ask without waiting */
+        g_main_context_push_thread_default(s->priv);
+        while (g_main_context_iteration(s->priv, FALSE)) {}
+        g_main_context_pop_thread_default(s->priv);
+    }
+    return JS_NewBool(ctx, !s->ended && !s->exit_known &&
+                           g_subprocess_get_identifier(s->proc) != NULL);
+}
+
+static JSValue session_get_exit(JSContext *ctx, JSValueConst this_val)
+{
+    ExecSession *s = session_of(ctx, this_val, "Session.ExitCode");
+
+    if (!s)
+        return JS_EXCEPTION;
+    return s->exit_known ? JS_NewInt32(ctx, s->exit_code) : JS_NULL;
+}
+
+static JSValue session_get_pid(JSContext *ctx, JSValueConst this_val)
+{
+    ExecSession *s = session_of(ctx, this_val, "Session.ProcessId");
+
+    if (!s)
+        return JS_EXCEPTION;
+    return JS_NewInt32(ctx, (int32_t)s->pid);
+}
+
+static JSValue session_get_timed_out(JSContext *ctx, JSValueConst this_val)
+{
+    ExecSession *s = session_of(ctx, this_val, "Session.TimedOut");
+
+    if (!s)
+        return JS_EXCEPTION;
+    return JS_NewBool(ctx, s->timed_out);
+}
+
+/* type Session */
+static const JSCFunctionListEntry exec_session_funcs[] = {
+    /* Ask(text, [options], [cancellable]) -> string
+     *   writes `text` as a line (a newline added when it has none) and waits
+     *   for the line the program answers, which it returns without its
+     *   newline. Within the session's `Timeout` or the call's own; one not met,
+     *   a raised `Cancellable` or a task's `Stop` **end the program**, since
+     *   its late answer would be read as the next question's, and throw. A
+     *   program whose output ends without an answer throws with its exit code
+     *   @options Timeout
+     */
+    JS_CFUNC_DEF("Ask", 3, session_ask),
+    /* Write(text, [cancellable]) -> Session
+     *   writes `text` as a line and reads nothing: for a program that is told
+     *   things before it is asked. Answers the session
+     */
+    JS_CFUNC_DEF("Write", 2, session_write),
+    /* ReadLine([options], [cancellable]) -> string
+     *   waits for the next line the program prints, as `Ask` does after its
+     *   question: for a greeting, or a second line of one answer
+     *   @options Timeout
+     */
+    JS_CFUNC_DEF("ReadLine", 2, session_read),
+    /* CloseInput() -> bool
+     *   the end of the program's input, which tells one that reads until it
+     *   ends to finish; answers whether there was still an input to close
+     */
+    JS_CFUNC_DEF("CloseInput", 0, session_close_input),
+    /* Close() -> number
+     *   closes the program's input and waits for it to end -- `KillAfter` ms,
+     *   then ends it -- and answers its exit code (`-1` for one ended by a
+     *   signal). The way to finish a session; one that is dropped ends its
+     *   program when it is collected
+     */
+    JS_CFUNC_DEF("Close", 0, session_close),
+    /* Kill() -> bool
+     *   ends the program and its group now; answers whether it was still
+     *   running
+     */
+    JS_CFUNC_DEF("Kill", 0, session_kill_js),
+    /* Running
+     *   whether the program is still there to be asked
+     */
+    JS_CGETSET_DEF("Running", session_get_running, NULL),
+    /* ExitCode
+     *   its exit code once it has ended, `-1` for a signal; `null` before
+     */
+    JS_CGETSET_DEF("ExitCode", session_get_exit, NULL),
+    /* ProcessId
+     *   the program's process id (on Windows, `bintana-exec.exe`'s, the head
+     *   of its group)
+     */
+    JS_CGETSET_DEF("ProcessId", session_get_pid, NULL),
+    /* TimedOut
+     *   whether a call's deadline is what ended it
+     */
+    JS_CGETSET_DEF("TimedOut", session_get_timed_out, NULL),
+};
+
+static JSValue sys_exec_open(JSContext *ctx, JSValueConst this_val,
+                             int argc, JSValueConst *argv)
+{
+    (void)this_val;
+    if (argc < 1 || !JS_IsArray(argv[0]))
+        return JS_ThrowTypeError(ctx, "Exec.Open(argv, [options]): argv must be an array");
+
+    JSValueConst opts = JS_UNDEFINED;
+    if (argc > 1 && JS_IsObject(argv[1]) && !JS_IsArray(argv[1]) &&
+        !JS_IsFunction(ctx, argv[1])) {
+        opts = argv[1];
+    } else if (argc > 1 && !JS_IsUndefined(argv[1]) && !JS_IsNull(argv[1])) {
+        return JS_ThrowTypeError(ctx,
+            "Exec.Open(argv, [options]): the second argument is the options object");
+    }
+    if (!bta_cancellable_not_option(ctx, opts, "Exec.Open") ||
+        !bta_options_refuse(ctx, opts, "Exec", "Open"))
+        return JS_EXCEPTION;
+
+    GPtrArray *args = exec_build_argv(ctx, argv[0], "Exec.Open");
+    if (!args)
+        return JS_EXCEPTION;
+    if (!exec_use_helper(ctx, opts, args, "Exec.Open")) {
+        g_ptr_array_unref(args);
+        return JS_EXCEPTION;
+    }
+    unsigned timeout    = exec_millis(ctx, opts, "Timeout", BTA_WAIT_DEFAULT);
+    unsigned kill_after = exec_millis(ctx, opts, "KillAfter", EXEC_KILL_AFTER);
+
+    /* Pushed before the spawn, as Exec.Wait's: GSubprocess takes the
+     * thread-default context when it is made, and its child watch with it. */
+    GMainContext *priv = g_main_context_new();
+    g_main_context_push_thread_default(priv);
+
+    int pid_fd = -1;
+    GSubprocessLauncher *launcher = exec_launcher(ctx, opts, true, &pid_fd);
+
+    if (!launcher) {
+        g_ptr_array_unref(args);
+        g_main_context_pop_thread_default(priv);
+        g_main_context_unref(priv);
+        return JS_EXCEPTION;
+    }
+    /* stdin and stdout are the protocol; stderr, read by nobody, would fill
+     * and block the child */
+    GSubprocessFlags flags = G_SUBPROCESS_FLAGS_STDIN_PIPE | G_SUBPROCESS_FLAGS_STDOUT_PIPE |
+                             G_SUBPROCESS_FLAGS_STDERR_SILENCE;
+#if !defined(G_OS_WIN32) && GLIB_CHECK_VERSION(2, 72, 0)
+    flags |= G_SUBPROCESS_FLAGS_SEARCH_PATH_FROM_ENVP;
+#endif
+    g_subprocess_launcher_set_flags(launcher, flags);
+
+    if (bta_task_hard_cancellable(ctx) &&
+        g_cancellable_is_cancelled(bta_task_hard_cancellable(ctx))) {
+        g_object_unref(launcher);
+        g_ptr_array_unref(args);
+        g_main_context_pop_thread_default(priv);
+        g_main_context_unref(priv);
+        if (pid_fd >= 0)
+            close(pid_fd);
+        return JS_ThrowPlainError(ctx, "Exec.Open failed: the operation was cancelled");
+    }
+
+    GError      *err  = NULL;
+    GSubprocess *proc = g_subprocess_launcher_spawnv(
+        launcher, (const gchar * const *)args->pdata, &err);
+    g_object_unref(launcher);
+    g_ptr_array_unref(args);
+    if (!proc) {
+        JSValue e = JS_ThrowPlainError(ctx, "Exec.Open failed: %s", bta_gerror_text(err));
+
+        g_clear_error(&err);
+        g_main_context_pop_thread_default(priv);
+        g_main_context_unref(priv);
+        if (pid_fd >= 0)
+            close(pid_fd);
+        return e;
+    }
+
+    ExecSession *s = g_new0(ExecSession, 1);
+    s->proc       = proc;
+    s->priv       = priv;
+    s->timeout    = timeout;
+    s->kill_after = kill_after;
+    s->exit_code  = -1;
+#ifdef G_OS_WIN32
+    const char *ident = g_subprocess_get_identifier(proc);
+    s->pid     = ident ? (pid_t)g_ascii_strtoll(ident, NULL, 10) : 0;
+    s->win_job = exec_win_job_open(s->pid);
+#else
+    s->pid = exec_pid_from(pid_fd);
+    if (s->pid <= 0) {
+        const char *ident = g_subprocess_get_identifier(proc);
+
+        s->pid = ident ? (pid_t)g_ascii_strtoll(ident, NULL, 10) : 0;
+    }
+#endif
+    s->in  = g_object_ref(g_subprocess_get_stdin_pipe(proc));
+    s->out = g_data_input_stream_new(g_subprocess_get_stdout_pipe(proc));
+    g_data_input_stream_set_newline_type(s->out, G_DATA_STREAM_NEWLINE_TYPE_LF);
+    g_main_context_pop_thread_default(priv);
+
+    JSValue obj = JS_NewObjectClass(ctx, exec_session_class_id);
+    if (JS_IsException(obj)) {
+        /* no object to own it: the session goes the way the finalizer takes it */
+        g_main_context_push_thread_default(s->priv);
+        session_kill(s);
+        session_wait_exit(s, 1000);
+        g_main_context_pop_thread_default(s->priv);
+        g_clear_object(&s->out);
+        g_clear_object(&s->in);
+        g_clear_object(&s->proc);
+        g_main_context_unref(s->priv);
+        g_free(s);
+        return obj;
+    }
+    JS_SetOpaque(obj, s);
+    return obj;
+}
+
+/* The session class, once per runtime (a task's runtime has its own). */
+static void exec_session_install(JSContext *ctx)
+{
+    JSRuntime *rt = JS_GetRuntime(ctx);
+
+    JS_NewClassID(rt, &exec_session_class_id);
+    if (!JS_IsRegisteredClass(rt, exec_session_class_id))
+        JS_NewClass(rt, exec_session_class_id, &exec_session_class);
+    JSValue proto = JS_NewObject(ctx);
+    JS_SetPropertyFunctionList(ctx, proto, exec_session_funcs,
+                               G_N_ELEMENTS(exec_session_funcs));
+    JS_SetClassProto(ctx, exec_session_class_id, proto);
+}
+
 
 /* ---------------------------------------------------------------- timers */
 
@@ -6461,6 +7112,23 @@ void bta_sys_init(JSContext *ctx, JSValue global)
      */
     JS_SetPropertyStr(ctx, exec, "Wait",
                       JS_NewCFunction(ctx, sys_exec_wait, "Wait", 3));
+    /* Open(argv, [options]) -> Session
+     *   starts a program that answers questions and keeps it: `Ask(text)`
+     *   writes a line and waits for the line it answers, in place -- in the
+     *   window and in a `Task` alike, which `Run`'s callbacks are not -- so a
+     *   caller asking hundreds of questions starts one process, not hundreds.
+     *   Also `Write`, `ReadLine`, `CloseInput`, `Close()` (its exit code),
+     *   `Kill()`, `Running`, `ExitCode`, `ProcessId`, `TimedOut`. `Timeout` is
+     *   each call's deadline, 30 s unless set (`0` waits forever); **a call that
+     *   does not end in time, is cancelled or is stopped with its task ends
+     *   the program**, since its late answer would be read as the next one's.
+     *   stderr is not read. A bare command name is looked up as `Run` and
+     *   `Wait` do
+     *   @options Directory, Environment, Timeout, KillAfter
+     */
+    JS_SetPropertyStr(ctx, exec, "Open",
+                      JS_NewCFunction(ctx, sys_exec_open, "Open", 2));
+    exec_session_install(ctx);
     JS_SetPropertyStr(ctx, global, "Exec", exec);
 
     /* The clock a duration is measured on, held by rad.js for `Stopwatch` and

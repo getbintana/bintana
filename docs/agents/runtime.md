@@ -152,6 +152,25 @@ were four different shell builtins. `HasDisplay` answers about the *environment*
 runner needs. `Environment.Set` is `export`; one child's environment is `Exec`'s
 `Environment`.
 
+**`Exec.Open` is the third spelling, and it answers in place.** `Run` keeps a
+child but answers on the main loop, which a `Task` does not have; `Wait`
+answers in place but starts a child per call (some 2-4 ms for a C++ program,
+measured with a computer-algebra server asked 279 times per paper). A
+session holds a `GMainContext` of its own, pushed as the thread default
+around the spawn and each call -- GIO attaches the child watch and the
+async reads to the thread-default context when they start -- and `Ask`
+iterates it with `exec_wait_until` until its line, its deadline or its
+token. **A call that fails to finish kills the child** rather than leaving the
+session usable: the protocol is a line asked and a line answered, and a late
+answer would be read as the next question's. stderr is
+`G_SUBPROCESS_FLAGS_STDERR_SILENCE`, set on the launcher `exec_launcher` made
+(which pipes or merges it): a stream nobody reads fills and blocks the
+child. The session is a class (`Session`, `exec_session_class_id`, its
+prototype set per context, so a task's runtime has its own) whose finalizer
+kills a child still running. `task_exec_wait_only` keeps `Open` beside
+`Wait` in a worker. Measured on Linux: 200 questions to giac-flow-server in
+97 ms in the window; 50 in a task in 9.7 ms.
+
 **`Exec`'s handle takes two verbs and no flag**: `Stop()` asks (SIGTERM), `Kill()`
 makes (SIGKILL), and both reach the child's whole **process group** — a child is
 usually a wrapper, and signalling only the wrapper is what left an X server

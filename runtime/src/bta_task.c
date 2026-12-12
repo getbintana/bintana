@@ -1329,20 +1329,24 @@ static void task_settings_readonly(JSContext *ctx, JSValue global)
     JS_FreeValue(ctx, settings);
 }
 
-/* `Exec` in a worker is `Exec.Wait` and nothing else: the callback spelling
- * attaches its sources to the main loop, which is the one thing a worker keeps
- * its hands off.  The call itself says so rather than being undefined. */
+/* `Exec` in a worker is `Exec.Wait` and `Exec.Open` and nothing else: the
+ * callback spelling attaches its sources to the main loop, which is the one
+ * thing a worker keeps its hands off, and those two iterate a context of their
+ * own.  The call itself says so rather than being undefined. */
 static JSValue task_exec_async(JSContext *ctx, JSValueConst this_val,
                                int argc, JSValueConst *argv)
 {
     return JS_ThrowTypeError(ctx, "Exec.Run: a task takes no callbacks -- use "
-                                  "Exec.Wait, which runs and answers");
+                                  "Exec.Wait, which runs and answers, or Exec.Open, "
+                                  "which keeps the program to ask");
 }
 
 static void task_exec_wait_only(JSContext *ctx, JSValue global)
 {
     JSValue exec = JS_GetPropertyStr(ctx, global, "Exec");
     JSValue wait = JS_IsObject(exec) ? JS_GetPropertyStr(ctx, exec, "Wait")
+                                     : JS_UNDEFINED;
+    JSValue open = JS_IsObject(exec) ? JS_GetPropertyStr(ctx, exec, "Open")
                                      : JS_UNDEFINED;
     JSValue only = JS_NewObject(ctx);
 
@@ -1352,6 +1356,10 @@ static void task_exec_wait_only(JSContext *ctx, JSValue global)
         JS_SetPropertyStr(ctx, only, "Wait", wait);
     else
         JS_FreeValue(ctx, wait);
+    if (!JS_IsUndefined(open))
+        JS_SetPropertyStr(ctx, only, "Open", open);
+    else
+        JS_FreeValue(ctx, open);
     JS_SetPropertyStr(ctx, global, "Exec", only);
     JS_FreeValue(ctx, exec);
 }

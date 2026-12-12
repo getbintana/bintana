@@ -11,6 +11,19 @@ three controls, a handler, a run -- and what got in the way.
 
 ### Runtime and libraries
 
+- **`Exec.Open`: a program kept and asked a line at a time, in place.**
+  `const s = Exec.Open(["bc", "-q"]); s.Ask("2^64")` writes the line and
+  answers the line the program prints, blocking the caller and nothing else
+  -- in the window and **in a `Task`**, where `Exec.Run`'s callbacks are
+  refused. For a program asked many questions in a row (a computer-algebra
+  server, a language server): one process instead of one per question, ~0.5
+  ms a question instead of a program's start. Also `Write`, `ReadLine`,
+  `CloseInput`, `Close()` (its exit code), `Kill()`, `Running`, `ExitCode`,
+  `ProcessId` and `TimedOut`. `Timeout` is each call's deadline (30 s unless
+  set, `0` waits forever, and `Ask(text, { Timeout })` its own); **a call that
+  does not end in time, is cancelled or is stopped with its task ends the
+  program**, since its late answer would be read as the next question's.
+  stderr is not read. A session dropped with its program running ends it.
 - **`Exec.Wait` no longer sleeps between events.**  It waited in turns of a
   millisecond, and a child's run is several events (its output, its end, the
   pipes' EOF): `/bin/true` took 5 ms, most of it asleep.  On Linux and macOS

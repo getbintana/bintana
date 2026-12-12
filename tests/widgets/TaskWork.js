@@ -441,6 +441,25 @@ class TaskWork extends Task {
         if (msg.mode === "privilege")
             return { can: Privilege.CanElevate, type: typeof Privilege.CanElevate };
 
+        /* A program kept and asked in place, which a task has no other way
+         * to do: `Run` answers through the main loop. */
+        if (msg.mode === "open") {
+            const s = Exec.Open(Environment.OS === "Windows"
+                                ? ["cmd", "/q", "/k", "prompt $S"] : ["cat"]);
+            const said = [];
+
+            if (Environment.OS !== "Windows")
+                for (const word of ["uno", "dos", "tres"])
+                    said.push(s.Ask(word));
+            const code = s.Close();
+            let stopped = "";
+
+            const slow = Exec.Open(TaskWork.Sleep10);
+            try { slow.Ask("q", { Timeout: 300 }); }
+            catch (e) { stopped = e.message; }
+            return { said: said, code: code, stopped: stopped, running: slow.Running };
+        }
+
         if (msg.mode === "exec") {
             const r = Exec.Wait(TaskWork.say("hi"));
             let   async = "";
