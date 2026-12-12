@@ -4002,13 +4002,52 @@ static bool exec_wait_input(JSContext *ctx, JSValueConst opts, GBytes **out)
  * GSource**: on Windows a source attached after the context's first iteration
  * was not woken by its deadline -- a grace of five seconds waited until the
  * child's pipe closed thirty seconds later -- so the grace the caller asked for
- * did not exist.  `FALSE` and a millisecond of sleep is enough for a context
- * that only carries this one operation; no JavaScript runs from here.
+ * did not exist.  There, `FALSE` and a millisecond of sleep is enough for a
+ * context that only carries this one operation; no JavaScript runs from here.
  */
+#ifndef G_OS_WIN32
+static gboolean exec_wait_wake(gpointer data)
+{
+    *(bool *)data = true; /* the deadline, whatever the clock says to the loop */
+    return G_SOURCE_REMOVE;
+}
+#endif
+
 static bool exec_wait_until(GMainContext *where, bool *done, unsigned ms)
 {
     gint64 deadline = ms ? g_get_monotonic_time() + (gint64)ms * 1000 : 0;
 
+#ifndef G_OS_WIN32
+    /*
+     * **Elsewhere the context blocks until something happens.**  A sleep of a
+     * millisecond per turn cost each event up to that millisecond, and a
+     * child's run is several events (its output, its end, the pipes'
+     * EOF): /bin/true took 5 ms, most of it asleep, and a program run once
+     * per call -- a computer-algebra server -- paid that every time.  A
+     * timeout source, attached before the first iteration, wakes the wait at
+     * the deadline; the deadline is still checked on every turn.
+     */
+    GSource *wake = NULL;
+    bool expired = false;
+    if (deadline) {
+        wake = g_timeout_source_new(ms);
+        g_source_set_callback(wake, exec_wait_wake, &expired, NULL);
+        g_source_attach(wake, where);
+    }
+    bool ok = true;
+    while (!*done) {
+        if (expired || (deadline && g_get_monotonic_time() >= deadline)) {
+            ok = false;
+            break;
+        }
+        g_main_context_iteration(where, TRUE);
+    }
+    if (wake) {
+        g_source_destroy(wake);
+        g_source_unref(wake);
+    }
+    return ok;
+#else
     while (!*done) {
         if (deadline && g_get_monotonic_time() >= deadline)
             return false;
@@ -4016,6 +4055,7 @@ static bool exec_wait_until(GMainContext *where, bool *done, unsigned ms)
         g_usleep(1000);
     }
     return true;
+#endif
 }
 
 /*
@@ -4222,10 +4262,11 @@ static JSValue sys_exec_wait(JSContext *ctx, JSValueConst this_val,
     g_bytes_unref(stdin_bytes);
 
     /*
-     * The deadline is this loop's own, not a GSource: a source attached after
-     * the context had been iterated once was not woken by its deadline on
-     * Windows, which is why the grace below never happened and a five-second
-     * `KillAfter` waited for the child's own thirty seconds.
+     * The deadline is checked by this loop itself: on Windows a source
+     * attached after the context had been iterated once was not woken by its
+     * deadline, which is why the grace below never happened and a five-second
+     * `KillAfter` waited for the child's own thirty seconds.  Elsewhere a
+     * source attached before the wait wakes it (exec_wait_until).
      */
     bool late = !exec_wait_until(priv, &w.done, timeout);
 

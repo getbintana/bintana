@@ -11,6 +11,13 @@ three controls, a handler, a run -- and what got in the way.
 
 ### Runtime and libraries
 
+- **`Exec.Wait` no longer sleeps between events.**  It waited in turns of a
+  millisecond, and a child's run is several events (its output, its end, the
+  pipes' EOF): `/bin/true` took 5 ms, most of it asleep.  On Linux and macOS
+  the wait now blocks until something happens, and a timeout source wakes it
+  at the deadline: `/bin/true` takes 1.7 ms, and a program run once per call
+  (a computer-algebra server) saves 5 ms a call.  Windows keeps the old loop,
+  where a source attached late was not woken by its deadline.
 - **`BigFloat`: floating point at the bits asked for, rounded the way asked
   for.** `new BigFloat("0.1", 256)`, then `Add`, `Sub`, `Mul`, `Div`, `Pow`,
   `Sqrt`, `Exp`, `Log`, the trigonometric functions and their inverses,
