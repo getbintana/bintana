@@ -237,6 +237,19 @@ if(NOT WIN32)
     target_link_libraries(quickjs PUBLIC ${M_LIB} pthread)
 endif()
 
+# libbf, Fabrice Bellard's arbitrary precision floating point (MIT), the
+# arithmetic behind `BigFloat` (bta_bigfloat.c).  quickjs-ng dropped it in
+# 2025 when it rewrote BigInt; this is its last version there, unchanged.  It
+# needs QuickJS's `cutils.h` and nothing else.  See vendor/libbf/README.md.
+add_library(libbf STATIC vendor/libbf/libbf.c)
+target_include_directories(libbf PUBLIC ${CMAKE_SOURCE_DIR}/vendor/libbf
+                                 PRIVATE ${CMAKE_SOURCE_DIR}/vendor/quickjs)
+target_compile_definitions(libbf PRIVATE _GNU_SOURCE)
+target_compile_options(libbf PRIVATE -w)
+if(NOT WIN32)
+    target_link_libraries(libbf PUBLIC ${M_LIB})
+endif()
+
 # ------------------------------------------------------------- JS prelude ---
 # rad.js is baked into the binary so the runtime is a single self-contained
 # executable; regenerating is part of the build.
@@ -454,6 +467,7 @@ add_executable(${BTA_GUI_TARGET}
     runtime/src/bta_bytes.c
     runtime/src/bta_bitmap.c
     runtime/src/bta_decimal.c
+    runtime/src/bta_bigfloat.c
     runtime/src/bta_day.c
     runtime/src/bta_zone.c
     runtime/src/bta_form.c
@@ -541,7 +555,7 @@ target_include_directories(${BTA_GUI_TARGET} PRIVATE
     ${CMAKE_SOURCE_DIR}/runtime/include
     ${CMAKE_BINARY_DIR}/generated
 )
-target_link_libraries(${BTA_GUI_TARGET} PRIVATE quickjs PkgConfig::GTK4 PkgConfig::GTKSOURCE
+target_link_libraries(${BTA_GUI_TARGET} PRIVATE quickjs libbf PkgConfig::GTK4 PkgConfig::GTKSOURCE
                                        PkgConfig::GMODULE)
 if(LIBSPELLING_FOUND)
     target_link_libraries(${BTA_GUI_TARGET} PRIVATE PkgConfig::LIBSPELLING)
@@ -872,6 +886,7 @@ set(BTA_HEADLESS_SOURCES
         runtime/src/bta_xml.c
         runtime/src/bta_network.c
         runtime/src/bta_decimal.c
+        runtime/src/bta_bigfloat.c
         runtime/src/bta_day.c
         runtime/src/bta_zone.c
         runtime/src/bta_bytes.c
@@ -970,7 +985,7 @@ set(BTA_HEADLESS_SOURCES
     # toolkit-free metadata link. A `bintana check` built with `--target
     # bintana` alone says the document is not installed, which is true.
     target_link_libraries(bintana PRIVATE
-        quickjs PkgConfig::GLIBCORE PkgConfig::GMODULE)
+        quickjs libbf PkgConfig::GLIBCORE PkgConfig::GMODULE)
     bta_link_console_libraries(bintana)
     if(NOT WIN32)
         target_link_libraries(bintana PRIVATE PkgConfig::GIOUNIX)
@@ -1259,6 +1274,8 @@ install(FILES README.md CHANGELOG.md LICENSE THIRD-PARTY-NOTICES.md
 # file ships a notice it does not give.
 install(FILES vendor/quickjs/LICENSE DESTINATION ${CMAKE_INSTALL_DOCDIR}
         RENAME LICENSE-QuickJS)
+install(FILES vendor/libbf/LICENSE DESTINATION ${CMAKE_INSTALL_DOCDIR}
+        RENAME LICENSE-libbf)
 
 # And the same notices under `share/licenses`, **outside `share/doc`**, because
 # the Flatpak BaseApp cleans that directory away and the Windows setup carries
@@ -1269,6 +1286,9 @@ install(FILES LICENSE DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/bintana
 install(FILES vendor/quickjs/LICENSE
         DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/bintana
         RENAME LICENSE-QuickJS)
+install(FILES vendor/libbf/LICENSE
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/bintana
+        RENAME LICENSE-libbf)
 install(FILES THIRD-PARTY-NOTICES.md
         DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/bintana)
 

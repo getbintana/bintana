@@ -11,6 +11,19 @@ three controls, a handler, a run -- and what got in the way.
 
 ### Runtime and libraries
 
+- **`BigFloat`: floating point at the bits asked for, rounded the way asked
+  for.** `new BigFloat("0.1", 256)`, then `Add`, `Sub`, `Mul`, `Div`, `Pow`,
+  `Sqrt`, `Exp`, `Log`, the trigonometric functions and their inverses,
+  `BigFloat.Pi` -- each one **correctly rounded**, in `"Even"` (the default),
+  `"Away"`, `"Zero"`, `"Up"` or `"Down"`, the names `Decimal` uses. `Down` and
+  `Up` are the two ends of an interval that holds the exact answer, which is
+  what a calculation needs to know its digits are right: `1 - cos(1e-8)` is
+  `5e-17` here and `0` in a double. A value is 128 bits unless asked (up to
+  65536), reads a number exactly and a text at its bits, and writes itself with
+  `ToText([digits], [how])` and `ToNumber([how])`. **No operators**: `x + 1`
+  throws rather than joining texts; the operations are methods. A value works
+  in a `Task` but does not cross one -- its text does. The arithmetic is
+  Bellard's libbf (MIT, `vendor/libbf`), which QuickJS carried until 2025.
 - **A `Flow` no longer scrolls itself.** It is the wrapping and nothing else,
   so a page that needs a scroll puts a `Scroller` around it -- one for the
   page, not one per section. The IDE's palette and the factory's gallery are

@@ -196,6 +196,17 @@ The traps and decisions of this area, each with what it cost and the rule it lef
 
 ## Numbers, JSON and bytes
 
+- **`BigFloat` keeps one libbf context per runtime, and a runtime finalizer
+  frees it.** libbf caches pi and log 2 in its context and is not thread safe,
+  and a `Task` is another runtime on another thread. The constructor and
+  `BigFloat.Pi` reach the context through their function data (a holder object
+  whose class has no finalizer); a value reaches it through its own `bf_t`.
+  It is freed by `JS_AddRuntimeFinalizer`, which `JS_FreeRuntime` runs after
+  the last object -- freeing it with the holder would free it before the values
+  the same final collection deletes. Two smaller ones: a function made with
+  `JS_NewCFunctionData` has no `name` (`BigFloat.name` was `""` until it was
+  defined), and `bf_atof` reads `0x1.8p+1` only with radix 0, which still
+  means ten for everything else.
 - **`g_ascii_dtostr` is not the shortest text of a double; it is `%.17g`.**
   `dec_from` said it was, in a comment, and read every plain number through
   it -- so `0.2` reached `Decimal` as `0.20000000000000001` and

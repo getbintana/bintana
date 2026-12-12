@@ -2156,6 +2156,10 @@ const char *bta_locale_language(void);
  * the JS_SetArithHandler patch in vendor/quickjs. */
 void bta_decimal_init(JSContext *ctx, JSValue global);
 
+/* bta_bigfloat.c: `BigFloat`, binary floating point at the bits asked for and
+ * correctly rounded in the mode asked for, over libbf (vendor/libbf). */
+void bta_bigfloat_init(JSContext *ctx, JSValue global);
+
 /*
  * `Connection` -- the base class every driver's connections inherit from, whose
  * prototype rad.js hangs `Table` on -- and `Database`, the object a driver adds

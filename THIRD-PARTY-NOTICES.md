@@ -11,6 +11,13 @@ does not yet do about it**.
 `LICENSE-QuickJS` beside `LICENSE`, and under `share/licenses/bintana`, so it
 travels with every binary that embeds the engine.
 
+## libbf
+
+`vendor/libbf` is Fabrice Bellard's arbitrary precision floating point library,
+MIT, the arithmetic behind `BigFloat`. It is compiled into the runtime, so its
+notice is installed as `LICENSE-libbf` beside `LICENSE` and under
+`share/licenses/bintana`, like QuickJS's.
+
 ## Linux and Flatpak
 
 The Linux tarball and the Flatpak BaseApp link against the distribution's

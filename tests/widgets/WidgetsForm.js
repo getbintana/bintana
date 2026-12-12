@@ -764,7 +764,7 @@ const TESTS = [
     "Modules", "FreeNames", "Imports", "Records", "DataBinding", "SettableCache",
     "Time", "Zone",
     "Stopwatch", "UndoStack", "TestEq", "Network", "Sockets", "SerialPort", "Udp", "WebSocket", "Inhibit",
-    "Shortcut", "ButtonEllipsize", "ListItemsKeepIndex", "IconFolders", "Decimal", "FieldDecimal",
+    "Shortcut", "ButtonEllipsize", "ListItemsKeepIndex", "IconFolders", "Decimal", "BigFloat", "FieldDecimal",
     /* Early on purpose: they show windows of their own, and the pushed-surface
      * assertions in the async tail measure a form on the frame it settles. See
      * the note below. */
@@ -29684,6 +29684,94 @@ export class FileChild extends Form {
            Runtime.Replacements()["Decimal.Number"], "ToNumber(), on the decimal: d.ToNumber()");
     }
 
+    /* --- BigFloat ----------------------------------------------------------- */
+    testBigFloat() {
+        /* --- the digits a double loses --- */
+        const one = new BigFloat(1);
+        eq("1 - cos(1e-8), which a double answers 0",
+           one.Sub(new BigFloat("1e-8").Cos()).ToText(6), "5.00000e-17");
+        eq("pi to thirty digits", BigFloat.Pi(256).ToText(30),
+           "3.14159265358979323846264338328");
+        eq("e, at the 128 bits a value has unless asked",
+           one.Exp().ToText(), "2.71828182845904523536028747135266249776");
+        eq("sqrt(2) to fifty", new BigFloat(2, 200).Sqrt().ToText(50),
+           "1.4142135623730950488016887242096980785696718753769");
+        eq("sin(1e22), correctly reduced", new BigFloat("1e22").Sin().ToText(15),
+           "-0.852200849767189");
+        eq("an exponent past a double's", new BigFloat(1000).Exp().ToText(10),
+           "1.970071114e+434");
+
+        /* --- what goes in --- */
+        eq("a text is read at the bits asked", new BigFloat("0.1").ToText(), "0.1");
+        eq("a number is read exactly, as the double it is",
+           new BigFloat(0.1).ToText(20), "0.10000000000000000555");
+        eq("hexadecimal, which writes a value exactly",
+           new BigFloat("0x1.8p+1").ToText(), "3");
+        eq("Infinity and spaces", new BigFloat(" -Infinity ").ToText(), "-Infinity");
+        eq("nothing is zero", new BigFloat().Sign, 0);
+        eq("another BigFloat keeps its bits", new BigFloat(new BigFloat(1, 300)).Bits, 300);
+        throws("a text that is not a number", () => new BigFloat("1.5x"));
+        throws("bits out of range", () => new BigFloat(1, 1));
+        throws("a rounding that is not one of the five", () => new BigFloat("0.1", 64, "Nearest"));
+        throws("an object", () => new BigFloat({}));
+
+        /* --- bits --- */
+        eq("128 unless asked", one.Bits, 128);
+        eq("an operation keeps the larger", new BigFloat(1, 300).Add(new BigFloat(1, 500)).Bits, 500);
+        eq("...and a number counts as 53", new BigFloat(1, 20).Add(1).Bits, 53);
+        eq("...unless the call says", one.Add(1, 64).Bits, 64);
+
+        /* --- rounding: the two ends of an interval --- */
+        const lo = new BigFloat("0.1", 64, "Down");
+        const hi = new BigFloat("0.1", 64, "Up");
+        eq("a tenth rounded down is below it", lo.Compare(new BigFloat("0.1", 1000)), -1);
+        eq("...and rounded up, above", hi.Compare(new BigFloat("0.1", 1000)), 1);
+        check("pi Down and Up hold pi",
+              BigFloat.Pi(64, "Down").Compare(BigFloat.Pi(512)) < 0 &&
+              BigFloat.Pi(64, "Up").Compare(BigFloat.Pi(512)) > 0);
+        check("exp(1) Down and Up hold e",
+              one.Exp(64, "Down").Compare(one.Exp(512)) < 0 &&
+              one.Exp(64, "Up").Compare(one.Exp(512)) > 0);
+        eq("the double below a tenth", new BigFloat("0.1", 200).ToNumber("Down"), 0.09999999999999999);
+        eq("...and above", new BigFloat("0.1", 200).ToNumber("Up"), 0.1);
+        eq("Round: Away, Even, Zero, Up, Down of -2.5",
+           ["Away", "Even", "Zero", "Up", "Down"]
+               .map((how) => new BigFloat("-2.5").Round(how).ToText()).join(","),
+           "-3,-2,-2,-2,-3");
+        eq("Round is Away unless asked", new BigFloat("2.5").Round().ToText(), "3");
+
+        /* --- what a double does at the edges, it does too --- */
+        eq("by zero, an infinity", one.Div(0).ToText(), "Infinity");
+        eq("zero by zero, NaN", new BigFloat(0).Div(0).IsNaN, true);
+        eq("a negative square root is NaN, not a throw", new BigFloat(-1).Sqrt().IsNaN, true);
+        eq("...whose Sign is NaN", Number.isNaN(new BigFloat(-1).Sqrt().Sign), true);
+        eq("log 0", new BigFloat(0).Log().ToText(), "-Infinity");
+        eq("IsFinite", one.Div(0).IsFinite, false);
+        eq("Neg and Abs are exact", new BigFloat("-0.5").Abs().Neg().ToText(), "-0.5");
+        eq("atan2(1, -1) is 3/4 pi", one.Atan2(-1).ToText(20), "2.3561944901923449288");
+
+        /* --- comparing --- */
+        eq("Compare", `${one.Compare(2)} ${one.Compare(one)} ${one.Compare(0)}`, "-1 0 1");
+        eq("a text tenth is not the double tenth", new BigFloat("0.1").Compare(0.1), -1);
+        eq("Equals across bits", new BigFloat(1, 64).Equals(new BigFloat(1, 512)), true);
+        eq("NaN equals nothing", new BigFloat(NaN).Equals(new BigFloat(NaN)), false);
+        eq("...and compares as NaN", Number.isNaN(new BigFloat(NaN).Compare(1)), true);
+
+        /* --- what comes out --- */
+        eq("digits fill with an exponent", new BigFloat("123456789").ToText(3), "1.23e+8");
+        eq("...or not", new BigFloat("0.000012345").ToText(3), "0.0000123");
+        eq("String() is the shortest text", String(new BigFloat("1.5")), "1.5");
+        eq("a template too", `${new BigFloat("2.25")}`, "2.25");
+        eq("JSON writes the digits", JSON.stringify({ x: new BigFloat("2.25") }), '{"x":"2.25"}');
+
+        /* --- no operators, so no silent text --- */
+        throws("x + 1 is refused, not a concatenation", () => new BigFloat(1) + 1);
+        throws("...and x * 2", () => new BigFloat(1) * 2);
+        throws("an operand is a BigFloat or a number", () => one.Add("1"));
+        eq("instanceof", one instanceof BigFloat, true);
+        eq("its name", BigFloat.name, "BigFloat");
+    }
+
     /* --- Field.Decimal ------------------------------------------------------ */
     testFieldDecimal() {
         const item = new Priced({ Name: "Tornillo", Price: "19.9", Weight: 0.5 });
@@ -37224,6 +37312,26 @@ function Main() {
                 next();
             };
             t.Start({ mode: "exact", price: new Decimal("19.99") });
+        });
+
+        /* BigFloat in a worker: its own runtime, its own libbf context. A
+         * value does not cross; its text does. */
+        steps.push(() => {
+            const t = new TaskWork();
+
+            t.Error = (m) => fail(`bigfloat errored: ${m}`);
+            t.Done  = (r) => {
+                eq("a worker has BigFloat", r.pi, "3.14159265358979323846264338328");
+                eq("...and the text crosses back", r.root, "1.41421356237309504880");
+                next();
+            };
+            t.Start({ mode: "bigfloat", digits: 30 });
+        });
+        throws("a BigFloat does not cross", () => {
+            const t = new TaskWork();
+
+            t.Done = () => {}; t.Error = () => {};
+            t.Start({ x: new BigFloat(1) });
         });
 
         /* rad.js runs in the worker too, which is what gives it a way to walk

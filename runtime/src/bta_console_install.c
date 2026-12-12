@@ -37,6 +37,7 @@ void bta_console_install(JSContext *ctx, JSValueConst global,
 
     bta_bytes_init(ctx, global);
     bta_decimal_init(ctx, global);
+    bta_bigfloat_init(ctx, global);
     bta_day_init(ctx, global);
 
     bta_database_init(ctx, global);

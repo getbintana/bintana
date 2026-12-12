@@ -48,6 +48,11 @@ class TaskWork extends Task {
             };
         }
 
+        /* A worker runs its own runtime, with its own libbf context. */
+        if (msg.mode === "bigfloat")
+            return { pi: BigFloat.Pi(256).ToText(msg.digits),
+                     root: new BigFloat(2).Sqrt().ToText(21) };
+
         /* A zip written in a worker and read back there: the writer holds a file
          * and a temporary, and neither leaves the thread that opened it. */
         if (msg.mode === "zipwrite") {

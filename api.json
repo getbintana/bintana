@@ -13851,6 +13851,254 @@
       ]
     },
     {
+      "Name": "BigFloat",
+      "Members": [
+        {
+          "Name": "Abs",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "BigFloat",
+          "Doc": "its magnitude, exactly",
+          "Native": true
+        },
+        {
+          "Name": "Acos",
+          "Kind": "Method",
+          "Params": 2,
+          "Signature": "([bits], [how])",
+          "Returns": "BigFloat",
+          "Doc": "the arccosine in radians; outside -1..1, `NaN`",
+          "Native": true
+        },
+        {
+          "Name": "Add",
+          "Kind": "Method",
+          "Params": 3,
+          "Signature": "(x, [bits], [how])",
+          "Returns": "BigFloat",
+          "Doc": "the sum, rounded once. `x` is a `BigFloat` or a number (read exactly); `bits` defaults to the larger of the two's, `how` to `\"Even\"` -- `\"Away\"`, `\"Zero\"`, `\"Up\"` and `\"Down\"` are the others, and `Down` and `Up` give the two ends of an interval that holds the exact sum",
+          "Native": true
+        },
+        {
+          "Name": "Asin",
+          "Kind": "Method",
+          "Params": 2,
+          "Signature": "([bits], [how])",
+          "Returns": "BigFloat",
+          "Doc": "the arcsine in radians; outside -1..1, `NaN`",
+          "Native": true
+        },
+        {
+          "Name": "Atan",
+          "Kind": "Method",
+          "Params": 2,
+          "Signature": "([bits], [how])",
+          "Returns": "BigFloat",
+          "Doc": "the arctangent in radians",
+          "Native": true
+        },
+        {
+          "Name": "Atan2",
+          "Kind": "Method",
+          "Params": 3,
+          "Signature": "(x, [bits], [how])",
+          "Returns": "BigFloat",
+          "Doc": "the angle of the point (x, this), as `Math.atan2(this, x)`, in radians, correctly rounded",
+          "Native": true
+        },
+        {
+          "Name": "Bits",
+          "Kind": "ReadOnly",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the precision it was made with, and what an operation on it uses unless told otherwise: 128 unless asked",
+          "Native": true
+        },
+        {
+          "Name": "Compare",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(x)",
+          "Returns": "number",
+          "Doc": "`-1`, `0` or `1` as this is below, equal to or above `x` (a `BigFloat` or a number); `NaN` when either is",
+          "Native": true
+        },
+        {
+          "Name": "Cos",
+          "Kind": "Method",
+          "Params": 2,
+          "Signature": "([bits], [how])",
+          "Returns": "BigFloat",
+          "Doc": "the cosine, as `Sin`",
+          "Native": true
+        },
+        {
+          "Name": "Div",
+          "Kind": "Method",
+          "Params": 3,
+          "Signature": "(x, [bits], [how])",
+          "Returns": "BigFloat",
+          "Doc": "the quotient, rounded once; by zero it is an infinity, and zero by zero `NaN`, as in a double",
+          "Native": true
+        },
+        {
+          "Name": "Equals",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "(x)",
+          "Returns": "boolean",
+          "Doc": "whether the two are the same number, at any bits. **`===` compares two objects by identity**, so this is the comparison; `NaN` equals nothing",
+          "Native": true
+        },
+        {
+          "Name": "Exp",
+          "Kind": "Method",
+          "Params": 2,
+          "Signature": "([bits], [how])",
+          "Returns": "BigFloat",
+          "Doc": "e to this power, correctly rounded",
+          "Native": true
+        },
+        {
+          "Name": "IsFinite",
+          "Kind": "ReadOnly",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "whether it is a number, neither an infinity nor `NaN`",
+          "Native": true
+        },
+        {
+          "Name": "IsNaN",
+          "Kind": "ReadOnly",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "whether it is `NaN`: a square root or a logarithm of a negative number and an arcsine past 1 answer it, rather than throwing",
+          "Native": true
+        },
+        {
+          "Name": "Log",
+          "Kind": "Method",
+          "Params": 2,
+          "Signature": "([bits], [how])",
+          "Returns": "BigFloat",
+          "Doc": "the natural logarithm, correctly rounded; of zero `-Infinity`, of a negative number `NaN`",
+          "Native": true
+        },
+        {
+          "Name": "Mul",
+          "Kind": "Method",
+          "Params": 3,
+          "Signature": "(x, [bits], [how])",
+          "Returns": "BigFloat",
+          "Doc": "the product, rounded once, as `Add` rounds",
+          "Native": true
+        },
+        {
+          "Name": "Neg",
+          "Kind": "Method",
+          "Params": 0,
+          "Signature": "()",
+          "Returns": "BigFloat",
+          "Doc": "the same value with the other sign, exactly",
+          "Native": true
+        },
+        {
+          "Name": "Pi",
+          "Kind": "Static",
+          "Params": 2,
+          "Signature": "([bits], [how])",
+          "Returns": "BigFloat",
+          "Doc": "π at `bits` (128 unless asked), rounded by `how`: `\"Down\"` and `\"Up\"` are the two ends of an interval that holds it",
+          "Native": true
+        },
+        {
+          "Name": "Pow",
+          "Kind": "Method",
+          "Params": 3,
+          "Signature": "(x, [bits], [how])",
+          "Returns": "BigFloat",
+          "Doc": "this to the power `x`, correctly rounded; a negative base with a power that is not whole is `NaN`",
+          "Native": true
+        },
+        {
+          "Name": "Round",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "([how])",
+          "Returns": "BigFloat",
+          "Doc": "a whole number: `\"Away\"` (the default, a half away from zero, as `Decimal.Round`), `\"Even\"`, `\"Zero\"` (truncate), `\"Up\"` (ceiling), `\"Down\"` (floor)",
+          "Native": true
+        },
+        {
+          "Name": "Sign",
+          "Kind": "ReadOnly",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "`-1`, `0` or `1`, and `NaN` for `NaN`",
+          "Native": true
+        },
+        {
+          "Name": "Sin",
+          "Kind": "Method",
+          "Params": 2,
+          "Signature": "([bits], [how])",
+          "Returns": "BigFloat",
+          "Doc": "the sine of this many radians, correctly rounded, however large",
+          "Native": true
+        },
+        {
+          "Name": "Sqrt",
+          "Kind": "Method",
+          "Params": 2,
+          "Signature": "([bits], [how])",
+          "Returns": "BigFloat",
+          "Doc": "the square root, correctly rounded; of a negative number, `NaN`",
+          "Native": true
+        },
+        {
+          "Name": "Sub",
+          "Kind": "Method",
+          "Params": 3,
+          "Signature": "(x, [bits], [how])",
+          "Returns": "BigFloat",
+          "Doc": "the difference, rounded once, as `Add` rounds",
+          "Native": true
+        },
+        {
+          "Name": "Tan",
+          "Kind": "Method",
+          "Params": 2,
+          "Signature": "([bits], [how])",
+          "Returns": "BigFloat",
+          "Doc": "the tangent, as `Sin`",
+          "Native": true
+        },
+        {
+          "Name": "ToNumber",
+          "Kind": "Method",
+          "Params": 1,
+          "Signature": "([how])",
+          "Returns": "number",
+          "Doc": "the double it rounds to: `\"Even\"` by default, `\"Down\"` and `\"Up\"` for a double that is surely below or above it",
+          "Native": true
+        },
+        {
+          "Name": "ToText",
+          "Kind": "Method",
+          "Params": 2,
+          "Signature": "([digits], [how])",
+          "Returns": "string",
+          "Doc": "the value in decimal. With no `digits`, the fewest that read back as this value at its `Bits`; with them, that many significant digits, rounded by `how` (`\"Even\"` by default), and an exponent (`1.5e-30`) when zeros would otherwise fill them. `String(x)` and `JSON.stringify` write the first form",
+          "Native": true
+        }
+      ]
+    },
+    {
       "Name": "Bitmap",
       "Members": [
         {
