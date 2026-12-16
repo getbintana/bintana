@@ -1236,6 +1236,7 @@ void bta_form_scope_pop(JSContext *ctx)
                                g_form_scopes ? form_scope_lookup : NULL, NULL);
 }
 
+#ifndef BTA_META_ONLY
 /* One bare use, as the compiler saw it. */
 typedef struct {
     char *name;
@@ -1358,6 +1359,7 @@ JSValue bta_application_form_uses(JSContext *ctx, JSValueConst this_val,
     JS_FreeCString(ctx, cls);
     return out;
 }
+#endif /* !BTA_META_ONLY */
 
 void bta_form_scope_install(JSContext *ctx, const char *dir, GPtrArray *libs,
                             GPtrArray *sources)

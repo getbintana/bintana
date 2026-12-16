@@ -317,6 +317,13 @@ disagree.
   `sigpending` and takes the blocked signal with `sigwait`, which is what
   compiles on both unions. Linux and Windows run the same `tests/platform.sh`;
   the Windows job's is a gate beside its diagnostic windowed suites.
+- **`Source.FormUses` is not in `bintana-meta`.** Windows appends
+  `bta_form.c` to `BTA_META_SOURCES` for its class rows, and that function
+  calls `bta_compile` and `bta_modules_checking` from `bta_module.c`, which
+  the metadata host does not link — MinGW keeps every section, so it was an
+  undefined symbol there while Linux's `--gc-sections` hid it. The function
+  is compiled only outside `BTA_META_ONLY`; the metadata host never installs
+  `Source.FormUses`.
 - **The platform guards are the Windows port, and nothing here compiles them.**
   `#ifdef G_OS_WIN32` in `bta_sys.c` (`exec_signal_group`, `exec_control_fd`,
   `bta_exe_path`, `env_has_display`, `env_os`), `locale_group_double` in
