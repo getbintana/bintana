@@ -7,10 +7,22 @@ name: build and test
 
 on:
   push:
+    branches: [main]
+    tags: ["v*"]
   pull_request:
+  workflow_dispatch:
+  # Optional dependency configurations only. The three-platform core runs on
+  # every push and pull request; these Linux-only builds run nightly and on tags.
+  schedule:
+    - cron: "0 4 * * *"
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
 
     steps:
@@ -83,6 +95,9 @@ jobs:
             ./build/bintana check --strict "$project"
           done
 
+      - name: Every project checks
+        run: ./tests/check.sh
+
       - name: Test
         run: ./tests/run.sh
 
@@ -149,6 +164,7 @@ jobs:
   # submodule's full history, and every other job is content with the one commit
   # it builds.
   pin:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
 
     steps:
@@ -166,6 +182,7 @@ jobs:
   # clang and the sanitizer, so failing here says something different from
   # failing above and the two should be readable apart.
   sanitizer:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
 
     steps:
@@ -213,6 +230,7 @@ jobs:
   # relative to the executable, and a build in another directory would fail
   # twelve chart assertions for a reason that has nothing to do with VTE.
   no-vte:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-24.04
 
     steps:
@@ -275,6 +293,7 @@ jobs:
   # members, and both are asserted there. Widen it the day something else asks
   # the machine about printers.
   no-unix-print:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-24.04
 
     steps:
@@ -373,6 +392,7 @@ jobs:
   # `tests/widgets` and not the whole suite: XML reaches exactly those three
   # places and all of them are there.  Nothing else in the tree calls it.
   no-libxml:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-24.04
 
     steps:
@@ -431,6 +451,7 @@ jobs:
   # the first one, silently. The wrapper answers "no" for that one name and
   # CMake's own line is read back to prove it did.
   no-libsecret:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-24.04
 
     steps:
@@ -483,6 +504,7 @@ jobs:
   # `Probe.Pdf` does, and `testPdf` takes its one-assertion branch -- the only
   # build that proves that branch compiles.
   no-poppler:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-24.04
 
     steps:
@@ -533,6 +555,7 @@ jobs:
   # silently. The wrapper answers "no" for that one name and CMake's own line
   # is read back to prove it did.
   no-gst:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-24.04
 
     steps:
@@ -588,6 +611,7 @@ jobs:
   # silently. The wrapper answers "no" for that one name and CMake's own line is
   # read back to prove it did.
   no-sysprof:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-24.04
 
     steps:
@@ -659,6 +683,7 @@ jobs:
   # (2.39) because it is built here. An AppImage, or a build on an older base,
   # is the next step if it has to reach further back.
   package:
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')))
     runs-on: ubuntu-24.04
 
     # A release asset waits for the suite, the sanitizer and the submodule pin:
@@ -772,13 +797,13 @@ jobs:
           # than at a raw path, and the two are the same bytes.
           gh release upload "$GITHUB_REF_NAME" api.json --clobber
 
-  # The first macOS job: Stage 0 of `docs/plans/macos-plan.md` is a build and
-  # the platform-tag test, not the windowed suite yet. Homebrew's GTK4 and
-  # GtkSourceView build the console host; `tests/platform` runs its hardcoded
-  # `"macos"` check through the logical `Main.js` source that resolves to
-  # `Main.macos.js` on Darwin. SQLite and the other optional dependencies are
-  # left out here until the port's own stage installs them.
+  # The macOS core job runs the same baseline as Linux and Windows on every
+  # commit: build the hosts and metadata, then `tests/platform.sh`,
+  # `tests/api.sh` and `tests/check.sh`. Stage 0 of `docs/plans/macos-plan.md`;
+  # SQLite and the other optional dependencies are left out here until the
+  # port's own stage installs them.
   macos:
+    if: github.event_name != 'schedule'
     runs-on: macos-15
 
     steps:
@@ -789,14 +814,22 @@ jobs:
       - name: Install dependencies
         run: brew install pkgconf cmake ninja gtk4 gtksourceview5 glib
 
-      - name: Build the console host
+      - name: Build the runtime
         run: |
           export PKG_CONFIG_PATH="$(brew --prefix)/lib/pkgconfig:$(brew --prefix)/share/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
-          cmake --build build --target bintana -j"$(sysctl -n hw.ncpu)"
+          cmake --build build --target bintana bintana-gui bintana-check-data -j"$(sysctl -n hw.ncpu)"
 
       - name: The platform tag
         run: ./tests/platform.sh
+
+      - name: The documented surface
+        run: ./tests/api.sh
+
+      - name: Every project checks
+        env:
+          BINTANA: ./build/bintana
+        run: ./tests/check.sh
 
   # A fourth job, and the first one that is not Linux: the port's Stage 0/1
   # (docs/plans/portability-plan.md), whose deliverable is an error list as much
@@ -823,11 +856,116 @@ jobs:
   # the GTK4 beside it; `gst-plugins-rs` is what brings `gtk4paintablesink`, and
   # poppler is the reading half of `PdfDocument`.
   windows:
+    if: github.event_name != 'schedule'
     runs-on: windows-latest
 
-    # The same gate as the Linux tarball: a tag whose suite, sanitizer or
-    # submodule pin failed does not get a Windows asset either.
-    needs: [test, sanitizer, pin]
+    defaults:
+      run:
+        shell: msys2 {0}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      # The UCRT64 toolchain and packages the build needs.
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-gtk4
+            mingw-w64-ucrt-x86_64-vulkan-loader
+            mingw-w64-ucrt-x86_64-gtksourceview5 mingw-w64-ucrt-x86_64-libspelling
+            mingw-w64-ucrt-x86_64-sqlite3
+            mingw-w64-ucrt-x86_64-libsoup3
+            mingw-w64-ucrt-x86_64-libxml2
+            mingw-w64-ucrt-x86_64-gstreamer
+            mingw-w64-ucrt-x86_64-gst-plugins-base
+            mingw-w64-ucrt-x86_64-gst-plugins-good
+            mingw-w64-ucrt-x86_64-gst-plugins-bad
+            mingw-w64-ucrt-x86_64-gst-libav
+            mingw-w64-ucrt-x86_64-gst-plugins-rs
+            mingw-w64-ucrt-x86_64-poppler
+            mingw-w64-ucrt-x86_64-libvterm
+            mingw-w64-ucrt-x86_64-tzdata
+
+      - name: Build
+        run: |
+          # Optimised for the same reason as the tarball: an unset type is
+          # Debug, and the checks should run the build a user runs.
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
+          cmake --build build --target bintana bintana-gui bintana-check-data -j"$(nproc)"
+
+      - name: The platform tag
+        env:
+          BINTANA: ./build/bintana.exe
+        run: ./tests/platform.sh
+
+      # The same check the Linux jobs run, and it needs no display: it parses C
+      # and Markdown. `.exe` is named because the shell's `-x` test is what
+      # `tests/api.sh` uses to find the binary, and the answer differs by
+      # platform.
+      - name: The documented surface
+        env:
+          # `tests/api` asks `Widget.*`, which is the graphical host's: the
+          # core deliberately has no `Widget`.
+          BINTANA: ./build/bintana-gui.exe
+        run: ./tests/api.sh
+
+      # The project pass: every `project.btp`, `.form` and source in the tree,
+      # with no window. `tests/check.sh` skips `tests/ide` when the checkout's
+      # symlinks are text files (Windows without Developer Mode), and says so.
+      - name: Every project checks
+        env:
+          BINTANA: ./build/bintana.exe
+        run: ./tests/check.sh
+
+      # The SerialPort surface without a port: the option refusals and an
+      # `Open` that names a COM port Windows did not find. The data path is
+      # `tests/serial-win.sh` on a machine with a pair, because a kernel-mode
+      # virtual port needs a driver Windows accepts.
+      - name: The serial port's refusals
+        run: BINTANA_SERIAL_OPTIONAL=1 ./build/bintana.exe tests/serial
+
+      # The first windowed project on Windows, and **not a gate**: whether this
+      # runner has a desktop for the windows to open on is not something this
+      # file can know. The log says what happened; a pass is the day the job
+      # can start widening it.
+      - name: The smoke suite (diagnostic)
+        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')))
+        continue-on-error: true
+        env:
+          BINTANA: ./build/bintana.exe
+          TIMEOUT: 600
+        run: ./tests/run.sh smoke
+
+      # The widgets suite, the same way and for the same reason: the only CI
+      # run of the Windows halves of Exec, Zip and Network. 6485 assertions
+      # on a Windows 11 desktop (2026-11-14); a red line here is read, not
+      # gated, until it has been green for a while.
+      - name: The widgets suite (diagnostic)
+        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')))
+        continue-on-error: true
+        env:
+          BINTANA: ./build/bintana.exe
+          TIMEOUT: 1800
+        run: ./tests/run.sh widgets
+
+  # Packaging is its own job: the core Windows job above runs the same
+  # build/API/check gates as Linux and macOS on every commit, in parallel; this
+  # one builds the zip and the installer only for main pushes, tags and manual
+  # runs, and keeps the release gate (`needs`) that a tag failing CI gets
+  # nothing. The zip and the installer are both built here rather than in the
+  # gated job.
+  windows-package:
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')))
+    needs: [test, sanitizer, pin, windows]
+    runs-on: windows-latest
 
     defaults:
       run:
@@ -879,59 +1017,6 @@ jobs:
           # Windows user runs, and an unset type is Debug.
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
           cmake --build build -j"$(nproc)"
-
-      - name: The platform tag
-        env:
-          BINTANA: ./build/bintana.exe
-        run: ./tests/platform.sh
-
-      # The same check the Linux jobs run, and it needs no display: it parses C
-      # and Markdown. `.exe` is named because the shell's `-x` test is what
-      # `tests/api.sh` uses to find the binary, and the answer differs by
-      # platform.
-      - name: The documented surface
-        env:
-          # `tests/api` asks `Widget.*`, which is the graphical host's: the
-          # core deliberately has no `Widget`.
-          BINTANA: ./build/bintana-gui.exe
-        run: ./tests/api.sh
-
-      # The project pass: every `project.btp`, `.form` and source in the tree,
-      # with no window. `tests/check.sh` skips `tests/ide` when the checkout's
-      # symlinks are text files (Windows without Developer Mode), and says so.
-      - name: Every project checks
-        env:
-          BINTANA: ./build/bintana.exe
-        run: ./tests/check.sh
-
-      # The SerialPort surface without a port: the option refusals and an
-      # `Open` that names a COM port Windows did not find. The data path is
-      # `tests/serial-win.sh` on a machine with a pair, because a kernel-mode
-      # virtual port needs a driver Windows accepts.
-      - name: The serial port's refusals
-        run: BINTANA_SERIAL_OPTIONAL=1 ./build/bintana.exe tests/serial
-
-      # The first windowed project on Windows, and **not a gate**: whether this
-      # runner has a desktop for the windows to open on is not something this
-      # file can know. The log says what happened; a pass is the day the job
-      # can start widening it.
-      - name: The smoke suite (diagnostic)
-        continue-on-error: true
-        env:
-          BINTANA: ./build/bintana.exe
-          TIMEOUT: 600
-        run: ./tests/run.sh smoke
-
-      # The widgets suite, the same way and for the same reason: the only CI
-      # run of the Windows halves of Exec, Zip and Network. 6485 assertions
-      # on a Windows 11 desktop (2026-11-14); a red line here is read, not
-      # gated, until it has been green for a while.
-      - name: The widgets suite (diagnostic)
-        continue-on-error: true
-        env:
-          BINTANA: ./build/bintana.exe
-          TIMEOUT: 1800
-        run: ./tests/run.sh widgets
 
       # The download: the executable, everything it links, the GTK data GTK
       # opens by name, the IDE as the project directory it is and the `.cmd`

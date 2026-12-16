@@ -317,6 +317,16 @@ disagree.
   `sigpending` and takes the blocked signal with `sigwait`, which is what
   compiles on both unions. Linux and Windows run the same `tests/platform.sh`;
   the Windows job's is a gate beside its diagnostic windowed suites.
+- **The three platforms share the per-commit baseline.** On every push to
+  `main` and every pull request, Linux (`test`), Windows (`windows`) and macOS
+  (`macos`) each run in parallel — no `needs` between them — and each passes
+  `tests/platform.sh`, `tests/api.sh` and `tests/check.sh` after building its
+  needed targets. Linux additionally runs the full suite, sanitizer, headless
+  and install checks. The optional Linux dependency jobs (`no-vte`,
+  `no-libxml`, `no-libsecret`, `no-poppler`, `no-gst`, `no-sysprof`,
+  `no-unix-print`) are nightly (`schedule`), tag and manual runs only; the
+  Linux and Windows packaging jobs build and upload only on `main`, tags and
+  manual runs, and `windows-package` keeps the release gate through `needs`.
 - **`Source.FormUses` is not in `bintana-meta`.** Windows appends
   `bta_form.c` to `BTA_META_SOURCES` for its class rows, and that function
   calls `bta_compile` and `bta_modules_checking` from `bta_module.c`, which

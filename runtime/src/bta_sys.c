@@ -14,6 +14,7 @@
 #include <errno.h>
 #include <signal.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 
@@ -33,6 +34,8 @@
 
 #ifdef G_OS_WIN32
 #include <windows.h>
+#elif defined(__APPLE__)
+#include <mach-o/dyld.h>
 #endif
 
 /*
@@ -58,6 +61,27 @@ char *bta_exe_path(void)
     if (n == 0 || n >= G_N_ELEMENTS(wide))
         return NULL;
     return g_utf16_to_utf8((const gunichar2 *)wide, (glong)n, NULL, NULL, NULL);
+#elif defined(__APPLE__)
+    /* Darwin has no `/proc`: `_NSGetExecutablePath` answers the path, which may
+     * still contain `..` or a symlink, so `realpath` settles it the way the
+     * Linux readlink does. */
+    uint32_t size = 0;
+
+    _NSGetExecutablePath(NULL, &size);
+    if (size == 0)
+        return NULL;
+
+    char *buf = g_malloc(size);
+    if (_NSGetExecutablePath(buf, &size) != 0) {
+        g_free(buf);
+        return NULL;
+    }
+    char *real = realpath(buf, NULL);
+    if (real) {
+        g_free(buf);
+        return real;
+    }
+    return buf;
 #else
     return g_file_read_link("/proc/self/exe", NULL);
 #endif
@@ -5271,10 +5295,13 @@ static JSValue env_cwd_set(JSContext *ctx, JSValueConst this_val, JSValueConst v
  */
 static JSValue env_has_display(JSContext *ctx, JSValueConst this_val)
 {
-#ifdef G_OS_WIN32
+#if defined(G_OS_WIN32)
     /* A Windows session has a display and no variable says so: the two the
      * Linux desktop publishes are about *which* one, and a runner asking this
      * question must not go looking for Xvfb. */
+    return JS_TRUE;
+#elif defined(__APPLE__)
+    /* Quartz has a display and sets neither DISPLAY nor WAYLAND_DISPLAY. */
     return JS_TRUE;
 #else
     g_mutex_lock(&env_lock);
