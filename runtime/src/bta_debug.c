@@ -621,8 +621,17 @@ static void emit(const char *json)
     int  why    = errno;
     g_mutex_unlock(&emit_lock);
     if (failed && why == EPIPE) {
-        struct timespec now = { 0, 0 };
-        sigtimedwait(&pipe_set, NULL, &now);
+        /*
+         * Darwin has `sigwait` and not `sigtimedwait`, so the pending signal
+         * is checked before waiting: the write that answered EPIPE raised
+         * SIGPIPE while it was blocked, and taking it off here keeps it from
+         * arriving when the mask goes back.
+         */
+        sigset_t pending;
+        int      sig;
+
+        if (sigpending(&pending) == 0 && sigismember(&pending, SIGPIPE))
+            sigwait(&pipe_set, &sig);
     }
     pthread_sigmask(SIG_SETMASK, &was_set, NULL);
     errno = why;

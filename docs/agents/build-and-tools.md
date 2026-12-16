@@ -311,8 +311,10 @@ disagree.
   `Environment.Platform` with `"macos"`. It does not run the windowed suite yet,
   and the CMake Apple guards it needs (`libm`/pthread in libSystem,
   `-Wl,-dead_strip` instead of `--gc-sections`) are noted beside those lines.
-  Linux and Windows run the same `tests/platform.sh`; the Windows job's is a
-  gate beside its diagnostic windowed suites.
+  **Darwin has no `sigtimedwait`**: the debugger's SIGPIPE drain checks
+  `sigpending` and takes the blocked signal with `sigwait`, which is what
+  compiles on both unions. Linux and Windows run the same `tests/platform.sh`;
+  the Windows job's is a gate beside its diagnostic windowed suites.
 - **The platform guards are the Windows port, and nothing here compiles them.**
   `#ifdef G_OS_WIN32` in `bta_sys.c` (`exec_signal_group`, `exec_control_fd`,
   `bta_exe_path`, `env_has_display`, `env_os`), `locale_group_double` in
