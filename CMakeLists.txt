@@ -385,13 +385,21 @@ function(bta_link_console_libraries target)
         target_compile_definitions(${target} PRIVATE BTA_HAVE_LIBSECRET=1)
     endif()
     if(APPLE)
-        # Keychain, for `Keyring`'s macOS provider.
+        # Keychain, for `Keyring`'s macOS provider; CoreFoundation is what
+        # its CF strings, data and dictionaries are built on, and linking
+        # Security does not bring it in.
         find_library(SECURITY_FRAMEWORK Security)
+        find_library(COREFOUNDATION_FRAMEWORK CoreFoundation)
         if(NOT SECURITY_FRAMEWORK)
             message(FATAL_ERROR "no Security framework: Keyring's macOS provider "
                                 "needs it")
         endif()
-        target_link_libraries(${target} PRIVATE ${SECURITY_FRAMEWORK})
+        if(NOT COREFOUNDATION_FRAMEWORK)
+            message(FATAL_ERROR "no CoreFoundation framework: Keyring's macOS "
+                                "provider needs it")
+        endif()
+        target_link_libraries(${target} PRIVATE
+            ${SECURITY_FRAMEWORK} ${COREFOUNDATION_FRAMEWORK})
     endif()
 endfunction()
 

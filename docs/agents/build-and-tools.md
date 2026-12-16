@@ -310,7 +310,9 @@ disagree.
   `tests/platform.sh` — `tests/platform`'s `Main.macos.js` comparing
   `Environment.Platform` with `"macos"`. It does not run the windowed suite yet,
   and the CMake Apple guards it needs (`libm`/pthread in libSystem,
-  `-Wl,-dead_strip` instead of `--gc-sections`) are noted beside those lines.
+  `-Wl,-dead_strip` instead of `--gc-sections`, and both the Security and
+  CoreFoundation frameworks for Keyring's Keychain provider) are noted beside
+  those lines.
   **Darwin has no `sigtimedwait`**: the debugger's SIGPIPE drain checks
   `sigpending` and takes the blocked signal with `sigwait`, which is what
   compiles on both unions. Linux and Windows run the same `tests/platform.sh`;
