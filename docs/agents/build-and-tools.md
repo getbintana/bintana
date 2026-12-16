@@ -304,6 +304,15 @@ disagree.
   front of you spells it**: a `const` that arrived in 2.12 is the modern
   header's opinion and not part of the ABI, and adding it to an older library
   buys a red sanitizer job and nothing else.
+- **The `macos` job is the first macOS CI run** (Stage 0 of
+  [`plans/macos-plan.md`](../plans/macos-plan.md)): Homebrew's `gtk4`,
+  `gtksourceview5` and `glib` build only the console host, and the gate is
+  `tests/platform.sh` — `tests/platform`'s `Main.macos.js` comparing
+  `Environment.Platform` with `"macos"`. It does not run the windowed suite yet,
+  and the CMake Apple guards it needs (`libm`/pthread in libSystem,
+  `-Wl,-dead_strip` instead of `--gc-sections`) are noted beside those lines.
+  Linux and Windows run the same `tests/platform.sh`; the Windows job's is a
+  gate beside its diagnostic windowed suites.
 - **The platform guards are the Windows port, and nothing here compiles them.**
   `#ifdef G_OS_WIN32` in `bta_sys.c` (`exec_signal_group`, `exec_control_fd`,
   `bta_exe_path`, `env_has_display`, `env_os`), `locale_group_double` in

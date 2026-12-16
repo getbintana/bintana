@@ -808,6 +808,7 @@ export class Completion {
         for (const { dir } of dirs) {
             for (const file of Directory.Files(dir, { Pattern: "*.js",
                                                       Recursive: true })) {
+                if (!ProjectFiles.isActive(file, dir)) continue;
                 let symbols = [];
                 try { symbols = Source.Symbols(File.Load(file)); }
                 catch (e) { continue; }
@@ -1130,6 +1131,7 @@ export class Completion {
         const kept  = new Map();
 
         for (const [path, text] of live) {
+            if (!ProjectFiles.isActive(path, this.ide.project)) continue;
             let cached = this._parsed.get(path);
             if (!cached || cached.text !== text) {
                 let classes = [];
@@ -1212,8 +1214,10 @@ export class Completion {
                 if (f.startsWith(".")) continue;
                 const p = Path.Join(dir, f);
                 if (File.IsDir(p)) walk(p, into);
-                else if (f.endsWith(".js")) sources.set(rel(p), File.Load(p));
-                else if (f.endsWith(".form")) forms.set(rel(p), File.Load(p));
+                else if (f.endsWith(".js")) {
+                    const active = ProjectFiles.isActive(p, root);
+                    if (active) sources.set(rel(p), File.Load(p));
+                } else if (f.endsWith(".form")) forms.set(rel(p), File.Load(p));
             }
         };
 

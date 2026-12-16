@@ -30,6 +30,11 @@ if [[ ! -x $BINTANA ]]; then
     exit 2
 fi
 
+# The libraries under test are this tree's, not an older copy installed for
+# the user: `uses` searches `~/.local/share/bintana/lib` before the one beside
+# the binary, and a checkout with new library code was checked against that.
+export BINTANA_LIB_PATH="$PWD/lib${BINTANA_LIB_PATH:+:$BINTANA_LIB_PATH}"
+
 checked=0
 skipped=0
 failed=0

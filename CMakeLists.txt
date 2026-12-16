@@ -229,10 +229,12 @@ target_compile_definitions(quickjs PRIVATE _GNU_SOURCE)
 # two programs on the two architectures.
 target_compile_options(quickjs PRIVATE -w -funsigned-char)
 # `libm` and pthread are POSIX: MinGW has neither, and QuickJS needs neither
-# there -- its Windows paths use the C runtime.  A `find_library` that fails
-# sets the variable to `M_LIB-NOTFOUND`, which is a configure error if it is
-# handed to `target_link_libraries`, so the whole line is guarded.
-if(NOT WIN32)
+# there -- its Windows paths use the C runtime.  On Darwin both are in
+# libSystem, and passing `-lm`/`-lpthread` is not the SDK's shape.  A
+# `find_library` that fails sets the variable to `M_LIB-NOTFOUND`, which is a
+# configure error if it is handed to `target_link_libraries`, so the whole line
+# is guarded.
+if(NOT WIN32 AND NOT APPLE)
     find_library(M_LIB m)
     target_link_libraries(quickjs PUBLIC ${M_LIB} pthread)
 endif()
@@ -246,7 +248,7 @@ target_include_directories(libbf PUBLIC ${CMAKE_SOURCE_DIR}/vendor/libbf
                                  PRIVATE ${CMAKE_SOURCE_DIR}/vendor/quickjs)
 target_compile_definitions(libbf PRIVATE _GNU_SOURCE)
 target_compile_options(libbf PRIVATE -w)
-if(NOT WIN32)
+if(NOT WIN32 AND NOT APPLE)
     target_link_libraries(libbf PUBLIC ${M_LIB})
 endif()
 
@@ -1008,7 +1010,12 @@ set(BTA_HEADLESS_SOURCES
         -ffunction-sections -fdata-sections
         -Wall -Wextra -Wno-unused-parameter -Wno-unused-function -Wshadow
     )
-    target_link_options(bintana PRIVATE -Wl,--gc-sections)
+    if(APPLE)
+        # Apple's linker has no `--gc-sections`; `-dead_strip` is its answer.
+        target_link_options(bintana PRIVATE -Wl,-dead_strip)
+    else()
+        target_link_options(bintana PRIVATE -Wl,--gc-sections)
+    endif()
 
     # The drawing half, loadable: the same sources the graphical host links,
     # built with BTA_HEADLESS and resolved against the core's symbols. The

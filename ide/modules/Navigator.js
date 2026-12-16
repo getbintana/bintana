@@ -209,6 +209,7 @@ export class Navigator {
     classNamed(name) {
         for (const file of this.ide.classes.files) {
             if (!Path.IsExtension(file, "js")) continue;
+            if (!this.ide.classes.isActiveSource(file)) continue;
 
             const source = this.sourceOf(file);
             const found  = Source.Symbols(source)
@@ -288,6 +289,7 @@ export class Navigator {
 
         for (const file of this.ide.classes.files) {
             if (!Path.IsExtension(file, "js")) continue;
+            if (!this.ide.classes.isActiveSource(file)) continue;
 
             for (const symbol of Source.Symbols(this.sourceOf(file))) {
                 if (symbol.Kind !== "Class" &&

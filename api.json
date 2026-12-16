@@ -15410,6 +15410,15 @@
           "Native": true
         },
         {
+          "Name": "Platform",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "the build's platform tag: `\"linux\"`, `\"windows\"` or `\"macos\"`, the same word a source file's suffix carries (`Foo.linux.js`); `\"\"` on a system none of them names. Unlike `OS`, this is the build's own tag and not `uname`'s word for the machine",
+          "Native": true
+        },
+        {
           "Name": "ProcessId",
           "Kind": "Property",
           "Params": -1,

@@ -91,7 +91,9 @@ export class Refactor {
      */
     jsFiles() {
         return this.ide.classes.files.filter(
-            (f) => Path.IsExtension(f, "js") && !this.ide.classes.inLibrary(f));
+            (f) => Path.IsExtension(f, "js") &&
+                   this.ide.classes.isActiveSource(f) &&
+                   !this.ide.classes.inLibrary(f));
     }
 
     /*
@@ -797,6 +799,7 @@ export class Refactor {
             }
 
             for (const file of files) {
+                if (!ProjectFiles.isActive(file, lib.dir)) continue;
                 let source;
                 try { source = File.Load(file); } catch (e) { continue; }
 

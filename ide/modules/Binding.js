@@ -58,8 +58,10 @@ export class Binding {
     sources() {
         const out = [];
 
-        for (const file of this.ide.classes.files)
-            if (Path.IsExtension(file, "json")) out.push(file);
+        for (const file of this.ide.classes.files) {
+            if (!Path.IsExtension(file, "json")) continue;
+            out.push(file);
+        }
 
         for (const file of this.ide.classes.files) {
             if (!Path.IsExtension(file, "conn")) continue;
@@ -160,6 +162,7 @@ export class Binding {
 
         for (const file of this.ide.classes.files) {
             if (!Path.IsExtension(file, "js")) continue;
+            if (!this.ide.classes.isActiveSource(file)) continue;
 
             const said = this.declaredIn(file);
             if (!said) continue;

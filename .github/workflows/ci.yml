@@ -65,6 +65,11 @@ jobs:
           cmake -S . -B build
           cmake --build build -j"$(nproc)"
 
+      # The platform tag in the filename selects the test, and each of the
+      # three variants compares Environment.Platform with a hardcoded word.
+      - name: The platform tag
+        run: ./tests/platform.sh
+
       # The project pass, from a shell and with no display at all: exactly what
       # an application's CI runs. `tests/smoke` drives it too, but inside a
       # project that already has a display; this is the step that proves it
@@ -767,6 +772,32 @@ jobs:
           # than at a raw path, and the two are the same bytes.
           gh release upload "$GITHUB_REF_NAME" api.json --clobber
 
+  # The first macOS job: Stage 0 of `docs/plans/macos-plan.md` is a build and
+  # the platform-tag test, not the windowed suite yet. Homebrew's GTK4 and
+  # GtkSourceView build the console host; `tests/platform` runs its hardcoded
+  # `"macos"` check through the logical `Main.js` source that resolves to
+  # `Main.macos.js` on Darwin. SQLite and the other optional dependencies are
+  # left out here until the port's own stage installs them.
+  macos:
+    runs-on: macos-15
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install dependencies
+        run: brew install pkgconf cmake ninja gtk4 gtksourceview5 glib
+
+      - name: Build the console host
+        run: |
+          export PKG_CONFIG_PATH="$(brew --prefix)/lib/pkgconfig:$(brew --prefix)/share/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
+          cmake --build build --target bintana -j"$(sysctl -n hw.ncpu)"
+
+      - name: The platform tag
+        run: ./tests/platform.sh
+
   # A fourth job, and the first one that is not Linux: the port's Stage 0/1
   # (docs/plans/portability-plan.md), whose deliverable is an error list as much
   # as a build.
@@ -848,6 +879,11 @@ jobs:
           # Windows user runs, and an unset type is Debug.
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
           cmake --build build -j"$(nproc)"
+
+      - name: The platform tag
+        env:
+          BINTANA: ./build/bintana.exe
+        run: ./tests/platform.sh
 
       # The same check the Linux jobs run, and it needs no display: it parses C
       # and Markdown. `.exe` is named because the shell's `-x` test is what

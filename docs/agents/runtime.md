@@ -144,13 +144,26 @@ it), and `Runtime.Globals` leaves every `__bta_` name out: it is the runtime's
 door, not a language name. A worker has its own, and the preludes' rows are
 parsed once for the process and copied in.
 
-**`Environment` is the context a program was started in** — `Get`/`Set`,
+`Environment` is the context a program was started in** — `Get`/`Set`,
 `Variables`, `CurrentDirectory`, `HasDisplay`, `ProcessId`, `ProcessorCount`,
-`UserName`, `HostName`, `OS`. One object, because they are asked together and
-were four different shell builtins. `HasDisplay` answers about the *environment*
-(`DISPLAY` / `WAYLAND_DISPLAY`) and not about this process, which is the version a
-runner needs. `Environment.Set` is `export`; one child's environment is `Exec`'s
-`Environment`.
+`UserName`, `HostName`, `OS`, and `Platform`. One object, because they are asked
+together and were four different shell builtins. `HasDisplay` answers about the
+*environment* (`DISPLAY` / `WAYLAND_DISPLAY`) and not about this process, which
+is the version a runner needs. `Environment.Set` is `export`; one child's
+environment is `Exec`'s `Environment`.
+
+**`Environment.Platform` is the build's tag, not the machine's word**:
+`"linux"`, `"windows"`, `"macos"`, or `""` on a system none of them names;
+`Environment.OS` is `uname`/GLib (`"Darwin"` on macOS). The same tag is the
+source-file suffix: `Foo.windows.js`, `Foo.linux.js` and `Foo.macos.js` are
+alternatives for `Foo.js`, chosen in `bta_project.c` when a project or library
+loads and never read if they are for another platform. A plain file is the
+fallback and is skipped when its host variant exists beside it; a `sources` or
+`worker` list may name the logical file or the variants and resolves to the
+host's file once. `bintana check` and the IDE (`ProjectFiles.isActive` and
+`Classes.isActiveSource`) read only the host's variant, so an inactive one may
+name globals that do not exist here — which is also why a whole-project check
+across platforms is not something this check can do.
 
 **`Exec.Open` is the third spelling, and it answers in place.** `Run` keeps a
 child but answers on the main loop, which a `Task` does not have; `Wait`

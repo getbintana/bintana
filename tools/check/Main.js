@@ -132,8 +132,11 @@ function main() {
             .map((lib) => typeof lib === "string" ? Runtime.LibraryPath(lib, root) : "")
             .filter((dir) => dir);
     }
-    for (const dir of libraries)
-        readAll(Directory.Files(dir, { Pattern: "*.js", Recursive: true }));
+    for (const dir of libraries) {
+        const active = Directory.Files(dir, { Pattern: "*.js", Recursive: true })
+            .filter((path) => ProjectFiles.isActive(path, dir));
+        readAll(active);
+    }
     const answers = Owners.answers(program);
 
     const names   = new Names({
@@ -144,7 +147,8 @@ function main() {
 
     const host = {
         project: root,
-        classes: { files: files.files, formOf: (rel) => files.formOf(rel) },
+        classes: { files: files.activeFiles(),
+                   formOf: (rel) => files.formOf(rel) },
         names,
         problems: { report() {}, clear() {} },
     };

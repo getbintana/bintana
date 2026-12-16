@@ -564,6 +564,7 @@ export class Debugger {
         this.loaded = new Map();
         for (const f of this.ide.classes.files || []) {
             if (!Path.IsExtension(f, "js")) continue;
+            if (!this.ide.classes.isActiveSource(f)) continue;
             try { this.loaded.set(f, File.Load(Path.Join(this.ide.project, f))); }
             catch (e) { /* unreadable: nothing to compare a save against */ }
         }

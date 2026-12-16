@@ -7188,6 +7188,14 @@ void bta_sys_init(JSContext *ctx, JSValue global)
     JS_SetPropertyStr(ctx, env, "ProcessorCount",
                       JS_NewInt32(ctx, (int32_t)g_get_num_processors()));
 
+    /* Platform
+     *   the build's platform tag: `"linux"`, `"windows"` or `"macos"`, the
+     *   same word a source file's suffix carries (`Foo.linux.js`); `""` on a
+     *   system none of them names. Unlike `OS`, this is the build's own tag
+     *   and not `uname`'s word for the machine
+     */
+    JS_SetPropertyStr(ctx, env, "Platform", JS_NewString(ctx, bta_platform()));
+
 #ifdef G_OS_WIN32
     {
         /* The same two questions `uname` answers, asked of GLib: POSIX has

@@ -1098,11 +1098,19 @@ static int run_project(int argc, char **argv, bool testing, bool json,
         GPtrArray *skip  = bta_library_display_files(ctx, libs->pdata[i]);
 
         for (guint j = 0; j < files->len; j++) {
-            char *leaf = g_path_get_basename(files->pdata[j]);
-            bool  ui   = false;
+            char *leaf    = g_path_get_basename(files->pdata[j]);
+            char *logical = bta_logical_js_name(files->pdata[j]);
+            bool  ui      = false;
 
-            for (guint k = 0; k < skip->len && !ui; k++)
-                ui = !strcmp(leaf, skip->pdata[k]);
+            for (guint k = 0; k < skip->len && !ui; k++) {
+                const char *skipped = skip->pdata[k];
+                char       *other   = bta_logical_js_name(skipped);
+
+                ui = !strcmp(leaf, skipped) || !strcmp(logical, skipped) ||
+                     !strcmp(leaf, other) || !strcmp(logical, other);
+                g_free(other);
+            }
+            g_free(logical);
             g_free(leaf);
             if (!ui && !eval_file(ctx, files->pdata[j])) {
                 g_ptr_array_unref(skip);

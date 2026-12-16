@@ -19,6 +19,10 @@ if [[ ! -x $BINTANA ]]; then
     exit 2
 fi
 
+# The libraries under test are this tree's, not an older copy installed for
+# the user (`tests/check.sh` says why).
+export BINTANA_LIB_PATH="$PWD/lib${BINTANA_LIB_PATH:+:$BINTANA_LIB_PATH}"
+
 checked=0
 failed=0
 

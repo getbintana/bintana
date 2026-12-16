@@ -335,6 +335,173 @@ int bta_project_has_display(const char *dir)
     return project_keys(dir, &keys) < 0 ? -1 : keys.display;
 }
 
+/*
+ * ------------------------------------------------------------------ platform
+ *
+ * **A source file can name a platform in its suffix**: `Foo.windows.js`,
+ * `Foo.linux.js`, `Foo.macos.js` are alternatives for the class the logical
+ * name `Foo.js` stands for. Only the running build's file is read; the others
+ * are not compiled, so they may use what that platform has and this one lacks.
+ *
+ * A plain `Foo.js` is the common file and the fallback. When a matching
+ * `Foo.<host>.js` exists beside it, the specific file wins and the plain one is
+ * not loaded. A `sources` or `worker` list may name either spelling: a variant
+ * for another platform is dropped, a logical name resolves to the host's
+ * variant when there is one, and a list naming both loads the variant once.
+ *
+ * The tag is the one `Environment.Platform` answers, decided by the build and
+ * not by `uname`; a plain file always loads when the system has no tag.
+ */
+static const char *const platform_tags[] = {
+    "linux", "windows", "macos", NULL
+};
+
+/*
+ * The tag of a `Foo.<tag>.js` path, or NULL when it has none. `logical` is the
+ * basename with `.js` (`Foo.js`), which the caller frees.
+ */
+static const char *platform_js_tag(const char *path, char **logical)
+{
+    const char *tag = NULL;
+
+    if (!g_str_has_suffix(path, ".js"))
+        return NULL;
+
+    char *base = g_path_get_basename(path);
+
+    if (!g_str_has_suffix(base, ".js")) {
+        g_free(base);
+        return NULL;
+    }
+
+    char *stem = g_strndup(base, strlen(base) - 3);
+    char *dot  = strrchr(stem, '.');
+
+    if (dot && dot != stem) {
+        const char *candidate = dot + 1;
+
+        for (int i = 0; platform_tags[i]; i++) {
+            if (!strcmp(candidate, platform_tags[i])) {
+                tag = platform_tags[i];
+                break;
+            }
+        }
+    }
+
+    if (tag && logical) {
+        *dot = '\0';
+        *logical = g_strconcat(stem, ".js", NULL);
+    }
+    g_free(stem);
+    g_free(base);
+    return tag;
+}
+
+/* The basename without a platform tag: `Foo.windows.js` answers `Foo.js`,
+ * and anything else answers its own basename. Free it. */
+char *bta_logical_js_name(const char *path)
+{
+    char       *logical = NULL;
+    const char *tag     = platform_js_tag(path, &logical);
+
+    if (tag)
+        return logical;
+    return g_path_get_basename(path);
+}
+
+/* `<dir>/<stem>.<host>.js` for a `.js` path, or NULL when it is not one. */
+static char *platform_variant_path(const char *path, const char *host)
+{
+    if (!host || !*host || !g_str_has_suffix(path, ".js"))
+        return NULL;
+
+    char *dir   = g_path_get_dirname(path);
+    char *base  = g_path_get_basename(path);
+    char *stem  = g_strndup(base, strlen(base) - 3);
+    char *name  = g_strdup_printf("%s.%s.js", stem, host);
+    char *out   = g_build_filename(dir, name, NULL);
+
+    g_free(name);
+    g_free(stem);
+    g_free(base);
+    g_free(dir);
+    return out;
+}
+
+/* What a directory walk collected, less the files this host does not load:
+ * another platform's variants, and a plain file a host variant shadows. */
+static void filter_collected_sources(GPtrArray *out)
+{
+    const char *host      = bta_platform();
+    bool        have_host = host && *host;
+
+    for (guint i = 0; i < out->len; ) {
+        const char *path = g_ptr_array_index(out, i);
+        const char *tag  = platform_js_tag(path, NULL);
+        bool        keep = true;
+
+        if (tag) {
+            keep = have_host && !strcmp(tag, host);
+        } else if (have_host && g_str_has_suffix(path, ".js")) {
+            char *variant = platform_variant_path(path, host);
+
+            if (variant && g_file_test(variant, G_FILE_TEST_IS_REGULAR))
+                keep = false;
+            g_free(variant);
+        }
+
+        if (keep)
+            i++;
+        else
+            g_ptr_array_remove_index(out, i);
+    }
+}
+
+/* What a `sources` or `worker` list names, resolved for the host and in the
+ * same order, duplicates of one resolved path dropped. */
+static void resolve_manifest_sources(GPtrArray *out)
+{
+    const char *host      = bta_platform();
+    bool        have_host = host && *host;
+    GPtrArray  *resolved  = g_ptr_array_new_with_free_func(g_free);
+    GHashTable *seen      = g_hash_table_new_full(g_str_hash, g_str_equal,
+                                                  g_free, NULL);
+
+    for (guint i = 0; i < out->len; i++) {
+        const char *path = g_ptr_array_index(out, i);
+        const char *tag  = platform_js_tag(path, NULL);
+        char       *chosen = NULL;
+
+        if (tag) {
+            if (!have_host || strcmp(tag, host))
+                continue;
+            chosen = g_strdup(path);
+        } else {
+            char *variant = have_host ? platform_variant_path(path, host) : NULL;
+
+            if (variant && g_file_test(variant, G_FILE_TEST_IS_REGULAR)) {
+                chosen = variant;
+            } else {
+                g_free(variant);
+                chosen = g_strdup(path);
+            }
+        }
+
+        if (!g_hash_table_contains(seen, chosen)) {
+            g_hash_table_add(seen, g_strdup(chosen));
+            g_ptr_array_add(resolved, chosen);
+        } else {
+            g_free(chosen);
+        }
+    }
+
+    g_hash_table_destroy(seen);
+    g_ptr_array_set_size(out, 0);
+    for (guint i = 0; i < resolved->len; i++)
+        g_ptr_array_add(out, g_strdup(g_ptr_array_index(resolved, i)));
+    g_ptr_array_free(resolved, TRUE);
+}
+
 /* Every .js under a directory, subdirectories included: a project is allowed to
  * organise its classes in folders, and one that lists no sources still means
  * "all of my code". */
@@ -740,15 +907,20 @@ static GPtrArray *library_list(JSContext *ctx, const char *dir, const char *key)
 
 GPtrArray *bta_library_sources(JSContext *ctx, const char *dir)
 {
-    GPtrArray *out = library_list(ctx, dir, "sources");
+    GPtrArray *out      = library_list(ctx, dir, "sources");
+    bool       declared = out && out->len > 0;
 
     if (!out)
         out = g_ptr_array_new_with_free_func(g_free);
 
-    /* No list, an empty one, or a file that would not parse: every `.js` in it,
-     * sorted by path -- the same fallback and the same limit a project has. */
-    if (out->len == 0) {
+    if (declared) {
+        resolve_manifest_sources(out);
+    } else {
+        /* No list, an empty one, or a file that would not parse: every `.js`
+         * in it for this platform, sorted by path -- the same fallback and the
+         * same limit a project has. */
         bta_collect_js(out, dir, true);
+        filter_collected_sources(out);
         g_ptr_array_sort_values(out, (GCompareFunc)g_strcmp0);
     }
     return out;
@@ -756,7 +928,11 @@ GPtrArray *bta_library_sources(JSContext *ctx, const char *dir)
 
 GPtrArray *bta_library_worker_sources(JSContext *ctx, const char *dir)
 {
-    return library_list(ctx, dir, "worker");
+    GPtrArray *out = library_list(ctx, dir, "worker");
+
+    if (out && out->len > 0)
+        resolve_manifest_sources(out);
+    return out;
 }
 
 /*
@@ -790,8 +966,13 @@ GPtrArray *bta_project_sources(JSContext *ctx, const char *dir,
     }
     JS_FreeValue(ctx, arr);
 
-    if (out->len == 0) {
+    bool declared = out->len > 0;
+
+    if (declared) {
+        resolve_manifest_sources(out);
+    } else {
         bta_collect_js(out, dir, true);
+        filter_collected_sources(out);
         /* By path, so that a project without a "sources" list at least loads
          * the same way twice.  Which is all sorting can promise: a class that
          * extends another has to be loaded after it, and only an explicit list

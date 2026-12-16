@@ -6,7 +6,8 @@
 main.c            argv -> project directory
 bta_runtime.c     interpreter setup, the graphical globals, the GTK main loop
                   -- and the console one, for a project that declares `main`
-bta_project.c     project.btp, `uses`, the library search path and load order;
+bta_project.c     project.btp, `uses`, the library search path and load order,
+                  and platform source variants (`Foo.<platform>.js`);
                   the boot both hosts share, with no toolkit in it
 bta_language.c    the language every host and every Task worker gets: the
                   context's intrinsics, the closing of the hatches after the

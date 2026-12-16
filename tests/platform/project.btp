@@ -1,0 +1,7 @@
+{
+  "id": "io.github.getbintana.test.Platform",
+  "name": "platform",
+  "main": "Main",
+  "description": "Environment.Platform against the hardcoded tag of this platform's Main.<platform>.js",
+  "sources": ["Main.js"]
+}

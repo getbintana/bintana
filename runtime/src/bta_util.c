@@ -17,6 +17,29 @@
 #include <string.h>
 
 /*
+ * The operating system this build targets, in the one spelling the
+ * source-file suffix and `Environment.Platform` share: `linux`, `windows`,
+ * `macos`. Empty for a target none of those names, so no platform-suffixed
+ * file is selected there and only the common ones load.
+ *
+ * It is a fact of the build and not of the machine's `uname`: `Environment.OS`
+ * answers that one (and says `Darwin` on macOS), while this is what the
+ * loader compares a `Foo.<platform>.js` suffix against.
+ */
+const char *bta_platform(void)
+{
+#if defined(G_OS_WIN32)
+    return "windows";
+#elif defined(__APPLE__)
+    return "macos";
+#elif defined(__linux__)
+    return "linux";
+#else
+    return "";
+#endif
+}
+
+/*
  * A number, or a refusal that names what arrived.
  *
  * `JS_ToInt32` is why `Margin = "0 0 0 12"` was a silent zero. ToNumber on a

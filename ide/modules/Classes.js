@@ -385,6 +385,7 @@ export class Classes {
     namespaceHere(folder) {
         for (const file of this.files) {
             if (folderOf(file) !== folder) continue;
+            if (!this.isActiveSource(file)) continue;
 
             const ns = this.namespaceOf(file);
             if (ns) return ns;
@@ -475,14 +476,15 @@ export class Classes {
      */
     fileOfClass(name) {
         const sources = this.files.filter(
-            (f) => Path.IsExtension(f, "js"));
+            (f) => Path.IsExtension(f, "js") && this.isActiveSource(f));
 
         const dot  = String(name).lastIndexOf(".");
         const ns   = dot < 0 ? "" : name.slice(0, dot);
         const base = dot < 0 ? name : name.slice(dot + 1);
 
-        const mine = sources.filter((f) => Path.Stem(f) === base &&
-                                           this.namespaceOf(f) === ns);
+        const mine = sources.filter(
+            (f) => Path.Stem(ProjectFiles.logicalPath(f)) === base &&
+                   this.namespaceOf(f) === ns);
         return mine.length === 1 ? mine[0] : null;
     }
 
@@ -495,7 +497,7 @@ export class Classes {
      * that names a namespace but assigns the class plainly is not in it.
      */
     qualifiedName(file) {
-        const base = Path.Stem(file);
+        const base = Path.Stem(ProjectFiles.logicalPath(file));
         const js   = Path.Join(this.ide.project, sibling(file, "js"));
         if (!File.Exists(js)) return base;
 
@@ -533,6 +535,7 @@ export class Classes {
         const map = new Map();
         for (const file of this.files) {
             if (!Path.IsExtension(file, "js")) continue;
+            if (!this.isActiveSource(file)) continue;
             try {
                 const source = File.Load(Path.Join(this.ide.project, file));
                 for (const sym of Source.Symbols(source))
@@ -586,6 +589,13 @@ export class Classes {
         if (!info) return null;
         const contract = contractIn(info.source);
         return contract.options[prop] || null;
+    }
+
+    /* Whether the running build loads this file. The project tree shows every
+     * variant; the class index and namespaces read only the one this platform
+     * runs, as the runtime does (`ProjectFiles.isActive`). */
+    isActiveSource(file) {
+        return ProjectFiles.isActive(file, this.ide.project);
     }
 
     /*
@@ -646,6 +656,7 @@ export class Classes {
 
         for (const file of this.files) {
             if (!Path.IsExtension(file, "js")) continue;
+            if (!this.isActiveSource(file)) continue;
 
             const said = this.namespaceIn(file, fresh);
             if (!said) continue;
@@ -658,7 +669,8 @@ export class Classes {
             /* The file belongs to the namespace when what it puts there is its
              * own class.  A file that merely writes into one -- as any caller
              * may -- is not a member of it. */
-            if (said.names.includes(Path.Stem(file))) of[file] = said.ns;
+            if (said.names.includes(Path.Stem(ProjectFiles.logicalPath(file))))
+                of[file] = said.ns;
         }
 
         /*

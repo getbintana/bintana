@@ -136,6 +136,7 @@ class TestForm extends Form {
         this.testTaskTeardown();
         this.testLook();
         this.testTests();
+        this.testPlatformSources();
         this.testCheck();
     }
 
@@ -397,6 +398,117 @@ class TestForm extends Form {
                   plain.out.includes("the program ran") && !plain.out.includes("tests were loaded"),
                   plain.out.slice(0, 300));
             eq("--json is refused outside test", run("--json", dir).code, 2);
+        } finally {
+            Directory.DeleteTree(dir);
+        }
+    }
+
+    /* --- platform source variants ------------------------------------------
+     *
+     * A `Foo.<platform>.js` file is the one the running build loads; a plain
+     * `Foo.js` is the fallback. The other platforms' files are not read at all
+     * -- intentionally broken here, so a loader that opened them would fail --
+     * and `Environment.Platform` names the same tag the filename carries.
+     */
+    testPlatformSources() {
+        const tags = ["linux", "windows", "macos"];
+        const host = Environment.Platform;
+        check("Environment.Platform is the build's tag",
+              tags.includes(host), JSON.stringify(host));
+
+        const dir = Path.Join(Environment.TempDirectory,
+                              `bta-smoke-platform-${Environment.ProcessId}`);
+        Directory.Make(Path.Join(dir, "lib", "mylib"));
+        const write = (name, text) => File.Save(Path.Join(dir, name), text);
+        const exe  = Application.Executable;
+        const core = Path.Join(Path.Parent(exe),
+                               Environment.OS === "Windows" ? "bintana.exe" : "bintana");
+
+        const manifest = (extra) => write("project.btp", JSON.stringify({
+            name: "smoke-platform",
+            id: "io.github.getbintana.test.SmokePlatform",
+            main: "Main", uses: ["mylib"], ...extra,
+        }));
+
+        try {
+            write("Main.js",
+                  "function Main() {\n" +
+                  "    Console.WriteLine(`platform=${Environment.Platform}`);\n" +
+                  "    Console.WriteLine(`what=${What.Variant()}`);\n" +
+                  "    Console.WriteLine(`base=${Base.Variant()}`);\n" +
+                  "    Console.WriteLine(`lib=${Lib.Variant()}`);\n" +
+                  "}\n");
+            manifest({});
+
+            write("What.js",
+                  "class What { static Variant() { return 'common'; } }\n");
+            for (const tag of tags)
+                write(`What.${tag}.js`, tag === host
+                    ? "class What { static Variant() { return 'host'; } }\n"
+                    : "this is not valid javascript\n");
+
+            write("Base.js",
+                  "class Base { static Variant() { return 'base'; } }\n");
+            for (const tag of tags)
+                if (tag !== host)
+                    write(`Base.${tag}.js`, "this is not valid javascript\n");
+
+            write(Path.Join("lib", "mylib", "project.btp"),
+                  JSON.stringify({ name: "mylib" }));
+            write(Path.Join("lib", "mylib", "Lib.js"),
+                  "class Lib { static Variant() { return 'common'; } }\n");
+            for (const tag of tags)
+                write(Path.Join("lib", "mylib", `Lib.${tag}.js`), tag === host
+                    ? "class Lib { static Variant() { return 'host'; } }\n"
+                    : "this is not valid javascript\n");
+
+            const run = Exec.Wait([core, dir], { Timeout: 20000 });
+            eq("a project with variants runs", run.ExitCode, 0, run.Output);
+            check("the host variant wins over the common file",
+                  run.Output.includes("what=host"), run.Output);
+            check("...and a file with no host variant falls back",
+                  run.Output.includes("base=base"), run.Output);
+            check("...and a library resolves its variants the same way",
+                  run.Output.includes("lib=host"), run.Output);
+            check("...and Environment.Platform is the same tag",
+                  run.Output.includes(`platform=${host}`), run.Output);
+
+            const autoCheck = Exec.Wait([core, "check", dir], { Timeout: 20000 });
+            eq("check ignores the other platforms' variants", autoCheck.ExitCode, 0,
+               autoCheck.Output);
+
+            /* An explicit list may name the logical file, the variants, or
+             * both: the host's variant loads once and the other ones are
+             * dropped. The list warning accepts the logical name for the
+             * resolved file, and does not call a variant listed on purpose
+             * missing. */
+            write("Only.js",
+                  "class Only { static Variant() { return 'common'; } }\n");
+            for (const tag of tags)
+                write(`Only.${tag}.js`, tag === host
+                    ? "class Only { static Variant() { return 'host'; } }\n"
+                    : "this is not valid javascript\n");
+            write("Main.js",
+                  "function Main() {\n" +
+                  "    Console.WriteLine(`only=${Only.Variant()}`);\n" +
+                  "}\n");
+            manifest({ sources: ["Main.js", "Only.js"] });
+            const logical = Exec.Wait([core, dir], { Timeout: 20000 });
+            eq("an explicit logical source resolves to the host variant",
+               logical.ExitCode, 0, logical.Output);
+            check("...and runs it", logical.Output.includes("only=host"), logical.Output);
+            const logicalCheck = Exec.Wait([core, "check", dir], { Timeout: 20000 });
+            check("check accepts a logical source satisfied by a variant",
+                  logicalCheck.ExitCode === 0 &&
+                  !logicalCheck.Output.includes("Only"), logicalCheck.Output);
+
+            manifest({ sources: ["Main.js", "Only.js", `Only.${host}.js`,
+                                 ...tags.filter((t) => t !== host).map((t) => `Only.${t}.js`)] });
+            const listed = Exec.Wait([core, dir], { Timeout: 20000 });
+            eq("listing the logical file and every variant runs", listed.ExitCode, 0,
+               listed.Output);
+            check("...loading the host's once", listed.Output.includes("only=host"),
+                  listed.Output);
         } finally {
             Directory.DeleteTree(dir);
         }

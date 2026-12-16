@@ -950,6 +950,9 @@ void    bta_app_free(BtaApp *app);
 int     bta_app_run(BtaApp *app, int argc, char **argv);
 
 char   *bta_read_file(const char *path, size_t *len);
+/* The target's platform tag (`linux`, `windows`, `macos`), the spelling a
+ * source-file suffix and `Environment.Platform` share; "" for another system. */
+const char *bta_platform(void);
 /* The same bytes as UTF-8 text: a UTF-8 BOM is dropped and a UTF-16/32 BOM is
  * decoded, because that is what a Windows editor writes.  A file with no BOM is
  * copied byte for byte.  Answers a newly allocated, NUL-terminated string. */
@@ -1206,6 +1209,9 @@ GProxyResolver *bta_system_proxy_resolver(void);
 /* Every `.js` under a directory, subdirectories included. `root` skips the
  * project's own `tests/`, which a run never loads. */
 void bta_collect_js(GPtrArray *out, const char *dir, bool root);
+/* The basename without a source's platform tag: `Foo.windows.js` answers
+ * `Foo.js`, and anything else its own basename. Free it. */
+char *bta_logical_js_name(const char *path);
 /* Where a library may be, most specific first; the array owns its paths. */
 void bta_library_candidates(const char *project, GPtrArray *out);
 /* The directory of the first place `name` is, or NULL with `tried` naming the
