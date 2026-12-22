@@ -1,0 +1,13 @@
+{
+  "type": "Form",
+  "class": "MainForm",
+  "properties": { "Text": "Enumerated values", "Cursor": "Pointer" },
+  "children": [
+    { "type": "Label", "name": "LblWrong",  "properties": { "Text": "a", "HAlign": "Middle" } },
+    { "type": "Label", "name": "LblCase",   "properties": { "Text": "b", "HAlign": "center" } },
+    { "type": "Label", "name": "LblNumber", "properties": { "Text": "c", "VAlign": 2 } },
+    { "type": "Label", "name": "LblIgnored", "properties": { "Text": "d", "Alignment": "Justify" } },
+    { "type": "Label", "name": "LblRight",  "properties": { "Text": "e", "HAlign": "Center", "Alignment": "Right" } },
+    { "type": "Panel", "name": "PnlRow",    "properties": { "Arrangement": "horizontal" } }
+  ]
+}

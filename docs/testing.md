@@ -938,6 +938,14 @@ tests/headless/projects/methodread`, in both hosts: `Printer.Names.length`, an
 index, a `for…of` over it -- and not the call, the method handed on
 (`map(Text.EscapeMarkup)`), its own `call`, or a property.
 
+**A `.form` value that is not one of its property's values is an error** in
+`bintana check tests/headless/projects/formenums`, both hosts the same lines
+and exit 1: a word the setter refuses (`HAlign: "Middle"`), a number
+(`VAlign: 2`), the form's own `Cursor`, a `Label.Alignment` the setter would
+turn into `Left` without a word, and another case (`"center"`, `"horizontal"`)
+with the spelling to write -- and nothing for a right value. With the rule
+taken out of `Check.form`, both hosts fail it.
+
 **What the language lacks or renamed is named**, before a run and during one.
 `bintana check tests/headless/projects/retired` gives one line per row of
 `Runtime.Replacements` the fixture uses -- a bare call, a call through a

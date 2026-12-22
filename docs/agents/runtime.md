@@ -44,6 +44,24 @@ having heard of `Alignment`. The list can be computed (`SourceEditor` asks
 GtkSourceView which languages it has), so it cannot drift from what the setter
 accepts.
 
+**`bintana check` holds a `.form`'s value to that list, as an error**
+(`Check.notAnOption`): the setter is the authority, but it answers only when
+the form runs. What the setters do with a value outside it, measured over the
+162 enumerated properties of every class (2026-12-22):
+
+- **161 refuse** a word not in the list, and a number, so the form does not
+  load. **`Label.Alignment` is the one that does not**: anything but `Center`
+  or `Right` becomes `Left`, with no word -- `bintana-md` wrote `"Start"` and
+  `"End"` (the `HAlign` words) and its count sat left. `TextBox.Alignment`,
+  the same three words, refuses.
+- **Case is not one rule.** 143 setters take another case and answer the
+  list's spelling; 17 refuse it -- `Arrangement` takes `"horizontal"` on
+  `Panel` and refuses it on `Grid`. So check asks for the exact spelling,
+  which every class takes and the serialiser writes, and names it.
+- A computed list is the machine's: in the metadata host, which links no
+  GtkSourceView, `SourceEditor.Language` and `Theme` answer no list, and check
+  says nothing about them; the IDE's in-process check asks the machine's.
+
 A property that holds **text a person reads** says so the same way
 (`BTA_CLASS_TEXT` plus a comma-separated list), and `Widget.TextProperties()`
 publishes it — accumulated along the class chain, unlike `options`, since a

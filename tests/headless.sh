@@ -1033,6 +1033,27 @@ for host in "$BINTANA_CORE" "$BINTANA"; do
 done
 [[ $mr_ok == 1 ]] && echo "check names a global's method read as a property, and nothing else"
 
+# --- An enumerated value the run would not take, named by check ---------------
+#
+# A `.form` value outside `Widget.PropertyOptions`: a word the setter refuses
+# (the form does not load), a number, the form's own `Cursor`, a value
+# `Label.Alignment` turns into `Left` silently, and a case the setter may or may not take
+# -- each an error naming the spelling to write. A right value is not reported.
+# The same lines from both hosts.
+fe_ok=1
+for host in "$BINTANA_CORE" "$BINTANA"; do
+    "$host" check tests/headless/projects/formenums >"$tmp/fe.out" 2>&1
+    rc=$?
+    if [[ $rc != 1 ]] ||
+       ! diff -u tests/headless/projects/formenums/expected.txt "$tmp/fe.out" >"$tmp/fe.diff"; then
+        echo "check under $host does not name an enumerated value the run would not take (exit $rc):" >&2
+        cat "$tmp/fe.diff" >&2
+        fe_ok=0
+        fail=1
+    fi
+done
+[[ $fe_ok == 1 ]] && echo "check names a .form value that is not one of its property's values, as an error"
+
 # --- A member that was renamed, named at run time -----------------------------
 #
 # The engine says `Text has no function Escape`; the error report reads the
