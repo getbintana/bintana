@@ -60,8 +60,9 @@ function Definitions() {
             name: "ide_describe",
             options: { Title: "Describe a class", ReadOnly: true, Idempotent: true },
             description: "One class as the IDE knows it, with the description " +
-                "the editor's completion shows a person: every property (with " +
-                "the values it accepts, when it has a list), every event with " +
+                "the editor's completion shows a person: every property with " +
+                "its Type (number, boolean, string, string[], a|b for either) " +
+                "and the values it accepts when it has a list, every event with " +
                 "its arguments, every method with its signature.",
             inputSchema: Schema({
                 type: Text("The class, such as Button, TableView or a component of the project."),
@@ -154,10 +155,12 @@ function Definitions() {
             options: { Title: "Set properties", Destructive: false, Idempotent: true },
             description: "Sets properties of a control of the live form, or of " +
                 "the form itself when `control` is empty, **as one edit**: one " +
-                "undo step, and all or none -- each value goes through the " +
-                "widget's own setter, and the first it refuses puts back the " +
-                "rest. ide_describe says which properties a class has and the " +
-                "values each accepts. The tab becomes dirty; ide_save writes it. " +
+                "undo step, and all or none -- each value must be of the " +
+                "property's Type and one of its values, as `bintana check` asks " +
+                "of a .form (\"false\" is not a boolean: send false), then goes " +
+                "through the widget's own setter, and the first refused puts back " +
+                "the rest. ide_describe says which properties a class has, their " +
+                "types and values. The tab becomes dirty; ide_save writes it. " +
                 "**`Name` is a rename**, the property grid's: the handlers move " +
                 "with it in the .js, the form is saved, and the designer's undo " +
                 "is cleared.",

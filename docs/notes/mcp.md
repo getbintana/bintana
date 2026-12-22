@@ -204,13 +204,13 @@ each does is `ControlPort.js`.
 |---|---|
 | `ide_state` | the project, every open tab and its dirty mark, the designer's form, selection and controls with their geometry |
 | `ide_classes` | the palette's tabs as this build offers them (`PALETTE`), and the components `design.components` offers beside them |
-| `ide_describe` | `Widget.Members` through the completion engine (a project class read from its sources), `Widget.PropertyOptions`, `Widget.EventNames`/`EventSignature`/`EventDoc` -- each member with the description the editor's completion shows |
+| `ide_describe` | `Widget.Members` through the completion engine (a project class read from its sources) -- each property's `Type`, its member's `Returns` --, `Widget.PropertyOptions`, `Widget.EventNames`/`EventSignature`/`EventDoc` -- each member with the description the editor's completion shows |
 | `ide_get_control` | `Designer.nodeOf`, the serialiser's reading of a control; its children, events, and the handlers `FormFiles.handlersIn` finds for it |
 | `ide_new_project` | `MainForm.createProject` -- project.btp, metainfo, app.css, `forms/Form1.form` and its `.js`, rescanned and opened |
 | `ide_open_form` | `TabSet.open` / `switchTo` |
 | `ide_new_form` | `FormFiles.writeForm` + `ide.listFiles()` + `TabSet.open` |
 | `ide_add_control` | `Designer.addControl` -- placed, selected, on the canvas, one undo step, tab dirty |
-| `ide_set_properties` | each value through the live widget's setter (or `Designer.setFormProperty`), all in one undo step and all or none; `Name` through `Designer.applyRename` |
+| `ide_set_properties` | each value held to its property's type and values by `FormValues` (check's rule, check's sentence), then through the live widget's setter (or `Designer.setFormProperty`), all in one undo step and all or none; `Name` through `Designer.applyRename` |
 | `ide_select` | `Designer.select` / `scrollIntoView` |
 | `ide_delete` | `Designer.deleteSelected` |
 | `ide_undo`, `ide_redo` | `Designer.undo` / `redo`, Ctrl+Z's road |
@@ -245,6 +245,13 @@ tool takes the road a person takes, and a few are worth their reasons:
   keep `Designer.history()` and `rewind` it when the setter refuses: no step
   that undoes nothing, no redo thrown away. `ide_set_properties` sets several
   values the same way, all or none.
+- **A value is held to its type before the setter.** The setter is the
+  authority for what it knows (a range, a key), but a boolean setter takes
+  `"false"` as `true` and `0` as `false` without a word, so the port asks
+  `FormValues` first -- the rule `bintana check` asks of a `.form` -- and an
+  agent reads the same sentence either way: `Button.Visible is "false", not
+  true or false`, `write 120, a number`. `ide_describe` gives each
+  property's `Type`, so the agent can send the right one the first time.
 - **`Name` is a rename, by the grid's road.** A name set on the widget would
   leave its handlers in the `.js` under the old one, and the control would
   answer nothing. `Designer.renameRefusal` answers why a name is not free (not

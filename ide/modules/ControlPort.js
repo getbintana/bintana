@@ -520,6 +520,9 @@ export class ControlPort {
                 .filter((m) => m.Kind === "Property" || m.Kind === "ReadOnly")
                 .map((m) => {
                     const row = { Name: m.Name, Doc: m.Doc || "" };
+                    /* What it holds, as `ide_set_properties` and the check
+                       hold a value to it: `number`, `string|string[]`. */
+                    if (m.Returns) row.Type = m.Returns;
                     if (m.Kind === "ReadOnly") row.ReadOnly = true;
                     let values = null;
                     try { values = Widget.PropertyOptions(type, m.Name); } catch (e) { values = null; }
@@ -825,12 +828,16 @@ export class ControlPort {
         if (kind !== "Property")
             throw new Error(`${type}.${key} is ` +
                 (kind === "Method" ? "a method, not a property" : "read-only"));
-        const options = Widget.PropertyOptions(type, key);
-        if (Array.isArray(options) && options.length && options.indexOf(value) < 0)
-            throw new Error(`${type}.${key} is one of: ${options.join(", ")}`);
-        /* The setter is the authority for the value: `Width: "wide"` throws
-           `TypeError: Width: "wide" is not a number` here, before the form is
-           ever saved, and the call is undone. */
+        /* What `bintana check` would say of the value in the `.form`, said
+           before the setter sees it: a boolean setter takes `"false"` as
+           `true` without a word, so the setter alone is not the authority.
+           The same sentence as the check, from the same rule. */
+        const wrong = FormValues.notAnOption(type, key, value) ||
+                      FormValues.notOfType(type, key, value);
+        if (wrong) throw new Error(wrong);
+        /* Then the setter, for what only it knows (a key a table has not, a
+           size out of range): it throws here, before the form is ever saved,
+           and the call is undone. */
         widget[key] = value;
     }
 
@@ -905,9 +912,9 @@ export class ControlPort {
                 `properties are: ${Widget.PropertyNames("Form").join(", ")}`);
         if (kind !== "Property")
             throw new Error(`Form.${property} is read-only`);
-        const options = Widget.PropertyOptions("Form", property);
-        if (Array.isArray(options) && options.length && options.indexOf(value) < 0)
-            throw new Error(`Form.${property} is one of: ${options.join(", ")}`);
+        const wrong = FormValues.notAnOption("Form", property, value) ||
+                      FormValues.notOfType("Form", property, value);
+        if (wrong) throw new Error(wrong);
         design.setFormProperty(property, value);
     }
 

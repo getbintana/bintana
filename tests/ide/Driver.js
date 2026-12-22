@@ -21336,6 +21336,40 @@ function* p_controledit(ide) {
               r.error && r.text.includes("has no property Nope"), r.text);
         eq("...no step either", ide.designer.undoStack.length, depth);
 
+        /* A value of the wrong type is refused **before** the setter, with
+         * check's own sentence: a boolean setter takes "false" as true and
+         * says nothing, so the setter alone would have let it through. */
+        r = yield* tool("ide_set_properties",
+                        { control: "BtnAgente", properties: { Visible: "false" } });
+        check("\"false\" for a boolean is refused, saying what the run would make of it",
+              r.error && r.text.includes("Button.Visible is \"false\", not true or false"), r.text);
+        r = yield* tool("ide_set_properties",
+                        { control: "BtnAgente", properties: { Visible: 0 } });
+        check("...and so is 0, which the setter would have taken as false",
+              r.error && find("BtnAgente").Visible === true, r.text);
+        eq("...with no step", ide.designer.undoStack.length, depth);
+        r = yield* tool("ide_set_properties",
+                        { control: "BtnAgente", properties: { Width: "120" } });
+        check("the text of a number says the number to send",
+              r.error && r.text.includes("write 120, a number"), r.text);
+        r = yield* tool("ide_set_properties",
+                        { control: "BtnAgente", properties: { HAlign: "Middle" } });
+        check("a value outside a property's list is check's sentence too",
+              r.error && r.text.includes("which is not one of its values"), r.text);
+        r = yield* tool("ide_set_properties", { properties: { Resizable: "no" } });
+        check("...and so is the form's own", r.error &&
+              r.text.includes("Form.Resizable is \"no\", not true or false"), r.text);
+        r = yield* tool("ide_add_control",
+                        { type: "Label", name: "LblTipo", properties: { Wrap: "yes" } });
+        check("ide_add_control refuses one the same way", r.error &&
+              r.text.includes("Label.Wrap"), r.text);
+        check("...and takes back the Label it had placed", !find("LblTipo"));
+        eq("...with no step for it", ide.designer.undoStack.length, depth);
+        r = yield* tool("ide_set_properties",
+                        { control: "BtnAgente", properties: { Shortcut: ["7", "KP_7"] } });
+        check("every shape a property declares is taken: a list of shortcuts", !r.error, r.text);
+        yield* tool("ide_undo", {});
+
         r = yield* tool("ide_add_control",
                         { type: "Label", name: "BtnAgente" });
         check("a name the form already has is refused", r.error, r.text);
@@ -21469,6 +21503,10 @@ function* p_controltools(ide) {
               text && text.Doc.length > 0, r.text.slice(0, 300));
         check("...the values a property accepts", halign && halign.Values &&
               halign.Values.includes("Fill"), JSON.stringify(halign));
+        const shortcut = (button.Properties || []).find((p) => p.Name === "Shortcut");
+        check("...and what each holds, as check holds a .form to it",
+              text && text.Type === "string" && shortcut && shortcut.Type === "string|string[]",
+              JSON.stringify([text, shortcut]));
         check("...and each event its arguments", click && click.Signature === "()",
               JSON.stringify(click));
         r = yield* tool("ide_describe", { type: "Button", only: "events" });
