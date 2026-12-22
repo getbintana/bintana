@@ -1,0 +1,13 @@
+{
+  "id": "io.github.getbintana.test.Mcp",
+  "name": "mcp",
+  "version": "0.1.0",
+  "main": "Main",
+  "uses": [
+    "mcp"
+  ],
+  "sources": [
+    "Main.js"
+  ],
+  "description": "lib/mcp, asked by a client on the same process: the transport, a tool, a refusal, a notification and a token"
+}

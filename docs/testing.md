@@ -1029,6 +1029,40 @@ owed an answer, so the core's loop is what is asked, and a `CRITICAL` on its
 stderr is a failure. With `bta_http_init` taken out of the core the block goes
 red on `Http is not defined`.
 
+**`lib/mcp` speaks MCP over HTTP and stdio, with a token, Origin and Host refused, held calls, versions and the SSE fallback**:
+`tests/headless/projects/mcp` starts an `McpServer` on an ephemeral loopback
+port in the same process and calls it with `Http.Post` -- `initialize`,
+`tools/list`, a tool that answers and one that throws, an unknown tool, a
+notification (`202`), a batch, a wrong token (`401`), the
+`text/event-stream` fallback; **held calls** (`McpCall.Hold`) answered and
+failed from a timer, one past its 100 ms with the error naming the tool and
+the `Answer` after it saying `false`, one answered before its handler
+returned, `Answer` without `Hold` refused, and a batch that waits for its held
+call and keeps its order; `initialize` keeping a version it speaks and
+offering its newest for one it does not, and an `MCP-Protocol-Version` it
+never offered answered `400`; **a server with no `Token`** answering a client
+that sends no `Authorization` (or any), running its tools, and still refusing
+a page's `Origin` and a `Host` that is not loopback; never offered answered `400`; **stdio**: the project starting itself again
+with `--stdio` as a child, a session on its stdin -- `initialize`, a tool, a
+held call refused with the reason, the schema checked -- and only JSON lines
+out until stdin ends; never offered answered `400`; **the schema checked before the handler** -- a
+missing argument, a wrong type, a value outside an `enum`, an argument the
+schema does not have, a fraction for an integer, a nested missing key and a
+wrong array item, each refused naming the place, and the call that fits
+running once after seven that did not; a tool's options published as its
+`title` and `annotations` and nothing it did not say; an object answered as
+`structuredContent` with its JSON still the text, an array only as text, and
+`McpServer.Image` as image content alone and beside a caption; a page's `Origin` (`403` with the right token,
+`200` when it is in `Origins`) and a DNS-rebound `Host:` (`403`, while
+`localhost:<port>` is `200`). It is a `main`, so the core runs it; a build
+with no libsoup says so and `tests/headless.sh` accepts that answer, and
+anything short of the last assertion is a failure. With the `Origin`/`Host`
+check taken out, the three refusals go red; with a held call answered empty
+at once, the echoed version and no header check, six assertions do; with no
+schema check, no annotations, no `structuredContent` and no image content,
+eleven do. A step whose answer lacks the shape it reads is a `FAIL` that
+names the throw, not a run that stops until the 20 s guard.
+
 **`Painter.Color` reads the same colours in both hosts**:
 `tests/headless/projects/colors` assigns seventy-eight strings, draws each that
 is taken, and prints which earlier sample drew the same pixels -- an equality,

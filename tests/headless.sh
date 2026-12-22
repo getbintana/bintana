@@ -418,6 +418,30 @@ else
     fail=1
 fi
 
+# `lib/mcp`: the transport an application names in `uses`, asked by a client in
+# the same process -- initialize, tools/list, a tool, a refusal, a
+# notification, a wrong token, the SSE fallback, and a page's Origin and a
+# rebound Host refused before the token is read, held calls answered late, and
+# the protocol version negotiated. A build with no libsoup has
+# no Http.Server, and the fixture says so; that is not a failure.
+if timeout 60 "$BINTANA_CORE" tests/headless/projects/mcp \
+        >"$tmp/mcp.out" 2>"$tmp/mcp.err"; then
+    if grep -q "this build has no Http.Server" "$tmp/mcp.out"; then
+        echo "lib/mcp needs libsoup, which this build does not have"
+    elif grep -q "^ok   Host: localhost is loopback too" "$tmp/mcp.out" &&
+         ! grep -q "^FAIL" "$tmp/mcp.out"; then
+        echo "lib/mcp speaks MCP over HTTP and stdio, with or without a token, Origin and Host refused, held calls, versions and the SSE fallback"
+    else
+        echo "lib/mcp's fixture said less than it should:" >&2
+        cat "$tmp/mcp.out" >&2
+        fail=1
+    fi
+else
+    echo "lib/mcp failed:" >&2
+    cat "$tmp/mcp.out" "$tmp/mcp.err" >&2
+    fail=1
+fi
+
 # The media part in the core: `examples/convert`, the `ffmpeg -i in out` shape,
 # turns the suite's WAV into Ogg Vorbis -- decodebin, a `pad-added` link,
 # `no-more-pads`, an encoder and a muxer, and `eos` -- with no display. Ogg and

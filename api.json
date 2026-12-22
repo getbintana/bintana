@@ -27304,6 +27304,128 @@
       ]
     },
     {
+      "Name": "mcp",
+      "Classes": [
+        {
+          "Name": "McpCall",
+          "Parent": "",
+          "Members": [
+            {
+              "Name": "Answer",
+              "Kind": "Method",
+              "Params": 1,
+              "Signature": "(value)",
+              "Returns": "",
+              "Doc": "The answer to a held call: a string as it is, anything else as JSON, like a handler's return. `true` when it reached the call; **`false` when the call had already ended** -- its time ran out, or the server stopped. Only after `Hold`; a second `Answer` or `Fail` throws.",
+              "Native": false
+            },
+            {
+              "Name": "Fail",
+              "Kind": "Method",
+              "Params": 1,
+              "Signature": "(error)",
+              "Returns": "",
+              "Doc": "Ends a held call with an error: `error` is an `Error` or a sentence, and its message is what the model reads, as a handler's throw would be. Answers like `Answer`.",
+              "Native": false
+            },
+            {
+              "Name": "Hold",
+              "Kind": "Method",
+              "Params": 0,
+              "Signature": "([timeout])",
+              "Returns": "",
+              "Doc": "Answer this call later: asked inside the handler, once, it lets the handler return without answering, and `Answer` or `Fail` gives the answer from a callback. **Gives up after 30 s** with an error that names the tool; `timeout` is in milliseconds, and `0` waits for ever. Answers the call.",
+              "Native": false
+            },
+            {
+              "Name": "Tool",
+              "Kind": "ReadOnly",
+              "Params": -1,
+              "Signature": "",
+              "Returns": "",
+              "Doc": "The name of the tool this call is for.",
+              "Native": false
+            }
+          ],
+          "Events": []
+        },
+        {
+          "Name": "McpImage",
+          "Parent": "",
+          "Members": [],
+          "Events": []
+        },
+        {
+          "Name": "McpServer",
+          "Parent": "",
+          "Members": [
+            {
+              "Name": "Image",
+              "Kind": "Static",
+              "Params": 1,
+              "Signature": "(bytes, [mimeType])",
+              "Returns": "",
+              "Doc": "An image for a tool to answer with: `bytes` are the file's, `mimeType` says what they are (`\"image/png\"` unless told). A handler returns it as its answer, or in an array beside strings -- `[\"the form\", image]` -- and the client shows the model the picture, not its bytes.",
+              "Native": false
+            },
+            {
+              "Name": "Serve",
+              "Kind": "Method",
+              "Params": 0,
+              "Signature": "()",
+              "Returns": "",
+              "Doc": "Serves on stdin and stdout, for a `main` project an MCP client launches as a command: one JSON-RPC message (or batch) a line in, one answer a line out, nothing else on stdout -- diagnostics go to stderr through `Logger` or `Console.Error`. **It answers when the input ends**, the client gone, so it is the last thing `Main` does. The origin, host and token checks are the HTTP transport's: here the client owns the process. A tool answers when it returns: stdin is read one line at a time, so a held call (`call.Hold`) is refused rather than left waiting for a loop that is not turning.",
+              "Native": false
+            },
+            {
+              "Name": "Start",
+              "Kind": "Method",
+              "Params": 0,
+              "Signature": "([port])",
+              "Returns": "",
+              "Doc": "Starts listening. `port` is a TCP port, `0` (the default) for one the system picks, or a Unix socket path; the answer is `Url`. A second `Start` is refused.",
+              "Native": false
+            },
+            {
+              "Name": "Stop",
+              "Kind": "Method",
+              "Params": 0,
+              "Signature": "()",
+              "Returns": "",
+              "Doc": "Stops listening and drops every connection. Answers `true` when it was running; a second `Stop` is not an error.",
+              "Native": false
+            },
+            {
+              "Name": "Tool",
+              "Kind": "Method",
+              "Params": 4,
+              "Signature": "(name, description, schema, handler, [options])",
+              "Returns": "",
+              "Doc": "Adds a tool the client can call. `schema` is the JSON Schema of its arguments, and **the arguments are checked against it** before the handler runs; `handler(args, call)` is the application's function, and what it returns is the tool's answer -- or, after `call.Hold()`, what it later passes to `call.Answer`. `options` says what kind of tool it is, which a client uses to decide what to ask the person first: `Title` is a name for people, `ReadOnly` that it changes nothing, `Destructive` that what it changes is lost, `Idempotent` that calling it twice is calling it once, `OpenWorld` that it reaches outside the application. A name is one per server; a handler is required.",
+              "Options": [
+                "Title",
+                "ReadOnly",
+                "Destructive",
+                "Idempotent",
+                "OpenWorld"
+              ],
+              "Native": false
+            },
+            {
+              "Name": "Url",
+              "Kind": "ReadOnly",
+              "Params": -1,
+              "Signature": "",
+              "Returns": "",
+              "Doc": "The address a client connects to, `http://127.0.0.1:<port>/mcp` or `unix:<path>`, and `\"\"` before `Start` and after `Stop`.",
+              "Native": false
+            }
+          ],
+          "Events": []
+        }
+      ]
+    },
+    {
       "Name": "media",
       "Classes": [
         {

@@ -698,6 +698,17 @@ each rule below; read it before changing a level.
   `GSocket` and hands it to `soup_server_listen_socket`; `Url` reads
   `unix:<path>`; `Stop` and the finaliser unlink the file. Windows refuses at
   `Start`, and `SocketPath` is fixed before `Start` because the listener holds it.
+- **`HttpServer.Url` ends with `/`; a path is concatenated, not joined.**
+  `examples/dash` writes `${srv.Url}api/state`; `${srv.Url}/mcp` is
+  `http://…//mcp`, and a handler that compares `req.Path` to `/mcp` answers
+  `404 not here`. Measured by `lib/mcp` (2026-12-04); the library trims the
+  slash and appends `/mcp` once.
+- **A request's `Headers: { Host: … }` is what the server receives**, not
+  the URL's host: soup sends the caller's `Host:` and still connects to the
+  URL. That is how `tests/headless/projects/mcp` plays a DNS-rebound page
+  against `127.0.0.1` without a resolver (`rebound.example:<port>`, refused by
+  `lib/mcp`'s `Host` check; measured 2026-12-19). And the server's
+  `req.Headers` names arrive lower-case, `host` and `origin` included.
 - **What is at the path when it starts is asked, not guessed**
   (`bta_unix_clear_stale` in `bta_socket.c`, shared with `ServerSocket`). A
   live socket and a stale one look the same to `lstat`, but not to
