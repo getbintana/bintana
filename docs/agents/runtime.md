@@ -61,6 +61,17 @@ the form runs. What the setters do with a value outside it, measured over the
   list's spelling; 17 refuse it -- `Arrangement` takes `"horizontal"` on
   `Panel` and refuses it on `Grid`. So check asks for the exact spelling,
   which every class takes and the serialiser writes, and names it.
+- **A value of another type is as bad** (`Check.notOfType`, against the type
+  each designable property declares after its arrow). Measured over the 245
+  the same day: every boolean setter takes any value by its truth, so
+  `"false"` is `true` and nothing says so; a number setter refuses a word, a
+  list or an object, takes `true` as `1`, and 88 of its 663 uses refuse even
+  `"120"`; about half the text setters refuse a number. So every mismatch is
+  an error. The declarations were seeded from a fresh control's getter, and a
+  fresh value is not the whole of a type: `Shortcut` answers `""` and holds a
+  list, `Padding` answers text and takes one size as a number -- found because
+  `examples/` write both, and assigning every kind of value to every property
+  found no third.
 - A computed list is the machine's: in the metadata host, which links no
   GtkSourceView, `SourceEditor.Language` and `Theme` answer no list, and check
   says nothing about them; the IDE's in-process check asks the machine's.

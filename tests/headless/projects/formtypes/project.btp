@@ -1,0 +1,2 @@
+{ "name": "formtypes", "id": "io.github.getbintana.test.FormTypes", "startup": "MainForm",
+  "sources": ["forms/MainForm.js"] }

@@ -8700,24 +8700,24 @@ void bta_strict_init(JSContext *ctx, JSValueConst global)
 }
 
 static const JSCFunctionListEntry widget_props[] = {
-    /* Name
+    /* Name -> string
      *   how the form reaches it — `BtnSave` in the form's instance methods,
      *   `this.BtnSave` anywhere — and the prefix its handlers carry:
      *   `BtnSave_Click`. A valid JavaScript identifier, unique on the form
      */
     JS_CGETSET_DEF("Name",    w_get_name, w_set_name),
-    /* X
+    /* X -> number
      *   the left edge, in the parent's coordinates. **It means something only
      *   inside a container laying out by coordinate**; in a row or a column
      *   the parent decides and this reports where it ended up.
      *   `-32767`..`32767`, like `Y` and `Move`
      */
     JS_CGETSET_MAGIC_DEF("X",       w_get_geom, w_set_geom, GEOM_X),
-    /* Y
+    /* Y -> number
      *   the top edge, likewise
      */
     JS_CGETSET_MAGIC_DEF("Y",       w_get_geom, w_set_geom, GEOM_Y),
-    /* Width
+    /* Width -> number
      *   width **requested**: a minimum, not an exact size. Reads the
      *   allocation when nothing was declared. `0`..`32767` (or `-1`, *not
      *   asked*) — a display holds no more, and more was a `BadAlloc` that
@@ -8726,34 +8726,34 @@ static const JSCFunctionListEntry widget_props[] = {
      *   what GTK allocated when nothing was
      */
     JS_CGETSET_MAGIC_DEF("Width",   w_get_geom, w_set_geom, GEOM_W),
-    /* Height
+    /* Height -> number
      *   the height, likewise
      */
     JS_CGETSET_MAGIC_DEF("Height",  w_get_geom, w_set_geom, GEOM_H),
     /* The floor a stretched control may not be squeezed below. Only means
      * something on an axis whose HAlign/VAlign is "Fill" -- on any other the
      * drawn size is already the minimum. */
-    /* MinWidth
+    /* MinWidth -> number
      *   the floor a stretched control may not be squeezed below. Only means
      *   something on an axis whose `HAlign` is `Fill`
      */
     JS_CGETSET_MAGIC_DEF("MinWidth",  w_get_geom, w_set_geom, GEOM_MIN_W),
-    /* MinHeight
+    /* MinHeight -> number
      *   the same for `VAlign`
      */
     JS_CGETSET_MAGIC_DEF("MinHeight", w_get_geom, w_set_geom, GEOM_MIN_H),
-    /* Visible
+    /* Visible -> boolean
      *   shown or not. `true` by default; a `Form` starts `false` and `Show()`
      *   is what presents it
      */
     JS_CGETSET_MAGIC_DEF("Visible", w_get_flag, w_set_flag, FLAG_VISIBLE),
-    /* Enabled
+    /* Enabled -> boolean
      *   answers the mouse and the keyboard. `true` by default, and
      *   **read-only in effect while `Action` is set**: a control that points
      *   at a command takes the command's answer
      */
     JS_CGETSET_MAGIC_DEF("Enabled", w_get_flag, w_set_flag, FLAG_ENABLED),
-    /* Action
+    /* Action -> string
      *   the **command** this control points at, or `""`. A control that has
      *   one takes its `Enabled` — and its `Text` and `Icon`, when it declared
      *   neither — from the command, and **refuses** to be told an `Enabled`
@@ -8762,7 +8762,7 @@ static const JSCFunctionListEntry widget_props[] = {
      *   [forms.md](docs/llm/forms.md#actions-one-command-in-several-places)
      */
     JS_CGETSET_DEF("Action", w_get_action, w_set_action),
-    /* Focusable
+    /* Focusable -> boolean
      *   can take the keyboard focus. Turn it on for a container that wants
      *   keys — a drawing surface, a board. The answer is the **control's**
      *   and not the outside widget's: a `TextBox` reads `true` while the
@@ -8781,67 +8781,67 @@ static const JSCFunctionListEntry widget_props[] = {
      *   deciding a notification is worth sending
      */
     JS_CGETSET_DEF("Focused", w_get_focused, NULL),
-    /* Expand
+    /* Expand -> boolean
      *   absorbs the slack on both axes — the one word that makes a control
      *   fill the room left over in a row or a column
      */
     JS_CGETSET_MAGIC_DEF("Expand",  w_get_expand, w_set_expand, EXPAND_BOTH),
-    /* HExpand
+    /* HExpand -> boolean
      *   the horizontal half of it, when the two answers differ
      */
     JS_CGETSET_MAGIC_DEF("HExpand", w_get_expand, w_set_expand, EXPAND_H),
-    /* VExpand
+    /* VExpand -> boolean
      *   absorbs vertical slack
      */
     JS_CGETSET_MAGIC_DEF("VExpand", w_get_expand, w_set_expand, EXPAND_V),
-    /* HAlign
+    /* HAlign -> string
      *   `Auto` `Start` `End` `Center` `Fill` — what becomes of it when the
      *   container is not the size the coordinates were drawn for
      */
     JS_CGETSET_MAGIC_DEF("HAlign",  w_get_align,  w_set_align,  ALIGN_H),
-    /* VAlign
+    /* VAlign -> string
      *   the same, vertically
      */
     JS_CGETSET_MAGIC_DEF("VAlign",  w_get_align,  w_set_align,  ALIGN_V),
-    /* Direction
+    /* Direction -> string
      *   `LeftToRight` `RightToLeft`, or `""` to inherit the parent's. GTK
      *   carries it to every child, so a box mirrors its order and a label's
      *   `Start` moves to the right; a `Fixed` mirrors its coordinates here
      *   because those are ours
      */
     JS_CGETSET_DEF("Direction", w_get_direction, w_set_direction),
-    /* GridColumnSpan
+    /* GridColumnSpan -> number
      *   how many columns of a `Grid` it runs under. `1`. Was `ColumnSpan`,
      *   beside a `GridRowSpan` and a `GridColumn` that had the prefix
      */
     JS_CGETSET_DEF("GridColumnSpan", w_get_span, w_set_span),
-    /* GridRow
+    /* GridRow -> number
      *   which row of a `Grid` it sits in; `-1` follows the order. `Row` is
      *   already a `TableView` method, so the grid's own word has the prefix
      */
     JS_CGETSET_MAGIC_DEF("GridRow", w_get_grid_pos, w_set_grid_pos, 0),
-    /* GridColumn
+    /* GridColumn -> number
      *   which column of a `Grid` it sits in; `-1` follows the order. There is
      *   no `Column` for it to take: `Editor` answers one
      */
     JS_CGETSET_MAGIC_DEF("GridColumn", w_get_grid_pos, w_set_grid_pos, 1),
-    /* GridRowSpan
+    /* GridRowSpan -> number
      *   how many rows of a `Grid` it runs down. `1`
      */
     JS_CGETSET_DEF("GridRowSpan", w_get_row_span, w_set_row_span),
-    /* TabIndex
+    /* TabIndex -> number
      *   where Tab reaches it on a surface laid out by coordinate. Sparse,
      *   never renumbered; `0` means *in drawn order*. The IDE edits it as a
      *   list — *Form > Tab order...* — which is the shape a relation needs
      */
     JS_CGETSET_DEF("TabIndex", w_get_tab_index, w_set_tab_index),
-    /* Margin
+    /* Margin -> number
      *   room **around** it: one number for all four sides, never a list. On a
      *   `Form` it insets the contents, a window having no outside. Not a
      *   list.
      */
     JS_CGETSET_DEF("Margin", w_get_margin, w_set_margin),
-    /* Style
+    /* Style -> string
      *   the CSS classes it wears, space separated: `"card title-3"`. **The
      *   first thing to reach for**: the theme draws `suggested-action`,
      *   `destructive-action`, `dim-label`, `title-1`…`title-4`, `heading`,
@@ -8851,7 +8851,7 @@ static const JSCFunctionListEntry widget_props[] = {
      *   any of them has the focus. A name that could not be a class is refused
      */
     JS_CGETSET_DEF("Style", w_get_style, w_set_style),
-    /* Background
+    /* Background -> string
      *   any CSS colour — a value, not a reference: `"@view_bg_color"` is one
      *   too, and is refused. **For a ground, `Style` is what to reach for**: a
      *   theme paints a surface with a class, and a control that has to be on the
@@ -8861,46 +8861,46 @@ static const JSCFunctionListEntry widget_props[] = {
      *   (`"#e01b24"`, `"white"`), so a saved form keeps its spelling
      */
     JS_CGETSET_MAGIC_DEF("Background", w_get_color, w_set_color, COLOR_BG),
-    /* Foreground
+    /* Foreground -> string
      *   likewise, for the text
      */
     JS_CGETSET_MAGIC_DEF("Foreground", w_get_color, w_set_color, COLOR_FG),
-    /* Font
+    /* Font -> string
      *   a Pango description — `"Cantarell Bold 12"` — or a partial one:
      *   `"Bold"`, `"12"`. `""` restores the theme
      */
     JS_CGETSET_DEF("Font", w_get_font, w_set_font),
-    /* Radius
+    /* Radius -> string
      *   rounded corners, one to four sizes in CSS order: `"8"`, `"8 8 0 0"`.
      *   `""` or all zeroes is square
      */
     JS_CGETSET_DEF("Radius", w_get_radius, w_set_radius),
-    /* Padding
+    /* Padding -> string|number
      *   room **inside** it, one to four sizes. `"0"` asks for none, `""`
      *   takes the theme's
      */
     JS_CGETSET_DEF("Padding", w_get_padding, w_set_padding),
-    /* Shortcut
+    /* Shortcut -> string|string[]
      *   the key that activates it: `"F5"`, `"<Control>s"`, or a list `["7",
      *   "KP_7"]`. **`Return` and `space` never fire**: the window claims them,
      *   for its default button and for the control with the focus
      */
     JS_CGETSET_DEF("Shortcut", w_get_shortcut, w_set_shortcut),
-    /* Shadow
+    /* Shadow -> string
      *   `"x y blur [spread] [colour]"`. One shadow, never inset. A colour
      *   alone or a bare number is refused
      */
     JS_CGETSET_DEF("Shadow", w_get_shadow, w_set_shadow),
-    /* Border
+    /* Border -> string
      *   width, style and colour in one string: `"2 dashed #3584e4"`
      */
     JS_CGETSET_DEF("Border", w_get_border, w_set_border),
-    /* FontScale
+    /* FontScale -> number
      *   a multiplier on whatever size is in force: `1.1` is 110%. `1` is
      *   "nothing said"; `0` is refused
      */
     JS_CGETSET_DEF("FontScale", w_get_scale, w_set_scale),
-    /* Opacity
+    /* Opacity -> number
      *   `0`…`1`, where `1` is *nothing said*
      */
     JS_CGETSET_DEF("Opacity", w_get_opacity, w_set_opacity),
@@ -8913,12 +8913,12 @@ static const JSCFunctionListEntry widget_props[] = {
      *   palette by
      */
     JS_CGETSET_DEF("Dark", w_get_dark, NULL),
-    /* Tooltip
+    /* Tooltip -> string
      *   plain text, and `""` is none rather than an empty balloon.
      *   **Translated**
      */
     JS_CGETSET_DEF("Tooltip",    w_get_tooltip,     w_set_tooltip),
-    /* AccessibleName
+    /* AccessibleName -> string
      *   what a screen reader calls it, when the words on it are not enough or
      *   there are none: a button that is only an icon, a picture, a field with
      *   no caption beside it. **A button with only an icon and a `Tooltip` of 60
@@ -8927,12 +8927,12 @@ static const JSCFunctionListEntry widget_props[] = {
      *   nothing said. **Translated**
      */
     JS_CGETSET_MAGIC_DEF("AccessibleName", w_get_a11y, w_set_a11y, A11Y_NAME),
-    /* AccessibleDescription
+    /* AccessibleDescription -> string
      *   what a screen reader adds after the name -- the sentence of advice that
      *   would be too long to be a name. `""` is none. **Translated**
      */
     JS_CGETSET_MAGIC_DEF("AccessibleDescription", w_get_a11y, w_set_a11y, A11Y_DESCRIPTION),
-    /* AccessibleHidden
+    /* AccessibleHidden -> boolean
      *   decorative: **a screen reader skips it**, and what is inside it. A
      *   logo, a divider, a drawing that says nothing to be read. Not `Visible`,
      *   which takes it away from everyone. It is also what the IDE's
@@ -8953,7 +8953,7 @@ static const JSCFunctionListEntry widget_props[] = {
      *   (`GTK_A11Y=none`)
      */
     JS_CFUNC_DEF("AccessibleInfo", 0, w_accessible_info),
-    /* Cursor
+    /* Cursor -> string
      *   what the pointer looks like over it: `Auto` (nothing said) `Arrow`
      *   `Hand` `Grab` `Grabbing` `Text` `VerticalText` `Wait` `Progress`
      *   `Help` `Crosshair` `Cell` `ContextMenu` `Move` `Scroll` `Copy` `Link`
@@ -8965,30 +8965,30 @@ static const JSCFunctionListEntry widget_props[] = {
      *   the whole window
      */
     JS_CGETSET_DEF("Cursor",     w_get_cursor,      w_set_cursor),
-    /* DragData
+    /* DragData -> string
      *   the string that travels when this control is dragged. Empty turns
      *   dragging off
      */
     JS_CGETSET_DEF("DragData",   w_get_drag_data,   w_set_drag_data),
-    /* AcceptDrop
+    /* AcceptDrop -> boolean
      *   receives a drop from **this application**, which arrives as
      *   `Drop(data, x, y)`
      */
     JS_CGETSET_DEF("AcceptDrop", w_get_accept_drop, w_set_accept_drop),
-    /* Gestures
+    /* Gestures -> boolean
      *   listens for two-finger gestures and flicks: `Transform` and `Swipe` are
      *   raised only while it is `true`. Off by default -- it adds six
      *   controllers -- and claims two fingers on this control so a scroller or
      *   a click above does not also take them
      */
     JS_CGETSET_DEF("Gestures", w_get_gestures, w_set_gestures),
-    /* AcceptFiles
+    /* AcceptFiles -> boolean
      *   receives files dragged in from **the desktop**, which arrive as
      *   `FileDrop(paths, x, y)`. Independent of `AcceptDrop`: a control may
      *   take one, the other, or both
      */
     JS_CGETSET_DEF("AcceptFiles", w_get_accept_files, w_set_accept_files),
-    /* Menu
+    /* Menu -> object[]|undefined
      *   a context menu, as the same array of items a form's `menus` uses.
      *   Reassigning replaces it. The items name handlers on the form, so a
      *   control built in code is **added before** its `Menu` is assigned —

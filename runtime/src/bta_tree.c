@@ -922,7 +922,7 @@ static JSValue tree_set_autoexpand(JSContext *ctx, JSValueConst this_val,
 }
 
 static const JSCFunctionListEntry tree_props[] = {
-    /* Key
+    /* Key -> string
      *   the selected node's key, `""` for none. Assigning selects that node,
      *   **opening the way to it**, and raises `Select`. Keys are yours to
      *   choose — a path, an id
@@ -972,14 +972,14 @@ static const JSCFunctionListEntry tree_props[] = {
      *   so it answers rather than throwing
      */
     JS_CFUNC_DEF("Exists", 1, tree_exists),
-    /* AutoExpand
+    /* AutoExpand -> boolean
      *   open a node as it arrives, and again when it gains a child after
      *   being closed by hand. Default `true`. A node with nothing under it
      *   reads as open too, which hides nothing and is what turns the arrow
      *   off. `TableView`'s is the same mechanism and answers the same
      */
     JS_CGETSET_DEF("AutoExpand", tree_get_autoexpand, tree_set_autoexpand),
-    /* ActivateOnSingleClick
+    /* ActivateOnSingleClick -> boolean
      *   raise `Activate` on one click instead of two. Default `false`
      */
     JS_CGETSET_DEF("ActivateOnSingleClick",

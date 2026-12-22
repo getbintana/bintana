@@ -622,12 +622,12 @@ bool bta_switcher_reorder(BtaWidget *w, GtkWidget *child, int index)
 }
 
 static const JSCFunctionListEntry switcher_props[] = {
-    /* Strip
+    /* Strip -> string
      *   `Top` `Bottom` `Start` `End` `None` — `None` is a bare stack only
      *   code switches. Default `"Top"`
      */
     JS_CGETSET_DEF("Strip",   switcher_get_strip,   switcher_set_strip),
-    /* Tabs
+    /* Tabs -> string[]
      *   the labels, as strings. **Translated**. A segmented control has
      *   nowhere to put a widget, so this is the whole of it
      */
@@ -636,7 +636,7 @@ static const JSCFunctionListEntry switcher_props[] = {
      *   how many there are
      */
     JS_CGETSET_DEF("Count",   switcher_get_count,   NULL),
-    /* Current
+    /* Current -> number
      *   which page is showing. Assigning it switches, and **raises
      *   `Switch`**. An index past the last page is **kept and
      *   applied when that page arrives**, so a `.form` may declare the page it

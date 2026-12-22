@@ -4025,7 +4025,7 @@ static const JSCFunctionListEntry area_props[] = {
      *   @options Metadata, Outline, Destinations, Links
      */
     JS_CFUNC_DEF("SavePdf", 6, area_save_pdf),
-    /* InputMethod
+    /* InputMethod -> boolean
      *   **typed text through the desktop's input method**: a dead key and its
      *   letter, a compose sequence or an input method's answer arrive as one
      *   `TextInput(text)`, and what is still being composed as `Preedit`.

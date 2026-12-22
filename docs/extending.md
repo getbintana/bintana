@@ -480,8 +480,17 @@ member has, which the IDE's popup shows, which `api.json` carries, and which
  */
 ```
 
-A property's first line is its name alone (`/* Enabled`), or its name and an
-arrow; an event's goes above the class row, as its signature does. Write links
+A property's first line is its name and an arrow with **what it holds**
+(`/* Enabled -> boolean`); an event's goes above the class row, as its
+signature does. **A designable property must declare its type**: `boolean`,
+`number`, `string`, `X[]` for a list of X, `object`, a class (`Decimal`), and
+`a|b` for either (`Padding -> string|number`, `Shortcut -> string|string[]`,
+`Menu -> object[]|undefined`). It is the member's `Returns`; `bintana check`
+holds a `.form`'s values to it, and `tests/widgets`' `testPropertyTypes` holds
+it to the getter -- a property with none, or a fresh control whose value is not
+of it, fails there. Declare what the property can hold, not only what a fresh
+control answers: `Shortcut` answers `""` and holds a list too. A property
+written in JavaScript says it with `@returns {T}`. Write links
 from the root of the tree (`` `[Bytes](docs/llm/library.md#bytes)` ``): the text
 lands in pages in different directories. Then run `./tools/apijson.sh`, which
 `tests/api.sh` fails without -- and the row itself is written by `tools/docs.sh`

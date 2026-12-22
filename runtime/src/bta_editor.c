@@ -3000,20 +3000,20 @@ static JSValue ed_insert_snippet(JSContext *ctx, JSValueConst this_val,
  * -- is inherited from `Editor` and must not be repeated here: a second row for
  * the same name would shadow the parent's with a copy that then drifts. */
 static const JSCFunctionListEntry source_props[] = {
-    /* Language
+    /* Language -> string
      *   a GtkSourceView id — `js` `json` `c` `python3` `markdown` `css` `sh`
      *   `xml` `sql` `yaml` `diff`… `""` for none.
      *   **`PropertyOptions("Language")` asks this machine what it has**,
      *   which is the honest list rather than one written down here
      */
     JS_CGETSET_DEF("Language", ed_get_language, ed_set_language),
-    /* Theme
+    /* Theme -> string
      *   `Adwaita` `Adwaita-dark` `classic` `classic-dark` `cobalt`
      *   `cobalt-light` `kate` `kate-dark` `oblivion` `solarized-light`
      *   `solarized-dark` `tango`. Default `"classic"`
      */
     JS_CGETSET_DEF("Theme",    ed_get_theme,    ed_set_theme),
-    /* CompletionTitle
+    /* CompletionTitle -> string
      *   the heading of the popup your own provider fills. **Translated**
      */
     JS_CGETSET_DEF("CompletionTitle", ed_get_completion_title, ed_set_completion_title),
@@ -3029,22 +3029,22 @@ static const JSCFunctionListEntry source_props[] = {
      *   way `Matches` is, in what can be seen
      */
     JS_CGETSET_DEF("MatchIndex", ed_get_match_index, NULL),
-    /* ShowLineNumbers
+    /* ShowLineNumbers -> boolean
      *   the gutter's numbers. Default `true`
      */
     JS_CGETSET_MAGIC_DEF("ShowLineNumbers", ed_get_flag, ed_set_flag, ED_LINENUMBERS),
-    /* ShowMarks
+    /* ShowMarks -> boolean
      *   the gutter's marks — see `Mark`
      */
     JS_CGETSET_MAGIC_DEF("ShowMarks",       ed_get_flag, ed_set_flag, ED_MARKS),
-    /* ShowMap
+    /* ShowMap -> boolean
      *   a minimap of the whole file beside the text — its shape, the line
      *   the view is on, and a drag or a click to scroll. Default `false`.
      *   Built the first time it is turned on, so an editor that never shows
      *   one pays nothing
      */
     JS_CGETSET_MAGIC_DEF("ShowMap",         ed_get_flag, ed_set_flag, ED_MAP),
-    /* Completion
+    /* Completion -> boolean
      *   offer the buffer's own words while typing — the floor of what an
      *   editor owes, and the whole of what can be known without being told
      */
@@ -3102,7 +3102,7 @@ static const JSCFunctionListEntry source_props[] = {
      *   makes an underline assertable, as `Marks` does for the gutter
      */
     JS_CFUNC_DEF("Diagnostics", 1, ed_diagnostics),
-    /* FoldRanges
+    /* FoldRanges -> object[]
      *   the blocks that can be folded, as `[{ Start, End, [Tail] }]` lines,
      *   1-based: what a fold of one would hide is `Start + 1` to `End`, **whole**.
      *   A closed fold shows `…` after the line it hangs from, and `Tail` -- text,

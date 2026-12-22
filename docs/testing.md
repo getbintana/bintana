@@ -1,7 +1,7 @@
 # Testing
 
 ```sh
-./tests/run.sh                          # all seven projects, 13169 assertions
+./tests/run.sh                          # all seven projects, 13173 assertions
 ./tests/run.sh widgets                  # one project
 ./tests/run.sh widgets record           # one test of it
 ./tests/run.sh ide designer             # one project, stopping after a phase of it
@@ -945,6 +945,17 @@ and exit 1: a word the setter refuses (`HAlign: "Middle"`), a number
 (which the setter once made `Left` without a word), and another case
 (`"center"`, `"horizontal"`) with the spelling to write -- and nothing for a right value. With the rule
 taken out of `Check.form`, both hosts fail it.
+
+**A `.form` value of the wrong type is an error** in `bintana check
+tests/headless/projects/formtypes`, both hosts the same lines and exit 1: a
+word and the text of a number for a number, `true` for a width, `"false"` and
+`1` for a boolean, a number and `null` for text, a word and a list of numbers
+for a list of texts, `true` for a Decimal -- each saying what to write -- and
+nothing for every shape a property declares (`Padding: 12`, a list of
+`Shortcut`s, `Ratio: 1.5`, a Decimal as its text). The declarations themselves
+are held to the getter by `tests/widgets`' `testPropertyTypes`: every
+designable property of every class that can be built declares a type, and a
+fresh control's value is of it.
 
 **What the language lacks or renamed is named**, before a run and during one.
 `bintana check tests/headless/projects/retired` gives one line per row of

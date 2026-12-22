@@ -385,7 +385,7 @@ static const JSCFunctionListEntry terminal_props[] = {
      *   terminal backend, where the three verbs refuse
      */
     JS_CGETSET_DEF("Available",       term_get_available,  NULL),
-    /* LinkPattern
+    /* LinkPattern -> string
      *   a regex; clicking text that matches raises `Link(text)`. What the
      *   text *means* is yours
      */
@@ -399,11 +399,11 @@ static const JSCFunctionListEntry terminal_props[] = {
      *   whether a child is alive
      */
     JS_CGETSET_DEF("Running",         term_get_running,    NULL),
-    /* ScrollbackLines
+    /* ScrollbackLines -> number
      *   how much history it keeps. Default `10000`
      */
     JS_CGETSET_DEF("ScrollbackLines", term_get_scrollback, term_set_scrollback),
-    /* FontScale
+    /* FontScale -> number
      *   a multiplier on the terminal's own font. Default `1` — the Ctrl+`+`
      *   of a terminal, which is a property here rather than a gesture
      */

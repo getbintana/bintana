@@ -201,7 +201,7 @@ static JSValue split_set_wide(JSContext *ctx, JSValueConst this_val,
 
 static const JSCFunctionListEntry split_props[] = {
     /* Shadows Container's, which offers a Fixed a Split cannot be. */
-    /* Arrangement
+    /* Arrangement -> string
      *   `Horizontal` puts them side by side, `Vertical` one over the other.
      *   **There is no `Fixed`**: two halves have an axis and nowhere to put a
      *   coordinate, which is why this property shadows
@@ -209,18 +209,18 @@ static const JSCFunctionListEntry split_props[] = {
      *   Default `"Horizontal"`
      */
     JS_CGETSET_DEF("Arrangement", split_get_arrangement, split_set_arrangement),
-    /* Position
+    /* Position -> number
      *   where it sits, in pixels from the start of the axis. Assigning moves
      *   it; reading gives where it is now, including after the user has
      *   dragged it
      */
     JS_CGETSET_DEF("Position",    split_get_position,    split_set_position),
-    /* Grows
+    /* Grows -> string
      *   `Both` (the default), `Start`, `End` or `Neither` — which half takes
      *   the room when the split itself grows or shrinks
      */
     JS_CGETSET_DEF("Grows",       split_get_grows,       split_set_grows),
-    /* WideHandle
+    /* WideHandle -> boolean
      *   a fat divider. Easier to grab, and the right answer when the two
      *   halves have no visible edge of their own
      */
@@ -321,11 +321,11 @@ static JSValue expander_set_open(JSContext *ctx, JSValueConst this_val,
 }
 
 static const JSCFunctionListEntry expander_props[] = {
-    /* Text
+    /* Text -> string
      *   the caption beside the arrow. **Translated**
      */
     JS_CGETSET_DEF("Text",     expander_get_text, expander_set_text),
-    /* Expanded
+    /* Expanded -> boolean
      *   open or folded. Folding it takes its height back, which is why the
      *   window has to know. Assigning it opens or folds it, and **raises
      *   `Toggle`**
@@ -369,7 +369,7 @@ static JSValue frame_set_text(JSContext *ctx, JSValueConst this_val, JSValueCons
 }
 
 static const JSCFunctionListEntry frame_props[] = {
-    /* Text
+    /* Text -> string
      *   the caption drawn in the frame's own border. **Translated** — a
      *   group's name is prose
      */
@@ -552,7 +552,7 @@ static JSValue aspect_set_ratio(JSContext *ctx, JSValueConst this_val,
 }
 
 static const JSCFunctionListEntry aspect_props[] = {
-    /* Ratio
+    /* Ratio -> string|number
      *   the proportion to keep, as `"16:9"` (or `"16/9"`, or a number). **`0`
      *   or `""` is the child's own**, which is the default. Kept as written,
      *   so the `.form` and the grid answer with `"16:9"` and not with
@@ -700,26 +700,26 @@ static JSValue flow_set_spacing(JSContext *ctx, JSValueConst this_val,
 }
 
 static const JSCFunctionListEntry flow_props[] = {
-    /* MinPerLine
+    /* MinPerLine -> number
      *   at least this many, even when they have to be squeezed
      */
     JS_CGETSET_MAGIC_DEF("MinPerLine", flow_get_per_line, flow_set_per_line, FLOW_MIN),
-    /* MaxPerLine
+    /* MaxPerLine -> number
      *   at most this many, even when there is room for more. Default `100`,
      *   which is *as many as fit* in practice
      */
     JS_CGETSET_MAGIC_DEF("MaxPerLine", flow_get_per_line, flow_set_per_line, FLOW_MAX),
-    /* RowSpacing
+    /* RowSpacing -> number
      *   pixels between lines
      */
     JS_CGETSET_MAGIC_DEF("RowSpacing",    flow_get_spacing, flow_set_spacing,
                          FLOW_ROW_SPACING),
-    /* ColumnSpacing
+    /* ColumnSpacing -> number
      *   pixels between children on a line
      */
     JS_CGETSET_MAGIC_DEF("ColumnSpacing", flow_get_spacing, flow_set_spacing,
                          FLOW_COL_SPACING),
-    /* Homogeneous
+    /* Homogeneous -> boolean
      *   every child the same size, which is what a grid of thumbnails wants
      */
     JS_CGETSET_MAGIC_DEF("Homogeneous",   flow_get_spacing, flow_set_spacing,
@@ -1320,11 +1320,11 @@ static void on_scroller_moved(GtkAdjustment *a, gpointer user_data)
 }
 
 static const JSCFunctionListEntry scroller_props[] = {
-    /* Scrollbars
+    /* Scrollbars -> string
      *   `Both` `Horizontal` `Vertical` `None`. Default `"Both"`
      */
     JS_CGETSET_DEF("Scrollbars", scroller_get_bars, scroller_set_bars),
-    /* FollowFocus
+    /* FollowFocus -> boolean
      *   whether the view scrolls to show a control inside it that takes the
      *   focus -- Tab to a field below the fold and it comes into view.
      *   **A focused control larger than the view is scrolled to its far
@@ -1333,12 +1333,12 @@ static const JSCFunctionListEntry scroller_props[] = {
      *   Default `true`
      */
     JS_CGETSET_DEF("FollowFocus", scroller_get_follow, scroller_set_follow),
-    /* ScrollX
+    /* ScrollX -> number
      *   how far across it is scrolled, in pixels. Assigning **clamps** to
      *   `[0, ScrollMaxX]`, so a number past the end means the end
      */
     JS_CGETSET_MAGIC_DEF("ScrollX", bta_scroll_get, bta_scroll_set, BTA_SCROLL_X),
-    /* ScrollY
+    /* ScrollY -> number
      *   the same downwards
      */
     JS_CGETSET_MAGIC_DEF("ScrollY", bta_scroll_get, bta_scroll_set, BTA_SCROLL_Y),
@@ -1629,7 +1629,7 @@ static JSValue rowlist_reveal(JSContext *ctx, JSValueConst this_val,
 }
 
 static const JSCFunctionListEntry rowlist_props[] = {
-    /* Index
+    /* Index -> number
      *   the selected row, `-1` for none. Assigning selects it and **raises
      *   `Select`**. **A hidden row is still a row**: `Filter` changes what is
      *   on screen, not what the list holds. Default `-1`
@@ -1639,7 +1639,7 @@ static const JSCFunctionListEntry rowlist_props[] = {
      *   how many rows there are, **hidden ones included**
      */
     JS_CGETSET_DEF("Count", rowlist_get_count, NULL),
-    /* MultiSelect
+    /* MultiSelect -> boolean
      *   more than one row at a time
      */
     JS_CGETSET_DEF("MultiSelect", rowlist_get_multi,     rowlist_set_multi),
@@ -1647,12 +1647,12 @@ static const JSCFunctionListEntry rowlist_props[] = {
      *   every selected row, as an array of indices in order
      */
     JS_CGETSET_DEF("Selection",   rowlist_get_selection, NULL),
-    /* ActivateOnSingleClick
+    /* ActivateOnSingleClick -> boolean
      *   raise `Activate` on one click instead of two. Default `false`
      */
     JS_CGETSET_DEF("ActivateOnSingleClick",
                    rowlist_get_single, rowlist_set_single),
-    /* Homogeneous
+    /* Homogeneous -> boolean
      *   every row the same height, the tallest one's. The rows are the widgets
      *   you put there, each in its own GTK row; this is the size group GTK has
      *   no list property for. Default `false`
@@ -1938,22 +1938,22 @@ static JSValue grid_set_spacing(JSContext *ctx, JSValueConst this_val,
 }
 
 static const JSCFunctionListEntry grid_props[] = {
-    /* Columns
+    /* Columns -> number
      *   how many columns children wrap at; a column is as wide as its widest
      *   child. Default `2`. Default `2`, which is a grid of labels and fields
      */
     JS_CGETSET_DEF("Columns", grid_get_columns, grid_set_columns),
-    /* RowSpacing
+    /* RowSpacing -> number
      *   pixels between the rows
      */
     JS_CGETSET_MAGIC_DEF("RowSpacing",    grid_get_spacing, grid_set_spacing,
                          GRID_ROW_SPACING),
-    /* ColumnSpacing
+    /* ColumnSpacing -> number
      *   pixels between the columns
      */
     JS_CGETSET_MAGIC_DEF("ColumnSpacing", grid_get_spacing, grid_set_spacing,
                          GRID_COL_SPACING),
-    /* Homogeneous
+    /* Homogeneous -> boolean
      *   every cell the same size, which is what a keypad wants and a form of
      *   fields does not
      */

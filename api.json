@@ -12,7 +12,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string|number",
           "Doc": "the proportion to keep, as `\"16:9\"` (or `\"16/9\"`, or a number). **`0` or `\"\"` is the child's own**, which is the default. Kept as written, so the `.form` and the grid answer with `\"16:9\"` and not with `1.7778`. Settable while the program runs, which is when a stream's shape arrives",
           "Native": true
         }
@@ -200,7 +200,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "Escape on this form presses it. **Without one, Escape does nothing at all**: a dialog that cannot be dismissed with Escape is a dialog somebody will complain about",
           "Native": true
         },
@@ -227,7 +227,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "Enter on this form presses it. The keyboard only — `Style: \"suggested-action\"` is the looks",
           "Native": true
         },
@@ -236,7 +236,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "one line, and a caption longer than the button ends in \"…\" instead of widening it -- give the button a `Width`, since its words are what it is otherwise as wide as",
           "Native": true
         },
@@ -245,7 +245,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "an icon name from the theme. With `Text` it builds the box itself — icon, then caption; alone it gets the icon-button treatment, which is the square toolbar shape. **A name the theme cannot draw is dropped in silence**, so a button that came out bare is usually a misspelt icon",
           "Native": true
         },
@@ -254,7 +254,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "the caption. **Translated** — a button declared in a `.form` goes through the catalogue",
           "Native": true
         }
@@ -470,7 +470,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "the row of weekday names. Default `true`",
           "Native": true
         },
@@ -479,7 +479,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "the month and year above the grid. Default `true`",
           "Native": true
         },
@@ -488,7 +488,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "the week number down the side. Default `false`, and worth turning on where people plan in weeks",
           "Native": true
         },
@@ -506,7 +506,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "the chosen day as `\"YYYY-MM-DD\"` — the same text a [`Day`](docs/llm/library.md#day) works in. Default is today",
           "Native": true
         }
@@ -694,7 +694,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "whether it is ticked. Assigning it **raises `Click`**, the same as the user ticking it",
           "Native": true
         },
@@ -712,7 +712,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "empty is a check box. A name makes it one of that exclusive set: ticking one unticks the rest. **The container scopes the name**, so two groups called `kind` in two panels are two sets",
           "Native": true
         },
@@ -721,7 +721,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "the caption beside the box. **Translated**",
           "Native": true
         }
@@ -910,7 +910,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "what was chosen, as an `rgb(…)` or `rgba(…)` string — **what `Background`, `Foreground` and `Painter.Color` take**, so a colour goes from this control to whatever is drawn with it and nothing has to parse anything. `\"\"` is no colour, and the button shows the cleared state. What comes back is what `Background` takes",
           "Native": true
         }
@@ -1107,7 +1107,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "`true` lets the drop-down show **nothing chosen**, for a field that is optional: `Index = -1`, `Text = \"\"` and `Key = \"\"` then clear the choice, `Items` and `Add` leave it empty, and removing the chosen row empties it. Default `false`, where a drop-down with rows always has one chosen. Set it before `Items`; a `.form` orders it already",
           "Native": true
         },
@@ -1134,7 +1134,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "which is chosen; `-1` when the list is empty or, with `AllowEmpty`, when nothing is chosen. Assigning chooses the row; **assigning `-1` moves nothing** unless `AllowEmpty` is on, because a drop-down with items always has one chosen (the first, until told otherwise)",
           "Native": true
         },
@@ -1143,7 +1143,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string[]",
           "Doc": "the contents, as an array of strings. Assigning replaces every row at once **and chooses the first one** — a non-empty drop-down always has something chosen, unless `AllowEmpty` is on, which leaves nothing chosen. **Translated**: a list declared in a `.form` goes through the catalogue",
           "Native": true
         },
@@ -1152,7 +1152,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "the selected row's application key; assigning selects the row it belongs to, and a key nothing has is a `RangeError`. `\"\"` moves nothing, as `Index = -1` does — a drop-down with items always has one chosen; with `AllowEmpty` it clears the choice",
           "Native": true
         },
@@ -1188,7 +1188,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "the chosen row's words, `\"\"` when nothing is. Reading it is reading the *translated* text. Assigning `\"\"` clears the choice with `AllowEmpty` on, and is a `RangeError` on a list with rows otherwise",
           "Native": true
         }
@@ -1574,7 +1574,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "with it off, children stay exactly where they were drawn however big the container gets — a drawing board rather than a window. Default `true`",
           "Native": true
         },
@@ -1583,7 +1583,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "`Fixed` (the default) lays children out by `X`/`Y` and `Width`/`Height`; `Horizontal` is a row and `Vertical` a column, where coordinates mean nothing and `Spacing` and `Homogeneous` do. **Not on every container**; see the table above",
           "Native": true
         },
@@ -1628,7 +1628,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "a drawing of a form rather than a form: the controls inside it, at any depth, run no `<name>_<event>` on the form they belong to, while a handler installed with `On` still answers. What a form designer sets on its canvas, so a drawn `Notebook` named like one of the designer's own does not run the designer's handler. Default `false`",
           "Native": true
         },
@@ -1655,7 +1655,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "every child the same size along the axis — what a row of buttons that must all match wants",
           "Native": true
         },
@@ -1700,7 +1700,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "pixels between children, in a row or a column",
           "Native": true
         }
@@ -2061,7 +2061,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "a strftime pattern — `\"%d/%m/%Y\"`, `\"%e %B %Y\"` — for what the **button** shows. It does not change `Value`, which is always ISO",
           "Native": true
         },
@@ -2070,7 +2070,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "what the button reads while `Value` is `\"\"`. Default `\"—\"`; `\"\"` restores the dash. **Translated**",
           "Native": true
         },
@@ -2079,7 +2079,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "the date as `\"YYYY-MM-DD\"` — the same text a [`Day`](docs/llm/library.md#day) works in, which is what makes a date in this runtime comparable, sortable and storable without a timezone ever entering it. Default is today",
           "Native": true
         }
@@ -2268,7 +2268,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "the symbol. `\"\"` is **this desktop's** currency, with the side and the places `localeconv` says; `\"US$\"` is another one, and where it goes is still this desktop's rule — `US$ 1.234,56` here, `$1,234.56` there, and the program says neither",
           "Native": true
         },
@@ -2277,7 +2277,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "with `Currency` and no `Decimals`, the currency's own places: two nearly everywhere, zero for yen. Default `2`, up to `9`. `0` is whole numbers, up to `9`",
           "Native": true
         },
@@ -2286,7 +2286,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "`Number` `Currency`. Default `\"Number\"`",
           "Native": true
         },
@@ -2295,7 +2295,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "thousands separators. **Off by default**, because a separator appearing while a number is typed is in the way. Default `false`",
           "Native": true
         },
@@ -2304,7 +2304,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "Decimal",
           "Doc": "the ceiling, a `Decimal`. Default `1000000000000000`",
           "Native": true
         },
@@ -2313,7 +2313,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "Decimal",
           "Doc": "the floor, as a `Decimal`. Default `-1000000000000000`",
           "Native": true
         },
@@ -2322,7 +2322,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "text outside the number — `\"aprox. \"`",
           "Native": true
         },
@@ -2331,7 +2331,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "Decimal",
           "Doc": "what one press of an arrow moves, a `Decimal`. Default `1`",
           "Native": true
         },
@@ -2340,7 +2340,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "text outside it — `\" kg\"`, `\" h\"`, `\" km/h\"`",
           "Native": true
         },
@@ -2358,7 +2358,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "Decimal",
           "Doc": "the number, a `Decimal`. Assigning a `Decimal`, a number or text; **machine text first** (`\"1234.567\"`, which is what a `.form` and `Decimal.toJSON()` carry) and this desktop's spelling second (`\"1.234,56\"`)",
           "Native": true
         },
@@ -2367,7 +2367,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "past `Max` comes back to `Min`",
           "Native": true
         }
@@ -2573,7 +2573,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "**typed text through the desktop's input method**: a dead key and its letter, a compose sequence or an input method's answer arrive as one `TextInput(text)`, and what is still being composed as `Preedit`. **A key that becomes text is then not a `KeyPress`** — letters, digits, punctuation and Space go to `TextInput`; Return, Tab, BackSpace, the arrows and anything with Ctrl stay keys. Off by default. For a drawing that edits text of its own; a `TextBox` has all of this already",
           "Native": true
         },
@@ -2940,7 +2940,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "the editing flag. **Clear it after saving**: nothing else does, and it is what a window title's asterisk and a *save before closing?* are read from. **Already true inside the `Change` an edit raises**, so the asterisk is drawn there -- unlike `CanUndo`, which is a turn late",
           "Native": true
         },
@@ -2976,7 +2976,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "shown but not editable. **The program can still write to it**, which is what a log pane needs",
           "Native": true
         },
@@ -3012,7 +3012,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "how far it is scrolled, in pixels, and assignable — clamped to what there is to scroll. **Not** the cursor: `Line` and `GotoLine` are about that, with the scroll following as a side effect",
           "Native": true
         },
@@ -3021,7 +3021,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "the same downwards, which is the one a diff view keeps in step",
           "Native": true
         },
@@ -3048,7 +3048,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "underline the words `Spell` says are misspelt, as you type. Default `false`; the scan waits for a 300 ms pause, and without libspelling it draws nothing (ask `Spell.Available`). The language is `SpellLanguage`, or `Spell.Language` when that is empty",
           "Native": true
         },
@@ -3057,7 +3057,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "the dictionary code this editor checks with, such as `es_AR`. **Empty follows `Spell.Language`**, which is what a normal application wants; a code with no installed dictionary leaves the editor unchecked rather than refusing, so a form stays portable",
           "Native": true
         },
@@ -3066,7 +3066,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "everything in the buffer. Assigning replaces it all and **raises `Change`**",
           "Native": true
         },
@@ -3084,7 +3084,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "wrap long lines. Default `true` on a [`TextEditor`](docs/reference/widgets/TextEditor.md), `false` on a [`SourceEditor`](docs/reference/widgets/SourceEditor.md), which is the right default for each",
           "Native": true
         }
@@ -3287,7 +3287,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "open or folded. Folding it takes its height back, which is why the window has to know. Assigning it opens or folds it, and **raises `Toggle`**",
           "Native": true
         },
@@ -3296,7 +3296,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "the caption beside the arrow. **Translated**",
           "Native": true
         }
@@ -3490,7 +3490,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "pixels between children on a line",
           "Native": true
         },
@@ -3499,7 +3499,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "every child the same size, which is what a grid of thumbnails wants",
           "Native": true
         },
@@ -3508,7 +3508,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "at most this many, even when there is room for more. Default `100`, which is *as many as fit* in practice",
           "Native": true
         },
@@ -3517,7 +3517,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "at least this many, even when they have to be squeezed",
           "Native": true
         },
@@ -3526,7 +3526,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "pixels between lines",
           "Native": true
         }
@@ -3714,7 +3714,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "a Pango description — `\"Cantarell Bold 12\"` — which is **what [`Font`](docs/reference/widgets/Widget.md#how-it-looks) takes on every control**, what `Painter.Font` takes, and what [`Text`](docs/llm/library.md#text) measures with. `\"\"` is no font, meaning *the theme's*",
           "Native": true
         }
@@ -4010,7 +4010,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "whether the desktop draws a title bar and a frame. `false` is a window of only its contents — a clock, a splash, a palette — which **cannot be moved by the user** unless it also says `DragToMove`. With a `Background` of `\"rgba(0,0,0,0)\"` the desktop shows through wherever nothing is drawn, on a compositing desktop. Default `true`",
           "Native": true
         },
@@ -4028,7 +4028,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "a press dragged anywhere on the form that **no control claims** moves the window, as a header bar does. A press that does not move past the desktop's threshold is still a click — `MouseDown`, `DblClick` and a `Button`'s `Click` arrive — and a `TextBox` claims its drag and still selects; a drag that starts on a `Button` moves the window, the same as in GTK's own header bars. What a window with `Decorated` `false` needs to be movable at all. Default `false`",
           "Native": true
         },
@@ -4037,7 +4037,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "the same, for the whole screen",
           "Native": true
         },
@@ -4046,7 +4046,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "put away instead of taken apart. **A closed form's window is destroyed**, so `Show()` on it is not a window either — it stays 0×0. Declare this, or construct the form again",
           "Native": true
         },
@@ -4055,7 +4055,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "the window's icon, for a task list or a dock. A name the theme lacks is not shown but **is kept**, so a `.form` round-trips",
           "Native": true
         },
@@ -4064,7 +4064,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "a **state**: reads `false` until there is a window; set before `Show()` it applies when the window appears. **Keep it out of the `.form`**",
           "Native": true
         },
@@ -4091,7 +4091,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "blocks its parent. Made transient for the active window on `Show()`",
           "Native": true
         },
@@ -4100,7 +4100,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "the shape this form edits -- the name of a record class -- or `\"\"`",
           "Native": false
         },
@@ -4118,7 +4118,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "the window comes back as the person left it: its size, whether it was maximised and where each named `Split` divider sat, kept in `Settings` under `window.<FormClass>`. Restored before `Form_Open`, so a handler that sizes the window itself still wins; written when the window closes or `Application.Quit` runs. **There is no position**: GTK4 cannot place its own window. Default `false`",
           "Native": true
         },
@@ -4136,7 +4136,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "bounds the **user**, not the layout: the contents still drive the size, so a longer translation still opens it wider. Default `true`",
           "Native": true
         },
@@ -4190,7 +4190,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "the file the form's records come from, or `\"\"`",
           "Native": false
         },
@@ -4208,7 +4208,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "the window title. **Translated**. `Caption` is an alias",
           "Native": true
         }
@@ -4432,7 +4432,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "the caption drawn in the frame's own border. **Translated** — a group's name is prose",
           "Native": true
         }
@@ -4621,7 +4621,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "pixels between the columns",
           "Native": true
         },
@@ -4630,7 +4630,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "how many columns children wrap at; a column is as wide as its widest child. Default `2`. Default `2`, which is a grid of labels and fields",
           "Native": true
         },
@@ -4639,7 +4639,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "every cell the same size, which is what a keypad wants and a form of fields does not",
           "Native": true
         },
@@ -4648,7 +4648,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "pixels between the rows",
           "Native": true
         }
@@ -4836,7 +4836,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "a path to an image, which is what a project's own artwork is. Setting it clears `Icon`, and setting `Icon` clears it: the control draws one thing",
           "Native": true
         },
@@ -4845,7 +4845,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "a name from the desktop's icon theme — `\"document-save-symbolic\"`, `\"folder\"`. **A name the theme lacks is not drawn and is kept**, so a form round-trips; `Application.HasIcon(name)` is how to ask first, and a list of candidates with a shipped one last is the pattern this tree uses. Setting it clears `File`",
           "Native": true
         },
@@ -4863,7 +4863,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "the pixels it is drawn at; `-1` is the icon's natural size. Default `-1`",
           "Native": true
         }
@@ -5046,7 +5046,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "`Left` `Center` `Right` — where the text sits **within the label**, which is only visible once the label is wider than its words. Default `\"Left\"`; another word is refused (`HAlign` places the label itself)",
           "Native": true
         },
@@ -5064,7 +5064,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "keep one line and end it with `…` when it does not fit. What a file name in a row wants: it gives up its tail rather than the row's shape",
           "Native": true
         },
@@ -5073,7 +5073,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "the control this is the caption of, **by name** in a `.form` or as the control itself in code -- reads back the name. A screen reader says it when the focus arrives on that control, which GTK cannot know from two widgets standing side by side. A name is resolved against the form, once it is built; one nothing answers stays unsettled and says nothing. `\"\"` is none",
           "Native": true
         },
@@ -5082,7 +5082,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "at most this many lines while wrapping; `0` is no limit. Beyond it the text is cut",
           "Native": true
         },
@@ -5091,7 +5091,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "read `Text` as **Pango markup** — `<b>`, `<i>`, `<tt>`, `<s>`, `<span foreground=\"…\">` — instead of as plain words",
           "Native": true
         },
@@ -5100,7 +5100,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "the user may select the text with the pointer and copy it",
           "Native": true
         },
@@ -5109,7 +5109,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "what it says. **Translated**: a label declared in a `.form` goes through the catalogue, and what is filled in from code does not",
           "Native": true
         },
@@ -5118,7 +5118,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "wrap long text over as many lines as it takes. The label then wants a width to wrap *at* — in a box, that is what `HExpand` gives it",
           "Native": true
         }
@@ -5307,7 +5307,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "the top. **Default `1`**, which is GTK's own convention for this control: a fraction, where `0.75` is three quarters. Give it `100` if a percentage reads better in your arithmetic",
           "Native": true
         },
@@ -5316,7 +5316,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "the bottom of the scale",
           "Native": true
         },
@@ -5325,7 +5325,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "`Continuous` is a bar that fills; `Discrete` is blocks — five bars of signal, four blocks of battery — which is what to use when the underlying reading has steps. Default `\"Continuous\"`",
           "Native": true
         },
@@ -5334,7 +5334,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "`Horizontal` `Vertical`. Default `\"Horizontal\"`",
           "Native": true
         },
@@ -5343,7 +5343,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "where the reading sits",
           "Native": true
         }
@@ -5534,7 +5534,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "what the user reads. **Translated**. With no `Text` the address itself is shown, which is right for a home page and wrong for everything else",
           "Native": true
         },
@@ -5543,7 +5543,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "`https://…`, `mailto:…`, `file:///…` — whatever the desktop knows how to open",
           "Native": true
         }
@@ -5741,7 +5741,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "raise `Activate` on one click instead of two. Default `false`",
           "Native": true
         },
@@ -5804,7 +5804,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "every row the same height, the tallest one's. Rows keep their content and their own requests; this is the size group GTK has no list property for. Default `false`",
           "Native": true
         },
@@ -5813,7 +5813,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "the selected row, `-1` for none. Assigning selects it — and **raises `Select`**. Default `-1`",
           "Native": true
         },
@@ -5822,7 +5822,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string[]",
           "Doc": "the whole list, as an array of strings. Assigning replaces every row at once, keeping the chosen row's `Index` while the new list has one there; reading gives the rows as they are now. **Translated** — a list declared in a `.form` goes through the catalogue",
           "Native": true
         },
@@ -5831,7 +5831,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "the selected row's key, `\"\"` for none; assigning selects the row it belongs to, `\"\"` clears the selection, and a key nothing has is a `RangeError`. **Compare `Key`, never `Text`** — the words are prose and a translated build answers in another language",
           "Native": true
         },
@@ -5849,7 +5849,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "more than one row at a time",
           "Native": true
         },
@@ -6124,7 +6124,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "which page is showing, `-1` when there are none. Assigning it switches, and **raises `Switch`**. An index past the last page is **kept and applied when that page arrives**, so a `.form` may declare the page it opens on. Default `-1`",
           "Native": true
         },
@@ -6187,7 +6187,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "where the tabs are: `Top` `Bottom` `Start` `End`, or `None` for no strip at all — which is a notebook only code switches, and a [`Switcher`](docs/reference/widgets/Switcher.md) is usually the better answer. Default `\"Top\"`",
           "Native": true
         },
@@ -6196,7 +6196,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string[]",
           "Doc": "the labels, as an array of strings. **Translated**",
           "Native": true
         }
@@ -6758,7 +6758,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "the path. What `GdkTexture` reads: PNG, JPEG, WebP, TIFF, BMP. **SVG is not among them** — a scalable icon is the pixbuf loaders' business, which is why an [`Image`](docs/reference/widgets/Image.md) draws one and this does not. Setting it clears `Source`; `\"\"` or `null` takes the picture off",
           "Native": true
         },
@@ -6767,7 +6767,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "what to do with the room there is: `Contain` (the whole picture, letterboxed), `Cover` (fill the room, cropping), `Fill` (stretch, distorting) or `ScaleDown` (never enlarge). Default `\"Contain\"`. Kept while a `Zoom` is on, and in force again when it is taken off",
           "Native": true
         },
@@ -6785,7 +6785,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "Bitmap|null",
           "Doc": "a `Bitmap` to show -- the value `Scale`, `Crop` and `Rotate` answer. Setting it clears `File`; `null` clears it. The getter answers the `Bitmap` it was given, or `null` for a file or bytes. **Not saved**: a Bitmap is runtime data, like `LoadBytes`",
           "Native": true
         },
@@ -6812,7 +6812,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "how big to be, whatever the room is: a factor, where `1` is one image pixel to one screen pixel. `0` means *let `Fit` decide*. Given more room than the zoom needs -- an `Expand`ing picture in an arranged `Scroller` -- it is drawn at its zoom in the middle of it",
           "Native": true
         }
@@ -7001,7 +7001,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "`Horizontal` `Vertical`. Default `\"Horizontal\"`",
           "Native": true
         },
@@ -7019,7 +7019,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "draw `Text` inside the bar",
           "Native": true
         },
@@ -7028,7 +7028,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "what it reads. **Translated** — and `Fill` is how the numbers stay out of the catalogue: declare `\"{0} of {1} files\"` and fill it",
           "Native": true
         },
@@ -7037,7 +7037,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "`0` to `100`, **clamped rather than refused**: a number outside it lands on the nearest end instead of throwing, because a progress that is 103% is an arithmetic slip and not a reason to stop the work",
           "Native": true
         }
@@ -7234,7 +7234,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "raise `Activate` on one click instead of two. Default `false`",
           "Native": true
         },
@@ -7279,7 +7279,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "every row the same height, the tallest one's. The rows are the widgets you put there, each in its own GTK row; this is the size group GTK has no list property for. Default `false`",
           "Native": true
         },
@@ -7288,7 +7288,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "the selected row, `-1` for none. Assigning selects it and **raises `Select`**. **A hidden row is still a row**: `Filter` changes what is on screen, not what the list holds. Default `-1`",
           "Native": true
         },
@@ -7297,7 +7297,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "more than one row at a time",
           "Native": true
         },
@@ -7554,7 +7554,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "whether the view scrolls to show a control inside it that takes the focus -- Tab to a field below the fold and it comes into view. **A focused control larger than the view is scrolled to its far edge**, which is GTK's answer and rarely the wanted one: turn it off for a surface that takes the focus as a whole, a canvas or a board. Default `true`",
           "Native": true
         },
@@ -7581,7 +7581,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "how far across it is scrolled, in pixels. Assigning **clamps** to `[0, ScrollMaxX]`, so a number past the end means the end",
           "Native": true
         },
@@ -7590,7 +7590,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "the same downwards",
           "Native": true
         },
@@ -7599,7 +7599,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "`Both` `Horizontal` `Vertical` `None`. Default `\"Both\"`",
           "Native": true
         }
@@ -7798,7 +7798,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "the same on the other axis: the room across a `Horizontal` separator, and the length of a `Vertical` one",
           "Native": true
         },
@@ -7807,7 +7807,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "`Horizontal` `Vertical`. **Which axis the room is on**: the size across the rule, the other one being a minimum length. Default `\"Horizontal\"`. A `Horizontal` separator is a line across, between two rows of things; a `Vertical` one divides a toolbar",
           "Native": true
         },
@@ -7816,7 +7816,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "the **room** it takes across itself, not the thickness of the rule: a `Vertical` separator is this wide, and its one-pixel rule stands centred in it -- `Width: 76` is a rule with 37 pixels of air on each side. `1` (or less) is a rule with no room. **The container cannot stretch it into a band**: the axis across the rule is the one a size means room on, and the rule is one pixel there whatever the container gives. On a `Horizontal` separator this is the rule's length instead, and `Height` is the room",
           "Native": true
         }
@@ -8012,7 +8012,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "how many places the number it draws has — it does not change what `Value` holds",
           "Native": true
         },
@@ -8021,7 +8021,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "put the high end where the low one was",
           "Native": true
         },
@@ -8039,7 +8039,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "the ceiling. Default `100`, which is what a percentage wants",
           "Native": true
         },
@@ -8048,7 +8048,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "the floor. **Declare it before `Value`**, as in a `SpinBox`",
           "Native": true
         },
@@ -8057,7 +8057,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "`Horizontal` or `Vertical`. A vertical slider reads bottom to top. Default `\"Horizontal\"`",
           "Native": true
         },
@@ -8066,7 +8066,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "draw the number beside the rail — worth it when the number means something to the user, and noise when it does not",
           "Native": true
         },
@@ -8075,7 +8075,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "what an arrow key moves; Page moves ten of them. Default `1`",
           "Native": true
         },
@@ -8084,7 +8084,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "where it sits",
           "Native": true
         },
@@ -8093,7 +8093,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "which side that number sits on: `Top` `Bottom` `Left` `Right`. Default `\"Top\"`",
           "Native": true
         }
@@ -8309,7 +8309,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "offer the buffer's own words while typing — the floor of what an editor owes, and the whole of what can be known without being told",
           "Native": true
         },
@@ -8318,7 +8318,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "the heading of the popup your own provider fills. **Translated**",
           "Native": true
         },
@@ -8381,7 +8381,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "object[]",
           "Doc": "the blocks that can be folded, as `[{ Start, End, [Tail] }]` lines, 1-based: what a fold of one would hide is `Start + 1` to `End`, **whole**. A closed fold shows `…` after the line it hangs from, and `Tail` -- text, `}` or `} else {` -- after the dots, so a block reads `function f() { … }`; a click on the dots opens it. **The program says** -- only whoever knows the language knows where a block ends -- and the editor draws a marker beside each `Start` (`▼` open, `▶` folded) that a click toggles. Assigning is all or nothing, and a row that is not `1 <= Start < End` is a `RangeError`. Keep it in step with the text",
           "Native": true
         },
@@ -8417,7 +8417,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "a GtkSourceView id — `js` `json` `c` `python3` `markdown` `css` `sh` `xml` `sql` `yaml` `diff`… `\"\"` for none. **`PropertyOptions(\"Language\")` asks this machine what it has**, which is the honest list rather than one written down here",
           "Native": true
         },
@@ -8498,7 +8498,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "the gutter's numbers. Default `true`",
           "Native": true
         },
@@ -8507,7 +8507,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "a minimap of the whole file beside the text — its shape, the line the view is on, and a drag or a click to scroll. Default `false`. Built the first time it is turned on, so an editor that never shows one pays nothing",
           "Native": true
         },
@@ -8516,7 +8516,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "the gutter's marks — see `Mark`",
           "Native": true
         },
@@ -8525,7 +8525,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "`Adwaita` `Adwaita-dark` `classic` `classic-dark` `cobalt` `cobalt-light` `kate` `kate-dark` `oblivion` `solarized-light` `solarized-dark` `tango`. Default `\"classic\"`",
           "Native": true
         },
@@ -8766,7 +8766,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "places shown and accepted: a whole number from `0` to `20`, refused otherwise. `0` is whole numbers",
           "Native": true
         },
@@ -8775,7 +8775,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "the ceiling, likewise. Default `1000000`",
           "Native": true
         },
@@ -8784,7 +8784,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "the floor. **Declare it before `Value`**, or the value is clamped to the factory range first and the number you set is not the number you get. Default `-1000000`",
           "Native": true
         },
@@ -8793,7 +8793,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "refuse anything that is not a number. Default `true`, and there is rarely a reason to turn it off",
           "Native": true
         },
@@ -8802,7 +8802,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "what one press of an arrow, or one notch of the wheel, moves. Default `1`",
           "Native": true
         },
@@ -8811,7 +8811,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "the number in it",
           "Native": true
         },
@@ -8820,7 +8820,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "past `Max` comes back to `Min` — for the things that are circular, like an hour or a degree",
           "Native": true
         }
@@ -9013,7 +9013,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "whether it spins. A spinner that is not spinning is invisible in most themes, so this is the whole of turning it on and off. Work with no end in sight",
           "Native": true
         }
@@ -9196,7 +9196,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "`Horizontal` puts them side by side, `Vertical` one over the other. **There is no `Fixed`**: two halves have an axis and nowhere to put a coordinate, which is why this property shadows [`Container`](docs/reference/widgets/Container.md#the-two-layout-models)'s. Default `\"Horizontal\"`",
           "Native": true
         },
@@ -9205,7 +9205,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "`Both` (the default), `Start`, `End` or `Neither` — which half takes the room when the split itself grows or shrinks",
           "Native": true
         },
@@ -9214,7 +9214,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "where it sits, in pixels from the start of the axis. Assigning moves it; reading gives where it is now, including after the user has dragged it",
           "Native": true
         },
@@ -9223,7 +9223,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "a fat divider. Easier to grab, and the right answer when the two halves have no visible edge of their own",
           "Native": true
         }
@@ -9416,7 +9416,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "whether it is on. Assigning it **raises `Click`**, the same as the user moving it. No caption: the words beside it are a `Label`",
           "Native": true
         }
@@ -9622,7 +9622,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "which page is showing. Assigning it switches, and **raises `Switch`**. An index past the last page is **kept and applied when that page arrives**, so a `.form` may declare the page it opens on. Default `-1`",
           "Native": true
         },
@@ -9649,7 +9649,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "`Top` `Bottom` `Start` `End` `None` — `None` is a bare stack only code switches. Default `\"Top\"`",
           "Native": true
         },
@@ -9658,7 +9658,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string[]",
           "Doc": "the labels, as strings. **Translated**. A segmented control has nowhere to put a widget, so this is the whole of it",
           "Native": true
         }
@@ -9868,7 +9868,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "raise `Activate` on one click instead of two. Default `false`",
           "Native": true
         },
@@ -9901,7 +9901,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "opens a node as it arrives, and again when it gains a child after being closed by hand. Default `true`. A tree only. The same mechanism `TreeView` uses, answering the same",
           "Native": true
         },
@@ -9955,7 +9955,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "rules between the columns. Default `false`",
           "Native": true
         },
@@ -9982,7 +9982,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "object[]",
           "Doc": "an array of `{ Text, Width, Alignment, Editor, Link, Visible, Tree }`. `Text` is **translated**; `Width: 0` sizes itself and the last column takes the slack. **`Visible: false` hides the column** -- and it keeps its place in the list, so the numbers the program uses (`Cell`, `SetCell`, `SortColumn`, `HeaderClick`) are the ones it declared, and a column that comes back does not shift the ones after it. **`Editor` makes the cells fields**, and is a kind's name or `{ Kind, ... }`: `\"Text\"`; `{ Kind: \"Number\", Min, Max, Step, Decimals }`, answering with a point and rounding a half away from zero; `\"Date\"`, a field with a calendar whose day is `YYYY-MM-DD` (the arrows move the day, Enter or Space picks it); `{ Kind: \"Check\", ActiveText, InactiveText }`, a tick holding one of the two (`\"true\"`/`\"false\"`); `{ Kind: \"Combo\", Items }`; and `\"Custom\"`, which opens nothing and raises `CellEditor`. The kinds are `Widget.PropertyOptions(\"TableView\", \"Columns.Editor\")`. A click or F2 opens a cell, Enter or the focus leaving commits, Escape gives up, and `CellEdit` decides. **A cell is still text** -- every kind reads it and writes it back. `Editable: true` is `Editor: \"Text\"`. `Link: true` makes each cell a link -- underlined, a pointer over it, a focus stop, Enter -- whose address is the cell's text unless `SetUri` or `Data` says another, and a cell with no text is plain. **`Tree: true` puts a tree's expander** -- the arrow and the indent -- in that column instead of the first; only where it is drawn moves, every index stays the declared one. One column at most says it, a flat table keeps it for when it becomes a tree, and a marked column that is `Visible: false` hands the expander to the first column shown. **`Tree: false` on every column draws no outline at all**: the rows still nest and fold, with no arrow and no indent -- a tree beside another table that draws it for both. **A column is edited or a link, never both**, and a misspelt option is refused by name",
           "Native": true
         },
@@ -9991,7 +9991,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "how many rows — **settable**, which is the on-demand mode: the table then asks `Data(row, column)` for each cell it draws. **Settable**, and setting it is the on-demand shape. Assigning it puts the table in this shape and clears any rows it held",
           "Native": true
         },
@@ -10000,7 +10000,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "object|null",
           "Doc": "the cell the reader is on, as `{ Row, Column }` — the row is a key in a tree and an index in a flat table, the column is an index — or `null` for none. **Assigning moves it and selects the row**, opening the way to it and bringing the cell into view -- **a row already selected keeps the selection as it is**, so a cell moved along a row of a `MultiSelect` table leaves the other rows chosen; `null` clears it. A press on any cell makes it current, editable or not: a cell that is not editable is a cell all the same, and F2 is what opens it",
           "Native": true
         },
@@ -10090,7 +10090,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "object[]|undefined",
           "Doc": "the menu a column heading offers on a secondary click, as the same array of items `Menu` takes. Built for each click, and every item's handler is told the column, last: `MnuHide_Click(column)`. Like `Menu`, refused on a table that is not in a form yet",
           "Native": true
         },
@@ -10099,7 +10099,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "a floor for the row of column headings, in pixels. **The heading does not follow the control's font** -- the theme sizes it -- so this is what makes a taller one. `0`, nothing said",
           "Native": true
         },
@@ -10108,7 +10108,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "whether the row of column headings is shown. Default `true`; off for a table that is part of something larger -- a frozen half, a row of totals",
           "Native": true
         },
@@ -10117,7 +10117,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "the row drawn as if the pointer were over it, by position as shown, `-1` for none: what a table beside this one assigns from its own `Hover`, so two tables that are one grid light the same row. The pointer's own row is the theme's and is not this",
           "Native": true
         },
@@ -10126,7 +10126,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "the selected row, `-1` for none. Assigning selects it, brings it into view, and makes it the row the keyboard comes back to when Tab brings the focus in again. Default `-1`",
           "Native": true
         },
@@ -10135,7 +10135,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "the selected node's key; assigning selects it alone, opening the way to it. `\"\"` selects nothing. **With several selected it is the one the reader is on**: the `CurrentCell` row when that row is selected, otherwise the first selected node shown. A tree only",
           "Native": true
         },
@@ -10153,7 +10153,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "more than one row at a time, in a flat table or a tree, set before the rows or after them. Ctrl+click adds or takes a row, Shift+click selects a range, and Shift+Up/Down grows or shrinks the range from the row the reader is on; a plain click or arrow goes back to one. A Ctrl or Shift click opens no editor. Default `false`",
           "Native": true
         },
@@ -10189,7 +10189,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "lets the person drag a heading to another place. **Only where the column is drawn moves**: every index stays the declared one -- `Cell`, `Data(row, column)`, `CellEdit`, `HeaderClick`, `Sort` -- and `ColumnOrder` says the places. A drop raises `ColumnMove`; assigning `Columns` again puts the columns back in the declared order. Default `false`",
           "Native": true
         },
@@ -10225,7 +10225,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "rules between the rows. Default `true`",
           "Native": true
         },
@@ -10252,7 +10252,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "how far across the columns are scrolled, in pixels. Assigning **clamps** to `[0, ScrollMaxX]`. What a row of totals under a wide table follows, from that table's `Scroll`",
           "Native": true
         },
@@ -10261,7 +10261,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "how far down the rows are scrolled, in pixels -- the wheel, a scrollbar, the keyboard or an assignment. Assigning **clamps** to `[0, ScrollMaxY]`, so a number past the end means the end",
           "Native": true
         },
@@ -10378,7 +10378,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "makes the headers clickable. **The table does not reorder itself** — it raises `Sort`. Default `false`",
           "Native": true
         }
@@ -10664,7 +10664,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "a multiplier on the terminal's own font. Default `1` — the Ctrl+`+` of a terminal, which is a property here rather than a gesture",
           "Native": true
         },
@@ -10682,7 +10682,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "a regex; clicking text that matches raises `Link(text)`. What the text *means* is yours",
           "Native": true
         },
@@ -10709,7 +10709,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "how much history it keeps. Default `10000`",
           "Native": true
         },
@@ -10920,7 +10920,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "Enter presses the form's **default button** *instead of* raising `Activate`",
           "Native": true
         },
@@ -10929,7 +10929,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "`Left` `Center` `Right`, default `\"Left\"`. Numbers read right-aligned, which is the one case worth changing it for",
           "Native": true
         },
@@ -10947,7 +10947,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string[]",
           "Doc": "the words it offers while somebody types, an array of strings; `[]` offers none. It completes and **does not restrict**: what is typed is still `Text`, which is the difference from a `ComboBox`",
           "Native": true
         },
@@ -10956,7 +10956,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "an icon **inside** the field, at the end. Clicking it raises `IconClick`",
           "Native": true
         },
@@ -10974,7 +10974,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "the shape of what may be typed: `0` a digit, `A` a letter, `?` any character, `*` a letter or digit, everything else a literal put in for the person. `\"\"` is no mask. What does not fit is refused — dropped while typing, a `TypeError` when `Text` is assigned from code",
           "Native": true
         },
@@ -10983,7 +10983,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "how many characters may be typed; `0` is no limit",
           "Native": true
         },
@@ -11001,7 +11001,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "the characters are drawn as dots. `Text` still answers with the real thing, because the program is the one asking",
           "Native": true
         },
@@ -11010,7 +11010,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "the grey words shown while it is empty. **Translated**. It is a hint, never a label: a field whose only label is its placeholder has no label once somebody types in it",
           "Native": true
         },
@@ -11019,7 +11019,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "`Text` `Digits` `Number` `Phone` `Url` `Email` `Name` — what the keyboard and the input method should expect. Default `\"Text\"`. On a phone it is which keyboard appears; on a desktop it is what the input method does. **It does not validate**: a field of `Purpose: \"Number\"` still takes letters, and what refuses them is a [`SpinBox`](docs/reference/widgets/SpinBox.md) or your own check",
           "Native": true
         },
@@ -11028,7 +11028,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "shown but not editable. **The program can still write to it** — which is what a field that reports something wants",
           "Native": true
         },
@@ -11064,7 +11064,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "what is in the field. **Translated**, so a starting value declared in a `.form` goes through the catalogue — which is why a value that is *data* is assigned from code",
           "Native": true
         }
@@ -11278,7 +11278,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "`Left` `Center` `Right`, default `\"Left\"` -- how every line of the text is aligned inside the editor, wrapped lines included. The same words as a [`Label`](docs/reference/widgets/Label.md)'s and `Painter.Text`'s `Align`, so a paragraph drawn centred is edited centred",
           "Native": true
         }
@@ -11487,7 +11487,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "whether it is in. Assigning it **raises `Click`**",
           "Native": true
         },
@@ -11505,7 +11505,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "one line, and a caption longer than the button ends in \"…\" instead of widening it -- give the button a `Width`, since its words are what it is otherwise as wide as",
           "Native": true
         },
@@ -11514,7 +11514,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "an icon from the theme. Alone it gets the icon-button treatment, which is the square toolbar shape; a name the theme cannot draw is dropped in silence",
           "Native": true
         },
@@ -11523,7 +11523,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "the caption. **Translated**",
           "Native": true
         }
@@ -11721,7 +11721,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "raise `Activate` on one click instead of two. Default `false`",
           "Native": true
         },
@@ -11739,7 +11739,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "open a node as it arrives, and again when it gains a child after being closed by hand. Default `true`. A node with nothing under it reads as open too, which hides nothing and is what turns the arrow off. `TableView`'s is the same mechanism and answers the same",
           "Native": true
         },
@@ -11820,7 +11820,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "the selected node's key, `\"\"` for none. Assigning selects that node, **opening the way to it**, and raises `Select`. Keys are yours to choose — a path, an id",
           "Native": true
         },
@@ -12103,7 +12103,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "`Fill` `Contain` `Cover` `ScaleDown`, as a [`Picture`](docs/reference/widgets/Picture.md)'s. Default `\"Contain\"`",
           "Native": true
         },
@@ -12112,7 +12112,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "ms the RTSP jitterbuffer may hold. Default `2000`, the source's own. Read when the source is built, so a change lands on the next `Play` from a stopped player",
           "Native": true
         },
@@ -12121,7 +12121,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "reseek instead of ending. A live stream cannot seek, so it ends anyway",
           "Native": true
         },
@@ -12130,7 +12130,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "silence without touching `Volume`, so unmuting comes back to where it was",
           "Native": true
         },
@@ -12139,7 +12139,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "the secret beside it. **Write-only**: it reads back `\"\"` and is never serialised, so no `.form` carries it in clear text",
           "Native": true
         },
@@ -12238,7 +12238,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "what to play: a URI (`file://`, `http(s)://`, `rtsp://`) **or a plain local path**, which is turned into one. One property for both, so there is nothing to disagree. Setting it stops whatever was playing",
           "Native": true
         },
@@ -12247,7 +12247,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "RTSP digest identity, applied to the source the playbin builds. `\"\"` for none",
           "Native": true
         },
@@ -12256,7 +12256,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "`0`…`1`. Default `1`",
           "Native": true
         }
@@ -12455,7 +12455,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "receives a drop from **this application**, which arrives as `Drop(data, x, y)`",
           "Native": true
         },
@@ -12464,7 +12464,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "receives files dragged in from **the desktop**, which arrive as `FileDrop(paths, x, y)`. Independent of `AcceptDrop`: a control may take one, the other, or both",
           "Native": true
         },
@@ -12473,7 +12473,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "what a screen reader adds after the name -- the sentence of advice that would be too long to be a name. `\"\"` is none. **Translated**",
           "Native": true
         },
@@ -12482,7 +12482,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "decorative: **a screen reader skips it**, and what is inside it. A logo, a divider, a drawing that says nothing to be read. Not `Visible`, which takes it away from everyone. It is also what the IDE's accessibility check takes as *nothing is missing here*. Default `false`",
           "Native": true
         },
@@ -12500,7 +12500,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "what a screen reader calls it, when the words on it are not enough or there are none: a button that is only an icon, a picture, a field with no caption beside it. **A button with only an icon and a `Tooltip` of 60 characters or fewer is named by the tooltip** when this is empty, so the usual case is said once; this is what wins when it is set. `\"\"` is nothing said. **Translated**",
           "Native": true
         },
@@ -12509,7 +12509,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "the **command** this control points at, or `\"\"`. A control that has one takes its `Enabled` — and its `Text` and `Icon`, when it declared neither — from the command, and **refuses** to be told an `Enabled` of its own. Only a control that is pressed can have one; a name that is not one of the form's `actions` is refused. See [forms.md](docs/llm/forms.md#actions-one-command-in-several-places)",
           "Native": true
         },
@@ -12536,7 +12536,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "any CSS colour — a value, not a reference: `\"@view_bg_color\"` is one too, and is refused. **For a ground, `Style` is what to reach for**: a theme paints a surface with a class, and a control that has to be on the same ground as another one wears the same class. `\"\"` restores the theme's. The **exception** to `Style`, for when the colour is data — a status, a category, a swatch. It reads back as it was written (`\"#e01b24\"`, `\"white\"`), so a saved form keeps its spelling",
           "Native": true
         },
@@ -12545,7 +12545,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "width, style and colour in one string: `\"2 dashed #3584e4\"`",
           "Native": true
         },
@@ -12590,7 +12590,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "what the pointer looks like over it: `Auto` (nothing said) `Arrow` `Hand` `Grab` `Grabbing` `Text` `VerticalText` `Wait` `Progress` `Help` `Crosshair` `Cell` `ContextMenu` `Move` `Scroll` `Copy` `Link` `NoDrop` `NotAllowed` `ZoomIn` `ZoomOut` `None` `ResizeHorizontal` `ResizeVertical` `ResizeTopLeft` `ResizeTopRight` `ResizeColumn` `ResizeRow`. Reaches the parts a control is made of, so it is seen over an entry's text too — but a *child* control with one of its own wins, which is why `Form.Cursor = \"Wait\"` is not a busy pointer for the whole window",
           "Native": true
         },
@@ -12608,7 +12608,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "the field this control shows, or `\"\"`",
           "Native": false
         },
@@ -12653,7 +12653,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "`LeftToRight` `RightToLeft`, or `\"\"` to inherit the parent's. GTK carries it to every child, so a box mirrors its order and a label's `Start` moves to the right; a `Fixed` mirrors its coordinates here because those are ours",
           "Native": true
         },
@@ -12662,7 +12662,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "the string that travels when this control is dragged. Empty turns dragging off",
           "Native": true
         },
@@ -12689,7 +12689,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "answers the mouse and the keyboard. `true` by default, and **read-only in effect while `Action` is set**: a control that points at a command takes the command's answer",
           "Native": true
         },
@@ -12740,7 +12740,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "absorbs the slack on both axes — the one word that makes a control fill the room left over in a row or a column",
           "Native": true
         },
@@ -12758,7 +12758,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "can take the keyboard focus. Turn it on for a container that wants keys — a drawing surface, a board. The answer is the **control's** and not the outside widget's: a `TextBox` reads `true` while the entry GTK lays out is not focusable at all, its inner `GtkText` being where the focus really sits",
           "Native": true
         },
@@ -12776,7 +12776,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "a Pango description — `\"Cantarell Bold 12\"` — or a partial one: `\"Bold\"`, `\"12\"`. `\"\"` restores the theme",
           "Native": true
         },
@@ -12785,7 +12785,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "a multiplier on whatever size is in force: `1.1` is 110%. `1` is \"nothing said\"; `0` is refused",
           "Native": true
         },
@@ -12794,7 +12794,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "likewise, for the text",
           "Native": true
         },
@@ -12803,7 +12803,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "listens for two-finger gestures and flicks: `Transform` and `Swipe` are raised only while it is `true`. Off by default -- it adds six controllers -- and claims two fingers on this control so a scroller or a click above does not also take them",
           "Native": true
         },
@@ -12812,7 +12812,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "which column of a `Grid` it sits in; `-1` follows the order. There is no `Column` for it to take: `Editor` answers one",
           "Native": true
         },
@@ -12821,7 +12821,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "how many columns of a `Grid` it runs under. `1`. Was `ColumnSpan`, beside a `GridRowSpan` and a `GridColumn` that had the prefix",
           "Native": true
         },
@@ -12830,7 +12830,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "which row of a `Grid` it sits in; `-1` follows the order. `Row` is already a `TableView` method, so the grid's own word has the prefix",
           "Native": true
         },
@@ -12839,7 +12839,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "how many rows of a `Grid` it runs down. `1`",
           "Native": true
         },
@@ -12848,7 +12848,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "`Auto` `Start` `End` `Center` `Fill` — what becomes of it when the container is not the size the coordinates were drawn for",
           "Native": true
         },
@@ -12857,7 +12857,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "the horizontal half of it, when the two answers differ",
           "Native": true
         },
@@ -12866,7 +12866,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "the height, likewise",
           "Native": true
         },
@@ -12902,7 +12902,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "room **around** it: one number for all four sides, never a list. On a `Form` it insets the contents, a window having no outside. Not a list.",
           "Native": true
         },
@@ -12935,7 +12935,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "object[]|undefined",
           "Doc": "a context menu, as the same array of items a form's `menus` uses. Reassigning replaces it. The items name handlers on the form, so a control built in code is **added before** its `Menu` is assigned — before that it is refused with a sentence. **An item's name belongs to one menu**: a second menu declaring it, or a name already taken by a control or a member of the form, is refused — one command in several menus is a form `action` with an `{ \"action\": … }` item in each. Rebuilding the same menu is fine",
           "Native": true
         },
@@ -12953,7 +12953,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "the same for `VAlign`",
           "Native": true
         },
@@ -12962,7 +12962,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "the floor a stretched control may not be squeezed below. Only means something on an axis whose `HAlign` is `Fill`",
           "Native": true
         },
@@ -12998,7 +12998,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "how the form reaches it — `BtnSave` in the form's instance methods, `this.BtnSave` anywhere — and the prefix its handlers carry: `BtnSave_Click`. A valid JavaScript identifier, unique on the form",
           "Native": true
         },
@@ -13025,7 +13025,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "`0`…`1`, where `1` is *nothing said*",
           "Native": true
         },
@@ -13043,7 +13043,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string|number",
           "Doc": "room **inside** it, one to four sizes. `\"0\"` asks for none, `\"\"` takes the theme's",
           "Native": true
         },
@@ -13079,7 +13079,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "rounded corners, one to four sizes in CSS order: `\"8\"`, `\"8 8 0 0\"`. `\"\"` or all zeroes is square",
           "Native": true
         },
@@ -13151,7 +13151,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "`\"x y blur [spread] [colour]\"`. One shadow, never inset. A colour alone or a bare number is refused",
           "Native": true
         },
@@ -13160,7 +13160,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string|string[]",
           "Doc": "the key that activates it: `\"F5\"`, `\"<Control>s\"`, or a list `[\"7\", \"KP_7\"]`. **`Return` and `space` never fire**: the window claims them, for its default button and for the control with the focus",
           "Native": true
         },
@@ -13196,7 +13196,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "the CSS classes it wears, space separated: `\"card title-3\"`. **The first thing to reach for**: the theme draws `suggested-action`, `destructive-action`, `dim-label`, `title-1`…`title-4`, `heading`, `card`, `frame`, `boxed-list`, `toolbar`, `flat`, `linked`, `pill`, `monospace`; the runtime adds `shared-selection`, for a container whose tables are one grid: their selection is drawn as focused while any of them has the focus. A name that could not be a class is refused",
           "Native": true
         },
@@ -13214,7 +13214,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "where Tab reaches it on a surface laid out by coordinate. Sparse, never renumbered; `0` means *in drawn order*. The IDE edits it as a list — *Form > Tab order...* — which is the shape a relation needs",
           "Native": true
         },
@@ -13232,7 +13232,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "plain text, and `\"\"` is none rather than an empty balloon. **Translated**",
           "Native": true
         },
@@ -13259,7 +13259,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "string",
           "Doc": "the same, vertically",
           "Native": true
         },
@@ -13268,7 +13268,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "absorbs vertical slack",
           "Native": true
         },
@@ -13286,7 +13286,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "boolean",
           "Doc": "shown or not. `true` by default; a `Form` starts `false` and `Show()` is what presents it",
           "Native": true
         },
@@ -13295,7 +13295,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "width **requested**: a minimum, not an exact size. Reads the allocation when nothing was declared. `0`..`32767` (or `-1`, *not asked*) — a display holds no more, and more was a `BadAlloc` that killed the process; the same for `Height`, `MinWidth`, `MinHeight` and `Resize`. Reading it gives what was asked for, falling back to what GTK allocated when nothing was",
           "Native": true
         },
@@ -13304,7 +13304,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "the left edge, in the parent's coordinates. **It means something only inside a container laying out by coordinate**; in a row or a column the parent decides and this reports where it ended up. `-32767`..`32767`, like `Y` and `Move`",
           "Native": true
         },
@@ -13313,7 +13313,7 @@
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
-          "Returns": "",
+          "Returns": "number",
           "Doc": "the top edge, likewise",
           "Native": true
         }

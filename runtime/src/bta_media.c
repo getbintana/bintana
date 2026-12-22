@@ -604,43 +604,43 @@ static JSValue video_save(JSContext *ctx, JSValueConst this_val, int argc, JSVal
 static JSValue video_attach(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv);
 
 static const JSCFunctionListEntry video_props[] = {
-    /* Uri
+    /* Uri -> string
      *   what to play: a URI (`file://`, `http(s)://`, `rtsp://`) **or a plain
      *   local path**, which is turned into one. One property for both, so
      *   there is nothing to disagree. Setting it stops whatever was playing
      */
     JS_CGETSET_DEF("Uri",          media_get_uri,      media_set_uri),
-    /* User
+    /* User -> string
      *   RTSP digest identity, applied to the source the playbin builds. `""`
      *   for none
      */
     JS_CGETSET_DEF("User",         media_get_user,     media_set_user),
-    /* Password
+    /* Password -> string
      *   the secret beside it. **Write-only**: it reads back `""` and is never
      *   serialised, so no `.form` carries it in clear text
      */
     JS_CGETSET_DEF("Password",     media_get_password, media_set_password),
-    /* Latency
+    /* Latency -> number
      *   ms the RTSP jitterbuffer may hold. Default `2000`, the source's own.
      *   Read when the source is built, so a change lands on the next `Play`
      *   from a stopped player
      */
     JS_CGETSET_DEF("Latency",      media_get_latency,  media_set_latency),
-    /* Volume
+    /* Volume -> number
      *   `0`…`1`. Default `1`
      */
     JS_CGETSET_DEF("Volume",       media_get_volume,   media_set_volume),
-    /* Muted
+    /* Muted -> boolean
      *   silence without touching `Volume`, so unmuting comes back to where it
      *   was
      */
     JS_CGETSET_DEF("Muted",        media_get_muted,    media_set_muted),
-    /* Loop
+    /* Loop -> boolean
      *   reseek instead of ending. A live stream cannot seek, so it ends
      *   anyway
      */
     JS_CGETSET_DEF("Loop",         media_get_loop,     media_set_loop),
-    /* Fit
+    /* Fit -> string
      *   `Fill` `Contain` `Cover` `ScaleDown`, as a
      *   [`Picture`](docs/reference/widgets/Picture.md)'s. Default `"Contain"`
      */

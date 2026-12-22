@@ -8197,7 +8197,7 @@ static JSValue table_refilter(JSContext *ctx, JSValueConst this_val,
 }
 
 static const JSCFunctionListEntry table_props[] = {
-    /* Columns
+    /* Columns -> object[]
      *   an array of `{ Text, Width, Alignment, Editor, Link, Visible, Tree }`. `Text`
      *   is **translated**; `Width: 0` sizes itself and the last column takes
      *   the slack. **`Visible: false` hides the column** -- and it keeps its
@@ -8231,14 +8231,14 @@ static const JSCFunctionListEntry table_props[] = {
      *   refused by name
      */
     JS_CGETSET_DEF("Columns",     table_get_columns,   table_set_columns),
-    /* Count
+    /* Count -> number
      *   how many rows — **settable**, which is the on-demand mode: the table
      *   then asks `Data(row, column)` for each cell it draws. **Settable**,
      *   and setting it is the on-demand shape. Assigning it puts the table in
      *   this shape and clears any rows it held
      */
     JS_CGETSET_DEF("Count",       table_get_count,     table_set_count),
-    /* Index
+    /* Index -> number
      *   the selected row, `-1` for none. Assigning selects it, brings it
      *   into view, and makes it the row the keyboard comes back to when Tab
      *   brings the focus in again. Default `-1`
@@ -8250,7 +8250,7 @@ static const JSCFunctionListEntry table_props[] = {
      *   names the nodes
      */
     JS_CGETSET_DEF("Selection",   table_get_selection, NULL),
-    /* ScrollY
+    /* ScrollY -> number
      *   how far down the rows are scrolled, in pixels -- the wheel, a
      *   scrollbar, the keyboard or an assignment. Assigning **clamps** to
      *   `[0, ScrollMaxY]`, so a number past the end means the end
@@ -8261,7 +8261,7 @@ static const JSCFunctionListEntry table_props[] = {
      *   one view. `0` when there is nothing to scroll
      */
     JS_CGETSET_MAGIC_DEF("ScrollMaxY", bta_scroll_get, NULL, BTA_SCROLL_MAX_Y),
-    /* ScrollX
+    /* ScrollX -> number
      *   how far across the columns are scrolled, in pixels. Assigning
      *   **clamps** to `[0, ScrollMaxX]`. What a row of totals under a wide
      *   table follows, from that table's `Scroll`
@@ -8279,13 +8279,13 @@ static const JSCFunctionListEntry table_props[] = {
      *   With `Headers` off, the width a column was fixed at
      */
     JS_CGETSET_DEF("ColumnWidths", table_get_column_widths, NULL),
-    /* Headers
+    /* Headers -> boolean
      *   whether the row of column headings is shown. Default `true`; off for a
      *   table that is part of something larger -- a frozen half, a row of
      *   totals
      */
     JS_CGETSET_DEF("Headers",     table_get_headers,   table_set_headers),
-    /* HoverRow
+    /* HoverRow -> number
      *   the row drawn as if the pointer were over it, by position as shown,
      *   `-1` for none: what a table beside this one assigns from its own
      *   `Hover`, so two tables that are one grid light the same row. The
@@ -8302,13 +8302,13 @@ static const JSCFunctionListEntry table_props[] = {
      *   allocation
      */
     JS_CGETSET_DEF("HeaderHeight", table_get_header_height, NULL),
-    /* HeaderMinHeight
+    /* HeaderMinHeight -> number
      *   a floor for the row of column headings, in pixels. **The heading does
      *   not follow the control's font** -- the theme sizes it -- so this is
      *   what makes a taller one. `0`, nothing said
      */
     JS_CGETSET_DEF("HeaderMinHeight", table_get_header_min, table_set_header_min),
-    /* MultiSelect
+    /* MultiSelect -> boolean
      *   more than one row at a time, in a flat table or a tree, set before
      *   the rows or after them. Ctrl+click adds or takes a row, Shift+click
      *   selects a range, and Shift+Up/Down grows or shrinks the range from the
@@ -8316,15 +8316,15 @@ static const JSCFunctionListEntry table_props[] = {
      *   Ctrl or Shift click opens no editor. Default `false`
      */
     JS_CGETSET_DEF("MultiSelect", table_get_multi,     table_set_multi),
-    /* RowLines
+    /* RowLines -> boolean
      *   rules between the rows. Default `true`
      */
     JS_CGETSET_MAGIC_DEF("RowLines",    table_get_flag, table_set_flag, TAB_SEPARATORS),
-    /* ColumnLines
+    /* ColumnLines -> boolean
      *   rules between the columns. Default `false`
      */
     JS_CGETSET_MAGIC_DEF("ColumnLines", table_get_flag, table_set_flag, TAB_HEADERS),
-    /* Key
+    /* Key -> string
      *   the selected node's key; assigning selects it alone, opening the way
      *   to it. `""` selects nothing. **With several selected it is the one the
      *   reader is on**: the `CurrentCell` row when that row is selected,
@@ -8341,7 +8341,7 @@ static const JSCFunctionListEntry table_props[] = {
      *   the rows it hides, as GTK does
      */
     JS_CGETSET_DEF("SelectedKeys", table_get_selected_keys, table_set_selected_keys),
-    /* CurrentCell
+    /* CurrentCell -> object|null
      *   the cell the reader is on, as `{ Row, Column }` — the row is a key in
      *   a tree and an index in a flat table, the column is an index — or
      *   `null` for none. **Assigning moves it and selects the row**, opening
@@ -8352,13 +8352,13 @@ static const JSCFunctionListEntry table_props[] = {
      *   is not editable is a cell all the same, and F2 is what opens it
      */
     JS_CGETSET_DEF("CurrentCell", table_get_current, table_set_current),
-    /* AutoExpand
+    /* AutoExpand -> boolean
      *   opens a node as it arrives, and again when it gains a child after
      *   being closed by hand. Default `true`. A tree only. The same mechanism
      *   `TreeView` uses, answering the same
      */
     JS_CGETSET_DEF("AutoExpand", table_get_autoexpand, table_set_autoexpand),
-    /* ActivateOnSingleClick
+    /* ActivateOnSingleClick -> boolean
      *   raise `Activate` on one click instead of two. Default `false`
      */
     JS_CGETSET_DEF("ActivateOnSingleClick",
@@ -8517,19 +8517,19 @@ static const JSCFunctionListEntry table_props[] = {
      *   as Escape would. Answers whether one was open
      */
     JS_CFUNC_DEF("EndEdit", 1, table_end_edit),
-    /* HeaderMenu
+    /* HeaderMenu -> object[]|undefined
      *   the menu a column heading offers on a secondary click, as the same
      *   array of items `Menu` takes. Built for each click, and every item's
      *   handler is told the column, last: `MnuHide_Click(column)`. Like
      *   `Menu`, refused on a table that is not in a form yet
      */
     JS_CGETSET_DEF("HeaderMenu", table_get_header_menu, table_set_header_menu),
-    /* Sortable
+    /* Sortable -> boolean
      *   makes the headers clickable. **The table does not reorder itself** —
      *   it raises `Sort`. Default `false`
      */
     JS_CGETSET_DEF("Sortable", table_get_sortable, table_set_sortable),
-    /* Reorderable
+    /* Reorderable -> boolean
      *   lets the person drag a heading to another place. **Only where the
      *   column is drawn moves**: every index stays the declared one -- `Cell`,
      *   `Data(row, column)`, `CellEdit`, `HeaderClick`, `Sort` -- and

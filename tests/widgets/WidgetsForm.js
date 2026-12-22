@@ -779,7 +779,7 @@ const TESTS = [
     "Toggle", "Switch", "Progress", "Slider", "DecimalBox", "DecimalBoxShown", "Date", "Calendar", "Drawing", "PrintPreview", "Pdf", "Metrics", "Library", "Plugin", "ListMulti", "MenuState", "MenuVisible", "HandlerRemakes",
     "RowList", "RowFilter", "ListFurniture", "Reveal", "PropertyOptions", "CssNode", "TabAction", "Popover", "Image", "Switcher", "Reorder", "Aspect",
     "Removal", "AddMoves", "NumericSetters", "MissingArgs", "StrictArgs",
-    "Caption", "LabelWrap", "LabelEllipsize", "LabelAlignment", "ChildRefs", "DragDrop", "Errors", "Component", "Namespace", "FormScope",
+    "Caption", "LabelWrap", "LabelEllipsize", "LabelAlignment", "PropertyTypes", "ChildRefs", "DragDrop", "Errors", "Component", "Namespace", "FormScope",
     "CuratedLanguage", "RenamedProperties", "OptionsDeclared", "OptionsRefused", "ReferenceHint", "NotAFunction", "LongAppend", "StringSearch", "StyleSameValue", "StyleIsLocal", "StyleNoAccumulation", "Dictionary", "Csv", "Regex", "Bytes", "Hash", "Cipher", "Random", "Gzip", "Zlib", "Zip", "ZipWrite", "Screen", "JsonFiles", "XmlFiles", "XmlWrite", "XmlRecord", "XmlOrder", "XmlSchema", "Keyring", "Log", "Privilege", "Apply", "TimerShorthand", "Terminal", "Console",
     "Settings", "Parts", "PartSurface", "Timer", "ArgumentRefusals", "Icons", "Font", "Style", "Radius", "Padding", "Shadow", "StyleRule",
     "Toast",
@@ -18309,6 +18309,53 @@ class Form1 extends Form {
         eq("Left is a word of its own, not the fallback", label.Alignment, "Left");
 
         label.Delete();
+    }
+
+    /* --- every designable property says what it holds ------------------------
+     *
+     * The type is declared beside the member, after an arrow (`/* Width ->
+     * number`, a JSDoc `@returns` in JS) and published as the member's
+     * `Returns`; `bintana check` holds a `.form`'s values to it. A claim, so
+     * it is held to the getter here: every property `PropertyNames` offers on
+     * every class that can be built declares one, and a fresh control's value
+     * is of it. `X[]` is an array of X, `a|b` either, and a class name
+     * (`Decimal`, `Bitmap`) an object of that class.
+     */
+    testPropertyTypes() {
+        const fits = (value, declared) => declared.split("|").some((t) => {
+            if (t.endsWith("[]"))
+                return Array.isArray(value) && value.every((x) => fits(x, t.slice(0, -2)));
+            if (t === "null")      return value === null;
+            if (t === "undefined") return value === undefined;
+            if (t === "string" || t === "number" || t === "boolean") return typeof value === t;
+            if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
+            return t === "object" || (value.constructor !== undefined && value.constructor.name === t);
+        });
+
+        let pairs = 0;
+        const missing = [], wrong = [];
+        for (const type of Widget.Types()) {
+            let control = null;
+            try { control = Widget.New(type); } catch (e) { continue; }   /* an abstract class */
+            const declared = new Map();
+            for (const m of Widget.Members(type))
+                if (m.Kind === "Property") declared.set(m.Name, m.Returns);
+            for (const name of Widget.PropertyNames(type)) {
+                pairs++;
+                const t = declared.get(name) || "";
+                if (!t) { missing.push(`${type}.${name}`); continue; }
+                const value = control[name];
+                if (!fits(value, t))
+                    wrong.push(`${type}.${name} -> ${t} is ${JSON.stringify(value)}`);
+            }
+            try { control.Delete(); } catch (e) { /* a form has no parent to leave */ }
+        }
+
+        check("every class that can be built was asked", pairs > 2000, pairs);
+        eq("every designable property declares its type", missing.join(", "), "");
+        eq("...and a fresh control's value is of it", wrong.join("; "), "");
+        check("a declaration is the member's Returns, as the IDE reads it",
+              Widget.Members("Label").some((m) => m.Name === "Wrap" && m.Returns === "boolean"));
     }
 
     testLabelWrap() {

@@ -1086,16 +1086,16 @@ static void on_form_realized(GtkWidget *win, gpointer user_data)
 }
 
 static const JSCFunctionListEntry form_props[] = {
-    /* Text
+    /* Text -> string
      *   the window title. **Translated**. `Caption` is an alias
      */
     JS_CGETSET_DEF("Text",  form_get_text,  form_set_text),
-    /* Icon
+    /* Icon -> string
      *   the window's icon, for a task list or a dock. A name the theme lacks
      *   is not shown but **is kept**, so a `.form` round-trips
      */
     JS_CGETSET_DEF("Icon",  form_get_icon,  form_set_icon),
-    /* Modal
+    /* Modal -> boolean
      *   blocks its parent. Made transient for the active window on `Show()`
      */
     JS_CGETSET_DEF("Modal", form_get_modal, form_set_modal),
@@ -1125,18 +1125,18 @@ static const JSCFunctionListEntry form_props[] = {
      *   is, which is a different question from where a window goes
      */
     JS_CFUNC_DEF("Center", 0, form_center),
-    /* Resizable
+    /* Resizable -> boolean
      *   bounds the **user**, not the layout: the contents still drive the
      *   size, so a longer translation still opens it wider. Default `true`
      */
     JS_CGETSET_MAGIC_DEF("Resizable",  form_get_state, form_set_state, WIN_RESIZABLE),
-    /* Maximized
+    /* Maximized -> boolean
      *   a **state**: reads `false` until there is a window; set before
      *   `Show()` it applies when the window appears. **Keep it out of the
      *   `.form`**
      */
     JS_CGETSET_MAGIC_DEF("Maximized",  form_get_state, form_set_state, WIN_MAXIMIZED),
-    /* FullScreen
+    /* FullScreen -> boolean
      *   the same, for the whole screen
      */
     JS_CGETSET_MAGIC_DEF("FullScreen", form_get_state, form_set_state, WIN_FULLSCREEN),
@@ -1158,13 +1158,13 @@ static const JSCFunctionListEntry form_props[] = {
      * `Form_Close` still runs and can still veto: what is being chosen here is
      * what happens once the close is allowed, not whether it is.
      */
-    /* HideOnClose
+    /* HideOnClose -> boolean
      *   put away instead of taken apart. **A closed form's window is
      *   destroyed**, so `Show()` on it is not a window either — it stays 0×0.
      *   Declare this, or construct the form again
      */
     JS_CGETSET_MAGIC_DEF("HideOnClose", form_get_state, form_set_state, WIN_HIDEONCLOSE),
-    /* Remember
+    /* Remember -> boolean
      *   the window comes back as the person left it: its size, whether it was
      *   maximised and where each named `Split` divider sat, kept in
      *   `Settings` under `window.<FormClass>`. Restored before `Form_Open`,
@@ -1173,7 +1173,7 @@ static const JSCFunctionListEntry form_props[] = {
      *   position**: GTK4 cannot place its own window. Default `false`
      */
     JS_CGETSET_MAGIC_DEF("Remember",    form_get_state, form_set_state, WIN_REMEMBER),
-    /* Decorated
+    /* Decorated -> boolean
      *   whether the desktop draws a title bar and a frame. `false` is a window
      *   of only its contents — a clock, a splash, a palette — which **cannot be
      *   moved by the user** unless it also says `DragToMove`. With a
@@ -1181,7 +1181,7 @@ static const JSCFunctionListEntry form_props[] = {
      *   nothing is drawn, on a compositing desktop. Default `true`
      */
     JS_CGETSET_MAGIC_DEF("Decorated",   form_get_state, form_set_state, WIN_DECORATED),
-    /* DragToMove
+    /* DragToMove -> boolean
      *   a press dragged anywhere on the form that **no control claims** moves
      *   the window, as a header bar does. A press that does not move past the
      *   desktop's threshold is still a click — `MouseDown`, `DblClick` and a
@@ -1913,7 +1913,7 @@ static const JSCFunctionListEntry container_props[] = {
      *   the same, backwards
      */
     JS_CFUNC_MAGIC_DEF("FocusPrevious", 0, cont_focus_step, 1),
-    /* Arrangement
+    /* Arrangement -> string
      *   `Fixed` (the default) lays children out by `X`/`Y` and
      *   `Width`/`Height`; `Horizontal` is a row and `Vertical` a column,
      *   where coordinates mean nothing and `Spacing` and `Homogeneous` do.
@@ -1926,22 +1926,22 @@ static const JSCFunctionListEntry container_props[] = {
      *   answers, including the ones that refuse `Arrangement`
      */
     JS_CGETSET_DEF("Placement",   cont_get_placement,   NULL),
-    /* Spacing
+    /* Spacing -> number
      *   pixels between children, in a row or a column
      */
     JS_CGETSET_DEF("Spacing",     cont_get_spacing,     cont_set_spacing),
-    /* Homogeneous
+    /* Homogeneous -> boolean
      *   every child the same size along the axis — what a row of buttons that
      *   must all match wants
      */
     JS_CGETSET_DEF("Homogeneous", cont_get_homogeneous, cont_set_homogeneous),
-    /* Anchored
+    /* Anchored -> boolean
      *   with it off, children stay exactly where they were drawn however big
      *   the container gets — a drawing board rather than a window. Default
      *   `true`
      */
     JS_CGETSET_DEF("Anchored",    cont_get_anchored,    cont_set_anchored),
-    /* Designing
+    /* Designing -> boolean
      *   a drawing of a form rather than a form: the controls inside it, at any
      *   depth, run no `<name>_<event>` on the form they belong to, while a
      *   handler installed with `On` still answers. What a form designer sets
@@ -2526,42 +2526,42 @@ void bta_labels_resolve(JSContext *ctx, JSValueConst form_obj, BtaWidget *form)
 }
 
 static const JSCFunctionListEntry label_props[] = {
-    /* Text
+    /* Text -> string
      *   what it says. **Translated**: a label declared in a `.form` goes
      *   through the catalogue, and what is filled in from code does not
      */
     JS_CGETSET_DEF("Text",      label_get_text,  label_set_text),
-    /* Alignment
+    /* Alignment -> string
      *   `Left` `Center` `Right` — where the text sits **within the label**,
      *   which is only visible once the label is wider than its words. Default
      *   `"Left"`; another word is refused (`HAlign` places the label itself)
      */
     JS_CGETSET_DEF("Alignment", label_get_align, label_set_align),
-    /* Wrap
+    /* Wrap -> boolean
      *   wrap long text over as many lines as it takes. The label then wants a
      *   width to wrap *at* — in a box, that is what `HExpand` gives it
      */
     JS_CGETSET_DEF("Wrap",      label_get_wrap,  label_set_wrap),
-    /* Ellipsize
+    /* Ellipsize -> boolean
      *   keep one line and end it with `…` when it does not fit. What a file
      *   name in a row wants: it gives up its tail rather than the row's shape
      */
     JS_CGETSET_DEF("Ellipsize", label_get_ellipsize, label_set_ellipsize),
-    /* Lines
+    /* Lines -> number
      *   at most this many lines while wrapping; `0` is no limit. Beyond it
      *   the text is cut
      */
     JS_CGETSET_DEF("Lines",      label_get_lines,      label_set_lines),
-    /* Markup
+    /* Markup -> boolean
      *   read `Text` as **Pango markup** — `<b>`, `<i>`, `<tt>`, `<s>`, `<span
      *   foreground="…">` — instead of as plain words
      */
     JS_CGETSET_DEF("Markup",     label_get_markup,     label_set_markup),
-    /* Selectable
+    /* Selectable -> boolean
      *   the user may select the text with the pointer and copy it
      */
     JS_CGETSET_DEF("Selectable", label_get_selectable, label_set_selectable),
-    /* For
+    /* For -> string
      *   the control this is the caption of, **by name** in a `.form` or as the
      *   control itself in code -- reads back the name. A screen reader says it
      *   when the focus arrives on that control, which GTK cannot know from two
@@ -2981,12 +2981,12 @@ static JSValue button_set_flag(JSContext *ctx, JSValueConst this_val,
  * by the serialiser and the designer's grid, so a method would be invisible to
  * both -- and the .form files already write it as one. */
 static const JSCFunctionListEntry button_props[] = {
-    /* Text
+    /* Text -> string
      *   the caption. **Translated** — a button declared in a `.form` goes
      *   through the catalogue
      */
     JS_CGETSET_DEF("Text", button_get_text, button_set_text),
-    /* Icon
+    /* Icon -> string
      *   an icon name from the theme. With `Text` it builds the box itself —
      *   icon, then caption; alone it gets the icon-button treatment, which is
      *   the square toolbar shape. **A name the theme cannot draw is dropped
@@ -2994,18 +2994,18 @@ static const JSCFunctionListEntry button_props[] = {
      *   icon
      */
     JS_CGETSET_DEF("Icon", button_get_icon, button_set_icon),
-    /* Ellipsize
+    /* Ellipsize -> boolean
      *   one line, and a caption longer than the button ends in "…" instead
      *   of widening it -- give the button a `Width`, since its words are
      *   what it is otherwise as wide as
      */
     JS_CGETSET_DEF("Ellipsize", button_get_ellipsize, button_set_ellipsize),
-    /* Default
+    /* Default -> boolean
      *   Enter on this form presses it. The keyboard only — `Style:
      *   "suggested-action"` is the looks
      */
     JS_CGETSET_MAGIC_DEF("Default", button_get_flag, button_set_flag, BTN_DEFAULT),
-    /* Cancel
+    /* Cancel -> boolean
      *   Escape on this form presses it. **Without one, Escape does nothing at
      *   all**: a dialog that cannot be dismissed with Escape is a dialog
      *   somebody will complain about
@@ -3717,24 +3717,24 @@ static JSValue textbox_insert(JSContext *ctx, JSValueConst this_val,
 }
 
 static const JSCFunctionListEntry textbox_props[] = {
-    /* Text
+    /* Text -> string
      *   what is in the field. **Translated**, so a starting value declared in
      *   a `.form` goes through the catalogue — which is why a value that is
      *   *data* is assigned from code
      */
     JS_CGETSET_DEF("Text", textbox_get_text, textbox_set_text),
-    /* MaxLength
+    /* MaxLength -> number
      *   how many characters may be typed; `0` is no limit
      */
     JS_CGETSET_DEF("MaxLength", textbox_get_maxlength, textbox_set_maxlength),
-    /* Mask
+    /* Mask -> string
      *   the shape of what may be typed: `0` a digit, `A` a letter, `?` any
      *   character, `*` a letter or digit, everything else a literal put in for
      *   the person. `""` is no mask. What does not fit is refused — dropped
      *   while typing, a `TypeError` when `Text` is assigned from code
      */
     JS_CGETSET_DEF("Mask", textbox_get_mask, textbox_set_mask),
-    /* Purpose
+    /* Purpose -> string
      *   `Text` `Digits` `Number` `Phone` `Url` `Email` `Name` — what the
      *   keyboard and the input method should expect. Default `"Text"`. On a
      *   phone it is which keyboard appears; on a desktop it is what the input
@@ -3743,7 +3743,7 @@ static const JSCFunctionListEntry textbox_props[] = {
      *   [`SpinBox`](docs/reference/widgets/SpinBox.md) or your own check
      */
     JS_CGETSET_DEF("Purpose",   textbox_get_purpose,   textbox_set_purpose),
-    /* Alignment
+    /* Alignment -> string
      *   `Left` `Center` `Right`, default `"Left"`. Numbers read
      *   right-aligned, which is the one case worth changing it for
      */
@@ -3772,34 +3772,34 @@ static const JSCFunctionListEntry textbox_props[] = {
      *   selects everything, so **the next keystroke replaces it**
      */
     JS_CFUNC_DEF("SelectAll", 0, textbox_select_all),
-    /* Placeholder
+    /* Placeholder -> string
      *   the grey words shown while it is empty. **Translated**. It is a hint,
      *   never a label: a field whose only label is its placeholder has no
      *   label once somebody types in it
      */
     JS_CGETSET_DEF("Placeholder", textbox_get_placeholder, textbox_set_placeholder),
-    /* Completion
+    /* Completion -> string[]
      *   the words it offers while somebody types, an array of strings; `[]`
      *   offers none. It completes and **does not restrict**: what is typed is
      *   still `Text`, which is the difference from a `ComboBox`
      */
     JS_CGETSET_DEF("Completion", textbox_get_completion, textbox_set_completion),
-    /* Icon
+    /* Icon -> string
      *   an icon **inside** the field, at the end. Clicking it raises
      *   `IconClick`
      */
     JS_CGETSET_DEF("Icon", textbox_get_icon, textbox_set_icon),
-    /* ReadOnly
+    /* ReadOnly -> boolean
      *   shown but not editable. **The program can still write to it** — which
      *   is what a field that reports something wants
      */
     JS_CGETSET_MAGIC_DEF("ReadOnly", textbox_get_flag, textbox_set_flag, TB_READONLY),
-    /* Password
+    /* Password -> boolean
      *   the characters are drawn as dots. `Text` still answers with the real
      *   thing, because the program is the one asking
      */
     JS_CGETSET_MAGIC_DEF("Password", textbox_get_flag, textbox_set_flag, TB_PASSWORD),
-    /* ActivatesDefault
+    /* ActivatesDefault -> boolean
      *   Enter presses the form's **default button** *instead of* raising
      *   `Activate`
      */
@@ -4087,16 +4087,16 @@ static JSValue check_set_active(JSContext *ctx, JSValueConst this_val, JSValueCo
 }
 
 static const JSCFunctionListEntry checkbutton_props[] = {
-    /* Text
+    /* Text -> string
      *   the caption beside the box. **Translated**
      */
     JS_CGETSET_DEF("Text",  check_get_text,  check_set_text),
-    /* Active
+    /* Active -> boolean
      *   whether it is ticked. Assigning it **raises `Click`**, the same as
      *   the user ticking it
      */
     JS_CGETSET_DEF("Active", check_get_active, check_set_active),
-    /* Group
+    /* Group -> string
      *   empty is a check box. A name makes it one of that exclusive set:
      *   ticking one unticks the rest. **The container scopes the name**, so
      *   two groups called `kind` in two panels are two sets
@@ -4154,7 +4154,7 @@ static JSValue switch_set_active(JSContext *ctx, JSValueConst this_val,
 }
 
 static const JSCFunctionListEntry switch_props[] = {
-    /* Active
+    /* Active -> boolean
      *   whether it is on. Assigning it **raises `Click`**, the same as the
      *   user moving it. No caption: the words beside it are a `Label`
      */
@@ -4844,14 +4844,14 @@ static JSValue listbox_activate(JSContext *ctx, JSValueConst this_val,
 }
 
 static const JSCFunctionListEntry listbox_props[] = {
-    /* Items
+    /* Items -> string[]
      *   the whole list, as an array of strings. Assigning replaces every row
      *   at once, keeping the chosen row's `Index` while the new list has one
      *   there; reading gives the rows as they are now. **Translated** — a
      *   list declared in a `.form` goes through the catalogue
      */
     JS_CGETSET_DEF("Items", listbox_get_items, listbox_set_items),
-    /* Index
+    /* Index -> number
      *   the selected row, `-1` for none. Assigning selects it — and **raises
      *   `Select`**. Default `-1`
      */
@@ -4864,7 +4864,7 @@ static const JSCFunctionListEntry listbox_props[] = {
      *   how many rows there are
      */
     JS_CGETSET_DEF("Count", listbox_get_count, NULL),
-    /* MultiSelect
+    /* MultiSelect -> boolean
      *   more than one row at a time
      */
     JS_CGETSET_DEF("MultiSelect", listbox_get_multi,     listbox_set_multi),
@@ -4872,19 +4872,19 @@ static const JSCFunctionListEntry listbox_props[] = {
      *   every selected row, as an array of indices in order
      */
     JS_CGETSET_DEF("Selection",   listbox_get_selection, NULL),
-    /* Key
+    /* Key -> string
      *   the selected row's key, `""` for none; assigning selects the row it
      *   belongs to, `""` clears the selection, and a key nothing has is a
      *   `RangeError`. **Compare `Key`, never `Text`** — the words are prose
      *   and a translated build answers in another language
      */
     JS_CGETSET_DEF("Key",         listbox_get_key,       listbox_set_key),
-    /* ActivateOnSingleClick
+    /* ActivateOnSingleClick -> boolean
      *   raise `Activate` on one click instead of two. Default `false`
      */
     JS_CGETSET_DEF("ActivateOnSingleClick",
                    listbox_get_single, listbox_set_single),
-    /* Homogeneous
+    /* Homogeneous -> boolean
      *   every row the same height, the tallest one's. Rows keep their content
      *   and their own requests; this is the size group GTK has no list
      *   property for. Default `false`
@@ -5470,7 +5470,7 @@ static JSValue combo_set_allow_empty(JSContext *ctx, JSValueConst this_val, JSVa
 }
 
 static const JSCFunctionListEntry combobox_props[] = {
-    /* AllowEmpty
+    /* AllowEmpty -> boolean
      *   `true` lets the drop-down show **nothing chosen**, for a field that is
      *   optional: `Index = -1`, `Text = ""` and `Key = ""` then clear the
      *   choice, `Items` and `Add` leave it empty, and removing the chosen row
@@ -5478,7 +5478,7 @@ static const JSCFunctionListEntry combobox_props[] = {
      *   one chosen. Set it before `Items`; a `.form` orders it already
      */
     JS_CGETSET_DEF("AllowEmpty", combo_get_allow_empty, combo_set_allow_empty),
-    /* Items
+    /* Items -> string[]
      *   the contents, as an array of strings. Assigning replaces every row at
      *   once **and chooses the first one** — a non-empty drop-down always has
      *   something chosen, unless `AllowEmpty` is on, which leaves nothing
@@ -5486,21 +5486,21 @@ static const JSCFunctionListEntry combobox_props[] = {
      *   through the catalogue
      */
     JS_CGETSET_DEF("Items", combo_get_items, combo_set_items),
-    /* Key
+    /* Key -> string
      *   the selected row's application key; assigning selects the row it
      *   belongs to, and a key nothing has is a `RangeError`. `""` moves
      *   nothing, as `Index = -1` does — a drop-down with items always has one
      *   chosen; with `AllowEmpty` it clears the choice
      */
     JS_CGETSET_DEF("Key",   combo_get_key,   combo_set_key),
-    /* Index
+    /* Index -> number
      *   which is chosen; `-1` when the list is empty or, with `AllowEmpty`,
      *   when nothing is chosen. Assigning chooses the row; **assigning `-1`
      *   moves nothing** unless `AllowEmpty` is on, because a drop-down with
      *   items always has one chosen (the first, until told otherwise)
      */
     JS_CGETSET_DEF("Index", combo_get_index, combo_set_index),
-    /* Text
+    /* Text -> string
      *   the chosen row's words, `""` when nothing is. Reading it is reading
      *   the *translated* text. Assigning `""` clears the choice with
      *   `AllowEmpty` on, and is a `RangeError` on a list with rows otherwise
@@ -5726,36 +5726,36 @@ static JSValue spin_set_flag(JSContext *ctx, JSValueConst this_val,
 }
 
 static const JSCFunctionListEntry spinbox_props[] = {
-    /* Value
+    /* Value -> number
      *   the number in it
      */
     JS_CGETSET_MAGIC_DEF("Value",    spin_get, spin_set, SPIN_VALUE),
-    /* Min
+    /* Min -> number
      *   the floor. **Declare it before `Value`**, or the value is clamped to
      *   the factory range first and the number you set is not the number you
      *   get. Default `-1000000`
      */
     JS_CGETSET_MAGIC_DEF("Min",      spin_get, spin_set, SPIN_MIN),
-    /* Max
+    /* Max -> number
      *   the ceiling, likewise. Default `1000000`
      */
     JS_CGETSET_MAGIC_DEF("Max",      spin_get, spin_set, SPIN_MAX),
-    /* Step
+    /* Step -> number
      *   what one press of an arrow, or one notch of the wheel, moves. Default
      *   `1`
      */
     JS_CGETSET_MAGIC_DEF("Step",     spin_get, spin_set, SPIN_STEP),
-    /* Decimals
+    /* Decimals -> number
      *   places shown and accepted: a whole number from `0` to `20`, refused
      *   otherwise. `0` is whole numbers
      */
     JS_CGETSET_MAGIC_DEF("Decimals", spin_get, spin_set, SPIN_DECIMALS),
-    /* Wrap
+    /* Wrap -> boolean
      *   past `Max` comes back to `Min` — for the things that are circular,
      *   like an hour or a degree
      */
     JS_CGETSET_MAGIC_DEF("Wrap",     spin_get_flag, spin_set_flag, SPIN_WRAP),
-    /* Numeric
+    /* Numeric -> boolean
      *   refuse anything that is not a number. Default `true`, and there is
      *   rarely a reason to turn it off
      */
@@ -6425,7 +6425,7 @@ static JSValue decimalbox_get_text(JSContext *ctx, JSValueConst this_val)
 }
 
 static const JSCFunctionListEntry decimalbox_props[] = {
-    /* Value
+    /* Value -> Decimal
      *   the number, a `Decimal`. Assigning a `Decimal`, a number or text;
      *   **machine text first** (`"1234.567"`, which is what a `.form` and
      *   `Decimal.toJSON()` carry) and this desktop's spelling second
@@ -6436,42 +6436,42 @@ static const JSCFunctionListEntry decimalbox_props[] = {
      *   what the field says, with the separators, the grouping and the unit
      */
     JS_CGETSET_DEF("Text",  decimalbox_get_text,  NULL),
-    /* Min
+    /* Min -> Decimal
      *   the floor, as a `Decimal`. Default `-1000000000000000`
      */
     JS_CGETSET_MAGIC_DEF("Min",   decimalbox_get_limit, decimalbox_set_limit, DBX_MIN),
-    /* Max
+    /* Max -> Decimal
      *   the ceiling, a `Decimal`. Default `1000000000000000`
      */
     JS_CGETSET_MAGIC_DEF("Max",   decimalbox_get_limit, decimalbox_set_limit, DBX_MAX),
-    /* Step
+    /* Step -> Decimal
      *   what one press of an arrow moves, a `Decimal`. Default `1`
      */
     JS_CGETSET_MAGIC_DEF("Step",  decimalbox_get_limit, decimalbox_set_limit, DBX_STEP),
-    /* Decimals
+    /* Decimals -> number
      *   with `Currency` and no `Decimals`, the currency's own places: two
      *   nearly everywhere, zero for yen. Default `2`, up to `9`. `0` is whole
      *   numbers, up to `9`
      */
     JS_CGETSET_DEF("Decimals", decimalbox_get_decimals, decimalbox_set_decimals),
-    /* Group
+    /* Group -> boolean
      *   thousands separators. **Off by default**, because a separator
      *   appearing while a number is typed is in the way. Default `false`
      */
     JS_CGETSET_MAGIC_DEF("Group",   decimalbox_get_setting, decimalbox_set_setting, DBX_GROUP),
-    /* Wrap
+    /* Wrap -> boolean
      *   past `Max` comes back to `Min`
      */
     JS_CGETSET_MAGIC_DEF("Wrap",    decimalbox_get_setting, decimalbox_set_setting, DBX_WRAP),
-    /* Prefix
+    /* Prefix -> string
      *   text outside the number — `"aprox. "`
      */
     JS_CGETSET_MAGIC_DEF("Prefix",  decimalbox_get_setting, decimalbox_set_setting, DBX_PREFIX),
-    /* Suffix
+    /* Suffix -> string
      *   text outside it — `" kg"`, `" h"`, `" km/h"`
      */
     JS_CGETSET_MAGIC_DEF("Suffix",  decimalbox_get_setting, decimalbox_set_setting, DBX_SUFFIX),
-    /* Currency
+    /* Currency -> string
      *   the symbol. `""` is **this desktop's** currency, with the side and
      *   the places `localeconv` says; `"US$"` is another one, and where it
      *   goes is still this desktop's rule — `US$ 1.234,56` here, `$1,234.56`
@@ -6479,7 +6479,7 @@ static const JSCFunctionListEntry decimalbox_props[] = {
      */
     JS_CGETSET_MAGIC_DEF("Currency", decimalbox_get_setting, decimalbox_set_setting,
                          DBX_CURRENCY_SYMBOL),
-    /* Format
+    /* Format -> string
      *   `Number` `Currency`. Default `"Number"`
      */
     JS_CGETSET_DEF("Format", decimalbox_get_format, decimalbox_set_format),
@@ -6526,23 +6526,23 @@ static JSValue toggle_set_active(JSContext *ctx, JSValueConst this_val,
 }
 
 static const JSCFunctionListEntry togglebutton_props[] = {
-    /* Text
+    /* Text -> string
      *   the caption. **Translated**
      */
     JS_CGETSET_DEF("Text",  button_get_text, button_set_text),
-    /* Icon
+    /* Icon -> string
      *   an icon from the theme. Alone it gets the icon-button treatment,
      *   which is the square toolbar shape; a name the theme cannot draw is
      *   dropped in silence
      */
     JS_CGETSET_DEF("Icon",  button_get_icon, button_set_icon),
-    /* Ellipsize
+    /* Ellipsize -> boolean
      *   one line, and a caption longer than the button ends in "…" instead
      *   of widening it -- give the button a `Width`, since its words are
      *   what it is otherwise as wide as
      */
     JS_CGETSET_DEF("Ellipsize", button_get_ellipsize, button_set_ellipsize),
-    /* Active
+    /* Active -> boolean
      *   whether it is in. Assigning it **raises `Click`**
      */
     JS_CGETSET_DEF("Active", toggle_get_active, toggle_set_active),
@@ -7096,7 +7096,7 @@ static JSValue picture_set_zoom(JSContext *ctx, JSValueConst this_val,
 }
 
 static const JSCFunctionListEntry picture_props[] = {
-    /* File
+    /* File -> string
      *   the path. What `GdkTexture` reads: PNG, JPEG, WebP, TIFF, BMP. **SVG
      *   is not among them** — a scalable icon is the pixbuf loaders'
      *   business, which is why an [`Image`](docs/reference/widgets/Image.md)
@@ -7110,21 +7110,21 @@ static const JSCFunctionListEntry picture_props[] = {
      *   `SourceHeight` measure it the same way
      */
     JS_CFUNC_DEF("LoadBytes", 1, picture_load_bytes),
-    /* Source
+    /* Source -> Bitmap|null
      *   a `Bitmap` to show -- the value `Scale`, `Crop` and `Rotate` answer.
      *   Setting it clears `File`; `null` clears it. The getter answers the
      *   `Bitmap` it was given, or `null` for a file or bytes. **Not saved**:
      *   a Bitmap is runtime data, like `LoadBytes`
      */
     JS_CGETSET_DEF("Source", picture_get_bitmap, picture_set_bitmap),
-    /* Fit
+    /* Fit -> string
      *   what to do with the room there is: `Contain` (the whole picture,
      *   letterboxed), `Cover` (fill the room, cropping), `Fill` (stretch,
      *   distorting) or `ScaleDown` (never enlarge). Default `"Contain"`.
      *   Kept while a `Zoom` is on, and in force again when it is taken off
      */
     JS_CGETSET_DEF("Fit",  picture_get_fit,  picture_set_fit),
-    /* Zoom
+    /* Zoom -> number
      *   how big to be, whatever the room is: a factor, where `1` is one image
      *   pixel to one screen pixel. `0` means *let `Fit` decide*. Given more
      *   room than the zoom needs -- an `Expand`ing picture in an arranged
@@ -7187,7 +7187,7 @@ static JSValue spinner_set_active(JSContext *ctx, JSValueConst this_val,
 }
 
 static const JSCFunctionListEntry spinner_props[] = {
-    /* Active
+    /* Active -> boolean
      *   whether it spins. A spinner that is not spinning is invisible in most
      *   themes, so this is the whole of turning it on and off. Work with no
      *   end in sight
@@ -7246,13 +7246,13 @@ static JSValue link_set(JSContext *ctx, JSValueConst this_val,
 }
 
 static const JSCFunctionListEntry linkbutton_props[] = {
-    /* Text
+    /* Text -> string
      *   what the user reads. **Translated**. With no `Text` the address
      *   itself is shown, which is right for a home page and wrong for
      *   everything else
      */
     JS_CGETSET_MAGIC_DEF("Text", link_get, link_set, LINK_TEXT),
-    /* Uri
+    /* Uri -> string
      *   `https://…`, `mailto:…`, `file:///…` — whatever the desktop knows how
      *   to open
      */
@@ -7355,27 +7355,27 @@ static JSValue level_set_mode(JSContext *ctx, JSValueConst this_val,
 }
 
 static const JSCFunctionListEntry levelbar_props[] = {
-    /* Value
+    /* Value -> number
      *   where the reading sits
      */
     JS_CGETSET_MAGIC_DEF("Value", level_get, level_set, LEVEL_VALUE),
-    /* Min
+    /* Min -> number
      *   the bottom of the scale
      */
     JS_CGETSET_MAGIC_DEF("Min",   level_get, level_set, LEVEL_MIN),
-    /* Max
+    /* Max -> number
      *   the top. **Default `1`**, which is GTK's own convention for this
      *   control: a fraction, where `0.75` is three quarters. Give it `100` if
      *   a percentage reads better in your arithmetic
      */
     JS_CGETSET_MAGIC_DEF("Max",   level_get, level_set, LEVEL_MAX),
-    /* Mode
+    /* Mode -> string
      *   `Continuous` is a bar that fills; `Discrete` is blocks — five bars of
      *   signal, four blocks of battery — which is what to use when the
      *   underlying reading has steps. Default `"Continuous"`
      */
     JS_CGETSET_DEF("Mode",        level_get_mode, level_set_mode),
-    /* Orientation
+    /* Orientation -> string
      *   `Horizontal` `Vertical`. Default `"Horizontal"`
      */
     JS_CGETSET_DEF("Orientation", orient_get, orient_set),
@@ -7512,7 +7512,7 @@ static JSValue separator_set_orientation(JSContext *ctx, JSValueConst this_val,
 }
 
 static const JSCFunctionListEntry separator_props[] = {
-    /* Width
+    /* Width -> number
      *   the **room** it takes across itself, not the thickness of the rule: a
      *   `Vertical` separator is this wide, and its one-pixel rule stands
      *   centred in it -- `Width: 76` is a rule with 37 pixels of air on each
@@ -7523,12 +7523,12 @@ static const JSCFunctionListEntry separator_props[] = {
      *   and `Height` is the room
      */
     JS_CGETSET_DEF("Width",  separator_get_width,  separator_set_width),
-    /* Height
+    /* Height -> number
      *   the same on the other axis: the room across a `Horizontal` separator,
      *   and the length of a `Vertical` one
      */
     JS_CGETSET_DEF("Height", separator_get_height, separator_set_height),
-    /* Orientation
+    /* Orientation -> string
      *   `Horizontal` `Vertical`. **Which axis the room is on**: the size across
      *   the rule, the other one being a minimum length. Default
      *   `"Horizontal"`. A `Horizontal` separator is a line across, between two
@@ -7640,22 +7640,22 @@ static JSValue prog_pulse(JSContext *ctx, JSValueConst this_val,
 }
 
 static const JSCFunctionListEntry progressbar_props[] = {
-    /* Value
+    /* Value -> number
      *   `0` to `100`, **clamped rather than refused**: a number outside it
      *   lands on the nearest end instead of throwing, because a progress that
      *   is 103% is an arithmetic slip and not a reason to stop the work
      */
     JS_CGETSET_MAGIC_DEF("Value",    prog_get, prog_set, PROG_VALUE),
-    /* ShowText
+    /* ShowText -> boolean
      *   draw `Text` inside the bar
      */
     JS_CGETSET_MAGIC_DEF("ShowText", prog_get, prog_set, PROG_SHOWTEXT),
-    /* Text
+    /* Text -> string
      *   what it reads. **Translated** — and `Fill` is how the numbers stay
      *   out of the catalogue: declare `"{0} of {1} files"` and fill it
      */
     JS_CGETSET_DEF("Text", prog_get_text, prog_set_text),
-    /* Orientation
+    /* Orientation -> string
      *   `Horizontal` `Vertical`. Default `"Horizontal"`
      */
     JS_CGETSET_DEF("Orientation", orient_get, orient_set),
@@ -7917,42 +7917,42 @@ static JSValue slider_clear_marks(JSContext *ctx, JSValueConst this_val,
 }
 
 static const JSCFunctionListEntry slider_props[] = {
-    /* Value
+    /* Value -> number
      *   where it sits
      */
     JS_CGETSET_MAGIC_DEF("Value",     slider_get, slider_set, SLIDE_VALUE),
-    /* Min
+    /* Min -> number
      *   the floor. **Declare it before `Value`**, as in a `SpinBox`
      */
     JS_CGETSET_MAGIC_DEF("Min",       slider_get, slider_set, SLIDE_MIN),
-    /* Max
+    /* Max -> number
      *   the ceiling. Default `100`, which is what a percentage wants
      */
     JS_CGETSET_MAGIC_DEF("Max",       slider_get, slider_set, SLIDE_MAX),
-    /* Step
+    /* Step -> number
      *   what an arrow key moves; Page moves ten of them. Default `1`
      */
     JS_CGETSET_MAGIC_DEF("Step",      slider_get, slider_set, SLIDE_STEP),
-    /* ShowValue
+    /* ShowValue -> boolean
      *   draw the number beside the rail — worth it when the number means
      *   something to the user, and noise when it does not
      */
     JS_CGETSET_MAGIC_DEF("ShowValue", slider_get, slider_set, SLIDE_SHOWVALUE),
-    /* Decimals
+    /* Decimals -> number
      *   how many places the number it draws has — it does not change what
      *   `Value` holds
      */
     JS_CGETSET_DEF("Decimals",      slider_get_decimals, slider_set_decimals),
-    /* Inverted
+    /* Inverted -> boolean
      *   put the high end where the low one was
      */
     JS_CGETSET_DEF("Inverted",      slider_get_inverted, slider_set_inverted),
-    /* ValuePosition
+    /* ValuePosition -> string
      *   which side that number sits on: `Top` `Bottom` `Left` `Right`.
      *   Default `"Top"`
      */
     JS_CGETSET_DEF("ValuePosition", slider_get_valuepos, slider_set_valuepos),
-    /* Orientation
+    /* Orientation -> string
      *   `Horizontal` or `Vertical`. A vertical slider reads bottom to top.
      *   Default `"Horizontal"`
      */
@@ -8382,19 +8382,19 @@ static JSValue date_set_placeholder(JSContext *ctx, JSValueConst this_val,
 }
 
 static const JSCFunctionListEntry datepicker_props[] = {
-    /* Value
+    /* Value -> string
      *   the date as `"YYYY-MM-DD"` — the same text a
      *   [`Day`](docs/llm/library.md#day) works in, which is what makes a date
      *   in this runtime comparable, sortable and storable without a timezone
      *   ever entering it. Default is today
      */
     JS_CGETSET_DEF("Value",  date_get_value,  date_set_value),
-    /* Format
+    /* Format -> string
      *   a strftime pattern — `"%d/%m/%Y"`, `"%e %B %Y"` — for what the
      *   **button** shows. It does not change `Value`, which is always ISO
      */
     JS_CGETSET_DEF("Format", date_get_format, date_set_format),
-    /* Placeholder
+    /* Placeholder -> string
      *   what the button reads while `Value` is `""`. Default `"—"`; `""`
      *   restores the dash. **Translated**
      */
@@ -8576,20 +8576,20 @@ static JSValue cal_clear_marks(JSContext *ctx, JSValueConst this_val,
 }
 
 static const JSCFunctionListEntry calendar_props[] = {
-    /* Value
+    /* Value -> string
      *   the chosen day as `"YYYY-MM-DD"` — the same text a
      *   [`Day`](docs/llm/library.md#day) works in. Default is today
      */
     JS_CGETSET_DEF("Value", date_get_value, date_set_value),
-    /* ShowHeading
+    /* ShowHeading -> boolean
      *   the month and year above the grid. Default `true`
      */
     JS_CGETSET_MAGIC_DEF("ShowHeading",     cal_get_shows, cal_set_shows, CAL_HEADING),
-    /* ShowDayNames
+    /* ShowDayNames -> boolean
      *   the row of weekday names. Default `true`
      */
     JS_CGETSET_MAGIC_DEF("ShowDayNames",    cal_get_shows, cal_set_shows, CAL_DAYNAMES),
-    /* ShowWeekNumbers
+    /* ShowWeekNumbers -> boolean
      *   the week number down the side. Default `false`, and worth turning on
      *   where people plan in weeks
      */
@@ -8731,7 +8731,7 @@ static JSValue colorbtn_set_value(JSContext *ctx, JSValueConst this_val,
 }
 
 static const JSCFunctionListEntry colorbutton_props[] = {
-    /* Value
+    /* Value -> string
      *   what was chosen, as an `rgb(…)` or `rgba(…)` string — **what
      *   `Background`, `Foreground` and `Painter.Color` take**, so a colour
      *   goes from this control to whatever is drawn with it and nothing has
@@ -8894,7 +8894,7 @@ static JSValue fontbtn_set_value(JSContext *ctx, JSValueConst this_val,
 }
 
 static const JSCFunctionListEntry fontbutton_props[] = {
-    /* Value
+    /* Value -> string
      *   a Pango description — `"Cantarell Bold 12"` — which is **what
      *   [`Font`](docs/reference/widgets/Widget.md#how-it-looks) takes on
      *   every control**, what `Painter.Font` takes, and what
@@ -9094,7 +9094,7 @@ static JSValue image_load_bytes(JSContext *ctx, JSValueConst this_val,
 }
 
 static const JSCFunctionListEntry image_props[] = {
-    /* Icon
+    /* Icon -> string
      *   a name from the desktop's icon theme — `"document-save-symbolic"`,
      *   `"folder"`. **A name the theme lacks is not drawn and is kept**, so a
      *   form round-trips; `Application.HasIcon(name)` is how to ask first,
@@ -9102,7 +9102,7 @@ static const JSCFunctionListEntry image_props[] = {
      *   tree uses. Setting it clears `File`
      */
     JS_CGETSET_DEF("Icon", image_get_icon, image_set_icon),
-    /* File
+    /* File -> string
      *   a path to an image, which is what a project's own artwork is. Setting
      *   it clears `Icon`, and setting `Icon` clears it: the control draws one
      *   thing
@@ -9115,7 +9115,7 @@ static const JSCFunctionListEntry image_props[] = {
      *   `.form` could not carry a megabyte of JPEG
      */
     JS_CFUNC_DEF("LoadBytes", 1, image_load_bytes),
-    /* Size
+    /* Size -> number
      *   the pixels it is drawn at; `-1` is the icon's natural size. Default
      *   `-1`
      */

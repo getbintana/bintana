@@ -1652,7 +1652,7 @@ static JSValue ed_set_spell_language(JSContext *ctx, JSValueConst this_val,
 }
 
 static const JSCFunctionListEntry text_editor_props[] = {
-    /* Alignment
+    /* Alignment -> string
      *   `Left` `Center` `Right`, default `"Left"` -- how every line of the
      *   text is aligned inside the editor, wrapped lines included. The same
      *   words as a [`Label`](docs/reference/widgets/Label.md)'s and
@@ -1668,18 +1668,18 @@ static const char *text_editor_options(const char *prop)
 }
 
 static const JSCFunctionListEntry editor_props[] = {
-    /* Text
+    /* Text -> string
      *   everything in the buffer. Assigning replaces it all and **raises
      *   `Change`**
      */
     JS_CGETSET_DEF("Text",      ed_get_text,      ed_set_text),
-    /* ScrollX
+    /* ScrollX -> number
      *   how far it is scrolled, in pixels, and assignable — clamped to what
      *   there is to scroll. **Not** the cursor: `Line` and `GotoLine` are
      *   about that, with the scroll following as a side effect
      */
     JS_CGETSET_MAGIC_DEF("ScrollX",    bta_scroll_get, bta_scroll_set, BTA_SCROLL_X),
-    /* ScrollY
+    /* ScrollY -> number
      *   the same downwards, which is the one a diff view keeps in step
      */
     JS_CGETSET_MAGIC_DEF("ScrollY",    bta_scroll_get, bta_scroll_set, BTA_SCROLL_Y),
@@ -1710,33 +1710,33 @@ static const JSCFunctionListEntry editor_props[] = {
      *   the selected text, `""` for none
      */
     JS_CGETSET_DEF("Selection", ed_get_selection, NULL),
-    /* Modified
+    /* Modified -> boolean
      *   the editing flag. **Clear it after saving**: nothing else does, and
      *   it is what a window title's asterisk and a *save before closing?* are
      *   read from. **Already true inside the `Change` an edit raises**, so the
      *   asterisk is drawn there -- unlike `CanUndo`, which is a turn late
      */
     JS_CGETSET_MAGIC_DEF("Modified", ed_get_flag, ed_set_flag, ED_MODIFIED),
-    /* ReadOnly
+    /* ReadOnly -> boolean
      *   shown but not editable. **The program can still write to it**, which
      *   is what a log pane needs
      */
     JS_CGETSET_MAGIC_DEF("ReadOnly", ed_get_flag, ed_set_flag, ED_READONLY),
-    /* Wrap
+    /* Wrap -> boolean
      *   wrap long lines. Default `true` on a
      *   [`TextEditor`](docs/reference/widgets/TextEditor.md), `false` on a
      *   [`SourceEditor`](docs/reference/widgets/SourceEditor.md), which is
      *   the right default for each
      */
     JS_CGETSET_MAGIC_DEF("Wrap",     ed_get_flag, ed_set_flag, ED_WRAP),
-    /* SpellCheck
+    /* SpellCheck -> boolean
      *   underline the words `Spell` says are misspelt, as you type. Default
      *   `false`; the scan waits for a 300 ms pause, and without libspelling
      *   it draws nothing (ask `Spell.Available`). The language is
      *   `SpellLanguage`, or `Spell.Language` when that is empty
      */
     JS_CGETSET_DEF("SpellCheck", ed_get_spell_check, ed_set_spell_check),
-    /* SpellLanguage
+    /* SpellLanguage -> string
      *   the dictionary code this editor checks with, such as `es_AR`.
      *   **Empty follows `Spell.Language`**, which is what a normal
      *   application wants; a code with no installed dictionary leaves the

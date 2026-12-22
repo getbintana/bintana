@@ -655,14 +655,14 @@ static JSValue notebook_set_strip(JSContext *ctx, JSValueConst this_val,
 }
 
 static const JSCFunctionListEntry notebook_props[] = {
-    /* Strip
+    /* Strip -> string
      *   where the tabs are: `Top` `Bottom` `Start` `End`, or `None` for no
      *   strip at all — which is a notebook only code switches, and a
      *   [`Switcher`](docs/reference/widgets/Switcher.md) is usually the
      *   better answer. Default `"Top"`
      */
     JS_CGETSET_DEF("Strip", notebook_get_strip, notebook_set_strip),
-    /* Tabs
+    /* Tabs -> string[]
      *   the labels, as an array of strings. **Translated**
      */
     JS_CGETSET_DEF("Tabs",    notebook_get_tabs,    notebook_set_tabs),
@@ -671,7 +671,7 @@ static const JSCFunctionListEntry notebook_props[] = {
      *   one**
      */
     JS_CGETSET_DEF("Count",   notebook_get_count,   NULL),
-    /* Current
+    /* Current -> number
      *   which page is showing, `-1` when there are none. Assigning it
      *   switches, and **raises `Switch`**. An index past the last page is **kept and
      *   applied when that page arrives**, so a `.form` may declare the page it

@@ -1,0 +1,17 @@
+{
+  "type": "Form",
+  "class": "MainForm",
+  "properties": { "Text": "Types", "Resizable": "false", "Padding": 12 },
+  "children": [
+    { "type": "Label",      "name": "LblText",    "properties": { "Text": 5, "Wrap": 1 } },
+    { "type": "Button",     "name": "BtnWidth",   "properties": { "Text": "a", "Width": "120", "Height": "tall" } },
+    { "type": "Button",     "name": "BtnTrue",    "properties": { "Text": "b", "Width": true, "Shortcut": ["7", "KP_7"] } },
+    { "type": "ListBox",    "name": "LstItems",   "properties": { "Items": "one, two", "AccessibleName": "Items" } },
+    { "type": "ListBox",    "name": "LstNumbers", "properties": { "Items": [1, 2], "AccessibleName": "Numbers" } },
+    { "type": "TextBox",    "name": "TxtNull",    "properties": { "Text": null, "AccessibleName": "Null" } },
+    { "type": "DecimalBox", "name": "DecRight",   "properties": { "Value": "12.50", "Step": 1, "AccessibleName": "Amount" } },
+    { "type": "DecimalBox", "name": "DecWrong",   "properties": { "Value": true, "AccessibleName": "Wrong" } },
+    { "type": "AspectFrame", "name": "AspRatio",  "properties": { "Ratio": 1.5 } },
+    { "type": "Button",     "name": "BtnRight",   "properties": { "Text": "c", "Width": 120, "Visible": false, "Shortcut": "F5" } }
+  ]
+}

@@ -1054,6 +1054,29 @@ for host in "$BINTANA_CORE" "$BINTANA"; do
 done
 [[ $fe_ok == 1 ]] && echo "check names a .form value that is not one of its property's values, as an error"
 
+# --- A value of the wrong type, named by check ---------------------------------
+#
+# A `.form` value against the type its property declares (`Width -> number`):
+# a word and the text of a number where a number goes, `true` for a width,
+# `"false"` and `1` for a boolean (the run takes either by its truth), a number
+# and `null` for text, a word and a list of numbers for a list of texts, `true`
+# for a Decimal -- each an error saying what to write. Every shape a property
+# declares passes: `Padding: 12`, a list of `Shortcut`s, `Ratio: 1.5`, a
+# Decimal as its text. The same lines from both hosts.
+ft_ok=1
+for host in "$BINTANA_CORE" "$BINTANA"; do
+    "$host" check tests/headless/projects/formtypes >"$tmp/ft.out" 2>&1
+    rc=$?
+    if [[ $rc != 1 ]] ||
+       ! diff -u tests/headless/projects/formtypes/expected.txt "$tmp/ft.out" >"$tmp/ft.diff"; then
+        echo "check under $host does not name a value of the wrong type (exit $rc):" >&2
+        cat "$tmp/ft.diff" >&2
+        ft_ok=0
+        fail=1
+    fi
+done
+[[ $ft_ok == 1 ]] && echo "check names a .form value of the wrong type for its property, as an error"
+
 # --- A member that was renamed, named at run time -----------------------------
 #
 # The engine says `Text has no function Escape`; the error report reads the

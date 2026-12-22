@@ -1221,7 +1221,10 @@ const dataFields  = new WeakMap();
 const fieldErrors = new WeakMap();
 
 class DataMembers {
-    /** the field this control shows, or `""` */
+    /**
+     * the field this control shows, or `""`
+     * @returns {string}
+     */
     get DataField() {
         return dataFields.get(this) || "";
     }
@@ -1269,7 +1272,10 @@ class BoundMembers {
      * where the SQLite database is -- or **a file of the project**, holding an
      * array of records or one object, for a source that is one record.
      */
-    /** the file the form's records come from, or `""` */
+    /**
+     * the file the form's records come from, or `""`
+     * @returns {string}
+     */
     get Source() {
         return formSources.get(this) || "";
     }
@@ -1285,7 +1291,10 @@ class BoundMembers {
         formRows.delete(this);
     }
 
-    /** the shape this form edits -- the name of a record class -- or `""` */
+    /**
+     * the shape this form edits -- the name of a record class -- or `""`
+     * @returns {string}
+     */
     get Record() {
         return formRecords.get(this) || "";
     }
