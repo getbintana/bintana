@@ -49,10 +49,13 @@ accepts.
 the form runs. What the setters do with a value outside it, measured over the
 162 enumerated properties of every class (2026-12-22):
 
-- **161 refuse** a word not in the list, and a number, so the form does not
-  load. **`Label.Alignment` is the one that does not**: anything but `Center`
-  or `Right` becomes `Left`, with no word -- `bintana-md` wrote `"Start"` and
-  `"End"` (the `HAlign` words) and its count sat left. `TextBox.Alignment`,
+- **Every one refuses** a word not in the list, and a number, so the form
+  does not load. **`Label.Alignment` did not**, until 2026-12-22: anything but
+  `Center` or `Right` became `Left`, with no word, and `bintana-md` had
+  `"Start"` and `"End"` (the `HAlign` words) on three labels -- the
+  setter had read the count's `"End"` as `Left`, and only its natural width
+  hid it. It refuses now, as `HAlign` does, and takes another case as `HAlign`
+  does (`testLabelAlignment`). `TextBox.Alignment`,
   the same three words, refuses.
 - **Case is not one rule.** 143 setters take another case and answer the
   list's spelling; 17 refuse it -- `Arrangement` takes `"horizontal"` on

@@ -779,7 +779,7 @@ const TESTS = [
     "Toggle", "Switch", "Progress", "Slider", "DecimalBox", "DecimalBoxShown", "Date", "Calendar", "Drawing", "PrintPreview", "Pdf", "Metrics", "Library", "Plugin", "ListMulti", "MenuState", "MenuVisible", "HandlerRemakes",
     "RowList", "RowFilter", "ListFurniture", "Reveal", "PropertyOptions", "CssNode", "TabAction", "Popover", "Image", "Switcher", "Reorder", "Aspect",
     "Removal", "AddMoves", "NumericSetters", "MissingArgs", "StrictArgs",
-    "Caption", "LabelWrap", "LabelEllipsize", "ChildRefs", "DragDrop", "Errors", "Component", "Namespace", "FormScope",
+    "Caption", "LabelWrap", "LabelEllipsize", "LabelAlignment", "ChildRefs", "DragDrop", "Errors", "Component", "Namespace", "FormScope",
     "CuratedLanguage", "RenamedProperties", "OptionsDeclared", "OptionsRefused", "ReferenceHint", "NotAFunction", "LongAppend", "StringSearch", "StyleSameValue", "StyleIsLocal", "StyleNoAccumulation", "Dictionary", "Csv", "Regex", "Bytes", "Hash", "Cipher", "Random", "Gzip", "Zlib", "Zip", "ZipWrite", "Screen", "JsonFiles", "XmlFiles", "XmlWrite", "XmlRecord", "XmlOrder", "XmlSchema", "Keyring", "Log", "Privilege", "Apply", "TimerShorthand", "Terminal", "Console",
     "Settings", "Parts", "PartSurface", "Timer", "ArgumentRefusals", "Icons", "Font", "Style", "Radius", "Padding", "Shadow", "StyleRule",
     "Toast",
@@ -18276,6 +18276,39 @@ class Form1 extends Form {
 
         label.Delete();
         after.Delete();
+    }
+
+    /* --- a Label's Alignment refuses another word ---------------------------
+     *
+     * It took anything and made it `Left` without a word, so a `.form` that
+     * wrote `HAlign`'s `"End"` there loaded with the label not what it said
+     * (`bintana-md`'s count). It refuses now, as `HAlign` and
+     * `TextBox.Alignment` do, and takes another case, as `HAlign` does.
+     */
+    testLabelAlignment() {
+        const label = new Label();
+        label.Text = "aligned";
+        this.Fixed1.Add(label);
+
+        eq("a label arrives left-aligned", label.Alignment, "Left");
+        label.Alignment = "Right";
+        eq("Right round-trips", label.Alignment, "Right");
+        label.Alignment = "center";
+        eq("another case is taken and answers the list's spelling", label.Alignment, "Center");
+
+        let said = "";
+        try { label.Alignment = "End"; } catch (e) { said = `${e.name}: ${e.message}`; }
+        eq("HAlign's word is refused, saying the three",
+           said, "RangeError: Alignment must be Left, Center or Right, not 'End'");
+        eq("...and the refusal leaves it as it was", label.Alignment, "Center");
+        throws("...as is a number", () => { label.Alignment = 2; });
+        eq("...and an empty word", (() => {
+            try { label.Alignment = ""; return "taken"; } catch (e) { return label.Alignment; }
+        })(), "Center");
+        label.Alignment = "Left";
+        eq("Left is a word of its own, not the fallback", label.Alignment, "Left");
+
+        label.Delete();
     }
 
     testLabelWrap() {

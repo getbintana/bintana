@@ -5047,7 +5047,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "",
-          "Doc": "`Left` `Center` `Right` — where the text sits **within the label**, which is only visible once the label is wider than its words. Default `\"Left\"`",
+          "Doc": "`Left` `Center` `Right` — where the text sits **within the label**, which is only visible once the label is wider than its words. Default `\"Left\"`; another word is refused (`HAlign` places the label itself)",
           "Native": true
         },
         {

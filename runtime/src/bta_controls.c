@@ -2227,9 +2227,20 @@ static JSValue label_set_align(JSContext *ctx, JSValueConst this_val, JSValueCon
     if (!s)
         return JS_EXCEPTION;
 
-    float x = 0.0f;
-    if (!g_ascii_strcasecmp(s, "Center"))     x = 0.5f;
-    else if (!g_ascii_strcasecmp(s, "Right")) x = 1.0f;
+    /* Anything but the three is refused, as `HAlign` and `TextBox.Alignment`
+     * refuse theirs: it used to become `Left` without a word, so a `.form`
+     * that wrote `HAlign`'s `"End"` here loaded, and the label was not what
+     * it said (`bintana-md`). Case is taken, as `HAlign` takes it. */
+    float x;
+    if      (!g_ascii_strcasecmp(s, "Left"))   x = 0.0f;
+    else if (!g_ascii_strcasecmp(s, "Center")) x = 0.5f;
+    else if (!g_ascii_strcasecmp(s, "Right"))  x = 1.0f;
+    else {
+        JSValue e = JS_ThrowRangeError(ctx,
+            "Alignment must be Left, Center or Right, not '%s'", s);
+        JS_FreeCString(ctx, s);
+        return e;
+    }
     gtk_label_set_xalign(GTK_LABEL(w->gtk), x);
     /* `xalign` places the block; the lines of a wrapped text are justified by
      * `justify`, which defaults to left -- so a centred paragraph came out as a
@@ -2523,7 +2534,7 @@ static const JSCFunctionListEntry label_props[] = {
     /* Alignment
      *   `Left` `Center` `Right` — where the text sits **within the label**,
      *   which is only visible once the label is wider than its words. Default
-     *   `"Left"`
+     *   `"Left"`; another word is refused (`HAlign` places the label itself)
      */
     JS_CGETSET_DEF("Alignment", label_get_align, label_set_align),
     /* Wrap

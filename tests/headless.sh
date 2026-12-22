@@ -1037,7 +1037,7 @@ done
 #
 # A `.form` value outside `Widget.PropertyOptions`: a word the setter refuses
 # (the form does not load), a number, the form's own `Cursor`, a value
-# `Label.Alignment` turns into `Left` silently, and a case the setter may or may not take
+# `Label.Alignment` refuses (it once made `Left` of it silently), and a case the setter may or may not take
 # -- each an error naming the spelling to write. A right value is not reported.
 # The same lines from both hosts.
 fe_ok=1

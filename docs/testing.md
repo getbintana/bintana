@@ -1,7 +1,7 @@
 # Testing
 
 ```sh
-./tests/run.sh                          # all seven projects, 13161 assertions
+./tests/run.sh                          # all seven projects, 13169 assertions
 ./tests/run.sh widgets                  # one project
 ./tests/run.sh widgets record           # one test of it
 ./tests/run.sh ide designer             # one project, stopping after a phase of it
@@ -941,9 +941,9 @@ index, a `for…of` over it -- and not the call, the method handed on
 **A `.form` value that is not one of its property's values is an error** in
 `bintana check tests/headless/projects/formenums`, both hosts the same lines
 and exit 1: a word the setter refuses (`HAlign: "Middle"`), a number
-(`VAlign: 2`), the form's own `Cursor`, a `Label.Alignment` the setter would
-turn into `Left` without a word, and another case (`"center"`, `"horizontal"`)
-with the spelling to write -- and nothing for a right value. With the rule
+(`VAlign: 2`), the form's own `Cursor`, `Label.Alignment: "Justify"`
+(which the setter once made `Left` without a word), and another case
+(`"center"`, `"horizontal"`) with the spelling to write -- and nothing for a right value. With the rule
 taken out of `Check.form`, both hosts fail it.
 
 **What the language lacks or renamed is named**, before a run and during one.
