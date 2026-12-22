@@ -73,7 +73,7 @@ Folders, text, pictures and documents: a directory listed and filtered, a filter
 
 ## 5. Drawing
 
-A Painter on a DrawingArea: a clock, three games -- one of them in real time on the keyboard -- charts and QR codes from the shipped libraries, a vector editor and a map.
+A Painter on a DrawingArea: a clock, three games -- one of them in real time on the keyboard -- charts and QR codes from the shipped libraries, a vector editor, a map, and a minimal canvas an agent draws through MCP.
 
 | example | level | what it shows |
 |---|---|---|
@@ -86,6 +86,7 @@ A Painter on a DrawingArea: a clock, three games -- one of them in real time on 
 | [charts](charts/) | intermediate | Charts from the shipped library: five shapes, a measured axis, 21 600 readings |
 | [vector](vector/) | advanced | A vector graphics editor: a resizable sheet of records, each path selectable and editable, with pencil, eraser, line, rectangle, ellipse, bucket and marquee as icon buttons, a colour with opacity, undo and redo, and a selection copied to the clipboard or a PNG |
 | [gpx](gpx/) | advanced | A real marathon over cached OpenStreetMap tiles: hover the line for the mark, Save writes around the watch's extensions, and the file is checked against the GPX 1.1 schema |
+| [mcp-paint](mcp-paint/) | advanced | A canvas of points, lines, arrows and text: ask an agent for a sketch or a technical plan and watch it draw |
 
 ## 6. Time, threads and the desktop
 

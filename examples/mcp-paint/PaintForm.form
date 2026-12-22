@@ -1,0 +1,49 @@
+{
+  "format": "bintana-form/1",
+  "class": "PaintForm",
+  "properties": {
+    "Arrangement": "Vertical",
+    "Height": 650,
+    "Spacing": 0,
+    "Text": "MCP Paint",
+    "Width": 900
+  },
+  "children": [
+    {
+      "type": "Panel",
+      "name": "Top",
+      "properties": {
+        "Arrangement": "Horizontal",
+        "Height": 40,
+        "Margin": 6,
+        "Spacing": 6
+      },
+      "children": [
+        {
+          "type": "Button",
+          "name": "BtnClear",
+          "properties": {
+            "Text": "Clear",
+            "Width": 100
+          }
+        },
+        {
+          "type": "Label",
+          "name": "LblStatus",
+          "properties": {
+            "Expand": true,
+            "VAlign": "Center"
+          }
+        }
+      ]
+    },
+    {
+      "type": "DrawingArea",
+      "name": "Canvas",
+      "properties": {
+        "Cursor": "Crosshair",
+        "Expand": true
+      }
+    }
+  ]
+}

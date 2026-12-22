@@ -1,0 +1,15 @@
+{
+  "id": "io.github.getbintana.McpPaint",
+  "name": "mcp-paint",
+  "startup": "PaintForm",
+  "sources": [
+    "PaintMcp.js",
+    "PaintForm.js"
+  ],
+  "uses": [
+    "drawing",
+    "mcp"
+  ],
+  "version": "1.0",
+  "description": "A canvas of points, lines, arrows and text: ask an agent for a sketch or a technical plan and watch it draw"
+}

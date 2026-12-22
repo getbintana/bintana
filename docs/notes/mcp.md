@@ -9,6 +9,7 @@ the IDE* in `bintana-docs`, and guides 08 and 12 in `bintana-llm`.
 |---|---|
 | `lib/mcp` -- the protocol and its transports | any Bintana application that publishes its own functions as tools |
 | `ide/modules/ControlPort.js`, `ControlTools.js`, `ide/forms/AgentForm` | an agent working **with the IDE open**: it changes the live designer and editor, and writes the files only on Save |
+| `examples/mcp-paint` | the smallest application with tools of its own |
 
 An agent writing a console program needs none of this: the guide for writing
 an application with no IDE and `bintana check` are its tools.
@@ -31,7 +32,7 @@ bearer `Token`). No command-line flag, no stored token, no window, no activity
 log, no shared control: when the server starts, on which port, where its token
 lives and what the person sees are the application's. The IDE's `--control`,
 `control-token` and Agent access window are the IDE's answers, built on this
-like any application's would be.
+like any application's would be; `mcp-paint` gives its own, smaller ones.
 
 `Tool(name, description, schema, handler, [options])` registers the
 application's function; `Start([port])` listens on loopback (`0` asks the
@@ -294,6 +295,43 @@ Problems, the canvas as a PNG, a program run to its exit, a project made from
 nothing whose form runs until stopped) and `agentform` (the window through its
 own controls, a new token, the token turned off and on).
 
+## An example: mcp-paint
+
+`examples/mcp-paint` is a canvas of points, lines, arrows and text with no
+drawing tools of its own; the agent is the tool:
+
+```sh
+./build/bintana examples/mcp-paint --mcp 7333
+```
+
+`--mcp` is the example's own flag, read by a function of its own: the library
+knows no command line. `canvas_state` answers the canvas size and the figures;
+`canvas_view` answers the canvas as a picture (`Capture`, through
+`McpServer.Image`), so the agent looks at what it drew; `draw_batch` takes a
+whole list of figures, validates every one before any lands, appends, saves
+`paint.json` and repaints once; `draw_clear` empties it; `draw_export` writes
+the same `Draw` as a PNG. Each tool says what kind it is, and the server takes a
+token made for the run, logged with the address. A figure is one of
+
+    { "kind": "point", "x": 40, "y": 40, "size": 8, "color": "#2980b9" }
+    { "kind": "line",  "x1": 40, "y1": 40, "x2": 400, "y2": 40, "width": 3 }
+    { "kind": "arrow", "x1": 220, "y1": 170, "x2": 220, "y2": 230 }
+    { "kind": "text",  "x": 60, "y": 80, "text": "Sala", "size": 20 }
+
+Measured with `XDG_DATA_HOME` in `/tmp`: a small floor plan -- four walls, an
+interior wall, a door arrow, a window, three labels and a point, eleven
+figures -- went in one call and one repaint, and `draw_export` wrote a 640x428
+PNG with each figure's colour where it was asked. A batch whose second figure
+is `"kind":"nope"` is refused by the schema before the handler runs
+(`draw_batch: items[1].kind must be one of "point", "line", "arrow", "text"`)
+and leaves the count where it was; `canvas_view`, read back with `curl`, is
+the PNG of what was just drawn.
+
+**Why this example.** A person asking for a technical plan is not asking to
+drag thirty lines; the work is deciding where they go, which is what a model
+does well. One prompt and one batch beat drawing it by hand, and the canvas
+shows the result as it arrives.
+
 ## What the runtime already had
 
 | what | how it is used |
@@ -303,7 +341,7 @@ own controls, a new token, the token turned off and on).
 | `JSON`, `Bytes.ToBase64` | the protocol, and image content |
 | `Exec.Run` | `ide_check`, held until the child exits |
 | `Widget.Members`, `PropertyOptions`, `EventSignature`, `EventDoc` | what a class is, for `ide_describe` |
-| `Capture` | the designer's surface as a PNG |
+| `Capture` | the designer's surface and the paint canvas as PNGs |
 | `Designer`, `TabSet`, `FormFiles`, `Runner`, `Check` | the IDE's own model: every tool goes through them |
 
 Two traps were paid for:
@@ -332,3 +370,5 @@ is in the class table -- publish a property's type in its member row, or make
   reads, or `Console.ReadLine` inside a `Task`), and nothing needs it: an
   application with a window speaks HTTP, and a console program is written
   with the guide and `bintana check`.
+- **`examples/mcp-paint`'s tools are measured by hand** (with `curl`, on a
+  virtual display), not by the suite.

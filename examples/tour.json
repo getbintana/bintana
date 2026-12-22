@@ -74,8 +74,8 @@
     {
       "title": { "en": "Drawing", "es": "Dibujo" },
       "about": {
-        "en": "A Painter on a DrawingArea: a clock, three games -- one of them in real time on the keyboard -- charts and QR codes from the shipped libraries, a vector editor and a map.",
-        "es": "Un Painter sobre un DrawingArea: un reloj, tres juegos -- uno en tiempo real con el teclado -- gráficos y códigos QR de las librerías que vienen con el runtime, un editor vectorial y un mapa."
+        "en": "A Painter on a DrawingArea: a clock, three games -- one of them in real time on the keyboard -- charts and QR codes from the shipped libraries, a vector editor, a map, and a minimal canvas an agent draws through MCP.",
+        "es": "Un Painter sobre un DrawingArea: un reloj, tres juegos -- uno en tiempo real con el teclado -- gráficos y códigos QR de las librerías que vienen con el runtime, un editor vectorial, un mapa y un lienzo mínimo que un agente dibuja por MCP."
       },
       "examples": [
         { "name": "clock", "level": "basic" },
@@ -86,7 +86,8 @@
         { "name": "catch", "level": "intermediate" },
         { "name": "charts", "level": "intermediate" },
         { "name": "vector", "level": "advanced" },
-        { "name": "gpx", "level": "advanced" }
+        { "name": "gpx", "level": "advanced" },
+        { "name": "mcp-paint", "level": "advanced" }
       ]
     },
     {
