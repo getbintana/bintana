@@ -405,8 +405,9 @@ export class TabSet {
              * Doing both was two rebuilds per file opened. */
             state.designer.components = this.ide.components;
             state.designer.loadRoot(state.root, Path.Join(this.ide.project, name));
-            /* Reading a form is not editing it. */
-            state.designer.dirty = false;
+            /* Reading a form is not editing it -- but naming what it left
+             * nameless is (FormFiles.nameUnnamed). */
+            state.designer.dirty = state.dirty;
         }
 
         const label = new Label();
@@ -475,6 +476,16 @@ export class TabSet {
      * `ReadOnly`, so it never becomes dirty and no question on the way out
      * offers to save it.
      */
+    /* The `.js` beside a `.form` as the disk has it, or "" -- what a name
+     * given to a nameless control must not already have handlers in. */
+    static siblingText(formPath) {
+        try {
+            return File.Load(`${formPath.slice(0, -".form".length)}.js`);
+        } catch (e) {
+            return "";
+        }
+    }
+
     static notUtf8(path) {
         try {
             File.LoadBytes(path).ToText();
@@ -547,7 +558,10 @@ export class TabSet {
 
         if (ext === "form") {
             const root = File.LoadJson(path);
-            return { name, mode: "design", root, onDisk, dirty: false };
+            /* A control the file left nameless is named now, and the tab is
+             * unsaved until the names are written (FormFiles.nameUnnamed). */
+            const named = FormFiles.nameUnnamed(root, TabSet.siblingText(path));
+            return { name, mode: "design", root, onDisk, dirty: named > 0 };
         }
         return {
             name, mode: "edit",
@@ -944,7 +958,9 @@ export class TabSet {
             state.foreign = true;
         } else if (state.mode === "design") {
             state.foreign = false;
-            this.setRoot(name, File.LoadJson(path), false);
+            const root  = File.LoadJson(path);
+            const named = FormFiles.nameUnnamed(root, TabSet.siblingText(path));
+            this.setRoot(name, root, named > 0);
         } else {
             state.text     = File.Load(path);
             state.line     = targetLine || 1;

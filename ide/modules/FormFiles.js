@@ -1030,6 +1030,52 @@ export class FormFiles {
      * of; without them it is still one word with no `_`, because
      * `Btn_Ok_Click` is `Btn_Ok`'s handler and not `Btn`'s -- which made a name
      * look taken, and made a rename refuse, over another control's code. */
+    /*
+     * **Every control of a `.form` has a name, and one without is given one
+     * where the file is read** -- `Separator1`, as the palette would have
+     * named it. The runtime loads a nameless control, and a hand-written form
+     * often has one (a rule between two rows); but the name is the control's
+     * identity everywhere in the IDE: the control tree keys its rows by it
+     * (and `TreeView.Add` refuses an empty key), the property grid's title,
+     * a rename, a handler, the agent port's `control`. Naming it once here
+     * keeps every one of those a lookup by name; the tab is then unsaved, so
+     * the names reach the file, and `bintana check` says the same of a form
+     * nobody opened. Pure JSON: `root` is changed in place, and the answer is
+     * how many were named.
+     *
+     * A name is free when no node of the file binds it -- controls, parts,
+     * menu items and commands share one scope on the form -- and no handler in
+     * `source` already answers to it, as `Designer.uniqueName` asks.
+     */
+    static nameUnnamed(root, source) {
+        if (!root || typeof root !== "object") return 0;
+        const taken = new Set();
+        const unnamed = [];
+        const walk = (nodes, controls) => {
+            if (!Array.isArray(nodes)) return;
+            for (const node of nodes) {
+                if (!node || typeof node !== "object") continue;
+                if (typeof node.name === "string" && node.name !== "") taken.add(node.name);
+                else if (controls && typeof node.type === "string") unnamed.push(node);
+                walk(node.children, controls);
+            }
+        };
+        walk(root.children, true);
+        walk(root.components, false);
+        walk(root.menus, false);
+        walk(root.actions, false);
+
+        for (const node of unnamed) {
+            const stem = node.type.split(".").pop();
+            let n = 1;
+            while (taken.has(`${stem}${n}`) ||
+                   FormFiles.handlersIn(source, `${stem}${n}`).length) n++;
+            node.name = `${stem}${n}`;
+            taken.add(node.name);
+        }
+        return unnamed.length;
+    }
+
     static handlersIn(source, controlName, events) {
         if (!source || !controlName) return [];
 

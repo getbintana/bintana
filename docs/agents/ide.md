@@ -479,6 +479,16 @@ install are too short to be worth an interruption.
   (`ControlTree.setFilter`), which keeps it, folds it into `shape()` so a changed
   filter rebuilds and an edit does not, and skips what neither matches nor holds a
   match. A match keeps its subtree.
+- **Every control in the designer has a name**, because everything finds it by
+  one: the control tree's keys (`TreeView.Add` refuses an empty key, and the
+  tree stopped building), the grid's title, a rename, a handler, the agent
+  port's `control`. The palette and a paste name what they make; a `.form`
+  written by hand may not (`bintana-math-papper` had twelve nameless
+  `Separator`s), so `FormFiles.nameUnnamed` names those where `TabSet` reads
+  the file -- after the class, past what the file and the sibling `.js`'s
+  handlers hold -- and the tab is unsaved until they are written. A
+  synthetic key in the tree alone was tried (2026-12-16) and left every other
+  lookup by name blind to the control. `bintana check` warns of the same.
 - **The options buttons beside both filters are commands, never named items.**
   The project tree's is declared in `MainForm.form` (`BtnFtOptions`, `Menu` of
   `ActFt*` actions, popped by `BtnFtOptions_Click`); the control tree's is

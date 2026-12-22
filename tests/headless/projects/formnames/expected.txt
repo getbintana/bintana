@@ -1,0 +1,3 @@
+forms/MainForm.form:0: warning: children[1], a Separator, has no name: nothing can reach it -- no handler, no this.<name> -- and the IDE names it Separator<n> when it opens the form
+forms/MainForm.form:0: warning: children[2].children[0], a Label, has no name: nothing can reach it -- no handler, no this.<name> -- and the IDE names it Label<n> when it opens the form
+forms/MainForm.form:0: warning: children[2].children[1], a Separator, has no name: nothing can reach it -- no handler, no this.<name> -- and the IDE names it Separator<n> when it opens the form

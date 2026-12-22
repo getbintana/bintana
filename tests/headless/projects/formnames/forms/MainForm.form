@@ -1,0 +1,17 @@
+{
+  "type": "Form",
+  "class": "MainForm",
+  "properties": { "Text": "Nameless controls", "Arrangement": "Vertical" },
+  "children": [
+    { "type": "Label", "name": "LblTop", "properties": { "Text": "a" } },
+    { "type": "Separator", "properties": {} },
+    { "type": "Panel", "name": "PnlRow", "properties": { "Arrangement": "Horizontal" },
+      "children": [
+        { "type": "Label", "properties": { "Text": "b" } },
+        { "type": "Separator", "properties": { "Orientation": "Vertical" } }
+      ] }
+  ],
+  "menus": [
+    { "text": "File", "children": [ { "name": "MnuQuit", "text": "Quit" } ] }
+  ]
+}

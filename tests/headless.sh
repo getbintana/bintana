@@ -1037,8 +1037,9 @@ done
 #
 # A `.form` value outside `Widget.PropertyOptions`: a word the setter refuses
 # (the form does not load), a number, the form's own `Cursor`, a value
-# `Label.Alignment` refuses (it once made `Left` of it silently), and a case the setter may or may not take
-# -- each an error naming the spelling to write. A right value is not reported.
+# `Label.Alignment` refuses (it once made `Left` of it silently), and another case,
+# which the setter takes and a save does not write -- each an error naming the
+# spelling to write. A right value is not reported.
 # The same lines from both hosts.
 fe_ok=1
 for host in "$BINTANA_CORE" "$BINTANA"; do
@@ -1076,6 +1077,30 @@ for host in "$BINTANA_CORE" "$BINTANA"; do
     fi
 done
 [[ $ft_ok == 1 ]] && echo "check names a .form value of the wrong type for its property, as an error"
+
+# --- A control with no name, named by check ------------------------------------
+#
+# The runtime builds a nameless control, and nothing can reach it: no handler,
+# no `this.<name>`, no row the IDE's tree can key. A warning, at the node's
+# place in the file since there is no name to say -- one at the top, two inside
+# a panel -- and a menu that needs no name is not one. Exit 0, and 1 under
+# `--strict`. The same lines from both hosts.
+fn_ok=1
+for host in "$BINTANA_CORE" "$BINTANA"; do
+    "$host" check tests/headless/projects/formnames >"$tmp/fn.out" 2>&1
+    rc=$?
+    "$host" check --strict tests/headless/projects/formnames >/dev/null 2>&1
+    strict=$?
+    diff -u tests/headless/projects/formnames/expected.txt "$tmp/fn.out" >"$tmp/fn.diff"
+    same=$?
+    if [[ $rc != 0 || $strict != 1 || $same != 0 ]]; then
+        echo "check under $host does not name a nameless control (exit $rc, --strict $strict):" >&2
+        cat "$tmp/fn.diff" >&2
+        fn_ok=0
+        fail=1
+    fi
+done
+[[ $fn_ok == 1 ]] && echo "check names a control with no name, as a warning"
 
 # --- A member that was renamed, named at run time -----------------------------
 #
