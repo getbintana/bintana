@@ -1158,10 +1158,10 @@ static JSValue scroller_set_bars(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
 
     GtkPolicyType h, v;
-    if      (!strcmp(s, "Both"))       { h = GTK_POLICY_AUTOMATIC; v = GTK_POLICY_AUTOMATIC; }
-    else if (!strcmp(s, "Horizontal")) { h = GTK_POLICY_AUTOMATIC; v = GTK_POLICY_NEVER;     }
-    else if (!strcmp(s, "Vertical"))   { h = GTK_POLICY_NEVER;     v = GTK_POLICY_AUTOMATIC; }
-    else if (!strcmp(s, "None"))       { h = GTK_POLICY_NEVER;     v = GTK_POLICY_NEVER;     }
+    if      (!g_ascii_strcasecmp(s, "Both"))       { h = GTK_POLICY_AUTOMATIC; v = GTK_POLICY_AUTOMATIC; }
+    else if (!g_ascii_strcasecmp(s, "Horizontal")) { h = GTK_POLICY_AUTOMATIC; v = GTK_POLICY_NEVER;     }
+    else if (!g_ascii_strcasecmp(s, "Vertical"))   { h = GTK_POLICY_NEVER;     v = GTK_POLICY_AUTOMATIC; }
+    else if (!g_ascii_strcasecmp(s, "None"))       { h = GTK_POLICY_NEVER;     v = GTK_POLICY_NEVER;     }
     else {
         JSValue e = JS_ThrowRangeError(ctx, "Scrollbars: '%s' is not Both, "
                                             "Horizontal, Vertical or None", s);

@@ -3450,13 +3450,13 @@ static JSValue textbox_set_purpose(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
 
     GtkInputPurpose p;
-    if      (!strcmp(s, "Text"))   p = GTK_INPUT_PURPOSE_FREE_FORM;
-    else if (!strcmp(s, "Digits")) p = GTK_INPUT_PURPOSE_DIGITS;
-    else if (!strcmp(s, "Number")) p = GTK_INPUT_PURPOSE_NUMBER;
-    else if (!strcmp(s, "Phone"))  p = GTK_INPUT_PURPOSE_PHONE;
-    else if (!strcmp(s, "Url"))    p = GTK_INPUT_PURPOSE_URL;
-    else if (!strcmp(s, "Email"))  p = GTK_INPUT_PURPOSE_EMAIL;
-    else if (!strcmp(s, "Name"))   p = GTK_INPUT_PURPOSE_NAME;
+    if      (!g_ascii_strcasecmp(s, "Text"))   p = GTK_INPUT_PURPOSE_FREE_FORM;
+    else if (!g_ascii_strcasecmp(s, "Digits")) p = GTK_INPUT_PURPOSE_DIGITS;
+    else if (!g_ascii_strcasecmp(s, "Number")) p = GTK_INPUT_PURPOSE_NUMBER;
+    else if (!g_ascii_strcasecmp(s, "Phone"))  p = GTK_INPUT_PURPOSE_PHONE;
+    else if (!g_ascii_strcasecmp(s, "Url"))    p = GTK_INPUT_PURPOSE_URL;
+    else if (!g_ascii_strcasecmp(s, "Email"))  p = GTK_INPUT_PURPOSE_EMAIL;
+    else if (!g_ascii_strcasecmp(s, "Name"))   p = GTK_INPUT_PURPOSE_NAME;
     else {
         JSValue e = JS_ThrowRangeError(ctx, "Purpose: '%s' is not Text, Digits, "
                                             "Number, Phone, Url, Email or Name", s);
@@ -3493,9 +3493,9 @@ static JSValue textbox_set_alignment(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
 
     float x;
-    if      (!strcmp(s, "Left"))   x = 0.0f;
-    else if (!strcmp(s, "Center")) x = 0.5f;
-    else if (!strcmp(s, "Right"))  x = 1.0f;
+    if      (!g_ascii_strcasecmp(s, "Left"))   x = 0.0f;
+    else if (!g_ascii_strcasecmp(s, "Center")) x = 0.5f;
+    else if (!g_ascii_strcasecmp(s, "Right"))  x = 1.0f;
     else {
         JSValue e = JS_ThrowRangeError(ctx, "Alignment: '%s' is not Left, "
                                             "Center or Right", s);
@@ -6582,8 +6582,8 @@ static JSValue orient_set(JSContext *ctx, JSValueConst this_val, JSValueConst va
         return JS_EXCEPTION;
 
     GtkOrientation o;
-    if (!strcmp(s, "Horizontal"))    o = GTK_ORIENTATION_HORIZONTAL;
-    else if (!strcmp(s, "Vertical")) o = GTK_ORIENTATION_VERTICAL;
+    if (!g_ascii_strcasecmp(s, "Horizontal"))    o = GTK_ORIENTATION_HORIZONTAL;
+    else if (!g_ascii_strcasecmp(s, "Vertical")) o = GTK_ORIENTATION_VERTICAL;
     else {
         JSValue e = JS_ThrowRangeError(ctx, "Orientation: '%s' is not "
                                            "Horizontal or Vertical", s);
@@ -7849,10 +7849,10 @@ static JSValue slider_set_valuepos(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
 
     GtkPositionType p;
-    if      (!strcmp(s, "Top"))    p = GTK_POS_TOP;
-    else if (!strcmp(s, "Bottom")) p = GTK_POS_BOTTOM;
-    else if (!strcmp(s, "Left"))   p = GTK_POS_LEFT;
-    else if (!strcmp(s, "Right"))  p = GTK_POS_RIGHT;
+    if      (!g_ascii_strcasecmp(s, "Top"))    p = GTK_POS_TOP;
+    else if (!g_ascii_strcasecmp(s, "Bottom")) p = GTK_POS_BOTTOM;
+    else if (!g_ascii_strcasecmp(s, "Left"))   p = GTK_POS_LEFT;
+    else if (!g_ascii_strcasecmp(s, "Right"))  p = GTK_POS_RIGHT;
     else {
         JSValue e = JS_ThrowRangeError(ctx, "ValuePosition: '%s' is not Top, "
                                             "Bottom, Left or Right", s);

@@ -779,7 +779,7 @@ const TESTS = [
     "Toggle", "Switch", "Progress", "Slider", "DecimalBox", "DecimalBoxShown", "Date", "Calendar", "Drawing", "PrintPreview", "Pdf", "Metrics", "Library", "Plugin", "ListMulti", "MenuState", "MenuVisible", "HandlerRemakes",
     "RowList", "RowFilter", "ListFurniture", "Reveal", "PropertyOptions", "CssNode", "TabAction", "Popover", "Image", "Switcher", "Reorder", "Aspect",
     "Removal", "AddMoves", "NumericSetters", "MissingArgs", "StrictArgs",
-    "Caption", "LabelWrap", "LabelEllipsize", "LabelAlignment", "PropertyTypes", "ChildRefs", "DragDrop", "Errors", "Component", "Namespace", "FormScope",
+    "Caption", "LabelWrap", "LabelEllipsize", "LabelAlignment", "EnumCase", "PropertyTypes", "ChildRefs", "DragDrop", "Errors", "Component", "Namespace", "FormScope",
     "CuratedLanguage", "RenamedProperties", "OptionsDeclared", "OptionsRefused", "ReferenceHint", "NotAFunction", "LongAppend", "StringSearch", "StyleSameValue", "StyleIsLocal", "StyleNoAccumulation", "Dictionary", "Csv", "Regex", "Bytes", "Hash", "Cipher", "Random", "Gzip", "Zlib", "Zip", "ZipWrite", "Screen", "JsonFiles", "XmlFiles", "XmlWrite", "XmlRecord", "XmlOrder", "XmlSchema", "Keyring", "Log", "Privilege", "Apply", "TimerShorthand", "Terminal", "Console",
     "Settings", "Parts", "PartSurface", "Timer", "ArgumentRefusals", "Icons", "Font", "Style", "Radius", "Padding", "Shadow", "StyleRule",
     "Toast",
@@ -18309,6 +18309,56 @@ class Form1 extends Form {
         eq("Left is a word of its own, not the fallback", label.Alignment, "Left");
 
         label.Delete();
+    }
+
+    /* --- every list of words takes another case ------------------------------
+     *
+     * A property whose values are a list (`Widget.PropertyOptions`) takes any
+     * case of a word and answers the list's spelling. 143 setters did and 17
+     * did not (`Orientation`, `Scrollbars`, both `Alignment`s of text,
+     * `Purpose`, `ValuePosition`), so `"vertical"` loaded on one class and
+     * stopped the form on the next. `SourceEditor.Theme` and `Language` are
+     * the exception: their words are GtkSourceView's ids, a scheme's or a
+     * syntax's, and are spelled as GtkSourceView spells them.
+     *
+     * A property is asked only if its own spelling round-trips first: some
+     * refuse any write on a class (`Grid.Arrangement` is a table by nature) and
+     * some read another word back (`LinkButton.Cursor`'s `Auto` is a hand).
+     */
+    testEnumCase() {
+        const flip = (word) => {
+            const low = word.toLowerCase();
+            return low !== word ? low : word.toUpperCase();
+        };
+        let asked = 0;
+        const refused = [];
+        for (const type of Widget.Types()) {
+            let control = null;
+            try { control = Widget.New(type); } catch (e) { continue; }
+            for (const name of Widget.PropertyNames(type)) {
+                const options = Widget.PropertyOptions(type, name);
+                if (!options || typeof options[0] !== "string") continue;
+                if (type === "SourceEditor" && (name === "Theme" || name === "Language")) continue;
+                const fresh = control[name];
+                const word = options.find((o) => o !== fresh && flip(o) !== o);
+                if (word === undefined) continue;
+                try { control[name] = word; } catch (e) { continue; }
+                if (control[name] !== word) continue;
+                asked++;
+                try {
+                    control[name] = flip(word);
+                    if (control[name] !== word)
+                        refused.push(`${type}.${name} "${flip(word)}" reads ${JSON.stringify(control[name])}`);
+                } catch (e) {
+                    refused.push(`${type}.${name} "${flip(word)}": ${e.message}`);
+                }
+                try { control[name] = fresh; } catch (e) { /* a computed fresh value */ }
+            }
+            try { control.Delete(); } catch (e) { /* a form has no parent to leave */ }
+        }
+        check("every enumerated property that round-trips was asked", asked > 145, asked);
+        eq("...and each takes another case, answering the list's spelling",
+           refused.join("; "), "");
     }
 
     /* --- every designable property says what it holds ------------------------

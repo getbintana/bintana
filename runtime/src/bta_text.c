@@ -1579,9 +1579,9 @@ static JSValue te_set_alignment(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
 
     GtkJustification j;
-    if      (!strcmp(s, "Left"))   j = GTK_JUSTIFY_LEFT;
-    else if (!strcmp(s, "Center")) j = GTK_JUSTIFY_CENTER;
-    else if (!strcmp(s, "Right"))  j = GTK_JUSTIFY_RIGHT;
+    if      (!g_ascii_strcasecmp(s, "Left"))   j = GTK_JUSTIFY_LEFT;
+    else if (!g_ascii_strcasecmp(s, "Center")) j = GTK_JUSTIFY_CENTER;
+    else if (!g_ascii_strcasecmp(s, "Right"))  j = GTK_JUSTIFY_RIGHT;
     else {
         JSValue e = JS_ThrowRangeError(ctx, "Alignment: '%s' is not Left, "
                                             "Center or Right", s);

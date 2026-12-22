@@ -1,7 +1,7 @@
 # Testing
 
 ```sh
-./tests/run.sh                          # all seven projects, 13192 assertions
+./tests/run.sh                          # all seven projects, 13194 assertions
 ./tests/run.sh widgets                  # one project
 ./tests/run.sh widgets record           # one test of it
 ./tests/run.sh ide designer             # one project, stopping after a phase of it
@@ -955,7 +955,10 @@ nothing for every shape a property declares (`Padding: 12`, a list of
 `Shortcut`s, `Ratio: 1.5`, a Decimal as its text). The declarations themselves
 are held to the getter by `tests/widgets`' `testPropertyTypes`: every
 designable property of every class that can be built declares a type, and a
-fresh control's value is of it.
+fresh control's value is of it. `testEnumCase` holds the setters to one rule
+about case: every list of words whose own spelling round-trips (152) takes
+another case and answers the list's spelling, but `SourceEditor`'s `Theme`
+and `Language`, which are GtkSourceView's ids.
 
 **What the language lacks or renamed is named**, before a run and during one.
 `bintana check tests/headless/projects/retired` gives one line per row of

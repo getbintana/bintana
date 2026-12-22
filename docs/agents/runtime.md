@@ -57,10 +57,15 @@ the form runs. What the setters do with a value outside it, measured over the
   hid it. It refuses now, as `HAlign` does, and takes another case as `HAlign`
   does (`testLabelAlignment`). `TextBox.Alignment`,
   the same three words, refuses.
-- **Case is not one rule.** 143 setters take another case and answer the
-  list's spelling; 17 refuse it -- `Arrangement` takes `"horizontal"` on
-  `Panel` and refuses it on `Grid`. So check asks for the exact spelling,
-  which every class takes and the serialiser writes, and names it.
+- **Case is one rule since 2026-12-22**: a setter takes any case of a word
+  and answers the list's spelling. It was not -- 143 took it and six setters
+  (`Orientation`, `Scrollbars`, `TextBox.Alignment`, `TextEditor.Alignment`,
+  `Purpose`, `ValuePosition`, compared with `strcmp`) refused it, so
+  `"vertical"` loaded on a `Panel` and stopped the form on a `Slider`.
+  `testEnumCase` asks every list that round-trips (152). The exception is
+  `SourceEditor.Theme` and `Language`: GtkSourceView's own ids, spelled as
+  it spells them. Check still asks for the exact spelling, as an error: it is
+  what the serialiser writes back, and the ids take no other.
 - **A value of another type is as bad** (`Check.notOfType`, against the type
   each designable property declares after its arrow). Measured over the 245
   the same day: every boolean setter takes any value by its truth, so
