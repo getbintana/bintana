@@ -4305,8 +4305,16 @@ static uint32_t take_catalog(JSContext *ctx, const char *type, JSValue out,
         if (e->kind == BTA_SIG_EVENT || !g_str_equal(e->owner, type))
             continue;
         uint32_t was = *n;
+        /* The shape the C gave the entry, when the extractor saw it: a built
+         * class answers its function's length and `ReadOnly` for a getter
+         * with no setter, and a class this build leaves out (`Multipart` and
+         * `WebSocket` without libsoup) has to answer the same, or api.json is
+         * one thing on one build and another on the next. */
         if (e->kind == BTA_SIG_PROPERTY)
-            take(ctx, out, names, n, e->member, "Property");
+            take(ctx, out, names, n, e->member, e->readonly ? "ReadOnly" : "Property");
+        else if (e->arity >= 0)
+            take_params_sig(ctx, out, names, n, e->member, "Method", e->arity,
+                            *e->signature ? e->signature : NULL);
         else
             take_sig(ctx, out, names, n, e->member, "Method",
                      *e->signature ? e->signature : NULL);

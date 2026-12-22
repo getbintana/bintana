@@ -8270,16 +8270,19 @@ static JSValue http_missing_construct(JSContext *ctx, JSValueConst new_target,
 
 /* Every name the built branch registers, so a project written against a
  * runtime with libsoup fails where it calls rather than where it looks --
- * `tests/api/Check.js` reads the real tables out of that branch, and a table
- * here would only be a second list to keep in step. */
+ * `tests/api/Check.js` reads the real tables out of that branch. **It is a
+ * second list all the same**, and it fell out of step: the `*Wait` verbs took
+ * a `[cancellable]` on 2026-11-02 and this kept the old arity, so a build
+ * without libsoup (CI's macOS job) published `DeleteWait` with two parameters
+ * where api.json says three. `checkUnbuiltNames` holds it to `http_props`. */
 static const struct { const char *name; int arity; } http_missing_names[] = {
     { "Client",      1 }, { "Server",      1 },
     { "Request",     5 }, { "Get",         4 }, { "Post",        5 },
     { "Put",         5 }, { "Patch",       5 }, { "Delete",      4 },
     { "Head",        4 }, { "Stream",      6 },
-    { "RequestWait", 4 }, { "GetWait",     2 }, { "PostWait",    3 },
-    { "PutWait",     3 }, { "PatchWait",   3 }, { "DeleteWait",  2 },
-    { "HeadWait",    2 },
+    { "RequestWait", 5 }, { "GetWait",     3 }, { "PostWait",    4 },
+    { "PutWait",     4 }, { "PatchWait",   4 }, { "DeleteWait",  3 },
+    { "HeadWait",    3 },
 };
 
 void bta_http_init(JSContext *ctx, JSValue global)

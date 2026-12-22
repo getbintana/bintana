@@ -685,6 +685,55 @@ function checkWidgetStatics(root, problems) {
  */
 const NAMED_TYPE = new Regex("^\\s*/\\*\\s*type\\s+([A-Za-z_][\\w.]*)\\s*\\*/", { Multiline: true });
 
+/*
+ * **A global that a build leaves out still has its names**, from a table of
+ * `{ name, arity }` in the branch without the library -- `http_missing_names`
+ * when libsoup is absent -- so a program fails where it calls rather than where
+ * it looks. That table is a second list of what the real one declares, and it
+ * drifted: the `*Wait` verbs gained a `[cancellable]` and the list kept the old
+ * arity, which only a build without libsoup (CI's macOS job) saw, as api.json
+ * disagreeing with the runtime. So each `X_missing_names` is held to `X_props`,
+ * name for name and arity for arity. Answers how many names were compared.
+ */
+const MISSING_TABLE = new Regex(
+    "static const struct \\{[^}]*\\} (\\w+)_missing_names\\[\\]\\s*=\\s*\\{([\\s\\S]*?)\\n\\};");
+const MISSING_ROW = new Regex("\\{\\s*\"([A-Za-z_]\\w*)\"\\s*,\\s*(\\d+)\\s*\\}");
+
+function checkUnbuiltNames(root, problems) {
+    let compared = 0;
+    for (const c of sources(root)) {
+        const src = File.Load(c);
+        for (const missing of MISSING_TABLE.Matches(src)) {
+            const prefix = missing.Group(1);
+            const real = TABLE.Matches(src).find((t) => t.Group(1) === `${prefix}_props`);
+            if (!real) {
+                problems.push(`${Path.Name(c)}: ${prefix}_missing_names has no ${prefix}_props to follow`);
+                continue;
+            }
+            const arity = new Map();
+            for (const f of CFUNC.Matches(real.Group(2))) arity.set(f.Group(1), Number(f.Group(2)));
+            const listed = new Set();
+            for (const row of MISSING_ROW.Matches(missing.Group(2))) {
+                const name = row.Group(1), n = Number(row.Group(2));
+                listed.add(name);
+                compared++;
+                if (!arity.has(name))
+                    problems.push(`${Path.Name(c)}: ${prefix}_missing_names has ${name}, ` +
+                                  `which ${prefix}_props does not`);
+                else if (arity.get(name) !== n)
+                    problems.push(`${Path.Name(c)}: ${prefix}_missing_names gives ${name} ` +
+                                  `${n} parameters and ${prefix}_props ${arity.get(name)} -- ` +
+                                  `a build without the library would publish the wrong one`);
+            }
+            for (const name of arity.keys())
+                if (!listed.has(name))
+                    problems.push(`${Path.Name(c)}: ${prefix}_props has ${name}, which ` +
+                                  `${prefix}_missing_names leaves out`);
+        }
+    }
+    return compared;
+}
+
 function checkGlobalSignatures(root, problems) {
     /* And the owners hung off a global -- `Desktop.Entries` -- which no line
      * installs on the global object: the scan below cannot find them, and
@@ -928,6 +977,7 @@ function Main() {
 
     const statics = checkWidgetStatics(root, problems);
     const verbs   = checkGlobalSignatures(root, problems);
+    const unbuilt = checkUnbuiltNames(root, problems);
     const docs    = checkDocs(root, problems);
     const libs    = checkLibraryScopes(root, problems);
     const prelude = checkPreludeScope(root, problems);
@@ -950,7 +1000,8 @@ function Main() {
           `checked for shadowing a base one, ${api.checked} members held to ` +
           `api.json, ${libs.names} top-level names in lib/ with no two ` +
           `libraries claiming one and ${prelude} in the prelude with none ` +
-          `declared twice, and all ${named} globals the runtime ` +
+          `declared twice, ${unbuilt} names a build without a library keeps ` +
+          `as the real tables declare them, and all ${named} globals the runtime ` +
           `installs accounted for, ${tour.examples} examples in the ${tour.chapters} ` +
           `chapters of the tour -- and ${links.links} link${links.links === 1 ? "" : "s"} ` +
           `over the ${links.pages} pages of docs/ that stayed land somewhere`);

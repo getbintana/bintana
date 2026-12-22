@@ -13688,7 +13688,7 @@
       "Members": [
         {
           "Name": "Buffering",
-          "Kind": "Property",
+          "Kind": "ReadOnly",
           "Params": -1,
           "Signature": "",
           "Returns": "",
@@ -13697,7 +13697,7 @@
         },
         {
           "Name": "Duration",
-          "Kind": "Property",
+          "Kind": "ReadOnly",
           "Params": -1,
           "Signature": "",
           "Returns": "",
@@ -13778,7 +13778,7 @@
         },
         {
           "Name": "Playing",
-          "Kind": "Property",
+          "Kind": "ReadOnly",
           "Params": -1,
           "Signature": "",
           "Returns": "",
@@ -13787,7 +13787,7 @@
         },
         {
           "Name": "Position",
-          "Kind": "Property",
+          "Kind": "ReadOnly",
           "Params": -1,
           "Signature": "",
           "Returns": "",
@@ -13805,7 +13805,7 @@
         },
         {
           "Name": "Seekable",
-          "Kind": "Property",
+          "Kind": "ReadOnly",
           "Params": -1,
           "Signature": "",
           "Returns": "",
@@ -14419,7 +14419,7 @@
         },
         {
           "Name": "Dialect",
-          "Kind": "Property",
+          "Kind": "ReadOnly",
           "Params": -1,
           "Signature": "",
           "Returns": "object",
@@ -14429,7 +14429,7 @@
         {
           "Name": "Each",
           "Kind": "Method",
-          "Params": 1,
+          "Params": 3,
           "Signature": "(sql, [params], fn)",
           "Returns": "number",
           "Doc": "the rows **one at a time**: `fn(row)` for each, as `Query` would have made it, never an array of all of them -- a report over a year, an export. `fn` returning `false` stops; the answer is how many rows were handed over. `Close()` is refused while it reads",
@@ -14438,7 +14438,7 @@
         {
           "Name": "Execute",
           "Kind": "Method",
-          "Params": 1,
+          "Params": 2,
           "Signature": "(sql, [params])",
           "Returns": "{ Changes, LastId }",
           "Doc": "**one** statement, answering `{ Changes, LastId }`",
@@ -14446,7 +14446,7 @@
         },
         {
           "Name": "IsOpen",
-          "Kind": "Property",
+          "Kind": "ReadOnly",
           "Params": -1,
           "Signature": "",
           "Returns": "boolean",
@@ -14455,7 +14455,7 @@
         },
         {
           "Name": "Path",
-          "Kind": "Property",
+          "Kind": "ReadOnly",
           "Params": -1,
           "Signature": "",
           "Returns": "string",
@@ -14465,7 +14465,7 @@
         {
           "Name": "Query",
           "Kind": "Method",
-          "Params": 1,
+          "Params": 2,
           "Signature": "(sql, [params])",
           "Returns": "any[]",
           "Doc": "the rows a statement answers, as **plain objects** — for the report, the `GROUP BY`, the join that is not one shape",
@@ -20705,7 +20705,7 @@
       "Members": [
         {
           "Name": "Buffering",
-          "Kind": "Property",
+          "Kind": "ReadOnly",
           "Params": -1,
           "Signature": "",
           "Returns": "",
@@ -20714,7 +20714,7 @@
         },
         {
           "Name": "Duration",
-          "Kind": "Property",
+          "Kind": "ReadOnly",
           "Params": -1,
           "Signature": "",
           "Returns": "",
@@ -20795,7 +20795,7 @@
         },
         {
           "Name": "Playing",
-          "Kind": "Property",
+          "Kind": "ReadOnly",
           "Params": -1,
           "Signature": "",
           "Returns": "",
@@ -20804,7 +20804,7 @@
         },
         {
           "Name": "Position",
-          "Kind": "Property",
+          "Kind": "ReadOnly",
           "Params": -1,
           "Signature": "",
           "Returns": "",
@@ -20822,7 +20822,7 @@
         },
         {
           "Name": "Seekable",
-          "Kind": "Property",
+          "Kind": "ReadOnly",
           "Params": -1,
           "Signature": "",
           "Returns": "",
@@ -20916,7 +20916,7 @@
         },
         {
           "Name": "Dialect",
-          "Kind": "Property",
+          "Kind": "ReadOnly",
           "Params": -1,
           "Signature": "",
           "Returns": "object",
@@ -20926,7 +20926,7 @@
         {
           "Name": "Each",
           "Kind": "Method",
-          "Params": 1,
+          "Params": 3,
           "Signature": "(sql, [params], fn)",
           "Returns": "number",
           "Doc": "the rows **one at a time**: `fn(row)` for each, as `Query` would have made it, never an array of all of them -- a report over a year, an export. `fn` returning `false` stops; the answer is how many rows were handed over. `Close()` is refused while it reads",
@@ -20935,7 +20935,7 @@
         {
           "Name": "Execute",
           "Kind": "Method",
-          "Params": 1,
+          "Params": 2,
           "Signature": "(sql, [params])",
           "Returns": "{ Changes, LastId }",
           "Doc": "**one** statement, answering `{ Changes, LastId }`",
@@ -20943,7 +20943,7 @@
         },
         {
           "Name": "IsOpen",
-          "Kind": "Property",
+          "Kind": "ReadOnly",
           "Params": -1,
           "Signature": "",
           "Returns": "boolean",
@@ -20952,7 +20952,7 @@
         },
         {
           "Name": "Path",
-          "Kind": "Property",
+          "Kind": "ReadOnly",
           "Params": -1,
           "Signature": "",
           "Returns": "string",
@@ -20962,7 +20962,7 @@
         {
           "Name": "Query",
           "Kind": "Method",
-          "Params": 1,
+          "Params": 2,
           "Signature": "(sql, [params])",
           "Returns": "any[]",
           "Doc": "the rows a statement answers, as **plain objects** — for the report, the `GROUP BY`, the join that is not one shape",
@@ -21011,7 +21011,7 @@
       "Members": [
         {
           "Name": "Class",
-          "Kind": "Property",
+          "Kind": "ReadOnly",
           "Params": -1,
           "Signature": "",
           "Returns": "string",
@@ -21029,7 +21029,7 @@
         },
         {
           "Name": "Modes",
-          "Kind": "Property",
+          "Kind": "ReadOnly",
           "Params": -1,
           "Signature": "",
           "Returns": "array",
@@ -21038,7 +21038,7 @@
         },
         {
           "Name": "Name",
-          "Kind": "Property",
+          "Kind": "ReadOnly",
           "Params": -1,
           "Signature": "",
           "Returns": "string",
@@ -21047,7 +21047,7 @@
         },
         {
           "Name": "Properties",
-          "Kind": "Property",
+          "Kind": "ReadOnly",
           "Params": -1,
           "Signature": "",
           "Returns": "object",
@@ -21070,7 +21070,7 @@
         },
         {
           "Name": "Bus",
-          "Kind": "Property",
+          "Kind": "ReadOnly",
           "Params": -1,
           "Signature": "",
           "Returns": "Bus or null",
@@ -21079,7 +21079,7 @@
         },
         {
           "Name": "Duration",
-          "Kind": "Property",
+          "Kind": "ReadOnly",
           "Params": -1,
           "Signature": "",
           "Returns": "number",
@@ -21107,7 +21107,7 @@
         {
           "Name": "Link",
           "Kind": "Method",
-          "Params": 1,
+          "Params": 3,
           "Signature": "(other, [from], [to])",
           "Returns": "Element",
           "Doc": "links this element to `other` and answers `other`, so a chain walks a graph: `src.Link(conv).Link(sink)`. With pad names, that pad on each side; without, whatever pads meet. Both must already be in one pipeline, and an element whose pads appear during playback (`rtspsrc`, `decodebin`) is linked from `On(\"pad-added\")` instead. A `tee` needs a `queue` per branch or nothing ever finishes -- that is GStreamer's rule, said here because every graph meets it once",
@@ -21133,7 +21133,7 @@
         },
         {
           "Name": "Position",
-          "Kind": "Property",
+          "Kind": "ReadOnly",
           "Params": -1,
           "Signature": "",
           "Returns": "number",
@@ -21202,7 +21202,7 @@
         {
           "Name": "Delete",
           "Kind": "Method",
-          "Params": 1,
+          "Params": 4,
           "Signature": "(url, [options], onDone, [onError])",
           "Returns": "{ Running, TimedOut, Url, Method, Stop }",
           "Doc": "no body, like `Get`",
@@ -21224,7 +21224,7 @@
         {
           "Name": "DeleteWait",
           "Kind": "Method",
-          "Params": 1,
+          "Params": 3,
           "Signature": "(url, [options], [cancellable])",
           "Returns": "{ Status, Reason, Headers, Body, Url }",
           "Doc": "the blocking `Delete`. **With no `Timeout` it gives up after 30 s**, and `{ Timeout: 0 }` waits forever",
@@ -21255,7 +21255,7 @@
         {
           "Name": "Get",
           "Kind": "Method",
-          "Params": 1,
+          "Params": 4,
           "Signature": "(url, [options], onDone, [onError])",
           "Returns": "{ Running, TimedOut, Url, Method, Stop }",
           "Doc": "the ordinary read. **`{ SaveTo: path }` writes the answer to that file as it arrives**, one block in memory whatever its size: the record then has `Saved` (the path) and `Length` (the bytes written) and an empty `Body`, and nothing is left under any name if it does not finish. A 2xx goes to the file; anything else is answered into `Body` with no file made. `Progress(received, total, handle)` beside it is told how far it got, at most ten times a second and once at the end (`total` `-1` with no declared length), and **`Timeout` is then the silence allowed, not the length** -- a download that keeps arriving is never cut. `Request` takes the same, with any verb but `HEAD`. **`MaxSize`** (256 MiB unless asked, `0` no ceiling) is what `Body` may hold: past it the answer is `Kind: \"TooLarge\"`",
@@ -21277,7 +21277,7 @@
         {
           "Name": "GetWait",
           "Kind": "Method",
-          "Params": 1,
+          "Params": 3,
           "Signature": "(url, [options], [cancellable])",
           "Returns": "{ Status, Reason, Headers, Body, Url }",
           "Doc": "the blocking `Get`. **With no `Timeout` it gives up after 30 s**, and `{ Timeout: 0 }` waits forever. `SaveTo` and `Progress` as on `Get`: the download goes to the file, `Progress` is called on this thread -- in a task, `this.Report` hands it to the window -- and the 30 s are then 30 s with nothing arriving",
@@ -21299,7 +21299,7 @@
         {
           "Name": "Head",
           "Kind": "Method",
-          "Params": 1,
+          "Params": 4,
           "Signature": "(url, [options], onDone, [onError])",
           "Returns": "{ Running, TimedOut, Url, Method, Stop }",
           "Doc": "the headers and no body, for *is it there* and *has it changed*",
@@ -21319,7 +21319,7 @@
         {
           "Name": "HeadWait",
           "Kind": "Method",
-          "Params": 1,
+          "Params": 3,
           "Signature": "(url, [options], [cancellable])",
           "Returns": "{ Status, Reason, Headers, Body, Url }",
           "Doc": "the blocking `Head`. **With no `Timeout` it gives up after 30 s**, and `{ Timeout: 0 }` waits forever",
@@ -21411,7 +21411,7 @@
         {
           "Name": "Patch",
           "Kind": "Method",
-          "Params": 2,
+          "Params": 5,
           "Signature": "(url, body, [options], onDone, [onError])",
           "Returns": "{ Running, TimedOut, Url, Method, Stop }",
           "Doc": "the same, for part of one",
@@ -21433,7 +21433,7 @@
         {
           "Name": "PatchWait",
           "Kind": "Method",
-          "Params": 2,
+          "Params": 4,
           "Signature": "(url, body, [options], [cancellable])",
           "Returns": "{ Status, Reason, Headers, Body, Url }",
           "Doc": "the blocking `Patch`. **With no `Timeout` it gives up after 30 s**, and `{ Timeout: 0 }` waits forever",
@@ -21455,7 +21455,7 @@
         {
           "Name": "Post",
           "Kind": "Method",
-          "Params": 2,
+          "Params": 5,
           "Signature": "(url, body, [options], onDone, [onError])",
           "Returns": "{ Running, TimedOut, Url, Method, Stop }",
           "Doc": "`body` is text, [`Bytes`](docs/reference/globals/Bytes.md), an object (canonical JSON, `application/json`) or a [`Multipart`](docs/reference/globals/Http.md#uploads)",
@@ -21477,7 +21477,7 @@
         {
           "Name": "PostWait",
           "Kind": "Method",
-          "Params": 2,
+          "Params": 4,
           "Signature": "(url, body, [options], [cancellable])",
           "Returns": "{ Status, Reason, Headers, Body, Url }",
           "Doc": "the blocking `Post`. **With no `Timeout` it gives up after 30 s**, and `{ Timeout: 0 }` waits forever",
@@ -21508,7 +21508,7 @@
         {
           "Name": "Put",
           "Kind": "Method",
-          "Params": 2,
+          "Params": 5,
           "Signature": "(url, body, [options], onDone, [onError])",
           "Returns": "{ Running, TimedOut, Url, Method, Stop }",
           "Doc": "the same, for a replacement",
@@ -21530,7 +21530,7 @@
         {
           "Name": "PutWait",
           "Kind": "Method",
-          "Params": 2,
+          "Params": 4,
           "Signature": "(url, body, [options], [cancellable])",
           "Returns": "{ Status, Reason, Headers, Body, Url }",
           "Doc": "the blocking `Put`. **With no `Timeout` it gives up after 30 s**, and `{ Timeout: 0 }` waits forever",
@@ -21552,7 +21552,7 @@
         {
           "Name": "Request",
           "Kind": "Method",
-          "Params": 2,
+          "Params": 5,
           "Signature": "(method, url, [body], [options], onDone, [onError])",
           "Returns": "{ Running, TimedOut, Url, Method, Stop }",
           "Doc": "any verb: `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`; anything else is refused, in the blocking spelling too",
@@ -21574,7 +21574,7 @@
         {
           "Name": "RequestWait",
           "Kind": "Method",
-          "Params": 2,
+          "Params": 5,
           "Signature": "(method, url, [body], [options], [cancellable])",
           "Returns": "{ Status, Reason, Headers, Body, Url }",
           "Doc": "the blocking spelling: answers with the record, **throws** on transport failure — and what it throws carries the same `Kind` and `Status` the callback would have been handed. **With no `Timeout` it gives up after 30 s**, and `{ Timeout: 0 }` waits forever. A `Cancellable` last ends the flight when raised -- in a task, `this.Cancellable` is how `Stop` reaches it",
@@ -21605,7 +21605,7 @@
         {
           "Name": "Stream",
           "Kind": "Method",
-          "Params": 2,
+          "Params": 6,
           "Signature": "(method, url, [body], [options], onLine, [onDone], [onError])",
           "Returns": "{ Running, TimedOut, Url, Method, Stop }",
           "Doc": "the answer **as it arrives**: `onLine(line, handle)` once per text line, the newline stripped, blank lines included. Method-first like `Request`, so a `POST` whose answer comes in pieces needs no second name. **A line may be 1 MiB**: one that grows past it with no end ends the stream with `Kind: \"TooLarge\"`, and an answer that is not a 2xx is read into `Body` up to `MaxSize`",
@@ -21657,7 +21657,7 @@
         {
           "Name": "Answer",
           "Kind": "Method",
-          "Params": 1,
+          "Params": 3,
           "Signature": "(status, [body], [options])",
           "Returns": "boolean",
           "Doc": "`body` follows the client's rules — an object serialises as canonical JSON — and `opts` carries `Headers` and `ContentType`. **The second argument is always the body and the third always the options**. Answers `true`; **`false` for a held request that already ended** — the deadline answered first, or the server stopped — since answering after that is an ordinary outcome. **A client that closed its end is noticed only when the answer is written**, so `true` means handed to the connection, not read. A second `Answer` throws",
@@ -21670,7 +21670,7 @@
         {
           "Name": "Hold",
           "Kind": "Method",
-          "Params": 0,
+          "Params": 1,
           "Signature": "([timeout])",
           "Returns": "HttpRequest",
           "Doc": "**answer this request later**: asked inside the handler, it lets the handler return without the `500` an unanswered request gets, and hands back the request to `Answer` from a callback — a `Task`'s `Done`, an `Exec`'s exit, another `Http` reply. **Gives up after 30 s with `503`**; `timeout` is in milliseconds and `0` waits for ever. A held request the program lets go of unanswered is answered `500`, and one whose server stops ends there. Only inside the handler, once",
@@ -21746,7 +21746,7 @@
         },
         {
           "Name": "Running",
-          "Kind": "Property",
+          "Kind": "ReadOnly",
           "Params": -1,
           "Signature": "",
           "Returns": "",
@@ -21800,7 +21800,7 @@
         },
         {
           "Name": "Url",
-          "Kind": "Property",
+          "Kind": "ReadOnly",
           "Params": -1,
           "Signature": "",
           "Returns": "string",
@@ -22056,7 +22056,7 @@
         },
         {
           "Name": "Dbms",
-          "Kind": "Property",
+          "Kind": "ReadOnly",
           "Params": -1,
           "Signature": "",
           "Returns": "string",
@@ -22065,7 +22065,7 @@
         },
         {
           "Name": "DbmsVersion",
-          "Kind": "Property",
+          "Kind": "ReadOnly",
           "Params": -1,
           "Signature": "",
           "Returns": "string",
@@ -22074,7 +22074,7 @@
         },
         {
           "Name": "Dialect",
-          "Kind": "Property",
+          "Kind": "ReadOnly",
           "Params": -1,
           "Signature": "",
           "Returns": "object",
@@ -22083,7 +22083,7 @@
         },
         {
           "Name": "Driver",
-          "Kind": "Property",
+          "Kind": "ReadOnly",
           "Params": -1,
           "Signature": "",
           "Returns": "string",
@@ -22093,7 +22093,7 @@
         {
           "Name": "Each",
           "Kind": "Method",
-          "Params": 1,
+          "Params": 3,
           "Signature": "(sql, [params], fn)",
           "Returns": "number",
           "Doc": "the rows **one at a time**: `fn(row)` for each, never an array of all of them. `fn` returning `false` stops; the answer is how many rows were handed over. `Close()` is refused while it reads",
@@ -22102,7 +22102,7 @@
         {
           "Name": "Execute",
           "Kind": "Method",
-          "Params": 1,
+          "Params": 2,
           "Signature": "(sql, [params])",
           "Returns": "{ Changes }",
           "Doc": "**one** statement, answering `{ Changes }` -- the rows it touched, `-1` when the driver cannot say. An `UPDATE` that matched nothing is `0`, not an error",
@@ -22110,7 +22110,7 @@
         },
         {
           "Name": "IsOpen",
-          "Kind": "Property",
+          "Kind": "ReadOnly",
           "Params": -1,
           "Signature": "",
           "Returns": "boolean",
@@ -22120,7 +22120,7 @@
         {
           "Name": "Query",
           "Kind": "Method",
-          "Params": 1,
+          "Params": 2,
           "Signature": "(sql, [params])",
           "Returns": "any[]",
           "Doc": "the rows of the first result that has any, as **plain objects**; `[]` for a statement with none. Values are bound to `?`, never pasted: text, a number, a boolean, a `Decimal`, a `Bytes` or null",
@@ -22160,7 +22160,7 @@
       "Members": [
         {
           "Name": "Caps",
-          "Kind": "Property",
+          "Kind": "ReadOnly",
           "Params": -1,
           "Signature": "",
           "Returns": "string",
@@ -22178,7 +22178,7 @@
         },
         {
           "Name": "Name",
-          "Kind": "Property",
+          "Kind": "ReadOnly",
           "Params": -1,
           "Signature": "",
           "Returns": "string",
@@ -22649,7 +22649,7 @@
         {
           "Name": "Ask",
           "Kind": "Method",
-          "Params": 1,
+          "Params": 3,
           "Signature": "(text, [options], [cancellable])",
           "Returns": "string",
           "Doc": "writes `text` as a line (a newline added when it has none) and waits for the line the program answers, which it returns without its newline. Within the session's `Timeout` or the call's own; one not met, a raised `Cancellable` or a task's `Stop` **end the program**, since its late answer would be read as the next question's, and throw. A program whose output ends without an answer throws with its exit code",
@@ -22678,7 +22678,7 @@
         },
         {
           "Name": "ExitCode",
-          "Kind": "Property",
+          "Kind": "ReadOnly",
           "Params": -1,
           "Signature": "",
           "Returns": "",
@@ -22696,7 +22696,7 @@
         },
         {
           "Name": "ProcessId",
-          "Kind": "Property",
+          "Kind": "ReadOnly",
           "Params": -1,
           "Signature": "",
           "Returns": "",
@@ -22706,7 +22706,7 @@
         {
           "Name": "ReadLine",
           "Kind": "Method",
-          "Params": 0,
+          "Params": 2,
           "Signature": "([options], [cancellable])",
           "Returns": "string",
           "Doc": "waits for the next line the program prints, as `Ask` does after its question: for a greeting, or a second line of one answer",
@@ -22717,7 +22717,7 @@
         },
         {
           "Name": "Running",
-          "Kind": "Property",
+          "Kind": "ReadOnly",
           "Params": -1,
           "Signature": "",
           "Returns": "",
@@ -22726,7 +22726,7 @@
         },
         {
           "Name": "TimedOut",
-          "Kind": "Property",
+          "Kind": "ReadOnly",
           "Params": -1,
           "Signature": "",
           "Returns": "",
@@ -22736,7 +22736,7 @@
         {
           "Name": "Write",
           "Kind": "Method",
-          "Params": 1,
+          "Params": 2,
           "Signature": "(text, [cancellable])",
           "Returns": "Session",
           "Doc": "writes `text` as a line and reads nothing: for a program that is told things before it is asked. Answers the session",
@@ -23264,7 +23264,7 @@
       "Members": [
         {
           "Name": "Root",
-          "Kind": "Property",
+          "Kind": "ReadOnly",
           "Params": -1,
           "Signature": "",
           "Returns": "XmlNode",
@@ -23314,7 +23314,7 @@
         },
         {
           "Name": "Children",
-          "Kind": "Property",
+          "Kind": "ReadOnly",
           "Params": -1,
           "Signature": "",
           "Returns": "XmlNode[]",
@@ -23323,7 +23323,7 @@
         },
         {
           "Name": "Comments",
-          "Kind": "Property",
+          "Kind": "ReadOnly",
           "Params": -1,
           "Signature": "",
           "Returns": "string[]",
@@ -23377,7 +23377,7 @@
         },
         {
           "Name": "IsEmpty",
-          "Kind": "Property",
+          "Kind": "ReadOnly",
           "Params": -1,
           "Signature": "",
           "Returns": "boolean",
@@ -23386,7 +23386,7 @@
         },
         {
           "Name": "Name",
-          "Kind": "Property",
+          "Kind": "ReadOnly",
           "Params": -1,
           "Signature": "",
           "Returns": "string",
@@ -23395,7 +23395,7 @@
         },
         {
           "Name": "Namespace",
-          "Kind": "Property",
+          "Kind": "ReadOnly",
           "Params": -1,
           "Signature": "",
           "Returns": "string",
@@ -23404,7 +23404,7 @@
         },
         {
           "Name": "Parent",
-          "Kind": "Property",
+          "Kind": "ReadOnly",
           "Params": -1,
           "Signature": "",
           "Returns": "XmlNode",
@@ -23413,7 +23413,7 @@
         },
         {
           "Name": "Prefix",
-          "Kind": "Property",
+          "Kind": "ReadOnly",
           "Params": -1,
           "Signature": "",
           "Returns": "string",
@@ -23468,7 +23468,7 @@
         {
           "Name": "SetNamespace",
           "Kind": "Method",
-          "Params": 1,
+          "Params": 2,
           "Signature": "(uri, [prefix])",
           "Returns": "",
           "Doc": "puts the element in that namespace, reusing a declaration already in reach -- in a detached tree too, where it used to declare it again",
@@ -23513,7 +23513,7 @@
         },
         {
           "Name": "Entries",
-          "Kind": "Property",
+          "Kind": "ReadOnly",
           "Params": -1,
           "Signature": "",
           "Returns": "{ Name, Size, Compressed, Modified, IsDir }[]",
@@ -23523,7 +23523,7 @@
         {
           "Name": "Extract",
           "Kind": "Method",
-          "Params": 2,
+          "Params": 3,
           "Signature": "(name, path, [{ MaxSize }])",
           "Returns": "",
           "Doc": "one entry written to `path`, atomically, as `File.Save` writes. The folder `path` is in must exist. Same refusals as `Read`",
@@ -23532,7 +23532,7 @@
         {
           "Name": "ExtractAll",
           "Kind": "Method",
-          "Params": 1,
+          "Params": 3,
           "Signature": "(folder, [{ MaxSize }], [cancellable])",
           "Returns": "number",
           "Doc": "every entry under `folder`, made as needed, answering how many files it wrote. **Nothing is written until every name, every method and the total size have passed**: an entry named `../x`, an absolute path, a drive letter, a backslash or an empty part refuses the whole archive -- and on Windows also a `:` (an alternate data stream), `<>\"|?*`, a device name such as `CON` or `NUL`, or a part ending in a dot or a space. Existing files are replaced; only files and folders are made, never a link. A `Cancellable` last stops it between two entries, leaving the ones written",
@@ -23541,7 +23541,7 @@
         {
           "Name": "Read",
           "Kind": "Method",
-          "Params": 1,
+          "Params": 2,
           "Signature": "(name, [{ MaxSize }])",
           "Returns": "Bytes",
           "Doc": "one entry's bytes. **Throws, and never answers wrong**: an entry whose data does not match its checksum, that inflates to more than its directory says, whose local header disagrees with the directory, that is encrypted or uses a method other than stored and deflate, or is over `MaxSize` (256 MiB unless told) is refused with a sentence naming it",
@@ -23564,7 +23564,7 @@
         {
           "Name": "Add",
           "Kind": "Method",
-          "Params": 1,
+          "Params": 3,
           "Signature": "(name, [data], [{ Store, Modified }])",
           "Returns": "ZipWriter",
           "Doc": "puts an entry in the archive and answers the writer, so calls chain. `data` is text (its UTF-8) or a [`Bytes`](docs/llm/library.md#bytes); a name ending in `/` is a folder and takes none. Deflated, **unless it did not get smaller** (random bytes, a picture) or `Store: true` -- which is also what a format that wants an entry uncompressed asks for (an `.odt`'s `mimetype`, first). `Modified` is a `Date`, now unless told. **The name is held to the rules `ExtractAll` holds one to** (no `../`, absolute path, drive letter, backslash or empty part) and may not repeat",
@@ -23573,7 +23573,7 @@
         {
           "Name": "AddFile",
           "Kind": "Method",
-          "Params": 2,
+          "Params": 3,
           "Signature": "(name, path, [{ Store, Modified }])",
           "Returns": "ZipWriter",
           "Doc": "the same for a file, **streamed 64 KB at a time** rather than loaded; its size is written after its data, as a data descriptor, since it is not known before the last block. Because it is streamed it cannot see whether deflating helped, so an incompressible file costs a few bytes more than it is: pass `Store: true` for one that is known to be",

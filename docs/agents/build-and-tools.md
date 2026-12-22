@@ -260,6 +260,24 @@ disagree.
   (`bta_read_lines`/`bta_unmark`) -- so the C no longer has to be balanced for
   the extractor. **Any new CMake script over C source wants the same macro.**
   Count `build/generated/bta_signatures.h` before and after a change to it.
+- **A class a build leaves out is answered from the generated table, and it
+  has to answer what the built one would** (2026-12-22). Without libsoup
+  `Multipart` and `WebSocket` are names with no prototype, and `api.json`
+  is held to what *any* build says -- CI's macOS job has no optional
+  dependency at all. The table guessed the shape from the comment: `Params`
+  counted the parameters before the first `[optional]`, where a built native
+  answers its `JS_CFUNC_DEF` length (`File` 3 against 4), and every property
+  was assignable (`Length` against `ReadOnly`). The extractor now carries the
+  length and a `NULL` setter from the entry line (`arity`, `readonly`), and
+  `take_catalog` answers with them -- which also changed 81 members of the
+  types no global holds (`HttpRequest`, `XmlNode` ...) in the full build, to
+  what an instance of them answers. A setter written on the line after the
+  name is not seen and stays assignable. `http_missing_names`, the stub's own
+  list of `Http`'s verbs, had drifted the same way (the `*Wait` verbs took a
+  `[cancellable]`); `tests/api`'s `checkUnbuiltNames` holds it to
+  `http_props`. To ask what such a build publishes, build one with a
+  `pkg-config` that refuses every optional module and run `./tests/api.sh`
+  with `BINTANA=` pointing at it.
 - **Fedora's `pkg-config` does search `/usr/local`, and the way to ask whether
   it does answers wrongly.** `pkg-config --variable pc_path pkg-config` prints
   `/usr/lib64/pkgconfig:/usr/share/pkgconfig`, so `/usr/local/lib64/pkgconfig`
