@@ -171,8 +171,11 @@ The rest of the rule:
   code reads; the IDE completes them and `bintana check` holds a written key
   to them, and `tests/api.sh` fails on one that declares none.
 - **A new property, method, event or global is not finished until
-  `./tests/api.sh` passes** — and it also fails while `api.json` or
-  `llms-full.txt` is stale, or a relative link in the docs lands nowhere.
+  `./tests/api.sh` passes** — and it also fails while `api.json` is stale, or
+  a relative link in the docs lands nowhere. **`llms-full.txt` is not its
+  check:** a change to anything `llm.txt` lists (`AGENTS.md`, `docs/agents/`,
+  `docs/notes/`, `docs/testing.md` …) also needs `./tools/llms.sh`, and CI's
+  `./tools/llms.sh --check` fails without it.
 - **Read the counts a check prints.** A check that stops seeing something
   (a new `bta_emit*` spelling, a table its parser cannot read) goes quiet, not
   red; the total moving is the only sign.

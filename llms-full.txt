@@ -181,8 +181,11 @@ The rest of the rule:
   code reads; the IDE completes them and `bintana check` holds a written key
   to them, and `tests/api.sh` fails on one that declares none.
 - **A new property, method, event or global is not finished until
-  `./tests/api.sh` passes** — and it also fails while `api.json` or
-  `llms-full.txt` is stale, or a relative link in the docs lands nowhere.
+  `./tests/api.sh` passes** — and it also fails while `api.json` is stale, or
+  a relative link in the docs lands nowhere. **`llms-full.txt` is not its
+  check:** a change to anything `llm.txt` lists (`AGENTS.md`, `docs/agents/`,
+  `docs/notes/`, `docs/testing.md` …) also needs `./tools/llms.sh`, and CI's
+  `./tools/llms.sh --check` fails without it.
 - **Read the counts a check prints.** A check that stops seeing something
   (a new `bta_emit*` spelling, a table its parser cannot read) goes quiet, not
   red; the total moving is the only sign.
@@ -441,6 +444,7 @@ Design narratives — why something is the way it is — in `docs/notes/`:
 - [`time-zones.md`](docs/notes/time-zones.md) — `Zone`: why the runtime reads tzdata itself, and what GLib and ICU answered on Windows.
 - [`form-scope.md`](docs/notes/form-scope.md) — why a form's names are in its methods' scope, what was rejected, and fork patch 22.
 - [`strict-checks.md`](docs/notes/strict-checks.md) — `--strict`: why the runtime's own bookkeeping had to leave the widgets first.
+- [`mcp.md`](docs/notes/mcp.md) — `lib/mcp` (the protocol and its transports, and nothing an application decides), the IDE's control port and Agent access window, and `examples/mcp-paint`: why HTTP for a window, the security of a loopback port, and the gap left.
 
 ---
 
@@ -969,11 +973,30 @@ disagree.
   `tests/platform.sh` — `tests/platform`'s `Main.macos.js` comparing
   `Environment.Platform` with `"macos"`. It does not run the windowed suite yet,
   and the CMake Apple guards it needs (`libm`/pthread in libSystem,
-  `-Wl,-dead_strip` instead of `--gc-sections`) are noted beside those lines.
+  `-Wl,-dead_strip` instead of `--gc-sections`, and both the Security and
+  CoreFoundation frameworks for Keyring's Keychain provider) are noted beside
+  those lines.
   **Darwin has no `sigtimedwait`**: the debugger's SIGPIPE drain checks
   `sigpending` and takes the blocked signal with `sigwait`, which is what
   compiles on both unions. Linux and Windows run the same `tests/platform.sh`;
   the Windows job's is a gate beside its diagnostic windowed suites.
+- **The three platforms share the per-commit baseline.** On every push to
+  `main` and every pull request, Linux (`test`), Windows (`windows`) and macOS
+  (`macos`) each run in parallel — no `needs` between them — and each passes
+  `tests/platform.sh`, `tests/api.sh` and `tests/check.sh` after building its
+  needed targets. Linux additionally runs the full suite, sanitizer, headless
+  and install checks. The optional Linux dependency jobs (`no-vte`,
+  `no-libxml`, `no-libsecret`, `no-poppler`, `no-gst`, `no-sysprof`,
+  `no-unix-print`) are nightly (`schedule`), tag and manual runs only; the
+  Linux and Windows packaging jobs build and upload only on `main`, tags and
+  manual runs, and `windows-package` keeps the release gate through `needs`.
+- **`Source.FormUses` is not in `bintana-meta`.** Windows appends
+  `bta_form.c` to `BTA_META_SOURCES` for its class rows, and that function
+  calls `bta_compile` and `bta_modules_checking` from `bta_module.c`, which
+  the metadata host does not link — MinGW keeps every section, so it was an
+  undefined symbol there while Linux's `--gc-sections` hid it. The function
+  is compiled only outside `BTA_META_ONLY`; the metadata host never installs
+  `Source.FormUses`.
 - **The platform guards are the Windows port, and nothing here compiles them.**
   `#ifdef G_OS_WIN32` in `bta_sys.c` (`exec_signal_group`, `exec_control_fd`,
   `bta_exe_path`, `env_has_display`, `env_os`), `locale_group_double` in
@@ -1575,6 +1598,43 @@ having heard of `Alignment`. The list can be computed (`SourceEditor` asks
 GtkSourceView which languages it has), so it cannot drift from what the setter
 accepts.
 
+**`bintana check` holds a `.form`'s value to that list, as an error**
+(`Check.notAnOption`): the setter is the authority, but it answers only when
+the form runs. What the setters do with a value outside it, measured over the
+162 enumerated properties of every class (2026-12-22):
+
+- **Every one refuses** a word not in the list, and a number, so the form
+  does not load. **`Label.Alignment` did not**, until 2026-12-22: anything but
+  `Center` or `Right` became `Left`, with no word, and `bintana-md` had
+  `"Start"` and `"End"` (the `HAlign` words) on three labels -- the
+  setter had read the count's `"End"` as `Left`, and only its natural width
+  hid it. It refuses now, as `HAlign` does, and takes another case as `HAlign`
+  does (`testLabelAlignment`). `TextBox.Alignment`,
+  the same three words, refuses.
+- **Case is one rule since 2026-12-22**: a setter takes any case of a word
+  and answers the list's spelling. It was not -- 143 took it and six setters
+  (`Orientation`, `Scrollbars`, `TextBox.Alignment`, `TextEditor.Alignment`,
+  `Purpose`, `ValuePosition`, compared with `strcmp`) refused it, so
+  `"vertical"` loaded on a `Panel` and stopped the form on a `Slider`.
+  `testEnumCase` asks every list that round-trips (152). The exception is
+  `SourceEditor.Theme` and `Language`: GtkSourceView's own ids, spelled as
+  it spells them. Check still asks for the exact spelling, as an error: it is
+  what the serialiser writes back, and the ids take no other.
+- **A value of another type is as bad** (`Check.notOfType`, against the type
+  each designable property declares after its arrow). Measured over the 245
+  the same day: every boolean setter takes any value by its truth, so
+  `"false"` is `true` and nothing says so; a number setter refuses a word, a
+  list or an object, takes `true` as `1`, and 88 of its 663 uses refuse even
+  `"120"`; about half the text setters refuse a number. So every mismatch is
+  an error. The declarations were seeded from a fresh control's getter, and a
+  fresh value is not the whole of a type: `Shortcut` answers `""` and holds a
+  list, `Padding` answers text and takes one size as a number -- found because
+  `examples/` write both, and assigning every kind of value to every property
+  found no third.
+- A computed list is the machine's: in the metadata host, which links no
+  GtkSourceView, `SourceEditor.Language` and `Theme` answer no list, and check
+  says nothing about them; the IDE's in-process check asks the machine's.
+
 A property that holds **text a person reads** says so the same way
 (`BTA_CLASS_TEXT` plus a comma-separated list), and `Widget.TextProperties()`
 publishes it — accumulated along the class chain, unlike `options`, since a
@@ -1897,6 +1957,11 @@ what to keep:
   member is still there. `ConnectionPart.Tables()` called the getter as a
   function and had always thrown (`docs/plans/odbc-plan.md`); the rule now is
   in `docs/extending.md`.
+- **`Widget.Member` answers `""`, not `null`, for a member a class does not
+  have.** `Widget.Member("Button", "Nope")` is falsy and
+  `Widget.Member("Button", "Width")` is `"Property"`; a `=== null` test called
+  every typo "read-only". Found by the IDE's MCP control port, whose property
+  check had exactly that test (2026-12-04).
 
 ### A privileged task is a helper, not a window
 
@@ -4832,6 +4897,15 @@ before touching it:
   and refused naming the module. A name the runtime installs is refused the
   same way -- the plan's open question, answered loudly: `export class Timer`
   would otherwise replace the runtime's for the whole program.
+- **A script's top-level name that a library also exports stops the load.**
+  A script declaring a function `McpCall` in a project whose `uses` names
+  `"mcp"` stops at line 1 with `TypeError: cannot define variable 'McpCall'`:
+  an export is a binding the program cannot declare again, and JavaScript
+  gives no sign before the run (measured 2026-12-20). `bintana check` says it
+  (`Names.libraryClash`), from the libraries' exports both hosts read
+  (`Completion.libraryOwners` in the IDE, `tools/check` beside the program's
+  sources); `tests/headless/projects/clash` is the case. Only a script is
+  asked: a module's top level is its own.
 - **Two owners are not an error until somebody uses the name** -- and a use
   is refused at load, not where it runs (patch 16, `bta_modules_check`). The second is
   written beside the first in a per-context table of C strings
@@ -5394,7 +5468,7 @@ Three things that will waste your time:
   with the first frame of its stack. **A new phase does not have to remember
   this**, which is the point; what it does mean is that a test deliberately
   provoking an error has to catch it.
-- **`tests/ide/Driver.js` is fifty-nine phases, and the phase is the scope.** It used
+- **`tests/ide/Driver.js` is sixty-eight phases, and the phase is the scope.** It used
   to be one 4000-line generator where every `const` shared one scope, so a name
   near the top collided with one added at the bottom and the suite died with
   `SyntaxError: invalid redefinition of lexical identifier` — three times in one
@@ -5460,6 +5534,13 @@ Copy a project to `/tmp` before driving it interactively — a stray drag plus a
 save will edit `examples/hello` for real.
 
 ## Test traps
+
+- **Output compared byte for byte must not be sorted by `Locale.Compare`.**
+  `bintana check` ordered ties by the machine's collation, and `es_AR`
+  ignores punctuation where the CI's `C` does not: a fixture written here
+  (`formtypes`) was red on the runner only, and another (`formenums`) passed
+  there by luck (2026-12-22). The tool sorts by code point now. Before
+  trusting an `expected.txt`, run the script once under `LC_ALL=C.UTF-8`.
 
 - **`tests/widgets` hung twice on Windows, cause unknown** (2026-11-24, two of
   about eight whole runs; the runner's timeout ended one, a person the other).
@@ -9764,6 +9845,16 @@ install are too short to be worth an interruption.
   (`ControlTree.setFilter`), which keeps it, folds it into `shape()` so a changed
   filter rebuilds and an edit does not, and skips what neither matches nor holds a
   match. A match keeps its subtree.
+- **Every control in the designer has a name**, because everything finds it by
+  one: the control tree's keys (`TreeView.Add` refuses an empty key, and the
+  tree stopped building), the grid's title, a rename, a handler, the agent
+  port's `control`. The palette and a paste name what they make; a `.form`
+  written by hand may not (`bintana-math-papper` had twelve nameless
+  `Separator`s), so `FormFiles.nameUnnamed` names those where `TabSet` reads
+  the file -- after the class, past what the file and the sibling `.js`'s
+  handlers hold -- and the tab is unsaved until they are written. A
+  synthetic key in the tree alone was tried (2026-12-16) and left every other
+  lookup by name blind to the control. `bintana check` warns of the same.
 - **The options buttons beside both filters are commands, never named items.**
   The project tree's is declared in `MainForm.form` (`BtnFtOptions`, `Menu` of
   `ActFt*` actions, popped by `BtnFtOptions_Click`); the control tree's is
@@ -11113,6 +11204,31 @@ did wrong, each fixed and asserted in `tests/ide` (the runtime's half is in
   `dirty = true` from outside (a recovered snapshot) means no depth is clean.
   The `menus` phase used to `ActSave` after undo-redo back to its save and
   hit a disabled command: it asserts the clean state now.
+- **A method declared twice in a class is the later one, and nothing says
+  so.** `ControlPort` had `describe(design, widget)` for `ide_state` and
+  gained a `describe(args)` for `ide_describe`; the second replaced the first,
+  and `ide_add_control` failed with `cannot read property 'trim' of
+  undefined` from a stack that pointed at the line before. `bintana check`
+  said nothing then; it says so now (`Names.twice`: a member declared again in
+  one class, a field beside a method of its name), in the project pass and as
+  you type.
+- **A rename is not a property assignment.** `Name` set on the widget leaves
+  `<Old>_Click` in the `.js` and the control answering nothing.
+  `Designer.renameRefusal` (the checks, as data) and `applyRename` (handlers
+  moved, form saved, undo cleared) are what `renameControl` is made of, for a
+  caller with no dialog -- the control port renames that way, and
+  `controledit` reads the `.js` after. Neither asks whether the name is a
+  runtime global (`Runtime.Globals()`), which the check pass refuses at load;
+  the port asks, the grid still does not.
+- **`restore` puts the surface back, not the history.** A caller that pushes,
+  tries and is refused -- the control port setting a value its setter refuses
+  -- would leave its push on the stack as a step that undoes nothing, and
+  would have thrown the redo away. `Designer.history()` and `rewind(history)`
+  keep and put back both stacks, the saved depth and the dirty mark. And
+  **`Designer.addControl` pushes its own step**: a caller that pushes before
+  it makes the first Ctrl+Z do nothing visible, so the port leaves the push to
+  it. `controledit` counts the stack around each refusal and undoes the
+  control in one step.
 - **A save rewrites the recovery snapshot** (`MainForm.afterSave` calls
   `Recovery.snapshot`). It waited for the tick, so a save and a kill within
   thirty seconds offered the pre-save form next time; `recovery` asserts it
@@ -11144,6 +11260,15 @@ did wrong, each fixed and asserted in `tests/ide` (the runtime's half is in
   used `TextArea`, which is no class: the multi-line one is `TextEditor`, and
   `Editor` is abstract. The `forms` phase's full form had the same
   `TextArea`, drawn as a stand-in without anyone noticing.)
+- **The grid asks the declared type where the value is not enough**
+  (`PropertyGrid.declares`, through `FormValues.returnsOf`). The editor was
+  chosen by what the control held, and `Shortcut -> string|string[]` holds
+  `""` until it is a list: no list button, so a second key could not be added
+  from the grid, and once a list, one key typed back was a `JSON.parse`
+  error. Now a field whose property declares `string[]` has the button, and
+  its text is the list when it starts with `[` and the text otherwise. The
+  `columns` phase drives both. The other editors stay chosen by value, which
+  `testPropertyTypes` holds to the declaration for every fresh control.
 - **A broken `project.btp` is said once per breakage** (`Manifest.update`,
   `broken` keyed by path and message). The class scan reads the manifest on
   every refresh and every save refreshes, so a `project.btp` typed broken in
@@ -11177,6 +11302,12 @@ did wrong, each fixed and asserted in `tests/ide` (the runtime's half is in
   changes a file on disk ends here", and a run is one: examples/ledger's PDF
   was not in the tree until something else refreshed it. `running`'s child
   writes a file and the tree is asked for it.
+- **A file written in code is not in the tree until `listFiles()` runs.**
+  `FormFiles.writeForm` writes both files and registers the source, but
+  `TabSet.open` resolves against the project tree; without the refresh it
+  answers "the tree has no forms/Dialog1.form". `FormFiles.createForm` already
+  refreshes, and the control port's `ide_new_form` had to learn it
+  (2026-12-04).
 - **The IDE is in front when its active form is `Focused`**
   (`MainForm.activeForm`). `Application.ActiveForm()` is GTK's
   `get_active_window`, the last window focused, and it stays the IDE's while
@@ -14154,6 +14285,17 @@ each rule below; read it before changing a level.
   `GSocket` and hands it to `soup_server_listen_socket`; `Url` reads
   `unix:<path>`; `Stop` and the finaliser unlink the file. Windows refuses at
   `Start`, and `SocketPath` is fixed before `Start` because the listener holds it.
+- **`HttpServer.Url` ends with `/`; a path is concatenated, not joined.**
+  `examples/dash` writes `${srv.Url}api/state`; `${srv.Url}/mcp` is
+  `http://…//mcp`, and a handler that compares `req.Path` to `/mcp` answers
+  `404 not here`. Measured by `lib/mcp` (2026-12-04); the library trims the
+  slash and appends `/mcp` once.
+- **A request's `Headers: { Host: … }` is what the server receives**, not
+  the URL's host: soup sends the caller's `Host:` and still connects to the
+  URL. That is how `tests/headless/projects/mcp` plays a DNS-rebound page
+  against `127.0.0.1` without a resolver (`rebound.example:<port>`, refused by
+  `lib/mcp`'s `Host` check; measured 2026-12-19). And the server's
+  `req.Headers` names arrive lower-case, `host` and `origin` included.
 - **What is at the path when it starts is asked, not guessed**
   (`bta_unix_clear_stale` in `bta_socket.c`, shared with `ServerSocket`). A
   live socket and a stale one look the same to `lstat`, but not to
@@ -17022,8 +17164,17 @@ member has, which the IDE's popup shows, which `api.json` carries, and which
  */
 ```
 
-A property's first line is its name alone (`/* Enabled`), or its name and an
-arrow; an event's goes above the class row, as its signature does. Write links
+A property's first line is its name and an arrow with **what it holds**
+(`/* Enabled -> boolean`); an event's goes above the class row, as its
+signature does. **A designable property must declare its type**: `boolean`,
+`number`, `string`, `X[]` for a list of X, `object`, a class (`Decimal`), and
+`a|b` for either (`Padding -> string|number`, `Shortcut -> string|string[]`,
+`Menu -> object[]|undefined`). It is the member's `Returns`; `bintana check`
+holds a `.form`'s values to it, and `tests/widgets`' `testPropertyTypes` holds
+it to the getter -- a property with none, or a fresh control whose value is not
+of it, fails there. Declare what the property can hold, not only what a fresh
+control answers: `Shortcut` answers `""` and holds a list too. A property
+written in JavaScript says it with `@returns {T}`. Write links
 from the root of the tree (`` `[Bytes](docs/llm/library.md#bytes)` ``): the text
 lands in pages in different directories. Then run `./tools/apijson.sh`, which
 `tests/api.sh` fails without -- and the row itself is written by `tools/docs.sh`
@@ -18205,7 +18356,7 @@ and a TagLib wrapper worked through.
 # Testing
 
 ```sh
-./tests/run.sh                          # all seven projects, 12962 assertions
+./tests/run.sh                          # all seven projects, 13203 assertions
 ./tests/run.sh widgets                  # one project
 ./tests/run.sh widgets record           # one test of it
 ./tests/run.sh ide designer             # one project, stopping after a phase of it
@@ -18370,7 +18521,7 @@ application's CI uses it.
 | `tests/markdown` | `lib/markdown`: what the parser makes of each block, the markup a paragraph is drawn as, the pictures (including the one that is not there), scrolling and `ScrollTo` (an assignment to `Scroll` raising no event and a key raising one), anchors in any script and deduplicated (`setup`, `setup-1`), a delimiter row with the wrong cell count not making a table, an intraword `_` closing nothing, a tab indenting a nested item, the export at the width it was asked for, and a pagination that cuts between blocks and never through one. **The selection and the links are asserted on the words and on the frame**: what a drag covers, what a double click takes, that the highlight is painted behind the text and that an export carries none, that a selection survives the column changing under it — which is what it is a pair of offsets for — and, for a link, that a click follows it, that a click past the words follows nothing, that a drag is not a click, and that an anchor nobody claimed scrolls. It also loads `examples/markdown/Guide.md`, so the library's shop window is read by something Margins that leave no room on the sheet are refused by `SavePdf` rather than hanging it, and a side that is not a finite number by the setter. |
 | `tests/qr` | `lib/qr`: the encoder against numbers from outside this code — the Reed-Solomon codewords of the standard's annex I example (`01234567` at 1-M) and of the "HELLO WORLD" 1-Q every tutorial walks through, the fifteen-bit format strings and the eighteen-bit version strings of its tables, the data capacities of table 7, and the famous 40-L limits (2953 bytes, 7089 digits, 4296 alphanumerics) at the boundary and one past it — plus the function patterns where the standard puts them, `Bytes` encoding to the same symbol as the text, the refusals, and the SVG and block-character outputs. **The masks the penalty rules choose for six inputs are pinned**, each checked against Project Nayuki's reference, because the zigzag and the wrong cells still make a well-formed symbol that does not scan: a rewrite of section 7.8.3 goes red instead of changing every code in silence. The view is asserted off `Canvas.Dump()` after a synchronous `Save()`: whole pixels a module, centred, black on white because the theme did not get a say, and one fill for all the dark modules |
 | `tests/xlsx` | `lib/xlsx`: a workbook written with one sheet of every kind of cell -- text (a postal code that stays text, kept spaces, an escaped `&`/`<`, a control character dropped), number, money (a `Decimal` by its digits), date (the serial plus the style that names the date format, which is the only thing that tells a date from text that shows the same), bool and an empty value that is no cell at all -- read back out of the parts with `Zip` and `Xml`, plus the refusals (a sheet's name, a value that is not its kind, a row wider than its columns) and that a refused write leaves no file. **The reader** is held to a workbook built by hand (`zipBuild`, shared strings, rich runs with a phonetic reading, a sheet whose file name is not its position, an absolute relationship target, absent rows and cells, cells with no `r`, the 1904 epoch, built-in and custom date formats, a hidden row and column, a merge and a formula) and to the round trip of what the writer wrote, with **the cell's own type**: a number is a number, a boolean is `true`, a date is text; `Merges`/`HiddenRows`/`HiddenColumns`/`Formulas`, `FillMerges`, `MaxRows`/`MaxColumns` and `Truncated`, a `Cancellable` that stops the read (and one that does not), `Sheets`, by-name and by-position `ReadSheet`, and the refusals (a sheet not there, an option it does not know, a zip that is not a workbook, a file that is not a zip, an OLE container named as one). A workbook **`soffice` produced** is read back when the machine has it -- shared strings and deflate that are not this repository's. The build without libxml2 is the other branch, where every verb refuses naming the package. `unzip -t` is the second opinion when the machine has it; the program that really opens a workbook is `ExampleExcel`'s `soffice` |
-| `tests/ide` | The IDE itself, driven the way a user drives it — including **Arrange in boxes** (`arrange`: a `Fixed` dialog read back as a grid of labels and fields, the editor that takes the height and a *Help … OK Cancel* row split at its gap, with nothing moved sideways, the names and handlers kept and one undo; a region wrapped where it was; overlapping controls refused; and `Arrange.plan` asked directly), **Preview** (`preview`: the dialog names the form, the chosen look reaches the child as `--form`/`--text-scale`/`--theme`/`--rtl` with `LANGUAGE=C` for *as written*, a preview is a child of its own and does not take over Run, Stop takes it away, and the look is remembered), **a project's own tests** (`tests`: New test writes `tests/<Name>Test.js` without doubling `Test`, Run tests fills the page one row per test with failures first, a failed row goes to its file and line, and Check does not ask for `tests/` to be in `sources`), **F1, the reference window and the tooltip** (`help`): which topic each of the three answers picks, that the runtime builds the page when the package is not installed, that the window lands on the member, that a link between two pages is followed, that Back goes back, and that a pointer resting on `File.Load` describes it and goes away — and **installing the project as a user application** (`apps`): the menu item, the dialog, the id a name slugs to, a `.desktop` entry or a Windows `.lnk` with the project's id, a rename that moves it instead of leaving two, and an uninstall that leaves nothing. The runner points `XDG_DATA_HOME` — and `APPDATA` on Windows — at a scratch directory, so the entry is not one anybody's menu will offer Three phases hold what the IDE writes back: `foreign` opens a Latin-1 `.js` and `.form` and drives every road that writes a tab -- save, save all, a source rewrite, a recovery snapshot and its restore, a reload -- asserting the bytes did not move (and that a UTF-8 file holding U+FFFD is an ordinary tab); `prefixes` renames `Btn` beside a `Btn_Ok` and back, so a handler is only ever its control's name plus one of its events; `background` renames a form and a class a form places while that tab is behind another, and saves it. The `git` phase also discards `data[1].json` beside `data1.json` (a path, not a glob) and an untracked folder, reads an `RM` record on both sides of the Changes window, and pushes a new branch with two remotes only after asking which. **The Changes page is driven through its own road**: the tree's two branches and one row per path, the tick of a file row staging and unstaging through `Git` (a file staged and edited again is one row whose letters say `MM`, a new file stays *unversioned* while it is ticked -- the branch changes at the commit and not at the tick -- an **untracked directory arrives as the files inside it** rather than as itself, and the **header's tick takes the whole branch in or out** with one click), *Add to .gitignore* writing the project's own file anchored and escaped so the ignored file leaves the list while its glob-ish neighbour stays, **and the reader's place kept by a refresh** -- the tree is updated in place, so the row a tick was made on is still selected, and the column widths and the scroll are the ones they were -- with the list and the commit box **a pane** whose divider moves the box (`ChangesSplit`, whose height the session remembers); and the same tick on a repository with **no commit yet**, where `git restore --staged` has no HEAD and unticking has to come back out with `git rm --cached`; `recovery` holds an offer nobody answered through a tick and a door out; `forms` deletes on a filesystem with no trash (faked) only after a second question, and says rather than throws when that delete fails. **And three later additions run through the phases they belong to**: `debug` drives the breakpoint dialog (the condition and the message read back out of the arm command, and run-to-cursor refused with nothing running), `goto` opens `Ctrl+T` over the project's symbols and chooses one, and `search` replaces -- the selected occurrence and then all of them -- while leaving a `.form` and a file that is not UTF-8 alone. **And the canvas wears the form's own design properties** (`projects`): `Spacing` as the gap, margin plus border plus padding as the one inset the grid, the outlines and the grips agree on -- a border left out of it puts the far grips two widths off -- a colour the form does not declare coming back off on undo, and a margin past the 1000 a `Padding` carries clamped instead of throwing the form out of the designer; and **a control bound to a command of the drawn form** (`nested`, `Mandos.form`): drawn as itself and not as a stand-in, wearing the command's label and icon by the loader's rule, bound to none of the IDE's commands, and saved with its `Action` and nothing it was lent; the property grid offering the drawn form's commands for `Action` and showing a lent label as a placeholder whose tooltip names the command; and **the command editor** (`ActionForm`, driven from *Form > Edit commands...*): refusing to delete a command in use or to take a name the form already has, a rename carried to the controls and into the code, and undo bringing back the commands with the labels they lend; and a component stand-in hidden by `Visible: false` (`forms`), from the grid and from the file, reopened from a closed tab.; and **the pages of a page container** (`pages`): picking a control on a hidden page shows it, two levels deep and in a switcher with no strip; the design bar's previous and next (off where there is no page to go to), `Ctrl+Page Up/Down` and a click on a real tab or a switcher's button show and select a page, a press on a tab that moves drags the container on the page it was on, and nothing is drawn over the canvas for any of it; none of it is an edit, `properties.Current` stays the page the form opens on while `design.Current` keeps the page looked at, the initial page follows its page through a reorder, the grid's `Current` is the pages by name and choosing one is an undoable edit, and the drawn containers are named `Tabs` and `SideTabs` so a drawing running the IDE's own handlers would show; a page's *Tab* row renames its tab and the tree names it by it, and *Add page* is offered inside a page container and not outside one -- while `projects` holds a new page container arriving with two pages and the palette filling the page on screen, and a new `Split` arriving with two halves drawn on either side of a divider in the middle. `columns` drives the column dialog through the property grid's own button: the cell kinds are the runtime's (`Columns.Editor`), a rename leaves an old `Editable: true` alone, a kind with no option is written as its name and one with options as an object, a link turned into a `Combo` stops being a link, and what the runtime refuses -- a `Min` above the `Max` -- keeps the dialog open with the runtime's own sentence. `records` drives the record editor the same way: a `.record` written into the project appears under its own category, selecting it opens no tab and says in the bar what the double click does, the dialog opens on the class, its naming and its fields in order, a row picks and edits through the controls (a `max` typed reaches the row; a kind change shuts and drops what the new kind does not take), **an option the dialog does not show (`attribute`) survives OK**, what it writes is the file (`Field.Spec`'s sentence keeps a duplicated name and the runtime's refusals out), and Cancel writes nothing. **And `session` holds the window's own furniture**: the size, the dividers, the fold, and the View menu -- the three toggles, the two panels' own choices (views and pages), the editor's line numbers, wrap and syntax theme, and the three *Focus* commands -- with what is away written into `session.window` and read back, and a window resized while the bottom panel is away asserted not to spend that room on it. **`debug` holds the debugger's IDE half** -- the breakpoint dialog's condition, message and hit count (a count that is not one keeps the dialog open), the value of a name under the pointer while stopped (asked of the program, never logged, dropped when the pointer moved), the Breakpoints page (a real cell edit switching one off, hollow in the gutter and cleared on the running program, Enable all, the passes arriving, Remove all), the session keeping breakpoints and watches, a twin project with a file of the same path opening with none of this project's breakpoints, and **a real debugged test run** -- *Debug tests* with the caret in a test method runs that test alone under `--debug`, stops on its breakpoint, carries on, and fills the Tests page; stopped there, `HotSwap.Plan`'s cases and a save taken by the running program (the method it is stopped in told it finishes with its old code) and a field refused on its line, in Problems and in the tab. **`modules` holds the unresolved names** (`Names.unresolved`): a misspelt export with the one name it was close to, a module's private name naming the file that keeps it, a script's top-level name, a runtime name and a use behind `typeof` left alone, the word under the caret not reported, and the live pass's row in Problems and underline at each word's column. **`data` drives the connection dialog** (`ConnectionForm`) through *Edit connection...* and *File > New connection...*: what the path leads to, a missing database left uncreated by looking, Cancel, a key the dialog does not show kept on OK, and a new name refused for a dot, for being taken and for being empty; and **`settings` the project dialog's accessibility box** -- an untouched box writes no word, *nothing* writes `off`, and the default takes the word out.; a handler written into a long, closed `.js` opens with the new method on screen (`handlers`), a control added to a keypad grid takes its cell like its neighbours and the palette and the control tree scroll the canvas to what they select (`forms`), and Update translations answers with a Toast or, with something to do, a Message (`strings`), and with no folder chosen new projects and example copies go in `~/Bintana`, made the first time (`welcome`); the palette finds the room beside a narrow control (`forms`), and no message in an example is two literals joined (`strings`); a form with two library components opens and a click selects the component (`forms`), opening a project empties the Tests page (`tests`), and every library with prose carries its own Spanish catalogue (`strings`); a Button from the palette on a full form hides no other (`forms`), undoing back to the save leaves the form clean and offers no recovery (`palette`, and `menus` asserts it where it used to save), a save takes the recovery snapshot at once (`recovery`), a component stand-in in a box is saved with no size nobody gave it and the grid offers no `Designing` (`projects`), and Update translations counts what each catalogue has left while every example with `po/es.po` translates all its prose (`strings`); a list of strings edited one item per line through the field's button, as one undo entry (`columns`), a broken `project.btp` warned about once (`settings`), and the last tree's selected catalogue forgotten when a project opens (`tests`); and **every example's form is what the designer would save** (`exampleforms`: each example copied, opened, and each form serialised as Save writes it and compared with the file, a differing one left beside the run as the text to put in `examples/`) |
+| `tests/ide` | The IDE itself, driven the way a user drives it — including **Arrange in boxes** (`arrange`: a `Fixed` dialog read back as a grid of labels and fields, the editor that takes the height and a *Help … OK Cancel* row split at its gap, with nothing moved sideways, the names and handlers kept and one undo; a region wrapped where it was; overlapping controls refused; and `Arrange.plan` asked directly), **Preview** (`preview`: the dialog names the form, the chosen look reaches the child as `--form`/`--text-scale`/`--theme`/`--rtl` with `LANGUAGE=C` for *as written*, a preview is a child of its own and does not take over Run, Stop takes it away, and the look is remembered), **a project's own tests** (`tests`: New test writes `tests/<Name>Test.js` without doubling `Test`, Run tests fills the page one row per test with failures first, a failed row goes to its file and line, and Check does not ask for `tests/` to be in `sources`), **F1, the reference window and the tooltip** (`help`): which topic each of the three answers picks, that the runtime builds the page when the package is not installed, that the window lands on the member, that a link between two pages is followed, that Back goes back, and that a pointer resting on `File.Load` describes it and goes away — and **installing the project as a user application** (`apps`): the menu item, the dialog, the id a name slugs to, a `.desktop` entry or a Windows `.lnk` with the project's id, a rename that moves it instead of leaving two, and an uninstall that leaves nothing. The runner points `XDG_DATA_HOME` — and `APPDATA` on Windows — at a scratch directory, so the entry is not one anybody's menu will offer Three phases hold what the IDE writes back: `foreign` opens a Latin-1 `.js` and `.form` and drives every road that writes a tab -- save, save all, a source rewrite, a recovery snapshot and its restore, a reload -- asserting the bytes did not move (and that a UTF-8 file holding U+FFFD is an ordinary tab); `prefixes` renames `Btn` beside a `Btn_Ok` and back, so a handler is only ever its control's name plus one of its events; `background` renames a form and a class a form places while that tab is behind another, and saves it. The `git` phase also discards `data[1].json` beside `data1.json` (a path, not a glob) and an untracked folder, reads an `RM` record on both sides of the Changes window, and pushes a new branch with two remotes only after asking which. **The Changes page is driven through its own road**: the tree's two branches and one row per path, the tick of a file row staging and unstaging through `Git` (a file staged and edited again is one row whose letters say `MM`, a new file stays *unversioned* while it is ticked -- the branch changes at the commit and not at the tick -- an **untracked directory arrives as the files inside it** rather than as itself, and the **header's tick takes the whole branch in or out** with one click), *Add to .gitignore* writing the project's own file anchored and escaped so the ignored file leaves the list while its glob-ish neighbour stays, **and the reader's place kept by a refresh** -- the tree is updated in place, so the row a tick was made on is still selected, and the column widths and the scroll are the ones they were -- with the list and the commit box **a pane** whose divider moves the box (`ChangesSplit`, whose height the session remembers); and the same tick on a repository with **no commit yet**, where `git restore --staged` has no HEAD and unticking has to come back out with `git rm --cached`; `recovery` holds an offer nobody answered through a tick and a door out; `forms` deletes on a filesystem with no trash (faked) only after a second question, and says rather than throws when that delete fails. **And three later additions run through the phases they belong to**: `debug` drives the breakpoint dialog (the condition and the message read back out of the arm command, and run-to-cursor refused with nothing running), `goto` opens `Ctrl+T` over the project's symbols and chooses one, and `search` replaces -- the selected occurrence and then all of them -- while leaving a `.form` and a file that is not UTF-8 alone. **And the canvas wears the form's own design properties** (`projects`): `Spacing` as the gap, margin plus border plus padding as the one inset the grid, the outlines and the grips agree on -- a border left out of it puts the far grips two widths off -- a colour the form does not declare coming back off on undo, and a margin past the 1000 a `Padding` carries clamped instead of throwing the form out of the designer; and **a control bound to a command of the drawn form** (`nested`, `Mandos.form`): drawn as itself and not as a stand-in, wearing the command's label and icon by the loader's rule, bound to none of the IDE's commands, and saved with its `Action` and nothing it was lent; the property grid offering the drawn form's commands for `Action` and showing a lent label as a placeholder whose tooltip names the command; and **the command editor** (`ActionForm`, driven from *Form > Edit commands...*): refusing to delete a command in use or to take a name the form already has, a rename carried to the controls and into the code, and undo bringing back the commands with the labels they lend; and a component stand-in hidden by `Visible: false` (`forms`), from the grid and from the file, reopened from a closed tab.; and **the pages of a page container** (`pages`): picking a control on a hidden page shows it, two levels deep and in a switcher with no strip; the design bar's previous and next (off where there is no page to go to), `Ctrl+Page Up/Down` and a click on a real tab or a switcher's button show and select a page, a press on a tab that moves drags the container on the page it was on, and nothing is drawn over the canvas for any of it; none of it is an edit, `properties.Current` stays the page the form opens on while `design.Current` keeps the page looked at, the initial page follows its page through a reorder, the grid's `Current` is the pages by name and choosing one is an undoable edit, and the drawn containers are named `Tabs` and `SideTabs` so a drawing running the IDE's own handlers would show; a page's *Tab* row renames its tab and the tree names it by it, and *Add page* is offered inside a page container and not outside one -- while `projects` holds a new page container arriving with two pages and the palette filling the page on screen, and a new `Split` arriving with two halves drawn on either side of a divider in the middle. `columns` drives the column dialog through the property grid's own button: the cell kinds are the runtime's (`Columns.Editor`), a rename leaves an old `Editable: true` alone, a kind with no option is written as its name and one with options as an object, a link turned into a `Combo` stops being a link, and what the runtime refuses -- a `Min` above the `Max` -- keeps the dialog open with the runtime's own sentence. `records` drives the record editor the same way: a `.record` written into the project appears under its own category, selecting it opens no tab and says in the bar what the double click does, the dialog opens on the class, its naming and its fields in order, a row picks and edits through the controls (a `max` typed reaches the row; a kind change shuts and drops what the new kind does not take), **an option the dialog does not show (`attribute`) survives OK**, what it writes is the file (`Field.Spec`'s sentence keeps a duplicated name and the runtime's refusals out), and Cancel writes nothing. **And `session` holds the window's own furniture**: the size, the dividers, the fold, and the View menu -- the three toggles, the two panels' own choices (views and pages), the editor's line numbers, wrap and syntax theme, and the three *Focus* commands -- with what is away written into `session.window` and read back, and a window resized while the bottom panel is away asserted not to spend that room on it. **`debug` holds the debugger's IDE half** -- the breakpoint dialog's condition, message and hit count (a count that is not one keeps the dialog open), the value of a name under the pointer while stopped (asked of the program, never logged, dropped when the pointer moved), the Breakpoints page (a real cell edit switching one off, hollow in the gutter and cleared on the running program, Enable all, the passes arriving, Remove all), the session keeping breakpoints and watches, a twin project with a file of the same path opening with none of this project's breakpoints, and **a real debugged test run** -- *Debug tests* with the caret in a test method runs that test alone under `--debug`, stops on its breakpoint, carries on, and fills the Tests page; stopped there, `HotSwap.Plan`'s cases and a save taken by the running program (the method it is stopped in told it finishes with its old code) and a field refused on its line, in Problems and in the tab. **`modules` holds the unresolved names** (`Names.unresolved`): a misspelt export with the one name it was close to, a module's private name naming the file that keeps it, a script's top-level name, a runtime name and a use behind `typeof` left alone, the word under the caret not reported, and the live pass's row in Problems and underline at each word's column, a member declared twice in a class and a script's name a library exports. **`data` drives the connection dialog** (`ConnectionForm`) through *Edit connection...* and *File > New connection...*: what the path leads to, a missing database left uncreated by looking, Cancel, a key the dialog does not show kept on OK, and a new name refused for a dot, for being taken and for being empty; and **`settings` the project dialog's accessibility box** -- an untouched box writes no word, *nothing* writes `off`, and the default takes the word out.; a handler written into a long, closed `.js` opens with the new method on screen (`handlers`), a control added to a keypad grid takes its cell like its neighbours and the palette and the control tree scroll the canvas to what they select (`forms`), and Update translations answers with a Toast or, with something to do, a Message (`strings`), and with no folder chosen new projects and example copies go in `~/Bintana`, made the first time (`welcome`); the palette finds the room beside a narrow control (`forms`), and no message in an example is two literals joined (`strings`); a form with two library components opens and a click selects the component (`forms`), opening a project empties the Tests page (`tests`), and every library with prose carries its own Spanish catalogue (`strings`); a Button from the palette on a full form hides no other (`forms`), undoing back to the save leaves the form clean and offers no recovery (`palette`, and `menus` asserts it where it used to save), a save takes the recovery snapshot at once (`recovery`), a component stand-in in a box is saved with no size nobody gave it and the grid offers no `Designing` (`projects`), and Update translations counts what each catalogue has left while every example with `po/es.po` translates all its prose (`strings`); a list of strings edited one item per line through the field's button, as one undo entry, and a `Shortcut` that is still text given the button by its declared type and taking one key typed back over a list (`columns`), a broken `project.btp` warned about once (`settings`), and the last tree's selected catalogue forgotten when a project opens (`tests`); **who may drive the IDE from outside** (`control`: a `ControlPort` on a port the system picks, asked over HTTP -- no token is `401`, a page's `Origin` is `403` even with the token, the token kept in `control-token` is read back by a second start and reaches `ide_state`, which names the project this IDE has open and answers as `structuredContent`, the tools published with their read-only and destructive hints, and a call missing `type` refused by the schema, and the `--control` argument told from the project path it might look like), **and the editing tools over that port** (`controledit`: a form of its own made with `ide_new_form`, a control added on the live canvas while the `.form` keeps its bytes, a refused value, an unknown property, values of the wrong type or outside a property's list (`"false"` and `0` for a boolean, `"120"` for a width, `Middle`, the form's own, one given to `ide_add_control`) refused before the setter with `bintana check`'s sentence, and a taken name each leaving the undo stack as it was, the whole call one undo step, `ide_save` and the `.form` read back, a handler and its body in the editor before the `.js`, a rename through `ide_set_properties` moving the handler in the `.js` and refusing a runtime global and a non-identifier, `ide_check` seen held while `bintana check` runs and answered `exit <code>` when it exits, and the form deleted after), **and the rest of what an agent needs** (`controltools`: the palette's classes, a class described with each property's text and values and each event's arguments, two properties set as one undo step and a refused pair putting back both, a control read as the form holds it, undo, redo, select, delete and undo again, the canvas as a PNG, a file read by name without switching tabs, one exact edit as one step of the editor's undo and the zero- and many-match refusals, a whole file set and a deletion, a syntax error the edit made named by `ide_problems` and gone once put right, the suite's program run to its exit with its output and code, then a project made by `ide_new_project` whose form runs until `ide_stop` ends it, and back to the suite's project), **the Agent access window** (`agentform`: opened from Edit, one per IDE, the box opening the port on a number the system picks, the address and token it shows reaching the server and written into a client configuration, a refused call listed and in Output while a read is only listed, a new token refusing the old one at once on the same address, the token turned off -- a client with no Authorization let in on the same address, a web page still refused, the configuration with no headers, the choice remembered -- and on again refusing at once, and nothing answering once the box is unticked); and **every example's form is what the designer would save** (`exampleforms`: each example copied, opened, and each form serialised as Save writes it and compared with the file, a differing one left beside the run as the text to put in `examples/`) |
 
 **The Git view is a tab** (`git` phase): double-clicking a changed file in the
 side panel opens its diff in the tab; **History is the side panel's page beside
@@ -18421,7 +18572,7 @@ it came from. It was added the day a window shipped throwing six of them into a
 run that said *0 failed*: every assertion the phase made was true, and the
 window was broken.
 
-`tests/ide` is fifty-nine **phases**, each a generator with a scope of its own,
+`tests/ide` is sixty-eight **phases**, each a generator with a scope of its own,
 listed in `PHASES` at the bottom of `Driver.js`. `./tests/run.sh ide <name>` runs
 every phase up to and including the last one whose name contains `<name>`:
 
@@ -19142,6 +19293,38 @@ tests/headless/projects/methodread`, in both hosts: `Printer.Names.length`, an
 index, a `for…of` over it -- and not the call, the method handed on
 (`map(Text.EscapeMarkup)`), its own `call`, or a property.
 
+**A `.form` value that is not one of its property's values is an error** in
+`bintana check tests/headless/projects/formenums`, both hosts the same lines
+and exit 1: a word the setter refuses (`HAlign: "Middle"`), a number
+(`VAlign: 2`), the form's own `Cursor`, `Label.Alignment: "Justify"`
+(which the setter once made `Left` without a word), and another case
+(`"center"`, `"horizontal"`) with the spelling to write -- and nothing for a right value. With the rule
+taken out of `Check.form`, both hosts fail it.
+
+**A `.form` value of the wrong type is an error** in `bintana check
+tests/headless/projects/formtypes`, both hosts the same lines and exit 1: a
+word and the text of a number for a number, `true` for a width, `"false"` and
+`1` for a boolean, a number and `null` for text, a word and a list of numbers
+for a list of texts, `true` for a Decimal -- each saying what to write -- and
+nothing for every shape a property declares (`Padding: 12`, a list of
+`Shortcut`s, `Ratio: 1.5`, a Decimal as its text). The declarations themselves
+are held to the getter by `tests/widgets`' `testPropertyTypes`: every
+designable property of every class that can be built declares a type, and a
+fresh control's value is of it. `testEnumCase` holds the setters to one rule
+about case: every list of words whose own spelling round-trips (152) takes
+another case and answers the list's spelling, but `SourceEditor`'s `Theme`
+and `Language`, which are GtkSourceView's ids.
+
+**A control with no name is a warning** in `bintana check
+tests/headless/projects/formnames`, both hosts the same lines, exit 0 and 1
+under `--strict`: one at the top and two inside a panel, each by its place in
+the file (`children[2].children[1]`), and not a menu, which needs no name. The
+IDE's `subclass` phase opens such a form and finds every control named --
+after its class, past a `Separator1_Click` the `.js` already had -- each with
+its row in the control tree, the tab unsaved, and the names in the file once
+saved; without `FormFiles.nameUnnamed` the tree's `TreeView.Add` throws on
+the empty key.
+
 **What the language lacks or renamed is named**, before a run and during one.
 `bintana check tests/headless/projects/retired` gives one line per row of
 `Runtime.Replacements` the fixture uses -- a bare call, a call through a
@@ -19152,6 +19335,16 @@ the same lines. `tests/headless/projects/renamed` makes one mistake per run,
 uncaught, and the error report names the new spelling for a global's member,
 for one of `Object`'s and, by the member alone, for a toast's; a member nobody
 renamed keeps the engine's sentence and gets no hint.
+
+**What JavaScript takes in silence is named too.**
+`bintana check tests/headless/projects/clash`, from both hosts, gives a
+method declared twice in one class (the later replaces the earlier, which is
+never reached) and a script's function named like an export of `lib/mcp`,
+which the project `uses` -- the run stops at load with `cannot define
+variable`. Both cost an afternoon before either was a rule. `tests/ide`'s
+`modules` phase asks the same two of the IDE's `Names`: a getter with its
+setter and a static beside a method are not reported, a field beside a
+method says the field wins, and a module's top level is not asked.
 
 **The drawing plugin spike** is built and run in the same script: a temporary
 `drawing.so` carrying cairo draws a PDF, and the script prints its time beside
@@ -19232,6 +19425,40 @@ run it and their stdout must match; the run ends by itself when nothing is
 owed an answer, so the core's loop is what is asked, and a `CRITICAL` on its
 stderr is a failure. With `bta_http_init` taken out of the core the block goes
 red on `Http is not defined`.
+
+**`lib/mcp` speaks MCP over HTTP and stdio, with a token, Origin and Host refused, held calls, versions and the SSE fallback**:
+`tests/headless/projects/mcp` starts an `McpServer` on an ephemeral loopback
+port in the same process and calls it with `Http.Post` -- `initialize`,
+`tools/list`, a tool that answers and one that throws, an unknown tool, a
+notification (`202`), a batch, a wrong token (`401`), the
+`text/event-stream` fallback; **held calls** (`McpCall.Hold`) answered and
+failed from a timer, one past its 100 ms with the error naming the tool and
+the `Answer` after it saying `false`, one answered before its handler
+returned, `Answer` without `Hold` refused, and a batch that waits for its held
+call and keeps its order; `initialize` keeping a version it speaks and
+offering its newest for one it does not, and an `MCP-Protocol-Version` it
+never offered answered `400`; **a server with no `Token`** answering a client
+that sends no `Authorization` (or any), running its tools, and still refusing
+a page's `Origin` and a `Host` that is not loopback; never offered answered `400`; **stdio**: the project starting itself again
+with `--stdio` as a child, a session on its stdin -- `initialize`, a tool, a
+held call refused with the reason, the schema checked -- and only JSON lines
+out until stdin ends; never offered answered `400`; **the schema checked before the handler** -- a
+missing argument, a wrong type, a value outside an `enum`, an argument the
+schema does not have, a fraction for an integer, a nested missing key and a
+wrong array item, each refused naming the place, and the call that fits
+running once after seven that did not; a tool's options published as its
+`title` and `annotations` and nothing it did not say; an object answered as
+`structuredContent` with its JSON still the text, an array only as text, and
+`McpServer.Image` as image content alone and beside a caption; a page's `Origin` (`403` with the right token,
+`200` when it is in `Origins`) and a DNS-rebound `Host:` (`403`, while
+`localhost:<port>` is `200`). It is a `main`, so the core runs it; a build
+with no libsoup says so and `tests/headless.sh` accepts that answer, and
+anything short of the last assertion is a failure. With the `Origin`/`Host`
+check taken out, the three refusals go red; with a held call answered empty
+at once, the echoed version and no header check, six assertions do; with no
+schema check, no annotations, no `structuredContent` and no image content,
+eleven do. A step whose answer lacks the shape it reads is a `FAIL` that
+names the throw, not a run that stops until the 20 s guard.
 
 **`Painter.Color` reads the same colours in both hosts**:
 `tests/headless/projects/colors` assigns seventy-eight strings, draws each that
