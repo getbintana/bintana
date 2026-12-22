@@ -184,13 +184,19 @@ function main() {
             Console.WriteLine(`fixed ${fixed} accessibility row${fixed === 1 ? "" : "s"}`);
     }
 
-    /* Worst first, then by place, and the same order in both spellings. The
-     * panel's order, so a shell and the IDE read the list the same way. */
+    /* Worst first, then by place, and the same order in both spellings.
+     * **By code point, not by `Locale.Compare`**: this output is compared
+     * byte for byte by CI and by `tests/headless.sh`, and a collation is the
+     * machine's -- `es_AR` ignores punctuation and `C` does not, so
+     * `Items is [1,2]` and `Items is "one, two"` came out in either order
+     * and the fixture was red on the runner only. The IDE's panel, read by a
+     * person, keeps the person's collation. */
     const rank = { Error: 0, Warning: 1, Info: 2 };
+    const ordinal = (a, b) => a < b ? -1 : a > b ? 1 : 0;
     found.sort((a, b) => (rank[a.kind] - rank[b.kind]) ||
-                         Locale.Compare(a.file, b.file) ||
+                         ordinal(a.file, b.file) ||
                          (a.line - b.line) ||
-                         Locale.Compare(a.text, b.text));
+                         ordinal(a.text, b.text));
 
     let errors = 0, warnings = 0, infos = 0;
 

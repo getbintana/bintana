@@ -5,6 +5,6 @@ forms/MainForm.form:0: error: DecimalBox.Value is true, which is not a number or
 forms/MainForm.form:0: error: Form.Resizable is "false", not true or false: the run takes any other value by its truth, and this one would be true (the form)
 forms/MainForm.form:0: error: Label.Text is 5, which is not text: write "5" -- some setters refuse anything else (LblText)
 forms/MainForm.form:0: error: Label.Wrap is 1, not true or false: the run takes any other value by its truth, and this one would be true (LblText)
-forms/MainForm.form:0: error: ListBox.Items is [1,2], which is not a list of texts (LstNumbers)
 forms/MainForm.form:0: error: ListBox.Items is "one, two", which is not a list of texts (LstItems)
+forms/MainForm.form:0: error: ListBox.Items is [1,2], which is not a list of texts (LstNumbers)
 forms/MainForm.form:0: error: TextBox.Text is null, which is not text (TxtNull)

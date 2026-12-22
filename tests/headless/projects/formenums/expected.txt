@@ -1,6 +1,6 @@
 forms/MainForm.form:0: error: Form.Cursor is "Pointer", which is not one of its values: the 28 that Widget.PropertyOptions("Form", "Cursor") lists (the form)
 forms/MainForm.form:0: error: Label.Alignment is "Justify", which is not one of its values: "Left", "Center", "Right" (LblIgnored)
-forms/MainForm.form:0: error: Label.HAlign is "center": write "Center", the spelling the list has and a save writes (LblCase)
 forms/MainForm.form:0: error: Label.HAlign is "Middle", which is not one of its values: "Auto", "Start", "End", "Center", "Fill" (LblWrong)
+forms/MainForm.form:0: error: Label.HAlign is "center": write "Center", the spelling the list has and a save writes (LblCase)
 forms/MainForm.form:0: error: Label.VAlign is 2, which is not one of its values: "Auto", "Start", "End", "Center", "Fill" (LblNumber)
 forms/MainForm.form:0: error: Panel.Arrangement is "horizontal": write "Horizontal", the spelling the list has and a save writes (PnlRow)

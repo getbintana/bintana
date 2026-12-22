@@ -464,6 +464,13 @@ save will edit `examples/hello` for real.
 
 ## Test traps
 
+- **Output compared byte for byte must not be sorted by `Locale.Compare`.**
+  `bintana check` ordered ties by the machine's collation, and `es_AR`
+  ignores punctuation where the CI's `C` does not: a fixture written here
+  (`formtypes`) was red on the runner only, and another (`formenums`) passed
+  there by luck (2026-12-22). The tool sorts by code point now. Before
+  trusting an `expected.txt`, run the script once under `LC_ALL=C.UTF-8`.
+
 - **`tests/widgets` hung twice on Windows, cause unknown** (2026-11-24, two of
   about eight whole runs; the runner's timeout ended one, a person the other).
   Both times the log was lost: the output went through a `grep` that waits for
