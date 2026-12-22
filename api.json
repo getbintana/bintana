@@ -19167,7 +19167,7 @@
           "Params": 0,
           "Signature": "()",
           "Returns": "object[]",
-          "Doc": "every installed dictionary as `{ Code, Name, Group }`, where `Code` is what `Language` and the optional `language` arguments take. What a language menu is built from; the order is the provider's",
+          "Doc": "every installed dictionary as `{ Code, Name, Group }`, where `Code` is what `Language` and the optional `language` arguments take. What a language menu is built from; the order is the provider's. **The one in use is always there when `Available` is true**: libspelling below 0.4.5 lists none under `LANGUAGE=C`, and then that one is the list, named by its code",
           "Native": true
         },
         {

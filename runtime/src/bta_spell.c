@@ -717,16 +717,43 @@ static void spell_push_language(JSContext *ctx, JSValue array, guint index,
     JS_SetPropertyUint32(ctx, array, index, object);
 }
 
+/*
+ * **The dictionary in use is listed even when libspelling leaves it out.**
+ * Below 0.4.5 its Enchant provider lists a dictionary only when ICU can name
+ * it in the first of `g_get_language_names()`, and it took ICU's *warning* for
+ * a failure (`status == U_ZERO_ERROR`, made `U_SUCCESS (status)` in 0.4.5):
+ * under `C` -- a CI runner, `LANGUAGE=C` -- every name is a warning, so
+ * Ubuntu 24.04's 0.2.0 listed nothing while `en_US` was installed, in use and
+ * checking words. A program that builds its menu from `Languages` then had
+ * no language and an `Available` of `true`. The list cannot be rebuilt from
+ * here, but the one dictionary the checker holds is known, so it is added,
+ * named by its code. docs/issues/UPSTREAM-libspelling-unnamed-languages.md.
+ */
+static void spell_push_in_use(JSContext *ctx, JSValue array, guint index,
+                              GHashTable *listed)
+{
+    SpellingChecker *checker = spell_default_checker();
+    const char      *code    = checker ? spelling_checker_get_language(checker)
+                                       : NULL;
+
+    if (code == NULL || *code == '\0' || g_hash_table_contains(listed, code) ||
+        !spelling_provider_supports_language(spell.provider, code))
+        return;
+    spell_push_language(ctx, array, index, code, code, "");
+}
+
 static JSValue spell_languages(JSContext *ctx, JSValueConst this_val,
                                int argc, JSValueConst *argv)
 {
-    JSValue array = JS_NewArray(ctx);
-    guint   index = 0;
+    JSValue     array = JS_NewArray(ctx);
+    guint       index = 0;
+    GHashTable *listed;
 
     (void)this_val; (void)argc; (void)argv;
     spell_state_init();
     if (spell.provider == NULL)
         return array;
+    listed = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
 
 #if SPELLING_CHECK_VERSION(0,3,0)
     {
@@ -744,6 +771,9 @@ static JSValue spell_languages(JSContext *ctx, JSValueConst this_val,
                                     spelling_language_get_code(language),
                                     spelling_language_get_name(language),
                                     spelling_language_get_group(language));
+                if (spelling_language_get_code(language))
+                    g_hash_table_add(listed,
+                                     g_strdup(spelling_language_get_code(language)));
                 g_object_unref(language);
             }
             g_object_unref(model);
@@ -761,11 +791,16 @@ static JSValue spell_languages(JSContext *ctx, JSValueConst this_val,
                                     spelling_language_info_get_code(language),
                                     spelling_language_info_get_name(language),
                                     spelling_language_info_get_group(language));
+                if (spelling_language_info_get_code(language))
+                    g_hash_table_add(listed,
+                                     g_strdup(spelling_language_info_get_code(language)));
             }
             g_ptr_array_unref(languages);
         }
     }
 #endif
+    spell_push_in_use(ctx, array, index, listed);
+    g_hash_table_destroy(listed);
     return array;
 }
 
@@ -1244,7 +1279,10 @@ static const JSCFunctionListEntry spell_props[] = {
     /* Languages() -> object[]
      *   every installed dictionary as `{ Code, Name, Group }`, where `Code`
      *   is what `Language` and the optional `language` arguments take. What a
-     *   language menu is built from; the order is the provider's
+     *   language menu is built from; the order is the provider's. **The one
+     *   in use is always there when `Available` is true**: libspelling below
+     *   0.4.5 lists none under `LANGUAGE=C`, and then that one is the list,
+     *   named by its code
      */
     JS_CFUNC_DEF("Languages", 0, spell_languages),
     /* Supports(language) -> boolean

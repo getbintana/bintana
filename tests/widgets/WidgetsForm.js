@@ -15832,6 +15832,16 @@ class Form1 extends Form {
               Widget.PropertyNames("Editor").includes("SpellLanguage"));
 
         const languages = Spell.Languages();
+        /* Asked before the early return, so a machine with no listed
+         * dictionary still holds it: Ubuntu 24.04's libspelling 0.2.0 listed
+         * nothing under `C` while `en_US` was in use, `Available` was true,
+         * and this test went quiet as "no dictionary installed" on the very
+         * runner that had one (docs/issues/UPSTREAM-libspelling-unnamed-
+         * languages.md). The runtime lists the dictionary in use itself. */
+        check("a dictionary in use is listed",
+              !Spell.Available || languages.some((l) => l.Code === Spell.Language),
+              `Available ${Spell.Available}, Language ${JSON.stringify(Spell.Language)}, ` +
+              `${languages.length} listed`);
         if (!languages.length) {
             Console.WriteLine("spell: no dictionary installed; surface only");
             return;
