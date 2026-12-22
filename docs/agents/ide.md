@@ -1828,6 +1828,31 @@ did wrong, each fixed and asserted in `tests/ide` (the runtime's half is in
   `dirty = true` from outside (a recovered snapshot) means no depth is clean.
   The `menus` phase used to `ActSave` after undo-redo back to its save and
   hit a disabled command: it asserts the clean state now.
+- **A method declared twice in a class is the later one, and nothing says
+  so.** `ControlPort` had `describe(design, widget)` for `ide_state` and
+  gained a `describe(args)` for `ide_describe`; the second replaced the first,
+  and `ide_add_control` failed with `cannot read property 'trim' of
+  undefined` from a stack that pointed at the line before. `bintana check`
+  said nothing then; it says so now (`Names.twice`: a member declared again in
+  one class, a field beside a method of its name), in the project pass and as
+  you type.
+- **A rename is not a property assignment.** `Name` set on the widget leaves
+  `<Old>_Click` in the `.js` and the control answering nothing.
+  `Designer.renameRefusal` (the checks, as data) and `applyRename` (handlers
+  moved, form saved, undo cleared) are what `renameControl` is made of, for a
+  caller with no dialog -- the control port renames that way, and
+  `controledit` reads the `.js` after. Neither asks whether the name is a
+  runtime global (`Runtime.Globals()`), which the check pass refuses at load;
+  the port asks, the grid still does not.
+- **`restore` puts the surface back, not the history.** A caller that pushes,
+  tries and is refused -- the control port setting a value its setter refuses
+  -- would leave its push on the stack as a step that undoes nothing, and
+  would have thrown the redo away. `Designer.history()` and `rewind(history)`
+  keep and put back both stacks, the saved depth and the dirty mark. And
+  **`Designer.addControl` pushes its own step**: a caller that pushes before
+  it makes the first Ctrl+Z do nothing visible, so the port leaves the push to
+  it. `controledit` counts the stack around each refusal and undoes the
+  control in one step.
 - **A save rewrites the recovery snapshot** (`MainForm.afterSave` calls
   `Recovery.snapshot`). It waited for the tick, so a save and a kill within
   thirty seconds offered the pre-save form next time; `recovery` asserts it
@@ -1892,6 +1917,12 @@ did wrong, each fixed and asserted in `tests/ide` (the runtime's half is in
   changes a file on disk ends here", and a run is one: examples/ledger's PDF
   was not in the tree until something else refreshed it. `running`'s child
   writes a file and the tree is asked for it.
+- **A file written in code is not in the tree until `listFiles()` runs.**
+  `FormFiles.writeForm` writes both files and registers the source, but
+  `TabSet.open` resolves against the project tree; without the refresh it
+  answers "the tree has no forms/Dialog1.form". `FormFiles.createForm` already
+  refreshes, and the control port's `ide_new_form` had to learn it
+  (2026-12-04).
 - **The IDE is in front when its active form is `Focused`**
   (`MainForm.activeForm`). `Application.ActiveForm()` is GTK's
   `get_active_window`, the last window focused, and it stays the IDE's while

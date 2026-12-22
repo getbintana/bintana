@@ -21143,6 +21143,636 @@ function* p_binding(ide) {
  * the page that prints is the page that was drawn.
  */
 /*
+ * One request to a control port, waited for: the server answers on this
+ * loop, so the phase yields until the callback came. A request that never
+ * answers is a failed assertion, not a smaller total.
+ */
+function* controlPost(url, body, headers) {
+    let got = null;
+    Http.Post(url, body, { Headers: headers, Timeout: 10000 },
+              (r) => { got = r; },
+              (e) => { got = { Status: -1, Body: null, Error: e.Message }; });
+    yield* until(() => got !== null, 500);
+    check("the control port answered", got !== null, url);
+    return got || { Status: 0, Body: null };
+}
+
+/* A tool called the way a client calls it, with the token: `{ error, text }`,
+ * where `error` is the tool's `isError` and a transport failure is one too. */
+function* controlTool(url, token, name, args) {
+    const r = yield* controlPost(url,
+        { jsonrpc: "2.0", id: 1, method: "tools/call",
+          params: { name: name, arguments: args || {} } },
+        { Accept: "application/json", Authorization: `Bearer ${token}` });
+    if (r.Status !== 200 || !r.Body)
+        return { error: true, text: `HTTP ${r.Status} ${r.Error || ""}` };
+    const result = JSON.parse(r.Body.ToText()).result || {};
+    return { error: result.isError === true,
+             text: result.content && result.content.length ? result.content[0].text : "" };
+}
+
+/*
+ * The control port, asked the way a client asks: over HTTP, into this IDE.
+ *
+ * `--control` is what starts it in the real IDE; here the phase makes the
+ * `ControlPort` itself on a port the system picks, so nothing is fixed and two
+ * runs on one machine do not collide. What is asserted is who gets in: no
+ * token is a 401, a page's `Origin` is a 403 even with the token, and the
+ * token the IDE keeps reaches a tool that reads this very IDE.
+ */
+function* p_control(ide) {
+    /* The command line first: which word is the project and which the port.
+     * `TMP` is a directory that exists, so it is a project and never a socket. */
+    const line = (args) => JSON.stringify(ControlPort.commandLine(args));
+    const want = (project, control) => JSON.stringify({ project: project, control: control });
+    eq("no --control is no port", line([TMP]), want(TMP, ""));
+    eq("--control takes a port after the project", line([TMP, "--control", "7333"]),
+       want(TMP, "7333"));
+    eq("...and before it", line(["--control", "7333", TMP]), want(TMP, "7333"));
+    eq("--control with nothing after it asks the system for a port",
+       line([TMP, "--control"]), want(TMP, "0"));
+    eq("...and so with another flag after it, which it does not swallow",
+       line([TMP, "--control", "--verbose"]), want(TMP, "0"));
+    eq("a project directory after --control is the project, not a socket",
+       line(["--control", TMP]), want(TMP, "0"));
+    eq("...and so is a .btp", line(["--control", `${TMP}/project.btp`]),
+       want(`${TMP}/project.btp`, "0"));
+    eq("an absolute path that is nothing yet is a socket",
+       line(["--control", `${TMP}-ide.sock`, TMP]), want(TMP, `${TMP}-ide.sock`));
+
+    const file = ControlPort.tokenFile;
+    const kept = File.Exists(file) ? File.Load(file) : null;
+    if (kept !== null) File.Delete(file);
+
+    const port = new ControlPort(ide);
+    let url = "";
+    try {
+        url = port.start(0);
+    } catch (e) {
+        /* A build with no libsoup has no `Http.Server`: the IDE logs that and
+           opens anyway, which is the whole of what it owes. */
+        check("the control port starts, or says the build has no Http.Server",
+              String(e).includes("libsoup"), String(e));
+        return;
+    }
+
+    try {
+        const token = File.Exists(file) ? File.Load(file).trim() : "";
+        check("starting the port writes a token where it says it keeps it",
+              new Regex("^[0-9a-f]{32}$").IsMatch(token), JSON.stringify(token));
+        eq("...and a second start reads that token back rather than making another",
+           new ControlPort(ide).token(), token);
+
+        const ask  = (body, headers) => controlPost(url, body, headers);
+        const call = { jsonrpc: "2.0", id: 1, method: "tools/call",
+                       params: { name: "ide_state", arguments: {} } };
+
+        let r = yield* ask(call, { Accept: "application/json" });
+        eq("a request with no token is refused", r.Status, 401);
+
+        r = yield* ask(call, { Accept: "application/json",
+                               Authorization: `Bearer ${token}`,
+                               Origin: "http://evil.example" });
+        eq("a web page's request is refused, even with the token", r.Status, 403);
+
+        r = yield* ask(call, { Accept: "application/json",
+                               Authorization: `Bearer ${token}` });
+        eq("the token the IDE keeps is let in", r.Status, 200);
+        if (r.Status === 200) {
+            const result = JSON.parse(r.Body.ToText()).result;
+            check("...and the tool ran", result && !result.isError, r.Body.ToText());
+            const state = result ? JSON.parse(result.content[0].text) : {};
+            eq("...in this IDE: ide_state names the project it has open",
+               state.Project, ide.project);
+            check("...and answers it as data, not only as text",
+                  result && result.structuredContent &&
+                  result.structuredContent.Project === ide.project);
+        }
+
+        /* What a client decides with before it asks the person: which tools
+         * only read, and which lose what they change. */
+        r = yield* ask({ jsonrpc: "2.0", id: 2, method: "tools/list" },
+                       { Accept: "application/json", Authorization: `Bearer ${token}` });
+        const listed = r.Status === 200 ? JSON.parse(r.Body.ToText()).result.tools : [];
+        const hint = (name, key) => {
+            const t = listed.find((x) => x.name === name);
+            return t && t.annotations ? t.annotations[key] : undefined;
+        };
+        check("the IDE's tools say which only read and which destroy",
+              hint("ide_state", "readOnlyHint") === true &&
+              hint("ide_check", "readOnlyHint") === true &&
+              hint("ide_delete", "destructiveHint") === true &&
+              hint("ide_add_control", "destructiveHint") === false &&
+              hint("ide_add_control", "openWorldHint") === false,
+              JSON.stringify(listed.map((t) => [t.name, t.annotations])));
+
+        const bad = yield* controlTool(url, token, "ide_add_control", { name: "X" });
+        check("a call without a required argument is refused by its schema, naming it",
+              bad.error && bad.text === "ide_add_control: type is required", bad.text);
+    } finally {
+        port.stop();
+        if (kept !== null) File.Save(file, kept);
+        else if (File.Exists(file)) File.Delete(file);
+    }
+}
+
+/*
+ * The control port's editing tools, called over HTTP the way an agent calls
+ * them, on a form of their own that leaves with the phase.
+ *
+ * The note's claim is that **the disk is an output**: a control added through
+ * the port is on the live canvas and marks the tab, the `.form` keeps its bytes
+ * until `ide_save`, and a body written with `ide_set_method` is in the editor
+ * and not the file until the same. And what the setter refuses comes back as
+ * the tool's error, with **no undo step left behind**: no step that undoes
+ * nothing, and one Ctrl+Z takes an agent's whole control back.
+ */
+function* p_controledit(ide) {
+    const port = new ControlPort(ide);
+    let url = "";
+    try {
+        url = port.start(0);
+    } catch (e) {
+        check("the control port starts, or says the build has no Http.Server",
+              String(e).includes("libsoup"), String(e));
+        return;
+    }
+    const token = port.token();
+    const tool  = (name, args) => controlTool(url, token, name, args);
+    const find  = (name) => ide.designer.allControls().find((c) => c.Name === name);
+
+    let made = "";
+    try {
+        let r = yield* tool("ide_new_form", { class: "Agente" });
+        check("ide_new_form makes a form", !r.error, r.text);
+        if (r.error) return;
+        made = JSON.parse(r.text).Created;
+        check("...and opens it in the designer",
+              ide.designing && ide.designer.root.class === "Agente", ide.activeFile);
+
+        const formPath = Path.Join(ide.project, made);
+        const jsPath   = `${formPath.slice(0, -".form".length)}.js`;
+        const onDisk   = File.Load(formPath);
+
+        r = yield* tool("ide_add_control",
+                        { type: "Button", name: "BtnAgente", properties: { Text: "Hola" } });
+        check("ide_add_control places a control", !r.error, r.text);
+        const placed = find("BtnAgente");
+        check("...on the live canvas, named and with its Text",
+              placed && placed.Text === "Hola", placed ? placed.Text : "no BtnAgente");
+        check("...and the tab is dirty", ide.designer.dirty);
+        eq("...while the .form on disk keeps its bytes", File.Load(formPath), onDisk);
+
+        const depth = ide.designer.undoStack.length;
+        r = yield* tool("ide_set_properties",
+                        { control: "BtnAgente", properties: { Width: "wide" } });
+        check("a value the setter refuses is the tool's error",
+              r.error && r.text.includes("not a number"), r.text);
+        eq("...and leaves no undo step behind", ide.designer.undoStack.length, depth);
+
+        r = yield* tool("ide_set_properties",
+                        { control: "BtnAgente", properties: { Nope: 1 } });
+        check("a property the class lacks is named, with the ones it has",
+              r.error && r.text.includes("has no property Nope"), r.text);
+        eq("...no step either", ide.designer.undoStack.length, depth);
+
+        r = yield* tool("ide_add_control",
+                        { type: "Label", name: "BtnAgente" });
+        check("a name the form already has is refused", r.error, r.text);
+        eq("...and the Label it had placed is taken back off",
+           ide.designer.allControls().filter((c) => c.Name !== "BtnAgente" &&
+               c.constructor.name === "Label").length, 0);
+        eq("...with no step left for it", ide.designer.undoStack.length, depth);
+
+        /* One call, one step: the control, its name and its Text together. */
+        ide.designer.undo();
+        check("one undo takes the agent's control away", !find("BtnAgente"));
+        ide.designer.redo();
+        const back = find("BtnAgente");
+        check("...and redo brings it back with its Text", back && back.Text === "Hola");
+
+        r = yield* tool("ide_save", {});
+        check("ide_save saves", !r.error, r.text);
+        const saved = File.LoadJson(formPath);
+        const child = (saved.children || []).find((c) => c.name === "BtnAgente");
+        check("the saved .form has the button and its Text",
+              child && child.type === "Button" && child.properties.Text === "Hola",
+              JSON.stringify(saved.children));
+        check("...and the tab is clean", !ide.designer.dirty);
+
+        r = yield* tool("ide_add_handler", { control: "BtnAgente", event: "Click" });
+        check("ide_add_handler writes the handler", !r.error, r.text);
+        r = yield* tool("ide_set_method",
+                        { method: "BtnAgente_Click", body: "this.Close();" });
+        check("ide_set_method writes the body", !r.error, r.text);
+        r = yield* tool("ide_get_source", {});
+        check("...which the live editor holds", r.text.includes("this.Close();"), r.text);
+        check("...and the .js on disk does not yet",
+              !File.Load(jsPath).includes("this.Close();"));
+        r = yield* tool("ide_save", {});
+        check("ide_save writes the .js", !r.error && File.Load(jsPath).includes("this.Close();"),
+              r.text);
+
+        /* `Name` is a rename, the grid's: from the `.js` tab, where the last
+         * tool left the IDE, the designer comes back and the handler moves
+         * with the control -- a name set on the widget would leave
+         * `BtnAgente_Click` behind. */
+        r = yield* tool("ide_set_properties",
+                        { control: "BtnAgente", properties: { Name: "BtnSaludo" } });
+        check("renaming a control through the port takes", !r.error, r.text);
+        const renamedJs = File.Load(jsPath);
+        check("...its handler moves with it in the .js",
+              renamedJs.includes("BtnSaludo_Click") && !renamedJs.includes("BtnAgente_Click"),
+              renamedJs);
+        check("...and the .form is saved under the new name",
+              (File.LoadJson(formPath).children || []).some((c) => c.name === "BtnSaludo"));
+        r = yield* tool("ide_set_properties",
+                        { control: "BtnSaludo", properties: { Name: "Timer" } });
+        check("a name the runtime publishes is refused, with no dialog",
+              r.error && r.text.includes("already publishes"), r.text);
+        r = yield* tool("ide_set_properties",
+                        { control: "BtnSaludo", properties: { Name: "2mal" } });
+        check("so is one that is not an identifier", r.error && r.text.includes("not usable"),
+              r.text);
+
+        /* `bintana check` is a child of seconds: while it runs, this loop -- the
+         * IDE's -- has to keep turning. The call is seen held, from here, before
+         * its answer arrives; an `Exec.Wait` inside the handler would answer
+         * within the same turn that took the request, and never be seen held. */
+        let checked = null;
+        Http.Post(url, { jsonrpc: "2.0", id: 2, method: "tools/call",
+                         params: { name: "ide_check", arguments: {} } },
+                  { Headers: { Accept: "application/json",
+                               Authorization: `Bearer ${token}` }, Timeout: 150000 },
+                  (answer) => { checked = answer; },
+                  (e) => { checked = { Status: -1, Body: null }; });
+        yield* until(() => checked !== null || port.mcp.held.size > 0, 500);
+        check("while bintana check runs, the IDE's loop turns: the call is held, not answered",
+              checked === null && port.mcp.held.size === 1,
+              checked ? `answered first: ${checked.Status}` : "never held");
+        yield* until(() => checked !== null, 3500);
+        const checkText = checked && checked.Status === 200
+            ? JSON.parse(checked.Body.ToText()).result.content[0].text : "";
+        check("...and its answer comes when the child exits, as `exit <code>`",
+              new Regex("^exit [0-9]+").IsMatch(checkText),
+              checked ? `${checked.Status} ${checkText}` : "no answer");
+
+        r = yield* tool("ide_state", {});
+        const tabs = r.error ? [] : JSON.parse(r.text).Tabs;
+        const dirty = tabs.filter((t) => t.Dirty).map((t) => t.File);
+        eq("ide_state says nothing the agent touched is unsaved",
+           dirty.filter((f) => f === made || f.endsWith("Agente.js")).length, 0);
+    } finally {
+        port.stop();
+        if (made) deleteAnswering(ide, ide.pairOf(made));
+    }
+}
+
+/*
+ * The rest of what an agent needs, over the port: **finding out** what can be
+ * placed and what a class takes, **reading** a control as the form holds it,
+ * changing several properties **as one edit**, undo and redo, **reading and
+ * editing code** in place, and **seeing the result** -- the Problems panel, the
+ * canvas as a picture, and the program run, read and stopped. On a form of its
+ * own, deleted after.
+ */
+function* p_controltools(ide) {
+    const port = new ControlPort(ide);
+    const fresh = `${TMP}-agent`;
+    let url = "";
+    try {
+        url = port.start(0);
+    } catch (e) {
+        check("the control port starts, or says the build has no Http.Server",
+              String(e).includes("libsoup"), String(e));
+        return;
+    }
+    const token = port.token();
+    const tool  = (name, args) => controlTool(url, token, name, args);
+    const data  = (r) => (r.error ? {} : JSON.parse(r.text));
+    const find  = (name) => ide.designer.allControls().find((c) => c.Name === name);
+
+    let made = "";
+    try {
+        /* --- finding out ---------------------------------------------------- */
+        let r = yield* tool("ide_classes", {});
+        const basic = (data(r).Palette || []).find((t) => t.Tab === "Basic");
+        check("ide_classes answers the palette's tabs",
+              basic && basic.Types.includes("Button") && basic.Types.includes("Label"), r.text);
+
+        r = yield* tool("ide_describe", { type: "Button" });
+        const button = data(r);
+        const text   = (button.Properties || []).find((p) => p.Name === "Text");
+        const halign = (button.Properties || []).find((p) => p.Name === "HAlign");
+        const click  = (button.Events || []).find((e) => e.Name === "Click");
+        check("ide_describe gives each property its description",
+              text && text.Doc.length > 0, r.text.slice(0, 300));
+        check("...the values a property accepts", halign && halign.Values &&
+              halign.Values.includes("Fill"), JSON.stringify(halign));
+        check("...and each event its arguments", click && click.Signature === "()",
+              JSON.stringify(click));
+        r = yield* tool("ide_describe", { type: "Button", only: "events" });
+        check("only: one part, and nothing else",
+              data(r).Events && data(r).Properties === undefined && data(r).Methods === undefined);
+        r = yield* tool("ide_describe", { type: "Botón" });
+        check("an unknown class is refused, pointing at ide_classes",
+              r.error && r.text.includes("ide_classes"), r.text);
+
+        /* --- a form, several properties as one edit ------------------------- */
+        r = yield* tool("ide_new_form", { class: "Herramientas" });
+        check("a form of its own", !r.error, r.text);
+        if (r.error) return;
+        made = data(r).Created;
+        yield* tool("ide_add_control", { type: "Label", name: "LblA" });
+        yield* tool("ide_add_control", { type: "Button", name: "BtnA" });
+
+        const depth = ide.designer.undoStack.length;
+        r = yield* tool("ide_set_properties",
+                        { control: "LblA", properties: { Text: "Hola", Width: 200 } });
+        check("ide_set_properties sets several", !r.error && find("LblA").Text === "Hola" &&
+              find("LblA").Width === 200, r.text);
+        eq("...as one undo step", ide.designer.undoStack.length, depth + 1);
+        r = yield* tool("ide_set_properties",
+                        { control: "LblA", properties: { Text: "Otro", Width: "wide" } });
+        check("one refused value refuses the call", r.error, r.text);
+        eq("...and puts back the ones before it", find("LblA").Text, "Hola");
+        eq("...with no step left", ide.designer.undoStack.length, depth + 1);
+
+        r = yield* tool("ide_get_control", { control: "LblA" });
+        const lbl = data(r);
+        check("ide_get_control reads a control as the form holds it",
+              lbl.Type === "Label" && lbl.Parent === "Herramientas" &&
+              lbl.Properties.Text === "Hola" && lbl.Properties.Width === 200, r.text);
+        r = yield* tool("ide_get_control", {});
+        check("...and without a control, the form and its controls",
+              data(r).Form === "Herramientas" &&
+              data(r).Controls.includes("LblA") && data(r).Controls.includes("BtnA"), r.text);
+
+        r = yield* tool("ide_undo", {});
+        check("ide_undo takes the last edit back", !r.error && find("LblA").Text !== "Hola",
+              r.text);
+        r = yield* tool("ide_redo", {});
+        check("...and ide_redo puts it again", !r.error && find("LblA").Text === "Hola", r.text);
+
+        r = yield* tool("ide_select", { control: "LblA" });
+        check("ide_select selects in the designer", !r.error &&
+              ide.designer.selected && ide.designer.selected.Name === "LblA", r.text);
+        r = yield* tool("ide_delete", { control: "LblA" });
+        check("ide_delete takes a control off the live form", !r.error && !find("LblA"), r.text);
+        r = yield* tool("ide_undo", {});
+        check("...and ide_undo brings it back", !r.error && find("LblA") &&
+              find("LblA").Text === "Hola", r.text);
+
+        /* --- the canvas as a picture ---------------------------------------- */
+        yield* settled(ide);
+        const shot = yield* controlPost(url,
+            { jsonrpc: "2.0", id: 3, method: "tools/call",
+              params: { name: "ide_capture", arguments: {} } },
+            { Accept: "application/json", Authorization: `Bearer ${token}` });
+        const content = shot.Status === 200
+            ? JSON.parse(shot.Body.ToText()).result.content : [];
+        const image = content.find((c) => c.type === "image");
+        check("ide_capture answers the canvas as a PNG",
+              image && image.mimeType === "image/png" &&
+              Bytes.FromBase64(image.data).Slice(0, 4).ToHex() === "89504e47",
+              JSON.stringify(content.map((c) => c.type)));
+
+        /* --- code, read without moving and edited in place ------------------ */
+        r = yield* tool("ide_save", {});
+        r = yield* tool("ide_add_handler", { control: "BtnA", event: "Click" });
+        const js = `${made.slice(0, -".form".length)}.js`;
+        r = yield* tool("ide_open_form", { form: "Herramientas" });
+        const active = ide.activeFile;
+        r = yield* tool("ide_get_source", { file: js });
+        check("ide_get_source reads a file by name", r.text.includes("BtnA_Click()"), r.text);
+        eq("...without switching the tab", ide.activeFile, active);
+
+        r = yield* tool("ide_edit_source", { file: js, old_text: "BtnA_Click() {",
+            new_text: "BtnA_Click() {\n        Console.WriteLine(\"hola agente\");" });
+        check("ide_edit_source replaces one exact place", !r.error, r.text);
+        const state = ide.openTabs.get(js);
+        check("...in the editor", state && state.editor &&
+              state.editor.Text.includes("hola agente"));
+        check("...and not on disk yet",
+              !File.Load(Path.Join(ide.project, js)).includes("hola agente"));
+        state.editor.Undo();
+        check("...as one step of the editor's own undo", !state.editor.Text.includes("hola agente"),
+              state.editor.Text);
+        state.editor.Redo();
+        check("...which redo brings back", state.editor.Text.includes("hola agente"));
+        r = yield* tool("ide_open_form", { form: "Herramientas" });
+        r = yield* tool("ide_open_source", { file: js });
+        eq("ide_open_source opens the file in its tab", ide.activeFile, js);
+        const whole = state.editor.Text;
+        r = yield* tool("ide_set_source", { text: `${whole}// al final\n` });
+        check("ide_set_source replaces the whole active file in the editor",
+              !r.error && state.editor.Text === `${whole}// al final\n`, r.text);
+        r = yield* tool("ide_edit_source", { file: js, old_text: "// al final\n", new_text: "" });
+        check("...and ide_edit_source with an empty new_text deletes",
+              !r.error && state.editor.Text === whole, r.text);
+
+        r = yield* tool("ide_edit_source", { file: js, old_text: "no está", new_text: "x" });
+        check("text that is not there is refused", r.error && r.text.includes("is not in"), r.text);
+        r = yield* tool("ide_edit_source", { file: js, old_text: "(", new_text: "[" });
+        check("text that is there more than once is refused, with the count",
+              r.error && new Regex("occurs [0-9]+ times").IsMatch(r.text), r.text);
+
+        /* --- what the Problems panel says ----------------------------------- */
+        yield* tool("ide_edit_source", { file: js,
+            old_text: "Console.WriteLine(\"hola agente\");",
+            new_text: "Console.WriteLine(\"hola agente\";" });
+        yield* tool("ide_save", {});
+        r = yield* tool("ide_problems", {});
+        const broken = (data(r).Problems || []).filter((p) => p.Kind === "Error" &&
+                                                            p.File === js);
+        check("ide_problems names the error the edit made, with its file and line",
+              broken.length > 0 && broken[0].Line > 0, r.text.slice(0, 600));
+        yield* tool("ide_edit_source", { file: js,
+            old_text: "Console.WriteLine(\"hola agente\";",
+            new_text: "Console.WriteLine(\"hola agente\");" });
+        yield* tool("ide_save", {});
+        r = yield* tool("ide_problems", {});
+        eq("...and does not once it is put right",
+           (data(r).Problems || []).filter((p) => p.Kind === "Error" && p.File === js).length, 0);
+
+        /* --- a program that ends: what it printed and how ------------------- */
+        /* By now the suite's project prints its arguments and quits (the
+         * `launch` phase made it so), so the run answers at its exit, well
+         * inside the wait. */
+        r = yield* tool("ide_run", { wait_ms: 20000 });
+        check("ide_run answers what a program that ends printed, and how it ended",
+              !r.error && data(r).Running === false && data(r).ExitCode === 0 &&
+              data(r).Output.includes("hello from tabs"), r.text);
+        r = yield* tool("ide_stop", {});
+        check("ide_stop with nothing running is refused", r.error &&
+              r.text.includes("not running"), r.text);
+
+        /* The form goes before the project does: its pair is TMP's. */
+        deleteAnswering(ide, ide.pairOf(made));
+        made = "";
+
+        /* --- a project from nothing, whose window stays --------------------- */
+        if (File.Exists(fresh)) Directory.DeleteTree(fresh);
+        r = yield* tool("ide_new_project", { directory: fresh });
+        check("ide_new_project makes a project from nothing and opens its form",
+              !r.error && ide.project === fresh && ide.designing, r.text);
+        check("...with the files the New project dialog writes",
+              File.Exists(Path.Join(fresh, "project.btp")) &&
+              File.Exists(Path.Join(fresh, "forms", "Form1.form")) &&
+              File.Exists(Path.Join(fresh, "forms", "Form1.js")));
+        r = yield* tool("ide_new_project", { directory: fresh });
+        check("...and refuses a folder that is already a project",
+              r.error && r.text.includes("already a Bintana project"), r.text);
+
+        /* A form program does not end on its own: it is running after its wait
+         * because that is what it is, not because it has not got there yet. */
+        r = yield* tool("ide_run", { wait_ms: 2000 });
+        check("a form program is running when the wait is over",
+              !r.error && data(r).Running === true, r.text);
+        r = yield* tool("ide_run", {});
+        check("...and a second run is refused while it is", r.error &&
+              r.text.includes("already running"), r.text);
+        r = yield* tool("ide_output", { from: 0 });
+        check("ide_output answers where to read from next",
+              !r.error && typeof data(r).Next === "number" && data(r).Running === true, r.text);
+        r = yield* tool("ide_stop", {});
+        check("ide_stop answers once it has ended",
+              !r.error && data(r).Running === false && typeof data(r).ExitCode === "number",
+              r.text);
+        check("...and the IDE agrees", !ide.running);
+    } finally {
+        port.stop();
+        if (ide.running) {
+            ide.runner.stop();
+            yield* until(() => !ide.running, 200);
+        }
+        if (made) deleteAnswering(ide, ide.pairOf(made));
+        if (ide.project !== TMP) {
+            openFresh(ide, TMP);
+            yield;
+        }
+        if (File.Exists(fresh)) Directory.DeleteTree(fresh);
+    }
+    eq("and the phases after this one find their project", ide.project, TMP);
+}
+
+/*
+ * Agent access, the window: the port opened and closed from the menu, the
+ * address and token it shows reaching the server, a call listed there and --
+ * when it changes something -- written to Output, a new token refusing the old
+ * one at once, and nothing answering once the box is unticked. Driven through
+ * the window's own controls: ticking the box is the toggle's real `Click`.
+ */
+function* p_agentform(ide) {
+    const file    = ControlPort.tokenFile;
+    const kept    = File.Exists(file) ? File.Load(file) : null;
+    const key     = AgentForm.portKey;
+    const portWas = Settings.Get(key, null);
+    const requireWas = Settings.Get(ControlPort.requireKey, null);
+    const output  = () => ide.LogView.Text;
+    const state   = { jsonrpc: "2.0", id: 1, method: "tools/call",
+                      params: { name: "ide_state", arguments: {} } };
+    const as      = (token) => ({ Accept: "application/json",
+                                  Authorization: `Bearer ${token}` });
+    try {
+        eq("the IDE starts with the port closed", ide.controlPort, null);
+        ide.MnuAgent.Click();
+        const dlg = ide.agentForm;
+        check("Edit > Agent access... opens the window", dlg instanceof AgentForm);
+        if (!dlg) return;
+        check("...saying it is not listening, with no token shown",
+              !dlg.ChkAgent.Active && dlg.TxtAgentUrl.Text === "" &&
+              dlg.TxtAgentToken.Text === "" && !dlg.BtnAgentCopyToken.Enabled);
+        ide.MnuAgent.Click();
+        check("a second open is the same window", ide.agentForm === dlg);
+
+        dlg.SpnAgentPort.Value = 0;
+        dlg.ChkAgent.Active = true;
+        check("ticking the box opens the port",
+              ide.controlPort !== null && ide.controlPort.address !== "");
+        if (!ide.controlPort) return;
+        const url   = dlg.TxtAgentUrl.Text;
+        const token = dlg.TxtAgentToken.Text;
+        check("...and the window shows its address and token",
+              url === ide.controlPort.address && new Regex("^[0-9a-f]{32}$").IsMatch(token),
+              `${url} ${token}`);
+        check("...in a client configuration ready to copy",
+              dlg.TxtAgentConfig.Text.includes(url) &&
+              dlg.TxtAgentConfig.Text.includes(`Bearer ${token}`), dlg.TxtAgentConfig.Text);
+        eq("the port number is remembered", Settings.Get(key, -1), 0);
+        check("...and the number cannot change while the port is open",
+              !dlg.SpnAgentPort.Enabled);
+
+        let r = yield* controlPost(url, state, as(token));
+        eq("the address and token the window shows reach the IDE", r.Status, 200);
+        const refused = yield* controlTool(url, token, "ide_delete", { control: "NoSuchControl" });
+        check("a call that changes something can be refused", refused.error, refused.text);
+        check("every call is listed in the window, newest first",
+              dlg.LstAgentActivity.Items[0].includes("Delete a control") &&
+              dlg.LstAgentActivity.Items[1].includes("IDE state"),
+              JSON.stringify(dlg.LstAgentActivity.Items));
+        check("a call that changes something is written to Output, refused or not",
+              output().includes("Agent:") && output().includes("Delete a control (NoSuchControl)") &&
+              output().includes("refused"), output().slice(-400));
+        check("...and one that only reads is not",
+              !new Regex("Agent: [0-9:]+ IDE state").IsMatch(output()));
+
+        dlg.BtnAgentNewToken.Emit("Click");
+        check("a new token asks first", dlg.confirm instanceof ConfirmForm);
+        if (dlg.confirm) dlg.confirm.BtnYes.Emit("Click");
+        const fresh = dlg.TxtAgentToken.Text;
+        check("...and shows another", fresh !== token && new Regex("^[0-9a-f]{32}$").IsMatch(fresh),
+              fresh);
+        eq("...at the same address", dlg.TxtAgentUrl.Text, url);
+        r = yield* controlPost(url, state, as(token));
+        eq("the old token is refused at once", r.Status, 401);
+        r = yield* controlPost(url, state, as(fresh));
+        eq("...and the new one let in", r.Status, 200);
+
+        /* No token: for a client that cannot send a header. The port starts
+         * again on its number with the new rule, a client is let in with no
+         * Authorization, and a web page is still refused. */
+        check("a token is required unless the person says otherwise",
+              dlg.ChkAgentToken.Active && ControlPort.requireToken);
+        dlg.ChkAgentToken.Active = false;
+        eq("unticking it keeps the address", dlg.TxtAgentUrl.Text, url);
+        check("...shows no token, says what that means, and leaves it out of the configuration",
+              dlg.TxtAgentToken.Text === "" && !dlg.BtnAgentCopyToken.Enabled &&
+              dlg.LblAgentState.Text.includes("any program on this computer") &&
+              !dlg.TxtAgentConfig.Text.includes("headers"), dlg.TxtAgentConfig.Text);
+        r = yield* controlPost(url, state, { Accept: "application/json" });
+        eq("...and a client with no Authorization is let in", r.Status, 200);
+        r = yield* controlPost(url, state, { Accept: "application/json",
+                                             Origin: "http://evil.example" });
+        eq("...while a web page is still refused", r.Status, 403);
+        eq("...and the choice is remembered", Settings.Get(ControlPort.requireKey, true), false);
+        dlg.ChkAgentToken.Active = true;
+        r = yield* controlPost(url, state, { Accept: "application/json" });
+        eq("ticking it again refuses a client with no token at once", r.Status, 401);
+
+        dlg.ChkAgent.Active = false;
+        check("unticking closes the port", ide.controlPort === null &&
+              dlg.TxtAgentToken.Text === "" && dlg.SpnAgentPort.Enabled);
+        r = yield* controlPost(url, state, as(fresh));
+        check("...and nothing answers at that address any more", r.Status !== 200,
+              String(r.Status));
+
+        dlg.BtnAgentClose.Emit("Click");
+        yield* until(() => ide.agentForm === null, 50);
+        eq("closing the window forgets it", ide.agentForm, null);
+    } finally {
+        if (ide.controlPort) ide.stopControl();
+        if (ide.agentForm) ide.agentForm.Close();
+        if (kept !== null) File.Save(file, kept);
+        else if (File.Exists(file)) File.Delete(file);
+        if (portWas === null) Settings.Delete(key);
+        else                  Settings.Set(key, portWas);
+        if (requireWas === null) Settings.Delete(ControlPort.requireKey);
+        else                     Settings.Set(ControlPort.requireKey, requireWas);
+    }
+}
+
+/*
  * **Every example's form is what the designer would save.** A learner who
  * opens an example, changes one property and saves should see one line move
  * in the diff. The examples were written by hand -- other key orders, values
@@ -21474,6 +22104,10 @@ const PHASES = [
     { name: "debug", run: p_debug },
     { name: "launch", run: p_launch },
     { name: "report", run: p_report },
+    { name: "control", run: p_control },
+    { name: "controledit", run: p_controledit },
+    { name: "controltools", run: p_controltools },
+    { name: "agentform", run: p_agentform },
     { name: "exampleforms", run: p_exampleforms },
     { name: "running", run: p_running },
 ];

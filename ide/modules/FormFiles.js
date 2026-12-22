@@ -64,6 +64,62 @@ function endOfBlock(source, open) {
 }
 
 /*
+ * Replaces the body of `method` in `source`, keeping its signature and the
+ * indentation around it; answers the new source, or `null` when the text has
+ * no method by that name.
+ *
+ * The brace that closes the body is `endOfBlock`'s, the same reader
+ * `insertMethod` trusts -- a second brace counter would drift, and a brace in a
+ * string is exactly the case that finds out. The body is re-indented relative
+ * to its own least-indented line, so a pasted block keeps its shape inside the
+ * method.
+ */
+export function setMethodBody(source, method, body) {
+    const found = Source.Symbols(source).find((s) =>
+        s.Kind === "Method" && s.Name === method);
+    if (!found) return null;
+
+    let at = 0;
+    for (let line = 1; line < found.Line; line++) {
+        at = source.indexOf("\n", at);
+        if (at < 0) return null;
+        at++;
+    }
+    let end = source.indexOf("\n", at);
+    if (end < 0) end = source.length;
+
+    let lead = 0;
+    while (at + lead < end && (source[at + lead] === " " || source[at + lead] === "\t"))
+        lead++;
+    const leading = source.slice(at, at + lead);
+
+    /* The signature on one line, which is what the Events page writes. */
+    const open = source.indexOf("{", at);
+    if (open < 0 || open > end) return null;
+    const close = endOfBlock(source, open);
+    if (close < 0) return null;
+
+    const lines = new Regex("\\r\\n")
+        .Replace(String(body === null || body === undefined ? "" : body), "\n")
+        .split("\n");
+    while (lines.length && !lines[0].trim()) lines.shift();
+    while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+
+    let least = -1;
+    for (const line of lines) {
+        if (!line.trim()) continue;
+        let n = 0;
+        while (n < line.length && (line[n] === " " || line[n] === "\t")) n++;
+        if (least < 0 || n < least) least = n;
+    }
+    if (least < 0) least = 0;
+
+    const inner = lines.map((line) =>
+        line.trim() ? `${leading}    ${line.slice(least)}` : "").join("\n");
+    return source.slice(0, open + 1) + `\n${inner}\n${leading}` + source.slice(close);
+}
+
+/*
  * Inserts an empty method in the class.  It goes at the end of the body, which
  * is where one would write it; if the body could not be delimited with
  * confidence it falls back to the start, which is always correct even if it

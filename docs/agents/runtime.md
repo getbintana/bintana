@@ -366,6 +366,11 @@ what to keep:
   member is still there. `ConnectionPart.Tables()` called the getter as a
   function and had always thrown (`docs/plans/odbc-plan.md`); the rule now is
   in `docs/extending.md`.
+- **`Widget.Member` answers `""`, not `null`, for a member a class does not
+  have.** `Widget.Member("Button", "Nope")` is falsy and
+  `Widget.Member("Button", "Width")` is `"Property"`; a `=== null` test called
+  every typo "read-only". Found by the IDE's MCP control port, whose property
+  check had exactly that test (2026-12-04).
 
 ### A privileged task is a helper, not a window
 

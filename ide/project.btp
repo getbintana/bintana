@@ -34,6 +34,7 @@
     "modules/Launch.js",
     "forms/LaunchForm.js",
     "forms/ProjectForm.js",
+    "forms/AgentForm.js",
     "forms/AppForm.js",
     "forms/AppsForm.js",
     "forms/MetainfoForm.js",
@@ -83,6 +84,8 @@
     "modules/Manifest.js",
     "modules/Recovery.js",
     "modules/Session.js",
+    "modules/ControlTools.js",
+    "modules/ControlPort.js",
     "forms/HelpForm.js",
     "forms/MainForm.js"
   ],
@@ -91,6 +94,7 @@
     "check",
     "dialog",
     "markdown",
+    "mcp",
     "package",
     "report"
   ]

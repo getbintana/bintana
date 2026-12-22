@@ -431,3 +431,4 @@ Design narratives — why something is the way it is — in `docs/notes/`:
 - [`time-zones.md`](docs/notes/time-zones.md) — `Zone`: why the runtime reads tzdata itself, and what GLib and ICU answered on Windows.
 - [`form-scope.md`](docs/notes/form-scope.md) — why a form's names are in its methods' scope, what was rejected, and fork patch 22.
 - [`strict-checks.md`](docs/notes/strict-checks.md) — `--strict`: why the runtime's own bookkeeping had to leave the widgets first.
+- [`mcp.md`](docs/notes/mcp.md) — `lib/mcp` (the protocol and its transports, and nothing an application decides), and the IDE's control port and Agent access window: why HTTP for a window, the security of a loopback port, and the gap left.

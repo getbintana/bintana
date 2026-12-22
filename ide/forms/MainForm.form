@@ -510,6 +510,10 @@
           "name": "MnuCommands",
           "text": "Run a command...",
           "shortcut": "<Control><Shift>p"
+        },
+        {
+          "name": "MnuAgent",
+          "text": "Agent access..."
         }
       ]
     },

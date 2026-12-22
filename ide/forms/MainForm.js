@@ -387,6 +387,15 @@ export class MainForm extends Form {
      * writes.  Null with nothing open, and that is not the same as no project. */
     activeFile = null;
 
+    /* The MCP control port, when the IDE was started with `--control`, and
+     * `null` otherwise.  It lives in this process on purpose: the tools are the
+     * live designer's, not a watcher's -- see `ControlPort.js`. */
+    controlPort = null;
+
+    /* The Agent access window, while it is open: one per IDE, and what
+     * `agentChanged` fills again after every call. */
+    agentForm = null;
+
     /* The events *Write handler* is currently offering, in the order its entries
      * are in. A class field because `refresh()` fills it and `refresh()` runs on
      * the welcome page, where nothing has ever been selected. */
@@ -451,7 +460,13 @@ export class MainForm extends Form {
          * does -- including a project opened from the welcome page. */
         this.recovery.start();
 
-        const arg = Application.Arguments[0];
+        /*
+         * One positional argument is the project, as it always was; `--control`
+         * names the port the MCP control server listens on, and is not
+         * mistaken for it (`ControlPort.commandLine` says how).
+         */
+        const { project: arg, control } = ControlPort.commandLine(Application.Arguments);
+
         if (arg) {
             /*
              * A `.btp` is what the desktop hands over -- `%f` in the menu
@@ -468,7 +483,51 @@ export class MainForm extends Form {
             Pages.Current = PAGE_WELCOME;
             this.refresh();
         }
+
+        /* After the project, so the first `ide_state` already sees it. */
+        if (control) this.startControl(control);
     }
+
+    /*
+     * The control port is an extra, not a reason for the IDE not to open: a
+     * build without libsoup, or a port somebody else holds, says so in the log
+     * and leaves the window working.
+     */
+    startControl(target) {
+        this.stopControl();
+        try {
+            this.controlPort = new ControlPort(this);
+            this.controlPort.start(target);
+        } catch (e) {
+            this.controlPort = null;
+            this.log(`Control: ${e.message}\n`);
+        }
+        this.agentChanged();
+    }
+
+    /* The port closed: every connection dropped, every held call ended. */
+    stopControl() {
+        if (!this.controlPort) return;
+        this.controlPort.stop();
+        this.controlPort = null;
+        this.log(Locale.Text("Control: stopped\n"));
+        this.agentChanged();
+    }
+
+    /* A new token, the old one refused from now on (`ControlPort.renewToken`). */
+    renewControlToken() {
+        if (this.controlPort) this.controlPort.renewToken();
+        else                  new ControlPort(this).renewToken();
+        this.agentChanged();
+    }
+
+    /* Something about the port changed -- a call, a start, a stop: the Agent
+     * access window, if it is open, says so. */
+    agentChanged() {
+        if (this.agentForm) this.agentForm.fill();
+    }
+
+    MnuAgent_Click() { AgentForm.open(this); }
 
     /* Every resize, and all it does is keep the two numbers: what is written
      * down, and when, is `Session`'s. */

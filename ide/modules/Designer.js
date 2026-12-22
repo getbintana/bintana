@@ -707,6 +707,28 @@ export class Designer {
         this.setSelection(back);
     }
 
+    /*
+     * The history as it stands, and putting it back. For a caller that pushes,
+     * tries and is refused -- the control port's tools, where the value is the
+     * setter's to refuse -- `restore` puts the surface back but not the stacks:
+     * the refused edit would stay as a step that undoes nothing, and the redo
+     * the push threw away would be gone. `rewind` puts both back, and the
+     * dirty mark the form had.
+     */
+    history() {
+        return { undo: this.undoStack.slice(), redo: this.redoStack.slice(),
+                 saved: this.savedDepth, merge: this.undoMerge,
+                 dirty: this._dirty };
+    }
+
+    rewind(history) {
+        this.undoStack  = history.undo.slice();
+        this.redoStack  = history.redo.slice();
+        this.savedDepth = history.saved;
+        this.undoMerge  = history.merge;
+        this.touch(history.dirty);
+    }
+
     undo() {
         if (this.undoStack.length === 0) return;
         const current = this.snapshot();
@@ -4097,37 +4119,56 @@ export class Designer {
             return false;
         }
 
+        const refused = this.renameRefusal(control, newName);
+        if (refused) {
+            if (refused.why === "invalid")
+                Message.Error("\"{0}\" is not usable as a control name.", newName);
+            else if (refused.why === "taken")
+                Message.Error("There is already a control named {0}.", newName);
+            else
+                Message.Error("The code already has handlers for {0}: {1}.\nRename or delete them first.",
+                              newName, refused.handlers.join(", "));
+            this.grid.sync();
+            return false;
+        }
+
+        return this.applyRename(control, newName);
+    }
+
+    /*
+     * Why `control` may not be called `newName`, or `null` when it may: the
+     * questions the grid's rename asks, answered as data so a caller with no
+     * dialog -- the control port -- can say them in its own words. `why` is
+     * `"invalid"`, `"taken"` or `"answered"` (with `handlers`, the methods
+     * already named for it).
+     */
+    renameRefusal(control, newName) {
         /* `CLASS_NAME` is `Classes.js`'s, and this is the same question: a
          * control's name is the prefix of its handlers, so it has to be an
          * identifier the runtime can spell -- ASCII, which is narrower than the
          * engine's own idea of one. This was a second copy of that pattern
          * written as a regexp literal, where the tree writes `Regex`. */
-        if (!CLASS_NAME.IsMatch(newName)) {
-            Message.Error("\"{0}\" is not usable as a control name.", newName);
-            this.grid.sync();
-            return false;
-        }
+        if (!CLASS_NAME.IsMatch(newName)) return { why: "invalid" };
         if (this.allControls().some((c) => c !== control && c.Name === newName) ||
-            this.allParts().some((p) => p !== control && p.Name === newName)) {
-            Message.Error("There is already a control named {0}.", newName);
-            this.grid.sync();
-            return false;
-        }
+            this.allParts().some((p) => p !== control && p.Name === newName))
+            return { why: "taken" };
 
         /* A name the code still answers for is not free either -- the rule
          * `uniqueName` learned. Renaming onto it would carry this control's
          * handlers over methods already there, and two methods of one name in a
          * class is the silent kind: the later one wins. */
-        const events   = this.eventsOf(control);
         const answered = FormFiles.handlersIn(this.ide.formFiles.siblingSource(),
-                                                  newName, events);
-        if (answered.length) {
-            Message.Error("The code already has handlers for {0}: {1}.\nRename or delete them first.",
-                          newName, answered.map((e) => `${newName}_${e}`).join(", "));
-            this.grid.sync();
-            return false;
-        }
+                                              newName, this.eventsOf(control));
+        if (answered.length)
+            return { why: "answered", handlers: answered.map((e) => `${newName}_${e}`) };
+        return null;
+    }
 
+    /* The rename itself, once `renameRefusal` said nothing: the handlers move
+     * in the code, the form is saved and the history cleared (see above). */
+    applyRename(control, newName) {
+        const oldName = control.Name;
+        const events  = this.eventsOf(control);
         const moved = this.ide.renameHandlers(this.path, oldName, newName, events);
         control.Name = newName;
 

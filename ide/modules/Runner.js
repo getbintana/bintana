@@ -22,6 +22,8 @@
 /* Where the tick is remembered. A property of this window and not of any
  * project: the same project is run both ways. */
 const STRICT_KEY = "run.strict";
+/* How many of a run's last lines `lines` keeps. */
+const RUN_LINES = 5000;
 
 export class Runner {
 
@@ -45,6 +47,15 @@ export class Runner {
          * reported: see `heard`. */
         this.trace    = null;
         this.reported = [];
+        /* What the current run printed, line by line, and how it ended: for
+         * whoever was not watching the pane -- the control port answers an
+         * agent from these. Bounded, so a chatty program does not grow the
+         * IDE; `dropped` counts what the bound let go. `runs` tells one run
+         * from the next. */
+        this.lines   = [];
+        this.dropped = 0;
+        this.exit    = null;
+        this.runs    = 0;
     }
 
     /*
@@ -67,6 +78,11 @@ export class Runner {
      */
     heard(line) {
         this.log(`${line}\n`);
+        this.lines.push(line);
+        if (this.lines.length > RUN_LINES) {
+            this.lines.shift();
+            this.dropped++;
+        }
 
         const plain = new Regex(/\x1b\[[0-9;]*m/g).Replace(line, "");
         if (plain.includes("Bintana error:")) {
@@ -189,6 +205,10 @@ export class Runner {
         ide.problems.clear("run");
         this.trace    = null;
         this.reported = [];
+        this.lines    = [];
+        this.dropped  = 0;
+        this.exit     = null;
+        this.runs++;
 
         ide.log(`> bintana ${args.join(" ")}\n`);
         ide.running = true;
@@ -306,6 +326,7 @@ export class Runner {
         const ide = this.ide;
 
         this.job = null;
+        this.exit = code;
         /* Stopped by the person, which is no failure to go and find. */
         const asked = this.stopping;
         this.stopping = false;

@@ -1,0 +1,260 @@
+{
+  "format": "bintana-form/1",
+  "class": "AgentForm",
+  "properties": {
+    "Text": "Agent access",
+    "Width": 600,
+    "Height": 572
+  },
+  "children": [
+    {
+      "type": "Label",
+      "name": "LblAgentHint",
+      "properties": {
+        "X": 12,
+        "Y": 10,
+        "Width": 576,
+        "Height": 54,
+        "Text": "Let a coding agent drive this IDE through MCP. It changes the designer and the editor as you would, with undo, and nothing reaches the disk until it saves. Only a program on this computer can connect -- with the token, unless you turn it off -- and a web page never can.",
+        "Wrap": true,
+        "Style": "dim-label",
+        "HAlign": "Fill"
+      }
+    },
+    {
+      "type": "CheckButton",
+      "name": "ChkAgent",
+      "properties": {
+        "X": 12,
+        "Y": 72,
+        "Width": 330,
+        "Height": 28,
+        "Text": "Let an agent control this IDE"
+      }
+    },
+    {
+      "type": "Label",
+      "name": "LblAgentPort",
+      "properties": {
+        "X": 380,
+        "Y": 72,
+        "Width": 50,
+        "Height": 28,
+        "Text": "Port:",
+        "HAlign": "End",
+        "For": "SpnAgentPort"
+      }
+    },
+    {
+      "type": "SpinBox",
+      "name": "SpnAgentPort",
+      "properties": {
+        "X": 436,
+        "Y": 72,
+        "Width": 152,
+        "Height": 28,
+        "Max": 65535,
+        "Tooltip": "0 lets the system choose a free port.",
+        "HAlign": "End"
+      }
+    },
+    {
+      "type": "CheckButton",
+      "name": "ChkAgentToken",
+      "properties": {
+        "X": 12,
+        "Y": 104,
+        "Width": 576,
+        "Height": 28,
+        "Text": "Require a token: only a client that sends it may connect",
+        "HAlign": "Fill"
+      }
+    },
+    {
+      "type": "Label",
+      "name": "LblAgentState",
+      "properties": {
+        "X": 12,
+        "Y": 140,
+        "Width": 576,
+        "Height": 24,
+        "Text": "",
+        "Style": "dim-label",
+        "HAlign": "Fill"
+      }
+    },
+    {
+      "type": "Label",
+      "name": "LblAgentUrl",
+      "properties": {
+        "X": 12,
+        "Y": 172,
+        "Width": 76,
+        "Height": 30,
+        "Text": "Address:",
+        "For": "TxtAgentUrl"
+      }
+    },
+    {
+      "type": "TextBox",
+      "name": "TxtAgentUrl",
+      "properties": {
+        "X": 92,
+        "Y": 172,
+        "Width": 396,
+        "Height": 30,
+        "ReadOnly": true,
+        "HAlign": "Fill"
+      }
+    },
+    {
+      "type": "Button",
+      "name": "BtnAgentCopyUrl",
+      "properties": {
+        "X": 496,
+        "Y": 172,
+        "Width": 92,
+        "Height": 30,
+        "Text": "Copy",
+        "HAlign": "End"
+      }
+    },
+    {
+      "type": "Label",
+      "name": "LblAgentToken",
+      "properties": {
+        "X": 12,
+        "Y": 210,
+        "Width": 76,
+        "Height": 30,
+        "Text": "Token:",
+        "For": "TxtAgentToken"
+      }
+    },
+    {
+      "type": "TextBox",
+      "name": "TxtAgentToken",
+      "properties": {
+        "X": 92,
+        "Y": 210,
+        "Width": 396,
+        "Height": 30,
+        "ReadOnly": true,
+        "HAlign": "Fill"
+      }
+    },
+    {
+      "type": "Button",
+      "name": "BtnAgentCopyToken",
+      "properties": {
+        "X": 496,
+        "Y": 210,
+        "Width": 92,
+        "Height": 30,
+        "Text": "Copy",
+        "HAlign": "End"
+      }
+    },
+    {
+      "type": "Button",
+      "name": "BtnAgentNewToken",
+      "properties": {
+        "X": 92,
+        "Y": 248,
+        "Width": 140,
+        "Height": 30,
+        "Text": "New token…"
+      }
+    },
+    {
+      "type": "Label",
+      "name": "LblAgentTokenHint",
+      "properties": {
+        "X": 240,
+        "Y": 248,
+        "Width": 348,
+        "Height": 30,
+        "Text": "The old token stops working at once.",
+        "Style": "dim-label",
+        "HAlign": "Fill"
+      }
+    },
+    {
+      "type": "Label",
+      "name": "LblAgentClient",
+      "properties": {
+        "X": 12,
+        "Y": 290,
+        "Width": 576,
+        "Height": 22,
+        "Text": "For an MCP client, such as OpenCode's configuration:",
+        "HAlign": "Fill",
+        "For": "TxtAgentConfig"
+      }
+    },
+    {
+      "type": "TextEditor",
+      "name": "TxtAgentConfig",
+      "properties": {
+        "X": 12,
+        "Y": 316,
+        "Width": 476,
+        "Height": 112,
+        "ReadOnly": true,
+        "HAlign": "Fill"
+      }
+    },
+    {
+      "type": "Button",
+      "name": "BtnAgentCopyConfig",
+      "properties": {
+        "X": 496,
+        "Y": 316,
+        "Width": 92,
+        "Height": 30,
+        "Text": "Copy",
+        "HAlign": "End"
+      }
+    },
+    {
+      "type": "Label",
+      "name": "LblAgentActivity",
+      "properties": {
+        "X": 12,
+        "Y": 438,
+        "Width": 576,
+        "Height": 22,
+        "Text": "What the agent did",
+        "HAlign": "Fill",
+        "For": "LstAgentActivity"
+      }
+    },
+    {
+      "type": "ListBox",
+      "name": "LstAgentActivity",
+      "properties": {
+        "X": 12,
+        "Y": 462,
+        "Width": 576,
+        "Height": 62,
+        "HAlign": "Fill",
+        "VAlign": "Fill"
+      }
+    },
+    {
+      "type": "Button",
+      "name": "BtnAgentClose",
+      "properties": {
+        "X": 498,
+        "Y": 530,
+        "Width": 90,
+        "Height": 32,
+        "Text": "Close",
+        "HAlign": "End",
+        "VAlign": "End",
+        "Cancel": true,
+        "Default": true
+      }
+    }
+  ]
+}

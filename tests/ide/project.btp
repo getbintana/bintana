@@ -34,6 +34,7 @@
     "../../ide/modules/Launch.js",
     "../../ide/forms/LaunchForm.js",
     "../../ide/forms/ProjectForm.js",
+    "../../ide/forms/AgentForm.js",
     "../../ide/forms/AppForm.js",
     "../../ide/forms/AppsForm.js",
     "../../ide/forms/MetainfoForm.js",
@@ -83,6 +84,8 @@
     "../../ide/modules/Manifest.js",
     "../../ide/modules/Recovery.js",
     "../../ide/modules/Session.js",
+    "../../ide/modules/ControlTools.js",
+    "../../ide/modules/ControlPort.js",
     "../../ide/forms/HelpForm.js",
     "../../ide/forms/MainForm.js",
     "Driver.js"
@@ -92,6 +95,7 @@
     "check",
     "dialog",
     "markdown",
+    "mcp",
     "package",
     "report"
   ]
