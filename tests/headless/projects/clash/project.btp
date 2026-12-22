@@ -1,0 +1,8 @@
+{
+  "id": "io.github.getbintana.test.Clash",
+  "name": "clash",
+  "main": "Main",
+  "uses": ["mcp"],
+  "sources": ["Main.js"],
+  "description": "Two mistakes JavaScript takes in silence and the loader or the run does not: a member declared twice, and a script's name a library exports. check names both"
+}

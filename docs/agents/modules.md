@@ -37,6 +37,15 @@ before touching it:
   and refused naming the module. A name the runtime installs is refused the
   same way -- the plan's open question, answered loudly: `export class Timer`
   would otherwise replace the runtime's for the whole program.
+- **A script's top-level name that a library also exports stops the load.**
+  A script declaring a function `McpCall` in a project whose `uses` names
+  `"mcp"` stops at line 1 with `TypeError: cannot define variable 'McpCall'`:
+  an export is a binding the program cannot declare again, and JavaScript
+  gives no sign before the run (measured 2026-12-20). `bintana check` says it
+  (`Names.libraryClash`), from the libraries' exports both hosts read
+  (`Completion.libraryOwners` in the IDE, `tools/check` beside the program's
+  sources); `tests/headless/projects/clash` is the case. Only a script is
+  asked: a module's top level is its own.
 - **Two owners are not an error until somebody uses the name** -- and a use
   is refused at load, not where it runs (patch 16, `bta_modules_check`). The second is
   written beside the first in a per-context table of C strings

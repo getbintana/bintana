@@ -996,6 +996,25 @@ for host in "$BINTANA_CORE" "$BINTANA"; do
 done
 [[ $ret_ok == 1 ]] && echo "check names what the language lacks, and what to write instead"
 
+# --- What JavaScript takes in silence, named by check -------------------------
+#
+# A member declared twice in one class (the later wins and the earlier is never
+# reached) and a script's top-level name a library in `uses` exports (the run
+# stops at load: `cannot define variable`). Both cost an afternoon in the
+# MCP work; the same lines from both hosts, the library's exports read by the
+# console check as the IDE reads them.
+clash_ok=1
+for host in "$BINTANA_CORE" "$BINTANA"; do
+    "$host" check tests/headless/projects/clash >"$tmp/clash.out" 2>&1
+    if ! diff -u tests/headless/projects/clash/expected.txt "$tmp/clash.out" >"$tmp/clash.diff"; then
+        echo "check under $host does not name a member declared twice or a library's name:" >&2
+        cat "$tmp/clash.diff" >&2
+        clash_ok=0
+        fail=1
+    fi
+done
+[[ $clash_ok == 1 ]] && echo "check names a member declared twice, and a script's name a library exports"
+
 # --- A method read as if it were a property, named by check -------------------
 #
 # `Printer.Names.length`, `Screen.Monitors[0]`, `for (… of Runtime.Globals)`:

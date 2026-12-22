@@ -1,0 +1,2 @@
+Main.js:5: error: 'McpCall' is exported by the library mcp/Mcp.js, and an export cannot be declared again: the program stops at load (cannot define variable 'McpCall') -- rename this one
+Main.js:12: error: Ledger.total is declared again: the method here replaces the method on line 10, which is never reached -- rename one of them

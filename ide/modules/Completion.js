@@ -823,6 +823,30 @@ export class Completion {
         return names;
     }
 
+    /*
+     * What the libraries this project `uses` export, name -> their files
+     * (`Owners.of`): the names a script of the project may not declare
+     * again, which `Names.libraryClash` asks for. Read from the same
+     * directories as `libraryClasses`, and kept as long as that array is.
+     */
+    libraryOwners() {
+        const dirs = (this.ide.classes && this.ide.classes.libraries) || [];
+        if (this._libraryOwners && this._libraryOwners.dirs === dirs)
+            return this._libraryOwners.owners;
+
+        const sources = [];
+        for (const { dir } of dirs) {
+            for (const file of Directory.Files(dir, { Pattern: "*.js", Recursive: true })) {
+                if (!ProjectFiles.isActive(file, dir)) continue;
+                try { sources.push({ path: file, text: File.Load(file) }); }
+                catch (e) { /* an unreadable file publishes nothing */ }
+            }
+        }
+        const owners = Owners.of(sources);
+        this._libraryOwners = { dirs, owners };
+        return owners;
+    }
+
     topicPage(name, member, lines) {
         const where = this.whereFor(name);
         lines.push("", `[More detail](${where})`);

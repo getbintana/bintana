@@ -16393,6 +16393,60 @@ function* p_modules(ide) {
                 "export it there, or this line is a ReferenceError when it runs");
     eq("...and a script's top-level name, the runtime's and a use behind typeof are not",
        lost.length, 2, JSON.stringify(lost));
+
+    /* --- a member declared twice in one class -------------------------------- */
+
+    /* JavaScript keeps the later one and says nothing: the IDE's control port
+     * lost a method that way. A getter beside its setter is meant, and so is a
+     * static beside an instance member of the same name. */
+    const twiceText =
+        "class Twice {\n" +                     // 1
+        "    describe(a, b) { return 1; }\n" +  // 2
+        "    get size() { return 1; }\n" +      // 3
+        "    set size(v) { }\n" +               // 4
+        "    static make() { return 1; }\n" +   // 5
+        "    make() { return 2; }\n" +          // 6
+        "    total = 0;\n" +                    // 7
+        "    total() { return 3; }\n" +         // 8
+        "    describe(args) { return 2; }\n" +  // 9
+        "    get size() { return 2; }\n" +      // 10
+        "}\n";
+    const twice = [...ide.names.twice(twiceText, "Twice.js", -1)]
+        .map((p) => `${p.kind} ${p.line} ${p.text}`);
+    eq("a method declared again is an error on the later line, naming the first",
+       twice.find((t) => t.startsWith("Error 9 ")),
+       "Error 9 Twice.describe is declared again: the method here replaces the method " +
+       "on line 2, which is never reached -- rename one of them", JSON.stringify(twice));
+    check("...a getter declared again is one too",
+          twice.some((t) => t.startsWith("Error 10 Twice.size is declared again")));
+    check("...and a field beside a method says the field wins, whichever came first",
+          twice.some((t) => t.startsWith("Error 8 Twice.total is both a field (line 7)")));
+    eq("...while a getter with its setter and a static beside a method are not",
+       twice.length, 3, JSON.stringify(twice));
+
+    /* --- a script's name that a library exports ------------------------------ */
+
+    /* The run stops at load -- `cannot define variable` -- the day the library
+     * is named in `uses`. Asked through the IDE's own reading of the libraries
+     * (`Completion.libraryOwners`), with `lib/mcp` put in the list the way the
+     * phase above puts `gadgets`, and taken back out. */
+    const libsBefore = ide.classes.libraries;
+    ide.classes.libraries = [{ name: "mcp",
+                               dir: Path.Join(Application.Directory, "..", "..", "lib", "mcp") }];
+    const clash = [...ide.names.libraryClash(
+        "function McpCall(id) { return id; }\nfunction Main() { }\n", "Clash.js", -1)];
+    const quiet = [...ide.names.libraryClash(
+        "export function McpCall(id) { return id; }\n", "ClashModule.js", -1)];
+    const none  = [...ide.names.libraryClash(
+        "function McpCalls() { }\n", "NoClash.js", -1)];
+    ide.classes.libraries = libsBefore;
+    eq("a script's function named like a library's export is an error on its line",
+       clash.length === 1 ? `${clash[0].kind} ${clash[0].line} ${clash[0].text}` : JSON.stringify(clash),
+       "Error 1 'McpCall' is exported by the library mcp/Mcp.js, and an export cannot " +
+       "be declared again: the program stops at load (cannot define variable 'McpCall') " +
+       "-- rename this one");
+    eq("...a module's own top level is not asked", quiet.length, 0);
+    eq("...nor a name no library exports", none.length, 0);
     const typing = files["ModTypo.js"].indexOf("modWithIv") + "modWithIv".length;
     eq("the word under the caret is still being typed",
        [...ide.names.unresolved(files["ModTypo.js"], "ModTypo.js", typing)]

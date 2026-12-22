@@ -132,16 +132,25 @@ function main() {
             .map((lib) => typeof lib === "string" ? Runtime.LibraryPath(lib, root) : "")
             .filter((dir) => dir);
     }
+    /* The libraries' own files, kept apart as well: what they export is a
+     * name a script of the project may not declare (`Names.libraryClash`). */
+    const fromLibraries = [];
     for (const dir of libraries) {
         const active = Directory.Files(dir, { Pattern: "*.js", Recursive: true })
             .filter((path) => ProjectFiles.isActive(path, dir));
         readAll(active);
+        for (const path of active) {
+            try { fromLibraries.push({ path, text: File.Load(path) }); }
+            catch (e) { /* unreadable: the manifest check says so */ }
+        }
     }
     const answers = Owners.answers(program);
+    const libraryOwners = Owners.of(fromLibraries);
 
     const names   = new Names({
         owners: () => owners,
         answers: () => answers,
+        libraryOwners: () => libraryOwners,
         componentEvents,
     });
 
