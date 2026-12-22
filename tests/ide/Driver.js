@@ -13499,6 +13499,39 @@ function* p_columns(ide) {
     ide.designer.selected.Delete();
     ide.designer.select(null);
 
+    /*
+     * **A property declared as text or a list of it** (`Shortcut ->
+     * string|string[]`) is edited by what it declares, not by what it holds:
+     * a fresh button's `Shortcut` is `""`, so the field had no button and a
+     * second key could not be added from the grid at all -- and once a list,
+     * a single key typed back was "Unexpected token" from `JSON.parse`.
+     */
+    const keyed = ide.designer.surface.AddNode({
+        type: "Button", name: "BtnKeyed",
+        properties: { X: 20, Y: 210, Width: 120, Height: 34, Text: "Run" },
+    }, true);
+    ide.designer.select(keyed);
+    yield* settled(ide);
+    const keysBox = ide.designer.grid.editors.Shortcut;
+    check("a property declared as a list of text has the button while it is text",
+          !!keysBox && keysBox.Icon !== "", keysBox ? keysBox.Icon : "no editor");
+    keysBox.Emit("IconClick");
+    yield;
+    const keyLister = ide.listEditor;
+    eq("...which opens on nothing", keyLister.TxtItems.Text, "");
+    keyLister.TxtItems.Text = "F5\n<Control>r";
+    keyLister.BtnOk_Click();
+    yield* settled(ide);
+    eq("what comes back is the list of keys",
+       JSON.stringify(keyed.Shortcut), JSON.stringify(["F5", "<Control>r"]));
+    keysBox.Text = "F6";
+    ide.designer.grid.applyEditor("Shortcut");
+    yield* settled(ide);
+    eq("...and one key typed over the list is the text it declares too",
+       JSON.stringify(ide.designer.selected.Shortcut), JSON.stringify("F6"));
+    ide.designer.selected.Delete();
+    ide.designer.select(null);
+
     /* A table to configure, added the way the palette adds one. */
     const tab = ide.designer.surface.AddNode({
         type: "TableView", name: "Grid9",

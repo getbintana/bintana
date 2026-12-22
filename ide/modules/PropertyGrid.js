@@ -1126,11 +1126,14 @@ export class PropertyGrid {
              * typing `[{"Text":"Name","Width":200}]` is not editing. */
             box.Icon    = COLUMN_PICK.find((n) => Application.HasIcon(n)) || "";
             box.Tooltip = Locale.Text("Edit the columns");
-        } else if (PropertyGrid.isTextList(value)) {
+        } else if (PropertyGrid.isTextList(value) || this.declares(key, "string[]")) {
             /* `Items`, `Tabs`, a `Shortcut` list: the JSON is the value and stays
              * editable, and the button is the list one item per line -- adding
              * a size to examples/flood's combo was typing `,"Huge (22×22)"`
-             * between brackets in a one-line field. */
+             * between brackets in a one-line field. **Asked of the declared
+             * type too**: a button's `Shortcut` is `""` until it is a list, and
+             * the value alone gave it no button, so a second key could not be
+             * added from here at all. */
             box.Icon    = LIST_PICK.find((n) => Application.HasIcon(n)) || "";
             box.Tooltip = Locale.Text("Edit the list, one item per line");
             box.__list  = true;
@@ -1897,12 +1900,31 @@ export class PropertyGrid {
         if (editor instanceof ColorButton) return editor.Value;
         if (editor instanceof FontButton)  return editor.Value;
         if (typeof current === "boolean") return editor.Text === "true";
-        if (Array.isArray(current)) {
-            const parsed = JSON.parse(editor.Text);
-            if (!Array.isArray(parsed)) throw new Error("a JSON list was expected");
-            return parsed;
+        /* A list is JSON. A property declared as text or a list of it
+         * (`Shortcut -> string|string[]`) is whichever the field is: `[` makes
+         * it the list -- what the list button writes back -- and anything else
+         * the text, whichever of the two it held before. */
+        if (Array.isArray(current) || this.declares(key, "string[]")) {
+            const list = editor.Text.trim().startsWith("[");
+            if (!list && this.declares(key, "string")) return editor.Text;
+            if (list || Array.isArray(current)) {
+                const parsed = JSON.parse(editor.Text);
+                if (!Array.isArray(parsed)) throw new Error("a JSON list was expected");
+                return parsed;
+            }
         }
         return editor.Text;
+    }
+
+    /*
+     * Whether the property declares `kind` among what it holds -- the type
+     * after its arrow (`/* Shortcut -> string|string[]`), which `bintana check`
+     * and the agent port hold a value to. A component of the project's and
+     * the form's own class declare nothing here, and answer `false`.
+     */
+    declares(key, kind) {
+        const type = this.target ? this.typeName() : "Form";
+        return FormValues.returnsOf(type, key).split("|").includes(kind);
     }
 
     formProperty(key) {

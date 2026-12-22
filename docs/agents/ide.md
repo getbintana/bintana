@@ -1884,6 +1884,15 @@ did wrong, each fixed and asserted in `tests/ide` (the runtime's half is in
   used `TextArea`, which is no class: the multi-line one is `TextEditor`, and
   `Editor` is abstract. The `forms` phase's full form had the same
   `TextArea`, drawn as a stand-in without anyone noticing.)
+- **The grid asks the declared type where the value is not enough**
+  (`PropertyGrid.declares`, through `FormValues.returnsOf`). The editor was
+  chosen by what the control held, and `Shortcut -> string|string[]` holds
+  `""` until it is a list: no list button, so a second key could not be added
+  from the grid, and once a list, one key typed back was a `JSON.parse`
+  error. Now a field whose property declares `string[]` has the button, and
+  its text is the list when it starts with `[` and the text otherwise. The
+  `columns` phase drives both. The other editors stay chosen by value, which
+  `testPropertyTypes` holds to the declaration for every fresh control.
 - **A broken `project.btp` is said once per breakage** (`Manifest.update`,
   `broken` keyed by path and message). The class scan reads the manifest on
   every refresh and every save refreshes, so a `project.btp` typed broken in
