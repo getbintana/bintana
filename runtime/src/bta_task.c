@@ -190,6 +190,7 @@ struct BtaTaskJob {
     gulong     shared_link;     /* forwards `shared` into `cancel`, one way */
     guint      timeout_src;
     guint      force_src;       /* the second stage of a Stop */
+    gint64     force_at;        /* when it is due, monotonic */
     long       timeout_ms;
     char      *class_name;
     char      *file_text;
@@ -420,7 +421,9 @@ static const JSCFunctionListEntry task_props[] = {
      *   default, 0 = at once). Two stages like `Exec`'s guard. Raises
      *   `this.Cancellable` at once, so a blocking call `Run` handed it
      *   returns; at `KillAfter` every blocking call ends, handed it or not,
-     *   as at the `Timeout`. Answers whether there was a live job to ask
+     *   as at the `Timeout`. Said again, or after the `Cancellable`, it can
+     *   bring the end closer and not put it off. Answers whether there was a
+     *   live job to ask
      *   @options KillAfter
      */
     JS_CFUNC_DEF("Stop",   1, task_stop),
@@ -2308,7 +2311,9 @@ static JSValue task_stop(JSContext *ctx, JSValueConst this_val,
 
     g_mutex_lock(&task_lock);
     job = task_find_locked(this_val);
-    if (job && !job->dead && g_atomic_int_get(&job->stop) == 0) {
+    int asked = job && !job->dead ? g_atomic_int_get(&job->stop) : 0;
+
+    if (job && !job->dead && asked <= 1) {
         /*
          * **Asked, not ended.**  The flag the worker reads goes up here and
          * the interrupt handler leaves it alone, so a `Run` that watches
@@ -2324,16 +2329,27 @@ static JSValue task_stop(JSContext *ctx, JSValueConst this_val,
          * winding down after `Stopping`, is left to finish. */
         if (job->cancel)
             g_cancellable_cancel(job->cancel);
+        /*
+         * **Asked already is not ended already.**  A `Cancellable` asks and
+         * arms no second stage, so a `Stop` after it found the flag up and did
+         * nothing at all: a `Run` that does not watch went on for ever. And a
+         * second `Stop` brings the end closer, never further: `Stop()` and
+         * then `Stop({ KillAfter: 0 })` is somebody done waiting.
+         */
+        gint64 due = g_get_monotonic_time() + (gint64)(after * 1000);
+
         if (after <= 0) {
             g_atomic_int_set(&job->stop, 3);
             task_end_now(job);              /* `KillAfter: 0` insists at once */
-        } else
+        } else if (!job->force_src || due < job->force_at) {
+            if (job->force_src)
+                g_source_remove(job->force_src);
             job->force_src = g_timeout_add((guint)after, task_force, job);
+            job->force_at  = due;
+        }
         running = true;
     } else if (job && !job->dead) {
-        /* Asked already: saying it twice does not restart the clock, and the
-         * answer is still yes -- there is a live job here. */
-        running = true;
+        running = true;                     /* being ended: there is a job here */
     }
     g_mutex_unlock(&task_lock);
     return JS_NewBool(ctx, running);

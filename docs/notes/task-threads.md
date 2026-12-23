@@ -176,3 +176,10 @@ and then goes on**. Not until there is room: the main thread can be waiting on
 this very worker, for a `Lock` it holds, and a wait with no end is a deadlock.
 The ending waits for the tail: every report still comes before `Done`, a slice
 at a time, and the task is `Running` until then.
+
+## A second word
+
+A `Cancellable` asks and arms no second stage, and `Stop` did nothing when the
+flag was already up: a `Run` that does not watch, cancelled and then stopped with
+`KillAfter: 0`, went on for ever. `Stop` arms the end if nothing has, and one
+said again can bring it closer and not put it off.

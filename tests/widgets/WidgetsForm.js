@@ -829,7 +829,8 @@ const TESTS = [
     "HttpServerWebSocketAllow", "HttpServerWebSocketEnds",
     /* Async: an open connection is in use, whatever the program still holds. */
     "OpenHoldsItself",
-    "ExecNotUtf8", "TaskFlood", "TableSelectClears",
+    "ExecNotUtf8", "TaskFlood", "TaskStopAgain", "TableSelectClears",
+    
     /* Async: a server that requires a client certificate, and the client that
      * presents one. */
     "HttpServerMtls",
@@ -36217,6 +36218,44 @@ function Main() {
                 eq("...and in order", order.wrong, 0);
             }, 2000);
         }, 2000);
+    }
+
+    /* `Stop` after the task's `Cancellable`, and a second `Stop` in more of a
+     * hurry: both found the flag up and did nothing, and a `Run` that does not
+     * watch went on for ever. */
+    testTaskStopAgain() {
+        const token = new Cancellable();
+        const got   = {};
+        let   from  = 0;
+        const spin  = (name, ...args) => {
+            const t = new TaskWork();
+            t.Done  = () => { got[name] = "done"; };
+            t.Error = () => { got[name] = `${t.Cancelled} ${t.Running}`; };
+            t.Start({ mode: "spin" }, ...args);
+            return t;
+        };
+        const cancelled = spin("cancelled", token);
+        const twice     = spin("twice");
+        const later     = spin("later");
+
+        Timer.After(100, () => {
+            from = Date.now();
+            token.Cancel();
+            eq("a cancelled task can still be stopped", cancelled.Stop({ KillAfter: 0 }), true);
+            twice.Stop();
+            twice.Stop({ KillAfter: 0 });
+            later.Stop({ KillAfter: 200 });
+            later.Stop({ KillAfter: 60000 });
+        });
+        until("a second word ends a task",
+              () => got.cancelled && got.twice && got.later, () => {
+            eq("Stop after a Cancel ends it", got.cancelled, "true false");
+            eq("a second Stop brings the end closer", got.twice, "true false");
+            eq("...and does not put it off", got.later, "true false");
+            check("...none of them waiting for the default KillAfter",
+                  Date.now() - from < 4000 * SLOW, Date.now() - from);
+            for (const t of [cancelled, twice, later]) t.Stop({ KillAfter: 0 });
+        }, 400);
     }
 
     /*
