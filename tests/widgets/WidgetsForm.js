@@ -829,7 +829,7 @@ const TESTS = [
     "HttpServerWebSocketAllow", "HttpServerWebSocketEnds",
     /* Async: an open connection is in use, whatever the program still holds. */
     "OpenHoldsItself",
-    "ExecNotUtf8", "TableSelectClears",
+    "ExecNotUtf8", "TaskFlood", "TableSelectClears",
     /* Async: a server that requires a client certificate, and the client that
      * presents one. */
     "HttpServerMtls",
@@ -36180,6 +36180,42 @@ function Main() {
             eq("...with the line readable around its byte", lines[1], "caf\uFFFD");
             eq("...and every line after it", lines.length, 20004);
             eq("...to the last", lines[lines.length - 1], "end");
+        }, 2000);
+    }
+
+    /*
+     * **A worker that reports faster than `Progress` runs does not own the
+     * loop.** The queue was emptied in one turn, which never came: no timer, no
+     * paint, and not the task's own Timeout.
+     */
+    testTaskFlood() {
+        const got = { seen: 0, ticks: 0 };
+        const tick = Timer.Every(20, () => { got.ticks++; });
+        const flood = new TaskWork();
+        const work  = () => { let n = 0; for (let i = 0; i < 300; i++) n += i; return n; };
+
+        flood.Progress = () => { got.seen++; work(); };
+        flood.Done     = () => { got.end = "done"; };
+        flood.Error    = () => { got.end = flood.TimedOut ? "timed out" : "error"; };
+        flood.Start({ mode: "flood" }, { Timeout: 400 });
+
+        until("a task that floods is ended by its Timeout", () => got.end, () => {
+            tick.Stop();
+            eq("...as a timeout", got.end, "timed out");
+            check("...having reported", got.seen > 0, got.seen);
+            check("...while the timers went on", got.ticks >= 5, got.ticks);
+
+            /* More than one slice and more than the queue takes: all of them,
+             * in order, before `Done`. */
+            const order = { next: 0, wrong: 0 };
+            const many  = new TaskWork();
+            many.Progress = (i) => { if (i !== order.next++) order.wrong++; };
+            many.Done     = (n) => { order.at = order.next; order.said = n; };
+            many.Start({ mode: "reports", count: 30000 });
+            until("a long run of reports ends", () => order.said !== undefined, () => {
+                eq("...every report before Done", order.at, 30000);
+                eq("...and in order", order.wrong, 0);
+            }, 2000);
         }, 2000);
     }
 

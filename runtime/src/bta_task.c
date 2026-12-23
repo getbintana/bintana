@@ -135,6 +135,7 @@ static gint task_limit;
  * has no bounded form, and a join that cannot end is how a program stops
  * closing; see bta_task_cleanup. */
 static GCond task_ended;
+static GCond    task_room;        /* reports were taken off a full queue */
 
 /* The thread bta_task_init ran on: every delivery below must run there.  The
  * worker registers its own class through task_install(), which is why the
@@ -1886,11 +1887,28 @@ static void task_emit(JSContext *ctx, JSValueConst self, const char *handler,
     JS_FreeValue(ctx, fn);
 }
 
-/* Drain queued progress reports, in order.  A report with no Progress handler
+/*
+ * How long one turn of the loop spends on reports, and how many may wait.
+ *
+ * The pump used to empty the queue, and a worker that reports faster than
+ * `Progress` runs never let it: no timer, no paint, and not the task's own
+ * `Timeout`, which is a source of the same loop. So a turn is a slice, and past
+ * the limit `Report` waits -- **a moment each and not until there is room**,
+ * since the main thread may be the one waiting on this worker, for a `Lock` it
+ * holds.
+ */
+#define TASK_PUMP_SLICE   (8 * G_TIME_SPAN_MILLISECOND)
+#define TASK_REPORTS_MAX  10000
+#define TASK_REPORT_WAIT  (10 * G_TIME_SPAN_MILLISECOND)
+
+/* Drain queued progress reports, in order, for one slice: whether some are
+ * left.  A report with no Progress handler
  * is dropped -- an event nobody handles is an event that never happened,
  * which is also what the main side does with a Click nobody wrote. */
-static void task_pump(JSContext *ctx, BtaTaskJob *job)
+static bool task_pump(JSContext *ctx, BtaTaskJob *job)
 {
+    gint64 until = g_get_monotonic_time() + TASK_PUMP_SLICE;
+
     for (;;) {
         char   *json;
         JSValue v;
@@ -1899,9 +1917,11 @@ static void task_pump(JSContext *ctx, BtaTaskJob *job)
         json = g_queue_pop_head(job->reports);
         if (!json)
             job->drain_queued = false;
+        else if (g_queue_get_length(job->reports) == TASK_REPORTS_MAX / 2)
+            g_cond_broadcast(&task_room);
         g_mutex_unlock(&task_lock);
         if (!json)
-            return;
+            return false;
 
         v = task_unpack(ctx, json);
         g_free(json);
@@ -1911,6 +1931,8 @@ static void task_pump(JSContext *ctx, BtaTaskJob *job)
         }
         task_emit(ctx, job->self, "Progress", 1, (JSValueConst *)&v);
         JS_FreeValue(ctx, v);
+        if (g_get_monotonic_time() >= until)
+            return true;           /* `drain_queued` stays: the caller comes back */
     }
 }
 
@@ -1923,6 +1945,17 @@ static gboolean task_deliver(gpointer data)
      * anywhere but the main thread, the join below would be a self-join. */
     if (!task_on_main())
         return G_SOURCE_REMOVE;
+
+    /* Every report comes before the ending, and a long tail of them comes a
+     * slice at a time: the task is still listed, and running, until then. */
+    g_mutex_lock(&task_lock);
+    dead = job->dead;
+    g_mutex_unlock(&task_lock);
+    if (!dead && task_pump(job->ctx, job)) {
+        g_idle_add_full(G_PRIORITY_DEFAULT_IDLE, task_deliver, task_job_ref(job),
+                        task_job_unref);
+        return G_SOURCE_REMOVE;
+    }
 
     g_mutex_lock(&task_lock);
     dead = job->dead;
@@ -1952,7 +1985,6 @@ static gboolean task_deliver(gpointer data)
         job->force_src = 0;
     }
     if (!dead) {
-        task_pump(job->ctx, job);
         JS_SetPropertyStr(job->ctx, job->self, "Running", JS_FALSE);
         if (job->fail == 0) {
             JSValue v = task_unpack(job->ctx,
@@ -1995,10 +2027,13 @@ static gboolean task_deliver(gpointer data)
     return G_SOURCE_REMOVE;
 }
 
-/* One of these is queued per *batch* and not per report: the pump empties the
- * whole queue, so a second source would find nothing, and a hundred thousand
- * reports would be a hundred thousand GSources allocated to do nothing.  The
- * flag is cleared by the pump, under the same lock that guards the queue. */
+/* One of these is queued per *batch* and not per report: a second source would
+ * find nothing, and a hundred thousand reports would be a hundred thousand
+ * GSources allocated to do nothing.  The flag is cleared by the pump when it
+ * finds the queue empty, under the same lock that guards it.
+ *
+ * What a slice leaves is taken up at idle priority, **below the frame clock**:
+ * a source that is always ready at the default one starves the painting. */
 static gboolean task_progress_drain(gpointer data)
 {
     BtaTaskJob *job = data;
@@ -2007,8 +2042,9 @@ static gboolean task_progress_drain(gpointer data)
     g_mutex_lock(&task_lock);
     live = task_find_locked(job->self) != NULL && !job->dead;
     g_mutex_unlock(&task_lock);
-    if (live && task_on_main())
-        task_pump(job->ctx, job);
+    if (live && task_on_main() && task_pump(job->ctx, job))
+        g_idle_add_full(G_PRIORITY_DEFAULT_IDLE, task_progress_drain,
+                        task_job_ref(job), task_job_unref);
     return G_SOURCE_REMOVE;
 }
 
@@ -2357,6 +2393,10 @@ static JSValue task_report(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
 
     g_mutex_lock(&task_lock);
+    if (g_queue_get_length(env->job->reports) >= TASK_REPORTS_MAX &&
+        !env->job->dead && !g_atomic_int_get(&env->job->stop))
+        g_cond_wait_until(&task_room, &task_lock,
+                          g_get_monotonic_time() + TASK_REPORT_WAIT);
     g_queue_push_tail(env->job->reports, json);
     queue = !env->job->drain_queued;
     env->job->drain_queued = true;

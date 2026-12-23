@@ -246,6 +246,16 @@ class TaskWork extends Task {
             return { rounds: msg.rounds };
         }
 
+        if (msg.mode === "flood") {
+            for (let i = 0; !this.Stopping; i++) this.Report(i);
+            return null;
+        }
+
+        if (msg.mode === "reports") {
+            for (let i = 0; i < msg.count; i++) this.Report(i);
+            return msg.count;
+        }
+
         if (msg.mode === "progress") {
             this.Report(1);
             this.Report(2);

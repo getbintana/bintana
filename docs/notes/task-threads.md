@@ -162,3 +162,17 @@
   crosses as what `Serialize` writes and comes back through `Load`; the
   worker's missing `Exec`, `Timer`, `Dialog` and `Settings` are the callback
   frontier above, not a gap in the message.
+
+## Reports faster than `Progress`
+
+`task_pump` emptied the queue in one turn of the loop. A worker that reports
+faster than the handler runs never let that turn end: 893 271 reports in 6 s,
+no tick of a 100 ms `Timer`, and a `Timeout` of 1000 ms that never fired, being
+a source of the same loop (2026-12-23). A turn is a slice of 8 ms now, and what
+is left is taken up at idle priority, below the frame clock.
+
+The queue has a ceiling too, 10 000 reports, past which `Report` waits **10 ms
+and then goes on**. Not until there is room: the main thread can be waiting on
+this very worker, for a `Lock` it holds, and a wait with no end is a deadlock.
+The ending waits for the tail: every report still comes before `Done`, a slice
+at a time, and the task is `Running` until then.
