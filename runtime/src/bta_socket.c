@@ -931,6 +931,15 @@ static void on_connect(GObject *src, GAsyncResult *res, gpointer data)
         if (s->tls_cert)
             g_object_set(G_OBJECT(tls), "validation-flags",
                          (GTlsCertificateFlags)0, NULL);
+        /* **What this socket's own trust accepted is never resumed.** The TLS
+         * sessions of a process are one cache keyed by the server, and a
+         * resumed handshake verifies nothing: a certificate pinned here was
+         * then good for a `Tls: true` socket, and for a bare `Http` request.
+         * The property is glib-networking's, not GIO's: looked up first, as
+         * `http_tls_event` does. */
+        if ((s->tls_db || s->tls_cert) &&
+            g_object_class_find_property(G_OBJECT_GET_CLASS(tls), "session-resumption-enabled"))
+            g_object_set(G_OBJECT(tls), "session-resumption-enabled", FALSE, NULL);
 
         s->conn = conn;              /* the raw connection owns the address */
         tj = job_new(JOB_TLS_CLIENT, s->ctx, s->self, s);

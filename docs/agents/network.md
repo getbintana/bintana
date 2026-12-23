@@ -413,6 +413,28 @@ every handshake the feature needs -- a bare client refused, `Ca` and `Cert`
 accepted, a wrong `Ca` and a wrong `Cert` refused, and a bare client after an
 acceptance still refused.
 
+**`Socket` had the same hole, and it was found by asking a second client.** It
+wraps its own `GTlsClientConnection`, so the fix above never reached it: after
+a socket accepted a server with its `Cert` or `Ca`, a `Tls: true` socket and a
+bare `Http.Client()` were answered by that server too (2026-12-23, 200 with a
+certificate nothing trusts). `on_connect` turns resumption off the same way. **A
+third place that opens a TLS connection with a trust of its own has to do it as
+well.**
+
+**And a connection kept open skips the question altogether.** A client whose
+`Tls` was set to `null`, or to another pin, went on being answered over the
+pooled connection the old trust had accepted. Assigning `Tls` replaces the async
+session (`http_client_drop_pool`); a request in flight ends on the old one, and
+its reply sets no cookie, since a jar cannot be on two sessions. The `…Wait`
+verbs never borrow a connection. **A test of this needs a server that keeps the
+connection**: against Python's default HTTP/1.0 it passes with the bug in.
+
+**What a redirect carries.** Measured on libsoup 3.6.6: `Authorization`, from
+`Auth` or from a header, is dropped when the host *or the port* changes; a
+`Cookie` the program wrote in `Headers` goes along to whatever host the
+redirect names, from `https` to `http` as well. A client's own `Cookies` jar is
+the road that knows hosts.
+
 ## Network: what the monitor knows, measured
 
 `Network` (`runtime/src/bta_network.c`) sits on `GNetworkMonitor`, and stage 0

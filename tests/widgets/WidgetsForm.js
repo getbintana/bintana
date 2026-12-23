@@ -37533,12 +37533,13 @@ function Main() {
         const resumptionCheck = (then) => {
             const script = [
                 "import ssl, sys",
-                "from http.server import HTTPServer, BaseHTTPRequestHandler",
+                "from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler",
                 "class H(BaseHTTPRequestHandler):",
+                "    protocol_version = 'HTTP/1.1'",   /* kept open: poolCheck is about that */
                 "    def do_GET(self):",
                 "        self.send_response(200); self.send_header('Content-Length', '4'); self.end_headers(); self.wfile.write(b'hola')",
                 "    def log_message(self, *a): pass",
-                "s = HTTPServer(('127.0.0.1', 0), H)",
+                "s = ThreadingHTTPServer(('127.0.0.1', 0), H)",
                 "c = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)",
                 `c.load_cert_chain(${JSON.stringify(TlsCert)}, ${JSON.stringify(TlsKey)})`,
                 "s.socket = c.wrap_socket(s.socket, server_side=True)",
@@ -37547,6 +37548,47 @@ function Main() {
             ].join("\n");
             let child = null, started = false;
             const done = () => { if (child && child.Running) child.Kill(); then(); };
+            /* The connection kept open is not a road around a `Tls` taken away. */
+            const poolCheck = (url, next) => {
+                const c = Http.Client({ Timeout: 5000, Tls: { Ca: TlsCert } });
+                c.Get(url, {}, (r) => {
+                    eq("a client with its Ca is answered", r.Status, 200);
+                    c.Tls = null;
+                    c.Get(url, {}, (r2) => {
+                        check("...and refused once its Tls is taken away", false, `answered ${r2.Status}`);
+                        next();
+                    }, (e) => {
+                        eq("...and refused once its Tls is taken away", e.Kind, "Tls");
+                        next();
+                    });
+                }, (e) => { failures.push(`the pool step refused the Ca: ${e.Message}`); next(); });
+            };
+            /* What a `Socket` accepts with its own trust is its own too: a pin,
+             * then the system's store on a socket and on a bare client. */
+            const socketCheck = (port, next) => {
+                const connect = (tls, answer) => {
+                    const s = new Socket({ Host: "127.0.0.1", Port: port, Tls: tls, Timeout: 5000 });
+                    let said = false;
+                    const once = (what) => { if (!said) { said = true; answer(what); s.Close(); } };
+                    s.OnConnected = () => s.Write("GET / HTTP/1.0\r\n\r\n");
+                    s.OnData = () => once("answered");
+                    s.OnError = (e) => once(e.Kind);
+                    s.Connect();
+                };
+                connect({ Cert: TlsCert }, (pinned) => {
+                    eq("a socket that pins the certificate is answered", pinned, "answered");
+                    connect(true, (bare) => {
+                        eq("...and one with the system's store is still refused", bare, "Tls");
+                        Http.Client({ Timeout: 5000 }).Get(`https://127.0.0.1:${port}/`, {}, (r) => {
+                            check("...and so is a bare Http client", false, `answered ${r.Status}`);
+                            next();
+                        }, (e) => {
+                            eq("...and so is a bare Http client", e.Kind, "Tls");
+                            next();
+                        });
+                    });
+                });
+            };
             try {
                 child = Exec.Run(["python3", "-c", script], (line) => {
                     const m = new Regex(/^PORT (\d+)/).Match(line);
@@ -37562,7 +37604,7 @@ function Main() {
                         }, (e) => {
                             eq("...and is not reachable by a bare client resuming that session",
                                e.Kind, "Tls");
-                            done();
+                            poolCheck(url, () => socketCheck(Number.parseInt(m.Group(1), 10), done));
                         });
                     }, (e) => {
                         failures.push(`ticket server refused the Ca: ${e.Message}`);

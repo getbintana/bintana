@@ -2948,6 +2948,29 @@ static JSValue http_client_get_tls(JSContext *ctx, JSValueConst this_val)
     return out;
 }
 
+/*
+ * **A connection kept open was accepted by the trust of its day.** The pool
+ * hands it to the next request with no handshake, so a client whose `Tls` was
+ * taken away or changed still reached the server the old one accepted. The
+ * async session is replaced: what is in flight holds its own reference and
+ * ends on the old one. The blocking session needs none of this, a Wait never
+ * borrowing a connection.
+ *
+ * The jar leaves the old session first -- one instance on two sessions
+ * corrupts the heap -- so a reply still in flight sets no cookie.
+ */
+static void http_client_drop_pool(HttpClientData *c)
+{
+    SoupSession *old = c->sess;
+
+    if (!old)
+        return;
+    c->sess = http_session_new(c->max_conns, c->max_per_host, c->socket_path);
+    soup_session_remove_feature_by_type(old, SOUP_TYPE_COOKIE_JAR);
+    http_client_apply_session(c);
+    g_object_unref(old);
+}
+
 static JSValue http_client_set_tls(JSContext *ctx, JSValueConst this_val, JSValueConst v)
 {
     HttpClientData *c = http_client_data(this_val);
@@ -2960,8 +2983,11 @@ static JSValue http_client_set_tls(JSContext *ctx, JSValueConst this_val, JSValu
 
     /* Built before the old one goes, so a refused file leaves the client's trust
      * exactly as it was. */
+    if (!c->tls && !t)
+        return JS_UNDEFINED;
     http_tls_unref(c->tls);
     c->tls = t;
+    http_client_drop_pool(c);
     return JS_UNDEFINED;
 }
 

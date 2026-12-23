@@ -11,6 +11,11 @@ three controls, a handler, a run -- and what got in the way.
 
 ### Runtime and libraries
 
+- **A certificate a `Socket` accepted with its own `Tls` is no longer good for
+  the rest of the program.** After a `Tls: { Cert }` or `{ Ca }`, a socket with
+  `Tls: true` and a bare `Http.Client()` reached that server too.
+- **Taking `Tls` away from an `Http.Client`, or changing it, takes effect on the
+  next request**, which reused the connection the old one had accepted.
 - **`Stop`, a new `Uri` or a `Delete` while a clip is still starting no longer
   freezes the program**, and a `Play` after it no longer aborts it.
 - **Long lists fill in a fraction of a second.** `ListBox.Items` with 20 000 rows
