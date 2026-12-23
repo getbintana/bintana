@@ -779,7 +779,7 @@ const TESTS = [
      * the note below. */
     "DefaultButton", "ActivatesDefault", "Direction", "TabOrder", "Completion", "EventNames", "WindowState", "Frameless", "FormMargin", "HideOnClose", "Remember", "FormKeepalive", "PointerEvents", "On", "Field", "Separator",     "TableView", "TableBatch", "TableTree", "TableTreeColumn", "TableTreeMulti", "TableReorder", "TableOnDemand", "TableFilter", "TableFilterAsks", "TableSort", "TableHeaderMenu", "TableColumnVisible", "TableGeometry", "TableEditors", "TableCell", "TableCellHow", "TableIcon", "TableProse",
     "Arrangement", "Orientation", "Boxes", "Stacking", "Splits",
-    "Expand", "Spacing", "Designing", "CurrentPending", "IndexPending", "PageAt", "Scrolling", "FollowFocus", "FillScroll", "FileInfo", "FileWatch", "DesktopShortcut", "Bitmap", "Picture", "Media", "MediaAttach", "SmallOnes", "PropertyGrid", "Scrollbars", "Expander", "SourceEditor", "Format", "Diagnostics", "TextEditor", "Spell", "EditorScroll", "CursorBounds", "EditorAlignment", "PositionAt", "EditorMarks", "Allocated", "Capture", "ClientBounds", "EditorReveal", "Search", "Tree", "TreeIcons", "TreeExpand", "TreeFill", "RowRepaints", "ListsFilled",
+    "Expand", "Spacing", "Designing", "CurrentPending", "IndexPending", "PageAt", "Scrolling", "FollowFocus", "FillScroll", "FileInfo", "FileWatch", "DesktopShortcut", "Bitmap", "Picture", "Media", "MediaAttach", "MediaStoppedEarly", "SmallOnes", "PropertyGrid", "Scrollbars", "Expander", "SourceEditor", "Format", "Diagnostics", "TextEditor", "Spell", "EditorScroll", "CursorBounds", "EditorAlignment", "PositionAt", "EditorMarks", "Allocated", "Capture", "ClientBounds", "EditorReveal", "Search", "Tree", "TreeIcons", "TreeExpand", "TreeFill", "RowRepaints", "ListsFilled",
     "CloseVeto",
     "ContextMenu", "Combo", "Spin", "Focus", "Cursor", "Theme", "ThemeWindows", "ThemeForced", "LoadQuiet", "WindowEvents", "MouseCancel", "LongPress", "Gestures", "Record", "Nested", "Database", "DatabaseCursor", "DatabaseOdbc", "Action", "Groups",
     "Toggle", "Switch", "Progress", "Slider", "DecimalBox", "DecimalBoxShown", "Date", "Calendar", "Drawing", "PrintPreview", "Pdf", "Metrics", "Library", "Plugin", "ListMulti", "MenuState", "MenuVisible", "HandlerRemakes",
@@ -6584,6 +6584,69 @@ class Form1 extends Form {
            ran.ExitCode, 0);
         check("...having reported the error first", ran.Output.includes("DONE NotFound"),
               ran.Output);
+    }
+
+    /*
+     * **`Stop` before the clip has started**, in a child because what it did was
+     * freeze the program (`Stop` while the handler that said `Play` is still
+     * running) or abort it (a `Play` after one). Picture only: with no sound
+     * server, opening one is another library's own hang.
+     */
+    testMediaStoppedEarly() {
+        if (!Widget.Available("Video") || !Application.HasCommand("gst-launch-1.0")) {
+            Console.WriteLine("  (skipping an early Stop: it needs a Video and gst-launch-1.0)");
+            return;
+        }
+        const dir  = Path.Join(SCRATCH, "stopped-early");
+        const clip = Path.Join(dir, "own.ogv");
+        Directory.Make(dir);
+        if (Exec.Wait(["gst-launch-1.0", "-q", "videotestsrc", "num-buffers=60", "!",
+                       "video/x-raw,width=160,height=120,framerate=30/1", "!",
+                       "theoraenc", "!", "oggmux", "!", "filesink", `location=${clip}`],
+                      { Timeout: 30000 }).ExitCode !== 0) {
+            Console.WriteLine("  (skipping an early Stop: the clip could not be made)");
+            return;
+        }
+        File.SaveJson(Path.Join(dir, "project.btp"),
+                      { id: "io.github.getbintana.test.StoppedEarly", name: "stoppedearly",
+                        startup: "F", sources: ["F.js"] });
+        File.Save(Path.Join(dir, "F.js"), `
+export class F extends Form {
+    Form_Open() {
+        const v = new Video();
+        v.Resize(160, 120);
+        this.Add(v);
+        v.Uri = ${JSON.stringify(clip)};
+        const waits = [-80, 4, 8, 12, 16, 20, 25, 30, -20, 12];
+        const turn = () => {
+            if (!waits.length) {
+                v.Play();
+                const from = Date.now();
+                const seen = Timer.Every(20, () => {
+                    if (v.SourceWidth !== 160 && Date.now() - from < 8000) return;
+                    seen.Stop();
+                    Console.WriteLine("PLAYS " + v.SourceWidth);
+                    Application.Quit(0);
+                });
+                return;
+            }
+            const wait = waits.shift();
+            const stop = () => { v.Stop(); Timer.After(5, turn); };
+            v.Play();
+            if (wait > 0) { Timer.After(wait, stop); return; }
+            const from = Date.now();
+            while (Date.now() - from < -wait);
+            stop();
+        };
+        Timer.After(100, turn);
+    }
+}
+`);
+        const r = Exec.Wait([Application.Executable, dir], { Timeout: 30000 * SLOW });
+        check("a clip stopped while it starts can be played again, ten times over",
+              r.Output.includes("PLAYS 160"), `${r.TimedOut} ${r.ExitCode} ${r.Output.slice(-400)}`);
+        eq("...and the program ends well", r.ExitCode, 0);
+        Directory.DeleteTree(dir);
     }
 
     /*

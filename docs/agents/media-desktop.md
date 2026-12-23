@@ -57,6 +57,16 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   once not at all in 40 s. `Playing` is now what `Play` asked for, cleared by
   `Pause`, `Stop`, the end and an error -- one flag, and the same answer for
   JS and for the loop.
+- **A `Stop` before the clip has started met two defects of GStreamer's**
+  (2026-12-23): a deadlock between the main thread and a sink that asks it for a
+  GL context, and an abort in the next `Play`. `engine_prime` and `engine_park`
+  are the answers, and
+  [the issue](../issues/UPSTREAM-gst-playsink-stopped-early.md) has the stacks,
+  the numbers and what was rejected. **Whatever takes a playbin out of NULL calls
+  `engine_prime` first**, and whatever takes it back goes through `engine_park`
+  or `engine_teardown`. Measured with `ALSA_CONFIG_PATH` naming a file that says
+  `pcm.!default { type null }`: with no sound server the third hang there, which
+  is `libpipewire`'s, is mixed in with the other two.
 - **GStreamer is a runtime part, and neither host links it** (2026-11-29).
   `bta_media.c` builds three ways: `bintana-gui-media` (the engine with
   `Video`), `bintana-media` (the engine with `BTA_HEADLESS`: `Media`,

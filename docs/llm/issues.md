@@ -202,6 +202,7 @@ a runtime gap, check here and name the project and version.
 | On Windows a program's first HTTP request waited 2.4-3 s, to `127.0.0.1` too -- GIO's proxy resolver (glib-networking 2.90.1) discovers on its own what Windows already knows; the runtime asks Windows through WinHTTP and sends the machine's own addresses direct | [UPSTREAM-windows-proxy-wpad](../issues/UPSTREAM-windows-proxy-wpad.md) |
 | Under `LANGUAGE=C` on Ubuntu 24.04, `Spell.Languages()` listed no dictionary while `Spell.Available` was true and `en_US` checked words -- libspelling below 0.4.5 drops a language ICU names with a warning; the runtime lists the dictionary in use itself, the others stay unlisted | [UPSTREAM-libspelling-unnamed-languages](../issues/UPSTREAM-libspelling-unnamed-languages.md) |
 | With no session bus, opening an address crashes inside GTK -- GTK 4.14.5's `GtkUriLauncher` looks for the OpenURI portal anyway; `Desktop.OpenUri` goes to GIO directly when there is no bus | [UPSTREAM-gtk-uri-launcher-no-bus](../issues/UPSTREAM-gtk-uri-launcher-no-bus.md) |
+| `Stop` while a clip is still starting froze the program, and a `Play` after it aborted -- GStreamer 1.28.8's playsink; the runtime readies the video sink first and builds the pipeline again. With no sound server it can still hang | [UPSTREAM-gst-playsink-stopped-early](../issues/UPSTREAM-gst-playsink-stopped-early.md) |
 
 ## One more thing
 

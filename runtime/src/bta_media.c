@@ -139,6 +139,7 @@ typedef struct BtaMedia {
     JSValue     on_ended;   /* audio only, duplicated */
     JSValue     on_error;   /* audio only, duplicated */
 #ifdef BTA_HAVE_GST
+    GstElement *sink;       /* a Video's own, held: see engine_prime */
     GstElement *playbin;    /* NULL until first use (see engine_ensure) */
     gulong      bus_watch;  /* 0 when unwatched */
 #endif
@@ -2618,6 +2619,41 @@ static bool media_error_is_audio(GstMessage *msg, const GError *err)
     return name && strstr(name, "audiosink") != NULL;
 }
 
+/* No sound on a machine with nowhere to put it: the audio branch off, and a
+ * fakesink for whatever asks. Kept by the player, so a pipeline built again is
+ * built this way (see engine_park). */
+static void engine_mute_branch(BtaMedia *m)
+{
+    guint       flags = 0;
+    GstElement *fsink = gst_element_factory_make("fakesink", NULL);
+
+    g_object_get(m->playbin, "flags", &flags, NULL);
+    g_object_set(m->playbin, "flags", flags & ~(guint)0x2, NULL);
+    if (fsink)
+        g_object_set(m->playbin, "audio-sink", fsink, NULL);
+}
+
+/*
+ * **The video sink gets ready here, on the main thread, before a pipeline
+ * starts.** On its way out of NULL a gtk4paintablesink asks the main thread for
+ * its GL context and waits. Left to the playbin that happens on a streaming
+ * thread holding the playsink's lock -- and a `Stop`, a new `Uri` or a `Delete`
+ * wants that lock from the main thread: each waits for the other, for ever, with
+ * the window frozen. Ready already, it has nothing to ask. Whoever takes the
+ * pipeline to NULL takes the sink there too, since a playbin stopped before it
+ * placed its sink does not know it has one.
+ */
+static void engine_prime(BtaMedia *m)
+{
+    GstState now = GST_STATE_NULL;
+
+    if (!m->sink)
+        return;
+    gst_element_get_state(m->sink, &now, NULL, 0);
+    if (now < GST_STATE_READY)
+        gst_element_set_state(m->sink, GST_STATE_READY);
+}
+
 static void media_on_error(BtaMedia *m, GstMessage *msg)
 {
     GError *err = NULL;
@@ -2635,19 +2671,13 @@ static void media_on_error(BtaMedia *m, GstMessage *msg)
      * missing device.  An AudioPlayer has nothing left to save and still
      * reports it. */
     if (m->is_video && !m->audio_fallback && media_error_is_audio(msg, err)) {
-        guint       flags = 0;
-        GstElement *fsink;
-
         m->audio_fallback = true;
-        g_object_get(m->playbin, "flags", &flags, NULL);
-        g_object_set(m->playbin, "flags", flags & ~(guint)0x2, NULL);
-        fsink = gst_element_factory_make("fakesink", NULL);
-        if (fsink)
-            g_object_set(m->playbin, "audio-sink", fsink, NULL);
+        engine_mute_branch(m);
         if (m->uri)
             g_object_set(m->playbin, "uri", m->uri, NULL);
         m->buffering = 100;
         m->wants     = true;
+        engine_prime(m);
         gst_element_set_state(m->playbin, GST_STATE_PLAYING);
         bta_log_debug(m->ctx,
                       "no audio device: playing the video without sound");
@@ -2817,6 +2847,7 @@ static bool engine_ensure(JSContext *ctx, BtaMedia *m)
             return false;
         }
         g_object_set(pb, "video-sink", sink, NULL);
+        g_set_object(&m->sink, sink);
         /* No unref: the playbin takes the sink into one of its own bins,
          * which sinks the floating reference the factory gave us -- the
          * gst_bin_add ownership, not a gst_object_replace one. An unref here
@@ -2826,6 +2857,7 @@ static bool engine_ensure(JSContext *ctx, BtaMedia *m)
          * the sink finalises with the pipeline and nothing leaks. */
         g_object_get(sink, "paintable", &paintable, NULL);
         if (!paintable) {
+            g_clear_object(&m->sink);
             g_object_unref(pb);
             JS_ThrowPlainError(ctx, "the video sink produced no paintable");
             return false;
@@ -2858,6 +2890,8 @@ static bool engine_ensure(JSContext *ctx, BtaMedia *m)
     g_object_unref(bus);
 
     m->playbin = pb;
+    if (m->audio_fallback)
+        engine_mute_branch(m);
     if (m->uri)
         g_object_set(pb, "uri", m->uri, NULL);
     engine_levels(m);
@@ -2878,6 +2912,7 @@ static bool engine_start(JSContext *ctx, BtaMedia *m)
 
     /* NO_PREROLL is how a live source announces itself, and the only thing
      * that tells a stream that can buffer apart from a camera. */
+    engine_prime(m);
     GstStateChangeReturn r = gst_element_set_state(m->playbin, GST_STATE_PLAYING);
 
     m->live = (r == GST_STATE_CHANGE_NO_PREROLL);
@@ -2890,10 +2925,27 @@ static void engine_hold(BtaMedia *m)
         gst_element_set_state(m->playbin, GST_STATE_PAUSED);
 }
 
+/*
+ * **A pipeline stopped before it had started is not started again.** The
+ * playbin's playsink keeps the pads of the branches it was half way through
+ * placing, and the next `Play` meets them: *"Padname sink_0 is not unique"*, and
+ * then `gst_play_sink_do_reconfigure: assertion failed`, which is an abort of
+ * the program. Measured on GStreamer 1.28.8, a `Stop` between 4 and 30 ms after
+ * a `Play`. So that one is dropped, and `engine_ensure` builds another. Asked
+ * of the state and not remembered: anything but settled -- a live source, a
+ * failure -- is dropped too.
+ */
 static void engine_park(BtaMedia *m)
 {
-    if (m->playbin)
-        gst_element_set_state(m->playbin, GST_STATE_NULL);
+    if (!m->playbin)
+        return;
+    if (gst_element_get_state(m->playbin, NULL, NULL, 0) != GST_STATE_CHANGE_SUCCESS) {
+        engine_teardown(m);
+        return;
+    }
+    gst_element_set_state(m->playbin, GST_STATE_NULL);
+    if (m->sink)
+        gst_element_set_state(m->sink, GST_STATE_NULL);
 }
 
 static bool engine_seek(JSContext *ctx, BtaMedia *m, double seconds)
@@ -2972,6 +3024,9 @@ static void engine_teardown(BtaMedia *m)
          * source cannot hold teardown hostage. */
         gst_element_set_state(m->playbin, GST_STATE_NULL);
         gst_element_get_state(m->playbin, NULL, NULL, 2 * GST_SECOND);
+        if (m->sink)
+            gst_element_set_state(m->sink, GST_STATE_NULL);
+        g_clear_object(&m->sink);
         g_clear_object(&m->playbin);
     }
 }
