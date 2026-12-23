@@ -3975,7 +3975,7 @@
           "Params": 0,
           "Signature": "()",
           "Returns": "",
-          "Doc": "closes it, through `Form_Close`, which may refuse. The runtime's claim on the form ends here, and on `HideOnClose` when it is put away",
+          "Doc": "closes it, through `Form_Close`, which may refuse. The runtime's claim on the form ends here, and on `HideOnClose` when it is put away. Called in `Form_Open`, the form is closed when that returns and is never on screen",
           "Native": true
         },
         {
@@ -8013,7 +8013,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "number",
-          "Doc": "how many places the number it draws has — it does not change what `Value` holds",
+          "Doc": "how many places the number it draws has, and the ones `Value` is rounded to, unless `Step` needs more. Default `0`",
           "Native": true
         },
         {
@@ -8076,7 +8076,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "number",
-          "Doc": "what an arrow key moves; Page moves ten of them. Default `1`",
+          "Doc": "what an arrow key moves; Page moves ten of them. `Value` has at least the decimals this needs. Default `1`",
           "Native": true
         },
         {
@@ -8776,7 +8776,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "number",
-          "Doc": "the ceiling, likewise. Default `1000000`",
+          "Doc": "the ceiling, likewise: below `Min` it takes `Min` along. Default `1000000`",
           "Native": true
         },
         {
@@ -8785,7 +8785,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "number",
-          "Doc": "the floor. **Declare it before `Value`**, or the value is clamped to the factory range first and the number you set is not the number you get. Default `-1000000`",
+          "Doc": "the floor. **Declare it before `Value`**, or the value is clamped to the factory range first and the number you set is not the number you get. Above `Max` it takes `Max` along. Default `-1000000`",
           "Native": true
         },
         {
@@ -19401,7 +19401,7 @@
           "Params": 1,
           "Signature": "([options])",
           "Returns": "",
-          "Doc": "**asks** it to end, and enforces `KillAfter` ms later (5000 by default, 0 = at once). Two stages like `Exec`'s guard. Raises `this.Cancellable` at once, so a blocking call `Run` handed it returns; at `KillAfter` every blocking call ends, handed it or not, as at the `Timeout`. Answers whether there was a live job to ask",
+          "Doc": "**asks** it to end, and enforces `KillAfter` ms later (5000 by default, 0 = at once). Two stages like `Exec`'s guard. Raises `this.Cancellable` at once, so a blocking call `Run` handed it returns; at `KillAfter` every blocking call ends, handed it or not, as at the `Timeout`. Said again, or after the `Cancellable`, it can bring the end closer and not put it off. Answers whether there was a live job to ask",
           "Options": [
             "KillAfter"
           ],

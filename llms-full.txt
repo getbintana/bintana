@@ -2339,6 +2339,26 @@ what to keep:
   `Emit` returns before reaching the IDE's handlers. The tray, the tree and the
   save are in [agents/ide.md](ide.md).
 
+## `Save` follows a link, a copy does not go inside itself
+
+- `File.Save` and `SaveBytes` write a temporary and rename it over the target,
+  and over a symbolic link that replaces the *link*: the file it pointed at kept
+  the old text. `file_write` follows the name first. **It is not in
+  `bta_graceful_fs_write`**, which the zip reader writes with: an archive must
+  not write through a link it finds.
+- `Directory.Copy(a, a/b)` met its own copy on the way and copied that, 815
+  folders deep. Refused by comparing real places, the nearest ancestor that
+  exists resolved -- the target is not there yet, and may be named through a link.
+
+## A wait's frame, and a pipe somebody else holds
+
+- `Exec.Wait` past its `Timeout` kills the group, and a grandchild that left it
+  (`setsid`) still holds the pipe: 500 ms took 8 s. The read gets `EXEC_DRAIN`
+  and is cancelled; the output is lost with it, since GIO hands none back.
+- **An asynchronous call given `&local` ends before the frame does**:
+  `session_wait_exit` returned at its deadline with `g_subprocess_wait_async`
+  still holding a stack variable. Cancel, and iterate until it answers.
+
 ## A child's lines are bytes
 
 `g_data_input_stream_read_line_finish_utf8` answers `NULL` for a line that is
@@ -8693,6 +8713,27 @@ search entries, the drop-down, colour, font and menu buttons and the calendar
 carry no `LABEL` property on any focusable child -- so this is cheap insurance
 against an older or a later GTK, not a measured fix.
 
+## What a handler takes away, and a limit past the other (2026-12-23)
+
+- **`Activate(index)` selects, and the `Select` in between is the program's**: a
+  list emptied there has no row to raise `row-activated` for, and it was raised
+  with the freed one. `bta_list_box_choose` holds the row and asks whether it is
+  still in the list.
+- **A `ComboBox`'s keys go before its model**, in every door: `Select` is raised
+  by the model and reads `Key`. And resizing an array of keys keeps the old ones
+  on the new rows: empty it first.
+- **`SpinBox` and `Slider` take the other limit along.** GTK refuses an inverted
+  range with a critical and keeps the old one, so `Min = 2000000` under the
+  factory `Max` was not heard. Not a refusal: the two are assigned one at a
+  time, and `Max` comes first in a `.form`.
+- **A `Slider` rounds to `Decimals` or to what `Step` needs, whichever is more.**
+  With `Decimals` alone, 0 to 1 by 0.05 read 0 where the `.form` said 0.25. GTK
+  resets the range's `round-digits` when `digits` or `draw-value` change, so
+  every setter of either ends in `slider_round`.
+- **`gtk_window_close` does nothing to a window that is not realized**, so
+  `Close()` in `Form_Open` was lost. `form_show` realizes it, closes it and does
+  not present it, unless `Form_Close` refused.
+
 ---
 
 # docs/agents/tables.md
@@ -11618,6 +11659,29 @@ report. The design and the measured limits are in
   which unixODBC accepts) so it reads nothing the machine registered, and
   skips the ODBC half without one.
 
+## Git's two streams, and a commit is a job (2026-12-23)
+
+- **`Git.run` answers `out` and `said`.** Git warns on stderr and goes on; with
+  both streams in one, a folder it could not open was the first record of
+  `status` and the changed files after it were gone from the panel. `out` is
+  parsed, `said` is what a person reads -- `switch` talks on stderr.
+- **`Git.commit(message, done)` is an `Exec.Run`**: hooks take what they take,
+  and through `run` they were killed at eight seconds with the window frozen and
+  nothing said. Two callers, the Changes page and `GitForm`, and both show what
+  git or the hook answered.
+
+## Renames that left the code behind (2026-12-23)
+
+- **`applyRename` passes the names on the canvas**, not the `.form`'s: a control
+  dropped and used in the code before the first save is not in the file.
+- **A menu item's rename moves `<Old>_Click`**, by `setActions`' bargain: not
+  undoable, the form saved. `MenuForm` keeps what each item was called by the
+  item itself, so one moved about the tree is still known; and an `onAccept` that
+  answers `false` leaves the dialog up with the edit in it.
+- **The translation editor is keyed by the whole path.** `po/es.po` is a file in
+  every project, and the window on the last one's came up for this one's.
+  `leaveProject` asks about them and `openProject` closes them.
+
 ---
 
 # docs/agents/data.md
@@ -14159,6 +14223,21 @@ each rule below; read it before changing a level.
   first: an `OnMessage` that stops the server leaves `self` as the last
   reference to the connection (`HttpServerWebSocketEnds`, red under ASan only).
 
+## What a socket's handler changes under the runtime
+
+- **A failure closes the connection it was about**, which the handler may have
+  replaced: `OnError` that closes and connects again is what reconnecting looks
+  like, and `socket_fail` then closed by state and took the new one down. Each
+  `Connect` counts an `epoch`, and what comes back from an emit -- or from a TLS
+  handshake started before it -- compares it first.
+- **`Line = false` inside `OnLine` hands over what is buffered.** A header in
+  lines and then a raw body arrive in one packet; the rest of it was dropped.
+- **An accept that fails is tried again in 100 ms, and said once** until one gets
+  in. Out of descriptors the connection is still waiting, so the listener is
+  ready again at once: 74 569 `OnError` in 4 s, with the loop held. The retry's
+  job holds the server, and `Stop` removes the source last, since that job may
+  be its last reference.
+
 ## SerialPort
 
 - **`GSerialPort` does not exist.** The transports plan named it as if it were
@@ -15913,6 +15992,13 @@ and then goes on**. Not until there is room: the main thread can be waiting on
 this very worker, for a `Lock` it holds, and a wait with no end is a deadlock.
 The ending waits for the tail: every report still comes before `Done`, a slice
 at a time, and the task is `Running` until then.
+
+## A second word
+
+A `Cancellable` asks and arms no second stage, and `Stop` did nothing when the
+flag was already up: a `Run` that does not watch, cancelled and then stopped with
+`KillAfter: 0`, went on for ever. `Stop` arms the end if nothing has, and one
+said again can bring it closer and not put it off.
 
 ---
 
@@ -18444,7 +18530,7 @@ and a TagLib wrapper worked through.
 # Testing
 
 ```sh
-./tests/run.sh                          # all seven projects, 13256 assertions
+./tests/run.sh                          # all seven projects, 13330 assertions
 ./tests/run.sh widgets                  # one project
 ./tests/run.sh widgets record           # one test of it
 ./tests/run.sh ide designer             # one project, stopping after a phase of it

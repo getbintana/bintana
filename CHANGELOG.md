@@ -11,6 +11,27 @@ three controls, a handler, a run -- and what got in the way.
 
 ### Runtime and libraries
 
+- **`Close()` inside `Form_Open` closes the form**, which is never on screen. It
+  did nothing, and the form opened.
+- **`File.Save` and `File.SaveBytes` write through a symbolic link** and leave it.
+  They replaced it with a file, and what it pointed at kept the old text.
+- **`Directory.Copy` refuses a folder inside the one it copies.**
+- **`Task.Stop` ends a task already cancelled**, and a second `Stop` can bring the
+  end closer.
+- **`Socket`**: turning `Line` off in `OnLine` hands the rest of the packet to
+  `OnData`, and connecting again from `OnError` stays connected. A `ServerSocket`
+  out of descriptors says so once and tries again, rather than holding the loop.
+- **`Exec.Wait` ends at its `Timeout`** though a grandchild that left the group
+  holds the output.
+- **`ComboBox.Items = [...]` drops the old keys**, and the first row's `Select`
+  reads its `Key`.
+- **`SpinBox` and `Slider`: a `Min` above `Max` takes it along**, and the other way
+  round; it was ignored. A `Slider`'s `Value` has the decimals its `Step` needs.
+- **`Activate` on a `ListBox` or `RowList` whose `Select` empties it** answers
+  `false`; it used a freed row.
+- **`Xlsx.Read` gives a length of time (`[h]:mm`) as its hours**, `36:00`, and not
+  a date in 1899.
+- **`Markdown` closes a fence with as many backticks as opened it**, or more.
 - **`Http.Server.Allow` holds for a server that only has a `WebSocket`
   handler.** The list was read by the `Request` handler's road alone, so with no
   `Request` any peer was let in. **If you rely on `Allow` for WebSocket, update.**
@@ -594,6 +615,13 @@ three controls, a handler, a run -- and what got in the way.
 
 ### IDE
 
+- **A commit runs its hooks to the end**, with the window alive, and one that is
+  refused says why. It was cut at eight seconds, in silence.
+- **A warning from git no longer hides changed files** from *Changes*.
+- **Renaming a menu item moves its handler**, and renaming a control that is not
+  saved yet moves its uses in the code.
+- **The translation editor opens this project's catalogue**, not the last one's
+  under the same name, and leaving a project asks about its unsaved work.
 - **Five ways to lose work are closed**: changing a form's `Arrangement` dropped
   its `Timer`s, `Connection`s and `Model`s; renaming a local or a field over
   unsaved text wrote over other code in the file; renaming a form to a module's
