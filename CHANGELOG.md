@@ -11,6 +11,16 @@ three controls, a handler, a run -- and what got in the way.
 
 ### Runtime and libraries
 
+- **Long lists fill in a fraction of a second.** `ListBox.Items` with 20 000 rows
+  took 18.7 s and takes 0.3; a `TreeView` filled again with 8000 nodes, up to
+  37 s and now 0.02; `TableView.SetCell` down a column of 20 000, 2.8 s and now
+  0.01. So do `TreeView.Clear`, `SetText` and `SetIcon`, a filtered
+  `TableView.Selection`, and a `DataGrid` being edited.
+- **Writing a cell or a node's text no longer opens a node the reader closed**,
+  in a `TreeView` or a tree `TableView`.
+- **`TableView.Filter` is asked again only about the row `SetCell` wrote**, and
+  not at all by `RemoveRow`. A filter that looks at anything but its row needs
+  `Refilter()`, as it always said.
 - **`Close()` inside `Form_Open` closes the form**, which is never on screen. It
   did nothing, and the form opened.
 - **`File.Save` and `File.SaveBytes` write through a symbolic link** and leave it.
