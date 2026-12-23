@@ -202,6 +202,7 @@ struct ServerData {
     bool       in_live;
     bool       owns_path;     /* the Unix socket file is ours to unlink */
     bool       stopping;      /* Stop is closing connections; Listen waits */
+    int        timeout;       /* ms a client has for its TLS handshake; 0 is none */
 
     GSocketListener *listener;
     GCancellable    *cancel;
@@ -258,6 +259,8 @@ typedef struct {
     GIOStream *stream;        /* TLS: the wrapper, owned */
     bool       is_unix;       /* connect */
     guint      epoch;         /* TLS client: the connection it is for */
+    guint      timeout_id;    /* TLS server: the handshake's guard */
+    bool       timed_out;
 } SocketJob;
 
 static GList     *socket_jobs;
@@ -353,6 +356,8 @@ static const char *socket_kind_for(const GError *err, bool timed_out)
 static void job_free(SocketJob *j)
 {
     socket_jobs = g_list_remove(socket_jobs, j);
+    if (j->timeout_id)
+        g_source_remove(j->timeout_id);
     g_free(j->buf);
     if (j->bytes)
         g_bytes_unref(j->bytes);
@@ -863,6 +868,16 @@ static gboolean on_connect_timeout(gpointer data)
     return G_SOURCE_REMOVE;
 }
 
+/* **An open connection holds itself**, as an accepted one does. A read in flight
+ * was the only thing that did, so a client that only writes -- no `OnData`, no
+ * `OnLine` -- was collected while connected: the peer saw it leave and its own
+ * `OnClosed` never came. `socket_close_full` lets go. */
+static void socket_hold(SocketData *s)
+{
+    if (JS_IsUndefined(s->keep))
+        s->keep = JS_DupValue(s->ctx, s->self);
+}
+
 static void on_connect(GObject *src, GAsyncResult *res, gpointer data)
 {
     SocketJob *j = data;
@@ -958,6 +973,7 @@ static void on_connect(GObject *src, GAsyncResult *res, gpointer data)
     s->state  = SOCKET_CONNECTED;
     s->timed_out = false;
     socket_read_addresses(s);
+    socket_hold(s);
 
     /* An accepted socket uses the peer as its `Host`; a connected one keeps
      * the name it asked for and answers the numeric one through RemoteHost. */
@@ -1011,7 +1027,7 @@ static void server_accept_later(ServerData *s)
                                          (GDestroyNotify)job_free);
 }
 
-static void server_fail(ServerData *s, const GError *err)
+static void server_fail(ServerData *s, const GError *err, bool timed_out)
 {
     JSValue e;
     char   *msg;
@@ -1019,11 +1035,28 @@ static void server_fail(ServerData *s, const GError *err)
     if (!s->listening)
         return;
 
-    msg = g_strdup_printf("%s", bta_gerror_text(err));
-    e = socket_error(s->ctx, "ServerSocket", socket_kind_for(err, false), msg);
+    msg = g_strdup(timed_out ? "a client did not finish its TLS handshake in time"
+                             : bta_gerror_text(err));
+    e = socket_error(s->ctx, "ServerSocket", socket_kind_for(err, timed_out), msg);
     g_free(msg);
     server_emit(s, s->on_error, 1, &e);
     JS_FreeValue(s->ctx, e);
+}
+
+/*
+ * **A client that connects and says nothing is let go.** It held a descriptor
+ * for as long as it liked, and a few hundred of them left the listener with
+ * none. The raw socket is shut and the handshake ends by itself, in
+ * `on_tls_handshake`: the server's cancellable is every client's.
+ */
+static gboolean on_handshake_timeout(gpointer data)
+{
+    SocketJob *j = data;
+
+    j->timeout_id = 0;
+    j->timed_out  = true;
+    g_socket_shutdown(g_socket_connection_get_socket(j->conn), TRUE, TRUE, NULL);
+    return G_SOURCE_REMOVE;
 }
 
 static void on_tls_handshake(GObject *src, GAsyncResult *res, gpointer data)
@@ -1065,6 +1098,7 @@ static void on_tls_handshake(GObject *src, GAsyncResult *res, gpointer data)
         s->state  = SOCKET_CONNECTED;
         s->timed_out = false;
         socket_read_addresses(s);
+        socket_hold(s);
 
         socket_emit(s, s->on_connected, 0, NULL);
         if (s->state == SOCKET_CONNECTED)
@@ -1078,7 +1112,7 @@ static void on_tls_handshake(GObject *src, GAsyncResult *res, gpointer data)
 
         if (!ok) {
             if (s->listening)
-                server_fail(s, err);
+                server_fail(s, err, j->timed_out);
             g_clear_error(&err);
             job_free(j);
             return;
@@ -1177,7 +1211,7 @@ static void on_accept(GObject *src, GAsyncResult *res, gpointer data)
         if (!(g_error_matches(err, G_IO_ERROR, G_IO_ERROR_CANCELLED) && !s->listening) &&
             !s->accept_failed) {
             s->accept_failed = true;
-            server_fail(s, err);
+            server_fail(s, err, false);
         }
         g_clear_error(&err);
         /* The handler may have stopped it and listened again. */
@@ -1194,7 +1228,7 @@ static void on_accept(GObject *src, GAsyncResult *res, gpointer data)
         GIOStream *tls = g_tls_server_connection_new(G_IO_STREAM(conn), s->tls_cert, &terr);
 
         if (!tls) {
-            server_fail(s, terr);
+            server_fail(s, terr, false);
             g_clear_error(&terr);
             g_object_unref(conn);
             if (s->listening)
@@ -1205,6 +1239,8 @@ static void on_accept(GObject *src, GAsyncResult *res, gpointer data)
         tj = job_new(JOB_TLS_SERVER, s->ctx, s->self, s);
         tj->conn   = conn;
         tj->stream = tls;
+        if (s->timeout > 0)
+            tj->timeout_id = g_timeout_add((guint)s->timeout, on_handshake_timeout, tj);
         g_tls_connection_handshake_async(G_TLS_CONNECTION(tls), G_PRIORITY_DEFAULT,
                                          s->cancel, on_tls_handshake, tj);
         if (s->listening)
@@ -2539,8 +2575,20 @@ static bool server_set_option(JSContext *ctx, ServerData *s,
         JS_FreeCString(ctx, k);
         return true;
     }
+    if (!strcmp(key, "Timeout")) {
+        int32_t ms;
+
+        if (s->listening)
+            return JS_ThrowTypeError(ctx, "ServerSocket.Timeout: cannot change while listening"), false;
+        if (!bta_to_int(ctx, value, "ServerSocket.Timeout", &ms))
+            return false;
+        if (ms < 0)
+            return JS_ThrowRangeError(ctx, "ServerSocket.Timeout: milliseconds, 0 or more"), false;
+        s->timeout = ms;
+        return true;
+    }
     return JS_ThrowTypeError(ctx, "ServerSocket: no option called '%s'; the options "
-                             "are Host, Port, Path and Tls", key), false;
+                             "are Host, Port, Path, Tls and Timeout", key), false;
 }
 
 static bool server_apply_options(JSContext *ctx, ServerData *s, JSValueConst opts)
@@ -2592,6 +2640,7 @@ static JSValue server_construct(JSContext *ctx, JSValueConst new_target,
     s->on_error      = JS_UNDEFINED;
     s->local         = true;
     s->clients       = g_ptr_array_new();
+    s->timeout       = 30000;
     JS_SetOpaque(obj, s);
 
     if (argc > 0 && !JS_IsUndefined(argv[0])) {
@@ -2664,6 +2713,20 @@ static JSValue server_set_tls(JSContext *ctx, JSValueConst this_val, JSValueCons
     if (!s)
         return JS_ThrowTypeError(ctx, "Tls: not a ServerSocket");
     return server_set_option(ctx, s, "Tls", v) ? JS_UNDEFINED : JS_EXCEPTION;
+}
+
+static JSValue server_get_timeout(JSContext *ctx, JSValueConst this_val)
+{
+    ServerData *s = server_data(this_val);
+    return JS_NewInt32(ctx, s ? s->timeout : 0);
+}
+
+static JSValue server_set_timeout(JSContext *ctx, JSValueConst this_val, JSValueConst v)
+{
+    ServerData *s = server_data(this_val);
+    if (!s)
+        return JS_ThrowTypeError(ctx, "Timeout: not a ServerSocket");
+    return server_set_option(ctx, s, "Timeout", v) ? JS_UNDEFINED : JS_EXCEPTION;
 }
 
 static JSValue server_get_listening(JSContext *ctx, JSValueConst this_val)
@@ -2852,6 +2915,13 @@ static const JSCFunctionListEntry server_props[] = {
      *   refused where it is written
      */
     JS_CGETSET_DEF("Tls", server_get_tls, server_set_tls),
+    /* Timeout
+     *   how long a client has to finish its TLS handshake, in milliseconds:
+     *   30 000 unless told, and `0` waits forever. One that does not is
+     *   closed, and `OnError` says so with `Kind` `"Timeout"`. It says nothing
+     *   about a connection already open, nor to a listener with no `Tls`
+     */
+    JS_CGETSET_DEF("Timeout", server_get_timeout, server_set_timeout),
     /* Listening
      *   whether it is accepting now
      */

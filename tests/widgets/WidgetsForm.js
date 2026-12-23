@@ -901,8 +901,10 @@ const TESTS = [
      * tests hold the loop -- 41 s of it in a sanitized run. A new test with a
      * clock of its own goes in this group. */
     "HttpServerHold", "OpenHoldsItself", "ExecNotUtf8", "SocketHandlerChanges",
-    /* A line that arrives two seconds after its child ended. */
+    /* A line that arrives after its child ended. */
     "ExecControlLate",
+    /* A client that never speaks TLS, and what a redirect carries. */
+    "ServerHandshakeTimeout", "RedirectCookie",
     /* Async, and last: it reports and quits. */
     "Exec",
 ];
@@ -915,6 +917,8 @@ const TESTS = [
  * not bring the tail, and answers with the terminal's synchronous assertions.
  */
 const NEEDS = {
+    ServerHandshakeTimeout: ["Exec"],
+    RedirectCookie: ["Exec"],
     Exec:           ["Terminal", "TimerShorthand"],
     /* Its assertions land once GTK has bound some rows, which is a frame away. */
     TableOnDemand:  ["Exec"],
@@ -34196,10 +34200,11 @@ export class FileChild extends Form {
     /* --- HttpStream -----------------------------------------------------
      *
      * The answer read as it arrives, against a server of our own that
-     * dribbles: `/feed` writes five lines a fifth of a second apart, so the
-     * claim being measured is that the first line lands long before the last
-     * one could possibly have been sent. Both halves of that are asserted --
-     * without the second, a server that answered all at once would pass.
+     * holds back: `/feed` writes one line and sends the other four only once
+     * `/more` is asked for, which the test does on being handed the first. An
+     * answer read whole never gets there, and says `late` after twenty
+     * seconds. It was a clock -- the first line within a second, the last one
+     * 400 ms after -- and a loaded runner took 1262.
      *
      * A test of its own rather than steps bolted onto `testHttp`, whose chain
      * is indexed by hand: inserting into it renumbers a dozen callbacks.
@@ -34223,8 +34228,18 @@ export class FileChild extends Form {
          * whole point of the test with it. */
         const srv = Exec.Run(["python3", "-u", "-c", [
             "from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer",
-            "import json, time",
+            "import json, threading, time",
+            "more = threading.Event()",
             "class H(BaseHTTPRequestHandler):",
+            "    def held(self):",
+            "        self.send_response(200)",
+            "        self.send_header(\"Content-Type\", \"text/event-stream\")",
+            "        self.end_headers()",
+            "        self.wfile.write(b'data: 0\\n\\n')",
+            "        self.wfile.flush()",
+            "        asked = more.wait(20)",
+            "        for i in range(1, 5):",
+            "            self.wfile.write(b'data: %d\\n\\n' % i if asked else b'data: late\\n\\n')",
             "    def feed(self, sep, n, gap):",
             "        self.send_response(200)",
             "        self.send_header(\"Content-Type\", \"text/event-stream\")",
@@ -34238,7 +34253,12 @@ export class FileChild extends Form {
             "            pass",
             "    def do_GET(self):",
             "        if self.path == \"/feed\":",
-            "            self.feed(b\"\\n\", 5, 0.2)",
+            "            self.held()",
+            "            return",
+            "        if self.path == \"/more\":",
+            "            more.set()",
+            "            self.send_response(204)",
+            "            self.end_headers()",
             "            return",
             "        if self.path == \"/crlf\":",
             "            self.feed(b\"\\r\\n\", 3, 0.05)",
@@ -34274,26 +34294,18 @@ export class FileChild extends Form {
         const steps = [
             /* The measurement the issue asked for, the other way round. */
             () => {
-                const t0 = Date.now();
                 const got = [];
-                let first = -1, last = -1;
+                let running = null;
                 const h = api.Stream("GET", "/feed", { Timeout: 0 }, (line, handle) => {
-                    if (first < 0) {
-                        first = Date.now() - t0;
-                        check("a streamed line is handed its own handle", handle === h);
-                    }
-                    last = Date.now() - t0;
                     got.push(line);
+                    if (got.length > 1) return;
+                    check("a streamed line is handed its own handle", handle === h);
+                    running = handle.Running;
+                    api.Get("/more", () => {}, (e) => failures.push(`/more: ${e.Message}`));
                 }, (r) => {
-                    check("the first line arrives long before the answer is finished",
-                          first >= 0 && first < 1000, `${first}ms`);
-                    /* **Four hundred, not six**: the server sleeps between
-                     * lines, and a loaded Windows run measured 541 ms from
-                     * the first to the last (2026-11-16) while still proving
-                     * the point -- a buffered answer would show them all at
-                     * once, a difference near zero. */
-                    check("...and the last one much later, so it was read as it arrived",
-                          last - first > 400, `${first}ms then ${last}ms`);
+                    eq("the first line arrives with the answer still going", running, true);
+                    check("...and the rest was sent because it had: it was read as it arrived",
+                          !got.includes("data: late"), got.join("|"));
                     eq("every line arrives", got.filter((l) => l !== "").length, 5);
                     eq("...in order", got.filter((l) => l !== "").join("|"),
                        "data: 0|data: 1|data: 2|data: 3|data: 4");
@@ -35497,7 +35509,7 @@ function Main() {
          * 1200-second timeout with no line saying which request it was. The
          * chain here is local and answers in a frame or two; thirty seconds is
          * the same order as `LOOPBACK` without being the whole suite's guard. */
-        watchdog = Timer.After(30000, () => done(
+        watchdog = Timer.After(30000 * SLOW, () => done(
             "the held-request chain did not finish in 30 s"));
         /* A callback that throws would end the chain with `waiting` still
          * owed -- a hang instead of a red line -- so a throw is a failure and
@@ -35764,6 +35776,13 @@ function Main() {
         listenerPart.Host = "any";
         eq("a ServerSocket part keeps its host", listenerPart.Host, "any");
         eq("and starts not listening", listenerPart.Listening, false);
+        eq("...and gives a handshake half a minute", listenerPart.Timeout, 30000);
+        listenerPart.Timeout = 500;
+        eq("...or what it is told, down to the listener",
+           listenerPart.ServerSocket.Timeout, 500);
+        throws("...in whole milliseconds", () => { listenerPart.Timeout = -1; });
+        eq("a ServerSocket gives the same half a minute", new ServerSocket().Timeout, 30000);
+        throws("...and no less than nothing", () => new ServerSocket({ Timeout: -1 }));
 
         /* The line half: one line split across two writes, and the reply. */
         const got = {};
@@ -36099,6 +36118,115 @@ function Main() {
         }, 24000);
     }
 
+    /* A certificate for this machine in `dir`, or null with no openssl. */
+    ownCertificate(dir) {
+        if (!Application.HasCommand("openssl")) return null;
+        Directory.Make(dir);
+        const cert = Path.Join(dir, "server.pem"), key = Path.Join(dir, "server.key");
+        const made = Exec.Wait(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
+                                "-days", "1", "-keyout", key, "-out", cert, "-subj", "/CN=127.0.0.1",
+                                "-addext", "subjectAltName=IP:127.0.0.1,DNS:localhost"],
+                               { Timeout: 30000 });
+        return made.ExitCode === 0 ? { Cert: cert, Key: key } : null;
+    }
+
+    /*
+     * **A client that connects to a TLS listener and says nothing is let go**,
+     * and one whose handshake is done is not: `Timeout` is the handshake's.
+     */
+    testServerHandshakeTimeout() {
+        const dir = Path.Join(SCRATCH, "handshake");
+        const tls = this.ownCertificate(dir);
+        if (!tls) { Console.WriteLine("  (skipping the handshake timeout: it needs openssl)"); return; }
+
+        const got = { errors: [] };
+        const srv = new ServerSocket({ Host: "local", Port: 0, Tls: tls, Timeout: 400 });
+        srv.OnConnection = (c) => { got.peer = c; };
+        srv.OnError = (e) => { got.errors.push(e.Kind); };
+        srv.Listen();
+        throws("a Timeout does not change while listening", () => { srv.Timeout = 1; });
+
+        /* Speaks first, so its handshake is over before the mute one's time. */
+        const good = new Socket({ Host: "127.0.0.1", Port: srv.Port, Tls: { Cert: tls.Cert },
+                                  Timeout: LOOPBACK });
+        good.OnData = (b) => { got.said = b.ToText(); };
+        good.OnError = (e) => { got.refused = e.Message; };
+        good.Connect();
+        until("a client that speaks TLS gets in", () => got.peer || got.refused, () => {
+            const mute = new Socket({ Host: "127.0.0.1", Port: srv.Port });
+            mute.OnData = () => {};             /* a socket nobody reads sees no end */
+            mute.OnClosed = () => { got.closed = true; };
+            mute.Connect();
+            until("a client that says nothing is closed", () => got.closed && got.errors.length, () => {
+                eq("...and the listener says why, once", got.errors.join(","), "Timeout");
+                eq("...and goes on listening", srv.Listening, true);
+                eq("...with the one that spoke", srv.Count, 1);
+                got.peer.Write("still here");
+                until("...who is still answered", () => got.said, () => {
+                    eq("...what was written", got.said, "still here");
+                    good.Close();
+                    srv.Stop();
+                }, 600);
+            }, 600);
+        }, 600);
+    }
+
+    /*
+     * **A `Cookie` written by hand stays with the server it was written to.**
+     * What each hop received, in the server's own words.
+     */
+    testRedirectCookie() {
+        let here = null, other = null, safe = null;
+        try { here = Http.Server({ Port: 0 }); other = Http.Server({ Port: 0 }); }
+        catch (e) { return; }                                      /* no libsoup */
+
+        const answer = (req) => {
+            const to = req.Query.to;
+            if (to) req.Answer(302, "", { Headers: { Location: to } });
+            else    req.Answer(200, `${req.Headers.Cookie || req.Headers.cookie || "none"}`);
+        };
+        here.Request = answer;
+        other.Request = answer;
+        here.Start();
+        other.Start();
+        const tls = this.ownCertificate(Path.Join(SCRATCH, "redirect"));
+        if (tls) {
+            safe = Http.Server({ Port: 0 });
+            safe.Tls = tls;
+            safe.Request = answer;
+            safe.Start();
+        }
+
+        const at = (srv, host = "127.0.0.1", scheme = "http") => `${scheme}://${host}:${srv.Port}/`;
+        const cases = [
+            ["a hand-written Cookie reaches its server", at(here), null, "s=1"],
+            ["...and follows a redirect on it", at(here), at(here) + "again", "s=1"],
+            ["...and not one to another port", at(here), at(other), "none"],
+            ["...nor to another host", at(here), at(here, "localhost"), "none"],
+        ];
+        if (safe) {
+            const https = at(safe, "127.0.0.1", "https");
+            cases.push(["...it follows one inside https", https, https + "again", "s=1"],
+                       ["...and not one down to http", https, at(here), "none"]);
+        }
+
+        const next = (i) => {
+            if (i === cases.length) {
+                for (const s of [here, other, safe]) if (s) s.Stop();
+                waiting--;
+                return;
+            }
+            const [what, url, to, want] = cases[i];
+            const c = Http.Client({ Timeout: LOOPBACK, Headers: { Cookie: "s=1" },
+                                    Tls: tls ? { Cert: tls.Cert } : null });
+            c.Get(url, to ? { Query: { to } } : {},
+                  (r) => { eq(what, r.Body.ToText(), want); next(i + 1); },
+                  (e) => { failures.push(`${what}: ${e.Message}`); next(i + 1); });
+        };
+        waiting++;
+        next(0);
+    }
+
     /*
      * `Allow` takes CIDR blocks as well as exact addresses. The gate is the
      * early one: a refused remote never reaches the handler, and a list that
@@ -36127,7 +36255,7 @@ function Main() {
             srv.Stop();
             waiting--;
         };
-        const watchdog = Timer.After(30000, () => done("the Allow test timed out"));
+        const watchdog = Timer.After(30000 * SLOW, () => done("the Allow test timed out"));
 
         Http.Get(srv.Url, { Timeout: LOOPBACK }, (a) => {
             eq("a CIDR that covers the remote answers", a.Status, 200);
@@ -36214,7 +36342,7 @@ function Main() {
             srv.Stop();
             waiting--;
         };
-        const watchdog = Timer.After(30000, () => done("the upgrade test timed out"));
+        const watchdog = Timer.After(30000 * SLOW, () => done("the upgrade test timed out"));
 
         const checkPlain = () => {
             Http.Get(`${srv.Url}plain`, { Timeout: LOOPBACK }, (r) => {
@@ -36394,6 +36522,19 @@ function Main() {
         me.OnLine = (l) => got.tcp.push(l);
         me.Connect();
 
+        /* And one that only writes: with no `OnData` there is no read in flight
+         * to hold it, and it was collected while connected. */
+        const log = new ServerSocket({ Host: "local", Port: 0 });
+        log.OnConnection = (c) => { c.OnData = () => { got.logged = true; };
+                                    c.OnClosed = () => { got.logLeft = true; }; };
+        log.Listen();
+        const report = () => {
+            const s = new Socket({ Host: "127.0.0.1", Port: log.Port });
+            s.OnConnected = () => s.Write("started\n");
+            s.Connect();
+        };
+        report();
+
         let web = null;
         try { web = Http.Server({ Port: 0 }); } catch (e) { /* no libsoup */ }
         if (web) {
@@ -36409,7 +36550,7 @@ function Main() {
 
         sender.Send("one", "127.0.0.1", port);
         until("the three connections are open",
-              () => got.udp.length && got.tcp.length && (!web || got.ws.length), () => {
+              () => got.udp.length && got.tcp.length && got.logged && (!web || got.ws.length), () => {
             collect();
             eq("a server that only writes survives a collection", tcp.Count, 1);
             Timer.After(50, () => {
@@ -36422,6 +36563,8 @@ function Main() {
                         (!web || got.ws.length > 1), () => {
                 eq("the datagrams", got.udp.join(","), "one,two");
                 eq("the lines", got.tcp.join(","), "one,two");
+                eq("and one that only writes is still there", `${log.Count} ${!!got.logLeft}`, "1 false");
+                log.Stop();
                 if (web) eq("the messages", got.ws.join(","), "one,two");
                 me.Close();
                 tcp.Stop();
@@ -36865,7 +37008,7 @@ function Main() {
         };
         const ws = new WebSocket({ Url: `ws://127.0.0.1:${srv.Port}/live` });
 
-        watchdog = Timer.After(30000, () => done("the dropped-server upgrade timed out"));
+        watchdog = Timer.After(30000 * SLOW, () => done("the dropped-server upgrade timed out"));
         ws.OnOpen = () => done("an upgrade to a server dropped in its handler opened");
         ws.OnError = refused;
         ws.OnClosed = () => refused(null);
@@ -36993,7 +37136,7 @@ function Main() {
             Directory.DeleteTree(dir);
             waiting--;
         };
-        const watchdog = Timer.After(30000, () => done("the mTLS test timed out"));
+        const watchdog = Timer.After(30000 * SLOW, () => done("the mTLS test timed out"));
 
         const refused = (label, tls, then) => {
             const c = Http.Client({ Timeout: LOOPBACK, Tls: tls });
@@ -37084,7 +37227,7 @@ function Main() {
                 waiting--;
             });
         };
-        const watchdog = Timer.After(30000, () => done("the Unix socket test timed out"));
+        const watchdog = Timer.After(30000 * SLOW, () => done("the Unix socket test timed out"));
         const client = new Socket({ Path: sock });
         let got = "";
 
@@ -41067,36 +41210,40 @@ function Main() {
     testExecControlLate() {
         if (!File.Exists("/bin/sh")) return;
 
-        const late  = [];
-        let   ended = false;
-
         /*
-         * **The grandchild writes long after the parent's end, and that is the
-         * whole of what makes this deterministic.** It was 0.3 s, and the
-         * assertion is a negative about timing -- the thing AGENTS.md warns
-         * about -- so it was really a bet on the rest of `Form_Open`'s
-         * synchronous work taking under 0.3 s. Under AddressSanitizer it does
-         * not: the loop starts with the exit, the read and the write all
-         * already pending, the read is dispatched first and the line is
-         * delivered while the job is still alive, which is correct behaviour
-         * and a red test. Two seconds leaves the free path an order of
-         * magnitude of headroom, and the test still proves what it was written
-         * for: a line arriving after the job is gone is dropped rather than
-         * completing into freed memory.
+         * **The grandchild writes when it is told to, and not after a delay.**
+         * It slept 0.3 s, and then 2, which was a bet on the loop turning in
+         * that time: held for longer, the exit, the read and the write are all
+         * pending at once, the read goes first and the line is delivered while
+         * the job is alive -- correct behaviour and a red test, twice. Now it
+         * waits for a file made once the end has been reported, and says with
+         * another that it has written.
          */
-        waiting++;
+        const late = [], got = {};
+        const go    = Path.Join(SCRATCH, "control-go");
+        const wrote = Path.Join(SCRATCH, "control-wrote");
+
+        Directory.Make(SCRATCH);
         Exec.Run(["/bin/sh", "-c",
-              "(sleep 2; echo late >&3) >/dev/null 2>&1 & exit 0"],
+              /* Nobody is reading by then, and the write says so with a signal. */
+              "(trap '' PIPE; n=0; while [ ! -e \"$1\" ] && [ $n -lt 1200 ]; do sleep 0.1; n=$((n+1)); done; " +
+              "echo late >&3; : > \"$2\") >/dev/null 2>&1 & exit 0", "sh", go, wrote],
              { Control: (line) => late.push(line) },
              null,
-             () => { ended = true; });
+             () => { got.ended = true; });
 
-        Timer.After(2600, () => {
-            waiting--;
-            check("the child's end is reported", ended);
-            eq("a Control line after the end is dropped, not delivered to a " +
-               "freed job", late.length, 0, JSON.stringify(late));
-        });
+        until("the child's end is reported", () => got.ended, () => {
+            /* A turn later: the job goes once its last callback has returned. */
+            Timer.After(0, () => File.Save(go, ""));
+            until("...and the grandchild writes after it", () => File.Exists(wrote), () => {
+                /* The line has been in the pipe since before that file. */
+                Timer.After(100, () => { got.turned = true; });
+                until("...and the loop turns", () => got.turned, () => {
+                    eq("a Control line after the end is dropped, not delivered to a " +
+                       "freed job", late.length, 0, JSON.stringify(late));
+                });
+            }, 1000);
+        }, 1000);
     }
 
     /*

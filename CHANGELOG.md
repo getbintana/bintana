@@ -16,6 +16,14 @@ three controls, a handler, a run -- and what got in the way.
   `Tls: true` and a bare `Http.Client()` reached that server too.
 - **Taking `Tls` away from an `Http.Client`, or changing it, takes effect on the
   next request**, which reused the connection the old one had accepted.
+- **A `Cookie` written in `Headers` is dropped by a redirect to another host or
+  port, or from `https` to `http`**, as `Authorization` already was. A program
+  that counted on it asks with `FollowRedirects: false` and follows by itself.
+- **`ServerSocket.Timeout`**: a client has 30 seconds for its TLS handshake, or
+  what you say, and `0` is forever as it was. One that connected and said nothing
+  held its connection for good.
+- **A `Socket` that only writes stays connected.** With no `OnData` and no `OnLine`
+  it could be collected while open, and its `OnClosed` never came.
 - **`Stop`, a new `Uri` or a `Delete` while a clip is still starting no longer
   freezes the program**, and a `Play` after it no longer aborts it.
 - **Long lists fill in a fraction of a second.** `ListBox.Items` with 20 000 rows

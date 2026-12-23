@@ -224,8 +224,11 @@ freed on a loop that does not start until the rest of `Form_Open` has run.
 Under AddressSanitizer that takes longer than 0.3 s, so the exit, the read and
 the write were all pending at once, the read was dispatched first, the line was
 delivered while the job was alive -- correct behaviour -- and the test went red
-in every sanitized run while passing five out of five standalone. The sleep is
-two seconds now, which is an order of magnitude of headroom for the free path.
+in every sanitized run while passing five out of five standalone. Two seconds
+instead of 0.3 went red again on 2026-12-23. **The clock is
+gone now**: the grandchild waits for a file the test makes once the end has been
+reported. So is `testHttpStream`'s, whose server sends the rest of its answer
+when it is asked to, and not 200 ms later. A longer delay only moves the bet.
 The lesson is the same one: **find every clock a test depends on, not only the
 one it waits on.**
 

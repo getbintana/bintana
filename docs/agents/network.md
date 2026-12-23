@@ -430,10 +430,12 @@ verbs never borrow a connection. **A test of this needs a server that keeps the
 connection**: against Python's default HTTP/1.0 it passes with the bug in.
 
 **What a redirect carries.** Measured on libsoup 3.6.6: `Authorization`, from
-`Auth` or from a header, is dropped when the host *or the port* changes; a
-`Cookie` the program wrote in `Headers` goes along to whatever host the
-redirect names, from `https` to `http` as well. A client's own `Cookies` jar is
-the road that knows hosts.
+`Auth` or from a header, is dropped when the host *or the port* changes, and a
+`Cookie` written in `Headers` went along to whatever host the redirect named,
+from `https` to `http` as well. `http_guard_cookie` drops it on the message's
+`restarted`, which runs with the new URI in place and before the jar writes its
+own; `http` on 80 to `https` on 443 of one host keeps it. RFC 9110, 15.4, names
+the two headers together.
 
 ## Network: what the monitor knows, measured
 
@@ -706,6 +708,16 @@ each rule below; read it before changing a level.
   and the accept loop is re-armed before it finishes so one slow handshake does
   not stop the next client. `Stop` cancels the handshakes through the server's
   cancellable; their completions see `listening` false and drop the connection.
+- **A handshake has a clock of its own** (`ServerSocket.Timeout`, 30 s): the
+  cancellable is the server's, so ending one client by it would end them all.
+  The guard shuts the raw socket and the handshake fails by itself; the job's
+  flag is what makes the error a `"Timeout"` and not the backend's *does not
+  speak TLS*.
+- **An open connection holds itself, and a read in flight is not that.** A client
+  `Socket` with no `OnData` starts no read, so nothing held it: collected while
+  connected, with no `OnClosed` (`socket_hold`). It showed as a handshake that
+  failed with `Tls` where a `Timeout` was due. The other half stands: **a socket
+  nobody reads does not see its peer leave**, since the end arrives by reading.
 - **`g_tls_file_database_new` takes two arguments**, the file and the error --
   not the `(path, NULL, &err)` shape the other constructors have. And the
   deprecated validation setter is reached with `g_object_set(tls,

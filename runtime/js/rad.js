@@ -1990,7 +1990,7 @@ class ServerSocketPart extends FormPart {
     /** the events a listener raises */
     static get Events() { return ["Connection", "Error"]; }
     /** what a `.form` may set: where it listens, and its certificate */
-    static get Properties() { return ["Host", "Port", "Path", "Tls"]; }
+    static get Properties() { return ["Host", "Port", "Path", "Tls", "Timeout"]; }
 
     constructor() {
         super();
@@ -1998,6 +1998,7 @@ class ServerSocketPart extends FormPart {
         this._port   = 0;
         this._path   = "";
         this._tls    = null;
+        this._timeout = 30000;
         this._server = null;
     }
 
@@ -2005,7 +2006,8 @@ class ServerSocketPart extends FormPart {
     get ServerSocket() {
         if (!this._server) {
             const server = new ServerSocket({ Host: this._host, Port: this._port,
-                                              Path: this._path, Tls: this._tls });
+                                              Path: this._path, Tls: this._tls,
+                                              Timeout: this._timeout });
 
             server.OnConnection = (client) => this.Emit("Connection", client);
             server.OnError      = (err) => this.Emit("Error", err);
@@ -2055,6 +2057,15 @@ class ServerSocketPart extends FormPart {
     /** `{ Cert, Key }`, or `null` for a plain listener */
     get Tls() { return this._tls; }
     set Tls(value) { this._tls = value; this._drop(); }
+
+    /** how long a client has to finish its TLS handshake, in milliseconds; 0 is none */
+    get Timeout() { return this._timeout; }
+    set Timeout(value) {
+        if (typeof value !== "number" || Math.floor(value) !== value || value < 0)
+            throw new TypeError("ServerSocket.Timeout: expected whole milliseconds, 0 or more");
+        this._timeout = value;
+        this._drop();
+    }
 
     /** whether it is accepting now */
     get Listening() { return this._server ? this._server.Listening : false; }

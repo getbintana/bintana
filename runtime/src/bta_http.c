@@ -3210,6 +3210,52 @@ static JSValue http_client_set_cookies(JSContext *ctx, JSValueConst this_val, JS
     return JS_UNDEFINED;
 }
 
+static int http_uri_port(GUri *uri)
+{
+    int port = g_uri_get_port(uri);
+
+    return port > 0 ? port : !g_strcmp0(g_uri_get_scheme(uri), "https") ? 443 : 80;
+}
+
+/*
+ * **A `Cookie` the program wrote is for the server it wrote it to.** libsoup
+ * drops `Authorization` when a redirect leaves for another host or port and
+ * leaves this one on, though both are the session (RFC 9110, 15.4). Dropped for
+ * another host, for another port, and from `https` to `http` whatever the host;
+ * kept from `http` to `https` on the ports of each, which is the same server
+ * asking to be spoken to properly. A jar's cookies are not this: soup writes
+ * them again for each hop, after this has run.
+ */
+static void http_on_restarted(SoupMessage *msg, gpointer data)
+{
+    GUri *from = data, *to = soup_message_get_uri(msg);
+    bool  was, now;
+
+    if (!to)
+        return;
+    was = !g_strcmp0(g_uri_get_scheme(from), "https");
+    now = !g_strcmp0(g_uri_get_scheme(to), "https");
+    if (!g_ascii_strcasecmp(g_uri_get_host(from), g_uri_get_host(to)) && !(was && !now) &&
+        (http_uri_port(from) == http_uri_port(to) ||
+         (!was && now && http_uri_port(from) == 80 && http_uri_port(to) == 443)))
+        return;
+    soup_message_headers_remove(soup_message_get_request_headers(msg), "Cookie");
+}
+
+static void http_uri_closure_free(gpointer data, GClosure *closure)
+{
+    (void)closure;
+    g_uri_unref(data);
+}
+
+static void http_guard_cookie(SoupMessage *msg)
+{
+    if (soup_message_headers_get_list(soup_message_get_request_headers(msg), "Cookie"))
+        g_signal_connect_data(msg, "restarted", G_CALLBACK(http_on_restarted),
+                              g_uri_ref(soup_message_get_uri(msg)),
+                              http_uri_closure_free, 0);
+}
+
 /* ------------------------------------------------------- building */
 
 /* The message both spellings send, built once. Everything about a request
@@ -3369,6 +3415,8 @@ static bool http_build(JSContext *ctx, HttpClientData *c, const char *method,
         JS_FreeValue(ctx, eff_opts_body);
         return false;
     }
+
+    http_guard_cookie(msg);
 
     char *declared_ct = http_declared_type(soup_message_get_request_headers(msg));
 
@@ -4292,10 +4340,9 @@ static const JSCFunctionListEntry http_client_props[] = {
     JS_CGETSET_DEF("Auth",            http_client_get_auth, http_client_set_auth),
     /* Cookies
      *   `false` unless told: `true` keeps a jar of the session's own, so a
-     *   login answers the next request. Prefer it to a
-     *   `Cookie` written in `Headers`, which a redirect carries to whatever
-     *   host it names; `Authorization` is dropped when the host or the port
-     *   changes
+     *   login answers the next request. A `Cookie` written in `Headers` is
+     *   dropped, as `Authorization` is, by a redirect to another host or port,
+     *   and by one from `https` to `http`
      */
     JS_CGETSET_DEF("Cookies",         http_client_get_cookies, http_client_set_cookies),
     /* Tls
@@ -5452,6 +5499,7 @@ static JSValue websocket_open(JSContext *ctx, JSValueConst this_val,
             }
             JS_FreePropertyEnum(ctx, props, n);
         }
+        http_guard_cookie(w->msg);
     }
 
     w->cancel     = g_cancellable_new();

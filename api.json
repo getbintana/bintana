@@ -18696,6 +18696,15 @@
           "Native": true
         },
         {
+          "Name": "Timeout",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "how long a client has to finish its TLS handshake, in milliseconds: 30 000 unless told, and `0` waits forever. One that does not is closed, and `OnError` says so with `Kind` `\"Timeout\"`. It says nothing about a connection already open, nor to a listener with no `Tls`",
+          "Native": true
+        },
+        {
           "Name": "Tls",
           "Kind": "Property",
           "Params": -1,
@@ -21196,7 +21205,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "",
-          "Doc": "`false` unless told: `true` keeps a jar of the session's own, so a login answers the next request. Prefer it to a `Cookie` written in `Headers`, which a redirect carries to whatever host it names; `Authorization` is dropped when the host or the port changes",
+          "Doc": "`false` unless told: `true` keeps a jar of the session's own, so a login answers the next request. A `Cookie` written in `Headers` is dropped, as `Authorization` is, by a redirect to another host or port, and by one from `https` to `http`",
           "Native": true
         },
         {
@@ -22630,6 +22639,15 @@
           "Signature": "()",
           "Returns": "",
           "Doc": "stop accepting and close every connection the server still holds. Answers the server",
+          "Native": true
+        },
+        {
+          "Name": "Timeout",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "how long a client has to finish its TLS handshake, in milliseconds: 30 000 unless told, and `0` waits forever. One that does not is closed, and `OnError` says so with `Kind` `\"Timeout\"`. It says nothing about a connection already open, nor to a listener with no `Tls`",
           "Native": true
         },
         {
@@ -24671,7 +24689,8 @@
         "Host",
         "Port",
         "Path",
-        "Tls"
+        "Tls",
+        "Timeout"
       ],
       "Events": [
         "Connection",
@@ -24865,6 +24884,15 @@
           "Signature": "()",
           "Returns": "",
           "Doc": "the properties that hold prose a person reads -- none by default, and the reason a part's values are not looked up in a catalogue",
+          "Native": false
+        },
+        {
+          "Name": "Timeout",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "",
+          "Doc": "how long a client has to finish its TLS handshake, in milliseconds; 0 is none",
           "Native": false
         },
         {
