@@ -2339,6 +2339,14 @@ what to keep:
   `Emit` returns before reaching the IDE's handlers. The tray, the tree and the
   save are in [agents/ide.md](ide.md).
 
+## A child's lines are bytes
+
+`g_data_input_stream_read_line_finish_utf8` answers `NULL` for a line that is
+not UTF-8, and `NULL` is also the end of the stream: `Exec.Run` took one Latin-1
+file name for the end, lost the rest and left the child blocked on a full pipe.
+The line is read as bytes and `JS_NewStringLen` puts U+FFFD where it is not
+text, which is what `Exec.Wait` answers.
+
 ## Graceful operations (`bta_graceful.c`)
 
 **A refusal the platform makes for a moment, under ordinary conditions, is
@@ -8814,6 +8822,16 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   click. Context belongs in the event's answer (`{ enabled: … }`), which is the
   same rule `Sort` already states for sorting.
 
+## The old model outlives the swap
+
+`table_use_model` can run **inside** the model it replaces: `Clear()` leaves a
+tree or an on-demand table by swapping it, and a `Select` handler that clears is
+a drill-down, called from GTK's own `select_item`. The view held the last
+reference, so GTK went on to notify on freed memory and one click ended the
+program. The old selection is held to the next turn of the loop -- and
+**emptied** (`set_model(NULL)`) as soon as the view lets go, since a tree model
+that stays connected asks a flat row for its children (2026-12-23).
+
 ## A link in a TableView cell
 
 `Columns[].Link: true` makes a column's cells `GtkLabel`s holding a markup link
@@ -10998,6 +11016,26 @@ ignores `Data`; a field in a page header or footer repeats with the band, so a
 name declared twice is refused. See
 [widgets.md](widgets.md) for the PDF layer and [build-and-tools.md](build-and-tools.md)
 for the optional PoDoFo build.
+
+## What could lose the author's work
+
+Found by a review on 2026-12-23, each with a test in `tests/ide`:
+
+- **`Designer.buildSurface` replaces the parts with what it is given.** A caller
+  that passes only `children` leaves the form with no `Timer`, `Connection` or
+  `Model`, and the next save writes it so. Changing `Arrangement` did.
+- **An offset belongs to one text.** `rewriteSource` hands its callback the
+  file on disk *and* the editor's text, which differ while the tab is unsaved: a
+  callback that works by position (`replaceRows`) leaves a text that is not the
+  one it measured alone, and the rename is one more unsaved edit. A callback
+  that works by pattern may change both.
+- **A form is a pair, and the `.js` half can exist on its own.** Asking only
+  whether `<New>.form` exists let a rename write over a module.
+- **Ask again after anything that waits.** `leaveProject` before a clone
+  answered for the tabs as they were before it.
+- **A recovery snapshot carries `disk`, a digest of the file its work was on
+  top of** (`TabSet.diskMark`). One that no longer matches comes back with the
+  *changed on disk* notice, which is what makes Save All refuse it.
 
 ## Renaming a local
 
@@ -14109,6 +14147,18 @@ each rule below; read it before changing a level.
   timeout was dispatched first. `testNetwork` passed alone and read `Timeout`
   on every row in the full run until its timeouts became a minute.
 
+## A server's gate, and a handler that ends it
+
+- **`Allow` is asked in the early handler**, which every server installs.
+  It was in `on_server_request`, and a server with a `WebSocket` handler and no
+  `Request` never registers that one: any peer was let in. A status set in the
+  early handler ends the request before the handler and before the upgrade.
+- **`on_server_websocket` counts itself in `in_handler`**, as the request does:
+  a `WebSocket` handler may drop the last reference to its server or stop it
+  inside soup's own call. And `websocket_emit` and its callers take the context
+  first: an `OnMessage` that stops the server leaves `self` as the last
+  reference to the connection (`HttpServerWebSocketEnds`, red under ASan only).
+
 ## SerialPort
 
 - **`GSerialPort` does not exist.** The transports plan named it as if it were
@@ -14198,8 +14248,14 @@ each rule below; read it before changing a level.
   `JSValue` when it returns; the first version therefore finalized the client,
   which removed it from `Count`, and the program was left with a connection the
   server had already closed. Each accepted socket holds `keep`, a strong
-  reference to its own wrapper, and the server's `gc_mark` marks it; `Close`
-  and `Stop` drop it last. Freeing that reference can be what finalizes the
+  reference to its own wrapper; `Close` and `Stop` drop it last.
+  **Neither `gc_mark` reports it** (2026-12-23). The server used to mark each
+  `c->self`, a value its list never counted, and the collector died on the
+  first server that only wrote (`JS_REF_COUNT(p) > 0`); and a `keep` that is
+  reported is an ordinary cycle, so an open `UdpSocket`, `WebSocket` client or
+  port nobody else held was collected, in silence. Unreported it is a root,
+  which is what *an open connection keeps itself alive* means, and the live
+  lists are what teardown closes them from. Freeing that reference can be what finalizes the
   wrapper, so `socket_close_full` clears `keep` **before** `JS_FreeValue` and
   touches nothing after it.
 - **`g_socket_listener_close` before dropping the listener.** The accept in
@@ -15843,6 +15899,20 @@ arrive at `OnError`. The answer stays on the job as `Input`.
   crosses as what `Serialize` writes and comes back through `Load`; the
   worker's missing `Exec`, `Timer`, `Dialog` and `Settings` are the callback
   frontier above, not a gap in the message.
+
+## Reports faster than `Progress`
+
+`task_pump` emptied the queue in one turn of the loop. A worker that reports
+faster than the handler runs never let that turn end: 893 271 reports in 6 s,
+no tick of a 100 ms `Timer`, and a `Timeout` of 1000 ms that never fired, being
+a source of the same loop (2026-12-23). A turn is a slice of 8 ms now, and what
+is left is taken up at idle priority, below the frame clock.
+
+The queue has a ceiling too, 10 000 reports, past which `Report` waits **10 ms
+and then goes on**. Not until there is room: the main thread can be waiting on
+this very worker, for a `Lock` it holds, and a wait with no end is a deadlock.
+The ending waits for the tail: every report still comes before `Done`, a slice
+at a time, and the task is `Running` until then.
 
 ---
 
@@ -18374,7 +18444,7 @@ and a TagLib wrapper worked through.
 # Testing
 
 ```sh
-./tests/run.sh                          # all seven projects, 13204 assertions
+./tests/run.sh                          # all seven projects, 13256 assertions
 ./tests/run.sh widgets                  # one project
 ./tests/run.sh widgets record           # one test of it
 ./tests/run.sh ide designer             # one project, stopping after a phase of it

@@ -11,6 +11,18 @@ three controls, a handler, a run -- and what got in the way.
 
 ### Runtime and libraries
 
+- **`Http.Server.Allow` holds for a server that only has a `WebSocket`
+  handler.** The list was read by the `Request` handler's road alone, so with no
+  `Request` any peer was let in. **If you rely on `Allow` for WebSocket, update.**
+- **Crashes fixed**: a `ServerSocket` that only writes to its clients, at the
+  next collection; a `TableView` cleared from its own `Select` when it is a tree
+  or on demand; a `WebSocket` handler that stops or drops its server.
+- **An open `UdpSocket`, `WebSocket` or `SerialPort` is not collected** when the
+  program holds no reference to it, as the reference always said.
+- **`Exec.Run` reads on past a line that is not UTF-8**, with U+FFFD in it. It
+  took one for the end of the output.
+- **A `Task` that reports faster than `Progress` runs no longer freezes the
+  window**: the reports arrive in slices, in order, all before `Done`.
 - **`Exec.Open`: a program kept and asked a line at a time, in place.**
   `const s = Exec.Open(["bc", "-q"]); s.Ask("2^64")` writes the line and
   answers the line the program prints, blocking the caller and nothing else
@@ -582,6 +594,12 @@ three controls, a handler, a run -- and what got in the way.
 
 ### IDE
 
+- **Five ways to lose work are closed**: changing a form's `Arrangement` dropped
+  its `Timer`s, `Connection`s and `Model`s; renaming a local or a field over
+  unsaved text wrote over other code in the file; renaming a form to a module's
+  name replaced the module, and one whose `.js` is not UTF-8 lost its accents; a
+  clone that finished left the open project without asking; and *Recover* then
+  *Save all* wrote over a file that had changed since the crash.
 - **The canvas no longer jumps sideways at the first click.** On a form wider
   than the canvas -- a new project's 400 pixels at the IDE's default size --
   clicking a control scrolled to the form's right edge and the control was
