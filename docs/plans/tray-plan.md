@@ -206,8 +206,8 @@ project that names a tray, or the application passes `FinishArgs`.
   `OnClick`.
 - The item must be created and changed on the main thread. No extra framework
   beyond Cocoa.
-- The macOS plan is still not started; this backend is written blind, compiled
-  by the macOS job when it exists, and tested by an external tester.
+- This backend is written blind, compiled by the `macos` CI job, and tested by
+  an external tester.
 
 ## The common part
 
@@ -262,7 +262,7 @@ context.
   right-click menu dispatches its actions, and restarting Explorer brings the
   icon back through `TaskbarCreated`. A DPI change and a notification beside it
   are still to check.
-- **macOS:** compile when the macOS job exists; the external tester checks the
+- **macOS:** the `macos` CI job compiles it; the external tester checks the
   menu bar, a template icon and a click.
 
 The suite's tests only assert what is synchronous: capability flags, menu

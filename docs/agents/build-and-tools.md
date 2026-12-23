@@ -335,6 +335,15 @@ disagree.
   `sigpending` and takes the blocked signal with `sigwait`, which is what
   compiles on both unions. Linux and Windows run the same `tests/platform.sh`;
   the Windows job's is a gate beside its diagnostic windowed suites.
+- **A `macos` job `cancelled` after fifteen minutes with no step is GitHub
+  having no arm64 machine** ("The job was not acquired by Runner of type
+  hosted"), and it turns the whole run red. Four of five pushes on 2026-12-22
+  ended so, and it was first read as `cancel-in-progress`; a job's reason is in
+  `GET /repos/{owner}/{repo}/check-runs/{job id}/annotations`, which answers
+  without a login. The remedy others use, `macos-15-intel`, has machines but no
+  `gtk4`: Homebrew publishes no Intel bottle of it (4.24.2), so every run would
+  build GTK. `timeout-minutes` does not count the queue. So the job also runs
+  nightly, for a second chance, and a red push is run again by hand.
 - **The three platforms share the per-commit baseline.** On every push to
   `main` and every pull request, Linux (`test`), Windows (`windows`) and macOS
   (`macos`) each run in parallel — no `needs` between them — and each passes

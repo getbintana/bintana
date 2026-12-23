@@ -11,13 +11,15 @@ on:
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
-  # Optional dependency configurations only. The three-platform core runs on
-  # every push and pull request; these Linux-only builds run nightly and on tags.
+  # The optional dependency configurations, which run nightly and on tags, and
+  # `macos` once more: a push whose arm64 runner never came has another chance.
   schedule:
     - cron: "0 4 * * *"
 
+# The event is in the group so that the nightly run, which is on `main` too,
+# neither cancels a push's run nor is cancelled by one.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -802,8 +804,11 @@ jobs:
   # `tests/api.sh` and `tests/check.sh`. Stage 0 of `docs/plans/macos-plan.md`;
   # SQLite and the other optional dependencies are left out here until the
   # port's own stage installs them.
+  #
+  # **Cancelled after fifteen minutes with no step run is GitHub having no arm64
+  # machine**, not a failure of ours: run it again. `macos-15-intel` has machines
+  # and is no way out, since Homebrew has no Intel bottle of `gtk4`.
   macos:
-    if: github.event_name != 'schedule'
     runs-on: macos-15
 
     steps:

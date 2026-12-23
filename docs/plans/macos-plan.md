@@ -1,6 +1,9 @@
 # macOS: a plan, not a feature
 
-**Not started.** The deliverable is the runtime and the IDE running natively on
+**Stage 0 is in CI; no window has been opened on a Mac.** The `macos` job
+builds both hosts from Homebrew and runs `tests/platform.sh`, `tests/api.sh`
+and `tests/check.sh` (what it found is in
+[`agents/build-and-tools.md`](../agents/build-and-tools.md)). The deliverable is the runtime and the IDE running natively on
 macOS: built from Homebrew dependencies, shipped as a portable `.app` bundle,
 with the examples. The scope is agreed and narrow: **Homebrew + a portable
 `.app`**, verified by **a `macos` CI job plus an external tester with a Mac**

@@ -3,8 +3,9 @@
 Everything here is the same on any Linux with GTK 4.10 or newer; Fedora and
 Debian/Ubuntu are written out because those are the two the suite is run on.
 Windows is distributed as the portable zip and the per-user setup described
-under [A downloadable build](#a-downloadable-build); macOS is not started yet
-([plans/macos-plan.md](plans/macos-plan.md)).
+under [A downloadable build](#a-downloadable-build). There is nothing to
+download for macOS: CI builds the runtime there and runs its checks with no
+window, and the rest is [plans/macos-plan.md](plans/macos-plan.md).
 
 ## What it needs
 

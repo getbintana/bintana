@@ -998,6 +998,15 @@ disagree.
   `sigpending` and takes the blocked signal with `sigwait`, which is what
   compiles on both unions. Linux and Windows run the same `tests/platform.sh`;
   the Windows job's is a gate beside its diagnostic windowed suites.
+- **A `macos` job `cancelled` after fifteen minutes with no step is GitHub
+  having no arm64 machine** ("The job was not acquired by Runner of type
+  hosted"), and it turns the whole run red. Four of five pushes on 2026-12-22
+  ended so, and it was first read as `cancel-in-progress`; a job's reason is in
+  `GET /repos/{owner}/{repo}/check-runs/{job id}/annotations`, which answers
+  without a login. The remedy others use, `macos-15-intel`, has machines but no
+  `gtk4`: Homebrew publishes no Intel bottle of it (4.24.2), so every run would
+  build GTK. `timeout-minutes` does not count the queue. So the job also runs
+  nightly, for a second chance, and a red push is run again by hand.
 - **The three platforms share the per-commit baseline.** On every push to
   `main` and every pull request, Linux (`test`), Windows (`windows`) and macOS
   (`macos`) each run in parallel — no `needs` between them — and each passes
@@ -14172,6 +14181,28 @@ every handshake the feature needs -- a bare client refused, `Ca` and `Cert`
 accepted, a wrong `Ca` and a wrong `Cert` refused, and a bare client after an
 acceptance still refused.
 
+**`Socket` had the same hole, and it was found by asking a second client.** It
+wraps its own `GTlsClientConnection`, so the fix above never reached it: after
+a socket accepted a server with its `Cert` or `Ca`, a `Tls: true` socket and a
+bare `Http.Client()` were answered by that server too (2026-12-23, 200 with a
+certificate nothing trusts). `on_connect` turns resumption off the same way. **A
+third place that opens a TLS connection with a trust of its own has to do it as
+well.**
+
+**And a connection kept open skips the question altogether.** A client whose
+`Tls` was set to `null`, or to another pin, went on being answered over the
+pooled connection the old trust had accepted. Assigning `Tls` replaces the async
+session (`http_client_drop_pool`); a request in flight ends on the old one, and
+its reply sets no cookie, since a jar cannot be on two sessions. The `…Wait`
+verbs never borrow a connection. **A test of this needs a server that keeps the
+connection**: against Python's default HTTP/1.0 it passes with the bug in.
+
+**What a redirect carries.** Measured on libsoup 3.6.6: `Authorization`, from
+`Auth` or from a header, is dropped when the host *or the port* changes; a
+`Cookie` the program wrote in `Headers` goes along to whatever host the
+redirect names, from `https` to `http` as well. A client's own `Cookies` jar is
+the road that knows hosts.
+
 ## Network: what the monitor knows, measured
 
 `Network` (`runtime/src/bta_network.c`) sits on `GNetworkMonitor`, and stage 0
@@ -18003,8 +18034,9 @@ recompiled from the current source can never see.
 Everything here is the same on any Linux with GTK 4.10 or newer; Fedora and
 Debian/Ubuntu are written out because those are the two the suite is run on.
 Windows is distributed as the portable zip and the per-user setup described
-under [A downloadable build](#a-downloadable-build); macOS is not started yet
-([plans/macos-plan.md](plans/macos-plan.md)).
+under [A downloadable build](#a-downloadable-build). There is nothing to
+download for macOS: CI builds the runtime there and runs its checks with no
+window, and the rest is [plans/macos-plan.md](plans/macos-plan.md).
 
 ## What it needs
 
@@ -18582,7 +18614,7 @@ and a TagLib wrapper worked through.
 # Testing
 
 ```sh
-./tests/run.sh                          # all seven projects, 13367 assertions
+./tests/run.sh                          # all seven projects, 13372 assertions
 ./tests/run.sh widgets                  # one project
 ./tests/run.sh widgets record           # one test of it
 ./tests/run.sh ide designer             # one project, stopping after a phase of it
