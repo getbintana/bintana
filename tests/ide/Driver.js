@@ -2807,6 +2807,19 @@ function* p_palette(ide) {
     yield* settled(ide);
     eq("undo brings it back", ide.designer.allParts().length, beforeParts + 1);
     eq("with the name it had", ide.designer.allParts()[0].Name, "Timer1");
+
+    /* Changing how the form lays out rebuilds the surface, and it rebuilt the
+     * parts from nothing: the form was saved without them. */
+    const laidOut = (ide.designer.root.properties || {}).Arrangement;
+    for (const how of ["Vertical", "Fixed"]) {
+        ide.designer.setFormProperty("Arrangement", how);
+        yield* settled(ide);
+        eq(`${how} keeps the form's parts`,
+           (ide.designer.serializeForm().components || []).map((c) => c.name).join(","),
+           "Timer1");
+    }
+    if (laidOut === undefined) delete ide.designer.root.properties.Arrangement;
+    ide.designer.select(ide.designer.allParts()[0]);
     ide.designer.deleteSelected();
     yield* settled(ide);
 

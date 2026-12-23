@@ -4270,6 +4270,9 @@ export class Designer {
         const kids = rebuilding
             ? this.surface.Children.map((c) => this.nodeOf(c, this.isFixed(this.surface)))
             : null;
+        /* The parts too: `buildSurface` replaces them with what it is given,
+         * and given nothing it left the form with no Timer and no Connection. */
+        const parts = rebuilding ? this.parts.map((part) => part.Serialize()) : null;
 
         this.root.properties = this.root.properties || {};
         this.root.properties[key] = value;
@@ -4296,7 +4299,8 @@ export class Designer {
                                            this.childGeometry());
         } else if (rebuilding) {
             this.select(null);
-            this.buildSurface({ properties: this.root.properties, children: kids });
+            this.buildSurface({ properties: this.root.properties,
+                                components: parts, children: kids });
         } else if (key === "Margin" || key === "Padding") {
             this.applyBox();
             if (this.chrome) this.chrome.layout();
