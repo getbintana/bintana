@@ -572,6 +572,7 @@ export class MainForm extends Form {
         /* Before the tabs go: what was open in the project being left is that
          * project's session, and `discardAll` is about to make it unanswerable. */
         this.session.saveTabs();
+        if (dir !== this.project) PoForm.closeAll();
 
         this.project = dir;
         /* A filter is about the tree it was typed over, and not remembered. */
@@ -981,11 +982,27 @@ export class MainForm extends Form {
          * would offer that work back the next time this project opens. Here and
          * not in `openProject`, because a new project has already moved
          * `project` by the time it gets there. */
+        const go = () => { this.recovery.forget(); then(); };
+
+        /* The translation editor's windows are this project's too. */
+        const cats = PoForm.unsavedFiles;
+        if (cats.length) {
+            const dirty = [...this.dirtyNames(), ...cats];
+            return ConfirmForm.ask(Locale.Text("Leave the project"),
+                Locale.Plural("{1} has unsaved changes.",
+                              "{0} files have unsaved changes:\n{1}",
+                              dirty.length, dirty.join(", ")),
+                Locale.Text("Discard and continue"), go,
+                { Text: Locale.Text("Save all and continue"),
+                  Run:  () => {
+                      const tabs = this.saveAllDirty();
+                      if (PoForm.saveUnsaved() && tabs) go();
+                  } });
+        }
         return this.tabs.whenSettled([...this.tabOrder],
                                      Locale.Text("Leave the project"),
                                      Locale.Text("Discard and continue"),
-                                     Locale.Text("Save all and continue"),
-                                     () => { this.recovery.forget(); then(); });
+                                     Locale.Text("Save all and continue"), go);
     }
 
     startProject(path, description, console, id) {

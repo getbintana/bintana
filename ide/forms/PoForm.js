@@ -20,7 +20,8 @@
  */
 "use strict";
 
-/* The editors that are up, keyed by file, so opening the same catalogue twice
+/* The editors that are up, keyed by the file's whole path -- `po/es.po` is a
+ * file in every project -- so opening the same catalogue twice
  * brings the window that is already there rather than a second one over the
  * same file.  A registry, not a collector workaround: the runtime holds a shown
  * form alive by itself. */
@@ -52,7 +53,8 @@ export class PoForm extends Form {
      * other and has no more access to the IDE than it is handed.
      */
     static edit(ide, file) {
-        const already = openCatalogues.get(file);
+        const path    = Path.Join(ide.project, file);
+        const already = openCatalogues.get(path);
         if (already) {
             already.Show();
             return already;
@@ -61,9 +63,9 @@ export class PoForm extends Form {
         const dlg = new PoForm();
         dlg.ide  = ide;
         dlg.file = file;
-        dlg.path = Path.Join(ide.project, file);
+        dlg.path = path;
 
-        openCatalogues.set(file, dlg);
+        openCatalogues.set(path, dlg);
         dlg.Show();
         return dlg;
     }
@@ -72,7 +74,16 @@ export class PoForm extends Form {
      * files with msgmerge, and doing that underneath an open editor is how the
      * work in it gets lost. */
     static get busy() { return openCatalogues.size > 0; }
-    static get openFiles() { return [...openCatalogues.keys()]; }
+    static get openFiles() { return [...openCatalogues.values()].map((d) => d.file); }
+
+    /* The project is another one: the editors on the last one's catalogues go
+     * with its tabs. What they held was settled at `leaveProject`. */
+    static closeAll() {
+        for (const dlg of [...openCatalogues.values()]) {
+            dlg.closing = true;
+            dlg.Close();
+        }
+    }
 
     /* The catalogues with unsaved changes. Quitting asks about these with the
      * tabs: `Application.Quit` asks no window, so a translator's work in a
@@ -413,6 +424,6 @@ export class PoForm extends Form {
                 { Text: Locale.Text("Save and close"),
                   Run:  () => { if (this.save()) { this.closing = true; this.Close(); } } });
         }
-        openCatalogues.delete(this.file);
+        openCatalogues.delete(this.path);
     }
 }

@@ -12650,6 +12650,25 @@ function* p_strings(ide) {
               !!quitAsk && quitAsk.LblMessage.Text.includes("po/es.po"),
               quitAsk && quitAsk.LblMessage.Text);
         if (quitAsk) quitAsk.BtnNo.Click();
+
+        /* So does leaving the project, whose window it is. */
+        let left = false;
+        const leaveAsk = ide.leaveProject(() => { left = true; });
+        check("leaving the project with a dirty catalogue asks",
+              !!leaveAsk && !left && leaveAsk.LblMessage.Text.includes("po/es.po"),
+              leaveAsk && leaveAsk.LblMessage.Text);
+        if (leaveAsk) leaveAsk.BtnNo.Click();
+
+        /* `po/es.po` is a file in every project: another one's is another. */
+        const other = Path.Join(TMP, "otherpo");
+        Directory.Make(Path.Join(other, "po"));
+        File.Copy(Path.Join(ide.project, "po/es.po"), Path.Join(other, "po/es.po"));
+        const theirs = PoForm.edit({ project: other, catalogues: ide.catalogues }, "po/es.po");
+        check("the same name in another project is another editor",
+              theirs !== po && theirs.path === Path.Join(other, "po/es.po"), theirs.path);
+        theirs.closing = true;
+        theirs.Close();
+        Directory.DeleteTree(other);
         po.dirty = false;
         check("a clean catalogue is not among them",
               !PoForm.unsavedFiles.includes("po/es.po"));
