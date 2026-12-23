@@ -98,7 +98,19 @@ function byName(ide, name) {
  * more.  Counting yields by hand is what made these tests flaky; waiting for the
  * thing itself is not.
  */
+/*
+ * **`tries` is turns of the loop, and `BTA_TEST_SLOW` multiplies it**, as
+ * `tests/widgets`' own `until` does: `tests/asan.sh` sets 3, and under the
+ * sanitizer every relayout costs several turns more. This did not scale, so
+ * the one wait that is a relayout after resizing the form from the grid
+ * (`designer`, "and still when the form is dragged smaller than what is in
+ * it") ran out of its 200 turns on CI's sanitizer job, with the grip still on
+ * the old corner, in three runs of four -- and passed on every normal run.
+ */
+const SLOW = Math.max(1, Number(Environment.Get("BTA_TEST_SLOW") || 1));
+
 function* until(what, tries = 30) {
+    tries *= SLOW;
     while (tries-- > 0 && !what()) yield;
 }
 
