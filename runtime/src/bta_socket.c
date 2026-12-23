@@ -152,6 +152,7 @@ struct SocketData {
     char      *eol;
 
     SocketState state;
+    guint       epoch;        /* which connection this is: one per Connect */
     bool        in_live;
     bool        closed_emitted;
     bool        timed_out;
@@ -196,6 +197,8 @@ struct ServerData {
     bool       local;         /* "local" (loopback) or "any" */
     int        port;
     bool       listening;
+    bool       accept_failed; /* the last accept did: said once, not per try */
+    guint      retry_id;      /* the next try after it */
     bool       in_live;
     bool       owns_path;     /* the Unix socket file is ours to unlink */
     bool       stopping;      /* Stop is closing connections; Listen waits */
@@ -254,6 +257,7 @@ typedef struct {
     GSocketConnection *conn;  /* TLS server: the raw connection */
     GIOStream *stream;        /* TLS: the wrapper, owned */
     bool       is_unix;       /* connect */
+    guint      epoch;         /* TLS client: the connection it is for */
 } SocketJob;
 
 static GList     *socket_jobs;
@@ -586,10 +590,20 @@ static void socket_close_full(SocketData *s, bool emit, bool finalizing)
     }
 }
 
+/* The end of a failure, after `OnError`: closed, **unless the handler already
+ * did and connected again**, which is what reconnecting looks like. Closing by
+ * state alone took down the connection the handler had just started. */
+static void socket_fail_close(SocketData *s, guint epoch)
+{
+    if (s->epoch == epoch)
+        socket_close_full(s, true, false);
+}
+
 static void socket_fail_text(SocketData *s, const char *kind, const char *detail)
 {
     JSValue e;
     char   *where;
+    guint   epoch = s->epoch;
 
     if (s->state == SOCKET_CLOSED)
         return;
@@ -599,7 +613,7 @@ static void socket_fail_text(SocketData *s, const char *kind, const char *detail
     g_free(where);
     socket_emit(s, s->on_error, 1, &e);
     JS_FreeValue(s->ctx, e);
-    socket_close_full(s, true, false);
+    socket_fail_close(s, epoch);
 }
 
 static void socket_fail(SocketData *s, const GError *err, bool timed_out)
@@ -607,6 +621,7 @@ static void socket_fail(SocketData *s, const GError *err, bool timed_out)
     char *where;
     char *msg;
     JSValue e;
+    guint epoch = s->epoch;
 
     if (s->state == SOCKET_CLOSED)
         return;
@@ -620,10 +635,12 @@ static void socket_fail(SocketData *s, const GError *err, bool timed_out)
     g_free(where);
     socket_emit(s, s->on_error, 1, &e);
     JS_FreeValue(s->ctx, e);
-    socket_close_full(s, true, false);
+    socket_fail_close(s, epoch);
 }
 
 /* ------------------------------------------------------------------ reading */
+
+static void socket_deliver_raw(SocketData *s, const guint8 *data, size_t len);
 
 static void socket_deliver(SocketData *s, const guint8 *data, size_t len)
 {
@@ -664,16 +681,36 @@ static void socket_deliver(SocketData *s, const guint8 *data, size_t len)
             if (s->state != SOCKET_CONNECTED)
                 return;
             g_byte_array_remove_range(s->linebuf, 0, at + eol_len);
-            if (!s->line)
+
+            /* A header in lines and then a raw body: what arrived with the
+             * last line is the body's beginning. */
+            if (!s->line) {
+                if (s->linebuf->len && JS_IsFunction(s->ctx, s->on_data))
+                    socket_deliver_raw(s, NULL, 0);
                 return;
+            }
         }
         return;
     }
 
     if (!JS_IsFunction(s->ctx, s->on_data))
         return;
+    socket_deliver_raw(s, data, len);
+}
 
-    JSValue bytes = bta_bytes_new(s->ctx, data, len);
+/* `OnData` with what line mode left unread, if it did, and `data` after it. */
+static void socket_deliver_raw(SocketData *s, const guint8 *data, size_t len)
+{
+    JSValue bytes;
+
+    if (s->linebuf->len) {
+        if (len)
+            g_byte_array_append(s->linebuf, data, len);
+        bytes = bta_bytes_new(s->ctx, s->linebuf->data, s->linebuf->len);
+        g_byte_array_set_size(s->linebuf, 0);
+    } else {
+        bytes = bta_bytes_new(s->ctx, data, len);
+    }
     if (JS_IsException(bytes))
         return;
     socket_emit(s, s->on_data, 1, &bytes);
@@ -898,6 +935,7 @@ static void on_connect(GObject *src, GAsyncResult *res, gpointer data)
         s->conn = conn;              /* the raw connection owns the address */
         tj = job_new(JOB_TLS_CLIENT, s->ctx, s->self, s);
         tj->stream = tls;
+        tj->epoch  = s->epoch;
         g_tls_connection_handshake_async(G_TLS_CONNECTION(tls), G_PRIORITY_DEFAULT,
                                          s->cancel, on_tls_handshake, tj);
         job_free(j);
@@ -939,6 +977,31 @@ static void server_accept(ServerData *s)
     g_socket_listener_accept_async(s->listener, s->cancel, on_accept, j);
 }
 
+/*
+ * **The next try waits.** An accept refused for want of descriptors is ready
+ * again at once, the connection still being there: 74 569 `OnError` in four
+ * seconds with the loop held. Said once until one gets in, and tried ten times
+ * a second. The job is what keeps the server alive meanwhile.
+ */
+#define ACCEPT_RETRY 100
+
+static gboolean server_retry(gpointer data)
+{
+    ServerData *s = ((SocketJob *)data)->owner;
+
+    s->retry_id = 0;
+    server_accept(s);
+    return G_SOURCE_REMOVE;
+}
+
+static void server_accept_later(ServerData *s)
+{
+    if (s->listening && !s->retry_id)
+        s->retry_id = g_timeout_add_full(G_PRIORITY_DEFAULT, ACCEPT_RETRY, server_retry,
+                                         job_new(JOB_ACCEPT, s->ctx, s->self, s),
+                                         (GDestroyNotify)job_free);
+}
+
 static void server_fail(ServerData *s, const GError *err)
 {
     JSValue e;
@@ -962,9 +1025,10 @@ static void on_tls_handshake(GObject *src, GAsyncResult *res, gpointer data)
 
     if (j->kind == JOB_TLS_CLIENT) {
         SocketData *s = j->owner;
+        bool        stale = j->epoch != s->epoch;
 
-        if (!ok || s->state != SOCKET_CONNECTING) {
-            if (s->state == SOCKET_CONNECTING)
+        if (!ok || stale || s->state != SOCKET_CONNECTING) {
+            if (!stale && s->state == SOCKET_CONNECTING)
                 socket_fail(s, err, s->timed_out);
             g_clear_error(&err);
             job_free(j);
@@ -1101,14 +1165,19 @@ static void on_accept(GObject *src, GAsyncResult *res, gpointer data)
     }
 
     if (!conn) {
-        if (!(g_error_matches(err, G_IO_ERROR, G_IO_ERROR_CANCELLED) && !s->listening))
+        if (!(g_error_matches(err, G_IO_ERROR, G_IO_ERROR_CANCELLED) && !s->listening) &&
+            !s->accept_failed) {
+            s->accept_failed = true;
             server_fail(s, err);
+        }
         g_clear_error(&err);
-        if (s->listening)
-            server_accept(s);
+        /* The handler may have stopped it and listened again. */
+        if (G_SOCKET_LISTENER(src) == s->listener)
+            server_accept_later(s);
         job_free(j);
         return;
     }
+    s->accept_failed = false;
     g_clear_error(&err);
 
     if (s->tls_cert) {
@@ -1186,6 +1255,15 @@ static void server_stop_full(ServerData *s, bool emit, bool finalizing)
         s->owns_path = false;
     }
     s->stopping = false;
+    s->accept_failed = false;
+
+    /* Last: the job it holds may be the server's last reference. */
+    if (s->retry_id) {
+        guint id = s->retry_id;
+
+        s->retry_id = 0;
+        g_source_remove(id);
+    }
 }
 
 /* -------------------------------------------------------------- datagrams */
@@ -2124,6 +2202,7 @@ static JSValue socket_connect(JSContext *ctx, JSValueConst this_val,
             return JS_ThrowRangeError(ctx, "Socket.Connect: Port is 1 to 65535, got %d", s->port);
     }
 
+    s->epoch++;
     s->closed_emitted = false;
     s->timed_out      = false;
     s->state          = SOCKET_CONNECTING;

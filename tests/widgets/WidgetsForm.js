@@ -831,6 +831,7 @@ const TESTS = [
     "OpenHoldsItself",
     "ExecNotUtf8", "TaskFlood", "TaskStopAgain", "TableSelectClears",
     "ChooseClears", "ComboKeysFollow", "RangeLimits", "CloseInOpen",
+    "SocketHandlerChanges", "ServerOutOfFiles", 
     /* Async: a server that requires a client certificate, and the client that
      * presents one. */
     "HttpServerMtls",
@@ -36371,6 +36372,91 @@ function Main() {
         eq("...and can be, later", hides.Visible, true);
         hides.HideOnClose = false;
         hides.Close();
+    }
+
+    /*
+     * What a `Socket`'s handler changes under the runtime: line mode turned off
+     * in the middle of a packet, whose rest was dropped, and a reconnection
+     * from `OnError`, closed by the failure it was answering.
+     */
+    testSocketHandlerChanges() {
+        const srv = new ServerSocket({ Host: "local", Port: 0 });
+        srv.OnConnection = (c) => { c.OnData = () => {}; c.Write("LENGTH 11\nhello ");
+                                    Timer.After(60, () => { if (c.Connected) c.Write("world"); }); };
+        srv.Listen();
+
+        let body = "";
+        const c = new Socket({ Host: "127.0.0.1", Port: srv.Port, Line: true });
+        c.OnLine = () => { c.OnData = (b) => { body += b.ToText(); }; c.Line = false; };
+        c.Connect();
+
+        const got = { errors: 0 };
+        const r = new Socket({ Host: "127.0.0.1", Port: 1 });
+        r.OnError = () => {
+            if (got.errors++) return;
+            r.Close();
+            r.Port = srv.Port;
+            r.Connect();
+        };
+        r.OnConnected = () => { got.connected = true; };
+        r.Connect();
+
+        until("a header in lines and a raw body", () => body.length >= 11, () => {
+            eq("...the body whole, from its first byte", body, "hello world");
+            c.Close();
+        }, 400);
+        until("a reconnection from OnError connects", () => got.connected, () => {
+            Timer.After(50, () => { got.settled = true; });
+            until("...and settles", () => got.settled, () => {
+                eq("...and is left alone", r.Connected, true);
+                eq("...after one error", got.errors, 1);
+                r.Close();
+                srv.Stop();
+            });
+        }, 400);
+    }
+
+    /* Out of descriptors, the listener is ready again at once: 74 569 `OnError`
+     * in four seconds, with the loop held. In a child, whose limit it is. */
+    testServerOutOfFiles() {
+        if (Environment.OS === "Windows") return;                  /* ulimit */
+        const dir = Path.Join(SCRATCH, "out-of-files");
+        Directory.Make(dir);
+        File.SaveJson(Path.Join(dir, "project.btp"),
+                      { id: "io.github.getbintana.test.OutOfFiles", name: "outoffiles",
+                        main: "Main", sources: ["Main.js"] });
+        File.Save(Path.Join(dir, "Main.js"), `
+const srv = new ServerSocket({ Host: "local", Port: 0 });
+const held = [];
+let errors = 0, ticks = 0;
+function Main() {
+    srv.OnConnection = (c) => { c.OnData = () => {}; held.push(c); };
+    srv.OnError = () => { errors++; };
+    srv.Listen();
+    for (let i = 0; i < 60; i++) {
+        const c = new Socket({ Host: "127.0.0.1", Port: srv.Port });
+        c.OnError = () => {};
+        c.Connect();
+        held.push(c);
+    }
+    Timer.Every(20, () => { ticks++; });
+    Timer.After(800, () => {
+        const before = errors;
+        for (const c of held) c.Close();
+        const late = new Socket({ Host: "127.0.0.1", Port: srv.Port });
+        late.OnConnected = () => {
+            Console.WriteLine("SAID " + (before === 1) + " " + (ticks > 10) + " " + before + " " + ticks);
+            Application.Quit(0);
+        };
+        Timer.After(400, () => late.Connect());
+    });
+}
+`);
+        const r = Exec.Wait(["sh", "-c", 'ulimit -n 64; exec "$0" "$1"',
+                             Application.Executable, dir], { Timeout: 30000 });
+        check("a server out of files says it once, and the loop goes on",
+              r.Output.includes("SAID true true"), r.Output);
+        eq("...and accepts again when there are", r.ExitCode, 0);
     }
 
     /*

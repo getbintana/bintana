@@ -516,6 +516,21 @@ each rule below; read it before changing a level.
   first: an `OnMessage` that stops the server leaves `self` as the last
   reference to the connection (`HttpServerWebSocketEnds`, red under ASan only).
 
+## What a socket's handler changes under the runtime
+
+- **A failure closes the connection it was about**, which the handler may have
+  replaced: `OnError` that closes and connects again is what reconnecting looks
+  like, and `socket_fail` then closed by state and took the new one down. Each
+  `Connect` counts an `epoch`, and what comes back from an emit -- or from a TLS
+  handshake started before it -- compares it first.
+- **`Line = false` inside `OnLine` hands over what is buffered.** A header in
+  lines and then a raw body arrive in one packet; the rest of it was dropped.
+- **An accept that fails is tried again in 100 ms, and said once** until one gets
+  in. Out of descriptors the connection is still waiting, so the listener is
+  ready again at once: 74 569 `OnError` in 4 s, with the loop held. The retry's
+  job holds the server, and `Stop` removes the source last, since that job may
+  be its last reference.
+
 ## SerialPort
 
 - **`GSerialPort` does not exist.** The transports plan named it as if it were
