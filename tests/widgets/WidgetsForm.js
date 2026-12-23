@@ -829,7 +829,7 @@ const TESTS = [
     "HttpServerWebSocketAllow", "HttpServerWebSocketEnds",
     /* Async: an open connection is in use, whatever the program still holds. */
     "OpenHoldsItself",
-    "TableSelectClears",
+    "ExecNotUtf8", "TableSelectClears",
     /* Async: a server that requires a client certificate, and the client that
      * presents one. */
     "HttpServerMtls",
@@ -36160,6 +36160,27 @@ function Main() {
                 if (web) web.Stop();
             });
         });
+    }
+
+    /* One line that is not UTF-8 read as the end of the output: the rest was
+     * lost, and a child with more to say than a pipe holds never ended. */
+    testExecNotUtf8() {
+        if (Environment.OS === "Windows") return;              /* sh and printf */
+
+        const lines = [];
+        const got   = {};
+        const run   = Exec.Run(["sh", "-c",
+            "echo one; printf 'caf\\351\\n'; echo three; yes line | head -20000; echo end"],
+            { Timeout: 20000 },
+            (line) => lines.push(line),
+            (code) => { got.code = code; });
+
+        until("a child that writes Latin-1 ends", () => got.code !== undefined, () => {
+            eq("...by itself", `${got.code} ${run.TimedOut}`, "0 false");
+            eq("...with the line readable around its byte", lines[1], "caf\uFFFD");
+            eq("...and every line after it", lines.length, 20004);
+            eq("...to the last", lines[lines.length - 1], "end");
+        }, 2000);
     }
 
     /*

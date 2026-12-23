@@ -767,6 +767,14 @@ what to keep:
   `Emit` returns before reaching the IDE's handlers. The tray, the tree and the
   save are in [agents/ide.md](ide.md).
 
+## A child's lines are bytes
+
+`g_data_input_stream_read_line_finish_utf8` answers `NULL` for a line that is
+not UTF-8, and `NULL` is also the end of the stream: `Exec.Run` took one Latin-1
+file name for the end, lost the rest and left the child blocked on a full pipe.
+The line is read as bytes and `JS_NewStringLen` puts U+FFFD where it is not
+text, which is what `Exec.Wait` answers.
+
 ## Graceful operations (`bta_graceful.c`)
 
 **A refusal the platform makes for a moment, under ordinary conditions, is

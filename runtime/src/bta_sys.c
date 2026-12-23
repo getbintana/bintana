@@ -2564,7 +2564,12 @@ static void on_exec_line(GObject *src, GAsyncResult *res, gpointer user_data)
      * completed when the cancel came is still answered cancelled by GTask,
      * and the check costs a walk of a list that holds a handful. */
     GDataInputStream *stream = G_DATA_INPUT_STREAM(src);
-    char *line = g_data_input_stream_read_line_finish_utf8(stream, res, &len, &err);
+    /* **As bytes.** The `_utf8` reading answers NULL for a line that is not
+     * UTF-8, which below is the end of the stream: one Latin-1 name in a
+     * listing lost the rest of the output, and a child with more to say blocked
+     * on a pipe nobody read. `JS_NewStringLen` puts U+FFFD for what is not
+     * text, as `Exec.Wait` does. */
+    char *line = g_data_input_stream_read_line_finish(stream, res, &len, &err);
 
     if (g_error_matches(err, G_IO_ERROR, G_IO_ERROR_CANCELLED)
         || !g_list_find(exec_jobs, job)) {
@@ -2603,7 +2608,7 @@ static void on_exec_line(GObject *src, GAsyncResult *res, gpointer user_data)
         if (JS_IsFunction(ctx, job->on_control)) {
             /* Held for the call: ending the job inside it frees the job's. */
             JSValue fn  = JS_DupValue(ctx, job->on_control);
-            JSValue arg = JS_NewString(ctx, line);
+            JSValue arg = JS_NewStringLen(ctx, line, len);
             JSValue r   = JS_Call(ctx, fn, JS_UNDEFINED, 1,
                                   (JSValueConst *)&arg);
             if (JS_IsException(r))
@@ -2624,7 +2629,7 @@ static void on_exec_line(GObject *src, GAsyncResult *res, gpointer user_data)
          * and inventing "out" for a line that came from stderr would be one.
          * On Windows both pipes exist even when merged, so `split` and not
          * `err` is what decides. */
-        JSValue argv[2] = { JS_NewString(ctx, line), JS_UNDEFINED };
+        JSValue argv[2] = { JS_NewStringLen(ctx, line, len), JS_UNDEFINED };
         if (job->split)
             argv[1] = JS_NewString(ctx, is_err ? "err" : "out");
         JSValue fn = JS_DupValue(ctx, job->on_line);
