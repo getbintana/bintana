@@ -3957,21 +3957,53 @@ export class Designer {
      *
      * Not on the surface and not widgets: what is edited is the spec the .form
      * carries, which is also what gets saved.  The designer only has to make it
-     * an edit like any other -- undoable, and dirtying the form.
+     * an edit like any other -- undoable, and dirtying the form -- **until it
+     * renames an item**, which is `setActions`' bargain: `MnuOld_Click` becomes
+     * `MnuNew_Click` in the `.js`, so the form is saved and the history
+     * cleared. Left behind, the item answered nobody and nothing said so.
      */
     menus() {
         return (this.root && this.root.menus) || [];
     }
 
-    setMenus(spec) {
-        if (!this.root) return false;
+    setMenus(spec, renames = []) {
+        if (!this.root || this.renamesAnswered(renames, ["Click"])) return false;
         this.pushUndo();
 
         if (spec && spec.length) this.root.menus = spec;
         else                     delete this.root.menus;
 
         this.touch();
+        if (renames.length) this.moveRenamed(renames, ["Click"]);
         return true;
+    }
+
+    /* Whether a rename lands on a name the code already answers for, which it
+     * says: two methods of one name in a class is the silent kind. */
+    renamesAnswered(renames, events) {
+        for (const [, to] of renames) {
+            const answered = FormFiles.handlersIn(this.ide.formFiles.siblingSource(),
+                                                      to, events);
+            if (answered.length) {
+                Message.Error("The code already has handlers for {0}: {1}.\nRename or delete them first.",
+                              to, answered.map((e) => `${to}_${e}`).join(", "));
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /* The handlers after their names, and the form saved with them. */
+    moveRenamed(renames, events) {
+        let moved = 0;
+        for (const [from, name] of renames) {
+            moved += this.ide.renameHandlers(this.path, from, name, events) || 0;
+        }
+        this.undoStack = [];
+        this.redoStack = [];
+        this.save();
+        this.ide.log(renames.map(([a, b]) => `Renamed ${a} to ${b}`).join(", ") +
+                     (moved ? ` (${moved} in the code)\n` : "\n"));
     }
 
     /* --- the form's commands ----------------------------------------------- */
@@ -4054,18 +4086,8 @@ export class Designer {
      * lent to every control pointing at it that declared none.
      */
     setActions(spec, renames = []) {
-        if (!this.root) return false;
-
         const events = ["Execute"];
-        for (const [, to] of renames) {
-            const answered = FormFiles.handlersIn(this.ide.formFiles.siblingSource(),
-                                                      to, events);
-            if (answered.length) {
-                Message.Error("The code already has handlers for {0}: {1}.\nRename or delete them first.",
-                              to, answered.map((e) => `${to}_${e}`).join(", "));
-                return false;
-            }
-        }
+        if (!this.root || this.renamesAnswered(renames, events)) return false;
 
         this.pushUndo();
 
@@ -4081,17 +4103,7 @@ export class Designer {
 
         this.restore(this.snapshot());
 
-        if (to.size) {
-            let moved = 0;
-            for (const [from, name] of renames) {
-                moved += this.ide.renameHandlers(this.path, from, name, events) || 0;
-            }
-            this.undoStack = [];
-            this.redoStack = [];
-            this.save();
-            this.ide.log(renames.map(([a, b]) => `Renamed ${a} to ${b}`).join(", ") +
-                         (moved ? ` (${moved} in the code)\n` : "\n"));
-        }
+        if (to.size) this.moveRenamed(renames, events);
 
         this.grid.fill();
         this.touch();
@@ -4169,7 +4181,9 @@ export class Designer {
     applyRename(control, newName) {
         const oldName = control.Name;
         const events  = this.eventsOf(control);
-        const moved = this.ide.renameHandlers(this.path, oldName, newName, events);
+        const names   = [...this.allControls(), ...this.allParts()]
+                            .map((c) => c.Name).filter(Boolean);
+        const moved = this.ide.renameHandlers(this.path, oldName, newName, events, names);
         control.Name = newName;
 
         /* **The version moves with the name.** `TabSet.contentOf` serialises

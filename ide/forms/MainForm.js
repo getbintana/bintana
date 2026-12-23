@@ -1212,8 +1212,8 @@ export class MainForm extends Form {
     /* Renaming a control carries its handlers along, and double clicking one
      * writes the handler that is not there yet: both edit the class's source,
      * which is why the designer asks the window for them. */
-    renameHandlers(formPath, oldName, newName, events) {
-        return this.formFiles.renameHandlers(formPath, oldName, newName, events);
+    renameHandlers(formPath, oldName, newName, events, names) {
+        return this.formFiles.renameHandlers(formPath, oldName, newName, events, names);
     }
     openHandler(controlName, eventName) {
         return this.formFiles.openHandler(controlName, eventName);
@@ -3999,7 +3999,7 @@ export class MainForm extends Form {
          * lets a test drive it, and the IDE close it if the form goes away. */
         this.menuEditor = MenuForm.edit(
             this.designer.menus(),
-            (spec) => this.designer.setMenus(spec),
+            (spec, renames) => this.designer.setMenus(spec, renames),
             (name) => this.openHandler(name, "Click"));
     }
 

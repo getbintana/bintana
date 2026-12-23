@@ -909,8 +909,12 @@ export class FormFiles {
      * (the control's own list, which the designer has) and must end the word,
      * so `Old_Ok_Click` cannot be read as `Old` + `Ok_Click`. With no list the
      * suffix is still a single word with no `_` in it, which no event has.
+     *
+     * `names` is what the form has on the canvas, when the caller is one: a
+     * control dropped and used in the code before the first save is not in the
+     * `.form`, and its bare uses kept the old name.
      */
-    renameHandlers(formPath, oldName, newName, events) {
+    renameHandlers(formPath, oldName, newName, events, names) {
         const jsPath = Path.Join(Path.Parent(formPath),
                                  `${Path.Stem(formPath)}.js`);
         if (!File.Exists(jsPath)) return 0;
@@ -922,6 +926,7 @@ export class FormFiles {
             : "([A-Za-z0-9]+)";
         const handler = new Regex(`\\b${quoted}_${suffix}\\b`);
         const scope   = this.formScopeOf(formPath);
+        if (scope && names) scope.Names = names;
         let   moved   = 0;
 
         /* Counted on the text the user is looking at: the file and the tab can

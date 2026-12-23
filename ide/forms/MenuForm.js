@@ -24,12 +24,17 @@ const MENU_RULE = "—————";
 
 export class MenuForm extends Form {
 
-    /* MenuForm.edit(menus, (spec) => ..., (name) => ...) */
+    /* MenuForm.edit(menus, (spec, renames) => ..., (name) => ...); an `onAccept`
+     * that answers `false` refused, and the dialog stays with the edit in it. */
     static edit(menus, onAccept, onOpenHandler) {
         const dlg = new MenuForm();
 
         /* A copy: Cancel has to leave the form exactly as it was. */
         dlg.menus           = JSON.parse(JSON.stringify(menus || []));
+        /* What each item was called when the dialog opened, by the item: moving
+         * one about the tree keeps the object, so OK can say what was renamed. */
+        dlg.from            = new Map();
+        dlg.eachNamed((node) => dlg.from.set(node, node.name));
         dlg.onAccept        = onAccept;
         dlg.onOpenHandler   = onOpenHandler;
         dlg.Modal           = true;
@@ -77,6 +82,24 @@ export class MenuForm extends Form {
     labelOf(node) {
         if (node.separator) return MENU_RULE;
         return node.text || node.name || "(no text)";
+    }
+
+    /* `visit(node)` for every item with a name, at any depth. */
+    eachNamed(visit, list = this.menus) {
+        for (const node of list) {
+            if (node.name) visit(node);
+            if (Array.isArray(node.children)) this.eachNamed(visit, node.children);
+        }
+    }
+
+    /* `[old, new]` for every item that was here and is called something else. */
+    renames() {
+        const out = [];
+        this.eachNamed((node) => {
+            const was = this.from.get(node);
+            if (was && was !== node.name) out.push([was, node.name]);
+        });
+        return out;
     }
 
     /* Every name in use, so a new item can be given one that is not. */
@@ -421,8 +444,9 @@ export class MenuForm extends Form {
             return false;
         }
 
+        if (this.onAccept && this.onAccept(this.menus, this.renames()) === false)
+            return false;
         this.dismiss();
-        if (this.onAccept) this.onAccept(this.menus);
         return true;
     }
 

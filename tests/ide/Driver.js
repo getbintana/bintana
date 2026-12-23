@@ -5884,6 +5884,21 @@ function* p_prefixes(ide) {
     check("and leaves the other control's alone",
           js.includes("Btn_Ok_Click()") && !js.includes("Save_Ok_Click"), js);
 
+    /* **A control the `.form` does not have yet** is on the canvas and in the
+     * code: its bare uses follow it too. */
+    ide.designer.addControl("TextBox");
+    const dropped = ide.designer.selected;
+    const old     = dropped.Name;
+    check("a control dropped and not saved",
+          !File.Load(Path.Join(TMP, "Pre.form")).includes(old), old);
+    File.Save(Path.Join(TMP, "Pre.js"),
+              js.replace("Save_Click() {", `Save_Click() {\n        ${old}.Text = "x";`));
+    yield* settled(ide);
+    check("renames before the first save", ide.designer.renameControl("TxtNew"));
+    yield* settled(ide);
+    js = File.Load(Path.Join(TMP, "Pre.js"));
+    check("...with its bare uses", js.includes('TxtNew.Text = "x"') && !js.includes(old), js);
+
     /* And back: `Btn_Ok_Click` is not a handler of a control called `Btn`. */
     ide.designer.select(byName(ide, "Save"));
     yield* settled(ide);
@@ -11314,6 +11329,52 @@ function* p_menus(ide) {
      * nothing to save, and Save says so by being off. */
     eq("redone back to what was saved, the form is not dirty", ide.designer.dirty, false);
     eq("...so Save has nothing to do", ide.ActSave.Enabled, false);
+
+    /* **Renaming an item takes its handler along**, as a control's rename does. */
+    ide.MnuMenus.Click();
+    yield;
+    const renamer = ide.menuEditor;
+    renamer.Tree.Key = "0/0";
+    eq("the item to rename", renamer.TxtName.Text, "MnuA");
+    renamer.TxtName.Text = "MnuFirst";
+    renamer.TxtName_Activate();
+    renamer.BtnOk_Click();
+    yield* settled(ide);
+    const followed = File.Load(Path.Join(TMP, "Menued.js"));
+    check("renaming a menu item moves its handler",
+          followed.includes("MnuFirst_Click()") && !followed.includes("MnuA_Click()"), followed);
+    check("...and saves the form with the name",
+          File.Load(Path.Join(TMP, "Menued.form")).includes("MnuFirst"));
+
+    /* Onto a name the code answers for it is refused, with the dialog up. */
+    ide.tabs.rewriteSource("Menued.js", (text) =>
+        text.replace("MnuFirst_Click()", "MnuTaken_Click() {}\n    MnuFirst_Click()"));
+    ide.MnuMenus.Click();
+    yield;
+    const refusing  = ide.menuEditor;
+    const wasError  = Message.Error;
+    let   complaint = "";
+    Message.Error = (...args) => { complaint = args.map(String).join(" "); };
+    refusing.Tree.Key = "0/0";
+    refusing.TxtName.Text = "MnuTaken";
+    refusing.TxtName_Activate();
+    refusing.BtnOk_Click();
+    Message.Error = wasError;
+    check("a name the code already answers for is refused",
+          complaint.includes("MnuTaken_Click"), complaint);
+    eq("...with the dialog still up", refusing.Visible, true);
+    refusing.BtnCancel_Click();
+    ide.tabs.rewriteSource("Menued.js", () => followed);
+
+    ide.MnuMenus.Click();
+    yield;
+    ide.menuEditor.Tree.Key = "0/0";
+    ide.menuEditor.TxtName.Text = "MnuA";
+    ide.menuEditor.TxtName_Activate();
+    ide.menuEditor.BtnOk_Click();
+    yield* settled(ide);
+    ide.openNamed("Menued.form");
+    yield* settled(ide);
 
     /* The RAD gesture, the same one the canvas has: double click an item and you
      * are writing what it does.  The edit is applied first, so the handler is
@@ -18566,7 +18627,7 @@ function* p_git(ide) {
     const realError  = Message.Error;
     const said       = [];
     Message.Error = (...args) => said.push(args.map(String).join(" "));
-    ide.git.commit = () => ({
+    ide.git.commit = (message, done) => done({
         ok: false,
         said: 'git config --global user.name "Your Name"\n' +
               'git config --global user.email "you@example.com"\n\n' +

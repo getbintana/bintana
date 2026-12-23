@@ -2216,3 +2216,26 @@ report. The design and the measured limits are in
 - `tests/ide` names sqliteodbc by its library's path (`Driver=/…/libsqlite3odbc.so`,
   which unixODBC accepts) so it reads nothing the machine registered, and
   skips the ODBC half without one.
+
+## Git's two streams, and a commit is a job (2026-12-23)
+
+- **`Git.run` answers `out` and `said`.** Git warns on stderr and goes on; with
+  both streams in one, a folder it could not open was the first record of
+  `status` and the changed files after it were gone from the panel. `out` is
+  parsed, `said` is what a person reads -- `switch` talks on stderr.
+- **`Git.commit(message, done)` is an `Exec.Run`**: hooks take what they take,
+  and through `run` they were killed at eight seconds with the window frozen and
+  nothing said. Two callers, the Changes page and `GitForm`, and both show what
+  git or the hook answered.
+
+## Renames that left the code behind (2026-12-23)
+
+- **`applyRename` passes the names on the canvas**, not the `.form`'s: a control
+  dropped and used in the code before the first save is not in the file.
+- **A menu item's rename moves `<Old>_Click`**, by `setActions`' bargain: not
+  undoable, the form saved. `MenuForm` keeps what each item was called by the
+  item itself, so one moved about the tree is still known; and an `onAccept` that
+  answers `false` leaves the dialog up with the edit in it.
+- **The translation editor is keyed by the whole path.** `po/es.po` is a file in
+  every project, and the window on the last one's came up for this one's.
+  `leaveProject` asks about them and `openProject` closes them.
