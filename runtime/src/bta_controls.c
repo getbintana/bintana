@@ -4312,12 +4312,16 @@ static JSValue listbox_header(JSContext *ctx, JSValueConst this_val,
     return bta_list_header(ctx, w, GTK_LIST_BOX(w->inner), argc, argv);
 }
 
+/* The last row knows its place, so the count is not a walk: counted one by one
+ * from the top, filling a list of 20 000 took eighteen seconds. A placeholder
+ * is a child of the box too, hence the step back. */
 static int listbox_count(BtaWidget *w)
 {
-    int n = 0;
-    while (gtk_list_box_get_row_at_index(GTK_LIST_BOX(w->inner), n))
-        n++;
-    return n;
+    GtkWidget *at = gtk_widget_get_last_child(w->inner);
+
+    while (at && !GTK_IS_LIST_BOX_ROW(at))
+        at = gtk_widget_get_prev_sibling(at);
+    return at ? gtk_list_box_row_get_index(GTK_LIST_BOX_ROW(at)) + 1 : 0;
 }
 
 static const char *row_text(GtkListBoxRow *row)
@@ -4345,14 +4349,15 @@ static void listbox_append(BtaWidget *w, const char *text, const char *key)
     gtk_label_set_xalign(GTK_LABEL(label), 0.0f);
     gtk_widget_set_margin_start(label, 4);
     gtk_widget_set_margin_end(label, 4);
-    gtk_list_box_append(GTK_LIST_BOX(w->inner), label);
 
-    GtkListBoxRow *row = gtk_list_box_get_row_at_index(GTK_LIST_BOX(w->inner),
-                                                       listbox_count(w) - 1);
-    if (row)
-        bta_list_row_added(w->inner, GTK_WIDGET(row));
+    /* The row GTK would have made around the label, made here: it is in hand,
+     * where asking for the last one back is a search per row. */
+    GtkWidget *row = gtk_list_box_row_new();
+    gtk_list_box_row_set_child(GTK_LIST_BOX_ROW(row), label);
+    gtk_list_box_append(GTK_LIST_BOX(w->inner), row);
+    bta_list_row_added(w->inner, row);
 
-    if (key && *key && row)
+    if (key && *key)
         g_object_set_data_full(G_OBJECT(row), LISTBOX_ROW_KEY,
                                g_strdup(key), g_free);
 }

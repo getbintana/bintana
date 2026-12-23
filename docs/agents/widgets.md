@@ -1739,3 +1739,20 @@ against an older or a later GTK, not a measured fix.
 - **`gtk_window_close` does nothing to a window that is not realized**, so
   `Close()` in `Form_Open` was lost. `form_show` realizes it, closes it and does
   not present it, unless `Form_Close` refused.
+
+## Filling a list and a tree (2026-12-23)
+
+- **`TreeView.Add` in a loop is no longer a change per node** (`tree_land`). A
+  root waits, what hangs from it goes into a store nothing looks at, and all of
+  it lands in one splice: on the first question about rows, or in an idle ahead
+  of the frame. A tree filled a second time with one branch of 8000 took 37 s and
+  takes 21 ms. **A new function that reads rows must go through
+  `tree_selection` or `tree_model`**, which land them; one that touches
+  `tree_roots` directly calls `tree_land` first. Adding to a branch already on
+  screen is still a change each: 4000 nodes, 380 ms.
+- **`SetText`, `SetIcon` and `SetTooltip` say it on the node**, as a table's rows
+  do, and not to the store, which opened nodes the reader had closed.
+- **Measure a fill the second time.** The first one is quick in GTK 4.22 and says
+  nothing; the slow one is a list cleared and filled again.
+- **`listbox_count` was a walk, and `Add` asked it for each row**: 20 000 rows took
+  18.7 s and take 0.27. The last row knows its index.

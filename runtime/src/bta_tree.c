@@ -34,6 +34,7 @@ struct _BtaTreeNode {
      * Expanding needs it, because a row only exists once its ancestors are
      * open -- the chain has to be walked from the root, not from the node. */
     BtaTreeNode *parent;
+    bool         waiting;      /* a root still to land: see `tree_land` */
 };
 
 G_DEFINE_FINAL_TYPE(BtaTreeNode, bta_tree_node, G_TYPE_OBJECT)
@@ -51,8 +52,15 @@ static void bta_tree_node_finalize(GObject *object)
     G_OBJECT_CLASS(bta_tree_node_parent_class)->finalize(object);
 }
 
+/* Emitted on a node whose text, icon or tooltip changed; the row drawn for it
+ * listens while it is bound. See `tree_set_one`. */
+static guint node_changed_signal;
+
 static void bta_tree_node_class_init(BtaTreeNodeClass *klass)
 {
+    node_changed_signal = g_signal_new("changed", G_TYPE_FROM_CLASS(klass),
+                                       G_SIGNAL_RUN_LAST, 0, NULL, NULL, NULL,
+                                       G_TYPE_NONE, 0);
     G_OBJECT_CLASS(klass)->finalize = bta_tree_node_finalize;
 }
 
@@ -89,8 +97,98 @@ static GHashTable *tree_index(BtaWidget *w)
     return g_object_get_data(G_OBJECT(w->inner), INDEX_KEY);
 }
 
+/*
+ * **The roots added in one go reach the view in one change.** GTK answers every
+ * change to a list by walking all of it, so a tree filled with `Add` in a loop
+ * -- the only way there is to fill one -- took 3.3 s for 8000 nodes. A root
+ * waits here instead, and what is hung from it goes into a store nothing is
+ * looking at yet, which costs nothing.
+ *
+ * **Nobody can tell**: whatever asks about rows goes through `tree_selection`,
+ * which lands them first, and an idle ahead of the next frame lands them for a
+ * program that asks nothing. What `Count`, `Exists` and `SetText` answer is in
+ * the index, which has a node from the moment it is added.
+ */
+#define WAITING_KEY "bta-tree-waiting"
+
+typedef struct {
+    GPtrArray *nodes;          /* of BtaTreeNode, owned, in the order added */
+    guint      source;
+} TreeWaiting;
+
+static void tree_waiting_free(gpointer p)
+{
+    TreeWaiting *q = p;
+
+    g_clear_handle_id(&q->source, g_source_remove);
+    g_ptr_array_unref(q->nodes);
+    g_free(q);
+}
+
+static void tree_land_in(GtkWidget *view)
+{
+    TreeWaiting *q = g_object_get_data(G_OBJECT(view), WAITING_KEY);
+
+    if (!q || !q->nodes->len)
+        return;
+
+    /* Taken out before the store is told, which may come back here. */
+    GPtrArray *nodes = q->nodes;
+
+    q->nodes = g_ptr_array_new_with_free_func(g_object_unref);
+    g_clear_handle_id(&q->source, g_source_remove);
+    for (guint i = 0; i < nodes->len; i++)
+        BTA_TREE_NODE(nodes->pdata[i])->waiting = false;
+
+    GListStore *roots = g_object_get_data(G_OBJECT(view), ROOT_KEY);
+
+    g_list_store_splice(roots, g_list_model_get_n_items(G_LIST_MODEL(roots)), 0,
+                        nodes->pdata, nodes->len);
+    g_ptr_array_unref(nodes);
+}
+
+static void tree_land(BtaWidget *w)
+{
+    tree_land_in(w->inner);
+}
+
+/* Given the view and not the control: the source goes with the queue, which is
+ * the view's own. */
+static gboolean tree_land_cb(gpointer data)
+{
+    TreeWaiting *q = g_object_get_data(G_OBJECT(data), WAITING_KEY);
+
+    q->source = 0;
+    tree_land_in(data);
+    return G_SOURCE_REMOVE;
+}
+
+static void tree_wait(BtaWidget *w, BtaTreeNode *node)
+{
+    TreeWaiting *q = g_object_get_data(G_OBJECT(w->inner), WAITING_KEY);
+
+    if (!q) {
+        q = g_new0(TreeWaiting, 1);
+        q->nodes = g_ptr_array_new_with_free_func(g_object_unref);
+        g_object_set_data_full(G_OBJECT(w->inner), WAITING_KEY, q, tree_waiting_free);
+    }
+    node->waiting = true;
+    g_ptr_array_add(q->nodes, g_object_ref(node));
+    if (!q->source)
+        q->source = g_idle_add_full(G_PRIORITY_DEFAULT, tree_land_cb, w->inner, NULL);
+}
+
+/* Whether the branch this node is in has not reached the view. */
+static bool tree_waits(BtaTreeNode *node)
+{
+    while (node->parent)
+        node = node->parent;
+    return node->waiting;
+}
+
 static GtkSingleSelection *tree_selection(BtaWidget *w)
 {
+    tree_land(w);
     return GTK_SINGLE_SELECTION(
         gtk_list_view_get_model(GTK_LIST_VIEW(w->inner)));
 }
@@ -202,17 +300,16 @@ static void update_expander(GListModel *children, guint pos, guint removed,
                                         g_list_model_get_n_items(children) == 0);
 }
 
-static void on_bind_row(GtkSignalListItemFactory *f, GtkListItem *item, gpointer u)
+#define WATCH_NODE_KEY    "bta-watched-node"
+#define WATCH_CHANGED_KEY "bta-watch-changed"
+
+/* What a row shows of its node: when it is bound, and again when the node says
+ * it changed. */
+static void tree_row_fill(BtaTreeNode *node, gpointer expander)
 {
-    GtkTreeExpander *expander = GTK_TREE_EXPANDER(gtk_list_item_get_child(item));
-    GtkTreeListRow  *row      = gtk_list_item_get_item(item);
-
-    gtk_tree_expander_set_list_row(expander, row);
-
-    BtaTreeNode *node  = gtk_tree_list_row_get_item(row);
-    GtkWidget   *box   = gtk_tree_expander_get_child(expander);
-    GtkWidget   *icon  = g_object_get_data(G_OBJECT(box), ROW_ICON_KEY);
-    GtkWidget   *label = gtk_widget_get_last_child(box);
+    GtkWidget *box   = gtk_tree_expander_get_child(GTK_TREE_EXPANDER(expander));
+    GtkWidget *icon  = g_object_get_data(G_OBJECT(box), ROW_ICON_KEY);
+    GtkWidget *label = gtk_widget_get_last_child(box);
 
     gtk_label_set_text(GTK_LABEL(label), node ? node->text : "");
     /* Rows are recycled, so a row with no tooltip must say so rather than keep
@@ -227,8 +324,27 @@ static void on_bind_row(GtkSignalListItemFactory *f, GtkListItem *item, gpointer
     if (has_icon)
         bta_image_set_icon(icon, node->icon);
     gtk_widget_set_visible(icon, has_icon);
+}
+
+static void on_bind_row(GtkSignalListItemFactory *f, GtkListItem *item, gpointer u)
+{
+    GtkTreeExpander *expander = GTK_TREE_EXPANDER(gtk_list_item_get_child(item));
+    GtkTreeListRow  *row      = gtk_list_item_get_item(item);
+
+    gtk_tree_expander_set_list_row(expander, row);
+
+    BtaTreeNode *node = gtk_tree_list_row_get_item(row);
+
+    tree_row_fill(node, expander);
 
     if (node) {
+        gulong changed = g_signal_connect(node, "changed",
+                                          G_CALLBACK(tree_row_fill), expander);
+        g_object_set_data(G_OBJECT(item), WATCH_CHANGED_KEY,
+                          GSIZE_TO_POINTER(changed));
+        g_object_set_data_full(G_OBJECT(item), WATCH_NODE_KEY,
+                               g_object_ref(node), g_object_unref);
+
         GListModel *children = G_LIST_MODEL(node->children);
         update_expander(children, 0, 0, 0, expander);
 
@@ -250,6 +366,14 @@ static void on_unbind_row(GtkSignalListItemFactory *f, GtkListItem *item, gpoint
     if (model && id)
         g_signal_handler_disconnect(model, id);
 
+    GObject *node    = g_object_get_data(G_OBJECT(item), WATCH_NODE_KEY);
+    gulong   changed = GPOINTER_TO_SIZE(g_object_get_data(G_OBJECT(item),
+                                                          WATCH_CHANGED_KEY));
+    if (node && changed)
+        g_signal_handler_disconnect(node, changed);
+
+    g_object_set_data(G_OBJECT(item), WATCH_CHANGED_KEY, NULL);
+    g_object_set_data(G_OBJECT(item), WATCH_NODE_KEY, NULL);
     g_object_set_data(G_OBJECT(item), WATCH_HANDLER_KEY, NULL);
     g_object_set_data(G_OBJECT(item), WATCH_MODEL_KEY, NULL);
 }
@@ -371,7 +495,10 @@ static JSValue tree_add(JSContext *ctx, JSValueConst this_val,
     BtaTreeNode *node = tree_node_new(key, text ? text : key, icon);
     node->parent = (into == tree_roots(w)) ? NULL
                                            : g_hash_table_lookup(index, parent);
-    g_list_store_append(into, node);          /* the store takes its own ref */
+    if (node->parent)
+        g_list_store_append(into, node);      /* the store takes its own ref */
+    else
+        tree_wait(w, node);
 
     /* The index borrows; the key string belongs to the node. */
     g_hash_table_insert(index, node->key, node);
@@ -400,7 +527,7 @@ static JSValue tree_add(JSContext *ctx, JSValueConst this_val,
      * does, exactly as `table_add_node` does it. One without the other is a
      * behaviour change, which is how this was found.
      */
-    if (node->parent && tree_autoexpands(w))
+    if (node->parent && tree_autoexpands(w) && !tree_waits(node))
         tree_reveal(w, node->parent, true);
 
     g_object_unref(node);
@@ -410,17 +537,6 @@ static JSValue tree_add(JSContext *ctx, JSValueConst this_val,
     JS_FreeCString(ctx, parent);
     JS_FreeCString(ctx, icon);
     return JS_UNDEFINED;
-}
-
-static void tree_clear_children(BtaTreeNode *node)
-{
-    guint n = g_list_model_get_n_items(G_LIST_MODEL(node->children));
-    for (guint i = 0; i < n; i++) {
-        BtaTreeNode *child = g_list_model_get_item(G_LIST_MODEL(node->children), i);
-        tree_clear_children(child);
-        g_object_unref(child);
-    }
-    g_list_store_remove_all(node->children);
 }
 
 /*
@@ -462,6 +578,7 @@ static JSValue tree_remove(JSContext *ctx, JSValueConst this_val,
     if (!key)
         return JS_EXCEPTION;
 
+    tree_land(w);
     BtaTreeNode *node = g_hash_table_lookup(tree_index(w), key);
     if (!node) {
         JSValue e = JS_ThrowRangeError(ctx, "RemoveNode: there is no node '%s'", key);
@@ -482,40 +599,6 @@ static JSValue tree_remove(JSContext *ctx, JSValueConst this_val,
         g_list_store_remove(store, at);
     g_object_unref(node);
     return JS_UNDEFINED;
-}
-
-/*
- * Put the highlight back on a node, opening the way to it first.
- *
- * Needed because **telling a store one of its items changed loses the
- * selection**: the tree model answers with fresh `GtkTreeListRow` wrappers and
- * the selection was on one of those. A flat list does not have the problem --
- * GTK's selection model follows the item across a change -- so this is the
- * price of the hierarchy, and it is paid here rather than by the caller, who
- * did not ask to move anything.
- */
-static void tree_reselect(BtaWidget *w, BtaTreeNode *node)
-{
-    if (!node)
-        return;
-
-    GtkSingleSelection *sel   = tree_selection(w);
-    GListModel         *model = G_LIST_MODEL(gtk_single_selection_get_model(sel));
-    guint               n     = g_list_model_get_n_items(model);
-
-    tree_reveal(w, node, false);
-    for (guint i = 0; i < n; i++) {
-        GtkTreeListRow *row  = g_list_model_get_item(model, i);
-        BtaTreeNode    *item = gtk_tree_list_row_get_item(row);
-        bool            hit  = (item == node);
-
-        g_clear_object(&item);
-        g_object_unref(row);
-        if (hit) {
-            gtk_single_selection_set_selected(sel, i);
-            return;
-        }
-    }
 }
 
 /*
@@ -574,17 +657,11 @@ static JSValue tree_set_one(JSContext *ctx, JSValueConst this_val,
     }
     JS_FreeCString(ctx, value);
 
-    /* The row is rebound by telling the store that holds this node, which is
-     * the parent's children or the roots -- and that costs the selection, so
-     * whatever was selected is put back. Renaming a node is not moving it. */
-    BtaTreeNode *was   = selected_node(w);
-    GListStore  *store = node->parent ? node->parent->children : tree_roots(w);
-    guint        at    = 0;
-
-    if (g_list_store_find(store, node, &at))
-        g_list_model_items_changed(G_LIST_MODEL(store), at, 1, 1);
-    if (was && !selected_node(w))
-        tree_reselect(w, was);
+    /* **The row drawn for it, and not the store that holds it.** Telling the
+     * store rebuilds the tree's wrappers, which cost the selection (it had to be
+     * looked for and put back), opened a node the reader had closed, and made
+     * GTK walk every row there is: 8000 nodes renamed took 2.5 s. */
+    g_signal_emit(node, node_changed_signal, 0);
     return JS_UNDEFINED;
 }
 
@@ -595,16 +672,12 @@ static JSValue tree_clear(JSContext *ctx, JSValueConst this_val,
     if (!w)
         return JS_EXCEPTION;
 
-    GListStore *roots = tree_roots(w);
-    guint       n     = g_list_model_get_n_items(G_LIST_MODEL(roots));
-
-    for (guint i = 0; i < n; i++) {
-        BtaTreeNode *node = g_list_model_get_item(G_LIST_MODEL(roots), i);
-        tree_clear_children(node);
-        g_object_unref(node);
-    }
-    g_list_store_remove_all(roots);
+    /* The roots in one change, and what hangs from them goes with them: emptied
+     * branch by branch, each was a change of its own to everything on screen.
+     * The index first, which borrows the nodes. */
+    tree_land(w);
     g_hash_table_remove_all(tree_index(w));
+    g_list_store_remove_all(tree_roots(w));
     return JS_UNDEFINED;
 }
 
@@ -756,9 +829,9 @@ static JSValue tree_expanded(JSContext *ctx, JSValueConst this_val,
     return JS_NewBool(ctx, on);
 }
 
-/* Every node, opened or closed. Collapsing is done by rescanning rather than
- * by walking a list: closing one row takes its descendants out of the model,
- * so any positions gathered beforehand would be stale by the second one. */
+/* Every node, opened or closed. Collapsing walks the rows as they are at each
+ * step: closing one takes its descendants out of the model, so the next
+ * position is its next sibling, and the count is asked again. */
 static JSValue tree_expand_all(JSContext *ctx, JSValueConst this_val,
                                int argc, JSValueConst *argv, int magic)
 {
@@ -776,21 +849,14 @@ static JSValue tree_expand_all(JSContext *ctx, JSValueConst this_val,
         return JS_UNDEFINED;
     }
 
-    for (;;) {
-        GListModel *model = G_LIST_MODEL(tree_model(w));
-        guint       n     = g_list_model_get_n_items(model);
-        bool        any   = false;
+    GListModel *model = G_LIST_MODEL(tree_model(w));
 
-        for (guint i = 0; i < n && !any; i++) {
-            GtkTreeListRow *row = g_list_model_get_item(model, i);
-            if (row && gtk_tree_list_row_get_expanded(row)) {
-                gtk_tree_list_row_set_expanded(row, FALSE);
-                any = true;
-            }
-            g_clear_object(&row);
-        }
-        if (!any)
-            break;
+    for (guint i = 0; i < g_list_model_get_n_items(model); i++) {
+        GtkTreeListRow *row = g_list_model_get_item(model, i);
+
+        if (row && gtk_tree_list_row_get_expanded(row))
+            gtk_tree_list_row_set_expanded(row, FALSE);
+        g_clear_object(&row);
     }
     return JS_UNDEFINED;
 }
