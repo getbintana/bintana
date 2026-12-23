@@ -324,6 +324,14 @@ class MarkdownTest extends Form {
         const tabbed = this.drawn(600);
         check("a tab-indented item nests", tabbed.some((l) => l.includes('"◦"')),
               JSON.stringify(tabbed.filter((l) => l.startsWith("Text"))));
+        /* **A fence closes with at least as many as opened it**, which is how a
+         * page about Markdown shows one: three inside four are text. */
+        this.Doc.Text = "````\n```\n# inside\n```\n````\n\n# After";
+        eq("three backticks do not close four",
+           this.Doc.Headings.map((h) => h.Text).join(), "After");
+        this.Doc.Text = "```\ncode\n`````\n\n# After";
+        eq("and five close three",
+           this.Doc.Headings.map((h) => h.Text).join(), "After");
         this.Doc.Text = "```\n\tkept\n```";
         check("and a tab inside a fence is the code's",
               this.textLine(this.drawn(600), "kept").includes("\tkept"),
