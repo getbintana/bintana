@@ -5354,7 +5354,26 @@ delivered while the job was alive -- correct behaviour -- and the test went red
 in every sanitized run while passing five out of five standalone. The sleep is
 two seconds now, which is an order of magnitude of headroom for the free path.
 The lesson is the same one: **find every clock a test depends on, not only the
-one it waits on.** `tests/ide`'s `recovery` phase had one more: the IDE's own thirty-second
+one it waits on.**
+
+**A test with a clock of its own goes at the end of `TESTS`, in the group that
+says so.** Thirteen assertions of five tests went red in CI's sanitizer job on
+2026-12-23 with no sanitizer report: a two-second child, an `Exec` with a
+`Timeout` of 20 s, a watchdog of 30. All the tests are started in one
+`Form_Open`, so a clock started there runs against every test after it, and
+`BTA_TEST_SLOW` does not reach a number written in the test. Measured: 10 to 17 s
+of loop held after them here, 41 s sanitized, and more on the runner. It is
+worse than a late start, too: **printing to a file runs a loop of its own inside
+`Form_Open`**, so what was armed before it gets going there and is then frozen
+half way. `tests/runner` writes each `FAIL` as an annotation under GitHub
+Actions, which is read without a login.
+To see it here, hold the loop for 45 s after `ExecCloseInput` with
+`BTA_TEST_SLOW=3`: the old order gives CI's thirteen, down to the 13 111 lines
+of 20 004. **Never two `widgets` at once, nor one after another that was
+killed**: its HTTP servers sit on fixed ports (8471 to 8475), and a child left
+behind by a killed run holds them, which reads as a hang.
+
+`tests/ide`'s `recovery` phase had one more: the IDE's own thirty-second
 snapshot tick, which could land between answering the recovery offer and
 asserting the snapshot was gone -- with the tab deliberately left dirty, so the
 tick wrote a correct new one. Never inside an ordinary run, once under

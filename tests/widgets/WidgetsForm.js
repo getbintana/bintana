@@ -253,15 +253,24 @@ function until(name, cond, then, tries = 200) {
      * function, so re-entering `until` cannot lose track of an outstanding
      * one -- which is the mistake this made the first time, with the recursion
      * carrying the count. */
+    /* And a throw, in the question or in what follows it, is a red line and the
+     * end of this wait: left to the timer, it was reported by the runtime and
+     * `waiting` never came back to zero -- a run that hangs. */
     const step = (left) => {
-        if (cond()) { waiting--; then(); return; }
-        if (left <= 0) {
-            failures.push(`${name}: never became true`);
-            waiting--;
-            then();
-            return;
+        let ended = false;
+        try {
+            ended = cond();
+            if (!ended && left <= 0) {
+                failures.push(`${name}: never became true`);
+                ended = true;
+            }
+            if (ended) then();
+        } catch (e) {
+            failures.push(`${name}: threw ${e.message}`);
+            ended = true;
         }
-        Timer.After(10, () => step(left - 1));
+        if (ended) waiting--;
+        else Timer.After(10, () => step(left - 1));
     };
     step(tries);
 }
@@ -824,7 +833,6 @@ const TESTS = [
     "HttpServerDropped",
     /* Async: a request queued while a dropped server waits to disconnect. */
     "HttpServerDroppedQueued",
-    "HttpServerHold",
     /* Async: Allow's CIDR entries, and the handoff from Request to WebSocket. */
     "HttpServerAllow",
     "HttpServerWebSocket",
@@ -833,11 +841,10 @@ const TESTS = [
     /* Async: `Allow` with no Request handler, and a WebSocket handler that ends
      * its own server. */
     "HttpServerWebSocketAllow", "HttpServerWebSocketEnds",
-    /* Async: an open connection is in use, whatever the program still holds. */
-    "OpenHoldsItself",
-    "ExecNotUtf8", "TaskFlood", "TaskStopAgain", "TableSelectClears",
+    /* Async: a Task that reports faster than it is read, and the rest. */
+    "TaskFlood", "TaskStopAgain", "TableSelectClears",
     "ChooseClears", "ComboKeysFollow", "RangeLimits", "CloseInOpen",
-    "SocketHandlerChanges", "ServerOutOfFiles", "CopyInside", "SaveThroughLink", "ExecOutlived",
+    "ServerOutOfFiles", "CopyInside", "SaveThroughLink", "ExecOutlived",
     /* Async: a server that requires a client certificate, and the client that
      * presents one. */
     "HttpServerMtls",
@@ -880,8 +887,6 @@ const TESTS = [
     "DebuggerTaskUnwatch",
     /* Async: a class's members replaced while the program runs. */
     "DebuggerReplace",
-    /* Async: a line that arrives a third of a second after its child ended. */
-    "ExecControlLate",
     /* Async: more into a child's stdin than a pipe holds, while it echoes. */
     "ExecWriteLarge",
     /* Async: lines into a filter and then the end of its input, which is what
@@ -891,6 +896,13 @@ const TESTS = [
     "PrintAtQuit",
     /* Async: a leader gone and its grandchild still holding the pipe. */
     "ExecGrandchild",
+    /* Async, and **here for their clocks**: a delay, a Timeout or a watchdog of
+     * a few seconds that starts counting inside `Form_Open`, whose remaining
+     * tests hold the loop -- 41 s of it in a sanitized run. A new test with a
+     * clock of its own goes in this group. */
+    "HttpServerHold", "OpenHoldsItself", "ExecNotUtf8", "SocketHandlerChanges",
+    /* A line that arrives two seconds after its child ended. */
+    "ExecControlLate",
     /* Async, and last: it reports and quits. */
     "Exec",
 ];
@@ -3803,8 +3815,11 @@ class Form1 extends Form {
 
         /* Drawn, and not only laid out: a control with a size and no frame yet
          * throws, and the two lines below went unasked. */
-        until("the panel is drawn", () => shot(panel) !== null, () => {
-            const png = panel.Capture();
+        let png = null;
+        until("the panel is drawn", () => {
+            try { png = panel.Capture(); } catch { png = null; }
+            return png !== null;
+        }, () => {
             const bmp = Bitmap.FromBytes(png);
 
             check("Capture answers a PNG", png.Length > 0, png.Length);

@@ -213,6 +213,14 @@ function leftovers() {
     }
 }
 
+/* **On GitHub a failure is an annotation too.** A job's log asks for a login
+ * even on a public repository, and its annotations do not: a red run used to
+ * say "Process completed with exit code 1" to whoever could not sign in. */
+function annotate(project, text) {
+    if (Environment.Get("GITHUB_ACTIONS") !== "true") return;
+    Console.WriteLine(`::error title=${project}::${text.replaceAll("%", "%25")}`);
+}
+
 function run(projects, wrap, extra, i, failed) {
     if (i >= projects.length) {
         try {
@@ -266,12 +274,16 @@ function run(projects, wrap, extra, i, failed) {
         { Environment: { ...wrap.env, XDG_DATA_HOME: DATA_HOME,
                          APPDATA: DATA_HOME },
           Timeout: TIMEOUT * 1000, KillAfter: GRACE },
-        (line) => { if (!NOISE.IsMatch(line)) Console.WriteLine(line); },
+        (line) => {
+            if (!NOISE.IsMatch(line)) Console.WriteLine(line);
+            if (line.startsWith("  FAIL")) annotate(name, line.trim());
+        },
         (code) => {
             const secs = (watch.Elapsed / 1000).toFixed(1);
             if (code !== 0) {
                 Console.WriteLine(job.TimedOut ? `== ${name} FAILED (timed out after ${TIMEOUT}s)`
                                    : `== ${name} FAILED (exit ${code}, ${secs}s)`);
+                annotate(name, job.TimedOut ? `timed out after ${TIMEOUT}s` : `exit ${code}`);
                 failed++;
             } else {
                 Console.WriteLine(`== ${name} passed in ${secs}s`);
