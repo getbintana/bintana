@@ -436,19 +436,22 @@ export class Changes {
 
         if (!message || !this.ide.git.staged) return;
 
-        const r = this.ide.git.commit(message);
-        if (r.ok) {
-            this.ide.TxtCommit.Text = "";
-            Toast.New("Committed").Show(this.ide);
-        } else if (new Regex(/(?:user\.name|user\.email|unable to auto-detect email)/i).IsMatch(r.out || "")) {
-            /* Git's own words, which already carry the two commands; the
-             * message is the runtime's selectable window, so the commands can
-             * be copied. It was only in `Salida`, where a first-time commit
-             * looks like nothing happened. */
-            Message.Error(String(r.out).trim());
-        }
-
-        this.after();
+        this.ide.git.commit(message, (r) => {
+            if (r.ok) {
+                /* What was typed while the hooks ran is the next message. */
+                if (this.ide.TxtCommit.Text.trim() === message)
+                    this.ide.TxtCommit.Text = "";
+                Toast.New("Committed").Show(this.ide);
+            } else {
+                /* Git's own words, or the hook's: they already say what to do
+                 * -- the two commands of a machine with no identity -- and the
+                 * message is the runtime's selectable window, so they can be
+                 * copied. Only in *Output*, a commit that was refused looks
+                 * like nothing happened. */
+                Message.Error(r.said || Locale.Text("The commit failed ({0}).", r.code));
+            }
+            this.after();
+        });
     }
 
     /*

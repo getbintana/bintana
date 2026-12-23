@@ -221,18 +221,24 @@ export class Git {
     /*
      * A question, answered now.
      *
-     * `{ ok, out, code }` and never an exception: every caller here has
+     * `{ ok, out, said, code }` and never an exception: every caller here has
      * something to do with a failure -- a repository that is not one, a file
      * with no version in the index -- and none of them wants a traceback for it.
+     *
+     * **`out` is the answer and `said` is what a person reads**, both streams.
+     * Git warns on stderr and goes on -- a folder it cannot open, a line ending
+     * it will change -- and with the two in one the warning was parsed as the
+     * first record of `status`: the files after it were gone from the panel.
      */
     run(args) {
         if (!this.available || !this.ide.project)
-            return { ok: false, out: "", code: -1 };
+            return { ok: false, out: "", said: "", code: -1 };
 
         const r = Exec.Wait(["git", ...GIT_LITERAL, "-C", this.ide.project, ...args],
-                            { Timeout: GIT_TIMEOUT });
+                            { Timeout: GIT_TIMEOUT, Stderr: "separate" });
 
-        return { ok: r.ExitCode === 0, out: r.Output, code: r.ExitCode };
+        return { ok: r.ExitCode === 0, out: r.Output, code: r.ExitCode,
+                 said: `${r.Output}${r.Errors || ""}`.trim() };
     }
 
     /*
@@ -617,10 +623,10 @@ export class Git {
     }
 
     act(command, paths) {
-        if (!paths || !paths.length) return { ok: true, out: "", code: 0 };
+        if (!paths || !paths.length) return { ok: true, out: "", said: "", code: 0 };
 
         const r = this.run([...command, ...paths]);
-        if (!r.ok) this.ide.log(`git: ${r.out.trim()}\n`);
+        if (!r.ok) this.ide.log(`git: ${r.said}\n`);
         return r;
     }
 
@@ -772,11 +778,29 @@ export class Git {
      * `Exec` takes an argv and not a command line, so nothing between here and
      * git can read a newline or a quote in it as anything. `-F -` would be the
      * answer if there were a shell in the way, and there is not.
+     *
+     * **A job, as `remote` is, and not a question.** A commit runs the
+     * repository's hooks, and a linter or a test suite takes what it takes:
+     * through `run` it was killed at `GIT_TIMEOUT`, with the window frozen
+     * until then, no commit and not a word. `done({ ok, said, code })` when it
+     * ends; `false` when another job is running. Stop reaches it.
      */
-    commit(message) {
-        const r = this.run(["commit", "-m", message]);
-        this.ide.log(`${r.out.trim()}\n`);
-        return r;
+    commit(message, done) {
+        if (this.job || !this.available || !this.ide.project) return false;
+
+        const said = [];
+        this.ide.log("> git commit\n");
+        this.job = Exec.Run(["git", ...GIT_LITERAL, "-C", this.ide.project,
+                             "commit", "-m", message],
+                            { Directory: this.ide.project, Environment: NO_PROMPT },
+                            (line) => { said.push(line); this.ide.log(`${line}\n`); },
+                            (code) => {
+                                this.job = null;
+                                this.ide.refresh();
+                                done({ ok: code === 0, said: said.join("\n").trim(), code });
+                            });
+        this.ide.refresh();
+        return true;
     }
 
     /* --- branches -------------------------------------------------------- */

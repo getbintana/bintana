@@ -3342,6 +3342,10 @@ msgstr ""
 msgid "Nothing is staged"
 msgstr ""
 
+#: modules/Changes.js:456
+msgid "The commit failed ({0})."
+msgstr ""
+
 #: modules/Changes.js:293
 msgid "This project is not in a git repository."
 msgstr ""

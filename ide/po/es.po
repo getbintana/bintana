@@ -3418,6 +3418,10 @@ msgstr "Sin versionar"
 msgid "Nothing is staged"
 msgstr "No hay nada en el próximo commit"
 
+#: modules/Changes.js:456
+msgid "The commit failed ({0})."
+msgstr "El commit falló ({0})."
+
 #: modules/Changes.js:293
 msgid "This project is not in a git repository."
 msgstr "Este proyecto no está en un repositorio git."

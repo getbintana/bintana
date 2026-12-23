@@ -333,11 +333,14 @@ export class GitForm extends Form {
             return;
         }
 
-        const r = this.ide.git.commit(message);
-
-        if (r.ok) TxtMessage.Text = "";
-        this.reload();
-        this.ide.refresh();
+        this.ide.git.commit(message, (r) => {
+            if (!r.ok)
+                Message.Error(r.said || Locale.Text("The commit failed ({0}).", r.code));
+            this.ide.refresh();
+            if (!this.Visible) return;            /* closed while a hook ran */
+            if (r.ok && TxtMessage.Text.trim() === message) TxtMessage.Text = "";
+            this.reload();
+        });
     }
 
     BtnClose_Click() { this.Close(); }

@@ -3560,7 +3560,7 @@ export class MainForm extends Form {
                         Locale.Text("Create"),
                         () => {
                             const r = this.git.run(["init"]);
-                            this.log(r.out.trim() ? `${r.out.trim()}\n` : "");
+                            this.log(r.said ? `${r.said}\n` : "");
                             this.git.forget();
                             this.refreshGit();
                             this.listFiles();
@@ -3674,7 +3674,7 @@ export class MainForm extends Form {
     switchBranch(name) {
         const r = this.git.switchTo(name);
 
-        this.log(r.out.trim() ? `${r.out.trim()}\n` : "");
+        this.log(r.said ? `${r.said}\n` : "");
         this.refreshGit();
         this.listFiles();
     }
@@ -3685,7 +3685,7 @@ export class MainForm extends Form {
         this.branchAsk = AskForm.prompt(Locale.Text("New branch"), Locale.Text("Called"), "",
                        (name) => {
                            const r = this.git.newBranch(name.trim());
-                           this.log(`${r.out.trim()}\n`);
+                           this.log(`${r.said}\n`);
                            this.refreshGit();
                            this.listFiles();
                        });
@@ -3707,7 +3707,7 @@ export class MainForm extends Form {
             Locale.Text("Delete"),
             () => {
                 const r = this.git.deleteBranch(name);
-                this.log(`${r.out.trim()}\n`);
+                this.log(`${r.said}\n`);
                 this.refreshGit();
             });
     }

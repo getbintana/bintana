@@ -17928,6 +17928,22 @@ function* p_git(ide) {
 
     const git = ide.git;
 
+    /* **What git warns about is not a record of `status`.** With both streams in
+     * one, the warning was the first path and the real ones after it were gone. */
+    if (Environment.OS !== "Windows") {
+        const shut = Path.Join(repo, "cerrada");
+        Directory.Make(shut);
+        File.Save(Path.Join(repo, "Uno.js"), "class Uno extends Form {\n    // aviso\n}\n");
+        Exec.Wait(["chmod", "000", shut]);
+        /* Root reads it all the same, and then there is no warning to see. */
+        eq("a warning from git hides no changed file",
+           git.changes().map((c) => c.path).join(), "Uno.js");
+        Exec.Wait(["chmod", "755", shut]);
+        Directory.Delete(shut);
+        run("checkout", "--", "Uno.js");
+        ide.refreshGit();
+    }
+
     check("git is available", git.available);
     check("and the project is a repository", git.isRepo);
     check("with a branch", git.branchName !== "", git.branchName);
@@ -18182,6 +18198,7 @@ function* p_git(ide) {
 
     win.TxtMessage.Text = "segundo";
     win.BtnCommit_Click();
+    yield* until(() => git.job === null, 500);
     yield* settled(ide);
 
     eq("committing empties the index", git.split().staged.length, 0);
@@ -18532,18 +18549,39 @@ function* p_git(ide) {
     Message.Error = (...args) => said.push(args.map(String).join(" "));
     ide.git.commit = () => ({
         ok: false,
-        out: 'git config --global user.name "Your Name"\n' +
-             'git config --global user.email "you@example.com"\n\n' +
-             'fatal: unable to auto-detect email address',
+        said: 'git config --global user.name "Your Name"\n' +
+              'git config --global user.email "you@example.com"\n\n' +
+              'fatal: unable to auto-detect email address',
     });
     ide.changes.commit();
     check("a commit without an identity says how to set it",
           said.some((m) => m.includes("user.name") && m.includes("user.email")),
           JSON.stringify(said));
     ide.git.commit = realCommit;
-    Message.Error   = realError;
+
+    /* **A hook is what a commit takes its time over**, and one that refuses is
+     * said: it was killed at eight seconds with the window frozen, in silence. */
+    if (Environment.OS !== "Windows") {
+        const hook = Path.Join(repo, ".git/hooks/pre-commit");
+        Directory.Make(Path.Parent(hook));
+        File.Save(hook, "#!/bin/sh\nsleep 0.4\necho 'lint: no' >&2\nexit 1\n");
+        Exec.Wait(["chmod", "+x", hook]);
+        said.length = 0;
+        const from = Date.now();
+        ide.BtnChCommit_Click();
+        check("a commit does not hold the window while its hook runs",
+              git.job !== null && Date.now() - from < 350, String(Date.now() - from));
+        yield* until(() => git.job === null, 500);
+        yield* settled(ide);
+        check("a hook that refuses is said in its own words",
+              said.some((m) => m.includes("lint: no")), JSON.stringify(said));
+        eq("...with the message still in the box", ide.TxtCommit.Text, "tercero");
+        File.Delete(hook);
+    }
+    Message.Error = realError;
 
     ide.BtnChCommit_Click();
+    yield* until(() => git.job === null, 500);
     yield* settled(ide);
 
     check("which is the commit",
