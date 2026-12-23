@@ -20246,6 +20246,38 @@ function* p_recovery(ide) {
     eq("and still without touching the file", File.Load(path), SOURCE);
     check("the answered snapshot is gone", !File.Exists(file));
 
+    check("and a file nobody touched since brings no notice",
+          !ide.openTabs.get("Recover.js").changedOnDisk);
+
+    /*
+     * **A file that moved on since the crash is not written over in passing**:
+     * a `git pull` before reopening, and Save All put the old work on top of it.
+     */
+    check("the work is written aside again", ide.recovery.snapshot());
+    const stale = ide.recovery.pending(ide.project);
+    ide.closeTabByName("Recover.js", true);
+    const pulled = `${SOURCE}/* pulled after the crash */\n`;
+    File.Save(path, pulled);
+    eq("recovering over a newer file works", ide.recovery.restore(stale), stale.files.length);
+    yield* settled(ide);
+    ide.tabs.switchTo("Recover.js");
+    yield* settled(ide);
+    eq("...with the work in the tab", ide.Editor.Text, typed);
+    check("...and the notice that the file is newer", ide.ReloadBar.Visible);
+    const warned = Message.Warning;
+    Message.Warning = () => {};
+    try { eq("...so Save All refuses it", ide.tabs.saveAllDirty(), false); }
+    finally { Message.Warning = warned; }
+    eq("...and the newer file is still there", File.Load(path), pulled);
+    ide.closeTabByName("Recover.js", true);
+    File.Save(path, SOURCE);
+    ide.recovery.drop();
+    /* ...and the phase goes on with the tab it had: open, and dirty. */
+    ide.openInTab("Recover.js");
+    yield* settled(ide);
+    ide.Editor.Text = typed;
+    yield* settled(ide);
+
     /*
      * **A file that does not come back is not answered by "Recover".** It was
      * deleted since the crash: the snapshot is its only copy, so what did not

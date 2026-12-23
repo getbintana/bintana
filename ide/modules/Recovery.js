@@ -188,7 +188,9 @@ export class Recovery {
         const files = [];
         for (const name of names) {
             const one = ide.tabs.contentOf(name);
-            if (one) files.push(one);
+            if (!one) continue;
+            one.disk = ide.tabs.diskMark(name);
+            files.push(one);
         }
         /* The same reason with dirty tabs: what the offer holds rides along
          * under every name the session has not written over, or the new

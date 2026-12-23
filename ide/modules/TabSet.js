@@ -1511,6 +1511,13 @@ export class TabSet {
                  text: state.editor ? state.editor.Text : state.text };
     }
 
+    /* Which version of the file a tab's work was started from, as a digest: what
+     * `restore` compares to tell a file that moved on since the crash. */
+    diskMark(name) {
+        const state = this.openTabs.get(name);
+        return state && typeof state.onDisk === "string" ? Hash.Sha256(state.onDisk) : "";
+    }
+
     /*
      * ...and back again, into a tab opened for it, left **dirty**: what is on
      * screen is not what is in the file, and the tab has to say so.
@@ -1518,6 +1525,11 @@ export class TabSet {
      * The mode is checked against the tab's own rather than trusted: a snapshot
      * outlives the project it was taken from, and a `.form` that has since
      * become something else would otherwise be handed a tree to draw.
+     *
+     * **A file that changed since the snapshot says so**, with the notice a
+     * watch would have put up: the work is on top of a version that is not the
+     * one on disk any more -- a `git pull` after the crash -- and Save All wrote
+     * over the newer one in silence. A snapshot with no mark is an older IDE's.
      */
     restore(snap) {
         if (!snap || !snap.name || !this.open(snap.name)) return false;
@@ -1537,6 +1549,10 @@ export class TabSet {
         }
 
         state.dirty = true;
+        if (snap.disk && snap.disk !== this.diskMark(snap.name)) {
+            state.changedOnDisk = true;
+            this.ide.showReloadBar();
+        }
         this.render();
         return true;
     }

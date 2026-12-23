@@ -1615,6 +1615,26 @@ name declared twice is refused. See
 [widgets.md](widgets.md) for the PDF layer and [build-and-tools.md](build-and-tools.md)
 for the optional PoDoFo build.
 
+## What could lose the author's work
+
+Found by a review on 2026-12-23, each with a test in `tests/ide`:
+
+- **`Designer.buildSurface` replaces the parts with what it is given.** A caller
+  that passes only `children` leaves the form with no `Timer`, `Connection` or
+  `Model`, and the next save writes it so. Changing `Arrangement` did.
+- **An offset belongs to one text.** `rewriteSource` hands its callback the
+  file on disk *and* the editor's text, which differ while the tab is unsaved: a
+  callback that works by position (`replaceRows`) leaves a text that is not the
+  one it measured alone, and the rename is one more unsaved edit. A callback
+  that works by pattern may change both.
+- **A form is a pair, and the `.js` half can exist on its own.** Asking only
+  whether `<New>.form` exists let a rename write over a module.
+- **Ask again after anything that waits.** `leaveProject` before a clone
+  answered for the tabs as they were before it.
+- **A recovery snapshot carries `disk`, a digest of the file its work was on
+  top of** (`TabSet.diskMark`). One that no longer matches comes back with the
+  *changed on disk* notice, which is what makes Save All refuse it.
+
 ## Renaming a local
 
 **The caret says which binding a bare name means.** `Refactor.rename(word, to,
