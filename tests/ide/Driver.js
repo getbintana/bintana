@@ -7532,6 +7532,44 @@ function* p_forms(ide) {
        ide.renameForm("Ventana", "Child"), false);
     eq("so is a name that is not an identifier",
        ide.renameForm("Ventana", "3d"), false);
+
+    /* A module has no `.form`, so nothing asked about it and it was written
+     * over; and a `.js` that is not UTF-8 lost its accents on the way. */
+    {
+        const mod  = Path.Join(TMP, "Utiles.js");
+        const mine = "export class Utiles {\n}\n";
+        File.Save(mod, mine);
+        ide.listFiles();
+        eq("so is the name of a module that has no form",
+           ide.renameForm("Ventana", "Utiles"), false);
+        eq("...which keeps its text", File.Load(mod), mine);
+        check("...and the form is where it was",
+              File.Exists(Path.Join(TMP, "Ventana.form")) &&
+              File.Exists(Path.Join(TMP, "Ventana.js")));
+        File.Delete(mod);
+
+        const latin = Path.Join(TMP, "Ansi.js");
+        const bytes = [0x2f, 0x2f, 0xe1, 0x0a];
+        for (const c of "class Ansi extends Form {\n}\n") bytes.push(c.charCodeAt(0));
+        File.SaveBytes(latin, new Bytes(bytes));
+        File.SaveJson(Path.Join(TMP, "Ansi.form"),
+                      { format: "bintana-form/1", class: "Ansi", children: [] });
+        const hash = File.Hash(latin);
+        ide.listFiles();
+        eq("a form whose code is not UTF-8 is not renamed",
+           ide.renameForm("Ansi", "Ansi2"), false);
+        eq("...and not a byte of it changes", File.Hash(latin), hash);
+        eq("moving it to a folder writes nothing, so it can",
+           ide.renameForm("Ansi", "viejo/Ansi"), true);
+        eq("...and its bytes are the same",
+           File.Hash(Path.Join(TMP, "viejo", "Ansi.js")), hash);
+        ide.closeTabByName("viejo/Ansi.form", true);
+        File.Delete(Path.Join(TMP, "viejo", "Ansi.js"));
+        File.Delete(Path.Join(TMP, "viejo", "Ansi.form"));
+        ide.listFiles();
+        ide.openNamed("Ventana.form");
+        yield* settled(ide);
+    }
     eq("renaming to the same name is a no-op",
        ide.renameForm("Ventana", "Ventana"), true);
     check("and nothing was lost", File.Exists(Path.Join(TMP, "Ventana.form")));

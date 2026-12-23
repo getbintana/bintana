@@ -4520,6 +4520,10 @@ msgstr ""
 msgid "Diff"
 msgstr ""
 
+#: modules/FormFiles.js:507
+msgid "{0} is not UTF-8, so its class cannot be renamed. Convert the file first."
+msgstr ""
+
 #: modules/TabSet.js:512
 msgid "{0} is not UTF-8: it is open read-only and will not be saved from the IDE."
 msgstr ""

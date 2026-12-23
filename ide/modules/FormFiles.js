@@ -491,6 +491,24 @@ export class FormFiles {
             return false;
         }
 
+        /* **The `.js` half is asked about too, before anything is written.** A
+         * module called `Utils.js` has no `.form`, so the question above does
+         * not see it, and renaming a form to `Utils` wrote over it. */
+        const oldJsFile = sibling(oldFormFile, "js");
+        const hasJs     = this.ide.files.includes(oldJsFile);
+        if (File.Exists(Path.Join(this.ide.project, newJsFile))) {
+            Message.Error("{0} already exists.", newJsFile);
+            return false;
+        }
+        /* And a new name is written into it as text, which would be the file
+         * with its accents gone. A move that keeps the name writes nothing. */
+        if (hasJs && newName !== oldName &&
+            TabSet.notUtf8(Path.Join(this.ide.project, oldJsFile))) {
+            Message.Error("{0} is not UTF-8, so its class cannot be renamed. Convert the file first.",
+                          oldJsFile);
+            return false;
+        }
+
         /* The rename is made from the files, so an unsaved `.form` is saved
          * first -- the bargain writing a handler already makes. The `.js` half
          * is not: its tab is carried along below, typed text and all. */
@@ -537,14 +555,16 @@ export class FormFiles {
         const retext = (source) =>
             retargetNamespace(renamedWord.Replace(source, newName), newName, oldNs, newNs);
 
-        const oldJsFile = sibling(oldFormFile, "js");
-        const hasJs     = this.ide.files.includes(oldJsFile);
         if (hasJs) {
             const oldJs = Path.Join(this.ide.project, oldJsFile);
             const newJs = Path.Join(this.ide.project, newJsFile);
 
-            File.Save(newJs, retext(File.Load(oldJs)));
-            File.Delete(oldJs);
+            if (newName === oldName) {
+                File.Rename(oldJs, newJs);
+            } else {
+                File.Save(newJs, retext(File.Load(oldJs)));
+                File.Delete(oldJs);
+            }
             this.ide.renameSource(oldJsFile, newJsFile);
         }
 
