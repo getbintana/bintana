@@ -6689,6 +6689,33 @@ static void on_server_chunk(SoupServerMessage *msg, GBytes *chunk, gpointer data
     }
 }
 
+/* Whether `Allow` lets this peer in; one it does not has its `403` set. */
+static bool http_server_admits(HttpServerData *s, SoupServerMessage *msg)
+{
+    if (!s->allow && !s->allow_masks)
+        return true;
+
+    const char *remote = soup_server_message_get_remote_host(msg);
+    bool        ok = false;
+
+    for (char **a = s->allow; a && *a && !ok; a++)
+        ok = !strcmp(*a, remote ? remote : "");
+
+    if (!ok && s->allow_masks && remote && *remote) {
+        GInetAddress *addr = g_inet_address_new_from_string(remote);
+
+        for (guint i = 0; addr && i < s->allow_masks->len && !ok; i++)
+            ok = g_inet_address_mask_matches(g_ptr_array_index(s->allow_masks, i), addr);
+        g_clear_object(&addr);
+    }
+    if (!ok) {
+        soup_server_message_set_status(msg, 403, NULL);
+        soup_server_message_set_response(msg, "text/plain", SOUP_MEMORY_STATIC,
+                                         "forbidden", 9);
+    }
+    return ok;
+}
+
 static void on_server_early(SoupServer *server, SoupServerMessage *msg,
                             const char *path, GHashTable *query, gpointer data)
 {
@@ -6697,7 +6724,10 @@ static void on_server_early(SoupServer *server, SoupServerMessage *msg,
     (void)server;
     (void)path;
     (void)query;
-    if (s->max_body <= 0)
+    /* **Here and not only in `on_server_request`**, which a server with a
+     * `WebSocket` handler and no `Request` never installs: anybody was let in.
+     * A status set this early ends the request before any handler or upgrade. */
+    if (!http_server_admits(s, msg) || s->max_body <= 0)
         return;
 
     goffset declared = soup_message_headers_get_content_length(
@@ -6754,39 +6784,8 @@ static void on_server_request(SoupServer *server, SoupServerMessage *msg,
     (void)path;
     /* The gate runs before anything is built: a refused remote never reaches
      * the handler, and answering it is soup's shape, not the handler's. */
-    if (s->allow || s->allow_masks) {
-        const char *remote = soup_server_message_get_remote_host(msg);
-        bool        ok = false;
-
-        if (s->allow) {
-            for (char **a = s->allow; *a; a++) {
-                if (!strcmp(*a, remote ? remote : "")) {
-                    ok = true;
-                    break;
-                }
-            }
-        }
-        if (!ok && s->allow_masks && remote && *remote) {
-            GInetAddress *addr = g_inet_address_new_from_string(remote);
-
-            if (addr) {
-                for (guint i = 0; i < s->allow_masks->len; i++) {
-                    if (g_inet_address_mask_matches(
-                            g_ptr_array_index(s->allow_masks, i), addr)) {
-                        ok = true;
-                        break;
-                    }
-                }
-                g_object_unref(addr);
-            }
-        }
-        if (!ok) {
-            soup_server_message_set_status(msg, 403, NULL);
-            soup_server_message_set_response(msg, "text/plain", SOUP_MEMORY_STATIC,
-                                             "forbidden", 9);
-            return;
-        }
-    }
+    if (!http_server_admits(s, msg))
+        return;
 
     /*
      * **A body past `MaxBody` never reaches the handler.** The early handler
@@ -7775,8 +7774,8 @@ static JSValue http_server_start(JSContext *ctx, JSValueConst this_val,
             return e;
         }
     }
+    soup_server_add_early_handler(s->server, "/", on_server_early, s, NULL);
     if (JS_IsFunction(ctx, s->handler)) {
-        soup_server_add_early_handler(s->server, "/", on_server_early, s, NULL);
         soup_server_add_handler(s->server, "/", on_server_request, s, NULL);
     }
     if (JS_IsFunction(ctx, s->ws_handler))

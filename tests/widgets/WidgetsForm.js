@@ -826,7 +826,7 @@ const TESTS = [
     "HttpServerWebSocketDropped",
     /* Async: `Allow` with no Request handler, and a WebSocket handler that ends
      * its own server. */
-    "HttpServerWebSocketEnds",
+    "HttpServerWebSocketAllow", "HttpServerWebSocketEnds",
     /* Async: an open connection is in use, whatever the program still holds. */
     "OpenHoldsItself",
     /* Async: a server that requires a client certificate, and the client that
@@ -36022,6 +36022,44 @@ function Main() {
                 done(`good websocket closed ${code}`);
         };
         good.Open();
+    }
+
+    /*
+     * **`Allow` was the Request handler's.** The gate was written in the
+     * function soup calls for a request, which a server with only a `WebSocket`
+     * handler never installs, so every peer was let in.
+     */
+    testHttpServerWebSocketAllow() {
+        let srv = null;
+        try { srv = Http.Server({ Port: 0 }); } catch (e) { return; }   /* no libsoup */
+
+        let entered = 0;
+        srv.Allow = ["10.9.9.9"];
+        srv.WebSocket = () => { entered++; };
+        srv.Start();
+
+        const url = `ws://127.0.0.1:${srv.Port}/`;
+        const got = {};
+        const ws  = new WebSocket({ Url: url });
+        ws.OnOpen  = () => { got.end = "opened"; };
+        ws.OnError = (e) => { got.end = e.Status; };
+        ws.Open();
+
+        until("a WebSocket-only server answers a peer not in Allow",
+              () => got.end !== undefined, () => {
+            eq("a peer not in Allow is refused with no Request handler", got.end, 403);
+            eq("...before the WebSocket handler runs", entered, 0);
+
+            srv.Allow = ["127.0.0.0/8"];
+            const in_ = new WebSocket({ Url: url });
+            in_.OnOpen = () => { got.in_ = true; };
+            in_.Open();
+            until("and one that is in Allow gets in", () => got.in_, () => {
+                eq("...to the handler", entered, 1);
+                in_.Close();
+                srv.Stop();
+            });
+        });
     }
 
     /* A connection's handler that stops the server, and a server's that lets go

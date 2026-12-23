@@ -504,6 +504,18 @@ each rule below; read it before changing a level.
   timeout was dispatched first. `testNetwork` passed alone and read `Timeout`
   on every row in the full run until its timeouts became a minute.
 
+## A server's gate, and a handler that ends it
+
+- **`Allow` is asked in the early handler**, which every server installs.
+  It was in `on_server_request`, and a server with a `WebSocket` handler and no
+  `Request` never registers that one: any peer was let in. A status set in the
+  early handler ends the request before the handler and before the upgrade.
+- **`on_server_websocket` counts itself in `in_handler`**, as the request does:
+  a `WebSocket` handler may drop the last reference to its server or stop it
+  inside soup's own call. And `websocket_emit` and its callers take the context
+  first: an `OnMessage` that stops the server leaves `self` as the last
+  reference to the connection (`HttpServerWebSocketEnds`, red under ASan only).
+
 ## SerialPort
 
 - **`GSerialPort` does not exist.** The transports plan named it as if it were
