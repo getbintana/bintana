@@ -21196,7 +21196,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "",
-          "Doc": "`false` unless told: `true` keeps a jar of the session's own, so a login answers the next request",
+          "Doc": "`false` unless told: `true` keeps a jar of the session's own, so a login answers the next request. Prefer it to a `Cookie` written in `Headers`, which a redirect carries to whatever host it names; `Authorization` is dropped when the host or the port changes",
           "Native": true
         },
         {

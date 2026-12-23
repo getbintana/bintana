@@ -4292,7 +4292,10 @@ static const JSCFunctionListEntry http_client_props[] = {
     JS_CGETSET_DEF("Auth",            http_client_get_auth, http_client_set_auth),
     /* Cookies
      *   `false` unless told: `true` keeps a jar of the session's own, so a
-     *   login answers the next request
+     *   login answers the next request. Prefer it to a
+     *   `Cookie` written in `Headers`, which a redirect carries to whatever
+     *   host it names; `Authorization` is dropped when the host or the port
+     *   changes
      */
     JS_CGETSET_DEF("Cookies",         http_client_get_cookies, http_client_set_cookies),
     /* Tls
