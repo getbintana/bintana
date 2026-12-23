@@ -557,7 +557,7 @@ install are too short to be worth an interruption.
   a form the runtime accepts still opens. **The grips go on the corner that is
   drawn, not on the declared size**: contents that cannot get narrower keep the
   window bigger than asked, so `layoutFormHandles` reads the surface's
-  allocation plus `formInset()` and looks again after 40 ms until it stops
+  allocation plus `formInset()` and looks again (`settle`) until it stops
   changing (nothing announces that allocation). A test that sets a form size
   drives the grid's editor, not `setFormProperty`, which does not relayout the
   chrome by itself. A new form property that changes layout wants a line in
@@ -569,6 +569,11 @@ install are too short to be worth an interruption.
   remotes joined them: *is there anywhere to fetch from* reads `remoteNames`,
   which the last refresh worked out, and never `git remote`. The general shape:
   anything in `refresh()` must be a field somebody else filled.
+- **The chrome looks several times for a size that moved** (`Chrome.settle`: 30 ms
+  and doubling, five looks). Nothing raises an event for a rectangle that
+  changed, and the one look it had ran before the frame when the loop was held:
+  the grips stayed on the old corner for good (CI's sanitizer; reproduced by
+  holding the loop 150 ms after the edit, still wrong 8 s later).
 - **The form's resize grips encode the selection, and a tab just opened has no
   allocation to draw them on.** Grey while a control is selected, the selection's
   blue when the form is, and no line along the form's edge: always-blue grips made

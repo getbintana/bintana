@@ -32,9 +32,13 @@ const HANDLE = 8;               // side of the little resize square
 
 /* How long after an edit the chrome looks again: the layout a changed text
  * causes lands on a later frame, and no event reports a rectangle that moved
- * rather than one that appeared.  One pass, not a retry -- waiting for an
+ * rather than one that appeared.  A few passes and no more -- waiting for an
  * allocation is `Allocated`'s, and that one is exact. */
 const SETTLE_MS = 30;
+/* ...and how many times it looks, each wait twice the one before: a second in
+ * all. One look was a bet on the frame coming first, and with the loop held it
+ * comes second: the grips then stayed where the form had been. */
+const SETTLE_LOOKS = 5;
 
 /* Which edges each handle moves: [left, top, right, bottom].  Read by the
  * designer as well -- a drag on a handle is what the table is for. */
@@ -170,22 +174,29 @@ export class Chrome {
      * because it sits on a hidden page simply waits, which is better than a
      * retry that gave up on it for good.
      *
-     * The single delayed pass is the other half and stays: a text that just
+     * The delayed passes (`settle`) are the other half and stay: a text that just
      * changed makes a rectangle move a frame later, and nothing raises an event
      * for a size that changed rather than appeared.
      */
     position() {
         this.layout();
 
-        if (this.timer) this.timer.Stop();
-        this.timer = Timer.After(SETTLE_MS, () => {
-            this.timer = null;
-            this.layout();
-        });
+        this.settle();
 
         const primary = this.designer.selected;
         if (primary && typeof primary.Bounds === "function" && this.unsized())
             primary.On("Allocated", () => this.layout());
+    }
+
+    /* Looks again until what an edit moved has had time to land. */
+    settle(wait = SETTLE_MS, looks = SETTLE_LOOKS) {
+        if (this.timer) this.timer.Stop();
+        this.timer = Timer.After(wait, () => {
+            this.timer = null;
+            try { this.layout(); } catch (e) { return; /* the tab went */ }
+            /* A size that changed asked again from the start, in there. */
+            if (!this.timer && looks > 1) this.settle(wait * 2, looks - 1);
+        });
     }
 
     /* Whether what is selected has no size yet -- which is not the same as
@@ -361,7 +372,7 @@ export class Chrome {
         const key = real ? `${real.Width}x${real.Height}` : "";
         if (key !== this.formEdge) {
             this.formEdge = key;
-            Timer.After(40, () => { try { this.layout(); } catch (e) { /* the tab went */ } });
+            this.settle();
         }
         for (const id of FORM_HANDLES) {
             this.formHandles[id].Move(Math.round(at[id][0] - half),

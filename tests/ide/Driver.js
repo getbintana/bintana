@@ -9995,6 +9995,11 @@ function* p_projects(ide) {
         const big = ide.Surface.Bounds();
         editor(ide, "Width").Value = 60;
         editor(ide, "Height").Value = 60;
+        /* The loop held past the chrome's first look, so the look comes before
+         * the frame that moves the corner: it was the only one, and the grips
+         * stayed on the old corner for good -- CI's sanitizer, by itself. */
+        const from = Date.now();
+        while (Date.now() - from < 150) { /* a slow machine */ }
         yield; yield; yield;
         const sat = () => { const c = corner(); return c.gx === c.x && c.gy === c.y; };
         yield* until(sat, 200);
