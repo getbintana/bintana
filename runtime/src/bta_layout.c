@@ -1567,9 +1567,7 @@ static JSValue rowlist_activate(JSContext *ctx, JSValueConst this_val,
     if (!row)
         return JS_NewBool(ctx, false);
 
-    gtk_list_box_select_row(GTK_LIST_BOX(w->slot), row);
-    g_signal_emit_by_name(w->slot, "row-activated", row);
-    return JS_NewBool(ctx, true);
+    return JS_NewBool(ctx, bta_list_box_choose(GTK_LIST_BOX(w->slot), row));
 }
 
 /*

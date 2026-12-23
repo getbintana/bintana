@@ -1351,6 +1351,10 @@ BtaWidget *bta_current_form(void);
 /* The form of the application's active window, or NULL when the active window
  * is not one of the program's forms. */
 BtaWidget *bta_active_form(void);
+
+/* Selects a row and raises `row-activated` for it, unless the `Select` handler
+ * took it away: false then. `ListBox.Activate` and `RowList.Activate`. */
+bool bta_list_box_choose(GtkListBox *box, GtkListBoxRow *row);
 /* Calls form.<Name>_<event>() if the form defines it. */
 void       bta_emit(BtaWidget *w, const char *event, int argc, JSValueConst *argv);
 /* The same, answering whether the handler threw -- which only an exporter needs:

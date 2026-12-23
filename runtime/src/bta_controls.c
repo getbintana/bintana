@@ -4823,6 +4823,26 @@ static JSValue listbox_reveal(JSContext *ctx, JSValueConst this_val,
 }
 
 /*
+ * Selects a row and raises `row-activated` for it, if it is still there: the
+ * `Select` in between is the program's, and one that empties or refills the
+ * list -- or deletes it -- has taken the row away.
+ */
+bool bta_list_box_choose(GtkListBox *box, GtkListBoxRow *row)
+{
+    g_object_ref(box);
+    g_object_ref(row);
+    gtk_list_box_select_row(box, row);
+
+    bool there = gtk_widget_get_parent(GTK_WIDGET(row)) == GTK_WIDGET(box);
+
+    if (there)
+        g_signal_emit_by_name(box, "row-activated", row);
+    g_object_unref(row);
+    g_object_unref(box);
+    return there;
+}
+
+/*
  * Choosing a row from code, the way `Button.Click()` presses a button: what the
  * user's double click does, without one. A program that has just written the row
  * it wants selected should be able to say "and this is the one" in the same
@@ -4862,10 +4882,7 @@ static JSValue listbox_activate(JSContext *ctx, JSValueConst this_val,
      * carries no row of its own -- `TreeView`'s does not either -- so the
      * handler asks the list which one, and the list has to already know.
      */
-    gtk_list_box_select_row(GTK_LIST_BOX(w->inner), row);
-    g_signal_emit_by_name(w->inner, "row-activated", row);
-    return JS_NewBool(ctx, true);
-    return JS_UNDEFINED;
+    return JS_NewBool(ctx, bta_list_box_choose(GTK_LIST_BOX(w->inner), row));
 }
 
 static const JSCFunctionListEntry listbox_props[] = {
@@ -5135,15 +5152,17 @@ static JSValue combo_set_items(JSContext *ctx, JSValueConst this_val, JSValueCon
     int      prev;
     gboolean quiet = combo_quiet_begin(w, &prev);
 
+    /* The keys are a parallel array and this is one of the four doors that
+     * changes the model: a list assigned as strings has no keys. Emptied first,
+     * since a resize alone keeps the old ones on the new rows, and before the
+     * model, whose `Select` may read `Key`. */
+    g_ptr_array_set_size(combo_keys(w), 0);
+    g_ptr_array_set_size(combo_keys(w), n);
     gtk_string_list_splice(combo_model(w), 0,
                            g_list_model_get_n_items(G_LIST_MODEL(combo_model(w))),
                            (const char *const *)strv);
     g_strfreev(strv);
     combo_quiet_end(w, quiet, prev, TRUE);
-
-    /* The keys are a parallel array and this is one of the four doors that
-     * changes the model: a list assigned as strings has no keys. */
-    g_ptr_array_set_size(combo_keys(w), n);
     return JS_UNDEFINED;
 }
 
@@ -5286,8 +5305,10 @@ static JSValue combo_add(JSContext *ctx, JSValueConst this_val,
         }
     }
 
-    gtk_string_list_append(combo_model(w), s);
+    /* The key first: the first row is selected as it arrives, and the `Select`
+     * that raises asks for `Key`. */
     g_ptr_array_add(combo_keys(w), key ? g_strdup(key) : NULL);
+    gtk_string_list_append(combo_model(w), s);
 
     JS_FreeCString(ctx, key);
     JS_FreeCString(ctx, s);
@@ -5694,8 +5715,12 @@ static JSValue spin_set(JSContext *ctx, JSValueConst this_val,
         break;
     default:
         gtk_spin_button_get_range(sb, &lo, &hi);
-        if (magic == SPIN_MIN) lo = v;
-        else                   hi = v;
+        /* Past the other limit it takes that one along: GTK refuses an inverted
+         * range with a critical and keeps the old one, so `Min = 2000000`
+         * under the factory `Max` was not heard. Not refused, because the two
+         * are assigned one at a time and `Max` is first in a `.form`. */
+        if (magic == SPIN_MIN) { lo = v; hi = MAX(hi, v); }
+        else                   { hi = v; lo = MIN(lo, v); }
         gtk_spin_button_set_range(sb, lo, hi);
         break;
     }
@@ -5758,11 +5783,12 @@ static const JSCFunctionListEntry spinbox_props[] = {
     /* Min -> number
      *   the floor. **Declare it before `Value`**, or the value is clamped to
      *   the factory range first and the number you set is not the number you
-     *   get. Default `-1000000`
+     *   get. Above `Max` it takes `Max` along. Default `-1000000`
      */
     JS_CGETSET_MAGIC_DEF("Min",      spin_get, spin_set, SPIN_MIN),
     /* Max -> number
-     *   the ceiling, likewise. Default `1000000`
+     *   the ceiling, likewise: below `Min` it takes `Min` along. Default
+     *   `1000000`
      */
     JS_CGETSET_MAGIC_DEF("Max",      spin_get, spin_set, SPIN_MAX),
     /* Step -> number
@@ -7710,6 +7736,30 @@ static void build_slider(BtaWidget *w)
     g_signal_connect(w->gtk, "value-changed", G_CALLBACK(on_slider_changed), w);
 }
 
+/*
+ * The decimals a slider's *value* has: `Decimals`, or as many as `Step` needs
+ * when that is more. With `Decimals` alone a slider from 0 to 1 by 0.05 read 0
+ * where its `.form` said 0.25, and could only be dragged to its two ends.
+ */
+static int slider_places(BtaWidget *w)
+{
+    double step   = gtk_adjustment_get_step_increment(
+                        gtk_range_get_adjustment(GTK_RANGE(w->gtk)));
+    int    places = 0;
+
+    for (double f = 1; places < 9; places++, f *= 10)
+        if (fabs(step * f - round(step * f)) < 1e-9 * f)
+            break;
+    return MAX(places, gtk_scale_get_digits(GTK_SCALE(w->gtk)));
+}
+
+/* What a drag lands on. GTK sets it again from its own digits whenever those
+ * or `draw-value` change, so every setter of either ends here. */
+static void slider_round(BtaWidget *w)
+{
+    gtk_range_set_round_digits(GTK_RANGE(w->gtk), slider_places(w));
+}
+
 enum { SLIDE_VALUE, SLIDE_MIN, SLIDE_MAX, SLIDE_STEP, SLIDE_SHOWVALUE };
 
 static JSValue slider_get(JSContext *ctx, JSValueConst this_val, int magic)
@@ -7725,7 +7775,7 @@ static JSValue slider_get(JSContext *ctx, JSValueConst this_val, int magic)
         /* Rounded to the decimals it works in, the way a SpinBox reads back:
          * GTK snaps a *dragged* value to them, so a value set from code has to
          * come back the same as the one the user could have landed on. */
-        double f = pow(10, gtk_scale_get_digits(GTK_SCALE(w->gtk)));
+        double f = pow(10, slider_places(w));
         return JS_NewFloat64(ctx, round(gtk_range_get_value(r) * f) / f);
     }
     case SLIDE_SHOWVALUE:
@@ -7755,6 +7805,7 @@ static JSValue slider_set(JSContext *ctx, JSValueConst this_val,
         if (b < 0)
             return JS_EXCEPTION;
         gtk_scale_set_draw_value(GTK_SCALE(w->gtk), b);
+        slider_round(w);
         return JS_UNDEFINED;
     }
 
@@ -7777,11 +7828,17 @@ static JSValue slider_set(JSContext *ctx, JSValueConst this_val,
         /* Page is what PageUp moves by; ten steps, as the SpinBox does. */
         gtk_adjustment_set_step_increment(a, v);
         gtk_adjustment_set_page_increment(a, v * 10);
+        slider_round(w);
         break;
+    /* Past the other limit it takes that one along, as a `SpinBox` does. */
     case SLIDE_MIN:
+        if (v > gtk_adjustment_get_upper(a))
+            gtk_adjustment_set_upper(a, v);
         gtk_adjustment_set_lower(a, v);
         break;
     default:
+        if (v < gtk_adjustment_get_lower(a))
+            gtk_adjustment_set_lower(a, v);
         gtk_adjustment_set_upper(a, v);
         break;
     }
@@ -7819,6 +7876,7 @@ static JSValue slider_set_decimals(JSContext *ctx, JSValueConst this_val,
                                        "decimals", n);
 
     gtk_scale_set_digits(GTK_SCALE(w->gtk), n);
+    slider_round(w);
     return JS_UNDEFINED;
 }
 
@@ -7955,7 +8013,8 @@ static const JSCFunctionListEntry slider_props[] = {
      */
     JS_CGETSET_MAGIC_DEF("Max",       slider_get, slider_set, SLIDE_MAX),
     /* Step -> number
-     *   what an arrow key moves; Page moves ten of them. Default `1`
+     *   what an arrow key moves; Page moves ten of them. `Value` has at least
+     *   the decimals this needs. Default `1`
      */
     JS_CGETSET_MAGIC_DEF("Step",      slider_get, slider_set, SLIDE_STEP),
     /* ShowValue -> boolean
@@ -7964,8 +8023,8 @@ static const JSCFunctionListEntry slider_props[] = {
      */
     JS_CGETSET_MAGIC_DEF("ShowValue", slider_get, slider_set, SLIDE_SHOWVALUE),
     /* Decimals -> number
-     *   how many places the number it draws has — it does not change what
-     *   `Value` holds
+     *   how many places the number it draws has, and the ones `Value` is
+     *   rounded to, unless `Step` needs more. Default `0`
      */
     JS_CGETSET_DEF("Decimals",      slider_get_decimals, slider_set_decimals),
     /* Inverted -> boolean

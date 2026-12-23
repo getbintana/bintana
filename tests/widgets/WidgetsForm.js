@@ -830,7 +830,7 @@ const TESTS = [
     /* Async: an open connection is in use, whatever the program still holds. */
     "OpenHoldsItself",
     "ExecNotUtf8", "TaskFlood", "TaskStopAgain", "TableSelectClears",
-    "CloseInOpen",
+    "ChooseClears", "ComboKeysFollow", "RangeLimits", "CloseInOpen",
     /* Async: a server that requires a client certificate, and the client that
      * presents one. */
     "HttpServerMtls",
@@ -36256,6 +36256,90 @@ function Main() {
                   Date.now() - from < 4000 * SLOW, Date.now() - from);
             for (const t of [cancelled, twice, later]) t.Stop({ KillAfter: 0 });
         }, 400);
+    }
+
+    /* `Activate(index)` selects first, and a `Select` that empties the list has
+     * taken the row: the signal went out with a freed one. */
+    testChooseClears() {
+        const box = new ListBox();
+        this.Fixed1.Add(box);
+        box.Items = ["a", "b", "c"];
+        let chosen = 0;
+        box.On("Activate", () => { chosen++; });
+        eq("choosing a row says it was", box.Activate(1), true);
+        eq("...and raises Activate", chosen, 1);
+
+        box.On("Select", () => { box.Clear(); });
+        eq("choosing a row its Select takes away answers false", box.Activate(2), false);
+        eq("...with no Activate for it", chosen, 1);
+        eq("...and the list is as the handler left it", box.Count, 0);
+        box.Delete();
+
+        const rows = new RowList();
+        this.Fixed1.Add(rows);
+        for (const text of ["a", "b", "c"]) {
+            const l = new Label();
+            l.Text = text;
+            rows.Add(l);
+        }
+        let picked = 0;
+        rows.On("Activate", () => { picked++; });
+        eq("a RowList too", rows.Activate(0), true);
+        eq("...raising it", picked, 1);
+        rows.On("Select", () => { rows.Clear(); });
+        eq("...and not for a row that went", rows.Activate(2), false);
+        eq("...with no event", picked, 1);
+        rows.Delete();
+    }
+
+    /* A `ComboBox`'s keys are beside its rows, and stayed there when `Items`
+     * replaced the rows: `Key` answered for a row that was gone. */
+    testComboKeysFollow() {
+        const c = new ComboBox();
+        this.Fixed1.Add(c);
+        const heard = [];
+        c.On("Select", () => heard.push(c.Key));
+        c.Add("Open", "open");
+        eq("the first row's Select reads its key", heard.join(), "open");
+        c.Add("Closed", "closed");
+        c.Items = ["x", "y", "z"];
+        eq("a list assigned as text has no keys",
+           [0, 1, 2].map((i) => c.KeyAt(i)).join("|"), "||");
+        eq("...nor a chosen one", c.Key, "");
+        c.Add("W", "w");
+        eq("...and one added after it is its own", c.KeyAt(3), "w");
+        c.Delete();
+    }
+
+    /* A limit past the other one, which GTK refuses with a critical and the
+     * setter said nothing about; and a slider by fractions. */
+    testRangeLimits() {
+        for (const s of [new SpinBox(), new Slider()]) {
+            const what = s.constructor.name;
+            this.Fixed1.Add(s);
+            s.Min = 2000000;
+            eq(`${what}.Min above Max is heard`, s.Min, 2000000);
+            eq("...taking Max along", s.Max, 2000000);
+            s.Max = 3000000;
+            s.Value = 2500000;
+            eq("...and the range is the one asked for", s.Value, 2500000);
+            s.Max = -5;
+            eq(`${what}.Max below Min is heard`, `${s.Min} ${s.Max}`, "-5 -5");
+            s.Delete();
+        }
+
+        const s = new Slider();
+        this.Fixed1.Add(s);
+        s.Max   = 1;
+        s.Step  = 0.05;
+        s.Value = 0.25;
+        eq("a slider by 0.05 holds 0.25", s.Value, 0.25);
+        eq("...with Decimals as it was", s.Decimals, 0);
+        eq("...and saves it", s.Serialize().properties.Value, 0.25);
+        s.Step = 0.125;
+        s.Value = 0.375;
+        eq("...by eighths, three decimals", s.Value, 0.375);
+        s.Delete();
     }
 
     /* `Close()` in `Form_Open`: "cannot read the file" and leave. The window was

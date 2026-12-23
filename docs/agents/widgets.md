@@ -1718,3 +1718,24 @@ GTK 4.22 found none to erase -- the spin button's two buttons, the password and
 search entries, the drop-down, colour, font and menu buttons and the calendar
 carry no `LABEL` property on any focusable child -- so this is cheap insurance
 against an older or a later GTK, not a measured fix.
+
+## What a handler takes away, and a limit past the other (2026-12-23)
+
+- **`Activate(index)` selects, and the `Select` in between is the program's**: a
+  list emptied there has no row to raise `row-activated` for, and it was raised
+  with the freed one. `bta_list_box_choose` holds the row and asks whether it is
+  still in the list.
+- **A `ComboBox`'s keys go before its model**, in every door: `Select` is raised
+  by the model and reads `Key`. And resizing an array of keys keeps the old ones
+  on the new rows: empty it first.
+- **`SpinBox` and `Slider` take the other limit along.** GTK refuses an inverted
+  range with a critical and keeps the old one, so `Min = 2000000` under the
+  factory `Max` was not heard. Not a refusal: the two are assigned one at a
+  time, and `Max` comes first in a `.form`.
+- **A `Slider` rounds to `Decimals` or to what `Step` needs, whichever is more.**
+  With `Decimals` alone, 0 to 1 by 0.05 read 0 where the `.form` said 0.25. GTK
+  resets the range's `round-digits` when `digits` or `draw-value` change, so
+  every setter of either ends in `slider_round`.
+- **`gtk_window_close` does nothing to a window that is not realized**, so
+  `Close()` in `Form_Open` was lost. `form_show` realizes it, closes it and does
+  not present it, unless `Form_Close` refused.
