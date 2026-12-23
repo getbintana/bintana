@@ -229,6 +229,9 @@ instead of 0.3 went red again on 2026-12-23. **The clock is
 gone now**: the grandchild waits for a file the test makes once the end has been
 reported. So is `testHttpStream`'s, whose server sends the rest of its answer
 when it is asked to, and not 200 ms later. A longer delay only moves the bet.
+**A wait for a child to start or end is not a claim about speed**, though, and
+gets half a minute: `until`'s two seconds for a program on a pty were short on
+CI's runner (2026-12-23), and one that never ends is red all the same.
 The lesson is the same one: **find every clock a test depends on, not only the
 one it waits on.**
 

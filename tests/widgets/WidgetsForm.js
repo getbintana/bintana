@@ -904,7 +904,7 @@ const TESTS = [
     /* A line that arrives after its child ended. */
     "ExecControlLate",
     /* A client that never speaks TLS, and what a redirect carries. */
-    "ServerHandshakeTimeout", "RedirectCookie",
+    "ServerHandshakeTimeout", "LateDeadline", "RedirectCookie",
     /* Async, and last: it reports and quits. */
     "Exec",
 ];
@@ -22305,6 +22305,7 @@ function Main() {
         const colours = !Environment.Get("NO_COLOR");
         until("Console: the terminal has its size", () => term.Bounds().Width > 0,
               () => Timer.After(50, () => term.Run([Application.Executable, tty])));
+        /* Half a minute: how soon a program starts is the machine's business. */
         until("Console: the child on the pty ends", () => code !== null, () => {
             const screen = term.Text;
             const lines  = screen.split("\n").map((l) => l.trimEnd());
@@ -22322,7 +22323,7 @@ function Main() {
             check("and the status left at exit is erased",
                   !screen.includes("left at exit") && !screen.includes("second"), screen);
             term.Delete();
-        });
+        }, 3000);
     }
 
     /*
@@ -32412,12 +32413,13 @@ export class FileChild extends Form {
         let code = null;
         term.On("Exit", (c) => { code = c; });
         term.Run([Application.Executable, dir]);
+        /* Half a minute: how soon a program starts is the machine's business. */
         until("ExampleTally: the child on the pty ends", () => code !== null, () => {
             eq("on a terminal with nothing piped it does not wait: status 2", code, 2);
             check("it says how to use it", term.Text.includes("usage: bintana examples/tally"),
                   term.Text);
             term.Delete();
-        });
+        }, 3000);
     }
 
     /* A project class that extends a control: the runtime builds the real
@@ -36183,7 +36185,7 @@ function Main() {
         srv.Listen();
         const busy = Timer.Every(1, () => {
             const from = Date.now();
-            while (Date.now() - from < 30) { /* the program, busy */ }
+            while (Date.now() - from < 130) { /* the program, busy */ }
         });
         for (let i = 0; i < 3; i++) {
             const s = new Socket({ Host: "127.0.0.1", Port: srv.Port, Tls: { Cert: tls.Cert },
@@ -36196,6 +36198,36 @@ function Main() {
               () => got.said === 3 || got.errors, () => {
             busy.Stop();
             eq("...all let in, and none refused", `${got.inside} ${got.errors}`, "3 0");
+            srv.Stop();
+        }, 600);
+    }
+
+    /*
+     * **A connection made in time is not timed out by a program that was not
+     * looking.** The loop is held past the deadline with the connection already
+     * made, so both are due when it comes back; the deadline went first, and
+     * every one of these was a `Timeout`. CI's sanitizer found it in
+     * `testHttpServerUnix`, whose 10 seconds the rest of the suite had spent.
+     */
+    testLateDeadline() {
+        const got = { errors: [] };
+        const srv = new ServerSocket({ Host: "local", Port: 0 });
+        srv.OnConnection = () => {};
+        srv.OnError = () => {};
+        srv.Listen();
+        const s = new Socket({ Host: "127.0.0.1", Port: srv.Port, Timeout: 100 });
+        s.OnConnected = () => { got.connected = true; };
+        s.OnError = (e) => { got.errors.push(e.Kind); };
+        s.Connect();
+        Network.Reach("127.0.0.1", srv.Port, { Timeout: 100 },
+                      (ok, why) => { got.reached = `${ok} ${why}`; });
+        const from = Date.now();
+        while (Date.now() - from < 250) { /* the program, busy */ }
+        until("a connection made while the program was busy is answered",
+              () => got.reached && (got.connected || got.errors.length), () => {
+            eq("...as connected", got.errors.join(",") || got.connected, true);
+            eq("...and as reachable", got.reached, "true ");
+            s.Close();
             srv.Stop();
         }, 600);
     }

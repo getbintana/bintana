@@ -22,6 +22,9 @@ three controls, a handler, a run -- and what got in the way.
 - **`ServerSocket.Timeout`**: a client has 30 seconds for its TLS handshake, or
   what you say, and `0` is forever as it was. One that connected and said nothing
   held its connection for good.
+- **A program that was busy when a `Timeout` passed no longer loses a connection
+  already made.** `Socket.Connect` failed with `Timeout`, and `Network.Reach`
+  said a host that answers does not.
 - **A `Socket` that only writes stays connected.** With no `OnData` and no `OnLine`
   it could be collected while open, and its `OnClosed` never came.
 - **`Stop`, a new `Uri` or a `Delete` while a clip is still starting no longer
@@ -645,6 +648,8 @@ three controls, a handler, a run -- and what got in the way.
 - **A warning from git no longer hides changed files** from *Changes*.
 - **Renaming a menu item moves its handler**, and renaming a control that is not
   saved yet moves its uses in the code.
+- **The form's grips follow its corner on a slow machine too.** They were placed
+  once, and stayed where the form had been if it was laid out later.
 - **The translation editor opens this project's catalogue**, not the last one's
   under the same name, and leaving a project asks about its unsaved work.
 - **Five ways to lose work are closed**: changing a form's `Arrangement` dropped

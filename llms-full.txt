@@ -5356,6 +5356,9 @@ instead of 0.3 went red again on 2026-12-23. **The clock is
 gone now**: the grandchild waits for a file the test makes once the end has been
 reported. So is `testHttpStream`'s, whose server sends the rest of its answer
 when it is asked to, and not 200 ms later. A longer delay only moves the bet.
+**A wait for a child to start or end is not a claim about speed**, though, and
+gets half a minute: `until`'s two seconds for a program on a pty were short on
+CI's runner (2026-12-23), and one that never ends is red all the same.
 The lesson is the same one: **find every clock a test depends on, not only the
 one it waits on.**
 
@@ -10073,7 +10076,7 @@ install are too short to be worth an interruption.
   a form the runtime accepts still opens. **The grips go on the corner that is
   drawn, not on the declared size**: contents that cannot get narrower keep the
   window bigger than asked, so `layoutFormHandles` reads the surface's
-  allocation plus `formInset()` and looks again after 40 ms until it stops
+  allocation plus `formInset()` and looks again (`settle`) until it stops
   changing (nothing announces that allocation). A test that sets a form size
   drives the grid's editor, not `setFormProperty`, which does not relayout the
   chrome by itself. A new form property that changes layout wants a line in
@@ -10085,6 +10088,11 @@ install are too short to be worth an interruption.
   remotes joined them: *is there anywhere to fetch from* reads `remoteNames`,
   which the last refresh worked out, and never `git remote`. The general shape:
   anything in `refresh()` must be a field somebody else filled.
+- **The chrome looks several times for a size that moved** (`Chrome.settle`: 30 ms
+  and doubling, five looks). Nothing raises an event for a rectangle that
+  changed, and the one look it had ran before the frame when the loop was held:
+  the grips stayed on the old corner for good (CI's sanitizer; reproduced by
+  holding the loop 150 ms after the edit, still wrong 8 s later).
 - **The form's resize grips encode the selection, and a tab just opened has no
   allocation to draw them on.** Grey while a control is selected, the selection's
   blue when the form is, and no line along the form's edge: always-blue grips made
@@ -14502,12 +14510,20 @@ each rule below; read it before changing a level.
   cancellable is the server's, so ending one client by it would end them all.
   The guard shuts the raw socket and the handshake fails by itself; the job's
   flag is what makes the error a `"Timeout"` and not the backend's *does not
-  speak TLS*. **It runs below the priority of a completion**: a loop held past
-  the deadline finds both due in one turn, and with the guard first the socket
-  was shut and then handed over as connected -- 27 of 61 with the loop held for
-  150 ms, none now. CI's sanitizer found it, the machine being slow enough. A
-  deadline set in the loop measures the loop too; **ask which source goes first
-  when both are ready**.
+  speak TLS*.
+- **Every deadline of a socket is confirmed before it acts**, as
+  `on_http_guard`'s is: `Socket.Timeout`, `ServerSocket.Timeout`
+  (`deadline_waits`) and `Network.Reach`. A loop held past the deadline finds it
+  and the finished connection due in one turn, and the deadline went first. On
+  the server the socket was shut and then handed over as connected, 27 of 61
+  with the loop held for 150 ms; on the client thirty connections of thirty,
+  already made, were a `Timeout`. CI's sanitizer found both, the machine being
+  slow enough. A confirmation that is itself 50 ms late found the loop held
+  again and is repeated, ten times at most. **The first fix was a lower priority
+  and it was wrong** (`ff9a6f50`, for a day): with a `Timer` of 0 ms in the
+  program a mute client was never let go, which is what the note above already
+  said about the idle. What it does not cover is a TLS client whose connection
+  is made in the grace: its handshake has what is left of it.
 - **An open connection holds itself, and a read in flight is not that.** A client
   `Socket` with no `OnData` starts no read, so nothing held it: collected while
   connected, with no `OnClosed` (`socket_hold`). It showed as a handshake that
@@ -18653,7 +18669,7 @@ and a TagLib wrapper worked through.
 # Testing
 
 ```sh
-./tests/run.sh                          # all seven projects, 13391 assertions
+./tests/run.sh                          # all seven projects, 13392 assertions
 ./tests/run.sh widgets                  # one project
 ./tests/run.sh widgets record           # one test of it
 ./tests/run.sh ide designer             # one project, stopping after a phase of it

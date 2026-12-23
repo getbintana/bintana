@@ -329,6 +329,7 @@ typedef struct {
     GCancellable *cancel;
     guint         timer;
     bool          timed_out;
+    bool          confirming;
 } ReachJob;
 
 static GList *reach_jobs;
@@ -393,6 +394,14 @@ static void reach_answer(ReachJob *job, bool ok, const GError *err)
 static gboolean on_reach_timeout(gpointer data)
 {
     ReachJob *job = data;
+
+    /* An answer that came while the program held the loop is read first:
+     * `on_http_guard`'s grace, and its reason. */
+    if (!job->confirming) {
+        job->confirming = true;
+        job->timer = g_timeout_add(100, on_reach_timeout, job);
+        return G_SOURCE_REMOVE;
+    }
     job->timer     = 0;
     job->timed_out = true;
     g_cancellable_cancel(job->cancel);   /* the completion answers */

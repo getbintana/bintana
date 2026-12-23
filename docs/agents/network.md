@@ -712,12 +712,20 @@ each rule below; read it before changing a level.
   cancellable is the server's, so ending one client by it would end them all.
   The guard shuts the raw socket and the handshake fails by itself; the job's
   flag is what makes the error a `"Timeout"` and not the backend's *does not
-  speak TLS*. **It runs below the priority of a completion**: a loop held past
-  the deadline finds both due in one turn, and with the guard first the socket
-  was shut and then handed over as connected -- 27 of 61 with the loop held for
-  150 ms, none now. CI's sanitizer found it, the machine being slow enough. A
-  deadline set in the loop measures the loop too; **ask which source goes first
-  when both are ready**.
+  speak TLS*.
+- **Every deadline of a socket is confirmed before it acts**, as
+  `on_http_guard`'s is: `Socket.Timeout`, `ServerSocket.Timeout`
+  (`deadline_waits`) and `Network.Reach`. A loop held past the deadline finds it
+  and the finished connection due in one turn, and the deadline went first. On
+  the server the socket was shut and then handed over as connected, 27 of 61
+  with the loop held for 150 ms; on the client thirty connections of thirty,
+  already made, were a `Timeout`. CI's sanitizer found both, the machine being
+  slow enough. A confirmation that is itself 50 ms late found the loop held
+  again and is repeated, ten times at most. **The first fix was a lower priority
+  and it was wrong** (`ff9a6f50`, for a day): with a `Timer` of 0 ms in the
+  program a mute client was never let go, which is what the note above already
+  said about the idle. What it does not cover is a TLS client whose connection
+  is made in the grace: its handshake has what is left of it.
 - **An open connection holds itself, and a read in flight is not that.** A client
   `Socket` with no `OnData` starts no read, so nothing held it: collected while
   connected, with no `OnClosed` (`socket_hold`). It showed as a handshake that

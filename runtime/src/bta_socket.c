@@ -60,6 +60,39 @@
 #define SOCKET_LINE_MAX (1024 * 1024)
 
 /*
+ * **A deadline that expires waits this long before it acts**, as
+ * `on_http_guard` does and for its reason. A loop the program held past the
+ * deadline finds it and the finished connection due in one turn, and the
+ * deadline went first: thirty connections of thirty, already made, were
+ * cancelled as timed out. **A delay and not a lower priority**, which was
+ * tried: a program with a `Timer` of 0 ms never gets that far down, and a
+ * client that said nothing was then never let go.
+ */
+#define DEADLINE_CONFIRM_MS 100
+/* A confirmation that is late itself found the loop held again, and is asked
+ * for once more -- this many times, so a program that never lets go still has
+ * its deadline. */
+#define DEADLINE_CONFIRMS   10
+
+typedef struct {
+    int    looks;
+    gint64 due;       /* when the confirmation under way was to run */
+} Deadline;
+
+/* Whether an expired deadline is to wait another DEADLINE_CONFIRM_MS. */
+static bool deadline_waits(Deadline *d)
+{
+    gint64 now = g_get_monotonic_time();
+
+    if (d->looks > 0 && (d->looks >= DEADLINE_CONFIRMS ||
+                         now - d->due < DEADLINE_CONFIRM_MS * 1000 / 2))
+        return false;
+    d->looks++;
+    d->due = now + DEADLINE_CONFIRM_MS * 1000;
+    return true;
+}
+
+/*
  * **What a Unix socket can name: `sun_path` less its NUL, 107 bytes on
  * Linux.** GLib cuts a longer path to fit and says nothing, so a server
  * bound a socket somewhere else than its path and a second one was told
@@ -156,6 +189,7 @@ struct SocketData {
     bool        in_live;
     bool        closed_emitted;
     bool        timed_out;
+    Deadline    deadline;
     bool        reading;
     bool        writing;
 
@@ -261,6 +295,7 @@ typedef struct {
     guint      epoch;         /* TLS client: the connection it is for */
     guint      timeout_id;    /* TLS server: the handshake's guard */
     bool       timed_out;
+    Deadline   deadline;
 } SocketJob;
 
 static GList     *socket_jobs;
@@ -861,6 +896,10 @@ static gboolean on_connect_timeout(gpointer data)
 {
     SocketData *s = data;
 
+    if (deadline_waits(&s->deadline)) {
+        s->timeout_id = g_timeout_add(DEADLINE_CONFIRM_MS, on_connect_timeout, s);
+        return G_SOURCE_REMOVE;
+    }
     s->timeout_id = 0;
     s->timed_out  = true;
     if (s->cancel)
@@ -1049,14 +1088,16 @@ static void server_fail(ServerData *s, const GError *err, bool timed_out)
  * none. The raw socket is shut and the handshake ends by itself, in
  * `on_tls_handshake`: the server's cancellable is every client's.
  *
- * **Below the priority of a completion**, which goes first when a loop that was
- * held finds both due: the client did its part in time, and it was the program
- * that did not look.
+ * It confirms first; see DEADLINE_CONFIRM_MS.
  */
 static gboolean on_handshake_timeout(gpointer data)
 {
     SocketJob *j = data;
 
+    if (deadline_waits(&j->deadline)) {
+        j->timeout_id = g_timeout_add(DEADLINE_CONFIRM_MS, on_handshake_timeout, j);
+        return G_SOURCE_REMOVE;
+    }
     j->timeout_id = 0;
     j->timed_out  = true;
     g_socket_shutdown(g_socket_connection_get_socket(j->conn), TRUE, TRUE, NULL);
@@ -1073,7 +1114,8 @@ static void on_tls_handshake(GObject *src, GAsyncResult *res, gpointer data)
         SocketData *s = j->owner;
         bool        stale = j->epoch != s->epoch;
 
-        if (!ok || stale || s->state != SOCKET_CONNECTING) {
+        /* Done and cancelled in one turn is cancelled: its reads would be. */
+        if (!ok || stale || s->timed_out || s->state != SOCKET_CONNECTING) {
             if (!stale && s->state == SOCKET_CONNECTING)
                 socket_fail(s, err, s->timed_out);
             g_clear_error(&err);
@@ -1246,8 +1288,7 @@ static void on_accept(GObject *src, GAsyncResult *res, gpointer data)
         tj->conn   = conn;
         tj->stream = tls;
         if (s->timeout > 0)
-            tj->timeout_id = g_timeout_add_full(G_PRIORITY_DEFAULT_IDLE, (guint)s->timeout,
-                                                on_handshake_timeout, tj, NULL);
+            tj->timeout_id = g_timeout_add((guint)s->timeout, on_handshake_timeout, tj);
         g_tls_connection_handshake_async(G_TLS_CONNECTION(tls), G_PRIORITY_DEFAULT,
                                          s->cancel, on_tls_handshake, tj);
         if (s->listening)
@@ -2257,6 +2298,7 @@ static JSValue socket_connect(JSContext *ctx, JSValueConst this_val,
     s->epoch++;
     s->closed_emitted = false;
     s->timed_out      = false;
+    s->deadline       = (Deadline){ 0 };
     s->state          = SOCKET_CONNECTING;
     s->cancel         = g_cancellable_new();
     s->client         = g_socket_client_new();
