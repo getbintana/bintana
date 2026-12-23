@@ -830,7 +830,7 @@ const TESTS = [
     /* Async: an open connection is in use, whatever the program still holds. */
     "OpenHoldsItself",
     "ExecNotUtf8", "TaskFlood", "TaskStopAgain", "TableSelectClears",
-    
+    "CloseInOpen",
     /* Async: a server that requires a client certificate, and the client that
      * presents one. */
     "HttpServerMtls",
@@ -36256,6 +36256,37 @@ function Main() {
                   Date.now() - from < 4000 * SLOW, Date.now() - from);
             for (const t of [cancelled, twice, later]) t.Stop({ KillAfter: 0 });
         }, 400);
+    }
+
+    /* `Close()` in `Form_Open`: "cannot read the file" and leave. The window was
+     * not realized, so the call was lost and the form opened. */
+    testCloseInOpen() {
+        class Leaves extends Form {
+            Form_Open()  { this.order = "open"; this.Close(); this.order += " after"; }
+            Form_Close() { this.order += " close"; return this.stay; }
+        }
+        const gone = new Leaves();
+        gone.Show();
+        eq("a form closed from its Open hears Form_Close, after it",
+           gone.order, "open after close");
+        eq("...and is not shown", gone.Visible, false);
+
+        const stays = new Leaves();
+        stays.stay = true;
+        stays.Show();
+        eq("one whose Form_Close refuses is shown", stays.Visible, true);
+        stays.stay = false;
+        stays.Close();
+        eq("...and closes when it lets it", stays.Visible, false);
+
+        const hides = new Leaves();
+        hides.HideOnClose = true;
+        hides.Show();
+        eq("one that hides on close is not shown either", hides.Visible, false);
+        hides.Show();
+        eq("...and can be, later", hides.Visible, true);
+        hides.HideOnClose = false;
+        hides.Close();
     }
 
     /*

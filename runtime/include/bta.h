@@ -309,6 +309,8 @@ struct BtaWidget {
     bool       designing;
     bool       is_form;
     bool       opened;  /* forms: has Form_Open already fired? */
+    bool       opening;     /* forms: it is running now */
+    bool       close_asked; /* forms: and it said Close() (see form_show) */
     /* Forms: the window was destroyed by an allowed close, so `Show` can
      * never present it again (see HideOnClose) and must not take a keepalive
      * that nothing will ever release.  False under HideOnClose, which hides

@@ -251,9 +251,11 @@ static gboolean on_close_request(GtkWindow *win, gpointer user_data)
      */
     if (!stay) {
         /* Before the drop: the size is the form's last word, and a window
-         * put away by `HideOnClose` is remembered the same as one closed. */
+         * put away by `HideOnClose` is remembered the same as one closed. One
+         * closed from its `Form_Open` had no size to remember. */
         form_stop_parts(w);
-        form_remember(w, "save", 0, 0);
+        if (!w->close_asked)
+            form_remember(w, "save", 0, 0);
         form_drop(w);
         if (!gtk_window_get_hide_on_close(win))
             w->closed = true;
@@ -720,7 +722,24 @@ static JSValue form_show(JSContext *ctx, JSValueConst this_val,
         /* Before `Form_Open`, so a handler that sizes the window itself has
          * the last word over what was remembered. */
         form_remember(w, "restore", 0, 0);
+        w->opening = true;
         bta_emit(w, "Open", 0, NULL);
+        w->opening = false;
+
+        /*
+         * **`Close()` in the handler closes the form**, which has not been on
+         * screen: `gtk_window_close` does nothing to a window that is not
+         * realized, so the call was lost and the form opened anyway. Realized
+         * and not presented, it goes the way of any other close, and one that
+         * `Form_Close` vetoes is shown.
+         */
+        if (w->close_asked) {
+            gtk_widget_realize(w->gtk);
+            gtk_window_close(window);
+            w->close_asked = false;
+            if (w->closed || JS_IsUndefined(w->held))
+                return JS_UNDEFINED;
+        }
     }
 
     /* After the Open handler, not before: a form that builds its own buttons
@@ -737,7 +756,11 @@ static JSValue form_close(JSContext *ctx, JSValueConst this_val,
     BtaWidget *w = bta_this(ctx, this_val);
     if (!w)
         return JS_EXCEPTION;
-    gtk_window_close(GTK_WINDOW(w->gtk));
+    /* Inside `Form_Open` there is no window to close yet: `form_show` does. */
+    if (w->opening)
+        w->close_asked = true;
+    else
+        gtk_window_close(GTK_WINDOW(w->gtk));
     return JS_UNDEFINED;
 }
 
@@ -1116,7 +1139,9 @@ static const JSCFunctionListEntry form_props[] = {
     JS_CFUNC_DEF("Show",   0, form_show),
     /* Close()
      *   closes it, through `Form_Close`, which may refuse. The runtime's
-     *   claim on the form ends here, and on `HideOnClose` when it is put away
+     *   claim on the form ends here, and on `HideOnClose` when it is put away.
+     *   Called in `Form_Open`, the form is closed when that returns and is
+     *   never on screen
      */
     JS_CFUNC_DEF("Close",  0, form_close),
     /* Center()
