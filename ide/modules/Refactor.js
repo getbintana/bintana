@@ -268,6 +268,7 @@ export class Refactor {
 
         let moved = 0;
         this.ide.tabs.rewriteSource(file, (text) => {
+            if (text !== source) return text;      /* see `replaceRows` */
             const done = this.replaceRows(text, word, to, rows);
             moved = done.moved;
             return done.text;
@@ -275,7 +276,16 @@ export class Refactor {
         return { Moved: moved, Files: [file] };
     }
 
-    /* The occurrences at these offsets, and only these, replaced. */
+    /*
+     * The occurrences at these offsets, and only these, replaced.
+     *
+     * **The offsets belong to one text**, the one `sourceOf` answered: the
+     * editor's while the file is open. `rewriteSource` applies a change to the
+     * file on disk as well, and with unsaved edits that is another text -- the
+     * same offsets wrote the new name over whatever sat there. So the callers
+     * leave a text that is not theirs alone: the rename is then one more unsaved
+     * edit of that tab, and the file on disk still agrees with itself.
+     */
     replaceRows(source, word, to, rows) {
         let out = "", at = 0, moved = 0;
 
@@ -440,6 +450,7 @@ export class Refactor {
 
         let moved = 0;
         this.ide.tabs.rewriteSource(decl.File, (text) => {
+            if (text !== source) return text;      /* see `replaceRows` */
             const done = this.replaceRows(text, word, to, selected);
             moved = done.moved;
             return done.text;

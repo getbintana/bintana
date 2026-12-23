@@ -16292,7 +16292,33 @@ function* p_refs(ide) {
               File.Load(Path.Join(TMP, "RefL.js")).includes("let acc2 = base + count;"));
     }
     if (RefsForm.open) RefsForm.open.Close();
-    ide.tabs.closeByName("RefL.js", true);
+
+    /* **With something typed and not saved, the file is not the editor's
+     * text**: the offsets of one were applied to the other, and the disk was
+     * left with the new name written over whatever sat there. */
+    for (const [name, word, to, spot] of [["RefL.js", "acc2", "acc3", "acc2"],
+                                          ["RefD.js", "sum", "grand", "this.sum"]]) {
+        const disk = Path.Join(TMP, name);
+        ide.openInTab(name);
+        yield* settled(ide);
+        const before = File.Load(disk);
+        ide.Editor.Text = `// typed, not saved\n${before}`;
+        yield* settled(ide);
+
+        const live = ide.refactor.rename(word, to, {
+            file: name, at: ide.Editor.Text.indexOf(spot),
+        });
+        eq(`${name}: a rename over unsaved text moves its uses`, live.Moved, 3);
+        eq("...and leaves the file on disk as it was", File.Load(disk), before);
+        check("...with the new name in the editor",
+              ide.Editor.Text.startsWith("// typed, not saved\n") &&
+              ide.Editor.Text.includes(to), ide.Editor.Text);
+        check("...which still says it is unsaved", ide.tabs.dirtyNames().includes(name));
+        ide.save();
+        yield* settled(ide);
+        eq("...and saves whole", File.Load(disk), ide.Editor.Text);
+        ide.tabs.closeByName(name, true);
+    }
 
     /* Nothing planted outlives its phase, tabs included. */
     ide.tabs.closeByName("RefM.js", true);

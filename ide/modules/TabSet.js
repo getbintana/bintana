@@ -1376,7 +1376,9 @@ export class TabSet {
         const next = change(text);
         if (next === text) return;
 
-        const dirty = this.liveDirty(state);
+        /* A change the file did not take leaves the tab with something to save,
+         * whatever it was before. */
+        const dirty = this.liveDirty(state) || next !== state.onDisk;
         const line  = editor.Line;
 
         editor.Text     = next;
