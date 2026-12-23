@@ -1163,7 +1163,7 @@ static void serial_gc_mark(JSRuntime *rt, JSValueConst v, JS_MarkFunc *mark)
 
     if (!s)
         return;
-    JS_MarkValue(rt, s->keep, mark);
+    /* `keep` is not reported: an open port is in use whatever the program holds. */
     JS_MarkValue(rt, s->on_data, mark);
     JS_MarkValue(rt, s->on_line, mark);
     JS_MarkValue(rt, s->on_error, mark);

@@ -593,8 +593,14 @@ each rule below; read it before changing a level.
   `JSValue` when it returns; the first version therefore finalized the client,
   which removed it from `Count`, and the program was left with a connection the
   server had already closed. Each accepted socket holds `keep`, a strong
-  reference to its own wrapper, and the server's `gc_mark` marks it; `Close`
-  and `Stop` drop it last. Freeing that reference can be what finalizes the
+  reference to its own wrapper; `Close` and `Stop` drop it last.
+  **Neither `gc_mark` reports it** (2026-12-23). The server used to mark each
+  `c->self`, a value its list never counted, and the collector died on the
+  first server that only wrote (`JS_REF_COUNT(p) > 0`); and a `keep` that is
+  reported is an ordinary cycle, so an open `UdpSocket`, `WebSocket` client or
+  port nobody else held was collected, in silence. Unreported it is a root,
+  which is what *an open connection keeps itself alive* means, and the live
+  lists are what teardown closes them from. Freeing that reference can be what finalizes the
   wrapper, so `socket_close_full` clears `keep` **before** `JS_FreeValue` and
   touches nothing after it.
 - **`g_socket_listener_close` before dropping the listener.** The accept in

@@ -2997,7 +2997,8 @@ static void socket_gc_mark(JSRuntime *rt, JSValueConst v, JS_MarkFunc *mark)
 
     if (!s)
         return;
-    JS_MarkValue(rt, s->keep, mark);
+    /* `keep` is deliberately not reported: it is what says the open connection
+     * is in use, and a cycle through it would be the collector's to break. */
     JS_MarkValue(rt, s->on_connected, mark);
     JS_MarkValue(rt, s->on_data, mark);
     JS_MarkValue(rt, s->on_line, mark);
@@ -3034,18 +3035,10 @@ static void server_gc_mark(JSRuntime *rt, JSValueConst v, JS_MarkFunc *mark)
         return;
     JS_MarkValue(rt, s->on_connection, mark);
     JS_MarkValue(rt, s->on_error, mark);
-    /* The server owns its connections.  The list is `SocketData *` and not
-     * `JSValue`, but a wrapper only in it must still be reachable: without
-     * this mark the collector is free to take an accepted client between
-     * `OnConnection` and the handler that would have kept it, close it in its
-     * finalizer, and leave `Count` at zero while the program still talks to
-     * it. */
-    for (guint i = 0; s->clients && i < s->clients->len; i++) {
-        SocketData *c = g_ptr_array_index(s->clients, i);
-
-        if (c)
-            JS_MarkValue(rt, c->self, mark);
-    }
+    /* **Not `clients`.** The list holds `SocketData *` and no reference, and
+     * marking a value nobody counted takes one off that was never put on: a
+     * server that only writes died in the collector (`JS_REF_COUNT(p) > 0`).
+     * What keeps an accepted client alive is its own `keep`. */
 }
 
 static const JSClassDef socket_def = {
@@ -3081,7 +3074,7 @@ static void udp_gc_mark(JSRuntime *rt, JSValueConst v, JS_MarkFunc *mark)
 
     if (!s)
         return;
-    JS_MarkValue(rt, s->keep, mark);
+    /* `keep` is not reported, as in `socket_gc_mark`. */
     JS_MarkValue(rt, s->on_data, mark);
     JS_MarkValue(rt, s->on_error, mark);
 }

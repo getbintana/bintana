@@ -5735,7 +5735,8 @@ static void websocket_gc_mark(JSRuntime *rt, JSValueConst v, JS_MarkFunc *mark)
 
     if (!w)
         return;
-    JS_MarkValue(rt, w->keep, mark);
+    /* `keep` is not reported: an open client is in use whatever the program still
+     * holds, and reported it was a cycle the collector closed in silence. */
     JS_MarkValue(rt, w->on_open, mark);
     JS_MarkValue(rt, w->on_message, mark);
     JS_MarkValue(rt, w->on_closed, mark);

@@ -824,6 +824,8 @@ const TESTS = [
     "HttpServerWebSocket",
     /* Async: an upgrade to a server its handler dropped is refused. */
     "HttpServerWebSocketDropped",
+    /* Async: an open connection is in use, whatever the program still holds. */
+    "OpenHoldsItself",
     /* Async: a server that requires a client certificate, and the client that
      * presents one. */
     "HttpServerMtls",
@@ -36017,6 +36019,72 @@ function Main() {
                 done(`good websocket closed ${code}`);
         };
         good.Open();
+    }
+
+    /*
+     * **An open connection keeps itself alive**, with nobody holding it, across
+     * a collection. Its reference to itself was reported to the collector, which
+     * made it a cycle like any other; and a `ServerSocket` reported clients it
+     * did not count, which was a crash on the first server that only writes.
+     */
+    testOpenHoldsItself() {
+        const got = { udp: [], tcp: [], ws: [] };
+        /* Cycles, and enough of them that the collector runs: it has no verb. */
+        const collect = () => {
+            for (let i = 0; i < 200000; i++) { const a = {}; a.b = { a }; }
+        };
+
+        /* Each in a function of its own, so nothing here holds what it opens. */
+        const bind = () => {
+            const u = new UdpSocket({ Port: 0 });
+            u.OnData = (d) => { got.udp.push(d.ToText()); if (d.ToText() === "two") u.Close(); };
+            u.Bind();
+            return u.Port;
+        };
+        const port   = bind();
+        const sender = new UdpSocket();
+
+        const tcp = new ServerSocket({ Host: "local", Port: 0 });
+        tcp.OnConnection = (c) => { got.client = c; c.Write("one\n"); };
+        tcp.Listen();
+        const me = new Socket({ Host: "127.0.0.1", Port: tcp.Port, Line: true });
+        me.OnLine = (l) => got.tcp.push(l);
+        me.Connect();
+
+        let web = null;
+        try { web = Http.Server({ Port: 0 }); } catch (e) { /* no libsoup */ }
+        if (web) {
+            web.WebSocket = (ws) => { got.peer = ws; ws.Send("one"); };
+            web.Start();
+            const open = () => {
+                const ws = new WebSocket({ Url: `ws://127.0.0.1:${web.Port}/` });
+                ws.OnMessage = (b) => got.ws.push(b.ToText());
+                ws.Open();
+            };
+            open();
+        }
+
+        sender.Send("one", "127.0.0.1", port);
+        until("the three connections are open",
+              () => got.udp.length && got.tcp.length && (!web || got.ws.length), () => {
+            collect();
+            eq("a server that only writes survives a collection", tcp.Count, 1);
+            Timer.After(50, () => {
+                sender.Send("two", "127.0.0.1", port);
+                got.client.Write("two\n");
+                if (web) got.peer.Send("two");
+            });
+            until("and all three still answer after it",
+                  () => got.udp.length > 1 && got.tcp.length > 1 &&
+                        (!web || got.ws.length > 1), () => {
+                eq("the datagrams", got.udp.join(","), "one,two");
+                eq("the lines", got.tcp.join(","), "one,two");
+                if (web) eq("the messages", got.ws.join(","), "one,two");
+                me.Close();
+                tcp.Stop();
+                if (web) web.Stop();
+            });
+        });
     }
 
     /*
