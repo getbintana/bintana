@@ -36166,8 +36166,37 @@ function Main() {
                     eq("...what was written", got.said, "still here");
                     good.Close();
                     srv.Stop();
+                    this.busyHandshake(tls);
                 }, 600);
             }, 600);
+        }, 600);
+    }
+
+    /* The deadline is the client's and not the program's: with the loop held
+     * past it at every turn, clients that did their part are let in, and what
+     * is written to them arrives. They were refused, or handed over shut. */
+    busyHandshake(tls) {
+        const got = { inside: 0, said: 0, errors: 0 };
+        const srv = new ServerSocket({ Host: "local", Port: 0, Tls: tls, Timeout: 20 });
+        srv.OnConnection = (c) => { got.inside++; c.Write("x"); };
+        srv.OnError = () => { got.errors++; };
+        srv.Listen();
+        const busy = Timer.Every(1, () => {
+            const from = Date.now();
+            while (Date.now() - from < 30) { /* the program, busy */ }
+        });
+        for (let i = 0; i < 3; i++) {
+            const s = new Socket({ Host: "127.0.0.1", Port: srv.Port, Tls: { Cert: tls.Cert },
+                                   Timeout: LOOPBACK });
+            s.OnData = () => { got.said++; };
+            s.OnError = () => {};
+            s.Connect();
+        }
+        until("three clients of a busy listener are answered",
+              () => got.said === 3 || got.errors, () => {
+            busy.Stop();
+            eq("...all let in, and none refused", `${got.inside} ${got.errors}`, "3 0");
+            srv.Stop();
         }, 600);
     }
 

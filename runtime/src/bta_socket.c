@@ -1048,6 +1048,10 @@ static void server_fail(ServerData *s, const GError *err, bool timed_out)
  * for as long as it liked, and a few hundred of them left the listener with
  * none. The raw socket is shut and the handshake ends by itself, in
  * `on_tls_handshake`: the server's cancellable is every client's.
+ *
+ * **Below the priority of a completion**, which goes first when a loop that was
+ * held finds both due: the client did its part in time, and it was the program
+ * that did not look.
  */
 static gboolean on_handshake_timeout(gpointer data)
 {
@@ -1110,7 +1114,9 @@ static void on_tls_handshake(GObject *src, GAsyncResult *res, gpointer data)
     {
         ServerData *s = j->owner;
 
-        if (!ok) {
+        /* Done and shut in the same turn is shut: handed over, it was a client
+         * the program could write to and nobody would hear. */
+        if (!ok || j->timed_out) {
             if (s->listening)
                 server_fail(s, err, j->timed_out);
             g_clear_error(&err);
@@ -1240,7 +1246,8 @@ static void on_accept(GObject *src, GAsyncResult *res, gpointer data)
         tj->conn   = conn;
         tj->stream = tls;
         if (s->timeout > 0)
-            tj->timeout_id = g_timeout_add((guint)s->timeout, on_handshake_timeout, tj);
+            tj->timeout_id = g_timeout_add_full(G_PRIORITY_DEFAULT_IDLE, (guint)s->timeout,
+                                                on_handshake_timeout, tj, NULL);
         g_tls_connection_handshake_async(G_TLS_CONNECTION(tls), G_PRIORITY_DEFAULT,
                                          s->cancel, on_tls_handshake, tj);
         if (s->listening)

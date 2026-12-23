@@ -712,7 +712,12 @@ each rule below; read it before changing a level.
   cancellable is the server's, so ending one client by it would end them all.
   The guard shuts the raw socket and the handshake fails by itself; the job's
   flag is what makes the error a `"Timeout"` and not the backend's *does not
-  speak TLS*.
+  speak TLS*. **It runs below the priority of a completion**: a loop held past
+  the deadline finds both due in one turn, and with the guard first the socket
+  was shut and then handed over as connected -- 27 of 61 with the loop held for
+  150 ms, none now. CI's sanitizer found it, the machine being slow enough. A
+  deadline set in the loop measures the loop too; **ask which source goes first
+  when both are ready**.
 - **An open connection holds itself, and a read in flight is not that.** A client
   `Socket` with no `OnData` starts no read, so nothing held it: collected while
   connected, with no `OnClosed` (`socket_hold`). It showed as a handshake that
