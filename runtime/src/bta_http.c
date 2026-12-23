@@ -5149,19 +5149,23 @@ static JSValue websocket_error_object(JSContext *ctx, const char *kind,
 static void websocket_emit(WebSocketData *w, JSValueConst fn, int argc,
                            JSValueConst *argv)
 {
-    if (!JS_IsFunction(w->ctx, fn))
+    /* Taken first: a handler that stops its server drops the array's reference,
+     * and then `self` is the last one -- `w` is gone once it is let go. */
+    JSContext *ctx = w->ctx;
+
+    if (!JS_IsFunction(ctx, fn))
         return;
 
-    JSValue self = JS_DupValue(w->ctx, w->self);
-    JSValue call = JS_DupValue(w->ctx, fn);
-    JSValue r    = JS_Call(w->ctx, call, self, argc, argv);
+    JSValue self = JS_DupValue(ctx, w->self);
+    JSValue call = JS_DupValue(ctx, fn);
+    JSValue r    = JS_Call(ctx, call, self, argc, argv);
 
     if (JS_IsException(r))
-        bta_dump_error(w->ctx);
-    JS_FreeValue(w->ctx, r);
-    JS_FreeValue(w->ctx, call);
-    JS_FreeValue(w->ctx, self);
-    bta_drain_jobs(JS_GetRuntime(w->ctx));
+        bta_dump_error(ctx);
+    JS_FreeValue(ctx, r);
+    JS_FreeValue(ctx, call);
+    JS_FreeValue(ctx, self);
+    bta_drain_jobs(JS_GetRuntime(ctx));
 }
 
 static void websocket_server_remove(WebSocketData *w)
@@ -5252,15 +5256,16 @@ static void on_ws_message(SoupWebsocketConnection *conn, gint type,
     WebSocketData *w = data;
     gsize          len = 0;
     const void    *bytes = g_bytes_get_data(message, &len);
-    JSValue        b = bta_bytes_new(w->ctx, bytes, len);
+    JSContext     *ctx = w->ctx;       /* `w` may not survive the handler */
+    JSValue        b = bta_bytes_new(ctx, bytes, len);
     JSValue        argv[2];
 
     if (JS_IsException(b))
         return;
     argv[0] = b;
-    argv[1] = JS_NewBool(w->ctx, type == SOUP_WEBSOCKET_DATA_TEXT);
+    argv[1] = JS_NewBool(ctx, type == SOUP_WEBSOCKET_DATA_TEXT);
     websocket_emit(w, w->on_message, 2, argv);
-    JS_FreeValue(w->ctx, b);
+    JS_FreeValue(ctx, b);
 }
 
 static void on_ws_error(SoupWebsocketConnection *conn, GError *err, gpointer data)
@@ -5282,12 +5287,13 @@ static void on_ws_error(SoupWebsocketConnection *conn, GError *err, gpointer dat
          soup_websocket_connection_get_close_code(conn) != 0))
         return;
 
-    char   *text = websocket_error_text(err, w->url, 0);
-    JSValue e    = websocket_error_object(w->ctx, websocket_kind_for(err), text, 0);
+    JSContext *ctx  = w->ctx;          /* `w` may not survive the handler */
+    char      *text = websocket_error_text(err, w->url, 0);
+    JSValue    e    = websocket_error_object(ctx, websocket_kind_for(err), text, 0);
 
     g_free(text);
     websocket_emit(w, w->on_error, 1, &e);
-    JS_FreeValue(w->ctx, e);
+    JS_FreeValue(ctx, e);
 }
 
 static void on_ws_closed(SoupWebsocketConnection *conn, gpointer data)
@@ -5962,25 +5968,33 @@ static void on_server_websocket(SoupServer *server, SoupServerMessage *msg,
                                 gpointer data)
 {
     HttpServerData *s = data;
+    JSContext *ctx = s->ctx;
     JSValue ws, fn, r;
 
-    if (!JS_IsFunction(s->ctx, s->ws_handler)) {
+    if (!JS_IsFunction(ctx, s->ws_handler)) {
         soup_websocket_connection_close(conn, 1000, "");
         return;
     }
     if (s->ws_keepalive > 0)
         soup_websocket_connection_set_keepalive_interval(conn, s->ws_keepalive);
-    ws = websocket_server_new(s->ctx, s, conn, path, msg);
+    ws = websocket_server_new(ctx, s, conn, path, msg);
     if (JS_IsException(ws))
         return;
-    fn = JS_DupValue(s->ctx, s->ws_handler);
-    r = JS_Call(s->ctx, fn, JS_UNDEFINED, 1, &ws);
+    fn = JS_DupValue(ctx, s->ws_handler);
+    /* The handler may let go of the server, or stop it, inside soup's own call:
+     * counted as `on_server_request` counts itself, so the struct and the
+     * `SoupServer` both last until this returns. */
+    s->in_handler++;
+    r = JS_Call(ctx, fn, JS_UNDEFINED, 1, &ws);
     if (JS_IsException(r))
-        bta_dump_error(s->ctx);
-    JS_FreeValue(s->ctx, r);
-    JS_FreeValue(s->ctx, fn);
-    JS_FreeValue(s->ctx, ws);
-    bta_drain_jobs(JS_GetRuntime(s->ctx));
+        bta_dump_error(ctx);
+    JS_FreeValue(ctx, r);
+    JS_FreeValue(ctx, fn);
+    JS_FreeValue(ctx, ws);
+    bta_drain_jobs(JS_GetRuntime(ctx));
+    s->in_handler--;
+    if (s->finalized && s->in_handler == 0)
+        g_free(s);
 }
 
 static JSClassID http_server_class_id;

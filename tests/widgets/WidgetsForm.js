@@ -824,6 +824,9 @@ const TESTS = [
     "HttpServerWebSocket",
     /* Async: an upgrade to a server its handler dropped is refused. */
     "HttpServerWebSocketDropped",
+    /* Async: `Allow` with no Request handler, and a WebSocket handler that ends
+     * its own server. */
+    "HttpServerWebSocketEnds",
     /* Async: an open connection is in use, whatever the program still holds. */
     "OpenHoldsItself",
     /* Async: a server that requires a client certificate, and the client that
@@ -36019,6 +36022,39 @@ function Main() {
                 done(`good websocket closed ${code}`);
         };
         good.Open();
+    }
+
+    /* A connection's handler that stops the server, and a server's that lets go
+     * of it: both freed what the C read on the way out, which only
+     * `tests/asan.sh` says out loud. */
+    testHttpServerWebSocketEnds() {
+        let srv = null, lone = null;
+        try {
+            srv  = Http.Server({ Port: 0 });
+            lone = Http.Server({ Port: 0 });
+        } catch (e) { return; }                                    /* no libsoup */
+
+        const got = {};
+        srv.WebSocket = (ws) => { ws.OnMessage = () => { got.asked = true; srv.Stop(); }; };
+        srv.Start();
+        const ws = new WebSocket({ Url: `ws://127.0.0.1:${srv.Port}/` });
+        ws.OnOpen   = () => ws.Send("stop");
+        ws.OnClosed = () => { got.closed = true; };
+        ws.Open();
+
+        lone.WebSocket = () => { lone = null; got.dropped = true; };
+        lone.Start();
+        const other = new WebSocket({ Url: `ws://127.0.0.1:${lone.Port}/` });
+        other.OnClosed = () => { got.otherClosed = true; };
+        other.OnError  = () => { got.otherClosed = true; };
+        other.Open();
+
+        until("a WebSocket handler ends its own server",
+              () => got.closed && got.otherClosed, () => {
+            check("the handler that stopped it ran", got.asked);
+            eq("...and it is stopped", srv.Running, false);
+            check("the handler that dropped its server ran", got.dropped);
+        }, 600);
     }
 
     /*
