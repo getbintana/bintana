@@ -7415,6 +7415,11 @@ static JSValue table_get_selection(JSContext *ctx, JSValueConst this_val)
  * and the swap has to carry the handler with it, or a table that changes mode
  * stops reporting Select.
  */
+static gboolean table_model_let_go(gpointer data)
+{
+    return G_SOURCE_REMOVE;              /* the notify is what drops it */
+}
+
 static void table_use_model(BtaWidget *w, GListModel *model)
 {
     TableState        *st  = table_state(w);
@@ -7458,7 +7463,26 @@ static void table_use_model(BtaWidget *w, GListModel *model)
         }
     }
 
+    /*
+     * **The old one lasts until the loop is back**, because this can be running
+     * inside it: a `Select` handler that clears a tree or an on-demand table
+     * swaps the model while GTK is still in that model's own `select_item`,
+     * which goes on to notify on it -- freed, and the process with it. Emptied
+     * once the view has let go, so that what it wraps is not kept, nor asked
+     * for the children of rows that are not a tree's any more.
+     */
+    if (old)
+        g_object_ref(old);
+
     gtk_column_view_set_model(GTK_COLUMN_VIEW(w->inner), sel);
+
+    if (old) {
+        if (GTK_IS_SINGLE_SELECTION(old))
+            gtk_single_selection_set_model(GTK_SINGLE_SELECTION(old), NULL);
+        else if (GTK_IS_MULTI_SELECTION(old))
+            gtk_multi_selection_set_model(GTK_MULTI_SELECTION(old), NULL);
+        g_idle_add_full(G_PRIORITY_DEFAULT, table_model_let_go, old, g_object_unref);
+    }
     g_signal_connect(sel, "selection-changed",
                      G_CALLBACK(on_selection_changed), w);
     bta_widget_watch(w, sel);

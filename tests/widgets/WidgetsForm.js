@@ -829,6 +829,7 @@ const TESTS = [
     "HttpServerWebSocketAllow", "HttpServerWebSocketEnds",
     /* Async: an open connection is in use, whatever the program still holds. */
     "OpenHoldsItself",
+    "TableSelectClears",
     /* Async: a server that requires a client certificate, and the client that
      * presents one. */
     "HttpServerMtls",
@@ -36159,6 +36160,40 @@ function Main() {
                 if (web) web.Stop();
             });
         });
+    }
+
+    /*
+     * A `Select` handler that empties the table is a drill-down. For a tree and
+     * an on-demand table that swaps the model GTK is still selecting in, which
+     * was freed under it: one click ended the program.
+     */
+    testTableSelectClears() {
+        for (const multi of [false, true]) {
+            const t = new TableView();
+            this.Fixed1.Add(t);
+            t.Name = "Drill";
+            t.Columns = [{ Text: "N" }];
+            t.MultiSelect = multi;
+
+            let level = 0;
+            const fill = () => {
+                for (let i = 0; i < 20; i++) t.Add([`${level}.${i}`], { Key: `${level}.${i}` });
+            };
+            fill();
+            this.Drill_Select = () => { level++; t.Clear(); fill(); };
+            for (let i = 0; i < 40; i++) t.Index = 3;
+            check(`a tree refilled from its own Select, MultiSelect ${multi}`,
+                  level >= 40 && t.Count === 20, `${level} ${t.Count}`);
+
+            this.Drill_Select = () => { level++; t.Clear(); t.Add(["flat"]); };
+            this.Drill_Data   = (row) => String(row);
+            for (let i = 0; i < 40; i++) { t.Clear(); t.Count = 50; t.Index = 3; }
+            eq("...and an on-demand one emptied from it", t.Count, 1);
+
+            delete this.Drill_Select;
+            delete this.Drill_Data;
+            t.Delete();
+        }
     }
 
     /*

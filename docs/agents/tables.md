@@ -123,6 +123,16 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   click. Context belongs in the event's answer (`{ enabled: … }`), which is the
   same rule `Sort` already states for sorting.
 
+## The old model outlives the swap
+
+`table_use_model` can run **inside** the model it replaces: `Clear()` leaves a
+tree or an on-demand table by swapping it, and a `Select` handler that clears is
+a drill-down, called from GTK's own `select_item`. The view held the last
+reference, so GTK went on to notify on freed memory and one click ended the
+program. The old selection is held to the next turn of the loop -- and
+**emptied** (`set_model(NULL)`) as soon as the view lets go, since a tree model
+that stays connected asks a flat row for its children (2026-12-23).
+
 ## A link in a TableView cell
 
 `Columns[].Link: true` makes a column's cells `GtkLabel`s holding a markup link
