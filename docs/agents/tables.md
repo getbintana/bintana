@@ -697,3 +697,28 @@ rows were 390 of the 480 ms grouping 2000 rows.
 the rows nest and fold, with no arrow and no indent. The grid's scrolling half
 uses it: with the outline, its first column's dates were indented and cut, and
 an arrow sat there that folded nothing the frozen half's did not already.
+
+## What a row's change costs (2026-12-23)
+
+- **GTK answers any `items-changed` by walking every row it has**, one row or
+  all of them, so whatever tells a store once per row is quadratic. Measured,
+  before and after:
+
+  | what | before | after |
+  |---|---|---|
+  | `SetCell` over 20 000 rows | 2836 ms | 11 ms |
+  | `SetCell` x100, tree of 8000, all selected | 23 879 ms | under 1 ms |
+  | `Selection` with a filter hiding half of 20 000 | 1333 ms | 2 ms |
+  | `DataGrid`, 10 000 rows, `SetCell` x100 | 590 ms | under 1 ms |
+  | `DataGrid`, 10 000 rows, `RemoveRow` x100 | 1184 ms | 56 ms |
+
+- **A cell written does not tell the store** (`table_row_changed`): the row's own
+  `changed` signal is what repaints, in both shapes, and always was. Telling a
+  tree's store also made its rows afresh, which opened a node the reader had
+  closed and cost the selection, put back at a quarter of a second a cell.
+- **`Filter` is asked again about the row that changed and no other.** The store
+  is told only when the answer moved, and `st->answered` keeps `on_rows_changed`
+  from asking everybody. A row removed takes its own answer with it first, so no
+  pointer that is gone is left in `hidden`; that was the reason for asking again.
+- **Crossing one position back is a search** (`table_view_to_row`), so a loop of
+  them is quadratic: `Selection` walks the rows held once and counts the shown.

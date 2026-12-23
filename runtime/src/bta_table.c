@@ -355,6 +355,10 @@ typedef struct {
      * nothing can match until the set is rebuilt. */
     GtkFilterListModel *filtered;
     GHashTable         *hidden;
+    /* The next change to the store is one `hidden` already answers for, so
+     * nobody is asked: a cell written, a row taken away. Read and dropped by
+     * `on_rows_changed`, which is the first to hear. */
+    bool                answered;
 } TableState;
 
 static void table_state_free(gpointer p)
@@ -567,6 +571,11 @@ static void on_rows_changed(GListModel *rows, guint pos, guint removed,
     BtaWidget  *w  = user_data;
     TableState *st = table_state(w);
 
+    if (st->answered) {
+        st->answered = false;
+        return;
+    }
+
     /*
      * **A removal rebuilds the answers.** The set is keyed by the row object,
      * and the signal does not hand back the objects that went -- so the only
@@ -650,17 +659,6 @@ static int table_index_in(GListStore *store, BtaTableRow *node)
     guint at = 0;
 
     return g_list_store_find(store, node, &at) ? (int)at : -1;
-}
-
-/* One node's cells changed: tell the store that holds it, which is what makes
- * the visible row rebind. */
-static void table_node_changed(BtaWidget *w, BtaTableRow *node)
-{
-    GListStore *store = table_store_of(w, node);
-    int         at    = table_index_in(store, node);
-
-    if (at >= 0)
-        g_list_model_items_changed(G_LIST_MODEL(store), (guint)at, 1, 1);
 }
 
 /* Every node under this one, and itself, so removing a node takes its subtree
@@ -985,45 +983,39 @@ static void table_keep_selection(BtaWidget *w, GPtrArray *was)
 }
 
 /*
- * One row's cells changed, whichever mode: the store the node sits in is told,
- * and the row's own signal is emitted so the cells drawn for it fill themselves
- * again -- **both halves in both shapes**, because GTK keeps the widgets of an
- * item it already has and the repaint has to be asked for (see the comment
- * inside on the tree half, which was missing it).
+ * One row's cells changed, whichever mode: the row says so, and the cells drawn
+ * for it fill themselves again.
  *
- * **And a tree puts its selection back** -- every selected node, with
- * `MultiSelect`. Telling a store an item changed costs the selection there --
- * the tree model answers with fresh `GtkTreeListRow` wrappers and the
- * highlight was on those -- while a flat list keeps it, because GTK's
- * selection model follows the item. Changing a cell is not moving the
- * selection, in either mode, so the difference is paid here.
+ * **The store is not told**, though nothing looks more like an item that
+ * changed. GTK keeps the widgets of an item it already had, so it repainted
+ * nothing; and it answers any change by walking every row it has, so writing a
+ * column of 20 000 rows took 2.8 s. In a tree it was worse: the wrappers are
+ * made afresh, which lost the selection -- put back here, a quarter of a second
+ * per cell with 8000 rows selected -- and opened a node the reader had closed.
+ *
+ * **A filter is the one that has to hear**, and about this row alone: a cell
+ * written may be what it looks at. The store is told when the answer changed.
  */
 static void table_row_changed(BtaWidget *w, BtaTableRow *row, int at)
 {
-    if (!table_state(w)->tree) {
-        /* The cells drawn for it fill themselves again (see
-         * `row_changed_signal`); the store is told too, for whoever else
-         * watches it. */
-        if (at >= 0)
-            g_list_model_items_changed(G_LIST_MODEL(table_state(w)->rows),
-                                       (guint)at, 1, 1);
-        g_signal_emit(row, row_changed_signal, 0);
-        return;
+    TableState *st = table_state(w);
+
+    if (!st->tree && at >= 0 && (st->hidden || bta_has_handler(w, "Filter"))) {
+        bool     was  = st->hidden && g_hash_table_contains(st->hidden, row);
+        gpointer here;
+
+        table_ask_filter(w, (guint)at, 1);
+
+        /* The handler is the program's: the row may not be there any more. */
+        here = g_list_model_get_item(G_LIST_MODEL(st->rows), (guint)at);
+        if (here == row &&
+            was != (st->hidden && g_hash_table_contains(st->hidden, row))) {
+            st->answered = true;
+            g_list_model_items_changed(G_LIST_MODEL(st->rows), (guint)at, 1, 1);
+        }
+        g_clear_object(&here);
     }
-
-    GPtrArray *was = table_selected_nodes(w);
-
-    table_node_changed(w, row);
-    /*
-     * **And the cells drawn for it fill themselves again, exactly as the flat
-     * table's do.** Telling the store rebuilds the tree's wrappers, and GTK
-     * 4.22 keeps the widgets of an item it already had -- measured: locking a
-     * tree's header cell after it was drawn left the label exactly as it was,
-     * while the same call on a flat row repainted it. The row's own signal is
-     * what the bound cells listen to, so it is emitted here too.
-     */
     g_signal_emit(row, row_changed_signal, 0);
-    table_keep_selection(w, was);
 }
 
 /* ------------------------------------------------------------- the cells */
@@ -6792,6 +6784,15 @@ static JSValue table_remove_row(JSContext *ctx, JSValueConst this_val,
     if (i < 0 || (guint)i >= g_list_model_get_n_items(G_LIST_MODEL(rows)))
         return JS_ThrowRangeError(ctx, "RemoveRow: there is no row %d", i);
 
+    /* Its answer goes with it, and the rest stand: asking every row that is left
+     * was a filter run per row removed. */
+    if (st->hidden) {
+        gpointer row = g_list_model_get_item(G_LIST_MODEL(rows), (guint)i);
+
+        g_hash_table_remove(st->hidden, row);
+        g_object_unref(row);
+    }
+    st->answered = true;
     g_list_store_remove(rows, (guint)i);
 
     if (st->cell && table_still_holds(w, st->cell) < 0)
@@ -7400,13 +7401,34 @@ static JSValue table_get_selection(JSContext *ctx, JSValueConst this_val)
         return JS_EXCEPTION;
 
     GtkSelectionModel *model = table_model(w);
-    guint              n     = g_list_model_get_n_items(G_LIST_MODEL(model));
+    GtkBitset         *set   = gtk_selection_model_get_selection(model);
     JSValue            out   = JS_NewArray(ctx);
     uint32_t           k     = 0;
 
-    for (guint i = 0; i < n; i++)
-        if (gtk_selection_model_is_selected(model, i))
-            JS_SetPropertyUint32(ctx, out, k++, JS_NewInt32(ctx, table_view_to_row(w, i)));
+    if (table_filtering(w)) {
+        /* One walk over the rows held, counting the shown ones: crossing back
+         * from each selected position is a search per row. */
+        TableState *st    = table_state(w);
+        guint       n     = g_list_model_get_n_items(G_LIST_MODEL(st->rows));
+        guint       shown = 0;
+
+        for (guint i = 0; i < n; i++) {
+            gpointer row  = g_list_model_get_item(G_LIST_MODEL(st->rows), i);
+            bool     seen = !g_hash_table_contains(st->hidden, row);
+
+            g_object_unref(row);
+            if (seen && gtk_bitset_contains(set, shown++))
+                JS_SetPropertyUint32(ctx, out, k++, JS_NewInt32(ctx, (int)i));
+        }
+    } else {
+        GtkBitsetIter it;
+        guint         at;
+
+        for (gboolean more = gtk_bitset_iter_init_first(&it, set, &at); more;
+             more = gtk_bitset_iter_next(&it, &at))
+            JS_SetPropertyUint32(ctx, out, k++, JS_NewInt32(ctx, (int)at));
+    }
+    gtk_bitset_unref(set);
     return out;
 }
 

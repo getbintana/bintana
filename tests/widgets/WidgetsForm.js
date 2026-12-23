@@ -233,6 +233,12 @@ let waiting = 0;
  * alone does not say which test's callback never came. */
 let lastWaitTrace = 0;
 
+/* What a control looks like now, or null between a change and the frame that
+ * lays it out, when `Capture` has nothing to draw and says so. */
+function shot(control) {
+    try { return control.Capture().ToBase64(); } catch { return null; }
+}
+
 function until(name, cond, then, tries = 200) {
     /* `tries` is counted in turns of the ordinary loop, so `BTA_TEST_SLOW`
      * multiplies it: a wait written as six seconds is six seconds on a normal
@@ -771,9 +777,9 @@ const TESTS = [
     /* Early on purpose: they show windows of their own, and the pushed-surface
      * assertions in the async tail measure a form on the frame it settles. See
      * the note below. */
-    "DefaultButton", "ActivatesDefault", "Direction", "TabOrder", "Completion", "EventNames", "WindowState", "Frameless", "FormMargin", "HideOnClose", "Remember", "FormKeepalive", "PointerEvents", "On", "Field", "Separator",     "TableView", "TableBatch", "TableTree", "TableTreeColumn", "TableTreeMulti", "TableReorder", "TableOnDemand", "TableFilter", "TableSort", "TableHeaderMenu", "TableColumnVisible", "TableGeometry", "TableEditors", "TableCell", "TableCellHow", "TableIcon", "TableProse",
+    "DefaultButton", "ActivatesDefault", "Direction", "TabOrder", "Completion", "EventNames", "WindowState", "Frameless", "FormMargin", "HideOnClose", "Remember", "FormKeepalive", "PointerEvents", "On", "Field", "Separator",     "TableView", "TableBatch", "TableTree", "TableTreeColumn", "TableTreeMulti", "TableReorder", "TableOnDemand", "TableFilter", "TableFilterAsks", "TableSort", "TableHeaderMenu", "TableColumnVisible", "TableGeometry", "TableEditors", "TableCell", "TableCellHow", "TableIcon", "TableProse",
     "Arrangement", "Orientation", "Boxes", "Stacking", "Splits",
-    "Expand", "Spacing", "Designing", "CurrentPending", "IndexPending", "PageAt", "Scrolling", "FollowFocus", "FillScroll", "FileInfo", "FileWatch", "DesktopShortcut", "Bitmap", "Picture", "Media", "MediaAttach", "SmallOnes", "PropertyGrid", "Scrollbars", "Expander", "SourceEditor", "Format", "Diagnostics", "TextEditor", "Spell", "EditorScroll", "CursorBounds", "EditorAlignment", "PositionAt", "EditorMarks", "Allocated", "Capture", "ClientBounds", "EditorReveal", "Search", "Tree", "TreeIcons", "TreeExpand",
+    "Expand", "Spacing", "Designing", "CurrentPending", "IndexPending", "PageAt", "Scrolling", "FollowFocus", "FillScroll", "FileInfo", "FileWatch", "DesktopShortcut", "Bitmap", "Picture", "Media", "MediaAttach", "SmallOnes", "PropertyGrid", "Scrollbars", "Expander", "SourceEditor", "Format", "Diagnostics", "TextEditor", "Spell", "EditorScroll", "CursorBounds", "EditorAlignment", "PositionAt", "EditorMarks", "Allocated", "Capture", "ClientBounds", "EditorReveal", "Search", "Tree", "TreeIcons", "TreeExpand", "TreeFill", "RowRepaints", "ListsFilled",
     "CloseVeto",
     "ContextMenu", "Combo", "Spin", "Focus", "Cursor", "Theme", "ThemeWindows", "ThemeForced", "LoadQuiet", "WindowEvents", "MouseCancel", "LongPress", "Gestures", "Record", "Nested", "Database", "DatabaseCursor", "DatabaseOdbc", "Action", "Groups",
     "Toggle", "Switch", "Progress", "Slider", "DecimalBox", "DecimalBoxShown", "Date", "Calendar", "Drawing", "PrintPreview", "Pdf", "Metrics", "Library", "Plugin", "ListMulti", "MenuState", "MenuVisible", "HandlerRemakes",
@@ -3795,11 +3801,13 @@ class Form1 extends Form {
         throws("Capture refuses a control that is not on screen",
                () => hidden.Capture());
 
-        until("the panel is laid out", () => panel.Bounds().Width > 0, () => {
-            const shot = panel.Capture();
-            const bmp  = Bitmap.FromBytes(shot);
+        /* Drawn, and not only laid out: a control with a size and no frame yet
+         * throws, and the two lines below went unasked. */
+        until("the panel is drawn", () => shot(panel) !== null, () => {
+            const png = panel.Capture();
+            const bmp = Bitmap.FromBytes(png);
 
-            check("Capture answers a PNG", shot.Length > 0, shot.Length);
+            check("Capture answers a PNG", png.Length > 0, png.Length);
             eq("of the content box GTK allocated",
                `${bmp.Width}x${bmp.Height}`,
                `${panel.ClientBounds().Width}x${panel.ClientBounds().Height}`);
@@ -25054,6 +25062,48 @@ function Main() {
         t.Remove();
     }
 
+    /* **What the filter is asked again about.** A cell written asked every row
+     * of the table, and so did a row removed: the row that changed is asked, and
+     * the ones left keep the answer they gave. */
+    testTableFilterAsks() {
+        const t = new TableView();
+        this.Fixed1.Add(t);
+        t.Columns = [{ Text: "Client" }];
+        t.MultiSelect = true;
+        let asked = [];
+        t.On("Filter", (row) => { asked.push(row); return t.Cell(row, 0) !== "hide"; });
+        t.AddRows([["a"], ["hide"], ["c"], ["hide"], ["e"]]);
+        const shown = () => { t.SelectAll(); return t.Selection.join(); };
+        eq("two of five are hidden", shown(), "0,2,4");
+
+        asked = [];
+        t.SetCell(2, 0, "hide");
+        eq("a cell written asks about its row", asked.join(), "2");
+        eq("...and hides it", shown(), "0,4");
+        t.SetCell(1, 0, "b");
+        eq("...or shows it", shown(), "0,1,4");
+
+        asked = [];
+        t.RemoveRow(0);
+        eq("a row removed asks about nobody", asked.join(), "");
+        eq("...and the rest are as they were", shown(), "0,3");
+        t.RemoveRow(1);
+        eq("...a hidden one too", shown(), "0,2");
+        t.Add(["hide"]);
+        eq("a row added after it is asked", asked.join(), "3");
+        eq("...and kept to the answer", shown(), "0,2");
+
+        /* A handler that takes the row it is asked about away. */
+        let once = true;
+        t.On("Filter", (row) => {
+            if (once && t.Cell(row, 0) === "gone") { once = false; t.RemoveRow(row); }
+            return true;
+        });
+        t.SetCell(0, 0, "gone");
+        eq("a row its own Filter removed is gone, and no other", t.Count, 3);
+        t.Remove();
+    }
+
     testTableSort() {
         const t = new TableView();
         this.Fixed1.Add(t);
@@ -26997,6 +27047,144 @@ function Main() {
 
         t.Clear();
         eq("clearing takes them with it", t.Count, 0);
+    }
+
+    /*
+     * **Roots added together reach the view together** (`tree_land`), which is
+     * how a tree fills in less than a second for every thousand nodes. Nobody
+     * may be able to tell, so each question here is asked with nodes waiting.
+     */
+    testTreeFill() {
+        const t = new TreeView();
+        this.geoAdd(t, 0, 160);
+        t.Add("a", "A");
+        t.Add("a1", "A1", "a");
+        t.Add("b", "B");
+        eq("a node not on screen yet counts", `${t.Count} ${t.Exists("a1")}`, "3 true");
+        t.Key = "a1";
+        eq("...and can be chosen", `${t.Key} ${t.Text}`, "a1 A1");
+        t.Add("c", "C");
+        t.SetText("c", "C2");
+        eq("...with another waiting, the choice stands", t.Key, "a1");
+        t.Add("c1", "C1", "c");
+        eq("...a waiting parent reads open", t.Expanded("c"), true);
+        t.Add("d", "D");
+        t.RemoveNode("d");
+        eq("...one waiting can be removed", t.Exists("d"), false);
+        t.Add("e", "E");
+        t.AutoExpand = false;
+        t.Add("f", "F");
+        t.Add("f1", "F1", "f");
+        eq("...AutoExpand is each one's as it was added",
+           `${t.Expanded("e")} ${t.Expanded("f")}`, "true false");
+        t.Add("g", "G");
+        t.Clear();
+        eq("...and Clear takes the waiting too", t.Count, 0);
+        t.AutoExpand = true;
+        t.Add("a", "again");
+        t.Key = "a";
+        eq("...so a key can be used again", t.Text, "again");
+
+        /* The second time, which is a tree refreshed: the first was never the
+         * slow one. */
+        let took = 0;
+        for (const round of [1, 2]) {
+            t.Clear();
+            const from = Date.now();
+            t.Add("root", "root");
+            for (let i = 0; i < 6000; i++) t.Add(`k${i}`, `t${i}`, "root");
+            t.Key = "k5999";
+            took = Date.now() - from;
+        }
+        check("six thousand nodes are filled at once", took < 700 * SLOW, took);
+        eq("...the last one chosen", t.Text, "t5999");
+
+        const late = new TreeView();
+        this.geoAdd(late, 0, 100);
+        until("the tree is drawn", () => late.Bounds().Width > 0, () => {
+            const empty = shot(late);
+            late.Add("x", "WWWWWWWW");
+            until("a root nobody asked about is drawn all the same",
+                  () => ![empty, null].includes(shot(late)), () => {
+                eq("...with nothing chosen", late.Key, "");
+                late.geoHost.Delete();
+                t.geoHost.Delete();
+            });
+        });
+    }
+
+    /* **A change to a row repaints it and moves nothing else.** It was told to
+     * the store, which in a tree made the rows afresh: a node the reader had
+     * closed came open, and the selection was lost and looked for again. */
+    testRowRepaints() {
+        const tree  = new TreeView();
+        const table = new TableView();
+        this.geoAdd(tree, 0, 160);
+        table.Columns = [{ Text: "Name", Width: 200 }];
+        this.geoAdd(table, 0, 160);
+
+        const put = (key, parent) => {
+            tree.Add(key, key, parent || "");
+            table.Add([key], parent ? { Key: key, Parent: parent } : { Key: key });
+        };
+        put("p"); put("k", "p"); put("q");
+        const write = { TreeView: (k, v) => tree.SetText(k, v),
+                        TableView: (k, v) => table.SetCell(k, 0, v) };
+
+        until("both are drawn",
+              () => tree.Bounds().Width > 0 && table.Bounds().Width > 0, () => {
+            let settled = false;
+            Timer.After(80, () => { settled = true; });
+            until("...and settled", () => settled, () => {
+                for (const c of [tree, table]) {
+                    const kind = c.constructor.name;
+                    c.CollapseNode("p");
+                    c.Key = "q";
+                    let selects = 0;
+                    c.On("Select", () => { selects++; });
+                    write[kind]("p", "changed");
+                    eq(`${kind}: a closed node written stays closed`, c.Expanded("p"), false);
+                    eq("...the chosen one stays chosen", c.Key, "q");
+                    eq("...with no Select", selects, 0);
+                }
+                const before = [tree, table].map((c) => shot(c));
+                write.TreeView("q", "WWWWWWWW");
+                write.TableView("q", "WWWWWWWW");
+                until("what is on screen says so",
+                      () => [tree, table].every((c, i) => ![before[i], null].includes(shot(c))), () => {
+                    check("a changed row is painted again", true);
+                    tree.geoHost.Delete();
+                    table.geoHost.Delete();
+                });
+            });
+        });
+    }
+
+    /* What took seconds because each row asked about all the others. The bounds
+     * are several times what it takes, and a fraction of what it took. */
+    testListsFilled() {
+        const time = (f) => { const from = Date.now(); f(); return Date.now() - from; };
+        const words = [];
+        for (let i = 0; i < 10000; i++) words.push(`item ${i}`);
+
+        const box = new ListBox();
+        this.Fixed1.Add(box);
+        let took = time(() => { box.Items = words; });
+        check("a list of ten thousand", took < 1500 * SLOW, took);
+        eq("...all of them", `${box.Count} ${box.Items[9999]}`, "10000 item 9999");
+        box.Clear();
+        eq("...and none", box.Count, 0);
+        box.Add("one", "1");
+        eq("...a row's key is its own", box.KeyAt(0), "1");
+        box.Delete();
+
+        const t = new TableView();
+        this.Fixed1.Add(t);
+        t.Columns = [{ Text: "A" }];
+        t.AddRows(words.map((w) => [w]));
+        took = time(() => { for (let i = 0; i < 10000; i++) t.SetCell(i, 0, "x"); });
+        check("a column of ten thousand written", took < 300 * SLOW, took);
+        t.Remove();
     }
 
     /* --- TreeView expand / collapse ------------------------------------------
