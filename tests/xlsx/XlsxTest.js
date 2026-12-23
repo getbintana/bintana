@@ -279,13 +279,16 @@ class XlsxTest extends Form {
                         '<Relationship Id="__proto__" Type="x" Target="worksheets/sheet7.xml"/>' +
                         '<Relationship Id="rId3" Type="x" Target="/xl/worksheets/sheet2.xml"/></Relationships>') },
             { name: "xl/styles.xml", method: 8,
-              data: xml(`<styleSheet ${ns}><numFmts count="3">` +
+              data: xml(`<styleSheet ${ns}><numFmts count="5">` +
                         '<numFmt numFmtId="164" formatCode="dd/mm/yyyy"/>' +
                         '<numFmt numFmtId="165" formatCode="0.00&quot; days&quot;"/>' +
                         '<numFmt numFmtId="166" formatCode="[Red]0"/>' +
-                        '</numFmts><cellXfs count="6">' +
+                        '<numFmt numFmtId="167" formatCode="[h]:mm"/>' +
+                        '<numFmt numFmtId="168" formatCode="[ss]"/>' +
+                        '</numFmts><cellXfs count="9">' +
                         '<xf numFmtId="0"/><xf numFmtId="14"/><xf numFmtId="164"/>' +
                         '<xf numFmtId="165"/><xf numFmtId="20"/><xf numFmtId="166"/>' +
+                        '<xf numFmtId="167"/><xf numFmtId="46"/><xf numFmtId="168"/>' +
                         '</cellXfs></styleSheet>') },
             { name: "xl/sharedStrings.xml", method: 8,
               data: xml(`<sst ${ns}>` +
@@ -304,7 +307,9 @@ class XlsxTest extends Form {
                         '<row r="5"><c t="str"><f>CONCAT("for","mula")</f><v>formula</v></c><c><v>7</v></c></row>' +
                         '<row r="6"><c r="A6" s="1"><v>1</v></c><c r="B6" s="2"><v>1.5</v></c>' +
                         '<c r="C6" s="3"><v>1.5</v></c><c r="D6" s="4"><v>0.75</v></c>' +
-                        '<c r="E6" s="5"><v>12</v></c><c r="F6" t="b"><v>true</v></c></row>' +
+                        '<c r="E6" s="5"><v>12</v></c><c r="F6" t="b"><v>true</v></c>' +
+                        '<c r="G6" s="6"><v>1.5</v></c><c r="H6" s="7"><v>0.0000578703703703704</v></c>' +
+                        '<c r="I6" s="8"><v>-0.0625</v></c></row>' +
                         '<row r="7" hidden="1"><c r="A7" t="inlineStr"><is><t>hidden row</t></is></c></row>' +
                         '</sheetData>' +
                         '<mergeCells count="1"><mergeCell ref="A1:B1"/></mergeCells></worksheet>') },
@@ -332,6 +337,9 @@ class XlsxTest extends Form {
         eq("a time alone is a time", h[0].Rows[5][3], "18:00");
         eq("a format that is only a colour is not a date", h[0].Rows[5][4], 12);
         eq("a boolean spelled true is true", h[0].Rows[5][5], true);
+        eq("a length of time is its hours, not a date", h[0].Rows[5][6], "36:00");
+        eq("...with its seconds, the built-in one too", h[0].Rows[5][7], "00:00:05");
+        eq("...whatever unit it is shown in, and below zero", h[0].Rows[5][8], "-01:30");
         eq("the second sheet is the file its absolute target names, not sheet2.xml",
            Xlsx.ReadSheet(hard, 1).Rows[0][0], "the first sheet");
 
