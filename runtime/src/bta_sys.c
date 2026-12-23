@@ -154,6 +154,45 @@ static JSValue sys_file_load_in(JSContext *ctx, JSValueConst this_val,
 }
 BTA_CANCEL_SCOPED(sys_file_load, "File.Load")
 
+/*
+ * What `Save` and `SaveBytes` write with: **through a link, not over it**.
+ *
+ * The write is a temporary renamed over the target, and over a symbolic link
+ * that replaces the link: the file it pointed at kept the old text, and a
+ * linked configuration came apart without a word. So the name is followed
+ * first, as every program that opens a file to write it follows it; one that
+ * points at nothing yet creates what it points at. Here and not in
+ * `bta_graceful_fs_write`, which the zip reader also writes with: an archive
+ * must not write through a link it finds.
+ */
+static bool file_write(const char *path, const char *data, size_t len, GError **err)
+{
+    char *at = g_strdup(path);
+
+#ifdef G_OS_UNIX
+    for (int hops = 0; hops < 40 && g_file_test(at, G_FILE_TEST_IS_SYMLINK); hops++) {
+        char *to = g_file_read_link(at, NULL);
+
+        if (!to)
+            break;
+        if (!g_path_is_absolute(to)) {
+            char *dir  = g_path_get_dirname(at);
+            char *full = g_build_filename(dir, to, NULL);
+
+            g_free(dir);
+            g_free(to);
+            to = full;
+        }
+        g_free(at);
+        at = to;
+    }
+#endif
+    bool ok = bta_graceful_fs_write(at, data, (gssize)len, err);
+
+    g_free(at);
+    return ok;
+}
+
 static JSValue sys_file_save(JSContext *ctx, JSValueConst this_val,
                              int argc, JSValueConst *argv)
 {
@@ -183,7 +222,7 @@ static JSValue sys_file_save(JSContext *ctx, JSValueConst this_val,
     GError *err = NULL;
     /* A JS string lives in memory, so it cannot outgrow G_MAXSSIZE; the cast
      * is for the signedness of the length the write takes. */
-    bool ok = bta_graceful_fs_write(path, text, (gssize)len, &err);
+    bool ok = file_write(path, text, len, &err);
 
     JS_FreeCString(ctx, text);
     if (!ok) {
@@ -1301,6 +1340,56 @@ static bool copy_tree(CopyWalk *cw, GFile *src, GFile *dst, GCancellable *cancel
     return ok;
 }
 
+/* The real place of a path that may not be there yet: its nearest ancestor
+ * that is, with the links in it resolved, and the rest as written. */
+static char *real_place(const char *path)
+{
+    char *at = g_canonicalize_filename(path, NULL);
+
+#ifndef G_OS_WIN32
+    GString *rest = g_string_new(NULL);
+
+    for (;;) {
+        char *real = realpath(at, NULL);
+
+        if (real) {
+            g_free(at);
+            at = g_strconcat(real, rest->str, NULL);
+            free(real);
+            break;
+        }
+
+        char *base = g_path_get_basename(at);
+        char *up   = g_path_get_dirname(at);
+        bool  top  = !strcmp(up, at);
+
+        g_string_prepend(rest, base);
+        g_string_prepend_c(rest, '/');
+        g_free(base);
+        g_free(at);
+        at = up;
+        if (top)
+            break;
+    }
+    g_string_free(rest, TRUE);
+#endif
+    return at;
+}
+
+/* Whether `to` is `from` or somewhere inside it. */
+static bool path_inside(const char *from, const char *to)
+{
+    char  *a = real_place(from), *b = real_place(to);
+    GFile *fa = g_file_new_for_path(a), *fb = g_file_new_for_path(b);
+    bool   in = g_file_equal(fa, fb) || g_file_has_prefix(fb, fa);
+
+    g_object_unref(fa);
+    g_object_unref(fb);
+    g_free(a);
+    g_free(b);
+    return in;
+}
+
 static JSValue sys_dir_copy_in(JSContext *ctx, JSValueConst this_val,
                             int argc, JSValueConst *argv, GCancellable *cancel)
 {
@@ -1336,6 +1425,10 @@ static JSValue sys_dir_copy_in(JSContext *ctx, JSValueConst this_val,
         /* The same refusal `File.Copy` makes, and for more reason: merging a
          * tree into an existing one is a different operation nobody asked for. */
         e = bta_throw_text(ctx, "%s already exists", to);
+    } else if (path_inside(from, to)) {
+        /* It would meet its own copy on the way and copy that: 815 folders
+         * deep, until the name was too long. */
+        e = bta_throw_text(ctx, "cannot copy %s to %s: that is inside it", from, to);
     } else {
         GFile   *src   = g_file_new_for_path(from);
         GFile   *dst   = g_file_new_for_path(to);
@@ -4042,6 +4135,9 @@ static gboolean exec_wait_wake(gpointer data)
 }
 #endif
 
+/* How long, in ms, a pipe has to empty once everything it can have is dead. */
+#define EXEC_DRAIN 500
+
 static bool exec_wait_until(GMainContext *where, bool *done, unsigned ms)
 {
     gint64 deadline = ms ? g_get_monotonic_time() + (gint64)ms * 1000 : 0;
@@ -4333,7 +4429,15 @@ static JSValue sys_exec_wait(JSContext *ctx, JSValueConst this_val,
             exec_wait_until(priv, &w.done, 0);
         }
 #else
-        exec_wait_until(priv, &w.done, 0);
+        /* The group is dead, and a grandchild that left it (`setsid`, a daemon)
+         * may hold the pipe for as long as it likes: 500 ms took 8 s. The read
+         * gets a moment for what is on its way and is then given up, and with
+         * it what was read. The child itself is reaped, for its status. */
+        if (!w.done && !exec_wait_until(priv, &w.done, EXEC_DRAIN)) {
+            g_cancellable_cancel(canc);
+            exec_wait_until(priv, &w.done, 0);
+            g_subprocess_wait(proc, NULL, NULL);
+        }
 #endif
     }
 
@@ -4517,10 +4621,20 @@ static bool session_wait_exit(ExecSession *s, unsigned ms)
         return true;
     SessionWait w = { false, NULL };
 
-    g_subprocess_wait_async(s->proc, NULL, on_session_exit, &w);
-    if (!exec_wait_until(s->priv, &w.done, ms))
-        return false;               /* the operation goes when the context does */
-    g_clear_error(&w.err);
+    /* `w` is this frame's, so the operation ends before the frame does: left
+     * on the context, it wrote its answer into a stack that was gone. */
+    GCancellable *give_up = g_cancellable_new();
+
+    g_subprocess_wait_async(s->proc, give_up, on_session_exit, &w);
+    if (!exec_wait_until(s->priv, &w.done, ms)) {
+        g_cancellable_cancel(give_up);
+        exec_wait_until(s->priv, &w.done, 0);
+    }
+    g_object_unref(give_up);
+    if (w.err) {
+        g_clear_error(&w.err);
+        return false;
+    }
     s->exit_known = true;
     s->ended = true;
     s->exit_code = g_subprocess_get_if_exited(s->proc)
@@ -6410,7 +6524,7 @@ static JSValue sys_file_save_bytes(JSContext *ctx, JSValueConst this_val,
     }
 
     GError *err = NULL;
-    bool    ok  = bta_graceful_fs_write(path, (const char *)bytes, (gssize)len, &err);
+    bool    ok  = file_write(path, (const char *)bytes, len, &err);
 
     if (!ok) {
         JSValue e = bta_throw_text(ctx, "cannot write %s: %s", path,

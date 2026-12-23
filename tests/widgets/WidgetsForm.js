@@ -831,7 +831,7 @@ const TESTS = [
     "OpenHoldsItself",
     "ExecNotUtf8", "TaskFlood", "TaskStopAgain", "TableSelectClears",
     "ChooseClears", "ComboKeysFollow", "RangeLimits", "CloseInOpen",
-    "SocketHandlerChanges", "ServerOutOfFiles", 
+    "SocketHandlerChanges", "ServerOutOfFiles", "CopyInside", "SaveThroughLink", "ExecOutlived",
     /* Async: a server that requires a client certificate, and the client that
      * presents one. */
     "HttpServerMtls",
@@ -36457,6 +36457,72 @@ function Main() {
         check("a server out of files says it once, and the loop goes on",
               r.Output.includes("SAID true true"), r.Output);
         eq("...and accepts again when there are", r.ExitCode, 0);
+    }
+
+    testCopyInside() {
+        const dir = Path.Join(SCRATCH, "copy-inside");
+        if (File.IsDir(dir)) Directory.DeleteTree(dir);
+        Directory.Make(Path.Join(dir, "src", "sub"));
+        File.Save(Path.Join(dir, "src", "a.txt"), "a");
+        const src = Path.Join(dir, "src");
+
+        throws("a folder is not copied into itself",
+               () => Directory.Copy(src, Path.Join(src, "copy")));
+        throws("...nor deeper, where nothing is yet",
+               () => Directory.Copy(src, Path.Join(src, "sub", "x", "y")));
+        eq("...and nothing was made", Directory.List(src).map((f) => f.Name || f).sort().join(), "a.txt,sub");
+        if (Environment.OS !== "Windows") {
+            Exec.Wait(["ln", "-s", src, Path.Join(dir, "link")]);
+            throws("...nor through a link to it",
+                   () => Directory.Copy(src, Path.Join(dir, "link", "copy")));
+        }
+        Directory.Copy(src, Path.Join(dir, "src-2"));
+        check("a sibling whose name starts the same is another folder",
+              File.Exists(Path.Join(dir, "src-2", "a.txt")));
+        Directory.DeleteTree(dir);
+    }
+
+    /* A save is a temporary renamed over the file, and over a symbolic link
+     * that was the end of the link: what it pointed at kept the old text. */
+    testSaveThroughLink() {
+        if (Environment.OS === "Windows") return;          /* links need a right */
+        const dir = Path.Join(SCRATCH, "save-link");
+        if (File.IsDir(dir)) Directory.DeleteTree(dir);
+        Directory.Make(Path.Join(dir, "real"));
+        const at   = (name) => Path.Join(dir, name);
+        const kind = (name) => Exec.Wait(["sh", "-c", 'test -L "$0" && echo link', at(name)]).Output.trim();
+
+        File.Save(at("real/cfg"), "old");
+        Exec.Wait(["ln", "-s", "real/cfg", at("cfg")]);
+        Exec.Wait(["ln", "-s", "cfg", at("twice")]);
+        Exec.Wait(["ln", "-s", "real/new", at("dangling")]);
+
+        File.Save(at("cfg"), "new");
+        eq("saving through a link writes the file", File.Load(at("real/cfg")), "new");
+        eq("...and leaves the link", kind("cfg"), "link");
+        File.SaveBytes(at("twice"), new Bytes("bytes"));
+        eq("...through two of them", File.Load(at("real/cfg")), "bytes");
+        eq("...both still there", kind("twice") + kind("cfg"), "linklink");
+        File.Save(at("dangling"), "made");
+        eq("...and one that points at nothing yet makes it", File.Load(at("real/new")), "made");
+        Directory.DeleteTree(dir);
+    }
+
+    /* A grandchild that left the group holds the pipe, and the wait went on for
+     * as long as it lived; and a session whose child outlives its deadline
+     * wrote the answer into a frame that was gone (`tests/asan.sh`'s to see). */
+    testExecOutlived() {
+        if (Environment.OS === "Windows" || !Application.HasCommand("setsid")) return;
+        const from = Date.now();
+        const r = Exec.Wait(["sh", "-c", "setsid sleep 6 & sleep 100"],
+                            { Timeout: 200, KillAfter: 200 });
+        eq("a wait past its Timeout says so", `${r.TimedOut} ${r.ExitCode}`, "true -1");
+        check("...without waiting for a grandchild that left",
+              Date.now() - from < 3500, Date.now() - from);
+
+        const s = Exec.Open(["sh", "-c", "exec 1>&-; sleep 2"], { KillAfter: 100, Timeout: 500 });
+        throws("a program that closes its output has no answer", () => s.ReadLine());
+        eq("...and is ended by Close", s.Close(), -1);
     }
 
     /*

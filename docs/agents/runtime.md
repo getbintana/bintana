@@ -767,6 +767,26 @@ what to keep:
   `Emit` returns before reaching the IDE's handlers. The tray, the tree and the
   save are in [agents/ide.md](ide.md).
 
+## `Save` follows a link, a copy does not go inside itself
+
+- `File.Save` and `SaveBytes` write a temporary and rename it over the target,
+  and over a symbolic link that replaces the *link*: the file it pointed at kept
+  the old text. `file_write` follows the name first. **It is not in
+  `bta_graceful_fs_write`**, which the zip reader writes with: an archive must
+  not write through a link it finds.
+- `Directory.Copy(a, a/b)` met its own copy on the way and copied that, 815
+  folders deep. Refused by comparing real places, the nearest ancestor that
+  exists resolved -- the target is not there yet, and may be named through a link.
+
+## A wait's frame, and a pipe somebody else holds
+
+- `Exec.Wait` past its `Timeout` kills the group, and a grandchild that left it
+  (`setsid`) still holds the pipe: 500 ms took 8 s. The read gets `EXEC_DRAIN`
+  and is cancelled; the output is lost with it, since GIO hands none back.
+- **An asynchronous call given `&local` ends before the frame does**:
+  `session_wait_exit` returned at its deadline with `g_subprocess_wait_async`
+  still holding a stack variable. Cancel, and iterate until it answers.
+
 ## A child's lines are bytes
 
 `g_data_input_stream_read_line_finish_utf8` answers `NULL` for a line that is
