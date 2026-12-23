@@ -3832,7 +3832,10 @@ export class MainForm extends Form {
 
         this.git.clone(url, where, (ok) => {
             this.refreshGit();
-            if (ok) this.openProject(where);
+            /* **Asked again**: the question before the URL was about the tabs as
+             * they were then, and a clone takes as long as it takes -- what was
+             * typed meanwhile was thrown away without a word. */
+            if (ok) this.leaveProject(() => this.openProject(where));
         });
         this.refresh();
     }

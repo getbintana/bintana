@@ -18841,11 +18841,29 @@ function* p_git(ide) {
     Directory.Make(into);
     wipe(into);
 
+    /* A clone takes as long as it takes, and what is typed meanwhile is asked
+     * about before the project under it goes. */
+    const left = ide.project;
+    File.Save(Path.Join(left, "Mientras.js"), "// antes\n");
+    ide.listFiles();
+    ide.openInTab("Mientras.js");
+    yield* settled(ide);
+    let asked = null;
+    const leave = ide.leaveProject;
+    ide.leaveProject = (then) => { asked = leave.call(ide, then); return asked; };
     ide.cloneInto(bare, into);
+    ide.Editor.Text = "// typed while it cloned\n";
     yield* until(() => git.job === null, 300);
     yield* settled(ide);
 
     const landed = Path.Join(into, "gitbare");
+    eq("a clone does not leave a project with unsaved work", ide.project, left);
+    eq("...whose text is still there", ide.Editor.Text, "// typed while it cloned\n");
+    check("...and asks", !!asked, String(asked));
+    delete ide.leaveProject;
+    if (asked) asked.BtnYes.Emit("Click");
+    yield* settled(ide);
+    File.Delete(Path.Join(left, "Mientras.js"));
     check("cloning leaves a working tree", File.Exists(Path.Join(landed, "Uno.js")));
     eq("named the way git would name it", ide.project, landed);
     check("and what landed is a repository", git.isRepo);
