@@ -270,12 +270,16 @@ function run(projects, wrap, extra, i, failed) {
                   String(Environment.ProcessId)];
     if (extra) argv.push(extra);
 
+    /* What the project said last: with `BTA_TEST_TRACE=1` that is the test it
+     * was in, which is what a hang needs to say and its log keeps to itself. */
+    let last = "";
     const job = Exec.Run(argv,
         { Environment: { ...wrap.env, XDG_DATA_HOME: DATA_HOME,
                          APPDATA: DATA_HOME },
           Timeout: TIMEOUT * 1000, KillAfter: GRACE },
         (line) => {
             if (!NOISE.IsMatch(line)) Console.WriteLine(line);
+            if (line.trim()) last = line.trim();
             if (line.startsWith("  FAIL")) annotate(name, line.trim());
         },
         (code) => {
@@ -283,7 +287,8 @@ function run(projects, wrap, extra, i, failed) {
             if (code !== 0) {
                 Console.WriteLine(job.TimedOut ? `== ${name} FAILED (timed out after ${TIMEOUT}s)`
                                    : `== ${name} FAILED (exit ${code}, ${secs}s)`);
-                annotate(name, job.TimedOut ? `timed out after ${TIMEOUT}s` : `exit ${code}`);
+                annotate(name, job.TimedOut ? `timed out after ${TIMEOUT}s; it last said: ${last}`
+                                            : `exit ${code}; it last said: ${last}`);
                 failed++;
             } else {
                 Console.WriteLine(`== ${name} passed in ${secs}s`);

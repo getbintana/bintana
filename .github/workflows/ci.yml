@@ -958,7 +958,10 @@ jobs:
         continue-on-error: true
         env:
           BINTANA: ./build/bintana.exe
-          TIMEOUT: 1800
+          TIMEOUT: 1200
+          # The test a hang stopped in is the last line said, and the runner
+          # makes an annotation of it: this log needs a login.
+          BTA_TEST_TRACE: 1
         run: ./tests/run.sh widgets
 
   # Packaging is its own job: the core Windows job above runs the same

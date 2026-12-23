@@ -228,6 +228,30 @@ function utf8Locale() {
  * timeout to land first, which turned a silent absence into four red lines.
  */
 let waiting = 0;
+/*
+ * **And by name, so a wait that never ends can be told from outside.** A
+ * callback that never came left the count above zero and the run waiting for
+ * the runner's timeout: thirty minutes on CI's Windows, in every run for a week,
+ * and nothing to say which test it was (2026-12-23). `finish` gives up on a
+ * count that has not moved for `STALLED`, and names who is left.
+ */
+const owing = new Map();
+const STALLED = 180000 * SLOW;
+let lastMove = 0;
+
+function owe(name) {
+    waiting++;
+    owing.set(name, (owing.get(name) || 0) + 1);
+    lastMove = Date.now();
+}
+
+function paid(name) {
+    waiting--;
+    const left = (owing.get(name) || 0) - 1;
+    if (left > 0) owing.set(name, left);
+    else          owing.delete(name);
+    lastMove = Date.now();
+}
 /* `BTA_TEST_WAIT_TRACE=1` says what `finish` is still waiting for, once a
  * second.  A run that ends by waiting is otherwise a silence, and the count
  * alone does not say which test's callback never came. */
@@ -247,7 +271,7 @@ function until(name, cond, then, tries = 200) {
      * 600 -- the completion's window, waiting for the display to focus it --
      * and a call site is what gets forgotten. */
     tries = Math.round(tries * SLOW);
-    waiting++;
+    owe(name);
 
     /* One place counts and one place stops counting: the walk is the inner
      * function, so re-entering `until` cannot lose track of an outstanding
@@ -269,7 +293,7 @@ function until(name, cond, then, tries = 200) {
             failures.push(`${name}: threw ${e.message}`);
             ended = true;
         }
-        if (ended) waiting--;
+        if (ended) paid(name);
         else Timer.After(10, () => step(left - 1));
     };
     step(tries);
@@ -288,12 +312,19 @@ function until(name, cond, then, tries = 200) {
 function waitsFor(cond, then, tries = 50) {
     /* Scaled exactly as `until` is: see there. */
     tries = Math.round(tries * SLOW);
-    waiting++;
+    const name = `a waitsFor of ${ran.at(-1)}`;
+    owe(name);
 
+    /* A throw ends the wait and is a red line, as in `until`. */
     const step = (left) => {
-        if (cond()) { waiting--; then(true); return; }
-        if (left <= 0) { waiting--; then(false); return; }
-        Timer.After(20, () => step(left - 1));
+        try {
+            const ended = cond();
+            if (!ended && left > 0) { Timer.After(20, () => step(left - 1)); return; }
+            then(!!ended);
+        } catch (e) {
+            failures.push(`${name}: threw ${e.message}`);
+        }
+        paid(name);
     };
     step(tries);
 }
@@ -7973,7 +8004,7 @@ export class F extends Form {
         let   locals = null;
         let   value  = null;
 
-        waiting++;
+        owe("modulesDebugger");
         const job = Exec.Run([Application.Executable, "--debug", proj],
             {
                 Timeout: 20000,
@@ -8009,7 +8040,7 @@ export class F extends Form {
                 for (const item of locals || []) by[item.Name] = item.Value;
                 eq(`the frame shows the module's private name${how}`, by.K, "100");
                 eq("...and eval names it", value, "121");
-                waiting--;
+                paid("modulesDebugger");
             });
     }
 
@@ -8191,10 +8222,10 @@ export class F extends Form {
                   "        Timer.After(1500, () => Application.Quit(0));\n" +
                   "    }\n" +
                   "}\n");
-        waiting++;
+        owe("ErrorWindow");
         const lines = [];
         Exec.Run([Application.Executable, proj], { Timeout: 20000 }, (line) => lines.push(line), () => {
-            waiting--;
+            paid("ErrorWindow");
             const said = lines.join("\n");
             check("an uncaught error is reported", said.includes("on purpose"), said);
             check("...and the runtime's own window shows it, rather than failing in turn",
@@ -8227,11 +8258,11 @@ export class F extends Form {
             "class Form1 extends Form { Form_Open() {} }",
         ].join("\n"));
 
-        waiting++;
+        owe("CheckShadowing");
         const lines = [];
         Exec.Run([Application.Executable, "check", proj], { Timeout: 20000 },
                  (line) => lines.push(line), () => {
-            waiting--;
+            paid("CheckShadowing");
             const said = lines.filter((l) => l.includes("hides"));
             const at = (file, line) => said.find((l) => l.startsWith(`${file}:${line}:`)) || "";
             check("a method hiding a control's property is said, naming both",
@@ -8253,7 +8284,7 @@ export class F extends Form {
             Console.WriteLine("ExampleSales: examples/sales is not beside this suite; skipped");
             return;
         }
-        waiting++;
+        owe("ExampleSales");
         /* **The streams apart**, because a graphical host on a virtual display
          * warns on stderr about the accessibility bus and Mesa's missing
          * DRI3; merged, those lines sat in the expected output and the
@@ -8266,7 +8297,7 @@ export class F extends Form {
                  { Timeout: 20000, Stderr: "separate" },
                  (line, from) => (from === "out" ? out : err).push(line),
                  (code) => {
-          waiting--;
+          paid("ExampleSales");
           const output = out.concat(err).join("\n");
           try {
             eq("the example's self-test ends cleanly", code, 0, output);
@@ -8435,7 +8466,7 @@ export class F extends Form {
             return text === "no" ? false : undefined;
         });
 
-        waiting++;
+        owe("DataGrid");
         until("the grid is laid out", () => g.MainView.HeaderHeight > 0 && g.MainView.ScrollMaxY > 0, () => {
             eq("a row of totals has the widths its table draws",
                g.MainTotals.Columns.map((c) => c.Width).join(), g.MainView.ColumnWidths.join());
@@ -8529,7 +8560,7 @@ export class F extends Form {
                 failures.push(`DataGrid: ${e.message}`);
               }
                 g.Delete();
-                waiting--;
+                paid("DataGrid");
             });
         });
     }
@@ -9869,7 +9900,7 @@ class Showcase extends Form {
                      eq("a library's icons are found", said.icon, "true");
                      this.shippedLibrary();
                  });
-        waiting++;
+        owe("Library");
     }
 
     /*
@@ -10077,7 +10108,7 @@ class Spike extends Form {
                      check("...and every place it looked",
                            places >= (Environment.OS === "Windows" ? 3 : 4), all);
                      check("and the main never ran", !all.includes("ran"), all);
-                     waiting--;
+                     paid("Library");
                      this.errorIsNotColoured();
                  });
     }
@@ -10102,7 +10133,7 @@ class Spike extends Form {
      * test is written in Bintana and `G_MODULE_SUFFIX` is not a global.
      */
     testPlugin() {
-        waiting++;
+        owe("Plugin");
 
         Directory.Make(SCRATCH);
 
@@ -10114,7 +10145,7 @@ class Spike extends Form {
 
         if (!File.Exists(from)) {
             Console.WriteLine(`  (skipping the plugin: no testplug${ext} beside the binary)`);
-            waiting--;
+            paid("Plugin");
             return;
         }
 
@@ -10450,7 +10481,7 @@ function Main() {
                      eq("...the window has the plugin", said.window, "object");
                      eq("...and the task does not", said.task,
                         '{"kind":"undefined","worker":true}');
-                     waiting--;
+                     paid("Plugin");
                  });
     }
 
@@ -10469,7 +10500,7 @@ function Main() {
      * red is still red on a terminal -- needs a pty and is checked by hand.
      */
     errorIsNotColoured() {
-        waiting++;
+        owe("errorIsNotColoured");
 
         const proj = Path.Join(SCRATCH, "throws");
         Directory.Make(proj);
@@ -10487,7 +10518,7 @@ function Main() {
                            all.includes("a purpose"), all);
                      check("...and down a pipe it says it with no escape in it",
                            !all.includes("\x1b"), JSON.stringify(all.slice(0, 120)));
-                     waiting--;
+                     paid("errorIsNotColoured");
                      this.nameTakenByForm();
                  });
     }
@@ -10510,7 +10541,7 @@ function Main() {
      * `docs/notes/strict-checks.md`.
      */
     nameTakenByForm() {
-        waiting++;
+        owe("nameTakenByForm");
 
         const proj = Path.Join(SCRATCH, "name-taken");
         Directory.Make(proj);
@@ -10550,7 +10581,7 @@ function Main() {
                      check("...and the form never opened", !all.includes("ran"), all);
                      check("...with the hook reaching it too",
                            all.includes("caught: TypeError"), all);
-                     waiting--;
+                     paid("nameTakenByForm");
                      this.methodNameTakenByForm();
                  });
     }
@@ -10565,7 +10596,7 @@ function Main() {
      * for a getter.
      */
     methodNameTakenByForm() {
-        waiting++;
+        owe("methodNameTakenByForm");
         const proj = Path.Join(SCRATCH, "name-taken-method");
         Directory.Make(proj);
         File.SaveJson(Path.Join(proj, "project.btp"),
@@ -10588,7 +10619,7 @@ function Main() {
                            code !== 0 && all.includes("Button 'Close'") &&
                            all.includes("a Form already has a member of that name"), all);
                      check("...and the form never opened", !all.includes("ran"), all);
-                     waiting--;
+                     paid("methodNameTakenByForm");
                      this.menuNameTakenByForm();
                  });
     }
@@ -10609,7 +10640,7 @@ function Main() {
      * silences and not one.
      */
     menuNameTakenByForm() {
-        waiting++;
+        owe("menuNameTakenByForm");
 
         const proj = Path.Join(SCRATCH, "menu-taken");
         Directory.Make(proj);
@@ -10642,14 +10673,14 @@ function Main() {
                            all.includes("menu item 'Actions'") &&
                            all.includes("the form already has a member of that name"), all);
                      check("...and the form never opened", !all.includes("ran"), all);
-                     waiting--;
+                     paid("menuNameTakenByForm");
                      this.commandNameTakenByForm();
                  });
     }
 
     /* The command half, which is a different call site in the same file. */
     commandNameTakenByForm() {
-        waiting++;
+        owe("commandNameTakenByForm");
 
         const proj = Path.Join(SCRATCH, "action-taken");
         Directory.Make(proj);
@@ -10678,7 +10709,7 @@ function Main() {
                            all.includes("action 'Controls'") &&
                            all.includes("a Form already has a member of that name"), all);
                      check("...and the form never opened", !all.includes("ran"), all);
-                     waiting--;
+                     paid("commandNameTakenByForm");
                      this.commandOldHandler();
                  });
     }
@@ -10690,7 +10721,7 @@ function Main() {
      * and the name it wants.
      */
     commandOldHandler() {
-        waiting++;
+        owe("commandOldHandler");
 
         const proj = Path.Join(SCRATCH, "action-old-click");
         Directory.Make(proj);
@@ -10722,7 +10753,7 @@ function Main() {
                            all.includes("ActGo_Click: a command raises Execute, not Click") &&
                            all.includes("ActGo_Execute"), all);
                      check("...and the form never opened", !all.includes("ran"), all);
-                     waiting--;
+                     paid("commandOldHandler");
                      this.strictChecks();
                  });
     }
@@ -10764,7 +10795,7 @@ function Main() {
      * refused everything would pass a test that only looked for a throw.
      */
     strictChecks() {
-        waiting++;
+        owe("strictChecks");
 
         const proj = Path.Join(SCRATCH, "strict");
         Directory.Make(proj);
@@ -10880,7 +10911,7 @@ function Main() {
                            !all.includes("accepted"), all);
                      check("and the form still serialises",
                            new Regex(/saved: \d\d+/).IsMatch(all), all);
-                     waiting--;
+                     paid("strictChecks");
                  });
     }
 
@@ -11014,7 +11045,7 @@ function Main() {
            find("PageLabel").Text, "Page 1 of 3");
         eq("...the first page cannot go back", find("PreviousPage").Enabled, false);
 
-        waiting++;
+        owe("PrintPreview");
         until("the preview draws its first page", () => log.some((l) => l.startsWith("page 1 ")), () => {
             try {
                 eq("...drawn by the control's own DrawPage, on A4's printable area",
@@ -11030,9 +11061,9 @@ function Main() {
                         eq("nothing was printed by looking", printed.length, 0);
                     } catch (e) { check("the preview's second page", false, String(e)); }
                     pv.Close();
-                    waiting--;
+                    paid("PrintPreview");
                 });
-            } catch (e) { check("the preview's first page", false, String(e)); waiting--; pv.Close(); }
+            } catch (e) { check("the preview's first page", false, String(e)); paid("PrintPreview"); pv.Close(); }
         });
     }
 
@@ -14931,9 +14962,9 @@ class Form1 extends Form {
          * comes back as the PNG that went in -- re-encoded by GDK, so what the
          * assertions read is the picture and not the bytes.
          */
-        waiting++;
+        owe("Clipboard");
         let done = false;
-        const finish = () => { if (!done) { done = true; waiting--; } };
+        const finish = () => { if (!done) { done = true; paid("Clipboard"); } };
         const fail   = (why) => { failures.push(`Clipboard: ${why}`); finish(); };
 
         Clipboard.Copy("palabra");
@@ -29048,9 +29079,9 @@ function Main() {
                            !found.some((p) => p.includes("/loop/")), JSON.stringify(found));
                      check("though it is listed as a folder",
                            Directory.Folders(linkDir).includes(Path.Join(linkDir, "loop")));
-                     waiting--;
+                     paid("Dir");
                  }));
-        waiting++;
+        owe("Dir");
 
         throws("Files needs a directory", () => Directory.Files("/no/such/dir"));
 
@@ -29639,9 +29670,9 @@ export class UriChild extends Form {
                          eq("and it was given the address exactly", File.Load(said),
                             address + "\n");
                      if (File.IsDir(root)) Directory.DeleteTree(root);
-                     waiting--;
+                     paid("DesktopOpenUri");
                  });
-        waiting++;
+        owe("DesktopOpenUri");
     }
 
     /*
@@ -29724,9 +29755,9 @@ export class FileChild extends Form {
                          eq("and it was given the file, spaces and all", File.Load(said),
                             probe + "\n");
                      if (File.IsDir(root)) Directory.DeleteTree(root);
-                     waiting--;
+                     paid("DesktopOpenFile");
                  });
-        waiting++;
+        owe("DesktopOpenFile");
     }
 
     /*
@@ -34173,12 +34204,12 @@ export class FileChild extends Form {
                  * is garbage the collector only finds if it happens to run
                  * before teardown -- and `JS_FreeRuntime` aborts on GC luck. */
                 steps.length = 0;
-                waiting--;
+                paid("Http");
             }, (e) => {
                 failures.push(`a 404 must not error: ${e.Message}`);
                 srv.Stop();
                 steps.length = 0;
-                waiting--;
+                paid("Http");
             }),
         ];
 
@@ -34194,7 +34225,7 @@ export class FileChild extends Form {
              * a loaded machine it gets there before a chain nobody counted
              * does -- which reads as a smaller total with nothing red, the
              * same silence `until` was taught to refuse. */
-            waiting++;
+            owe("Http");
             steps[0]();
         });
     }
@@ -34423,7 +34454,7 @@ export class FileChild extends Form {
                 srv.Stop();
                 /* The chain holds itself -- see testHttp, and AGENTS.md. */
                 steps.length = 0;
-                waiting--;
+                paid("HttpStream");
             },
         ];
 
@@ -34435,7 +34466,7 @@ export class FileChild extends Form {
                 return false;
             }
         }, () => {
-            waiting++;   /* counted, like an until: see testHttp's tail */
+            owe("HttpStream");   /* counted, like an until: see testHttp's tail */
             steps[0]();
         });
     }
@@ -34848,7 +34879,7 @@ export class FileChild extends Form {
             () => {
                 srv.Stop();
                 steps.length = 0;
-                waiting--;
+                paid("HttpSave");
             },
         ];
         for (let i = 0; i < steps.length - 1; i++)
@@ -34862,7 +34893,7 @@ export class FileChild extends Form {
                 return false;
             }
         }, () => {
-            waiting++;   /* counted, like an until: see testHttp's tail */
+            owe("HttpSave");   /* counted, like an until: see testHttp's tail */
             steps[0]();
         });
     }
@@ -34903,9 +34934,9 @@ export class FileChild extends Form {
         };
         srv.Start();
 
-        waiting++;
+        owe("HttpServerSwap");
         const api  = Http.Client({ BaseUrl: srv.Url, Timeout: LOOPBACK });
-        const done = (why) => { srv.Stop(); waiting--; if (why) failures.push(why); };
+        const done = (why) => { srv.Stop(); paid("HttpServerSwap"); if (why) failures.push(why); };
 
         api.Get("/", (r1) => {
             eq("a handler that replaces itself still answers", r1.Body.ToText(), "first 2000 1");
@@ -34933,9 +34964,9 @@ export class FileChild extends Form {
         srv.Start();
         eq("the server is running before the request", srv.Running, true);
 
-        waiting++;
+        owe("HttpServerStop");
         const api  = Http.Client({ BaseUrl: srv.Url, Timeout: LOOPBACK });
-        const done = (why) => { srv.Stop(); waiting--; if (why) failures.push(why); };
+        const done = (why) => { srv.Stop(); paid("HttpServerStop"); if (why) failures.push(why); };
 
         api.Get("/", (r) => {
             eq("a handler that stops the server still answers", r.Body.ToText(), "bye");
@@ -34998,12 +35029,12 @@ export class FileChild extends Form {
         };
         for (const s of [a, b, c, d]) s.Start();
 
-        waiting++;
+        owe("HttpServerStopOther");
         const api = Http.Client({ Timeout: LOOPBACK });
         const done = (why) => {
             for (const s of [a, b, c, d]) s.Stop();
             if (why) failures.push(why);
-            waiting--;
+            paid("HttpServerStopOther");
         };
         api.Get(b.Url + "stop-a", (r) => {
             eq("a server stopped from another server's handler answers there",
@@ -35093,7 +35124,7 @@ export class FileChild extends Form {
         const hold = `$f = [IO.File]::Open('${from}', 'Open', 'Read', 'Read'); ` +
                      `'held'; Start-Sleep -Milliseconds 400; $f.Close()`;
         let tried = false;
-        waiting++;
+        owe("RenameHeld");
         Exec.Run(["powershell", "-NoProfile", "-Command", hold], { Timeout: 30000 },
                  (line) => {
                      if (tried || String(line).trim() !== "held") return;
@@ -35110,7 +35141,7 @@ export class FileChild extends Form {
                      } catch (e) {
                          failures.push(`RenameHeld cleanup: ${e.Message}`);
                      } finally {
-                         waiting--;
+                         paid("RenameHeld");
                      }
                  });
     }
@@ -35134,7 +35165,7 @@ export class FileChild extends Form {
         const hold = `$f = [IO.File]::Open('${file}', 'Open', 'Read', 'Read'); ` +
                      `'held'; Start-Sleep -Milliseconds 400; $f.Close()`;
         let tried = false;
-        waiting++;
+        owe("SaveHeld");
         Exec.Run(["powershell", "-NoProfile", "-Command", hold], { Timeout: 30000 },
                  (line) => {
                      if (tried || String(line).trim() !== "held") return;
@@ -35150,7 +35181,7 @@ export class FileChild extends Form {
                      } catch (e) {
                          failures.push(`SaveHeld cleanup: ${e.Message}`);
                      } finally {
-                         waiting--;
+                         paid("SaveHeld");
                      }
                  });
     }
@@ -35173,7 +35204,7 @@ export class FileChild extends Form {
         const hold = `$f = [IO.File]::Open('${file}', 'Open', 'Read', 'Read'); ` +
                      `'held'; Start-Sleep -Milliseconds 400; $f.Close()`;
         let tried = false;
-        waiting++;
+        owe("DeleteTreeHeld");
         Exec.Run(["powershell", "-NoProfile", "-Command", hold], { Timeout: 30000 },
                  (line) => {
                      if (tried || String(line).trim() !== "held") return;
@@ -35189,7 +35220,7 @@ export class FileChild extends Form {
                      } catch (e) {
                          failures.push(`DeleteTreeHeld cleanup: ${e.Message}`);
                      } finally {
-                         waiting--;
+                         paid("DeleteTreeHeld");
                      }
                  });
     }
@@ -35288,7 +35319,7 @@ export class FileChild extends Form {
         const hold = `$f = [IO.File]::Open('${file}', 'Open', 'Read', 'Read'); ` +
                      `'held'; Start-Sleep -Milliseconds 400; $f.Close()`;
         let tried = false;
-        waiting++;
+        owe("RemoveHeld");
         Exec.Run(["powershell", "-NoProfile", "-Command", hold], { Timeout: 30000 },
                  (line) => {
                      if (tried || String(line).trim() !== "held") return;
@@ -35304,7 +35335,7 @@ export class FileChild extends Form {
                      } catch (e) {
                          failures.push(`RemoveHeld cleanup: ${e.Message}`);
                      } finally {
-                         waiting--;
+                         paid("RemoveHeld");
                      }
                  });
     }
@@ -35339,9 +35370,9 @@ function Main() {
                     ask("bypassed", get, "http://direct.skip.invalid/bypassed", out)))));
 }
 `);
-        waiting++;
+        owe("HttpProxy");
         const lines = [];
-        const done  = (why) => { a.Stop(); b.Stop(); waiting--; if (why) failures.push(why); };
+        const done  = (why) => { a.Stop(); b.Stop(); paid("HttpProxy"); if (why) failures.push(why); };
         Exec.Run([Application.Executable, dir, a.Url], {
             Timeout: LOOPBACK,
             Environment: { HTTP_PROXY: new Regex(/\/$/).Replace(b.Url, "", 1),
@@ -35383,8 +35414,8 @@ function Main() {
         srv.Start();
         const url = srv.Url;
 
-        waiting++;
-        const done = (why) => { waiting--; if (why) failures.push(why); };
+        owe("HttpServerDropped");
+        const done = (why) => { paid("HttpServerDropped"); if (why) failures.push(why); };
         Http.Get(url, { Timeout: LOOPBACK }, (r) => {
             eq("a server dropped inside its own handler still answers",
                r.Body.ToText(), "bye");
@@ -35429,8 +35460,8 @@ function Main() {
         srv.Start();
         url = srv.Url;
 
-        waiting++;
-        const done = (why) => { waiting--; if (why) failures.push(why); };
+        owe("HttpServerDroppedQueued");
+        const done = (why) => { paid("HttpServerDroppedQueued"); if (why) failures.push(why); };
         Http.Get(url + "a", { Timeout: LOOPBACK }, (r) => {
             eq("a server dropped with a request queued still answers its own",
                r.Body.ToText(), "a");
@@ -35495,7 +35526,7 @@ function Main() {
         srv.Start();
         const url = new Regex(/\/$/).Replace(srv.Url, "", 1);
 
-        waiting++;
+        owe("HttpServerHold");
         let finished = false;
         let watchdog = null;
         const done = (why) => {
@@ -35505,7 +35536,7 @@ function Main() {
             if (why) failures.push(why);
             Application.OnError = onError;
             srv.Stop();
-            waiting--;
+            paid("HttpServerHold");
         };
         /* A callback that never comes is a hang, and a hang is the runner's
          * 1200-second timeout with no line saying which request it was. The
@@ -36274,7 +36305,7 @@ function Main() {
         const next = (i) => {
             if (i === cases.length) {
                 for (const s of [here, other, safe]) if (s) s.Stop();
-                waiting--;
+                paid("RedirectCookie");
                 return;
             }
             const [what, url, to, want] = cases[i];
@@ -36284,7 +36315,7 @@ function Main() {
                   (r) => { eq(what, r.Body.ToText(), want); next(i + 1); },
                   (e) => { failures.push(`${what}: ${e.Message}`); next(i + 1); });
         };
-        waiting++;
+        owe("RedirectCookie");
         next(0);
     }
 
@@ -36307,14 +36338,14 @@ function Main() {
         eq("a CIDR reads back", JSON.stringify(srv.Allow), '["127.0.0.0/8"]');
         srv.Start();
 
-        waiting++;
+        owe("HttpServerAllow");
         let finished = false;
         const done = (why) => {
             if (finished) return;
             finished = true;
             if (why) failures.push(why);
             srv.Stop();
-            waiting--;
+            paid("HttpServerAllow");
         };
         const watchdog = Timer.After(30000 * SLOW, () => done("the Allow test timed out"));
 
@@ -36394,14 +36425,14 @@ function Main() {
         };
         srv.Start();
 
-        waiting++;
+        owe("HttpServerWebSocket");
         let finished = false;
         const done = (why) => {
             if (finished) return;
             finished = true;
             if (why) failures.push(why);
             srv.Stop();
-            waiting--;
+            paid("HttpServerWebSocket");
         };
         const watchdog = Timer.After(30000 * SLOW, () => done("the upgrade test timed out"));
 
@@ -37048,7 +37079,7 @@ function Main() {
         srv.Request = (req) => { srv = null; };
         srv.Start();
 
-        waiting++;
+        owe("HttpServerWebSocketDropped");
         let finished = false;
         let watchdog = null;
         const done = (why) => {
@@ -37056,7 +37087,7 @@ function Main() {
             finished = true;
             if (watchdog) watchdog.Stop();
             if (why) failures.push(why);
-            waiting--;
+            paid("HttpServerWebSocketDropped");
         };
         /* OnError comes first and OnClosed after it: asserted once. */
         const refused = (e) => {
@@ -37187,7 +37218,7 @@ function Main() {
         srv.Request = (req) => req.Answer(200, "ok");
         srv.Start();
 
-        waiting++;
+        owe("HttpServerMtls");
         let finished = false;
         const done = (why) => {
             if (finished) return;
@@ -37195,7 +37226,7 @@ function Main() {
             if (why) failures.push(why);
             srv.Stop();
             Directory.DeleteTree(dir);
-            waiting--;
+            paid("HttpServerMtls");
         };
         const watchdog = Timer.After(30000 * SLOW, () => done("the mTLS test timed out"));
 
@@ -37269,7 +37300,7 @@ function Main() {
 
         throws("SocketPath is set before Start", () => { srv.SocketPath = other; });
 
-        waiting++;
+        owe("HttpServerUnix");
         let finished = false;
         const done = (why) => {
             if (finished) return;
@@ -37285,7 +37316,7 @@ function Main() {
             until("Stop finishes", () => !srv.Running, () => {
                 check("Stop removes the socket file", !File.Exists(sock), sock);
                 Directory.DeleteTree(dir);
-                waiting--;
+                paid("HttpServerUnix");
             });
         };
         const watchdog = Timer.After(30000 * SLOW, () => done("the Unix socket test timed out"));
@@ -37972,7 +38003,7 @@ function Main() {
 
         /* Counted: like testHttp's chain, or the tail ends the run early --
          * and emptied at the end, for the same cycle the other chain taught. */
-        waiting++;
+        owe("HttpServer");
         const api = Http.Client({ BaseUrl: srv.Url, Timeout: LOOPBACK,
                                   Headers: { "User-Agent": "Dogfood/1" } });
         const finish = () => {
@@ -37983,7 +38014,7 @@ function Main() {
             if (File.Exists(Path.Join(tlsDir, "other.key"))) File.Delete(Path.Join(tlsDir, "other.key"));
             if (File.IsDir(tlsDir)) Directory.Delete(tlsDir);
             steps.length = 0;
-            waiting--;
+            paid("HttpServer");
         };
 
         /*
@@ -38211,13 +38242,13 @@ function Main() {
                     check("...and then false", srv.Stop() === false);
                     check("...and Running goes", srv.Running === false);
                     steps.length = 0;
-                    waiting--;
+                    paid("HttpServer");
                 });
             }, (e) => {
                 failures.push(`silent errored: ${e.Message}`);
                 srv.Stop();
                 steps.length = 0;
-                waiting--;
+                paid("HttpServer");
             }),
         ];
         steps[0]();
@@ -38517,9 +38548,9 @@ function Main() {
          * a comment about. `finish` is idempotent and every ending goes
          * through it.
          */
-        waiting++;
+        owe("Task");
         let done = false;
-        const finish = () => { if (!done) { done = true; waiting--; } };
+        const finish = () => { if (!done) { done = true; paid("Task"); } };
         const fail = (why) => { failures.push(`Task: ${why}`); finish(); };
 
         /* Each step starts the next; the last one finishes. */
@@ -40901,7 +40932,7 @@ function Main() {
         let   locals  = null;
         let   watched = null;
 
-        waiting++;
+        owe("DebuggerTree");
         const job = Exec.Run([Application.Executable, "--debug", proj],
             {
                 Timeout: 20000,
@@ -40929,7 +40960,7 @@ function Main() {
             },
             (line) => out.push(line),
             (code) => {
-                waiting--;
+                paid("DebuggerTree");
                 eq("a program whose values were opened finishes", code, 0);
                 check("...and prints its answer", out.join("").includes("answer Ana2507"),
                       JSON.stringify(out));
@@ -41003,7 +41034,7 @@ function Main() {
             const stops   = [];
             const answers = {};
 
-            waiting++;
+            owe("DebuggerWatch");
             const job = Exec.Run([Application.Executable, "--debug", proj],
                 {
                     Timeout: 20000,
@@ -41034,7 +41065,7 @@ function Main() {
                 },
                 (line) => out.push(line),
                 (code) => {
-                    waiting--;
+                    paid("DebuggerWatch");
                     done(code, out.join(""), stops, answers);
                 });
         };
@@ -41109,7 +41140,7 @@ function Main() {
         const refused = [];
         const stops   = [];
 
-        waiting++;
+        owe("DebuggerBraces");
         const job = Exec.Run([Application.Executable, "--debug", proj],
             {
                 Timeout: 20000,
@@ -41133,7 +41164,7 @@ function Main() {
             },
             (line) => out.push(line),
             (code) => {
-                waiting--;
+                paid("DebuggerBraces");
                 eq("a program with breakpoints on braces finishes", code, 0);
                 check("...and prints its answer", out.join("").includes("answer 2"), JSON.stringify(out));
                 eq("a closing brace goes back to its function's last line", armed[4], 3);
@@ -41183,7 +41214,7 @@ function Main() {
         /* Past the 8 KB buffer that split an order in two. */
         const longExpr = "1" + " + 0".repeat(3000);
 
-        waiting++;
+        owe("DebuggerOrders");
         const job = Exec.Run([Application.Executable, "--debug", proj],
             {
                 Timeout: 20000,
@@ -41231,7 +41262,7 @@ function Main() {
                 eq("an order longer than 8 KB is answered whole", longAnswer, "1");
                 eq("a breakpoint on a bare tail of the name stops nowhere: only Main.js:2",
                    JSON.stringify(stoppedAt), "[2]");
-                waiting--;
+                paid("DebuggerOrders");
             });
     }
 
@@ -41324,14 +41355,14 @@ function Main() {
         const row   = "x".repeat(99);
         let   back  = 0;
 
-        waiting++;
+        owe("ExecWriteLarge");
         const job = Exec.Run(["cat"], { Timeout: 20000 },
                              (line) => {
                                  if (line === row) back++;
                                  if (back === LINES) job.Stop();
                              },
                              () => {
-                                 waiting--;
+                                 paid("ExecWriteLarge");
                                  eq("every line written to a child comes back through it",
                                     back, LINES);
                              });
@@ -41355,11 +41386,11 @@ function Main() {
         const got   = [];
         let   first = null;
 
-        waiting++;
+        owe("ExecCloseInput");
         const job = Exec.Run(["sort"],
                              (line) => got.push(line),
                              (code) => {
-                                 waiting--;
+                                 paid("ExecCloseInput");
                                  eq("the filter answers once its input ends",
                                     got.join("|"), "a|b|c");
                                  eq("and exits 0", code, 0);
@@ -41420,14 +41451,14 @@ class PQ extends Form {
 `);
         const said = [];
 
-        waiting++;
+        owe("PrintAtQuit");
         Exec.Run([Application.Executable, proj],
                  { Timeout: 20000,
                    Environment: { GDK_DEBUG: "no-portals",
                                   DBUS_SESSION_BUS_ADDRESS: "unix:path=" + Path.Join(proj, "no-bus") } },
                  (line) => said.push(line),
                  (code) => {
-                     waiting--;
+                     paid("PrintAtQuit");
                      check("the child opened the dialog", said.includes("sent"), said.join(" | "));
                      eq("quitting with a print dialog open ends cleanly", code, 0,
                         said.join(" | "));
@@ -41457,11 +41488,11 @@ class PQ extends Form {
         const started = Date.now();
         let   timedOut = null;
 
-        waiting++;
+        owe("ExecGrandchild");
         const guarded = Exec.Run(behind, { Timeout: 400 },
             null,
             () => {
-                waiting--;
+                paid("ExecGrandchild");
                 timedOut = guarded.TimedOut;
                 check("a Timeout reaches a grandchild holding the pipe",
                       Date.now() - started < 10000, `${Date.now() - started} ms`);
@@ -41469,11 +41500,11 @@ class PQ extends Form {
             });
 
         let stopped = null;
-        waiting++;
+        owe("ExecGrandchild");
         const asked = Exec.Run(behind, {},
             (line) => { if (line.trim() === "up") Timer.After(100, () => { stopped = asked.Stop(); }); },
             () => {
-                waiting--;
+                paid("ExecGrandchild");
                 eq("Stop() on a reaped leader still reaches its group", stopped, true);
             });
     }
@@ -41813,7 +41844,7 @@ class PQ extends Form {
         const out     = [];
         const send    = (o) => job.Write(JSON.stringify(o));
 
-        waiting++;
+        owe("DebuggerHits");
         const job = Exec.Run([Application.Executable, "--debug", proj],
             {
                 Timeout: 20000,
@@ -41849,7 +41880,7 @@ class PQ extends Form {
             },
             (line) => out.push(line),
             (code) => {
-                waiting--;
+                paid("DebuggerHits");
                 eq("a program with hit counts finishes", code, 0);
                 const said = stops.map((s) => `${s.id}:${s.hits}:${s.i}`).join(" ");
                 eq("each stops on the pass it names, and says which pass",
@@ -41892,7 +41923,7 @@ class PQ extends Form {
 
         let names = null;
         const send = (o) => job.Write(JSON.stringify(o));
-        waiting++;
+        owe("DebuggerThis");
         const job = Exec.Run([Application.Executable, "--debug", proj],
             {
                 Timeout: 20000,
@@ -41912,7 +41943,7 @@ class PQ extends Form {
             },
             () => {},
             (code) => {
-                waiting--;
+                paid("DebuggerThis");
                 eq("a derived class's method finishes under the debugger", code, 0);
                 eq("...and lists this once, beside its argument and its local", names, "a, b, this");
             });
@@ -41956,7 +41987,7 @@ class PQ extends Form {
         const answers = {};
         let   asked   = null;
         const send = (o) => job.Write(JSON.stringify(o));
-        waiting++;
+        owe("DebuggerThisEval");
         const job = Exec.Run([Application.Executable, "--debug", proj],
             {
                 Timeout: 20000,
@@ -41979,7 +42010,7 @@ class PQ extends Form {
             },
             () => {},
             (code) => {
-                waiting--;
+                paid("DebuggerThisEval");
                 eq("a program asked about this finishes", code, 0);
                 eq("this is named in a derived class's method", answers.method, "3");
                 eq("...and in an arrow inside it, as the arrow's own this", answers.arrow, "3");
@@ -42020,7 +42051,7 @@ class PQ extends Form {
         const answers = {};
         let   stopped = 0;
         let   answered = 0;
-        waiting++;
+        owe("DebuggerForm");
         const job = Exec.Run([Application.Executable, "--debug", proj],
             {
                 Timeout: 30000,
@@ -42049,7 +42080,7 @@ class PQ extends Form {
             },
             () => {},
             (code) => {
-                waiting--;
+                paid("DebuggerForm");
                 eq("a form run under the debugger finishes", code, 0);
                 eq("and stopped in the handler", stopped, 1);
                 eq("a bare control is readable", answers["Lbl.Text"], '"form-value"');
@@ -42102,7 +42133,7 @@ class PQ extends Form {
         let locals = "", evaluated = "", watched = null;
         const send = (o) => job.Write(JSON.stringify(o));
 
-        waiting++;
+        owe("DebuggerTask");
         const job = Exec.Run([Application.Executable, "--debug", proj],
             {
                 Timeout: 20000,
@@ -42141,7 +42172,7 @@ class PQ extends Form {
             },
             (line) => out.push(line),
             (code) => {
-                waiting--;
+                paid("DebuggerTask");
                 eq("a program whose Task was stopped finishes", code, 0);
                 eq("...with the task's answer, and the window ran while it was stopped",
                    out.join(""), "sum 10 ticks true");
@@ -42192,7 +42223,7 @@ class PQ extends Form {
         const out   = [];
         const send  = (o) => job.Write(JSON.stringify(o));
 
-        waiting++;
+        owe("DebuggerTaskPause");
         const job = Exec.Run([Application.Executable, "--debug", proj],
             {
                 Timeout: 20000,
@@ -42211,7 +42242,7 @@ class PQ extends Form {
             },
             (line) => out.push(line),
             (code) => {
-                waiting--;
+                paid("DebuggerTaskPause");
                 eq("a spinning task paused and let go finishes", code, 0);
                 eq("Pause reached the task while the window was idle", stops.join(" "), "Spin:pause");
                 eq("...and a value changed there ended its loop", out.join(""), "done true");
@@ -42256,7 +42287,7 @@ class PQ extends Form {
         let   armed   = null;
         const send    = (o) => job.Write(JSON.stringify(o));
 
-        waiting++;
+        owe("DebuggerTaskWatch");
         const job = Exec.Run([Application.Executable, "--debug", proj],
             {
                 Timeout: 20000,
@@ -42279,7 +42310,7 @@ class PQ extends Form {
             },
             (line) => out.push(line),
             (code) => {
-                waiting--;
+                paid("DebuggerTaskWatch");
                 eq("a task's field is watched where the worker stands",
                    armed && `${armed.armed} ${armed.text}`, "true box.total");
                 eq("each change stops the worker inside the assignment, on its thread",
@@ -42330,7 +42361,7 @@ class PQ extends Form {
         const out   = [];
         const send  = (o) => job.Write(JSON.stringify(o));
 
-        waiting++;
+        owe("DebuggerTaskUnwatch");
         const job = Exec.Run([Application.Executable, "--debug", proj],
             {
                 Timeout: 30000,
@@ -42363,7 +42394,7 @@ class PQ extends Form {
             },
             (line) => out.push(line),
             (code) => {
-                waiting--;
+                paid("DebuggerTaskUnwatch");
                 eq("unwatched from the window, the worker's change stops nothing",
                    stops.join(" "), "Spin:breakpoint main:breakpoint");
                 eq("...and the worker puts it back as it ends, cleanly",
@@ -42437,7 +42468,7 @@ class PQ extends Form {
         let   answered = 0;
         const send    = (o) => job.Write(JSON.stringify(o));
 
-        waiting++;
+        owe("DebuggerReplace");
         const job = Exec.Run([Application.Executable, "--debug", proj],
             {
                 Timeout: 20000,
@@ -42471,7 +42502,7 @@ class PQ extends Form {
                        text: "f() { return (; }" });
             },
             (code) => {
-                waiting--;
+                paid("DebuggerReplace");
                 eq("a program changed while it ran finishes", code, 0);
                 eq("before: the text it started with",
                    out[0], "old base v=1 saved=5 old sbase here loan=3");
@@ -42566,8 +42597,12 @@ class PQ extends Form {
                 lastWaitTrace = Date.now();
                 Console.WriteLine(`waiting ${waiting} after ${ran.slice(-4).join(",")}`);
             }
-            Timer.After(20, () => this.finish());
-            return;
+            if (!lastMove || Date.now() - lastMove < STALLED) {
+                Timer.After(20, () => this.finish());
+                return;
+            }
+            for (const [name, n] of owing)
+                failures.push(`${name}: never finished${n > 1 ? ` (${n} waits)` : ""}`);
         }
 
         /*

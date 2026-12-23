@@ -496,8 +496,16 @@ save will edit `examples/hello` for real.
   there by luck (2026-12-22). The tool sorts by code point now. Before
   trusting an `expected.txt`, run the script once under `LC_ALL=C.UTF-8`.
 
-- **`tests/widgets` hung twice on Windows, cause unknown** (2026-11-24, two of
-  about eight whole runs; the runner's timeout ended one, a person the other).
+- **`tests/widgets` hangs on Windows, cause unknown.** On CI it took about 90 s
+  up to `319e7a02` (2026-11-25) and has run into its timeout in every push since
+  `4239ef91` (2026-12-16), behind a green job: the step is `continue-on-error`.
+  Two things say where now, as annotations, which need no login: `finish` gives
+  up after three minutes in which no wait ended and names the ones left
+  (`owe`/`paid`), and `tests/runner` adds the last line a project said, which
+  with `BTA_TEST_TRACE=1` is the test a blocking call stopped in. **A test that
+  waits for a callback says `owe("Name")` and `paid("Name")`, never a bare
+  count.** Seen before by hand (2026-11-24, two of about eight whole runs; the
+  runner's timeout ended one, a person the other).
   Both times the log was lost: the output went through a `grep` that waits for
   the end, and MSYS2's `/tmp` did not keep the file. The next time, write the
   run's output to a file under the scratch directory first and read its tail
