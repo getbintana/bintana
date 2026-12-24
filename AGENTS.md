@@ -92,6 +92,7 @@ tests/try.sh <project> [args...]                  # run any project on a virtual
 ./tests/check.sh                                  # every project's `bintana check`, no window
 ./tests/check-strict.sh                           # the IDE and examples with warnings failing too
 ./tests/keyring.sh                                # the File provider: 0600 under 0700, no temporary
+./tests/spell.sh                                  # Spell with dictionaries and a personal word list of its own
 ./tests/odbc.sh                                   # Database.Odbc through sqliteodbc, and psqlODBC on a postgres:16 in Docker
 ./tools/apijson.sh                                # rewrite api.json
 ./tools/llms.sh                                   # rewrite llms-full.txt from llm.txt's list

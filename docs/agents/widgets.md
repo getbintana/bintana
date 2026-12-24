@@ -1337,39 +1337,35 @@ control; a program drawing for paper pins its ink, as `lib/report` does and
   `DecimalBoxShown` waits for the field to be laid out. `SpinBox` had the
   `set_value(0)` all along.
 
-- **libspelling's adapter is not the editor's only road, and not the one this
-  runtime takes.** `SpellingTextBufferAdapter` requires a `GtkSourceBuffer`, so
-  a plain `TextEditor` would have to give up its `GtkTextBuffer`; and in
-  0.4.10/0.4.11 `spelling-job.c` walks the Pango log attributes to
-  `attrslen - 1`, which leaves the **last word of a buffer without trailing
-  whitespace** unchecked (`"hola wrld"` tags `hola` and not `wrld`, measured;
-  a trailing space or full stop makes it check both). `bta_spell.c` therefore
-  uses the same scanner for `Spell.Scan` and the editors' one `GtkTextTag`,
-  includes the final attribute, and works on both buffers. It is not
-  incremental; the measured full pass is about 160 ms for 315 000 characters,
-  after a 300 ms pause, which is the right trade for one implementation that
-  agrees with the global. If the adapter is ever adopted, re-test the last
-  word before believing the underline.
-- **A dictionary code is exact.** libspelling asks Enchant for `es_AR`, `en_US`
-  and the like; `SpellChecker.new(NULL, "es")` answers a checker with **no
-  dictionary**, and `check_word` then returns `true` for every word. That is
-  why `Spell.Available` asks `spelling_checker_get_language` and not whether
-  the library is linked. `Add` is `enchant_dict_add` (the person's word list,
-  persistent); `Ignore` is `enchant_dict_add_to_session`, gone when the
-  program ends.
-- **On Windows the dictionaries are Windows' own** (MSYS2's enchant is built
-  `--with-winspell`), and its English one takes `zzzz` for a word: CI listed
-  `en_CA,en_LR,en_PH,en_US` and refused nothing (2026-12-24). A test asks for
-  one refused among several misspellings, never for one word by name.
-- **The `SpellCheck` property is a tagger, not a property on the buffer.** The
-  tag is created and removed with the switch, the text is scanned after a
-  pause, and a deleted view takes its tagger with it through
-  `g_object_set_data_full` on the buffer. The checker cache owns one
-  reference; a tagger's own checker must be `g_object_ref`'d or the cache
-  frees it twice at teardown (the first version did). The correction menu is
-  built for the click and parented to the view; each button owns a
-  `SpellAction` with its own buffer and checker reference, so the menu can
-  outlive the function that opened it and still dies with its button.
+- **`Spell` is one library, liblanguage, and one language for words and
+  sentences.** It was libspelling for the words, which needs GTK, wants an
+  exact dictionary code and knows no sentence; with two libraries a program
+  kept two lists of languages. `bta_spell.c` has no toolkit in it, so the
+  console host and a `Task` check too; `bta_spell_editor.c` only draws.
+- **Two engines, because loading excludes everything else.** `catalogue` never
+  loads a language and answers `Available`, `Languages` and `Supports` while
+  `engine` is loading one, which takes 0.3 s for Spanish and 1.7 for German. On
+  `engine`, a load, `Add` and `Ignore` take the lock for writing. A `Grammar`
+  that is reading a long text is cancelled by a waiting writer and starts
+  again, or `Add` in a menu would wait for it. The wait is a loop on `writers`:
+  glibc's reader-writer lock prefers readers, so a yield was not enough.
+- **A language is not cheap**: with its grammar, Spanish is about 80 MB and
+  English 160, and there is no loading the words alone. None is ever unloaded.
+- **The scanner is ours, and the library's speller answers about one word.**
+  The library's spelling rule reads whole sentences, a hundred times slower,
+  and the underline runs as the person types. What the speller does not know is
+  a word made of two (`l'école`, `it's`): it is right when its pieces are, the
+  elided one tried with its apostrophe. Scripts that write no space between
+  words are not marked at all: there is no telling where one ends.
+- **An editor never loads a language in its own turn.** `ready_code` starts a
+  job and the scan comes back when it ends. A job has its own copy of the text
+  and reaches the tagger through a pointer the tagger clears when it goes; the
+  serial of the text tells an answer about an older one, and a menu over a
+  sentence does not open when they differ.
+- **The person's own words are one file for every language**,
+  `liblanguage/personal.dic` under the user's data directory, taken once from
+  Enchant's. The suite never calls `Add`: `tests/spell.sh` does, with
+  directories of its own.
 
 ## Calendar, radios and pickers
 

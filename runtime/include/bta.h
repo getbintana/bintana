@@ -808,15 +808,40 @@ void bta_metrics_init(JSContext *ctx, JSValue global);
  * project with no display can draw a document. */
 void bta_drawing_init(JSContext *ctx, JSValue global);
 void bta_text_register(void);      /* bta_text.c: Editor and TextEditor */
-/* `Spell`: libspelling's checker as a global, and the wavy underline both
- * editors draw from the same scanner. The file has a no-library branch so the
- * console host and a task still have the name and can answer `Available`.
- * `*-editor-*` is the per-control half: the value `SpellCheck`/`SpellLanguage`
- * hold, and the buffer hook `Change` calls. */
+/* `Spell`: words and sentences on liblanguage, with no toolkit in it, so the
+ * console host and a task have it too (bta_spell.c). */
 void bta_spell_init(JSContext *ctx, JSValue global);
 void bta_spell_cleanup(void);
-bool bta_spell_editor_enabled(BtaWidget *w);
-void bta_spell_editor_set(BtaWidget *w, bool on);
+/* What the editors' underline asks of it. All of these may be called from any
+ * thread, and a language that is not loaded is loaded by the first that needs
+ * it, which takes up to two seconds: `bta_spell_loaded` never waits. */
+typedef struct {
+    guint char_start, char_end;    /* a GtkTextBuffer's offsets */
+    guint u16_start, u16_end;      /* JavaScript's */
+    guint byte_start, byte_len;
+} BtaSpellRange;
+typedef struct {
+    guint  char_start, char_end;
+    char  *message;
+    char  *rule;
+    char **corrections;
+} BtaGrammarIssue;
+/* The code of a language that is here, "" being the one in use, or NULL. */
+char   *bta_spell_code(const char *given);
+bool    bta_spell_loaded(const char *code);
+void    bta_spell_load(const char *code);
+GArray *bta_spell_scan(const char *code, const char *text, gsize len);
+GArray *bta_spell_grammar(const char *code, const char *text, gsize len,
+                          const char *const *rules, gsize n_rules, int *cancel);
+char  **bta_spell_corrections(const char *code, const char *word);
+char   *bta_spell_learn(const char *code, const char *word, bool forever);
+/* Called in the main loop when a word or the language in use changes. */
+void    bta_spell_on_changed(void (*hook)(void));
+/* The wavy underlines of both editors (bta_spell_editor.c): what the
+ * properties `SpellCheck`, `GrammarCheck` and `SpellLanguage` hold, and the
+ * buffer hook `Change` calls. */
+bool bta_spell_editor_enabled(BtaWidget *w, bool grammar);
+void bta_spell_editor_set(BtaWidget *w, bool grammar, bool on);
 void bta_spell_editor_set_language(BtaWidget *w, const char *language);
 const char *bta_spell_editor_language(BtaWidget *w);
 void bta_spell_buffer_changed(GtkTextBuffer *buf);

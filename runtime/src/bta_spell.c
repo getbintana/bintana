@@ -1,1145 +1,1459 @@
 /*
- * Spell -- libspelling's checker, as a global and as the editor's underline.
+ * Spell -- the words and the sentences of a text, on liblanguage.
  *
- * **The checker and the underline are two different things.** libspelling's
- * `SpellingChecker` answers whether a word is in a dictionary, what its
- * corrections are, and how to add or ignore it; it needs no widget at all.
- * That half is what a canvas with its own text -- Math Paper's prose is drawn
- * by Pango, not by a `GtkTextView` -- uses through `Spell.Scan`. The underline
- * is the other half, and this file draws it with one `GtkTextTag` over either
- * editor's buffer: `TextEditor`'s plain `GtkTextView` and `SourceEditor`'s
- * `GtkSourceView` both have a `GtkTextBuffer`, and both get the same words
- * from the same scanner.
+ * **One library and one language for both.** `Scan` marks the words and
+ * `Grammar` the sentences; they take the same codes, the same `Skip` and share
+ * what a language loads. liblanguage reads LanguageTool's rules natively and
+ * the machine's Hunspell dictionaries, so a language of either kind is one row
+ * of `Languages`, with `Grammar` saying which kind it is.
  *
- * **Why not `SpellingTextBufferAdapter`?** It is a `GtkSourceBuffer` object,
- * so a plain `TextEditor` would have to change its buffer to use it; and in
- * libspelling 0.4.10/0.4.11 its scanner stops at `attrslen - 1`, which leaves
- * the last word of a buffer that does not end in whitespace unchecked. The
- * scanner below includes that last attribute, and the tagger is the same code
- * `Spell.Scan` publishes. The adapter's incremental, threaded engine is the
- * better tool for a very large source file; a full pass here costs about
- * 160 ms on 315 000 characters (measured), after a 300 ms pause, which is the
- * right trade for one implementation that agrees with the global.
+ * **There is no toolkit in this file.** It is the same in `bintana-gui`, in
+ * the console host and in a `Task`. The underline of both editors is
+ * bta_spell_editor.c, which calls the functions declared in bta.h.
  *
- * **Optional at build time** (`BTA_HAVE_SPELLING`), the sqlite mould: without
- * libspelling every name still exists. `Spell.Available` is false, the query
- * verbs answer "nothing is misspelt", and assigning `Spell.Language` says
- * which package is missing. The console host and a worker build this file
- * without the library -- so `Spell` is there for `check` and for a test that
- * asks `Available` first -- and only `bintana-gui` links it.
+ * **Two engines.** `catalogue` never loads a language: it answers which ones
+ * there are, at any time and from any thread. `engine` holds the loaded ones
+ * behind a reader-writer lock: a load, `Add` and `Ignore` write, everything
+ * else reads. A language is tens of megabytes and up to two seconds to load,
+ * so the whole process shares it, and none is ever unloaded.
  *
- * **Offsets are the caller's.** `Spell.Scan` answers JavaScript string indices
- * (UTF-16 units), which is what `String.indexOf` and Math Paper's `TextEdit`
- * count. The tagger needs character offsets instead, because
- * `gtk_text_buffer_get_iter_at_offset` counts characters; the scanner records
- * both while it walks, so neither side converts after the fact.
+ * **Offsets are the caller's.** `Scan` and `Grammar` answer JavaScript string
+ * indices, a `GtkTextBuffer` counts characters and the library counts bytes;
+ * the scanner records all three while it walks.
+ *
+ * **Optional at build time** (`BTA_HAVE_LIBLANGUAGE`), the sqlite mould:
+ * without it every name exists, `Available` is false, nothing is wrong with
+ * any text, and assigning `Language` says what is missing.
  */
 #include "bta.h"
 
+#include <errno.h>
 #include <string.h>
 
-#ifdef BTA_HAVE_SPELLING
-#include <libspelling.h>
-#include <pango/pango.h>
-#endif
-
-/* --------------------------------------------------------------- state --- */
-
-#ifdef BTA_HAVE_SPELLING
+#ifdef BTA_HAVE_LIBLANGUAGE
+#include <liblanguage/liblanguage.h>
 
 typedef struct {
-    guint char_start;
-    guint char_end;
-    guint u16_start;
-    guint u16_end;
-    guint byte_start;
-    guint byte_len;
-} SpellRange;
+    ll_speller *speller;   /* the engine's; NULL when it cannot check words */
+    char       *error;     /* why it did not load, or NULL */
+} SpellLanguage;
 
-typedef struct {
-    GWeakRef         buffer;
-    GtkTextTag      *tag;       /* owned by the buffer's tag table */
-    SpellingChecker *checker;   /* owned when `language` names one, else NULL */
-    char            *language;  /* "" follows Spell.Language */
-    guint            timeout;
-} SpellTagger;
+static GOnce       catalogue_once = G_ONCE_INIT;
+static ll_engine  *catalogue;
+static GRWLock     lock;
+static ll_engine  *engine;       /* behind `lock`, as are the next two */
+static GHashTable *loaded;       /* code -> SpellLanguage */
+static char       *personal;     /* the person's own words, a file */
+static GMutex      default_lock;
+static char       *default_code; /* what `Language` was given, or NULL */
+static int         writers;      /* atomic: somebody waits to write */
+static int         closing;      /* atomic */
+static void      (*changed_hook)(void);
 
-typedef struct {
-    bool              initialized;
-    SpellingProvider *provider;       /* borrowed singleton */
-    SpellingChecker  *default_checker;/* owned */
-    GHashTable       *checkers;       /* code -> SpellingChecker* (owned) */
-    GPtrArray        *taggers;        /* SpellTagger* (owned by their buffers) */
-} SpellState;
+/* ---------------------------------------------------------- languages --- */
 
-static SpellState spell;
-
-static void spell_tagger_schedule(SpellTagger *tagger, guint delay);
-
-static void spell_state_init(void)
+static ll_engine *engine_new(void)
 {
-    if (spell.initialized)
-        return;
+    const char *const *dirs = g_get_system_data_dirs();
+    ll_engine         *made = NULL;
+    char              *path;
 
-    spelling_init();
-    spell.initialized     = true;
-    spell.provider        = spelling_provider_get_default();
-    spell.default_checker = spelling_checker_new(spell.provider, NULL);
-    spell.checkers        = g_hash_table_new_full(g_str_hash, g_str_equal,
-                                                  g_free, g_object_unref);
-    spell.taggers         = g_ptr_array_new();
-}
-
-static SpellingChecker *spell_default_checker(void)
-{
-    spell_state_init();
-    return spell.default_checker;
-}
-
-/* A checker for an explicit dictionary code, or NULL when no dictionary of
- * that exact name is installed. Cached: a language menu may ask for the same
- * code on every keystroke, and loading a dictionary is not free. */
-static SpellingChecker *spell_checker_for_code(const char *code)
-{
-    SpellingChecker *checker;
-
-    spell_state_init();
-    if (code == NULL || *code == '\0')
-        return spell.default_checker;
-    if (spell.provider == NULL ||
-        !spelling_provider_supports_language(spell.provider, code))
+    if (ll_engine_new(&made) != LL_OK)
         return NULL;
-
-    checker = g_hash_table_lookup(spell.checkers, code);
-    if (checker == NULL) {
-        checker = spelling_checker_new(spell.provider, code);
-        if (checker != NULL)
-            g_hash_table_insert(spell.checkers, g_strdup(code), checker);
+    /* `liblanguage/es.llpack` under the person's data directory, then under
+     * the system's: a file there adds a language without a rebuild. */
+    path = g_build_filename(g_get_user_data_dir(), "liblanguage", NULL);
+    ll_engine_add_data_path(made, path);
+    g_free(path);
+    for (guint i = 0; dirs[i] != NULL; i++) {
+        path = g_build_filename(dirs[i], "liblanguage", NULL);
+        ll_engine_add_data_path(made, path);
+        g_free(path);
     }
-    return checker;
+    return made;
 }
 
-static bool spell_has_dictionary(SpellingChecker *checker)
+static gpointer catalogue_make(gpointer data)
 {
-    return checker != NULL &&
-           spelling_checker_get_language(checker) != NULL;
+    (void)data;
+    catalogue = engine_new();
+    return NULL;
 }
 
-/* The scanner both `Spell.Scan` and the tagger use. It records a word's
- * byte range, its character range (for the buffer) and its UTF-16 range (for
- * JavaScript), so no caller has to convert one unit into another.
- *
- * The loop includes the final log attribute at `chars`, which is where the
- * last word of a buffer without trailing whitespace ends. That is the one
- * difference from libspelling's `spelling-job.c`, and the reason the editor
- * does not use its adapter. */
-static GArray *spell_scan_ranges(const char *text, gsize len,
-                                 SpellingChecker *checker)
+static bool find_language(const char *code, ll_language_info *info)
 {
-    GArray       *out;
-    PangoLogAttr *attrs;
-    const char   *extra;
-    const char   *p;
-    int           chars;
-    int           i;
-    guint         u16;
+    *info = (ll_language_info)LL_LANGUAGE_INFO_INIT;
+    g_once(&catalogue_once, catalogue_make, NULL);
+    return catalogue != NULL &&
+           ll_engine_find_available(catalogue, code, info) == LL_OK;
+}
 
-    out = g_array_new(FALSE, FALSE, sizeof(SpellRange));
-    if (text == NULL || len == 0 || !spell_has_dictionary(checker))
-        return out;
-    if (len > G_MAXINT)
-        return out;
+/* The library writes `es-AR` and a desktop `es_AR`; ours is the desktop's,
+ * which is also how the dictionaries' files are named. */
+static char *public_code(const char *code)
+{
+    char *out  = g_strdup(code);
+    char *dash = strchr(out, '-');
 
-    chars = (int)g_utf8_strlen(text, len);
-    attrs = g_new0(PangoLogAttr, (gsize)chars + 1);
-    {
-        const char    *code = spelling_checker_get_language(checker);
-        PangoLanguage *lang = code && *code
-                            ? pango_language_from_string(code)
-                            : pango_language_get_default();
-
-        pango_get_log_attrs(text, (int)len, -1, lang, attrs, chars + 1);
-    }
-    extra = spelling_checker_get_extra_word_chars(checker);
-    p     = text;
-    i     = 0;
-    u16   = 0;
-
-    while (i < chars) {
-        const char *start_p;
-        int         start_i;
-        guint       start_u16;
-        SpellRange  range;
-
-        /* A word start, or a character the dictionary calls part of one
-         * (`'` in English, the digits in `en_US`). */
-        for (;;) {
-            gunichar ch;
-
-            if (i >= chars)
-                break;
-            if (attrs[i].is_word_start)
-                break;
-            ch = g_utf8_get_char(p);
-            if (!attrs[i].is_white && extra != NULL &&
-                g_utf8_strchr(extra, -1, ch) != NULL)
-                break;
-            p = g_utf8_next_char(p);
-            u16 += ch > 0xFFFF ? 2u : 1u;
-            i++;
-        }
-        if (i >= chars)
-            break;
-
-        start_p   = p;
-        start_i   = i;
-        start_u16 = u16;
-
-        /* The word end, including the extra characters the dictionary joins
-         * to the word (`words's` is one word, not two). */
-        for (;;) {
-            if (i <= chars && attrs[i].is_word_end) {
-                bool skipped = false;
-
-                while (i < chars && !attrs[i].is_white) {
-                    gunichar ch = g_utf8_get_char(p);
-
-                    if (extra == NULL || g_utf8_strchr(extra, -1, ch) == NULL)
-                        break;
-                    skipped = true;
-                    p = g_utf8_next_char(p);
-                    u16 += ch > 0xFFFF ? 2u : 1u;
-                    i++;
-                }
-                if (skipped && i < chars && attrs[i].is_word_start)
-                    continue;   /* the `s` after `words'` starts another run */
-                break;
-            }
-            if (i >= chars)
-                break;
-            {
-                gunichar ch = g_utf8_get_char(p);
-
-                p = g_utf8_next_char(p);
-                u16 += ch > 0xFFFF ? 2u : 1u;
-                i++;
-            }
-        }
-
-        if (i <= start_i) {
-            /* A boundary at the same character would loop forever. */
-            if (i < chars) {
-                gunichar ch = g_utf8_get_char(p);
-
-                p = g_utf8_next_char(p);
-                u16 += ch > 0xFFFF ? 2u : 1u;
-                i++;
-            }
-            continue;
-        }
-
-        range.byte_start = (guint)(start_p - text);
-        range.byte_len   = (guint)(p - start_p);
-        range.char_start = (guint)start_i;
-        range.char_end   = (guint)i;
-        range.u16_start  = start_u16;
-        range.u16_end    = u16;
-
-        if (!spelling_checker_check_word(checker, start_p, range.byte_len))
-            g_array_append_val(out, range);
-    }
-
-    g_free(attrs);
+    if (dash != NULL)
+        *dash = '_';
     return out;
 }
 
-/* ------------------------------------------------------------- tagger --- */
-
-static void spell_tagger_free(gpointer data)
+/* `es-ar`, `es_AR.UTF-8` or `ca_ES@valencia` as `Languages` writes them, or
+ * NULL when that language is not on this machine. */
+static char *resolve_code(const char *given)
 {
-    SpellTagger *tagger = data;
-    GtkTextBuffer *buffer;
+    char            *want = g_strdup(given);
+    char            *dot  = strchr(want, '.');
+    char            *out;
+    ll_language_info info;
 
-    if (tagger == NULL)
-        return;
-    if (tagger->timeout != 0) {
-        g_source_remove(tagger->timeout);
-        tagger->timeout = 0;
+    if (dot != NULL) {
+        const char *at = strchr(dot, '@');
+
+        at = at != NULL ? at : dot + strlen(dot);
+        memmove(dot, at, strlen(at) + 1);
     }
-    if (spell.taggers != NULL)
-        g_ptr_array_remove_fast(spell.taggers, tagger);
+    g_strdelimit(want, "@", '-');
+    out = find_language(want, &info) ? public_code(info.code) : NULL;
+    g_free(want);
+    return out;
+}
 
-    buffer = g_weak_ref_get(&tagger->buffer);
-    if (buffer != NULL) {
-        if (tagger->tag != NULL) {
-            GtkTextTagTable *table = gtk_text_buffer_get_tag_table(buffer);
+/* The desktop's first language that is here. A desktop with none -- `C`, a CI
+ * runner -- gets English when there is one. */
+static char *desktop_code(void)
+{
+    const char *const *names = g_get_language_names();
+    char              *code  = NULL;
 
-            if (table != NULL)
-                gtk_text_tag_table_remove(table, tagger->tag);
+    for (guint i = 0; code == NULL && names[i] != NULL; i++)
+        if (strcmp(names[i], "C") != 0 && strcmp(names[i], "POSIX") != 0)
+            code = resolve_code(names[i]);
+    return code != NULL ? code : resolve_code("en_US");
+}
+
+char *bta_spell_code(const char *given)
+{
+    char *code;
+
+    if (given != NULL && *given != '\0')
+        return resolve_code(given);
+    g_mutex_lock(&default_lock);
+    code = g_strdup(default_code);
+    g_mutex_unlock(&default_lock);
+    return code != NULL ? code : desktop_code();
+}
+
+/* What a language calls itself, which is how a language menu names it: the
+ * person looking for theirs may not read the desktop's. */
+static const char *const spell_names[][2] = {
+    { "af", "Afrikaans" },   { "ar", "العربية" },     { "ast", "Asturianu" },
+    { "be", "Беларуская" },  { "bg", "Български" },   { "bn", "বাংলা" },
+    { "br", "Brezhoneg" },   { "bs", "Bosanski" },    { "ca", "Català" },
+    { "cs", "Čeština" },     { "cy", "Cymraeg" },     { "da", "Dansk" },
+    { "de", "Deutsch" },     { "el", "Ελληνικά" },    { "en", "English" },
+    { "eo", "Esperanto" },   { "es", "Español" },     { "et", "Eesti" },
+    { "eu", "Euskara" },     { "fa", "فارسی" },       { "fi", "Suomi" },
+    { "fo", "Føroyskt" },    { "fr", "Français" },    { "fy", "Frysk" },
+    { "ga", "Gaeilge" },     { "gd", "Gàidhlig" },    { "gl", "Galego" },
+    { "gn", "Avañe'ẽ" },     { "gu", "ગુજરાતી" },      { "he", "עברית" },
+    { "hi", "हिन्दी" },        { "hr", "Hrvatski" },    { "hu", "Magyar" },
+    { "hy", "Հայերեն" },     { "id", "Indonesia" },   { "is", "Íslenska" },
+    { "it", "Italiano" },    { "ka", "ქართული" },     { "kk", "Қазақ" },
+    { "ko", "한국어" },       { "la", "Latina" },      { "lb", "Lëtzebuergesch" },
+    { "lt", "Lietuvių" },    { "lv", "Latviešu" },    { "mk", "Македонски" },
+    { "mn", "Монгол" },      { "ms", "Melayu" },      { "nb", "Norsk bokmål" },
+    { "ne", "नेपाली" },        { "nl", "Nederlands" },  { "nn", "Norsk nynorsk" },
+    { "oc", "Occitan" },     { "pl", "Polski" },      { "pt", "Português" },
+    { "qu", "Runasimi" },    { "ro", "Română" },      { "ru", "Русский" },
+    { "sk", "Slovenčina" },  { "sl", "Slovenščina" }, { "sq", "Shqip" },
+    { "sr", "Српски" },      { "sv", "Svenska" },     { "sw", "Kiswahili" },
+    { "ta", "தமிழ்" },        { "te", "తెలుగు" },       { "th", "ไทย" },
+    { "tr", "Türkçe" },      { "uk", "Українська" },  { "uz", "O‘zbek" },
+    { "vi", "Tiếng Việt" },
+};
+
+/* A region in the language that is written there; one not here keeps its two
+ * letters. */
+static const char *const spell_regions[][2] = {
+    { "ca_ES-balear", "balear" },   { "ca_ES-valencia", "valencià" },
+    { "de_AT", "Österreich" },      { "de_BE", "Belgien" },
+    { "de_CH", "Schweiz" },         { "de_DE", "Deutschland" },
+    { "de_LI", "Liechtenstein" },   { "de_LU", "Luxemburg" },
+    { "en_AU", "Australia" },       { "en_CA", "Canada" },
+    { "en_GB", "United Kingdom" },  { "en_IE", "Ireland" },
+    { "en_IN", "India" },           { "en_NZ", "New Zealand" },
+    { "en_US", "United States" },   { "en_ZA", "South Africa" },
+    { "es_AR", "Argentina" },       { "es_BO", "Bolivia" },
+    { "es_CL", "Chile" },           { "es_CO", "Colombia" },
+    { "es_CR", "Costa Rica" },      { "es_CU", "Cuba" },
+    { "es_DO", "República Dominicana" }, { "es_EC", "Ecuador" },
+    { "es_ES", "España" },          { "es_GQ", "Guinea Ecuatorial" },
+    { "es_GT", "Guatemala" },       { "es_HN", "Honduras" },
+    { "es_MX", "México" },          { "es_NI", "Nicaragua" },
+    { "es_PA", "Panamá" },          { "es_PE", "Perú" },
+    { "es_PH", "Filipinas" },       { "es_PR", "Puerto Rico" },
+    { "es_PY", "Paraguay" },        { "es_SV", "El Salvador" },
+    { "es_US", "Estados Unidos" },  { "es_UY", "Uruguay" },
+    { "es_VE", "Venezuela" },       { "fr_BE", "Belgique" },
+    { "fr_CA", "Canada" },          { "fr_CH", "Suisse" },
+    { "fr_FR", "France" },          { "it_CH", "Svizzera" },
+    { "it_IT", "Italia" },          { "nl_BE", "België" },
+    { "nl_NL", "Nederland" },       { "pt_AO", "Angola" },
+    { "pt_BR", "Brasil" },          { "pt_MZ", "Moçambique" },
+    { "pt_PT", "Portugal" },
+};
+
+static const char *spell_look_up(const char *const (*table)[2], gsize n,
+                                 const char *key)
+{
+    for (gsize i = 0; i < n; i++)
+        if (strcmp(table[i][0], key) == 0)
+            return table[i][1];
+    return NULL;
+}
+
+static char *language_group(const ll_language_info *info)
+{
+    char       *base = g_strndup(info->code, strcspn(info->code, "-"));
+    const char *name = spell_look_up(spell_names, G_N_ELEMENTS(spell_names), base);
+    /* The library's name of a language it does not know is the code. */
+    char       *out  = g_strdup(name != NULL ? name
+                              : info->features & LL_FEATURE_GRAMMAR ? info->name
+                                                                    : base);
+
+    g_free(base);
+    return out;
+}
+
+/* ------------------------------------------------------------ loading --- */
+
+/* A `Grammar` that is reading a long text steps aside for a writer and starts
+ * again, so that `Add` in a menu does not wait for it. */
+static void write_lock(void)
+{
+    g_atomic_int_inc(&writers);
+    g_rw_lock_writer_lock(&lock);
+    (void)g_atomic_int_dec_and_test(&writers);
+}
+
+/* The person's words, one file for every language and every program that uses
+ * it: they are mostly names. The first time it takes the ones that Enchant
+ * keeps, which are where `Add` wrote before; Enchant's files stay. */
+static char *personal_open(void)
+{
+    char       *path = g_build_filename(g_get_user_data_dir(), "liblanguage",
+                                        "personal.dic", NULL);
+    const char *own  = g_getenv("ENCHANT_CONFIG_DIR");
+    char       *from = own != NULL && *own != '\0'
+                     ? g_strdup(own)
+                     : g_build_filename(g_get_user_config_dir(), "enchant", NULL);
+    GDir       *dir  = g_file_test(path, G_FILE_TEST_EXISTS)
+                     ? NULL : g_dir_open(from, 0, NULL);
+
+    if (dir != NULL) {
+        GTree      *words = g_tree_new_full((GCompareDataFunc)(void (*)(void))strcmp,
+                                            NULL, g_free, NULL);
+        GString    *out   = g_string_new(NULL);
+        const char *name;
+
+        while ((name = g_dir_read_name(dir)) != NULL) {
+            char *file = g_build_filename(from, name, NULL);
+            char *text = NULL;
+
+            if (g_str_has_suffix(name, ".dic") &&
+                g_file_get_contents(file, &text, NULL, NULL) &&
+                g_utf8_validate(text, -1, NULL)) {
+                char **lines = g_strsplit_set(text, "\r\n", -1);
+
+                for (char **line = lines; *line != NULL; line++)
+                    if (*g_strstrip(*line) != '\0' && **line != '#')
+                        g_tree_replace(words, g_strdup(*line), NULL);
+                g_strfreev(lines);
+            }
+            g_free(text);
+            g_free(file);
         }
-        g_object_unref(buffer);
+        g_dir_close(dir);
+        for (GTreeNode *n = g_tree_node_first(words); n != NULL;
+             n = g_tree_node_next(n))
+            g_string_append_printf(out, "%s\n", (const char *)g_tree_node_key(n));
+        if (out->len > 0) {
+            char   *folder = g_path_get_dirname(path);
+            GError *error  = NULL;
+
+            if (g_mkdir_with_parents(folder, 0700) != 0 ||
+                !g_file_set_contents(path, out->str, (gssize)out->len, &error))
+                g_warning("Spell: cannot write %s: %s", path,
+                          error != NULL ? error->message : g_strerror(errno));
+            g_clear_error(&error);
+            g_free(folder);
+        }
+        g_string_free(out, TRUE);
+        g_tree_unref(words);
     }
-    tagger->tag = NULL;
-    g_clear_object(&tagger->checker);
-    g_free(tagger->language);
-    g_weak_ref_clear(&tagger->buffer);
-    g_free(tagger);
+    g_free(from);
+    return path;
 }
 
-static void spell_tagger_scan(SpellTagger *tagger)
+static void language_free(gpointer data)
 {
-    GtkTextBuffer *buffer;
-    GtkTextIter    begin, end;
-    char          *text;
-    gsize          len;
-    GArray        *ranges;
-    SpellingChecker *checker;
+    SpellLanguage *language = data;
 
-    buffer = g_weak_ref_get(&tagger->buffer);
-    if (buffer == NULL || tagger->tag == NULL) {
-        if (buffer != NULL)
-            g_object_unref(buffer);
-        return;
-    }
-
-    gtk_text_buffer_get_bounds(buffer, &begin, &end);
-    gtk_text_buffer_remove_tag(buffer, tagger->tag, &begin, &end);
-
-    text = gtk_text_buffer_get_text(buffer, &begin, &end, TRUE);
-    if (text == NULL) {
-        g_object_unref(buffer);
-        return;
-    }
-    len = strlen(text);
-    checker = tagger->checker != NULL ? tagger->checker
-                                      : spell_default_checker();
-    ranges = spell_scan_ranges(text, len, checker);
-
-    for (guint i = 0; i < ranges->len; i++) {
-        SpellRange *r = &g_array_index(ranges, SpellRange, i);
-        GtkTextIter a, b;
-
-        gtk_text_buffer_get_iter_at_offset(buffer, &a, (int)r->char_start);
-        gtk_text_buffer_get_iter_at_offset(buffer, &b, (int)r->char_end);
-        gtk_text_buffer_apply_tag(buffer, tagger->tag, &a, &b);
-    }
-
-    g_array_free(ranges, TRUE);
-    g_free(text);
-    g_object_unref(buffer);
+    g_free(language->error);
+    g_free(language);
 }
 
-static gboolean spell_tagger_timeout(gpointer data)
+/* With the lock held for writing. */
+static void load_locked(const char *code)
 {
-    SpellTagger *tagger = data;
+    SpellLanguage *language;
 
-    tagger->timeout = 0;
-    spell_tagger_scan(tagger);
+    if (loaded == NULL)
+        loaded = g_hash_table_new_full(g_str_hash, g_str_equal, g_free,
+                                       language_free);
+    if (g_hash_table_contains(loaded, code))
+        return;
+    if (engine == NULL)
+        engine = engine_new();
+    if (personal == NULL)
+        personal = personal_open();
+
+    language = g_new0(SpellLanguage, 1);
+    if (engine == NULL || ll_engine_load_language(engine, code, NULL) != LL_OK) {
+        const char *why = ll_last_error();
+
+        language->error = g_strdup(why != NULL ? why : "out of memory");
+    } else if (ll_engine_get_speller(engine, code, &language->speller) != LL_OK) {
+        language->speller = NULL;
+    } else if (ll_speller_set_user_dictionary(language->speller,
+                                              personal) != LL_OK) {
+        g_warning("Spell: %s", ll_last_error());
+    }
+    g_hash_table_insert(loaded, g_strdup(code), language);
+}
+
+/* The language with the lock held for reading, or NULL with the lock free:
+ * it did not load, and `*why` says it when asked to (the caller frees it), or
+ * the program is closing. */
+static SpellLanguage *acquire(const char *code, char **why)
+{
+    for (;;) {
+        SpellLanguage *language;
+
+        g_rw_lock_reader_lock(&lock);
+        if (g_atomic_int_get(&closing)) {
+            g_rw_lock_reader_unlock(&lock);
+            return NULL;
+        }
+        language = loaded != NULL ? g_hash_table_lookup(loaded, code) : NULL;
+        if (language != NULL) {
+            if (language->error == NULL)
+                return language;
+            if (why != NULL)
+                *why = g_strdup_printf("cannot load \"%s\": %s", code,
+                                       language->error);
+            g_rw_lock_reader_unlock(&lock);
+            return NULL;
+        }
+        g_rw_lock_reader_unlock(&lock);
+
+        write_lock();
+        if (!g_atomic_int_get(&closing))
+            load_locked(code);
+        g_rw_lock_writer_unlock(&lock);
+    }
+}
+
+void bta_spell_load(const char *code)
+{
+    if (acquire(code, NULL) != NULL)
+        g_rw_lock_reader_unlock(&lock);
+}
+
+/* Never waits: a language that is being loaded is not loaded. */
+bool bta_spell_loaded(const char *code)
+{
+    bool found;
+
+    if (!g_rw_lock_reader_trylock(&lock))
+        return false;
+    found = loaded != NULL && g_hash_table_contains(loaded, code);
+    g_rw_lock_reader_unlock(&lock);
+    return found;
+}
+
+/* -------------------------------------------------------------- words --- */
+
+static bool misspelt(const ll_speller *speller, const char *word)
+{
+    int wrong = 0;
+
+    return ll_speller_check(speller, word, &wrong) == LL_OK && wrong;
+}
+
+/* One piece of a word with apostrophes: `école`, or the `l'` before it. */
+static bool piece_is_right(const ll_speller *speller, const char *piece)
+{
+    char *elided;
+    bool  right;
+
+    if (*piece == '\0' || *g_utf8_next_char(piece) == '\0' ||
+        !misspelt(speller, piece))
+        return true;
+    elided = g_strconcat(piece, "'", NULL);
+    right  = !misspelt(speller, elided);
+    g_free(elided);
+    return right;
+}
+
+/* `don't` is a word of its dictionary; `l'école`, `it's` and `geht's` are not,
+ * and are right when their pieces are. Both apostrophes are the same one. */
+static bool word_is_right(const ll_speller *speller, const char *word)
+{
+    char **pieces;
+    char  *plain, *curly;
+    bool   right = !misspelt(speller, word);
+
+    if (right || (strchr(word, '\'') == NULL && strstr(word, "’") == NULL))
+        return right;
+    pieces = g_strsplit(word, "’", -1);
+    plain  = g_strjoinv("'", pieces);
+    g_strfreev(pieces);
+    pieces = g_strsplit(plain, "'", -1);
+    curly  = g_strjoinv("’", pieces);   /* Breton's c’hoar */
+    right  = !misspelt(speller, plain) || !misspelt(speller, curly);
+    if (!right) {
+        right = true;
+        for (char **p = pieces; right && *p != NULL; p++)
+            right = piece_is_right(speller, *p);
+    }
+    g_strfreev(pieces);
+    g_free(plain);
+    g_free(curly);
+    return right;
+}
+
+/* A letter, or a mark that belongs to the one before it. */
+static bool is_letter(gunichar ch)
+{
+    return g_unichar_isalpha(ch) || g_unichar_ismark(ch);
+}
+
+/* What joins two letters into one word: `don't`, `l’école`, `col·legi`. */
+static bool is_joiner(gunichar ch)
+{
+    return ch == '\'' || ch == 0x2019 || ch == 0xB7;
+}
+
+/* Scripts that do not write a space between two words: there is no telling
+ * where one ends without a dictionary to cut with. */
+static bool is_unspaced(gunichar ch)
+{
+    switch (g_unichar_get_script(ch)) {
+    case G_UNICODE_SCRIPT_HAN:
+    case G_UNICODE_SCRIPT_HIRAGANA:
+    case G_UNICODE_SCRIPT_KATAKANA:
+    case G_UNICODE_SCRIPT_THAI:
+    case G_UNICODE_SCRIPT_LAO:
+    case G_UNICODE_SCRIPT_KHMER:
+    case G_UNICODE_SCRIPT_MYANMAR:
+        return true;
+    default:
+        return false;
+    }
+}
+
+/* The misspelt words. A word with a digit in it is a name of something, one
+ * letter is a variable or a list's mark, and neither is looked up. `spans` is
+ * sorted; a word never reaches into one. */
+static GArray *scan_words(const ll_speller *speller, const char *text,
+                          gsize len, const ll_span *spans, gsize n_spans)
+{
+    GArray     *out = g_array_new(FALSE, FALSE, sizeof(BtaSpellRange));
+    const char *p   = text;
+    const char *end = text + len;
+    guint       chars = 0, u16 = 0;
+    gsize       span  = 0;
+
+    while (p < end) {
+        BtaSpellRange range = { 0 };
+        const char   *start = p;
+        guint         letters = 0;
+        bool          digit   = false, unspaced = false;
+
+        range.char_start = chars;
+        range.u16_start  = u16;
+        while (p < end) {
+            gunichar    ch   = g_utf8_get_char(p);
+            const char *next = g_utf8_next_char(p);
+            gsize       at   = (gsize)(p - text);
+
+            while (span < n_spans && spans[span].to <= at)
+                span++;
+            if (span < n_spans && spans[span].from <= at)
+                break;
+            if (is_letter(ch)) {
+                letters++;
+                unspaced = unspaced || is_unspaced(ch);
+            } else if (g_unichar_isdigit(ch)) {
+                digit = true;
+            } else if (!(p > start && is_joiner(ch) && next < end &&
+                         is_letter(g_utf8_get_char(next)) &&
+                         !(span < n_spans &&
+                           spans[span].from <= (gsize)(next - text)))) {
+                break;
+            }
+            p = next;
+            chars++;
+            u16 += ch > 0xFFFF ? 2u : 1u;
+        }
+        if (p == start) {
+            u16 += g_utf8_get_char(p) > 0xFFFF ? 2u : 1u;
+            chars++;
+            p = g_utf8_next_char(p);
+            continue;
+        }
+        if (letters > 1 && !digit && !unspaced) {
+            char *word = g_strndup(start, (gsize)(p - start));
+
+            range.byte_start = (guint)(start - text);
+            range.byte_len   = (guint)(p - start);
+            range.char_end   = chars;
+            range.u16_end    = u16;
+            if (!word_is_right(speller, word))
+                g_array_append_val(out, range);
+            g_free(word);
+        }
+    }
+    return out;
+}
+
+GArray *bta_spell_scan(const char *code, const char *text, gsize len)
+{
+    SpellLanguage *language = acquire(code, NULL);
+    GArray        *out;
+
+    if (language == NULL)
+        return g_array_new(FALSE, FALSE, sizeof(BtaSpellRange));
+    out = language->speller != NULL
+        ? scan_words(language->speller, text, len, NULL, 0)
+        : g_array_new(FALSE, FALSE, sizeof(BtaSpellRange));
+    g_rw_lock_reader_unlock(&lock);
+    return out;
+}
+
+#define SPELL_MOST 10   /* a menu, not a dictionary */
+
+static void suggest(const ll_speller *speller, const char *before,
+                    const char *word, const char *after, GPtrArray *out)
+{
+    char **list  = NULL;
+    size_t count = 0;
+
+    if (ll_speller_suggest(speller, word, SPELL_MOST, &list, &count) != LL_OK)
+        return;
+    for (size_t i = 0; i < count && out->len < SPELL_MOST; i++) {
+        char *whole = g_strconcat(before, list[i], after, NULL);
+
+        if (g_ptr_array_find_with_equal_func(out, whole, g_str_equal, NULL))
+            g_free(whole);
+        else
+            g_ptr_array_add(out, whole);
+    }
+    ll_suggestions_free(list, count);
+}
+
+static char **corrections_of(const ll_speller *speller, const char *word)
+{
+    GPtrArray *out = g_ptr_array_new();
+
+    /* `l'ecole`: the piece that is wrong, with the rest put back. */
+    for (const char *p = word; *p != '\0'; ) {
+        const char *stop = p;
+        char       *piece;
+
+        while (*stop != '\0' && *stop != '\'' && !g_str_has_prefix(stop, "’"))
+            stop = g_utf8_next_char(stop);
+        piece = g_strndup(p, (gsize)(stop - p));
+        if ((p != word || *stop != '\0') && !piece_is_right(speller, piece)) {
+            char *before = g_strndup(word, (gsize)(p - word));
+
+            suggest(speller, before, piece, stop, out);
+            g_free(before);
+        }
+        g_free(piece);
+        p = *stop != '\0' ? g_utf8_next_char(stop) : stop;
+    }
+    suggest(speller, "", word, "", out);
+    g_ptr_array_add(out, NULL);
+    return (char **)g_ptr_array_free(out, FALSE);
+}
+
+char **bta_spell_corrections(const char *code, const char *word)
+{
+    SpellLanguage *language = acquire(code, NULL);
+    char         **out;
+
+    if (language == NULL)
+        return g_new0(char *, 1);
+    out = language->speller != NULL ? corrections_of(language->speller, word)
+                                    : g_new0(char *, 1);
+    g_rw_lock_reader_unlock(&lock);
+    return out;
+}
+
+static gboolean changed_idle(gpointer data)
+{
+    (void)data;
+    if (changed_hook != NULL && !g_atomic_int_get(&closing))
+        changed_hook();
     return G_SOURCE_REMOVE;
 }
 
-static void spell_tagger_schedule(SpellTagger *tagger, guint delay)
+/* A `Task` may call these too, and the editors belong to the main loop. */
+static void changed(void)
 {
-    if (tagger == NULL)
-        return;
-    if (tagger->timeout != 0) {
-        g_source_remove(tagger->timeout);
-        tagger->timeout = 0;
-    }
-    tagger->timeout = g_timeout_add_full(G_PRIORITY_LOW, delay,
-                                          spell_tagger_timeout, tagger, NULL);
+    if (changed_hook != NULL)
+        g_idle_add(changed_idle, NULL);
 }
 
-static SpellTagger *spell_tagger_new(GtkTextBuffer *buffer)
+void bta_spell_on_changed(void (*hook)(void))
 {
-    SpellTagger *tagger;
-    GdkRGBA      colour;
-
-    spell_state_init();
-    tagger = g_new0(SpellTagger, 1);
-    g_weak_ref_init(&tagger->buffer, buffer);
-    gdk_rgba_parse(&colour, "#e01b24");
-    tagger->tag = gtk_text_buffer_create_tag(buffer, NULL,
-                                             "underline",
-                                             PANGO_UNDERLINE_ERROR_LINE,
-                                             "underline-rgba", &colour,
-                                             NULL);
-    g_ptr_array_add(spell.taggers, tagger);
-    g_object_set_data_full(G_OBJECT(buffer), "bta-spell-tagger",
-                           tagger, spell_tagger_free);
-    return tagger;
+    changed_hook = hook;
 }
 
-static void spell_tagger_set_language(SpellTagger *tagger, const char *code)
+/* Adds the word for good, or ignores it until the program ends. Answers why
+ * it could not, for the caller to free, or NULL. */
+char *bta_spell_learn(const char *code, const char *word, bool forever)
 {
-    const char *want = code != NULL ? code : "";
+    SpellLanguage *language;
+    char          *why = NULL;
+    int            status;
 
-    if (g_strcmp0(tagger->language, want) == 0)
-        return;
+    language = acquire(code, &why);
+    if (language == NULL)
+        return why;
+    g_rw_lock_reader_unlock(&lock);   /* it stays: none is ever unloaded */
+    if (language->speller == NULL)
+        return NULL;
 
-    g_free(tagger->language);
-    tagger->language = g_strdup(want);
-    g_clear_object(&tagger->checker);
-    if (want[0] != '\0') {
-        /* The cache owns one reference; this tagger needs its own. */
-        tagger->checker = spell_checker_for_code(want);
-        if (tagger->checker != NULL)
-            g_object_ref(tagger->checker);
-    }
-    spell_tagger_schedule(tagger, 0);
-}
+    write_lock();
+    if (g_atomic_int_get(&closing)) {
+        status = LL_OK;
+    } else if (forever) {
+        char *folder = g_path_get_dirname(personal);
 
-/* Every tagger whose language follows `Spell.Language` has to be rescanned
- * when it changes; one with an explicit code keeps its own dictionary. */
-static void spell_taggers_rescan(bool only_default)
-{
-    if (spell.taggers == NULL)
-        return;
-    for (guint i = 0; i < spell.taggers->len; i++) {
-        SpellTagger *tagger = g_ptr_array_index(spell.taggers, i);
+        g_mkdir_with_parents(folder, 0700);
+        g_free(folder);
+        status = ll_speller_add_word(language->speller, word);
+        if (status != LL_OK)
+            why = g_strdup(ll_last_error());
+        else {
+            /* The file is every language's: the others read it again. */
+            GHashTableIter iter;
+            gpointer       other;
 
-        if (tagger == NULL)
-            continue;
-        if (only_default && tagger->language != NULL && tagger->language[0] != '\0')
-            continue;
-        spell_tagger_schedule(tagger, 0);
-    }
-}
+            g_hash_table_iter_init(&iter, loaded);
+            while (g_hash_table_iter_next(&iter, NULL, &other)) {
+                ll_speller *speller = ((SpellLanguage *)other)->speller;
 
-/* ----------------------------------------------------- the correction menu --- */
-
-typedef enum {
-    SPELL_REPLACE,
-    SPELL_ADD,
-    SPELL_IGNORE
-} SpellActionKind;
-
-typedef struct {
-    GtkTextBuffer   *buffer;
-    SpellingChecker *checker;
-    guint            start;
-    guint            end;
-    char            *word;
-    SpellActionKind  kind;
-} SpellAction;
-
-static void spell_action_free(gpointer data, GClosure *closure)
-{
-    SpellAction *action = data;
-
-    (void)closure;
-    if (action == NULL)
-        return;
-    g_clear_object(&action->buffer);
-    g_clear_object(&action->checker);
-    g_free(action->word);
-    g_free(action);
-}
-
-static void spell_action_clicked(GtkButton *button, gpointer data)
-{
-    SpellAction *action = data;
-    SpellTagger *tagger;
-    GtkWidget   *popover;
-
-    if (action->kind == SPELL_REPLACE) {
-        GtkTextIter begin, end;
-
-        gtk_text_buffer_get_iter_at_offset(action->buffer, &begin,
-                                           (int)action->start);
-        gtk_text_buffer_get_iter_at_offset(action->buffer, &end,
-                                           (int)action->end);
-        gtk_text_buffer_begin_user_action(action->buffer);
-        gtk_text_buffer_delete(action->buffer, &begin, &end);
-        gtk_text_buffer_insert(action->buffer, &begin,
-                               action->word, -1);
-        gtk_text_buffer_end_user_action(action->buffer);
-    } else if (action->checker != NULL) {
-        /* `Add` is written to the person's word list, `Ignore` is the
-         * session's. */
-        if (action->kind == SPELL_ADD)
-            spelling_checker_add_word(action->checker, action->word);
-        else
-            spelling_checker_ignore_word(action->checker, action->word);
-        spell_taggers_rescan(false);
-    }
-
-    tagger = g_object_get_data(G_OBJECT(action->buffer), "bta-spell-tagger");
-    if (tagger != NULL)
-        spell_tagger_schedule(tagger, 0);
-
-    popover = gtk_widget_get_ancestor(GTK_WIDGET(button), GTK_TYPE_POPOVER);
-    if (popover != NULL)
-        gtk_popover_popdown(GTK_POPOVER(popover));
-}
-
-static SpellAction *spell_action_new(GtkTextBuffer *buffer,
-                                     SpellingChecker *checker,
-                                     guint start, guint end,
-                                     const char *word, SpellActionKind kind)
-{
-    SpellAction *action = g_new0(SpellAction, 1);
-
-    action->buffer  = g_object_ref(buffer);
-    action->checker = checker != NULL ? g_object_ref(checker) : NULL;
-    action->start   = start;
-    action->end     = end;
-    action->word    = g_strdup(word);
-    action->kind    = kind;
-    return action;
-}
-
-static GtkWidget *spell_menu_button(const char *label, SpellAction *action)
-{
-    GtkWidget *button = gtk_button_new_with_label(label);
-
-    gtk_button_set_has_frame(GTK_BUTTON(button), FALSE);
-    gtk_widget_set_halign(button, GTK_ALIGN_START);
-    g_signal_connect_data(button, "clicked",
-                          G_CALLBACK(spell_action_clicked), action,
-                          spell_action_free, 0);
-    return button;
-}
-
-/* The menu a right-click opens on a misspelt word. It is built for the click
- * and goes when it closes: no menu outlives the word it was about. */
-static void spell_show_menu(GtkWidget *view, guint start, guint end,
-                            const char *word, SpellingChecker *checker,
-                            char **corrections, double x, double y)
-{
-    GtkWidget  *popover = gtk_popover_new();
-    GtkWidget  *box     = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
-    GtkWidget  *label;
-    char       *markup;
-    GdkRectangle at = { (int)x, (int)y, 1, 1 };
-    GtkTextBuffer *buffer = gtk_text_view_get_buffer(GTK_TEXT_VIEW(view));
-
-    gtk_widget_set_margin_start(box, 6);
-    gtk_widget_set_margin_end(box, 6);
-    gtk_widget_set_margin_top(box, 6);
-    gtk_widget_set_margin_bottom(box, 6);
-    gtk_popover_set_child(GTK_POPOVER(popover), box);
-
-    markup = g_markup_printf_escaped("<b>%s</b>", word);
-    label  = gtk_label_new(NULL);
-    gtk_label_set_markup(GTK_LABEL(label), markup);
-    gtk_widget_set_halign(label, GTK_ALIGN_START);
-    gtk_widget_set_margin_bottom(label, 4);
-    gtk_box_append(GTK_BOX(box), label);
-    g_free(markup);
-
-    if (corrections != NULL && corrections[0] != NULL) {
-        for (guint i = 0; corrections[i] != NULL && i < 10; i++) {
-            SpellAction *action = spell_action_new(buffer, checker, start, end,
-                                                   corrections[i], SPELL_REPLACE);
-            gtk_box_append(GTK_BOX(box),
-                           spell_menu_button(corrections[i], action));
+                if (speller != NULL && speller != language->speller)
+                    ll_speller_set_user_dictionary(speller, personal);
+            }
         }
     } else {
-        GtkWidget *none = gtk_label_new("No suggestions");
-        gtk_widget_set_halign(none, GTK_ALIGN_START);
-        gtk_widget_set_sensitive(none, FALSE);
-        gtk_box_append(GTK_BOX(box), none);
+        status = ll_speller_add_ignore_word(language->speller, word);
+        if (status != LL_OK)
+            why = g_strdup(ll_last_error());
     }
-
-    gtk_box_append(GTK_BOX(box), gtk_separator_new(GTK_ORIENTATION_HORIZONTAL));
-    gtk_box_append(GTK_BOX(box),
-                   spell_menu_button("Add to dictionary",
-                                     spell_action_new(buffer, checker, start, end,
-                                                      word, SPELL_ADD)));
-    gtk_box_append(GTK_BOX(box),
-                   spell_menu_button("Ignore",
-                                     spell_action_new(buffer, checker, start, end,
-                                                      word, SPELL_IGNORE)));
-
-    gtk_widget_set_parent(popover, view);
-    gtk_popover_set_position(GTK_POPOVER(popover), GTK_POS_BOTTOM);
-    gtk_popover_set_pointing_to(GTK_POPOVER(popover), &at);
-    g_signal_connect_swapped(popover, "closed",
-                             G_CALLBACK(gtk_widget_unparent), popover);
-    gtk_popover_popup(GTK_POPOVER(popover));
+    g_rw_lock_writer_unlock(&lock);
+    if (status == LL_OK)
+        changed();
+    return why;
 }
 
-static void spell_on_right_click(GtkGestureClick *gesture, int n_press,
-                                 double x, double y, gpointer data)
+/* ---------------------------------------------------------- sentences --- */
+
+typedef struct {
+    int *cancel;   /* atomic; NULL when nobody cancels */
+} GrammarWatch;
+
+static int grammar_stop(void *data)
 {
-    GtkWidget     *view = data;
-    GtkTextBuffer *buffer;
-    SpellTagger   *tagger;
-    SpellingChecker *checker;
-    GtkTextIter    iter;
-    int            bx, by;
-    guint          offset;
-    GtkTextIter    begin, end;
-    char          *text;
-    GArray        *ranges;
-    guint          start = 0, stop = 0;
-    char          *word = NULL;
+    const GrammarWatch *watch = data;
 
-    (void)n_press;
-    if (view == NULL ||
-        !GPOINTER_TO_INT(g_object_get_data(G_OBJECT(view), "bta-spell-enabled")))
-        return;
-    buffer = gtk_text_view_get_buffer(GTK_TEXT_VIEW(view));
-    tagger = g_object_get_data(G_OBJECT(buffer), "bta-spell-tagger");
-    if (tagger == NULL)
-        return;
-    checker = tagger->language != NULL && tagger->language[0] != '\0'
-            ? tagger->checker : spell_default_checker();
-    if (!spell_has_dictionary(checker))
-        return;
-
-    gtk_text_view_window_to_buffer_coords(GTK_TEXT_VIEW(view),
-                                          GTK_TEXT_WINDOW_WIDGET,
-                                          (int)x, (int)y, &bx, &by);
-    gtk_text_view_get_iter_at_location(GTK_TEXT_VIEW(view), &iter, bx, by);
-    offset = (guint)gtk_text_iter_get_offset(&iter);
-
-    gtk_text_buffer_get_bounds(buffer, &begin, &end);
-    text = gtk_text_buffer_get_text(buffer, &begin, &end, TRUE);
-    if (text == NULL)
-        return;
-    ranges = spell_scan_ranges(text, strlen(text), checker);
-    for (guint i = 0; i < ranges->len; i++) {
-        SpellRange *r = &g_array_index(ranges, SpellRange, i);
-
-        if (offset >= r->char_start && offset <= r->char_end) {
-            start = r->char_start;
-            stop  = r->char_end;
-            word  = g_strndup(text + r->byte_start, r->byte_len);
-            break;
-        }
-    }
-    g_array_free(ranges, TRUE);
-    g_free(text);
-    if (word == NULL)
-        return;
-
-    {
-        char **corrections = spelling_checker_list_corrections(checker, word);
-
-        spell_show_menu(view, start, stop, word, checker, corrections, x, y);
-        g_strfreev(corrections);
-    }
-    g_free(word);
+    return g_atomic_int_get(&writers) > 0 || g_atomic_int_get(&closing) ||
+           (watch->cancel != NULL && g_atomic_int_get(watch->cancel));
 }
 
-/* ---------------------------------------------------- JS: the scanner --- */
+/* NULL with `*why` NULL when it was cancelled or there is nothing to say. */
+static ll_result *check_sentences(const char *code, const char *text, gsize len,
+                                  const ll_span *spans, gsize n_spans,
+                                  const char *const *rules, gsize n_rules,
+                                  int *cancel, char **why)
+{
+    GrammarWatch watch = { cancel };
+
+    for (;;) {
+        ll_check_options check;
+        ll_result       *result = NULL;
+        int              status;
+
+        if (acquire(code, why) == NULL)
+            return NULL;
+        ll_check_options_init(&check);
+        check.include_spelling   = 0;   /* `Scan` answers for the words */
+        check.max_suggestions    = SPELL_MOST;
+        check.exclude_rules      = rules;
+        check.exclude_rule_count = n_rules;
+        check.spans              = spans;
+        check.span_count         = n_spans;
+        check.span_size          = sizeof(ll_span);
+        check.cancel             = grammar_stop;
+        check.cancel_user_data   = &watch;
+        status = ll_check_text(engine, code, text, len, &check, &result);
+        if (status != LL_OK && status != LL_ERROR_CANCELLED)
+            *why = g_strdup(ll_last_error());
+        g_rw_lock_reader_unlock(&lock);
+
+        if (status != LL_ERROR_CANCELLED)
+            return result;
+        if (g_atomic_int_get(&closing) ||
+            (cancel != NULL && g_atomic_int_get(cancel)))
+            return NULL;
+        /* A lock may prefer its readers, so the writer is let in here. */
+        while (g_atomic_int_get(&writers) > 0 && !g_atomic_int_get(&closing))
+            g_usleep(1000);
+    }
+}
+
+static void issue_clear(gpointer data)
+{
+    BtaGrammarIssue *issue = data;
+
+    g_free(issue->message);
+    g_free(issue->rule);
+    g_strfreev(issue->corrections);
+}
+
+GArray *bta_spell_grammar(const char *code, const char *text, gsize len,
+                          const char *const *rules, gsize n_rules, int *cancel)
+{
+    GArray     *out  = g_array_new(FALSE, TRUE, sizeof(BtaGrammarIssue));
+    char       *why  = NULL;
+    ll_result  *result = check_sentences(code, text, len, NULL, 0, rules,
+                                         n_rules, cancel, &why);
+    size_t      count  = result != NULL ? ll_result_count(result) : 0;
+    const char *at     = text;
+    guint       chars  = 0;
+
+    g_array_set_clear_func(out, issue_clear);
+    for (size_t i = 0; i < count; i++) {
+        const ll_match *m     = ll_result_get(result, i);
+        BtaGrammarIssue issue = { 0 };
+        GPtrArray      *list  = g_ptr_array_new();
+
+        /* In order by where they start, so one walk counts the characters. */
+        if (text + m->from < at) {
+            at    = text;
+            chars = 0;
+        }
+        chars += (guint)g_utf8_strlen(at, text + m->from - at);
+        at     = text + m->from;
+        issue.char_start = chars;
+        issue.char_end   = chars + (guint)g_utf8_strlen(at, (gssize)(m->to - m->from));
+        issue.message    = g_strdup(m->message != NULL ? m->message : "");
+        issue.rule       = g_strdup(m->rule_id != NULL ? m->rule_id : "");
+        for (size_t k = 0; k < m->suggestion_count; k++)
+            g_ptr_array_add(list, g_strdup(m->suggestions[k]));
+        g_ptr_array_add(list, NULL);
+        issue.corrections = (char **)g_ptr_array_free(list, FALSE);
+        g_array_append_val(out, issue);
+    }
+    ll_result_free(result);
+    if (why != NULL)
+        g_warning("Spell: %s", why);
+    g_free(why);
+    return out;
+}
+
+/* ------------------------------------------------- what a call is given --- */
+
+/* The text as the library takes it, and the UTF-16 index of every byte. A NUL
+ * and half a surrogate pair are legal in a JavaScript string and not in UTF-8;
+ * each is replaced by something of its own length, so no offset moves. */
+static char *text_and_units(const char *text, size_t len, guint32 **units)
+{
+    char    *copy = g_malloc(len + 1);
+    guint32 *map  = g_new(guint32, len + 1);
+    guint32  at   = 0;
+
+    memcpy(copy, text, len);
+    copy[len] = '\0';
+    for (size_t i = 0; i < len; ) {
+        guchar c    = (guchar)copy[i];
+        size_t size = c < 0x80 ? 1 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : 4;
+
+        if (c == 0)
+            copy[i] = ' ';
+        else if (c == 0xED && i + 2 < len && (guchar)copy[i + 1] >= 0xA0)
+            memcpy(copy + i, "\xEF\xBF\xBD", 3);
+        for (size_t k = 0; k < size && i + k < len; k++)
+            map[i + k] = at;
+        at += size == 4 ? 2 : 1;
+        i  += size;
+    }
+    map[len] = at;
+    *units = map;
+    return copy;
+}
+
+/* The byte a UTF-16 index starts at, or false when it is outside the text or
+ * inside a pair. */
+static bool byte_of(const guint32 *units, size_t len, int index, size_t *byte)
+{
+    size_t low = 0, high = len;
+
+    if (index < 0 || (guint32)index > units[len])
+        return false;
+    while (low < high) {
+        size_t mid = low + (high - low) / 2;
+
+        if (units[mid] < (guint32)index)
+            low = mid + 1;
+        else
+            high = mid;
+    }
+    *byte = low;
+    return units[low] == (guint32)index;
+}
+
+typedef struct {
+    const char *who;     /* `Spell.Scan`, for what it refuses */
+    char       *code;    /* NULL when no language is here to use */
+    char       *text;
+    guint32    *units;
+    size_t      len;
+    GArray     *spans;   /* ll_span */
+    GPtrArray  *rules;
+} SpellCall;
+
+static void call_clear(SpellCall *call)
+{
+    g_free(call->code);
+    g_free(call->text);
+    g_free(call->units);
+    g_clear_pointer(&call->spans, g_array_unref);
+    g_clear_pointer(&call->rules, g_ptr_array_unref);
+}
+
+static bool read_length(JSContext *ctx, JSValueConst list, uint32_t *len)
+{
+    JSValue v  = JS_GetPropertyStr(ctx, list, "length");
+    bool    ok = !JS_IsException(v) && JS_ToUint32(ctx, len, v) == 0;
+
+    JS_FreeValue(ctx, v);
+    return ok;
+}
+
+static bool read_index(JSContext *ctx, JSValueConst item, const char *key,
+                       const char *who, int *out)
+{
+    JSValue v    = JS_GetPropertyStr(ctx, item, key);
+    char   *name = g_strdup_printf("%s: Skip %s", who, key);
+    bool    ok   = !JS_IsException(v) && bta_to_int(ctx, v, name, out);
+
+    g_free(name);
+    JS_FreeValue(ctx, v);
+    return ok;
+}
+
+static bool read_skip(JSContext *ctx, JSValueConst value, SpellCall *call)
+{
+    uint32_t count = 0;
+
+    if (JS_IsUndefined(value) || JS_IsNull(value))
+        return true;
+    if (!JS_IsArray(value)) {
+        JS_ThrowTypeError(ctx, "%s: Skip is a list of { Start, End, [Hidden] }",
+                          call->who);
+        return false;
+    }
+    if (!read_length(ctx, value, &count))
+        return false;
+
+    for (uint32_t i = 0; i < count; i++) {
+        JSValue item  = JS_GetPropertyUint32(ctx, value, i);
+        ll_span span  = { 0 };
+        int     start = 0, end = 0;
+        bool    ok    = false;
+
+        if (JS_IsException(item))
+            return false;
+        if (!JS_IsObject(item)) {
+            JS_ThrowTypeError(ctx, "%s: Skip[%u] is not a { Start, End, [Hidden] }",
+                              call->who, i);
+        } else if (read_index(ctx, item, "Start", call->who, &start) &&
+                   read_index(ctx, item, "End", call->who, &end)) {
+            JSValue hidden = JS_GetPropertyStr(ctx, item, "Hidden");
+
+            if (JS_IsException(hidden)) {
+                /* pending already */
+            } else if (!byte_of(call->units, call->len, start, &span.from) ||
+                       !byte_of(call->units, call->len, end, &span.to) ||
+                       span.from >= span.to) {
+                JS_ThrowRangeError(ctx,
+                    "%s: Skip[%u] (%d to %d) is not a part of the text",
+                    call->who, i, start, end);
+            } else if (call->spans->len > 0 &&
+                       g_array_index(call->spans, ll_span,
+                                     call->spans->len - 1).to > span.from) {
+                JS_ThrowRangeError(ctx,
+                    "%s: Skip[%u] (%d to %d) starts before the one "
+                    "ahead of it ends; they go in order and apart",
+                    call->who, i, start, end);
+            } else {
+                span.role = JS_ToBool(ctx, hidden) ? LL_SPAN_HIDDEN
+                                                   : LL_SPAN_OBJECT;
+                g_array_append_val(call->spans, span);
+                ok = true;
+            }
+            JS_FreeValue(ctx, hidden);
+        }
+        JS_FreeValue(ctx, item);
+        if (!ok)
+            return false;
+    }
+    return true;
+}
+
+static bool read_rules(JSContext *ctx, JSValueConst value, SpellCall *call)
+{
+    uint32_t count = 0;
+
+    if (JS_IsUndefined(value) || JS_IsNull(value))
+        return true;
+    if (!JS_IsArray(value)) {
+        JS_ThrowTypeError(ctx, "%s: IgnoreRules is a list of Rule names", call->who);
+        return false;
+    }
+    if (!read_length(ctx, value, &count))
+        return false;
+    for (uint32_t i = 0; i < count; i++) {
+        JSValue     item = JS_GetPropertyUint32(ctx, value, i);
+        const char *rule = JS_IsException(item) ? NULL : JS_ToCString(ctx, item);
+
+        JS_FreeValue(ctx, item);
+        if (rule == NULL)
+            return false;
+        g_ptr_array_add(call->rules, g_strdup(rule));
+        JS_FreeCString(ctx, rule);
+    }
+    return true;
+}
+
+/* A language that is named has to be here; the one a call follows does not,
+ * and then `*code` is NULL with nothing pending. */
+static bool read_language(JSContext *ctx, JSValueConst value, const char *who,
+                          char **code)
+{
+    const char *given = NULL;
+
+    if (!JS_IsUndefined(value) && !JS_IsNull(value)) {
+        given = JS_ToCString(ctx, value);
+        if (given == NULL)
+            return false;
+    }
+    *code = bta_spell_code(given);
+    if (*code == NULL && given != NULL && *given != '\0') {
+        bta_throw_text(ctx, "%s: no language \"%s\" here; Spell.Languages lists "
+                       "the installed ones", who, given);
+        JS_FreeCString(ctx, given);
+        return false;
+    }
+    if (given != NULL)
+        JS_FreeCString(ctx, given);
+    return true;
+}
+
+/* The text and `[language | options]`, for the verbs that take a text. */
+static bool read_call(JSContext *ctx, JSValueConst text, JSValueConst options,
+                      const char *member, SpellCall *call)
+{
+    JSValue     language = JS_UNDEFINED, skip = JS_UNDEFINED;
+    JSValue     ignore   = JS_UNDEFINED;
+    const char *raw;
+    bool        ok = false;
+
+    call->spans = g_array_new(FALSE, FALSE, sizeof(ll_span));
+    call->rules = g_ptr_array_new_with_free_func(g_free);
+    if (JS_IsNull(text) || JS_IsUndefined(text)) {
+        JS_ThrowTypeError(ctx, "%s: expected text", call->who);
+        return false;
+    }
+    if (JS_IsObject(options)) {
+        if (JS_IsArray(options)) {
+            JS_ThrowTypeError(ctx, "%s: options is an object such as "
+                              "{ Language: \"es\" }", call->who);
+            return false;
+        }
+        if (!bta_options_refuse(ctx, options, "Spell", member))
+            return false;
+        language = JS_GetPropertyStr(ctx, options, "Language");
+        skip     = JS_GetPropertyStr(ctx, options, "Skip");
+        ignore   = JS_GetPropertyStr(ctx, options, "IgnoreRules");
+    } else {
+        language = JS_DupValue(ctx, options);
+    }
+    if (!JS_IsException(language) && !JS_IsException(skip) &&
+        !JS_IsException(ignore) &&
+        (raw = JS_ToCStringLen(ctx, &call->len, text)) != NULL) {
+        call->text = text_and_units(raw, call->len, &call->units);
+        JS_FreeCString(ctx, raw);
+        ok = read_skip(ctx, skip, call) && read_rules(ctx, ignore, call) &&
+             read_language(ctx, language, call->who, &call->code);
+    }
+    JS_FreeValue(ctx, language);
+    JS_FreeValue(ctx, skip);
+    JS_FreeValue(ctx, ignore);
+    return ok;
+}
+
+/* ---------------------------------------------------------- the members --- */
 
 static JSValue spell_get_available(JSContext *ctx, JSValueConst this_val)
 {
+    char   *code = bta_spell_code(NULL);
+    JSValue out  = JS_NewBool(ctx, code != NULL);
+
     (void)this_val;
-    return JS_NewBool(ctx, spell_has_dictionary(spell_default_checker()));
+    g_free(code);
+    return out;
 }
 
 static JSValue spell_get_language(JSContext *ctx, JSValueConst this_val)
 {
-    SpellingChecker *checker = spell_default_checker();
-    const char      *code    = checker ? spelling_checker_get_language(checker)
-                                       : NULL;
+    char   *code = bta_spell_code(NULL);
+    JSValue out  = JS_NewString(ctx, code != NULL ? code : "");
 
     (void)this_val;
-    return JS_NewString(ctx, code ? code : "");
-}
-
-/* Resolve the optional language argument. On failure an exception is pending
- * and NULL is returned; otherwise `*owned` is a string the caller frees, or
- * NULL when the default checker was used. */
-static SpellingChecker *spell_argument_checker(JSContext *ctx, JSValueConst value,
-                                               const char **owned)
-{
-    const char *code;
-    SpellingChecker *checker;
-
-    *owned = NULL;
-    if (JS_IsUndefined(value) || JS_IsNull(value))
-        return spell_default_checker();
-
-    code = JS_ToCString(ctx, value);
-    if (code == NULL)
-        return NULL;
-    if (*code == '\0') {
-        JS_FreeCString(ctx, code);
-        return spell_default_checker();
-    }
-    checker = spell_checker_for_code(code);
-    if (checker == NULL) {
-        JS_ThrowPlainError(ctx,
-            "Spell: no dictionary for \"%s\"; Spell.Languages lists the installed ones",
-            code);
-        JS_FreeCString(ctx, code);
-        return NULL;
-    }
-    *owned = code;
-    return checker;
+    g_free(code);
+    return out;
 }
 
 static JSValue spell_set_language(JSContext *ctx, JSValueConst this_val,
                                   JSValueConst value)
 {
-    const char *code;
-    const char *want;
-    SpellingChecker *checker = spell_default_checker();
+    const char *given = JS_ToCString(ctx, value);
+    char       *code;
+    bool        follow;
 
     (void)this_val;
-    code = JS_ToCString(ctx, value);
-    if (code == NULL)
+    if (given == NULL)
         return JS_EXCEPTION;
-
-    spell_state_init();
-    want = *code != '\0' ? code
-                         : spelling_provider_get_default_code(spell.provider);
-    if (want == NULL || *want == '\0' ||
-        !spelling_provider_supports_language(spell.provider, want)) {
-        JSValue error = JS_ThrowPlainError(ctx,
-            "Spell.Language: no dictionary for \"%s\"; install one or choose a code from Spell.Languages",
-            want != NULL && *want != '\0' ? want : code);
-        JS_FreeCString(ctx, code);
-        return error;
+    follow = *given == '\0';
+    code   = follow ? desktop_code() : resolve_code(given);
+    if (code == NULL) {
+        bta_throw_text(ctx, "Spell.Language: no language \"%s\" here; install its "
+                       "dictionary or choose a code from Spell.Languages", given);
+        JS_FreeCString(ctx, given);
+        return JS_EXCEPTION;
     }
-    if (g_strcmp0(spelling_checker_get_language(checker), want) != 0) {
-        spelling_checker_set_language(checker, want);
-        spell_taggers_rescan(true);
-    }
-    JS_FreeCString(ctx, code);
+    JS_FreeCString(ctx, given);
+    g_mutex_lock(&default_lock);
+    g_free(default_code);
+    default_code = follow ? NULL : g_strdup(code);
+    g_mutex_unlock(&default_lock);
+    g_free(code);
+    changed();
     return JS_UNDEFINED;
 }
 
-static void spell_push_language(JSContext *ctx, JSValue array, guint index,
-                                const char *code, const char *name,
-                                const char *group)
-{
-    JSValue object = JS_NewObject(ctx);
+typedef struct {
+    char *code, *name, *group;
+    bool  grammar;
+} SpellRow;
 
-    JS_SetPropertyStr(ctx, object, "Code", JS_NewString(ctx, code ? code : ""));
-    JS_SetPropertyStr(ctx, object, "Name", JS_NewString(ctx, name ? name : ""));
-    JS_SetPropertyStr(ctx, object, "Group", JS_NewString(ctx, group ? group : ""));
-    JS_SetPropertyUint32(ctx, array, index, object);
+static void row_free(gpointer data)
+{
+    SpellRow *row = data;
+
+    g_free(row->code);
+    g_free(row->name);
+    g_free(row->group);
+    g_free(row);
 }
 
-/*
- * **The dictionary in use is listed even when libspelling leaves it out.**
- * Below 0.4.5 its Enchant provider lists a dictionary only when ICU can name
- * it in the first of `g_get_language_names()`, and it took ICU's *warning* for
- * a failure (`status == U_ZERO_ERROR`, made `U_SUCCESS (status)` in 0.4.5):
- * under `C` -- a CI runner, `LANGUAGE=C` -- every name is a warning, so
- * Ubuntu 24.04's 0.2.0 listed nothing while `en_US` was installed, in use and
- * checking words. A program that builds its menu from `Languages` then had
- * no language and an `Available` of `true`. The list cannot be rebuilt from
- * here, but the one dictionary the checker holds is known, so it is added,
- * named by its code. docs/issues/UPSTREAM-libspelling-unnamed-languages.md.
- */
-static void spell_push_in_use(JSContext *ctx, JSValue array, guint index,
-                              GHashTable *listed)
+static int row_compare(gconstpointer a, gconstpointer b)
 {
-    SpellingChecker *checker = spell_default_checker();
-    const char      *code    = checker ? spelling_checker_get_language(checker)
-                                       : NULL;
+    const SpellRow *x = *(SpellRow *const *)a, *y = *(SpellRow *const *)b;
+    int             by_name = g_utf8_collate(x->name, y->name);
 
-    if (code == NULL || *code == '\0' || g_hash_table_contains(listed, code) ||
-        !spelling_provider_supports_language(spell.provider, code))
-        return;
-    spell_push_language(ctx, array, index, code, code, "");
+    return by_name != 0 ? by_name : strcmp(x->code, y->code);
+}
+
+static void row_add(GPtrArray *rows, const ll_language_info *info)
+{
+    char *code = public_code(info->code);
+    char *tail = strchr(code, '_');
+
+    for (guint i = 0; i < rows->len; i++)
+        if (strcmp(((SpellRow *)g_ptr_array_index(rows, i))->code, code) == 0) {
+            g_free(code);
+            return;
+        }
+    {
+        SpellRow   *row    = g_new0(SpellRow, 1);
+        const char *region = spell_look_up(spell_regions,
+                                           G_N_ELEMENTS(spell_regions), code);
+
+        row->code    = code;
+        row->group   = language_group(info);
+        row->name    = tail == NULL ? g_strdup(row->group)
+                     : g_strdup_printf("%s (%s)", row->group,
+                                       region != NULL ? region : tail + 1);
+        row->grammar = (info->features & LL_FEATURE_GRAMMAR) != 0;
+        g_ptr_array_add(rows, row);
+    }
 }
 
 static JSValue spell_languages(JSContext *ctx, JSValueConst this_val,
                                int argc, JSValueConst *argv)
 {
-    JSValue     array = JS_NewArray(ctx);
-    guint       index = 0;
-    GHashTable *listed;
+    JSValue          array = JS_NewArray(ctx);
+    GPtrArray       *rows  = g_ptr_array_new_with_free_func(row_free);
+    char            *used  = bta_spell_code(NULL);
+    ll_language_info info;
+    size_t           count = 0;
 
     (void)this_val; (void)argc; (void)argv;
-    spell_state_init();
-    if (spell.provider == NULL)
-        return array;
-    listed = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
-
-#if SPELLING_CHECK_VERSION(0,3,0)
-    {
-        GListModel *model = spelling_provider_list_languages(spell.provider);
-
-        if (model != NULL) {
-            guint n = g_list_model_get_n_items(model);
-
-            for (guint i = 0; i < n; i++) {
-                SpellingLanguage *language = g_list_model_get_item(model, i);
-
-                if (language == NULL)
-                    continue;
-                spell_push_language(ctx, array, index++,
-                                    spelling_language_get_code(language),
-                                    spelling_language_get_name(language),
-                                    spelling_language_get_group(language));
-                if (spelling_language_get_code(language))
-                    g_hash_table_add(listed,
-                                     g_strdup(spelling_language_get_code(language)));
-                g_object_unref(language);
-            }
-            g_object_unref(model);
-        }
+    /* The one in use is not always one of the machine's own rows: a desktop in
+     * es_AR with only the data of es uses it as es_AR. */
+    if (used != NULL && find_language(used, &info)) {
+        row_add(rows, &info);
+        ll_engine_available_count(catalogue, &count);
     }
-#else
-    {
-        GPtrArray *languages = spelling_provider_list_languages(spell.provider);
-
-        if (languages != NULL) {
-            for (guint i = 0; i < languages->len; i++) {
-                SpellingLanguageInfo *language = g_ptr_array_index(languages, i);
-
-                spell_push_language(ctx, array, index++,
-                                    spelling_language_info_get_code(language),
-                                    spelling_language_info_get_name(language),
-                                    spelling_language_info_get_group(language));
-                if (spelling_language_info_get_code(language))
-                    g_hash_table_add(listed,
-                                     g_strdup(spelling_language_info_get_code(language)));
-            }
-            g_ptr_array_unref(languages);
-        }
+    for (size_t i = 0; i < count; i++) {
+        info = (ll_language_info)LL_LANGUAGE_INFO_INIT;
+        /* Another thread may have made a shorter list meanwhile. */
+        if (ll_engine_available_info(catalogue, i, &info) == LL_OK)
+            row_add(rows, &info);
     }
-#endif
-    spell_push_in_use(ctx, array, index, listed);
-    g_hash_table_destroy(listed);
+    g_free(used);
+
+    g_ptr_array_sort(rows, row_compare);
+    for (guint i = 0; i < rows->len; i++) {
+        const SpellRow *row    = g_ptr_array_index(rows, i);
+        JSValue         object = JS_NewObject(ctx);
+
+        JS_SetPropertyStr(ctx, object, "Code",  JS_NewString(ctx, row->code));
+        JS_SetPropertyStr(ctx, object, "Name",  JS_NewString(ctx, row->name));
+        JS_SetPropertyStr(ctx, object, "Group", JS_NewString(ctx, row->group));
+        JS_SetPropertyStr(ctx, object, "Grammar", JS_NewBool(ctx, row->grammar));
+        JS_SetPropertyUint32(ctx, array, i, object);
+    }
+    g_ptr_array_unref(rows);
     return array;
 }
 
 static JSValue spell_supports(JSContext *ctx, JSValueConst this_val,
                               int argc, JSValueConst *argv)
 {
-    const char *code;
-    bool        supported;
+    const char *given = NULL;
+    char       *code;
+    JSValue     out;
 
     (void)this_val;
-    if (argc < 1)
-        return JS_NewBool(ctx, spell_has_dictionary(spell_default_checker()));
-    code = JS_ToCString(ctx, argv[0]);
-    if (code == NULL)
-        return JS_EXCEPTION;
-    spell_state_init();
-    supported = *code == '\0'
-              ? spell_has_dictionary(spell.default_checker)
-              : spell.provider != NULL &&
-                spelling_provider_supports_language(spell.provider, code);
-    JS_FreeCString(ctx, code);
-    return JS_NewBool(ctx, supported);
+    if (argc > 0 && !JS_IsUndefined(argv[0]) && !JS_IsNull(argv[0])) {
+        given = JS_ToCString(ctx, argv[0]);
+        if (given == NULL)
+            return JS_EXCEPTION;
+    }
+    code = bta_spell_code(given);
+    out  = JS_NewBool(ctx, code != NULL);
+    g_free(code);
+    if (given != NULL)
+        JS_FreeCString(ctx, given);
+    return out;
+}
+
+/* The word and the language of a verb about one word. */
+static bool read_word(JSContext *ctx, int argc, JSValueConst *argv,
+                      const char *who, const char **word, char **code)
+{
+    *word = NULL;
+    *code = NULL;
+    if (argc < 1) {
+        JS_ThrowTypeError(ctx, "%s(word, [language]): expected a word", who);
+        return false;
+    }
+    *word = JS_ToCString(ctx, argv[0]);
+    if (*word == NULL)
+        return false;
+    if (read_language(ctx, argc > 1 ? argv[1] : JS_UNDEFINED, who, code))
+        return true;
+    JS_FreeCString(ctx, *word);
+    return false;
+}
+
+static JSValue throw_why(JSContext *ctx, const char *who, char *why)
+{
+    bta_throw_text(ctx, "%s: %s", who, why);
+    g_free(why);
+    return JS_EXCEPTION;
 }
 
 static JSValue spell_check(JSContext *ctx, JSValueConst this_val,
                            int argc, JSValueConst *argv)
 {
-    const char *word;
-    const char *owned = NULL;
-    SpellingChecker *checker;
-    bool ok;
+    const char    *word;
+    char          *code, *why = NULL;
+    SpellLanguage *language;
+    bool           right = true;
 
     (void)this_val;
-    if (argc < 1)
-        return JS_ThrowTypeError(ctx, "Spell.Check(word, [language]): expected a word");
-    word = JS_ToCString(ctx, argv[0]);
-    if (word == NULL)
+    if (!read_word(ctx, argc, argv, "Spell.Check", &word, &code))
         return JS_EXCEPTION;
-    checker = spell_argument_checker(ctx, argc > 1 ? argv[1] : JS_UNDEFINED,
-                                     &owned);
-    if (checker == NULL) {
-        JS_FreeCString(ctx, word);
-        return JS_EXCEPTION;
+    language = code != NULL ? acquire(code, &why) : NULL;
+    if (language != NULL) {
+        right = language->speller == NULL || *word == '\0' ||
+                word_is_right(language->speller, word);
+        g_rw_lock_reader_unlock(&lock);
     }
-    ok = !spell_has_dictionary(checker) ||
-         spelling_checker_check_word(checker, word, -1);
+    g_free(code);
     JS_FreeCString(ctx, word);
-    if (owned != NULL)
-        JS_FreeCString(ctx, owned);
-    return JS_NewBool(ctx, ok);
+    return why != NULL ? throw_why(ctx, "Spell.Check", why)
+                       : JS_NewBool(ctx, right);
 }
 
 static JSValue spell_corrections(JSContext *ctx, JSValueConst this_val,
                                  int argc, JSValueConst *argv)
 {
-    const char *word;
-    const char *owned = NULL;
-    SpellingChecker *checker;
-    char **list;
-    JSValue array = JS_NewArray(ctx);
+    const char    *word;
+    char          *code, *why = NULL;
+    char         **list = NULL;
+    SpellLanguage *language;
+    JSValue        array;
 
     (void)this_val;
-    if (argc < 1)
-        return JS_ThrowTypeError(ctx,
-            "Spell.Corrections(word, [language]): expected a word");
-    word = JS_ToCString(ctx, argv[0]);
-    if (word == NULL) {
-        JS_FreeValue(ctx, array);
+    if (!read_word(ctx, argc, argv, "Spell.Corrections", &word, &code))
         return JS_EXCEPTION;
+    language = code != NULL && *word != '\0' ? acquire(code, &why) : NULL;
+    if (language != NULL) {
+        if (language->speller != NULL)
+            list = corrections_of(language->speller, word);
+        g_rw_lock_reader_unlock(&lock);
     }
-    checker = spell_argument_checker(ctx, argc > 1 ? argv[1] : JS_UNDEFINED,
-                                     &owned);
-    if (checker == NULL) {
-        JS_FreeCString(ctx, word);
-        JS_FreeValue(ctx, array);
-        return JS_EXCEPTION;
-    }
-    list = spell_has_dictionary(checker)
-         ? spelling_checker_list_corrections(checker, word) : NULL;
-    if (list != NULL) {
-        for (guint i = 0; list[i] != NULL && i < 10; i++)
-            JS_SetPropertyUint32(ctx, array, i, JS_NewString(ctx, list[i]));
-        g_strfreev(list);
-    }
+    g_free(code);
     JS_FreeCString(ctx, word);
-    if (owned != NULL)
-        JS_FreeCString(ctx, owned);
+    if (why != NULL)
+        return throw_why(ctx, "Spell.Corrections", why);
+    array = JS_NewArray(ctx);
+    for (guint i = 0; list != NULL && list[i] != NULL; i++)
+        JS_SetPropertyUint32(ctx, array, i, JS_NewString(ctx, list[i]));
+    g_strfreev(list);
     return array;
+}
+
+static JSValue range_object(JSContext *ctx, const char *text,
+                            const BtaSpellRange *r)
+{
+    JSValue object = JS_NewObject(ctx);
+
+    JS_SetPropertyStr(ctx, object, "Word",
+                      JS_NewStringLen(ctx, text + r->byte_start, r->byte_len));
+    JS_SetPropertyStr(ctx, object, "Start", JS_NewInt32(ctx, (int)r->u16_start));
+    JS_SetPropertyStr(ctx, object, "End",   JS_NewInt32(ctx, (int)r->u16_end));
+    return object;
+}
+
+/* The ranges of a call, or NULL with an exception pending. */
+static GArray *scan_call(JSContext *ctx, const SpellCall *call)
+{
+    SpellLanguage *language;
+    GArray        *ranges = NULL;
+    char          *why    = NULL;
+
+    language = call->code != NULL && call->len > 0 ? acquire(call->code, &why)
+                                                   : NULL;
+    if (language != NULL) {
+        if (language->speller != NULL)
+            ranges = scan_words(language->speller, call->text, call->len,
+                                (const ll_span *)(void *)call->spans->data,
+                                call->spans->len);
+        g_rw_lock_reader_unlock(&lock);
+    }
+    if (why != NULL) {
+        throw_why(ctx, call->who, why);
+        return NULL;
+    }
+    return ranges != NULL ? ranges
+                          : g_array_new(FALSE, FALSE, sizeof(BtaSpellRange));
 }
 
 static JSValue spell_scan(JSContext *ctx, JSValueConst this_val,
                           int argc, JSValueConst *argv)
 {
-    const char *text;
-    const char *owned = NULL;
-    size_t      len;
-    SpellingChecker *checker;
-    GArray     *ranges;
-    JSValue     array;
+    SpellCall call = { .who = "Spell.Scan" };
+    JSValue   out  = JS_EXCEPTION;
+    GArray   *ranges;
 
     (void)this_val;
-    if (argc < 1 || (JS_IsNull(argv[0]) || JS_IsUndefined(argv[0])))
-        return JS_ThrowTypeError(ctx,
-            "Spell.Scan(text, [language]): expected text");
-    text = JS_ToCStringLen(ctx, &len, argv[0]);
-    if (text == NULL)
-        return JS_EXCEPTION;
-    checker = spell_argument_checker(ctx, argc > 1 ? argv[1] : JS_UNDEFINED,
-                                     &owned);
-    if (checker == NULL) {
-        JS_FreeCString(ctx, text);
-        return JS_EXCEPTION;
+    if (read_call(ctx, argc > 0 ? argv[0] : JS_UNDEFINED,
+                  argc > 1 ? argv[1] : JS_UNDEFINED, "Scan", &call) &&
+        (ranges = scan_call(ctx, &call)) != NULL) {
+        out = JS_NewArray(ctx);
+        for (guint i = 0; i < ranges->len; i++)
+            JS_SetPropertyUint32(ctx, out, i,
+                range_object(ctx, call.text,
+                             &g_array_index(ranges, BtaSpellRange, i)));
+        g_array_unref(ranges);
     }
-
-    array  = JS_NewArray(ctx);
-    ranges = spell_scan_ranges(text, len, checker);
-    for (guint i = 0; i < ranges->len; i++) {
-        SpellRange *r = &g_array_index(ranges, SpellRange, i);
-        JSValue     object = JS_NewObject(ctx);
-
-        JS_SetPropertyStr(ctx, object, "Word",
-                          JS_NewStringLen(ctx, text + r->byte_start, r->byte_len));
-        JS_SetPropertyStr(ctx, object, "Start", JS_NewInt32(ctx, (int)r->u16_start));
-        JS_SetPropertyStr(ctx, object, "End",   JS_NewInt32(ctx, (int)r->u16_end));
-        JS_SetPropertyUint32(ctx, array, i, object);
-    }
-    g_array_free(ranges, TRUE);
-    JS_FreeCString(ctx, text);
-    if (owned != NULL)
-        JS_FreeCString(ctx, owned);
-    return array;
+    call_clear(&call);
+    return out;
 }
 
 static JSValue spell_word_at(JSContext *ctx, JSValueConst this_val,
                              int argc, JSValueConst *argv)
 {
-    const char *text;
-    const char *owned = NULL;
-    size_t      len;
-    int         at;
-    SpellingChecker *checker;
-    GArray     *ranges;
-    JSValue     answer = JS_NULL;
+    SpellCall call = { .who = "Spell.WordAt" };
+    JSValue   out  = JS_EXCEPTION;
+    GArray   *ranges;
+    int       at;
 
     (void)this_val;
-    if (argc < 2 || (JS_IsNull(argv[0]) || JS_IsUndefined(argv[0])))
+    if (argc < 2)
         return JS_ThrowTypeError(ctx,
             "Spell.WordAt(text, at, [language]): expected text and an index");
     if (!bta_to_int(ctx, argv[1], "Spell.WordAt", &at))
         return JS_EXCEPTION;
-    text = JS_ToCStringLen(ctx, &len, argv[0]);
-    if (text == NULL)
-        return JS_EXCEPTION;
-    if (at < 0) {
-        JS_FreeCString(ctx, text);
-        return JS_NULL;
-    }
-    checker = spell_argument_checker(ctx, argc > 2 ? argv[2] : JS_UNDEFINED,
-                                     &owned);
-    if (checker == NULL) {
-        JS_FreeCString(ctx, text);
-        return JS_EXCEPTION;
-    }
+    if (read_call(ctx, argv[0], argc > 2 ? argv[2] : JS_UNDEFINED, "WordAt",
+                  &call) &&
+        (ranges = scan_call(ctx, &call)) != NULL) {
+        out = JS_NULL;
+        for (guint i = 0; i < ranges->len; i++) {
+            BtaSpellRange *r = &g_array_index(ranges, BtaSpellRange, i);
 
-    ranges = spell_scan_ranges(text, len, checker);
-    for (guint i = 0; i < ranges->len; i++) {
-        SpellRange *r = &g_array_index(ranges, SpellRange, i);
-
-        if ((guint)at >= r->u16_start && (guint)at <= r->u16_end) {
-            JSValue object = JS_NewObject(ctx);
-
-            JS_SetPropertyStr(ctx, object, "Word",
-                              JS_NewStringLen(ctx, text + r->byte_start, r->byte_len));
-            JS_SetPropertyStr(ctx, object, "Start", JS_NewInt32(ctx, (int)r->u16_start));
-            JS_SetPropertyStr(ctx, object, "End",   JS_NewInt32(ctx, (int)r->u16_end));
-            answer = object;
-            break;
+            if (at >= (int)r->u16_start && at <= (int)r->u16_end) {
+                out = range_object(ctx, call.text, r);
+                break;
+            }
         }
+        g_array_unref(ranges);
     }
-    g_array_free(ranges, TRUE);
-    JS_FreeCString(ctx, text);
-    if (owned != NULL)
-        JS_FreeCString(ctx, owned);
-    return answer;
+    call_clear(&call);
+    return out;
+}
+
+static JSValue learn_call(JSContext *ctx, int argc, JSValueConst *argv,
+                          const char *who, bool forever)
+{
+    const char *word;
+    char       *code, *why = NULL;
+
+    if (!read_word(ctx, argc, argv, who, &word, &code))
+        return JS_EXCEPTION;
+    if (code != NULL)
+        why = bta_spell_learn(code, word, forever);
+    g_free(code);
+    JS_FreeCString(ctx, word);
+    return why != NULL ? throw_why(ctx, who, why) : JS_UNDEFINED;
 }
 
 static JSValue spell_add(JSContext *ctx, JSValueConst this_val,
                          int argc, JSValueConst *argv)
 {
-    const char *word;
-    const char *owned = NULL;
-    SpellingChecker *checker;
-
     (void)this_val;
-    if (argc < 1)
-        return JS_ThrowTypeError(ctx, "Spell.Add(word, [language]): expected a word");
-    word = JS_ToCString(ctx, argv[0]);
-    if (word == NULL)
-        return JS_EXCEPTION;
-    checker = spell_argument_checker(ctx, argc > 1 ? argv[1] : JS_UNDEFINED,
-                                     &owned);
-    if (checker == NULL) {
-        JS_FreeCString(ctx, word);
-        return JS_EXCEPTION;
-    }
-    if (spell_has_dictionary(checker)) {
-        spelling_checker_add_word(checker, word);
-        spell_taggers_rescan(false);
-    }
-    JS_FreeCString(ctx, word);
-    if (owned != NULL)
-        JS_FreeCString(ctx, owned);
-    return JS_UNDEFINED;
+    return learn_call(ctx, argc, argv, "Spell.Add", true);
 }
 
 static JSValue spell_ignore(JSContext *ctx, JSValueConst this_val,
                             int argc, JSValueConst *argv)
 {
-    const char *word;
-    const char *owned = NULL;
-    SpellingChecker *checker;
+    (void)this_val;
+    return learn_call(ctx, argc, argv, "Spell.Ignore", false);
+}
+
+static JSValue match_object(JSContext *ctx, const ll_match *m,
+                            const guint32 *units)
+{
+    JSValue object = JS_NewObject(ctx);
+    JSValue list   = JS_NewArray(ctx);
+
+    for (size_t i = 0; i < m->suggestion_count; i++)
+        JS_SetPropertyUint32(ctx, list, (uint32_t)i,
+                             JS_NewString(ctx, m->suggestions[i]));
+    JS_SetPropertyStr(ctx, object, "Start",
+                      JS_NewInt32(ctx, (int)units[m->from]));
+    JS_SetPropertyStr(ctx, object, "End",
+                      JS_NewInt32(ctx, (int)units[m->to]));
+    JS_SetPropertyStr(ctx, object, "Message",
+                      JS_NewString(ctx, m->message ? m->message : ""));
+    JS_SetPropertyStr(ctx, object, "Corrections", list);
+    JS_SetPropertyStr(ctx, object, "Rule",
+                      JS_NewString(ctx, m->rule_id ? m->rule_id : ""));
+    JS_SetPropertyStr(ctx, object, "Category",
+                      JS_NewString(ctx, m->category_id ? m->category_id : ""));
+    return object;
+}
+
+static JSValue spell_grammar(JSContext *ctx, JSValueConst this_val,
+                             int argc, JSValueConst *argv)
+{
+    SpellCall        call   = { .who = "Spell.Grammar" };
+    JSValue          out    = JS_EXCEPTION;
+    ll_result       *result = NULL;
+    ll_language_info info;
+    char            *why    = NULL;
 
     (void)this_val;
-    if (argc < 1)
-        return JS_ThrowTypeError(ctx,
-            "Spell.Ignore(word, [language]): expected a word");
-    word = JS_ToCString(ctx, argv[0]);
-    if (word == NULL)
-        return JS_EXCEPTION;
-    checker = spell_argument_checker(ctx, argc > 1 ? argv[1] : JS_UNDEFINED,
-                                     &owned);
-    if (checker == NULL) {
-        JS_FreeCString(ctx, word);
-        return JS_EXCEPTION;
+    if (read_call(ctx, argc > 0 ? argv[0] : JS_UNDEFINED,
+                  argc > 1 ? argv[1] : JS_UNDEFINED, "Grammar", &call)) {
+        /* A dictionary alone is not worth loading for this. */
+        if (call.code != NULL && call.len > 0 &&
+            find_language(call.code, &info) &&
+            (info.features & LL_FEATURE_GRAMMAR))
+            result = check_sentences(call.code, call.text, call.len,
+                (const ll_span *)(void *)call.spans->data, call.spans->len,
+                (const char *const *)call.rules->pdata, call.rules->len,
+                NULL, &why);
+        if (why != NULL) {
+            throw_why(ctx, call.who, why);
+        } else {
+            size_t count = result != NULL ? ll_result_count(result) : 0;
+
+            out = JS_NewArray(ctx);
+            for (size_t i = 0; i < count; i++)
+                JS_SetPropertyUint32(ctx, out, (uint32_t)i,
+                    match_object(ctx, ll_result_get(result, i), call.units));
+        }
+        ll_result_free(result);
     }
-    if (spell_has_dictionary(checker)) {
-        spelling_checker_ignore_word(checker, word);
-        spell_taggers_rescan(false);
-    }
-    JS_FreeCString(ctx, word);
-    if (owned != NULL)
-        JS_FreeCString(ctx, owned);
-    return JS_UNDEFINED;
+    call_clear(&call);
+    return out;
 }
 
-/* ------------------------------------------------------- editor plumbing --- */
-
-static void spell_install_click(GtkWidget *view)
+void bta_spell_cleanup(void)
 {
-    GtkGesture *click;
-
-    if (g_object_get_data(G_OBJECT(view), "bta-spell-click") != NULL)
-        return;
-    click = gtk_gesture_click_new();
-    gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(click),
-                                  GDK_BUTTON_SECONDARY);
-    g_signal_connect(click, "pressed", G_CALLBACK(spell_on_right_click), view);
-    gtk_widget_add_controller(view, GTK_EVENT_CONTROLLER(click));
-    g_object_set_data(G_OBJECT(view), "bta-spell-click", click);
+    /* What an editor left running stops here; a `Task` is gone already. */
+    g_atomic_int_set(&closing, 1);
+    write_lock();
+    g_clear_pointer(&loaded, g_hash_table_destroy);
+    g_clear_pointer(&engine, ll_engine_free);
+    g_clear_pointer(&personal, g_free);
+    g_rw_lock_writer_unlock(&lock);
+    g_clear_pointer(&catalogue, ll_engine_free);
+    g_clear_pointer(&default_code, g_free);
 }
 
-bool bta_spell_editor_enabled(BtaWidget *w)
-{
-    if (w == NULL || w->inner == NULL)
-        return false;
-    return GPOINTER_TO_INT(g_object_get_data(G_OBJECT(w->inner),
-                                             "bta-spell-enabled")) != 0;
-}
+#else /* no liblanguage at build time */
 
-void bta_spell_editor_set(BtaWidget *w, bool on)
-{
-    GtkTextBuffer *buffer;
-    SpellTagger   *tagger;
-    const char    *language;
-
-    if (w == NULL || w->inner == NULL || !GTK_IS_TEXT_VIEW(w->inner))
-        return;
-
-    g_object_set_data(G_OBJECT(w->inner), "bta-spell-enabled",
-                      GINT_TO_POINTER(on ? 1 : 0));
-    buffer = gtk_text_view_get_buffer(GTK_TEXT_VIEW(w->inner));
-    if (!on) {
-        g_object_set_data(G_OBJECT(buffer), "bta-spell-tagger", NULL);
-        return;
-    }
-
-    tagger = g_object_get_data(G_OBJECT(buffer), "bta-spell-tagger");
-    if (tagger == NULL)
-        tagger = spell_tagger_new(buffer);
-    spell_install_click(w->inner);
-    language = g_object_get_data(G_OBJECT(w->inner), "bta-spell-language");
-    spell_tagger_set_language(tagger, language != NULL ? language : "");
-}
-
-void bta_spell_editor_set_language(BtaWidget *w, const char *language)
-{
-    SpellTagger *tagger;
-
-    if (w == NULL || w->inner == NULL)
-        return;
-    g_object_set_data_full(G_OBJECT(w->inner), "bta-spell-language",
-                           language != NULL && *language != '\0'
-                               ? g_strdup(language) : NULL, g_free);
-
-    if (!bta_spell_editor_enabled(w))
-        return;
-    tagger = g_object_get_data(G_OBJECT(gtk_text_view_get_buffer(
-                                   GTK_TEXT_VIEW(w->inner))),
-                               "bta-spell-tagger");
-    if (tagger != NULL)
-        spell_tagger_set_language(tagger, language != NULL ? language : "");
-}
-
-const char *bta_spell_editor_language(BtaWidget *w)
-{
-    const char *language;
-
-    if (w == NULL || w->inner == NULL)
-        return "";
-    language = g_object_get_data(G_OBJECT(w->inner), "bta-spell-language");
-    return language != NULL ? language : "";
-}
-
-void bta_spell_buffer_changed(GtkTextBuffer *buffer)
-{
-    SpellTagger *tagger;
-
-    if (buffer == NULL)
-        return;
-    tagger = g_object_get_data(G_OBJECT(buffer), "bta-spell-tagger");
-    if (tagger != NULL)
-        spell_tagger_schedule(tagger, 300);
-}
-
-#else /* no libspelling at build time */
-
-/* The same surface, with no checker behind it. The query verbs say the honest
- * thing -- nothing is misspelt, there are no corrections -- and the one verb
- * that would silently do nothing, assigning a language, says why. */
+/* The same surface with nothing behind it: nothing is misspelt, there are no
+ * corrections, and the one verb that would silently do nothing, assigning a
+ * language, says why. */
 
 static JSValue spell_get_available(JSContext *ctx, JSValueConst this_val)
 {
@@ -1158,43 +1472,33 @@ static JSValue spell_set_language(JSContext *ctx, JSValueConst this_val,
 {
     (void)this_val; (void)value;
     return JS_ThrowPlainError(ctx,
-        "Spell.Language: this runtime was built without libspelling; install "
-        "its development package (libspelling-1-dev or libspelling-devel) and build again");
+        "Spell.Language: this runtime was built without liblanguage; install it "
+        "(https://github.com/liblanguage/liblanguage) and build again");
 }
 
-static JSValue spell_languages(JSContext *ctx, JSValueConst this_val,
-                               int argc, JSValueConst *argv)
+static JSValue spell_nothing(JSContext *ctx, JSValueConst this_val,
+                             int argc, JSValueConst *argv)
 {
     (void)this_val; (void)argc; (void)argv;
     return JS_NewArray(ctx);
 }
+#define spell_languages   spell_nothing
+#define spell_corrections spell_nothing
+#define spell_scan        spell_nothing
+#define spell_grammar     spell_nothing
 
 static JSValue spell_supports(JSContext *ctx, JSValueConst this_val,
                               int argc, JSValueConst *argv)
 {
-    (void)this_val; (void)argc; (void)argv;
+    (void)ctx; (void)this_val; (void)argc; (void)argv;
     return JS_FALSE;
 }
 
 static JSValue spell_check(JSContext *ctx, JSValueConst this_val,
                            int argc, JSValueConst *argv)
 {
-    (void)this_val; (void)argc; (void)argv;
+    (void)ctx; (void)this_val; (void)argc; (void)argv;
     return JS_TRUE;
-}
-
-static JSValue spell_corrections(JSContext *ctx, JSValueConst this_val,
-                                 int argc, JSValueConst *argv)
-{
-    (void)this_val; (void)argc; (void)argv;
-    return JS_NewArray(ctx);
-}
-
-static JSValue spell_scan(JSContext *ctx, JSValueConst this_val,
-                          int argc, JSValueConst *argv)
-{
-    (void)this_val; (void)argc; (void)argv;
-    return JS_NewArray(ctx);
 }
 
 static JSValue spell_word_at(JSContext *ctx, JSValueConst this_val,
@@ -1210,52 +1514,10 @@ static JSValue spell_add(JSContext *ctx, JSValueConst this_val,
     (void)ctx; (void)this_val; (void)argc; (void)argv;
     return JS_UNDEFINED;
 }
+#define spell_ignore spell_add
 
-static JSValue spell_ignore(JSContext *ctx, JSValueConst this_val,
-                            int argc, JSValueConst *argv)
+void bta_spell_cleanup(void)
 {
-    (void)ctx; (void)this_val; (void)argc; (void)argv;
-    return JS_UNDEFINED;
-}
-
-bool bta_spell_editor_enabled(BtaWidget *w)
-{
-    if (w == NULL || w->inner == NULL)
-        return false;
-    return GPOINTER_TO_INT(g_object_get_data(G_OBJECT(w->inner),
-                                             "bta-spell-enabled")) != 0;
-}
-
-void bta_spell_editor_set(BtaWidget *w, bool on)
-{
-    if (w == NULL || w->inner == NULL)
-        return;
-    g_object_set_data(G_OBJECT(w->inner), "bta-spell-enabled",
-                      GINT_TO_POINTER(on ? 1 : 0));
-}
-
-void bta_spell_editor_set_language(BtaWidget *w, const char *language)
-{
-    if (w == NULL || w->inner == NULL)
-        return;
-    g_object_set_data_full(G_OBJECT(w->inner), "bta-spell-language",
-                           language != NULL && *language != '\0'
-                               ? g_strdup(language) : NULL, g_free);
-}
-
-const char *bta_spell_editor_language(BtaWidget *w)
-{
-    const char *language;
-
-    if (w == NULL || w->inner == NULL)
-        return "";
-    language = g_object_get_data(G_OBJECT(w->inner), "bta-spell-language");
-    return language != NULL ? language : "";
-}
-
-void bta_spell_buffer_changed(GtkTextBuffer *buffer)
-{
-    (void)buffer;
 }
 
 #endif
@@ -1264,69 +1526,91 @@ void bta_spell_buffer_changed(GtkTextBuffer *buffer)
 
 static const JSCFunctionListEntry spell_props[] = {
     /* Available
-     *   `true` when this build has libspelling and the current language has a
-     *   dictionary. When it is false nothing is underlined and `Scan` is
-     *   empty; assigning `Language` says what is missing
+     *   `true` when this build has liblanguage and the language in use is on
+     *   the machine. When it is false nothing is underlined and `Scan` and
+     *   `Grammar` are empty; assigning `Language` says what is missing
      */
     JS_CGETSET_DEF("Available", spell_get_available, NULL),
     /* Language
-     *   the dictionary code in use, such as `es_AR` or `en_US`. It is an
-     *   **exact code from `Languages`**, not a bare language: `es` is not a
-     *   dictionary even when `es_AR` is. Assigning a code with no installed
-     *   dictionary throws; assigning `""` asks for the desktop's own
+     *   the language in use, such as `es_AR` or `en`: the desktop's own until
+     *   one is assigned, and `""` goes back to it. **A region needs no
+     *   dictionary of its own** when its language is here: `es_MX` is checked
+     *   with `es`. Assigning one that is not on the machine throws
      */
     JS_CGETSET_DEF("Language", spell_get_language, spell_set_language),
     /* Languages() -> object[]
-     *   every installed dictionary as `{ Code, Name, Group }`, where `Code`
-     *   is what `Language` and the optional `language` arguments take. What a
-     *   language menu is built from; the order is the provider's. **The one
-     *   in use is always there when `Available` is true**: libspelling below
-     *   0.4.5 lists none under `LANGUAGE=C`, and then that one is the list,
-     *   named by its code
+     *   the languages on this machine as `{ Code, Name, Group, Grammar }`,
+     *   sorted by `Name`, which is what the language calls itself. `Code` is
+     *   what every `language` here takes, `Group` the name without the
+     *   region, and `Grammar` is `false` when there is only a dictionary: then
+     *   `Scan` works and `Grammar` finds nothing. The one in use is always
+     *   there
      */
     JS_CFUNC_DEF("Languages", 0, spell_languages),
-    /* Supports(language) -> boolean
-     *   whether that exact dictionary code is installed. `false` for `es` on
-     *   a machine that only has `es_AR`; `""` asks about the current one
+    /* Supports([language]) -> boolean
+     *   whether that language can be used here, also when `Languages` lists it
+     *   under another region; with none or `""`, the one in use
      */
     JS_CFUNC_DEF("Supports", 1, spell_supports),
     /* Check(word, [language]) -> boolean
-     *   whether the dictionary has the word. **No dictionary means `true`**,
-     *   so a missing language marks nothing rather than everything; ask
-     *   `Available` first. `language` is one `Code` from `Languages`
+     *   whether the word is right. **No language means `true`**, so a missing
+     *   one marks nothing rather than everything; ask `Available` first
      */
     JS_CFUNC_DEF("Check", 2, spell_check),
     /* Corrections(word, [language]) -> string[]
-     *   the dictionary's suggestions, best first, at most ten. Empty when
-     *   there are none rather than `null`
+     *   the suggestions for a word, best first, at most ten. Empty when there
+     *   are none rather than `null`
      */
     JS_CFUNC_DEF("Corrections", 2, spell_corrections),
-    /* Scan(text, [language]) -> object[]
+    /* Scan(text, [options]) -> object[]
      *   the misspelt words of a text as `{ Word, Start, End }`, in order.
      *   **`Start` and `End` are JavaScript string indices** -- UTF-16 units,
      *   the ones `String.indexOf` and `slice` use -- and the range is
      *   `[Start, End)`. This is the call a surface that draws its own text
-     *   uses: Math Paper maps the ranges through `Pdf.textSelection` and
-     *   draws the wavy line itself. The last word of a text is included
+     *   uses, and it is quick enough to make while the person types. One
+     *   letter alone and a word with a digit in it are never marked. `Skip` is
+     *   what is not prose, as `Grammar` takes it, and a string instead of the
+     *   options is the `Language`. **The first call loads the
+     *   language**, up to a second or two; from a `Task` it does not stop the
+     *   window, and the whole program shares what it loads
+     *   @options Language, Skip
      */
     JS_CFUNC_DEF("Scan", 2, spell_scan),
-    /* WordAt(text, at, [language]) -> object|null
+    /* WordAt(text, at, [options]) -> object|null
      *   the misspelt word the JavaScript index `at` falls in, with the same
      *   `{ Word, Start, End }` shape, or `null` when that place is not one.
-     *   What a right-click asks before `Corrections`
+     *   What a right-click asks before `Corrections`. The options are `Scan`'s
+     *   @options Language, Skip
      */
     JS_CFUNC_DEF("WordAt", 3, spell_word_at),
     /* Add(word, [language])
-     *   adds the word to the user's **personal dictionary**, where it stays
-     *   across runs. The explicit "add to dictionary" of a correction menu;
-     *   use `Ignore` for this session only
+     *   adds the word to the person's **own dictionary**, where it stays
+     *   across runs and counts in every language and every program that uses
+     *   it. The explicit "add to dictionary" of a correction menu; use
+     *   `Ignore` for this session only. Throws when it cannot be saved
      */
     JS_CFUNC_DEF("Add", 2, spell_add),
     /* Ignore(word, [language])
-     *   stops marking the word until the program ends. It is not written to
-     *   the personal dictionary; `Add` is what survives a restart
+     *   stops marking the word, in that language, until the program ends
      */
     JS_CFUNC_DEF("Ignore", 2, spell_ignore),
+    /* Grammar(text, [options]) -> { Start, End, Message, Corrections, Rule, Category }[]
+     *   what is wrong with the sentences of a text rather than its words:
+     *   agreement, tense, punctuation. In order, with `Start` and `End` as
+     *   `Scan` answers them, a `Message` for the person and up to ten
+     *   `Corrections` for the range. Spelling is left to `Scan`. **`Skip` is
+     *   what is not prose**, a list of `{ Start, End }` in order and apart: a
+     *   formula or a piece of code keeps its place in the sentence, nothing
+     *   inside it is reported and no correction rewrites it; with `Hidden:
+     *   true` the sentence reads as if it were not there, as for a footnote
+     *   mark. `IgnoreRules` is a list of `Rule` names to leave out, and a name
+     *   without its `[2]` is every rule of the group. A string instead of the
+     *   options is the `Language`. Empty when the language
+     *   has no grammar here. **It costs far more than `Scan`**, about a
+     *   quarter of a second for a page: call it after a pause, or from a `Task`
+     *   @options Language, Skip, IgnoreRules
+     */
+    JS_CFUNC_DEF("Grammar", 2, spell_grammar),
 };
 
 void bta_spell_init(JSContext *ctx, JSValue global)
@@ -1336,32 +1620,4 @@ void bta_spell_init(JSContext *ctx, JSValue global)
     JS_SetPropertyFunctionList(ctx, spell_object, spell_props,
                                G_N_ELEMENTS(spell_props));
     JS_SetPropertyStr(ctx, global, "Spell", spell_object);
-}
-
-void bta_spell_cleanup(void)
-{
-#ifdef BTA_HAVE_SPELLING
-    if (!spell.initialized)
-        return;
-
-    /* The taggers belong to buffers, and the widgets that own them are gone
-     * by the time this runs. Stop any timer still queued before the loop
-     * goes; the table itself is the buffers' to free. */
-    if (spell.taggers != NULL) {
-        for (guint i = 0; i < spell.taggers->len; i++) {
-            SpellTagger *tagger = g_ptr_array_index(spell.taggers, i);
-
-            if (tagger != NULL && tagger->timeout != 0) {
-                g_source_remove(tagger->timeout);
-                tagger->timeout = 0;
-            }
-        }
-        g_ptr_array_free(spell.taggers, TRUE);
-        spell.taggers = NULL;
-    }
-    g_clear_pointer(&spell.checkers, g_hash_table_destroy);
-    g_clear_object(&spell.default_checker);
-    spell.provider    = NULL;
-    spell.initialized = false;
-#endif
 }

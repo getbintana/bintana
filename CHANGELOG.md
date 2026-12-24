@@ -52,6 +52,20 @@ three controls, a handler, a run -- and what got in the way.
   said a host that answers does not.
 - **A `Socket` that only writes stays connected.** With no `OnData` and no `OnLine`
   it could be collected while open, and its `OnClosed` never came.
+- **`Spell.Grammar(text)` checks the sentences, not only the words**: agreement,
+  tense and punctuation, with a message and corrections for each. `Skip` tells it
+  which parts are a formula or code, and the sentence is still read across them;
+  `Scan` takes it too. `GrammarCheck` on both editors underlines it in blue.
+- **`Spell` works in a console program and in a `Task`**, and `Languages` says
+  which languages have `Grammar`. A region needs no dictionary of its own:
+  `es_MX` is checked with `es`, and `es` alone is a language now.
+- **`Spell` needs liblanguage 0.6 instead of libspelling** when the runtime is
+  built, and a language is a file with words and grammar or a Hunspell
+  dictionary ([installing](docs/installing.md#the-optional-dependencies)). A
+  language with grammar takes more memory than a dictionary did: about 80 MB for
+  Spanish and 160 for English. The words added to Enchant's dictionaries are
+  taken over the first time, and the personal dictionary is one for every
+  language.
 - **`Stop`, a new `Uri` or a `Delete` while a clip is still starting no longer
   freezes the program**, and a `Play` after it no longer aborts it.
 - **`Csv.Parse` and `File.LoadCsv` read a file two to five times faster**: 50 000

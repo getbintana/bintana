@@ -48,6 +48,13 @@ class TaskWork extends Task {
             };
         }
 
+        /* `Spell` has no toolkit in it, and a worker is where a program loads
+         * a language without stopping its window. */
+        if (msg.mode === "spell")
+            return { codes: Spell.Languages().map((l) => l.Code),
+                     words: Spell.Scan(msg.text, msg.language),
+                     found: Spell.Grammar(msg.text, { Language: msg.language }) };
+
         /* A worker runs its own runtime, with its own libbf context. */
         if (msg.mode === "bigfloat")
             return { pi: BigFloat.Pi(256).ToText(msg.digits),

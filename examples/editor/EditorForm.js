@@ -45,7 +45,7 @@
  * left. The recent files and the View choices -- wrapping, line numbers, the
  * map, the colour scheme and spell check -- are `Settings`, one key each,
  * written the moment they change. Spell check is offered only when
- * `Spell.Available` says this build and this machine have a dictionary.
+ * `Spell.Available` says this build and this machine have a language.
  *
  *   bintana examples/editor
  *   bintana examples/editor --selftest     # opens, edits, saves, asks; exits 0
@@ -208,7 +208,7 @@ class EditorForm extends Form {
     MnuNumbers_Click(on) { Src.ShowLineNumbers = on; this.keep("numbers", on); }
     MnuMap_Click(on)     { Src.ShowMap = on;         this.keep("map", on); }
 
-    /* `Spell.Available` is false without libspelling or a dictionary; the
+    /* `Spell.Available` is false without liblanguage or a language; the
      * item is then disabled and the editor stays unchecked. */
     MnuSpell_Click(on) {
         Src.SpellCheck = on && Spell.Available;
@@ -373,7 +373,7 @@ class EditorForm extends Form {
         check("it opens", this.load(copy));
         check("as Markdown", Src.Language === "markdown" || !this.languages.includes("markdown"));
         check("and clean, so Save is off", !Src.Modified && !this.ActSave.Enabled);
-        check("spell check is offered only with a dictionary",
+        check("spell check is offered only with a language",
               this.MnuSpell.Enabled === Spell.Available);
         check("and the editor's switch follows the menu",
               Src.SpellCheck === (this.MnuSpell.Value && Spell.Available));

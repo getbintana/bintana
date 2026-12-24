@@ -2909,6 +2909,15 @@
           "Native": true
         },
         {
+          "Name": "GrammarCheck",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "boolean",
+          "Doc": "underline in blue what `Spell.Grammar` finds in the sentences, with the reason and the corrections on a right-click. Default `false`; it is read in the background after a pause of a second, and a language that is only a dictionary has none (`Grammar` in `Spell.Languages`)",
+          "Native": true
+        },
+        {
           "Name": "Insert",
           "Kind": "Method",
           "Params": 1,
@@ -3049,7 +3058,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "boolean",
-          "Doc": "underline the words `Spell` says are misspelt, as you type. Default `false`; the scan waits for a 300 ms pause, and without libspelling it draws nothing (ask `Spell.Available`). The language is `SpellLanguage`, or `Spell.Language` when that is empty",
+          "Doc": "underline in red the words `Spell` says are misspelt, as you type, with their corrections on a right-click. Default `false`; the scan waits for a 300 ms pause, and it draws nothing where `Spell.Available` is false. The language is `SpellLanguage`, or `Spell.Language` when that is empty",
           "Native": true
         },
         {
@@ -3058,7 +3067,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "string",
-          "Doc": "the dictionary code this editor checks with, such as `es_AR`. **Empty follows `Spell.Language`**, which is what a normal application wants; a code with no installed dictionary leaves the editor unchecked rather than refusing, so a form stays portable",
+          "Doc": "the language this editor checks with, such as `es_AR`, for both underlines. **Empty follows `Spell.Language`**, which is what a normal application wants; one that is not on the machine leaves the editor unchecked rather than refusing, so a form stays portable",
           "Native": true
         },
         {
@@ -19122,7 +19131,7 @@
           "Params": 2,
           "Signature": "(word, [language])",
           "Returns": "",
-          "Doc": "adds the word to the user's **personal dictionary**, where it stays across runs. The explicit \"add to dictionary\" of a correction menu; use `Ignore` for this session only",
+          "Doc": "adds the word to the person's **own dictionary**, where it stays across runs and counts in every language and every program that uses it. The explicit \"add to dictionary\" of a correction menu; use `Ignore` for this session only. Throws when it cannot be saved",
           "Native": true
         },
         {
@@ -19131,7 +19140,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "",
-          "Doc": "`true` when this build has libspelling and the current language has a dictionary. When it is false nothing is underlined and `Scan` is empty; assigning `Language` says what is missing",
+          "Doc": "`true` when this build has liblanguage and the language in use is on the machine. When it is false nothing is underlined and `Scan` and `Grammar` are empty; assigning `Language` says what is missing",
           "Native": true
         },
         {
@@ -19140,7 +19149,7 @@
           "Params": 2,
           "Signature": "(word, [language])",
           "Returns": "boolean",
-          "Doc": "whether the dictionary has the word. **No dictionary means `true`**, so a missing language marks nothing rather than everything; ask `Available` first. `language` is one `Code` from `Languages`",
+          "Doc": "whether the word is right. **No language means `true`**, so a missing one marks nothing rather than everything; ask `Available` first",
           "Native": true
         },
         {
@@ -19149,7 +19158,21 @@
           "Params": 2,
           "Signature": "(word, [language])",
           "Returns": "string[]",
-          "Doc": "the dictionary's suggestions, best first, at most ten. Empty when there are none rather than `null`",
+          "Doc": "the suggestions for a word, best first, at most ten. Empty when there are none rather than `null`",
+          "Native": true
+        },
+        {
+          "Name": "Grammar",
+          "Kind": "Method",
+          "Params": 2,
+          "Signature": "(text, [options])",
+          "Returns": "{ Start, End, Message, Corrections, Rule, Category }[]",
+          "Doc": "what is wrong with the sentences of a text rather than its words: agreement, tense, punctuation. In order, with `Start` and `End` as `Scan` answers them, a `Message` for the person and up to ten `Corrections` for the range. Spelling is left to `Scan`. **`Skip` is what is not prose**, a list of `{ Start, End }` in order and apart: a formula or a piece of code keeps its place in the sentence, nothing inside it is reported and no correction rewrites it; with `Hidden: true` the sentence reads as if it were not there, as for a footnote mark. `IgnoreRules` is a list of `Rule` names to leave out, and a name without its `[2]` is every rule of the group. A string instead of the options is the `Language`. Empty when the language has no grammar here. **It costs far more than `Scan`**, about a quarter of a second for a page: call it after a pause, or from a `Task`",
+          "Options": [
+            "Language",
+            "Skip",
+            "IgnoreRules"
+          ],
           "Native": true
         },
         {
@@ -19158,7 +19181,7 @@
           "Params": 2,
           "Signature": "(word, [language])",
           "Returns": "",
-          "Doc": "stops marking the word until the program ends. It is not written to the personal dictionary; `Add` is what survives a restart",
+          "Doc": "stops marking the word, in that language, until the program ends",
           "Native": true
         },
         {
@@ -19167,7 +19190,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "",
-          "Doc": "the dictionary code in use, such as `es_AR` or `en_US`. It is an **exact code from `Languages`**, not a bare language: `es` is not a dictionary even when `es_AR` is. Assigning a code with no installed dictionary throws; assigning `\"\"` asks for the desktop's own",
+          "Doc": "the language in use, such as `es_AR` or `en`: the desktop's own until one is assigned, and `\"\"` goes back to it. **A region needs no dictionary of its own** when its language is here: `es_MX` is checked with `es`. Assigning one that is not on the machine throws",
           "Native": true
         },
         {
@@ -19176,34 +19199,42 @@
           "Params": 0,
           "Signature": "()",
           "Returns": "object[]",
-          "Doc": "every installed dictionary as `{ Code, Name, Group }`, where `Code` is what `Language` and the optional `language` arguments take. What a language menu is built from; the order is the provider's. **The one in use is always there when `Available` is true**: libspelling below 0.4.5 lists none under `LANGUAGE=C`, and then that one is the list, named by its code",
+          "Doc": "the languages on this machine as `{ Code, Name, Group, Grammar }`, sorted by `Name`, which is what the language calls itself. `Code` is what every `language` here takes, `Group` the name without the region, and `Grammar` is `false` when there is only a dictionary: then `Scan` works and `Grammar` finds nothing. The one in use is always there",
           "Native": true
         },
         {
           "Name": "Scan",
           "Kind": "Method",
           "Params": 2,
-          "Signature": "(text, [language])",
+          "Signature": "(text, [options])",
           "Returns": "object[]",
-          "Doc": "the misspelt words of a text as `{ Word, Start, End }`, in order. **`Start` and `End` are JavaScript string indices** -- UTF-16 units, the ones `String.indexOf` and `slice` use -- and the range is `[Start, End)`. This is the call a surface that draws its own text uses: Math Paper maps the ranges through `Pdf.textSelection` and draws the wavy line itself. The last word of a text is included",
+          "Doc": "the misspelt words of a text as `{ Word, Start, End }`, in order. **`Start` and `End` are JavaScript string indices** -- UTF-16 units, the ones `String.indexOf` and `slice` use -- and the range is `[Start, End)`. This is the call a surface that draws its own text uses, and it is quick enough to make while the person types. One letter alone and a word with a digit in it are never marked. `Skip` is what is not prose, as `Grammar` takes it, and a string instead of the options is the `Language`. **The first call loads the language**, up to a second or two; from a `Task` it does not stop the window, and the whole program shares what it loads",
+          "Options": [
+            "Language",
+            "Skip"
+          ],
           "Native": true
         },
         {
           "Name": "Supports",
           "Kind": "Method",
           "Params": 1,
-          "Signature": "(language)",
+          "Signature": "([language])",
           "Returns": "boolean",
-          "Doc": "whether that exact dictionary code is installed. `false` for `es` on a machine that only has `es_AR`; `\"\"` asks about the current one",
+          "Doc": "whether that language can be used here, also when `Languages` lists it under another region; with none or `\"\"`, the one in use",
           "Native": true
         },
         {
           "Name": "WordAt",
           "Kind": "Method",
           "Params": 3,
-          "Signature": "(text, at, [language])",
+          "Signature": "(text, at, [options])",
           "Returns": "object|null",
-          "Doc": "the misspelt word the JavaScript index `at` falls in, with the same `{ Word, Start, End }` shape, or `null` when that place is not one. What a right-click asks before `Corrections`",
+          "Doc": "the misspelt word the JavaScript index `at` falls in, with the same `{ Word, Start, End }` shape, or `null` when that place is not one. What a right-click asks before `Corrections`. The options are `Scan`'s",
+          "Options": [
+            "Language",
+            "Skip"
+          ],
           "Native": true
         }
       ]

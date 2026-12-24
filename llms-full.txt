@@ -102,6 +102,7 @@ tests/try.sh <project> [args...]                  # run any project on a virtual
 ./tests/check.sh                                  # every project's `bintana check`, no window
 ./tests/check-strict.sh                           # the IDE and examples with warnings failing too
 ./tests/keyring.sh                                # the File provider: 0600 under 0700, no temporary
+./tests/spell.sh                                  # Spell with dictionaries and a personal word list of its own
 ./tests/odbc.sh                                   # Database.Odbc through sqliteodbc, and psqlODBC on a postgres:16 in Docker
 ./tools/apijson.sh                                # rewrite api.json
 ./tools/llms.sh                                   # rewrite llms-full.txt from llm.txt's list
@@ -8551,39 +8552,35 @@ control; a program drawing for paper pins its ink, as `lib/report` does and
   `DecimalBoxShown` waits for the field to be laid out. `SpinBox` had the
   `set_value(0)` all along.
 
-- **libspelling's adapter is not the editor's only road, and not the one this
-  runtime takes.** `SpellingTextBufferAdapter` requires a `GtkSourceBuffer`, so
-  a plain `TextEditor` would have to give up its `GtkTextBuffer`; and in
-  0.4.10/0.4.11 `spelling-job.c` walks the Pango log attributes to
-  `attrslen - 1`, which leaves the **last word of a buffer without trailing
-  whitespace** unchecked (`"hola wrld"` tags `hola` and not `wrld`, measured;
-  a trailing space or full stop makes it check both). `bta_spell.c` therefore
-  uses the same scanner for `Spell.Scan` and the editors' one `GtkTextTag`,
-  includes the final attribute, and works on both buffers. It is not
-  incremental; the measured full pass is about 160 ms for 315 000 characters,
-  after a 300 ms pause, which is the right trade for one implementation that
-  agrees with the global. If the adapter is ever adopted, re-test the last
-  word before believing the underline.
-- **A dictionary code is exact.** libspelling asks Enchant for `es_AR`, `en_US`
-  and the like; `SpellChecker.new(NULL, "es")` answers a checker with **no
-  dictionary**, and `check_word` then returns `true` for every word. That is
-  why `Spell.Available` asks `spelling_checker_get_language` and not whether
-  the library is linked. `Add` is `enchant_dict_add` (the person's word list,
-  persistent); `Ignore` is `enchant_dict_add_to_session`, gone when the
-  program ends.
-- **On Windows the dictionaries are Windows' own** (MSYS2's enchant is built
-  `--with-winspell`), and its English one takes `zzzz` for a word: CI listed
-  `en_CA,en_LR,en_PH,en_US` and refused nothing (2026-12-24). A test asks for
-  one refused among several misspellings, never for one word by name.
-- **The `SpellCheck` property is a tagger, not a property on the buffer.** The
-  tag is created and removed with the switch, the text is scanned after a
-  pause, and a deleted view takes its tagger with it through
-  `g_object_set_data_full` on the buffer. The checker cache owns one
-  reference; a tagger's own checker must be `g_object_ref`'d or the cache
-  frees it twice at teardown (the first version did). The correction menu is
-  built for the click and parented to the view; each button owns a
-  `SpellAction` with its own buffer and checker reference, so the menu can
-  outlive the function that opened it and still dies with its button.
+- **`Spell` is one library, liblanguage, and one language for words and
+  sentences.** It was libspelling for the words, which needs GTK, wants an
+  exact dictionary code and knows no sentence; with two libraries a program
+  kept two lists of languages. `bta_spell.c` has no toolkit in it, so the
+  console host and a `Task` check too; `bta_spell_editor.c` only draws.
+- **Two engines, because loading excludes everything else.** `catalogue` never
+  loads a language and answers `Available`, `Languages` and `Supports` while
+  `engine` is loading one, which takes 0.3 s for Spanish and 1.7 for German. On
+  `engine`, a load, `Add` and `Ignore` take the lock for writing. A `Grammar`
+  that is reading a long text is cancelled by a waiting writer and starts
+  again, or `Add` in a menu would wait for it. The wait is a loop on `writers`:
+  glibc's reader-writer lock prefers readers, so a yield was not enough.
+- **A language is not cheap**: with its grammar, Spanish is about 80 MB and
+  English 160, and there is no loading the words alone. None is ever unloaded.
+- **The scanner is ours, and the library's speller answers about one word.**
+  The library's spelling rule reads whole sentences, a hundred times slower,
+  and the underline runs as the person types. What the speller does not know is
+  a word made of two (`l'école`, `it's`): it is right when its pieces are, the
+  elided one tried with its apostrophe. Scripts that write no space between
+  words are not marked at all: there is no telling where one ends.
+- **An editor never loads a language in its own turn.** `ready_code` starts a
+  job and the scan comes back when it ends. A job has its own copy of the text
+  and reaches the tagger through a pointer the tagger clears when it goes; the
+  serial of the text tells an answer about an older one, and a menu over a
+  sentence does not open when they differ.
+- **The person's own words are one file for every language**,
+  `liblanguage/personal.dic` under the user's data directory, taken once from
+  Enchant's. The suite never calls `Add`: `tests/spell.sh` does, with
+  directories of its own.
 
 ## Calendar, radios and pickers
 
@@ -18690,7 +18687,7 @@ project in [plugins.md](plugins.md#building-one) says where that is.
 |---|---|---|---|
 | `Database.Sqlite(path)` | `sqlite-devel` | `libsqlite3-dev` | the class is there and says which package is missing when called |
 | `Database.Odbc(connection)` | `unixODBC-devel` | `unixodbc-dev` | the name is there and says which package is missing when called. The runtime links the driver **manager** only: the drivers (`sqliteodbc`, `postgresql-odbc`, `mariadb-connector-odbc`, Microsoft's `msodbcsql18` …) are the machine's, installed and configured with `odbcinst` like any other ODBC program's. On Windows the manager is `odbc32`, part of the system, so `Database.Odbc` is always built there. On macOS, Homebrew's `unixodbc` -- iODBC is not supported |
-| `Spell`, `Editor.SpellCheck` (checking words and the wavy underline) | `libspelling-devel` plus a dictionary such as `hunspell-en` or `hunspell-es` | `libspelling-1-dev` plus `hunspell-en-us` or `hunspell-es` | `Spell` exists, `Available` is `false`, the editors underline nothing, and assigning `Language` says which package is missing. 0.2 or newer; the dictionaries are the person's choice and are found through Enchant |
+| `Spell`, `Editor.SpellCheck`, `Editor.GrammarCheck` (words, sentences and their wavy underlines) | [liblanguage](https://github.com/liblanguage/liblanguage) 0.6 or newer, built from source: no distribution packages it yet; plus the languages, below | the same | `Spell` exists, `Available` is `false`, nothing is wrong with any text, the editors underline nothing, and assigning `Language` says what is missing. It is in the console host and in a `Task` as well |
 | `PdfDocument`, `Probe.Pdf`, `lib/pdfview` (reading a PDF) | `poppler-glib-devel` | `libpoppler-glib-dev` | `PdfDocument.Load` and `Probe.Pdf` exist and refuse with a sentence naming the package; a `PdfView` shows nothing and throws where a file is assigned. 22.02 or newer |
 | `Logger.Target = "Journal"` | `systemd-devel` | `libsystemd-dev` | logging goes to the terminal |
 | `Http`, `Http.Server`, `Http.Stream` | `libsoup3-devel` | `libsoup-3.0-dev` | `Http` exists and refuses by name |
@@ -18709,13 +18706,20 @@ feature rather than using one. For the two globals that are not widgets the
 question is spelled `Xml.Available` (a value, read off the build) and a refusing
 call for `Database.Sqlite` and `Database.Odbc`.
 
+`Spell` takes its languages from two places. A **pack**, one file such as
+`es.llpack` from liblanguage's releases, has the words and the grammar; it goes
+in `liblanguage/` under the user's data directory (`~/.local/share`) or the
+system's (`XDG_DATA_DIRS`), and last the library looks where it was built to.
+A **Hunspell dictionary** of the machine (`hunspell-es`, `hunspell-nl`) gives
+the words of its region, or a language that has no pack, without grammar.
+Adding either needs no rebuild.
+
 On Windows the same switches come from MSYS2 UCRT64: `mingw-w64-ucrt-x86_64-poppler`,
 `...-gstreamer` with `...-gst-plugins-base`, `...-gst-plugins-good`,
 `...-gst-plugins-bad`, `...-gst-libav` and `...-gst-plugins-rs` (the GTK4 sink),
-`...-sqlite3`, `...-libsoup3`, `...-libxml2`, `...-gnutls`, `...-libspelling`
+`...-sqlite3`, `...-libsoup3`, `...-libxml2`, `...-gnutls`
 and `...-libvterm` (the Windows terminal: ConPTY plus libvterm, since VTE has
-no Windows port). `Spell` also needs Enchant dictionaries in the package; the
-MSYS2 `hunspell` packages carry their own.
+no Windows port). `Spell` finds only packs there, not Hunspell dictionaries.
 ODBC needs no package there: `odbc32` is part of Windows and MinGW-w64 carries
 its headers, so `Database.Odbc` is in every Windows build.
 libsystemd, sysprof-capture and PoDoFo have no UCRT64 package; `Keyring` uses
@@ -18856,7 +18860,7 @@ and a TagLib wrapper worked through.
 | `Package 'gtksourceview-5' not found` | `gtksourceview5-devel` / `libgtksourceview-5-dev` |
 | compile errors about `gtk_alert_dialog` or `gtk_file_dialog` | the GTK is older than 4.10 — Debian 13 / Ubuntu 24.04 or newer |
 | `no vte` / `no libvterm: Terminal exists and refuses to run one` | not an error: the optional table above |
-| `no sqlite3`, `no unixODBC`, `no libsoup`, `no gstreamer`, `no libxml2`, `no libsecret`, `no gnutls`, `no poppler-glib`, `no libspelling` | likewise — a build line, not a failure. Without libspelling `Spell.Available` is false and the editors underline nothing |
+| `no sqlite3`, `no unixODBC`, `no libsoup`, `no gstreamer`, `no libxml2`, `no libsecret`, `no gnutls`, `no poppler-glib`, `no liblanguage` | likewise — a build line, not a failure. Without liblanguage `Spell.Available` is false and the editors underline nothing |
 | `no sysprof-capture: --profile says so when asked` | likewise; a Sysprof run still shows the samples and GTK's frames |
 
 ---
@@ -18875,6 +18879,7 @@ and a TagLib wrapper worked through.
 ./tests/check-strict.sh                 # ...and the IDE and examples with warnings failing too
 ./tests/platform.sh                     # Environment.Platform against the host's hardcoded tag (Linux, Windows, macOS)
 ./tests/keyring.sh                      # the File provider: 0600 under 0700, no temporary
+./tests/spell.sh                        # Spell on dictionaries and a personal word list of its own; needs liblanguage
 ./tests/windowing.sh                    # with a window manager (xfwm4 on Xvfb): popovers go with the window's turn, `Focused` and `ActiveForm()` behind another application
 ./tests/odbc.sh                         # Database.Odbc through real drivers: 187 checks, and examples/invoices on both engines
 ./tests/pack.sh                         # lib/package, the packaging step's output: 196 assertions
@@ -21009,7 +21014,6 @@ a runtime gap, check here and name the project and version.
 | A window that loses its focus while an autohide popover is visible makes GTK print `gtk_widget_is_ancestor: assertion 'GTK_IS_WIDGET (widget)' failed` -- the popover's focus vfunc passes a NULL focus | [UPSTREAM-gtk-popover-null-focus](../issues/UPSTREAM-gtk-popover-null-focus.md), the same code in 4.14 and 4.22, no workaround |
 | On Windows, a window maximized from the system title bar shrinks when a menu opens -- GTK 4.24.1's Win32 backend does not read the actual maximized state when it lays the window out | [UPSTREAM-windows-maximize-restyle](../issues/UPSTREAM-windows-maximize-restyle.md) |
 | On Windows a program's first HTTP request waited 2.4-3 s, to `127.0.0.1` too -- GIO's proxy resolver (glib-networking 2.90.1) discovers on its own what Windows already knows; the runtime asks Windows through WinHTTP and sends the machine's own addresses direct | [UPSTREAM-windows-proxy-wpad](../issues/UPSTREAM-windows-proxy-wpad.md) |
-| Under `LANGUAGE=C` on Ubuntu 24.04, `Spell.Languages()` listed no dictionary while `Spell.Available` was true and `en_US` checked words -- libspelling below 0.4.5 drops a language ICU names with a warning; the runtime lists the dictionary in use itself, the others stay unlisted | [UPSTREAM-libspelling-unnamed-languages](../issues/UPSTREAM-libspelling-unnamed-languages.md) |
 | With no session bus, opening an address crashes inside GTK -- GTK 4.14.5's `GtkUriLauncher` looks for the OpenURI portal anyway; `Desktop.OpenUri` goes to GIO directly when there is no bus | [UPSTREAM-gtk-uri-launcher-no-bus](../issues/UPSTREAM-gtk-uri-launcher-no-bus.md) |
 | `Stop` while a clip is still starting froze the program, and a `Play` after it aborted -- GStreamer 1.28.8's playsink; the runtime readies the video sink first and builds the pipeline again. With no sound server it can still hang | [UPSTREAM-gst-playsink-stopped-early](../issues/UPSTREAM-gst-playsink-stopped-early.md) |
 

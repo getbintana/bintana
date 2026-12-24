@@ -10,6 +10,7 @@
 ./tests/check-strict.sh                 # ...and the IDE and examples with warnings failing too
 ./tests/platform.sh                     # Environment.Platform against the host's hardcoded tag (Linux, Windows, macOS)
 ./tests/keyring.sh                      # the File provider: 0600 under 0700, no temporary
+./tests/spell.sh                        # Spell on dictionaries and a personal word list of its own; needs liblanguage
 ./tests/windowing.sh                    # with a window manager (xfwm4 on Xvfb): popovers go with the window's turn, `Focused` and `ActiveForm()` behind another application
 ./tests/odbc.sh                         # Database.Odbc through real drivers: 187 checks, and examples/invoices on both engines
 ./tests/pack.sh                         # lib/package, the packaging step's output: 196 assertions

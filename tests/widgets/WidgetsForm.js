@@ -830,7 +830,7 @@ const TESTS = [
      * the note below. */
     "DefaultButton", "ActivatesDefault", "Direction", "TabOrder", "Completion", "EventNames", "WindowState", "Frameless", "FormMargin", "HideOnClose", "Remember", "FormKeepalive", "PointerEvents", "On", "Field", "Separator",     "TableView", "TableBatch", "TableTree", "TableTreeColumn", "TableTreeMulti", "TableReorder", "TableOnDemand", "TableFilter", "TableFilterAsks", "TableSort", "TableHeaderMenu", "TableColumnVisible", "TableGeometry", "TableEditors", "TableCell", "TableCellHow", "TableIcon", "TableProse",
     "Arrangement", "Orientation", "Boxes", "Stacking", "Splits",
-    "Expand", "Spacing", "Designing", "CurrentPending", "IndexPending", "PageAt", "Scrolling", "FollowFocus", "FillScroll", "FileInfo", "FileWatch", "DesktopShortcut", "Bitmap", "Picture", "Media", "MediaAttach", "MediaStoppedEarly", "SmallOnes", "PropertyGrid", "Scrollbars", "Expander", "SourceEditor", "Format", "Diagnostics", "TextEditor", "Spell", "EditorScroll", "CursorBounds", "EditorAlignment", "PositionAt", "EditorMarks", "Allocated", "Capture", "ClientBounds", "EditorReveal", "Search", "Tree", "TreeIcons", "TreeExpand", "TreeFill", "RowRepaints", "ListsFilled",
+    "Expand", "Spacing", "Designing", "CurrentPending", "IndexPending", "PageAt", "Scrolling", "FollowFocus", "FillScroll", "FileInfo", "FileWatch", "DesktopShortcut", "Bitmap", "Picture", "Media", "MediaAttach", "MediaStoppedEarly", "SmallOnes", "PropertyGrid", "Scrollbars", "Expander", "SourceEditor", "Format", "Diagnostics", "TextEditor", "Spell", "Grammar", "EditorScroll", "CursorBounds", "EditorAlignment", "PositionAt", "EditorMarks", "Allocated", "Capture", "ClientBounds", "EditorReveal", "Search", "Tree", "TreeIcons", "TreeExpand", "TreeFill", "RowRepaints", "ListsFilled",
     "CloseVeto",
     "ContextMenu", "Combo", "Spin", "Focus", "Cursor", "Theme", "ThemeWindows", "ThemeForced", "LoadQuiet", "WindowEvents", "MouseCancel", "LongPress", "Gestures", "Record", "Nested", "Database", "DatabaseCursor", "DatabaseOdbc", "Action", "Groups",
     "Toggle", "Switch", "Progress", "Slider", "DecimalBox", "DecimalBoxShown", "Date", "Calendar", "Drawing", "PrintPreview", "Pdf", "Metrics", "Library", "Plugin", "ListMulti", "MenuState", "MenuVisible", "HandlerRemakes",
@@ -15950,89 +15950,175 @@ class Form1 extends Form {
         memo.Delete();
     }
 
-    /* --- Spell: the checker behind both editors ------------------------- */
+    /* --- Spell: the words and the sentences, on liblanguage ------------- */
     /*
-     * The words, the ranges and the two editors' switch. The tag itself is a
-     * `GtkTextTag` on the buffer, which JavaScript cannot read; what a test
-     * can prove is that the surface is there, that a misspelling has the
-     * UTF-16 range `Spell.Scan` promises, and that both editors take the
-     * property without disturbing their buffer. A machine with no dictionary
-     * still runs the surface half and says so, the way the optional builds do.
+     * The surface holds in every build. What it finds needs liblanguage and a
+     * language, and a machine without them says so and stops there. `Add` and
+     * the machine's dictionaries are `tests/spell.sh`'s, which has directories
+     * of its own: the personal dictionary belongs to the person running this.
      */
     testSpell() {
-        check("Spell is a global", typeof Spell === "object" && Spell !== null);
-        check("with a scanner",    typeof Spell.Scan === "function");
-        check("and a language list", Array.isArray(Spell.Languages()));
-        check("and a language",    typeof Spell.Language === "string");
-        check("and a availability flag", typeof Spell.Available === "boolean");
-        check("the editor declares the switch",
-              Widget.PropertyNames("Editor").includes("SpellCheck"));
-        check("and the language",
-              Widget.PropertyNames("Editor").includes("SpellLanguage"));
+        for (const name of ["SpellCheck", "GrammarCheck", "SpellLanguage"])
+            check(`the editor declares ${name}`,
+                  Widget.PropertyNames("Editor").includes(name));
 
         const languages = Spell.Languages();
-        /* Asked before the early return, so a machine with no listed
-         * dictionary still holds it: Ubuntu 24.04's libspelling 0.2.0 listed
-         * nothing under `C` while `en_US` was in use, `Available` was true,
-         * and this test went quiet as "no dictionary installed" on the very
-         * runner that had one (docs/issues/UPSTREAM-libspelling-unnamed-
-         * languages.md). The runtime lists the dictionary in use itself. */
-        check("a dictionary in use is listed",
+        check("the languages are a list", Array.isArray(languages));
+        eq("one is in use when it is available", Spell.Language !== "", Spell.Available);
+        check("and it is listed",
               !Spell.Available || languages.some((l) => l.Code === Spell.Language),
-              `Available ${Spell.Available}, Language ${JSON.stringify(Spell.Language)}, ` +
-              `${languages.length} listed`);
+              `${JSON.stringify(Spell.Language)}, ${languages.length} listed`);
+        eq("Supports with none asks about it", Spell.Supports(), Spell.Available);
+        check("a code nobody installed is not supported", !Spell.Supports("zz_ZZ"));
+        eq("nothing is wrong with an empty text",
+           Spell.Scan("").length + Spell.Grammar("").length, 0);
+        throws("nor can it be the one in use", () => { Spell.Language = "zz_ZZ"; });
         if (!languages.length) {
-            Console.WriteLine("spell: no dictionary installed; surface only");
+            Console.WriteLine("spell: no language installed; surface only");
             return;
         }
-        /* An English one when there is, since the words below are Latin. */
-        const code = (languages.find((l) => l.Code.startsWith("en")) || languages[0]).Code;
-        const listed = `${code} of ${languages.map((l) => l.Code).join(",")}`;
-        check("a listed code is supported", Spell.Supports(code));
-        check("a code nobody installed is not", !Spell.Supports("zz_ZZ"));
-        throws("a bare language is not a dictionary",
-               () => { Spell.Language = "zz_ZZ"; });
-        throws("and a call with one is refused",
-               () => { Spell.Check("zzzz", "zz_ZZ"); });
-        /* **Which words are wrong is the dictionary's to say**: Windows' own
-         * English one takes `zzzz` for good. One refused is what is asked. */
-        const tried = ["zzzz", "wrod", "mispeled", "qwxkjv"];
-        const wrong = tried.find((w) => !Spell.Check(w, code)) || tried[0];
-        check("a nonsense word is not", !Spell.Check(wrong, code), `${tried.join(",")} all taken by ${listed}`);
 
-        const found = Spell.Scan(`a😀b ${wrong}`, code).find((r) => r.Word === wrong);
-        check("Scan finds the last word", !!found, listed);
+        check("a row says what it is",
+              languages.every((l) => l.Code && l.Name && l.Group &&
+                                     typeof l.Grammar === "boolean"),
+              JSON.stringify(languages));
+        check("codes are written like the desktop's",
+              languages.every((l) => new Regex(/^[a-z]{2,3}(_|$)/).IsMatch(l.Code)));
+        check("and come once each",
+              new Set(languages.map((l) => l.Code)).size === languages.length);
+
+        const code = Spell.Language;
+        throws("a call with one that is not here is refused",
+               () => { Spell.Check("qwzzq", "zz_ZZ"); });
+        check("a nonsense word is not right", !Spell.Check("qwzzq", code));
+        check("another spelling of the code is the same",
+              Spell.Supports(code.replace("_", "-").toLowerCase()));
+
+        const found = Spell.Scan("a😀b qwzzq", code).find((r) => r.Word === "qwzzq");
+        check("Scan finds the last word", !!found);
         if (found) {
             eq("with a UTF-16 start", found.Start, 5);
-            eq("and a UTF-16 end",    found.End, 5 + wrong.length);
+            eq("and a UTF-16 end",    found.End, 10);
         }
-        const at = Spell.WordAt(`hola ${wrong}`, 7, code);
-        check("WordAt names the word under an index", !!at && at.Word === wrong, listed);
-        check("Corrections is a list",
-              Array.isArray(Spell.Corrections(wrong, code)));
+        const words = (text, options) =>
+            Spell.Scan(text, options).map((r) => r.Word).join();
+        eq("the language goes in the options too",
+           words("qwzzq", { Language: code }), "qwzzq");
+        eq("a letter or a word with a digit is a name", words("x qwzzq2 h2oqw"), "");
+        eq("what is skipped is not prose",
+           words("qwzzq (qwzzr) qwzzs", { Skip: [{ Start: 7, End: 12 }] }), "qwzzq,qwzzs");
+        eq("and cuts a word it touches", words("qwzzqAAAA", { Skip: [{ Start: 5, End: 9 }] }),
+           "qwzzq");
+        throws("an option it does not take is refused",
+               () => Spell.Scan("hola", { IgnoreRules: [] }));
+        const at = Spell.WordAt("hola qwzzq", 7, code);
+        check("WordAt names the word under an index", !!at && at.Word === "qwzzq");
+        eq("and answers null outside one", Spell.WordAt("hola qwzzq", 40, code), null);
+        check("Corrections is a list, and short",
+              Array.isArray(Spell.Corrections("qwzzq", code)) &&
+              Spell.Corrections("a", code).length <= 10);
 
-        /* Session ignore, and not `Add`: the personal dictionary belongs to
-         * the person running the suite. */
-        Spell.Ignore(wrong, code);
-        check("Ignore stops the word for this session", Spell.Check(wrong, code));
+        Spell.Ignore("qwzzq", code);
+        check("Ignore stops the word for this session", Spell.Check("qwzzq", code));
 
-        const memo = new TextEditor();
-        memo.SpellLanguage = code;
-        memo.SpellCheck = true;
-        eq("a plain editor takes the switch", memo.SpellCheck, true);
-        eq("and keeps the language",          memo.SpellLanguage, code);
-        memo.Text = `hola ${wrong}`;
-        memo.SpellCheck = false;
-        eq("and can turn it off",             memo.SpellCheck, false);
-        memo.Delete();
+        for (const Editor of [TextEditor, SourceEditor]) {
+            const ed = new Editor();
+            ed.SpellLanguage = code;
+            ed.SpellCheck = true;
+            ed.GrammarCheck = true;
+            ed.Text = "hola qwzzr";
+            check(`${Editor.name} takes both switches and the language`,
+                  ed.SpellCheck && ed.GrammarCheck && ed.SpellLanguage === code);
+            ed.SpellCheck = false;
+            check("...and one goes without the other", !ed.SpellCheck && ed.GrammarCheck);
+            ed.GrammarCheck = false;
+            ed.GrammarCheck = true;
+            ed.Delete();           /* with a scan waiting, and maybe a job */
+        }
+    }
 
-        const source = new SourceEditor();
-        source.SpellLanguage = code;
-        source.SpellCheck = true;
-        source.Text = `hola ${wrong}`;
-        eq("a source editor takes it too", source.SpellCheck, true);
-        source.SpellCheck = false;
-        source.Delete();
+    testGrammar() {
+        const es = Spell.Languages().find((l) => l.Code === "es");
+        if (!es || !es.Grammar) {
+            Console.WriteLine("grammar: no Spanish grammar installed; surface only");
+            return;
+        }
+
+        const Language = "es";
+        eq("a language calls itself by its name", es.Name, "Español");
+        check("a region needs nothing of its own", Spell.Supports("es_MX"));
+        check("a word with an accent is right",
+              Spell.Check("función", "es_MX") && !Spell.Check("funsion", "es_MX"));
+        check("and the first correction is the one",
+              Spell.Corrections("funsion", Language)[0] === "función");
+        throws("a call with no text is refused", () => Spell.Grammar());
+        throws("a language nobody installed is refused",
+               () => Spell.Grammar("hola", { Language: "zz_ZZ" }));
+        throws("options is not a list", () => Spell.Grammar("hola", ["es"]));
+        throws("an option it does not take is refused",
+               () => Spell.Grammar("hola", { Langage: "es" }));
+
+        /* The emoji is one character, two UTF-16 units and four bytes. */
+        const text  = "Hola 😀. Los puntos de la recta pertenece al plano.";
+        const found = Spell.Grammar(text, "es_AR");
+        eq("a verb that disagrees is found once", found.length, 1);
+        if (found.length) {
+            const m = found[0];
+            eq("in JavaScript's own indices", text.slice(m.Start, m.End), "pertenece");
+            eq("with the correction", m.Corrections[0], "pertenecen");
+            check("a message, a rule and a category",
+                  m.Message.length > 0 && m.Rule.length > 0 && m.Category.length > 0);
+            eq("whose rule can be left out",
+               Spell.Grammar(text, { Language, IgnoreRules: [m.Rule] }).length, 0);
+        }
+        eq("a misspelt word is Scan's to find",
+           Spell.Grammar("La casa es grrande.", { Language }).length, 0);
+
+        /* A formula is the subject's own name: the sentence is read across it,
+         * and nothing found is inside it. */
+        const maths = "Las funciones f(x)=x² es continua.";
+        const Start = maths.indexOf("f(x)"), End = maths.indexOf(" es ");
+        const across = Spell.Grammar(maths, { Language, Skip: [{ Start, End }] });
+        check("a sentence is read across what is skipped",
+              across.some((m) => maths.slice(m.Start, m.End) === "es" &&
+                                 m.Corrections.includes("son")),
+              JSON.stringify(across));
+        check("and nothing found touches it",
+              across.every((m) => m.End <= Start || m.Start >= End));
+
+        const note = "Los puntos[1] pertenece al plano.";
+        const past = Spell.Grammar(note,
+            { Language, Skip: [{ Start: 10, End: 13, Hidden: true }] });
+        check("a hidden mark is not there at all",
+              past.some((m) => note.slice(m.Start, m.End) === "pertenece"),
+              JSON.stringify(past));
+
+        const skip = (...Skip) => () => Spell.Grammar(text, { Language, Skip });
+        throws("half a character cannot be skipped", skip({ Start: 6, End: 9 }));
+        throws("nor what is past the end",  skip({ Start: 500, End: 501 }));
+        throws("nor nothing",               skip({ Start: 3, End: 3 }));
+        throws("nor two out of order",
+               skip({ Start: 9, End: 12 }, { Start: 0, End: 4 }));
+        throws("and both ends are needed",  skip({ Start: 3 }));
+
+        /* Legal in a JavaScript string and not in UTF-8. */
+        const odd = "\0Hola \ud800. Los puntos de la recta pertenece al plano.";
+        eq("a NUL and half a pair move no index",
+           Spell.Grammar(odd, { Language })
+                .map((m) => odd.slice(m.Start, m.End)).join(), "pertenece");
+
+        const t = new TaskWork();
+        const got = {};
+        t.Done  = (r) => { got.r = r; };
+        t.Error = (e) => { got.r = { codes: [], found: [], words: [], error: String(e) }; };
+        t.Start({ mode: "spell", text, language: Language });
+        until("a Task that checks a text ends", () => got.r, () => {
+            check("...with the same answer",
+                  got.r.codes.includes("es") &&
+                  got.r.found.map((m) => text.slice(m.Start, m.End)).join() === "pertenece" &&
+                  got.r.words.length === 0,
+                  JSON.stringify(got.r));
+        }, 3000);
     }
 
     /* --- SourceEditor: search and replace ------------------------------- */

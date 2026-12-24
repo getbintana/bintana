@@ -1594,21 +1594,24 @@ static JSValue te_set_alignment(JSContext *ctx, JSValueConst this_val,
     return JS_UNDEFINED;
 }
 
-/* `SpellCheck` and `SpellLanguage` are the same on both editors: the scan and
- * the tag live in bta_spell.c, and what is kept here is only what the control
- * was told. The language is remembered even while the underline is off, so a
- * `.form` that sets both in either order ends with the same editor. */
-static JSValue ed_get_spell_check(JSContext *ctx, JSValueConst this_val)
+/* `SpellCheck`, `GrammarCheck` and `SpellLanguage` are the same on both
+ * editors: the scans and the tags live in bta_spell_editor.c, and what is kept
+ * here is only what the control was told. The language is remembered even while
+ * both underlines are off, so a `.form` that sets them in any order ends with
+ * the same editor. */
+enum { ED_CHECK_SPELLING, ED_CHECK_GRAMMAR };
+
+static JSValue ed_get_check(JSContext *ctx, JSValueConst this_val, int magic)
 {
     BtaWidget *w = bta_this(ctx, this_val);
 
     if (!w)
         return JS_EXCEPTION;
-    return JS_NewBool(ctx, bta_spell_editor_enabled(w));
+    return JS_NewBool(ctx, bta_spell_editor_enabled(w, magic == ED_CHECK_GRAMMAR));
 }
 
-static JSValue ed_set_spell_check(JSContext *ctx, JSValueConst this_val,
-                                  JSValueConst value)
+static JSValue ed_set_check(JSContext *ctx, JSValueConst this_val,
+                            JSValueConst value, int magic)
 {
     BtaWidget *w = bta_this(ctx, this_val);
     int        on;
@@ -1618,7 +1621,7 @@ static JSValue ed_set_spell_check(JSContext *ctx, JSValueConst this_val,
     on = JS_ToBool(ctx, value);
     if (on < 0)
         return JS_EXCEPTION;
-    bta_spell_editor_set(w, on != 0);
+    bta_spell_editor_set(w, magic == ED_CHECK_GRAMMAR, on != 0);
     return JS_UNDEFINED;
 }
 
@@ -1730,17 +1733,25 @@ static const JSCFunctionListEntry editor_props[] = {
      */
     JS_CGETSET_MAGIC_DEF("Wrap",     ed_get_flag, ed_set_flag, ED_WRAP),
     /* SpellCheck -> boolean
-     *   underline the words `Spell` says are misspelt, as you type. Default
-     *   `false`; the scan waits for a 300 ms pause, and without libspelling
-     *   it draws nothing (ask `Spell.Available`). The language is
-     *   `SpellLanguage`, or `Spell.Language` when that is empty
+     *   underline in red the words `Spell` says are misspelt, as you type,
+     *   with their corrections on a right-click. Default `false`; the scan
+     *   waits for a 300 ms pause, and it draws nothing where
+     *   `Spell.Available` is false. The language is `SpellLanguage`, or
+     *   `Spell.Language` when that is empty
      */
-    JS_CGETSET_DEF("SpellCheck", ed_get_spell_check, ed_set_spell_check),
+    JS_CGETSET_MAGIC_DEF("SpellCheck", ed_get_check, ed_set_check, ED_CHECK_SPELLING),
+    /* GrammarCheck -> boolean
+     *   underline in blue what `Spell.Grammar` finds in the sentences, with
+     *   the reason and the corrections on a right-click. Default `false`; it
+     *   is read in the background after a pause of a second, and a language
+     *   that is only a dictionary has none (`Grammar` in `Spell.Languages`)
+     */
+    JS_CGETSET_MAGIC_DEF("GrammarCheck", ed_get_check, ed_set_check, ED_CHECK_GRAMMAR),
     /* SpellLanguage -> string
-     *   the dictionary code this editor checks with, such as `es_AR`.
-     *   **Empty follows `Spell.Language`**, which is what a normal
-     *   application wants; a code with no installed dictionary leaves the
-     *   editor unchecked rather than refusing, so a form stays portable
+     *   the language this editor checks with, such as `es_AR`, for both
+     *   underlines. **Empty follows `Spell.Language`**, which is what a normal
+     *   application wants; one that is not on the machine leaves the editor
+     *   unchecked rather than refusing, so a form stays portable
      */
     JS_CGETSET_DEF("SpellLanguage", ed_get_spell_language, ed_set_spell_language),
     /* CanUndo

@@ -757,6 +757,7 @@ static void core_cleanup(void)
     bta_logger_cleanup();
     bta_socket_cleanup();
     bta_serial_cleanup();
+    bta_spell_cleanup();
 }
 
 /* The console loop's own tick: stop once the services that answer later have
