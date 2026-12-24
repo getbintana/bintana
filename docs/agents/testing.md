@@ -244,7 +244,7 @@ says so.** Thirteen assertions of five tests went red in CI's sanitizer job on
 of loop held after them here, 41 s sanitized, and more on the runner. It is
 worse than a late start, too: **printing to a file runs a loop of its own inside
 `Form_Open`**, so what was armed before it gets going there and is then frozen
-half way. `tests/runner` writes each `FAIL` as an annotation under GitHub
+half way. `tests/runner` writes a project's `FAIL` lines as one annotation under GitHub
 Actions, which is read without a login.
 To see it here, hold the loop for 45 s after `ExecCloseInput` with
 `BTA_TEST_SLOW=3`: the old order gives CI's thirteen, down to the 13 111 lines
@@ -496,21 +496,34 @@ save will edit `examples/hello` for real.
   there by luck (2026-12-22). The tool sorts by code point now. Before
   trusting an `expected.txt`, run the script once under `LC_ALL=C.UTF-8`.
 
-- **`tests/widgets` hangs on Windows, cause unknown.** On CI it took about 90 s
-  up to `319e7a02` (2026-11-25) and has run into its timeout in every push since
-  `4239ef91` (2026-12-16), behind a green job: the step is `continue-on-error`.
-  Two things say where now, as annotations, which need no login: `finish` gives
-  up after three minutes in which no wait ended and names the ones left
-  (`owe`/`paid`), and `tests/runner` adds the last line a project said, which
-  with `BTA_TEST_TRACE=1` is the test a blocking call stopped in. **A test that
-  waits for a callback says `owe("Name")` and `paid("Name")`, never a bare
-  count.** Seen before by hand (2026-11-24, two of about eight whole runs; the
-  runner's timeout ended one, a person the other).
-  Both times the log was lost: the output went through a `grep` that waits for
-  the end, and MSYS2's `/tmp` did not keep the file. The next time, write the
-  run's output to a file under the scratch directory first and read its tail
-  to see which test it stopped in. It is not the rename refusals
-  (`bta_graceful.c`): one hang came before that change and one after.
+- **`tests/widgets` hung on Windows' CI because the build left out
+  `bintana-exec.exe`.** It took about 90 s up to `319e7a02` (2026-11-25) and ran
+  into its timeout in every push from `4239ef91` (2026-12-16) on, behind a green
+  job: the step is `continue-on-error`. That commit made the job build three
+  named targets; the helper, the drawing part and the test plugins were not
+  among them. `Exec` without its helper starts the child directly and says
+  nothing, and there `sh` and `printf` (MSYS2's) answered empty with status 0
+  while `cmd` answered. Both hosts depend on the helper now and the job builds
+  everything. The run of `cca7e375` printed its
+  report (7187 passed, 50 failed, nearly all of them a child's missing output)
+  and the runner still waited out its 1200 s: most likely a child left without
+  its stdin's end held the output pipe open. Not proven: read the next run
+  before calling the hang closed. The job had no `python3` either, so no HTTP
+  test ran there; it installs one now.
+- **A run that hangs says where, as an annotation, which needs no login.**
+  `finish` gives up after three minutes in which no wait ended and names the
+  ones left (`owe`/`paid`), and `tests/runner` adds the last line a project
+  said, which with `BTA_TEST_TRACE=1` is the test a blocking call stopped in.
+  **One annotation per project**: GitHub keeps ten per step, and with one per
+  `FAIL` the line about the hang was the eleventh. **A test that waits for a
+  callback says `owe("Name")` and `paid("Name")`, never a bare count.**
+- **Two older hangs by hand on Windows are still unexplained** (2026-11-24, two
+  of about eight whole runs; the runner's timeout ended one, a person the
+  other). Both times the log was lost: the output went through a `grep` that
+  waits for the end, and MSYS2's `/tmp` did not keep the file. Write the run's
+  output to a file under the scratch directory first and read its tail. It is
+  not the rename refusals (`bta_graceful.c`): one hang came before that change
+  and one after.
 
 - **The suite is headless by default, and that is a mechanism replacing a rule
   that failed five times.** `asan.sh` exported `HEADLESS=${HEADLESS:-1}` first,

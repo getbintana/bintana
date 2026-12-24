@@ -513,6 +513,11 @@ if(WIN32)
     target_link_libraries(bintana-exec PRIVATE shell32)
     target_compile_options(bintana-exec PRIVATE
         -Wall -Wextra -Wno-unused-parameter -Wshadow)
+    # The host is not whole without it: `Exec` looks for it beside the
+    # executable and, not finding it, starts the child the old way and says
+    # nothing. A build of named targets left it out and an MSYS2 child's output
+    # came back empty (CI, 2026-12-16 to 2026-12-23).
+    add_dependencies(${BTA_GUI_TARGET} bintana-exec)
 endif()
 
 # **The Event Log's message table**, compiled into the executable: without it
@@ -957,6 +962,9 @@ set(BTA_HEADLESS_SOURCES
                    ${CMAKE_BINARY_DIR}/check/api.json COPYONLY)
 
     add_executable(bintana ${BTA_HEADLESS_SOURCES})
+    if(WIN32)
+        add_dependencies(bintana bintana-exec)    # see bintana-exec, above
+    endif()
     bta_add_version_resource(bintana "Bintana console core" "bintana.exe")
     target_include_directories(bintana PRIVATE
         ${CMAKE_SOURCE_DIR}/runtime/include

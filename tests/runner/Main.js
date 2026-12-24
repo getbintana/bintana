@@ -215,10 +215,19 @@ function leftovers() {
 
 /* **On GitHub a failure is an annotation too.** A job's log asks for a login
  * even on a public repository, and its annotations do not: a red run used to
- * say "Process completed with exit code 1" to whoever could not sign in. */
-function annotate(project, text) {
+ * say "Process completed with exit code 1" to whoever could not sign in.
+ *
+ * **One for the whole project, not one per line**: GitHub keeps the first ten
+ * of a step and drops the rest, and the line that said where a run hung was
+ * the eleventh (2026-12-24). A message carries its line ends as `%0A`. */
+const ANNOTATED = 100;
+
+function annotate(project, lines) {
     if (Environment.Get("GITHUB_ACTIONS") !== "true") return;
-    Console.WriteLine(`::error title=${project}::${text.replaceAll("%", "%25")}`);
+    const said = lines.slice(0, ANNOTATED);
+    if (lines.length > ANNOTATED) said.push(`...and ${lines.length - ANNOTATED} more`);
+    const text = said.join("\n").replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A");
+    Console.WriteLine(`::error title=${project}::${text}`);
 }
 
 function run(projects, wrap, extra, i, failed) {
@@ -273,6 +282,7 @@ function run(projects, wrap, extra, i, failed) {
     /* What the project said last: with `BTA_TEST_TRACE=1` that is the test it
      * was in, which is what a hang needs to say and its log keeps to itself. */
     let last = "";
+    const red = [];
     const job = Exec.Run(argv,
         { Environment: { ...wrap.env, XDG_DATA_HOME: DATA_HOME,
                          APPDATA: DATA_HOME },
@@ -280,15 +290,15 @@ function run(projects, wrap, extra, i, failed) {
         (line) => {
             if (!NOISE.IsMatch(line)) Console.WriteLine(line);
             if (line.trim()) last = line.trim();
-            if (line.startsWith("  FAIL")) annotate(name, line.trim());
+            if (line.startsWith("  FAIL")) red.push(line.trim());
         },
         (code) => {
             const secs = (watch.Elapsed / 1000).toFixed(1);
             if (code !== 0) {
                 Console.WriteLine(job.TimedOut ? `== ${name} FAILED (timed out after ${TIMEOUT}s)`
                                    : `== ${name} FAILED (exit ${code}, ${secs}s)`);
-                annotate(name, job.TimedOut ? `timed out after ${TIMEOUT}s; it last said: ${last}`
-                                            : `exit ${code}; it last said: ${last}`);
+                annotate(name, [job.TimedOut ? `timed out after ${TIMEOUT}s; it last said: ${last}`
+                                             : `exit ${code}; it last said: ${last}`, ...red]);
                 failed++;
             } else {
                 Console.WriteLine(`== ${name} passed in ${secs}s`);

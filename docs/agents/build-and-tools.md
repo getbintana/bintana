@@ -347,8 +347,9 @@ disagree.
 - **The three platforms share the per-commit baseline.** On every push to
   `main` and every pull request, Linux (`test`), Windows (`windows`) and macOS
   (`macos`) each run in parallel — no `needs` between them — and each passes
-  `tests/platform.sh`, `tests/api.sh` and `tests/check.sh` after building its
-  needed targets. Linux additionally runs the full suite, sanitizer, headless
+  `tests/platform.sh`, `tests/api.sh` and `tests/check.sh` after building.
+  **Windows builds everything**: its widgets suite needs `bintana-exec.exe`,
+  the parts and the test plugins (`testing.md`). Linux additionally runs the full suite, sanitizer, headless
   and install checks. The optional Linux dependency jobs (`no-vte`,
   `no-libxml`, `no-libsecret`, `no-poppler`, `no-gst`, `no-sysprof`,
   `no-unix-print`) are nightly (`schedule`), tag and manual runs only; the

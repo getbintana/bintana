@@ -898,13 +898,17 @@ jobs:
             mingw-w64-ucrt-x86_64-poppler
             mingw-w64-ucrt-x86_64-libvterm
             mingw-w64-ucrt-x86_64-tzdata
+            mingw-w64-ucrt-x86_64-python
 
       - name: Build
         run: |
           # Optimised for the same reason as the tarball: an unset type is
           # Debug, and the checks should run the build a user runs.
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
-          cmake --build build --target bintana bintana-gui bintana-check-data -j"$(nproc)"
+          # All of it: the widgets suite below needs `bintana-exec.exe`, the
+          # drawing and media parts and the test plugins, and a build of the
+          # hosts alone left them out and hung it.
+          cmake --build build -j"$(nproc)"
 
       - name: The platform tag
         env:
