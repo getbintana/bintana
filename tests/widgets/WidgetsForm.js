@@ -41601,19 +41601,34 @@ class Repoint extends Form {
         this.Add(t);
         const fill = () => { t.Clear(); for (let i = 0; i < 12; i++) t.Add(["r" + i, "x"]); };
         const empty = () => t.Clear();
-        let act = null, seen = [];
+        let act = null, seen = [], onButton = false, row = -1, x = 100;
         const hear = (what) => {
             seen.push(what);
             const a = act;
             if (a && a[0] === what) { act = null; a[1](); }
         };
-        b.On("MouseEnter", () => hear("enter"));
-        b.On("MouseLeave", () => hear("leave"));
+        b.On("MouseEnter", () => { onButton = true;  hear("enter"); });
+        b.On("MouseLeave", () => { onButton = false; hear("leave"); });
         t.On("MouseEnter", () => hear("tenter"));
         t.On("MouseLeave", () => hear("tleave"));
-        t.On("Hover", (row) => { if (row < 0) hear("unhover"); });
-        const move = (y, then) => Exec.Run(["xdotool", "mousemove", "100", String(y)], null,
-                                           () => Timer.After(120, then));
+        t.On("Hover", (at) => { row = at; if (at < 0) hear("unhover"); });
+        const move = (y, then) => Exec.Run(["xdotool", "mousemove", String(x), String(y)], null, then);
+        /* What was moved for, and not a time: rows just filled are not under
+         * the pointer until they are drawn, and a slow machine draws late.
+         * Five seconds, and then the step says what it did not hear. */
+        const until = (heard, then, tries = 250) => {
+            if (heard() || !tries) return then();
+            Timer.After(20, () => until(heard, then, tries - 1));
+        };
+        /* The pointer on the button, or over a row. A pixel to the side each
+         * time: a pointer that does not move is told of no row. */
+        const settle = (y, heard, then, tries = 25) => {
+            x = 201 - x;
+            move(y, () => until(heard, () => {
+                if (heard() || !tries) return then();
+                settle(y, heard, then, tries - 1);
+            }, 10));
+        };
         const BUTTON = 12, TABLE = 150;
         const steps = [["leave", fill], ["leave", empty], ["tenter", fill], ["tenter", empty],
                        ["enter", empty], ["unhover", fill], ["unhover", empty],
@@ -41623,13 +41638,17 @@ class Repoint extends Form {
             if (!step) { Console.WriteLine("end"); return Application.Quit(0); }
             const down = step[0] === "leave" || step[0] === "tenter";
             fill();
-            move(down ? BUTTON : TABLE, () => {
+            settle(down ? BUTTON : TABLE, () => (down ? onButton : row >= 0), () => {
                 seen = [];
                 act = step;
-                move(down ? TABLE : BUTTON, () => {
-                    Console.WriteLine((act ? "unheard " : "alive ") + seen.filter((w) => w !== "unhover").join(","));
-                    next();
-                });
+                move(down ? TABLE : BUTTON, () => until(() => !act && seen.includes(down ? "tenter" : "enter"), () => {
+                    /* And a moment more, for the walk to end in a crash. */
+                    Timer.After(40, () => {
+                        Console.WriteLine((act ? "unheard " + act[0] + " " : "alive ") +
+                                          seen.filter((w) => w !== "unhover").join(","));
+                        next();
+                    });
+                }));
             });
         };
         Timer.After(400, next);
@@ -41645,7 +41664,7 @@ class Repoint extends Form {
         check("a table rebuilt as the pointer crosses neither hangs nor crashes",
               ran.ExitCode === 0 && said.includes("end"),
               `exit ${ran.ExitCode}, timed out ${ran.TimedOut}: ${said.slice(-6).join(" | ")}`);
-        eq("...each of the nine times", alive.length, 9);
+        check("...each of the nine times", alive.length === 9, said.join(" | "));
         check("what the pointer leaves is told before what it enters",
               alive.length > 0 && alive.every((l) => l.startsWith("alive leave,tenter") ||
                                                      l.startsWith("alive tleave,enter")),
