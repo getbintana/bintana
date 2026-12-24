@@ -2324,6 +2324,9 @@ bool bta_locale_parse_number(const char *text, const BtaNumberFmt *f,
                              int64_t *units, int *scale);
 
 void bta_locale_cleanup(void);
+
+/* -1, 0 or 1: the desktop's order, for `Locale.Compare` and `COLLATE LOCALE`. */
+int bta_locale_collate(const char *a, const char *b);
 /*
  * The catalogue's version of `msgid`, or NULL when there is no catalogue or no
  * entry for it.  `ctxt` disambiguates a word that is not translated the same

@@ -1232,7 +1232,9 @@ that still compile; with the switch off it is red on all of them.
   There is deliberately **no `Locale.Sort`**: `list.sort(Locale.Compare)` is the
   whole of it, nothing in the tree wants more, and a name gets published when
   something needs one -- the rule `close_hatches` states when it empties
-  `Object`.
+  `Object`. Speed was looked at as the need (2026-12-24) and is not one:
+  `Compare` keeps the collation keys it works out, so every sort that uses it is
+  faster, by two fields or downwards too, which a `Sort` would not do.
 - **`RegExp` is gone and regular expressions are not, which is the whole of what
   taking the name buys.** `/x/g` is syntax and still makes one, so the removal
   could only ever reach `new RegExp(p, flags)` -- the engine built from a

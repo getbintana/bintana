@@ -56,6 +56,15 @@ typedef struct {
  * built with do not change underneath it -- where a shared catalogue behind a
  * per-call lock would let a task see two languages in one answer.
  */
+/* A text and its `g_utf8_collate_key`, for `Locale.Compare`. */
+typedef struct {
+    char *text;
+    char *key;
+} Collated;
+
+#define COLLATED_SLOTS 4096     /* a power of two */
+#define COLLATED_BYTES 128      /* a longer text is not a name, and not kept */
+
 typedef struct {
     /*
      * The catalogue directories, in **load order**: every library's `po/` first
@@ -73,6 +82,7 @@ typedef struct {
     GHashTable *entries;    /* key -> Entry*, NULL when there is no catalogue */
     int         nplurals;
     char       *plural;     /* the expression out of Plural-Forms */
+    Collated   *collated;   /* COLLATED_SLOTS of them, NULL until a Compare */
 } LocaleState;
 
 static void entry_free(gpointer p)
@@ -92,6 +102,11 @@ static void locale_state_free(gpointer data)
         g_hash_table_destroy(s->entries);
     if (s->dirs)
         g_ptr_array_free(s->dirs, TRUE);
+    for (int i = 0; s->collated && i < COLLATED_SLOTS; i++) {
+        g_free(s->collated[i].text);
+        g_free(s->collated[i].key);
+    }
+    g_free(s->collated);
     g_free(s->language);
     g_free(s->plural);
     g_free(s);
@@ -2524,6 +2539,74 @@ static JSValue js_locale_get_point(JSContext *ctx, JSValueConst this_val)
  */
 
 /*
+ * The key `text` sorts by, to be compared byte by byte, or NULL when it is not
+ * UTF-8.
+ *
+ * **Kept, because a sort asks about the same names over and over**: 50 000 of
+ * them are 836 000 comparisons, and `g_utf8_collate` normalises both sides of
+ * each. A slot per hash and the newest text wins it, so what is kept has a
+ * ceiling whatever the list is.
+ *
+ * Every text is ordered by its key, the long ones that are not kept too: an
+ * order that used the key for some and `g_utf8_collate` for others would be
+ * two, and `sort` needs one. `held` is a key the caller is still reading, whose
+ * slot is not to be taken. What is not kept is put in `own`, to be freed.
+ */
+static const char *collate_key(const char *text, const char *held, char **own)
+{
+    LocaleState *s   = locale_state();
+    size_t       len = strlen(text);
+    Collated    *at  = NULL;
+
+    if (len <= COLLATED_BYTES) {
+        if (!s->collated)
+            s->collated = g_new0(Collated, COLLATED_SLOTS);
+
+        guint h = g_str_hash(text);
+
+        at = &s->collated[(h ^ (h >> 12)) & (COLLATED_SLOTS - 1)];
+        if (at->text && strcmp(at->text, text) == 0)
+            return at->key;
+    }
+    if (!g_utf8_validate(text, (gssize)len, NULL))
+        return NULL;
+
+    char *key = g_utf8_collate_key(text, (gssize)len);
+
+    if (!at || (held && at->key == held))
+        return *own = key;
+    g_free(at->text);
+    g_free(at->key);
+    at->text = g_strndup(text, len);
+    at->key  = key;
+    return key;
+}
+
+/*
+ * The order of `Locale.Compare` and of `COLLATE LOCALE`, which is one function
+ * because the two promise to agree.
+ *
+ * By the keys, and not `g_utf8_collate` for what is asked once: glib documents
+ * them as one order and glibc's `strcoll` and `strxfrm` differ on some 20 of
+ * 400 000 random pairs ("中1" and "中1.", where the key puts the shorter first).
+ *
+ * A lone surrogate survives a round trip through a JS string and is not UTF-8 on
+ * the way out; `g_utf8_collate_key` says nothing about what it does with one.
+ * Falling back to a byte compare answers something rather than nothing.
+ */
+int bta_locale_collate(const char *a, const char *b)
+{
+    char       *own_a = NULL, *own_b = NULL;
+    const char *key_a = collate_key(a, NULL, &own_a);
+    const char *key_b = key_a ? collate_key(b, key_a, &own_b) : NULL;
+    int         r     = key_b ? strcmp(key_a, key_b) : strcmp(a, b);
+
+    g_free(own_a);
+    g_free(own_b);
+    return r < 0 ? -1 : r > 0 ? 1 : 0;
+}
+
+/*
  * Locale.Compare(a, b) -- -1, 0 or 1, in this desktop's own order.
  *
  * Shaped to be handed straight to `sort`, because that is where it is needed:
@@ -2558,20 +2641,11 @@ static JSValue js_locale_compare(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
     }
 
-    /*
-     * A lone surrogate survives a round trip through a JS string and is not
-     * UTF-8 on the way out; `g_utf8_collate` says nothing about what it does
-     * with one.  Falling back to a byte compare keeps the order total, which is
-     * what `sort` requires of a comparator and what it will crash without.
-     */
-    int r = (g_utf8_validate(a, -1, NULL) && g_utf8_validate(b, -1, NULL))
-          ? g_utf8_collate(a, b)
-          : strcmp(a, b);
+    int r = bta_locale_collate(a, b);
 
     JS_FreeCString(ctx, a);
     JS_FreeCString(ctx, b);
-
-    return JS_NewInt32(ctx, r < 0 ? -1 : r > 0 ? 1 : 0);
+    return JS_NewInt32(ctx, r);
 }
 
 /*

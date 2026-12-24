@@ -30878,6 +30878,18 @@ export class FileChild extends Form {
         eq("the other way round", Locale.Compare("Bruno", "Ana"), 1);
 
         /*
+         * More names than it keeps the keys of, and one in ten too long to be
+         * kept: a key read after another text took its place would show here as
+         * a name out of order. Digits of one length, so that the order is this
+         * one in every locale.
+         */
+        const many = Array.from({ length: 10000 },
+                                (_, i) => "Ñandú " + String(i).padStart(5, "0") + (i % 10 ? "" : " é".repeat(60)));
+        const mixed = many.map((_, i) => many[i * 7919 % many.length]);
+        eq("ten thousand names sort", mixed.slice().sort(Locale.Compare).findIndex((n, i) => n !== many[i]), -1);
+        eq("...and once more, with the keys there", mixed.sort(Locale.Compare).findIndex((n, i) => n !== many[i]), -1);
+
+        /*
          * Antisymmetry over a list with every awkward letter in it.  This is
          * what `sort` requires of a comparator rather than a nicety: given one
          * that contradicts itself, a sort does not merely misorder the list, it

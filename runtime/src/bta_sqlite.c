@@ -471,29 +471,26 @@ static void decimal_sum_answer(sqlite3_context *c)
  * Of its two candidates this is the first: a collation named **per
  * statement** (`ORDER BY name COLLATE LOCALE`), never in a schema, so the file
  * stays readable by every other sqlite client. The comparison is
- * `Locale.Compare`'s -- `g_utf8_collate`, the desktop's order -- so the
- * database and the program agree on where a name goes; text that is not UTF-8
- * falls back to bytes, as there, to keep the order total.
+ * `Locale.Compare`'s, by the same function, so the database and the program
+ * agree on where a name goes.
  */
 static int locale_collation(void *unused, int na, const void *a, int nb,
                             const void *b)
 {
     char *x = g_strndup(a, (gsize)na);
     char *y = g_strndup(b, (gsize)nb);
-    int   r = (g_utf8_validate(x, -1, NULL) && g_utf8_validate(y, -1, NULL))
-            ? g_utf8_collate(x, y)
-            : strcmp(x, y);
+    int   r = bta_locale_collate(x, y);
 
     (void)unused;
     g_free(x);
     g_free(y);
-    return r < 0 ? -1 : r > 0 ? 1 : 0;
+    return r;
 }
 
 /*
  * `locale_key(x)` -- the same order as `COLLATE LOCALE`, worked out once per
- * row instead of once per comparison: glib's collation key, whose byte order
- * is `g_utf8_collate`'s by its documentation. As a BLOB, since a key is bytes
+ * row instead of once per comparison: glib's collation key, which is what the
+ * two are ordered by. As a BLOB, since a key is bytes
  * and not text, and sqlite compares a BLOB with `memcmp`. NULL stays NULL.
  */
 static void locale_key_fn(sqlite3_context *cx, int argc, sqlite3_value **argv)

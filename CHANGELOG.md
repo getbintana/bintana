@@ -51,7 +51,12 @@ three controls, a handler, a run -- and what got in the way.
 - **`Stop`, a new `Uri` or a `Delete` while a clip is still starting no longer
   freezes the program**, and a `Play` after it no longer aborts it.
 - **`Csv.Parse` and `File.LoadCsv` read a file two to five times faster**: 50 000
-  rows of three columns in 50 ms, where they took 250. The rows are the same.
+  rows of three columns in 60 ms, where they took 250. The rows are the same.
+- **Sorting with `Locale.Compare` is up to ten times faster**: a thousand names in
+  under 2 ms, where they took 10, and 50 000 in about half the time. No program
+  has to change. `COLLATE LOCALE` is ordered by the same function, and a few
+  pairs that end in punctuation after a Chinese character and a digit change
+  places in both.
 - **Long lists fill in a fraction of a second.** `ListBox.Items` with 20 000 rows
   took 18.7 s and takes 0.3; a `TreeView` filled again with 8000 nodes, up to
   37 s and now 0.02; `TableView.SetCell` down a column of 20 000, 2.8 s and now
