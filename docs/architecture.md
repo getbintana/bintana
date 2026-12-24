@@ -77,7 +77,7 @@ runtime/js/rad.js the JS half, baked into the binary
 
 `vendor/quickjs` is a submodule of
 [`getbintana/quickjs`](https://github.com/getbintana/quickjs), branch `bintana`
--- quickjs-ng **v0.18.0** plus **twenty-eight local patches**,
+-- quickjs-ng **v0.19.0** plus **sixteen local patches**,
 among them the
 arithmetic hook that gives `Decimal` its operators, `js_atod` so `JSON.parse`
 does not read the locale's decimal comma, the refusal message that names the
@@ -85,8 +85,8 @@ property it would not add, the debugger's hook with its six readers, the
 refusal of `async` where it is written, and the parser's symbol report behind
 `Source.Symbols`, then string speed, modules, the hint a caught
 `ReferenceError` carries, class fields as members, and the name of what a
-failed call was calling, `==` compiled as `===`, and the refusal of `__proto__` and `using`. The fork's `BINTANA.md` is how it is rebased; all twenty-eight are
-in [`docs/agents/quickjs.md`](agents/quickjs.md#the-twenty-eight-patches-in-vendor), each with what
+failed call was calling, `==` compiled as `===`, and the refusal of `__proto__` and `using`. The fork's `BINTANA.md` is how it is rebased; all of them are
+in [`docs/agents/quickjs.md`](agents/quickjs.md#the-patches-in-vendor), each with what
 dropping it costs. GTK4 (4.10 or newer) and GtkSourceView 5 come from pkg-config and are
 required; sqlite3, libsystemd, libsoup-3.0, gstreamer-1.0, VTE (Linux) and
 libvterm (Windows) come from pkg-config and are not.

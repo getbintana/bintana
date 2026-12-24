@@ -2,16 +2,47 @@
 
 The traps and decisions of this area, each with what it cost and the rule it left. [`AGENTS.md`](../../AGENTS.md) states the rules that apply to every change; this file is the evidence behind them and the detail that only matters here.
 
-## The twenty-eight patches in vendor/
+## The patches in vendor/
 
 `vendor/quickjs` is a **submodule** of
 [`getbintana/quickjs`](https://github.com/getbintana/quickjs), branch `bintana`:
-upstream **v0.18.0** plus the twenty-eight patches below, one commit each (the eighth
-carries a fix as a second commit until it is squashed into it, and a third that
-reports a parameter optional only for its own default; the twenty-eighth a
-second, which made `==` compile as `===` instead of refusing it). The fork's
+upstream **v0.19.0** plus the sixteen patches below, one commit each. The fork's
 `BINTANA.md` is the recipe; what follows is what each patch does and what
 dropping it costs.
+
+**The fork's code is in its `bintana/` and not in `quickjs.c`** (patch 0, which
+is the first and has no behaviour of its own). `bintana.h` has the state kept in
+the engine's structs, behind one field `bta` in each, and the functions the
+engine calls; an `.inc` per subject is included at the end of `quickjs.c`. What
+is left there is a call of a line where the engine has to ask: 2,400 lines
+became some 300. **A patch that needs to remember something adds it to the
+struct behind `bta`, and never to the engine's.**
+
+**Moving it was held to the old engine, and that found what the suites had not.**
+Both compiled every `.js` of this tree, whole and cut short at random places,
+and their symbols, errors, free names and stopping lines were compared: the old
+one refused `delete this.rows[Btn]`, which is fine, and reported `x => x` with no
+parameters. Reading it for the move found the other: `++Btn`, `(Btn) = x` and
+`[Btn] = x` replaced a form's control in silence (26, below).
+
+**A patch keeps its number, and the numbers have gaps.** There were twenty-eight
+until the rebase onto v0.19.0, and the steps of one feature are one patch now,
+under the lowest number: 5 holds 13; 6 holds 7, 8, 9, 10, 15 and 20; 16 holds
+18; 22 holds 23 to 27. The sections here stay one per number, since each has its
+own reason and its own test, and say which patch they are in. The next patch is
+29.
+
+**What v0.19.0 cost was a leak that nothing reported.** `c40c431` made a module
+value a counted reference to its record, beside the one the context's list
+holds, and patch 14 dropped only the list's: 320 bytes a `Source.Check`, with no
+conflict, every suite green and `Modules`' 4 MB too coarse to see it. The fork's
+`bintana-test.c` holds it now, and is where a check goes that a program in this
+tree cannot make. **When upstream changes who owns what, read the patches that
+free something.** It also took patch 12's optimisation, changed the wording of
+many of the engine's errors (none that this tree matches on), seeds its hash
+tables from the operating system, so `JS_NewRuntime` can answer NULL for want of
+entropy as well as of memory, and copies a string slice made into a property
+name.
 
 **The GCC 14+ fix, a port of bellard/quickjs `10c81b1` (`2f0aa72` upstream),
 is in v0.18.0, and the cherry-pick that carried it before the release
@@ -94,29 +125,29 @@ An upgrade happens in two repositories:
 
 ```sh
 # in a checkout of the fork
-git fetch upstream --tags && git rebase v0.19.0 bintana   # resolve, build
+git fetch upstream --tags && git rebase --onto <new tag> v0.19.0 bintana   # resolve, build
 git push --force-with-lease origin bintana
 
 # in this tree
 git submodule update --remote vendor/quickjs              # and commit the pin
 ```
 
-Then the suite. All twenty-eight are marked `Bintana patch` in the source, and
+Then the suite. All are marked `Bintana patch` and their number in the source, and
 **dropping one does not fail to build** -- that is the property they share and
-the reason `tests/widgets` asserts each of them (`Decimal`, `JsonFiles`,
-`strictChecks`, `testDebugger`, `testCuratedLanguage`, `ReferenceHint`,
-`refs`, `LongAppend`, `StringSearch`, `Modules`, `Imports`, `NotAFunction`) -- the
-fifth of which carries the seventh, the eighth, the ninth, the thirteenth and
-the twenty-eighth,
-the sixth the nineteenth, the seventh the twentieth, and the last two the
-fourteenth to the eighteenth. Grep the fork for the
-marker after a rebase; there is no build-time check that they survived.
+the reason `tests/widgets` asserts each of them: `Decimal` (1), `JsonFiles` (2),
+`strictChecks` (3), `testDebugger` (4), `testCuratedLanguage` (5, 6 and 28),
+`refs` (6's fields), `LongAppend` (11), `StringSearch` (12), `Modules` and
+`Imports` (6's exports, 14, 16 and 17), `ReferenceHint` (19), `NotAFunction` (21),
+`FormScope` and `DebuggerForm` (22). What a program cannot ask is in the fork's
+`bintana-test.c`. Grep the fork for the marker after a rebase; there is no
+build-time check that they survived.
+
 ### 1. Operators on a Decimal
 
 `quickjs.h` gains `JS_SetArithHandler`, and four of the arithmetic slow paths in
 `quickjs.c` -- `js_add_slow`, `js_binary_arith_slow`, `js_unary_arith_slow`,
 `js_relational_slow` -- consult it **before** they reach `ToPrimitive`. One
-helper, `js_arith_hook`, maps the interpreter's opcode to a public enum so an
+helper, `bta_arith`, maps the interpreter's opcode to a public enum so an
 embedder never depends on the opcode numbering.
 
 It is what makes `precio * cantidad + iva` exact
@@ -171,7 +202,7 @@ refusal is still a refusal. The message goes back to the vague one, and
 `runtime/src/bta_debug.c`; the vendor only exposes what its own frames already
 hold. `docs/plans/debug-plan.md` is the design and the measurements.
 - **The hook is reached through a second dispatch table**, not a branch
-  (2026-10-29, the third commit). With computed goto, `JS_CallInternal` picks
+  (2026-10-29). With computed goto, `JS_CallInternal` picks
   `dispatch_table` or `debug_table` once at entry from `rt->debug_handler`;
   every entry of `debug_table` is the trampoline `case_debug_step`, which calls
   the handler with `pc - 1` and jumps where `dispatch_table` would have. The
@@ -184,13 +215,12 @@ hold. `docs/plans/debug-plan.md` is the design and the measurements.
   `docs/plans/interpreter-plan.md`, stage 1. Before it, the hook was a branch
   in both spellings of `SWITCH`, measured at **+12.5 % / +16.4 %** before the
   GCC fix and **0 % / about 10 %** after (arithmetic / property reads).
-- **The handler is called once per line, not per opcode** (the fourth to
-  seventh commits). The frame keeps `debug_pc_lo`/`debug_pc_hi`, the pcs of the line
-  `debug_line` was read from -- the whole run of pc2line entries on it, since
+- **The handler is called once per line, not per opcode**. The frame keeps `bta.pc_lo`/`bta.pc_hi`, the pcs of the line
+  `bta.line` was read from -- the whole run of pc2line entries on it, since
   QuickJS writes one per expression for the column -- and `case_debug_step`
   compares the pc with them and calls the handler only outside;
   `bta_line_range` answers the line and its range then, by a binary search of
-  a table of runs kept on the `JSFunctionBytecode` (`bta_lines`, decoded from
+  a table of runs kept on the `JSFunctionBytecode` (`bta.lines`, decoded from
   pc2line the first time a debugger asks, freed with the function, NULL with
   no debugger). Per opcode the handler had decoded from the start of the
   function, which with the IDE attached and nothing armed made a loop 30 times
@@ -201,12 +231,14 @@ hold. `docs/plans/debug-plan.md` is the design and the measurements.
   in `on_step` that comes *before* the position (a stop that wants every
   opcode) would need the trampoline to call it again. Dropping any of the
   three fails no test: the debugger's tests pass on all, slower.
-- **`JSStackFrame.this_obj`** exists because `this` is a *parameter* of the call
+- **The frame's `bta.this_obj`** exists because `this` is a *parameter* of the call
   and had no slot on the frame: a debugger could read every local of a method
   and not the one name its body uses most. Borrowed like `cur_func` -- the
   caller holds it for the length of the call -- so it is neither duplicated nor
-  marked.
-- **`JSStackFrame.debug_line`** is the line that frame was last reported at.
+  marked. **A generator's frame is not built by the call that runs it** but in
+  `async_func_init`, and until v0.19.0's rebase nothing set the field there: the
+  values panel read uninitialised memory for `this` in a `function*`.
+- **The frame's `bta.line`** is the line that frame was last reported at.
   One line is many opcodes, so something has to say when the program *left* it,
   and a single global "last line" cannot: returning from a call lands back on
   the line that made it, which stopped twice. The memory belongs to the frame
@@ -232,11 +264,11 @@ hold. `docs/plans/debug-plan.md` is the design and the measurements.
   a derived class's method keeps `this` in a local of that name, and the own
   names went into the list unfiltered -- `function(a, this)`, *SyntaxError:
   missing formal parameter* for every expression asked in every method of every
-  `extends` class, which is every handler of every form. The closure half had
-  always skipped it (`bta_closure_at`); the own half had the comment saying so
-  and not the check. `bta_debug_param` is the check now, for both, and the
-  call's `this` is the frame's -- or that local, or an arrow's captured one,
-  which made `this.v` in an arrow `NaN`. `testDebuggerThisEval` asks in both.
+  `extends` class, which is every handler of every form. `bta_plain_name` is the one check, for the panel
+  and the box and for own names and outer ones, and `bta_frame_this` the one
+  answer for `this`: the frame's, or that local, or an arrow's captured one,
+  which made `this.v` in an arrow `NaN`. The panel used to list the local and
+  the frame's `this` as two rows. `testDebuggerThisEval` asks in both.
   The suite had asked only in plain functions and in a derived class's
   *locals*, never an `eval` in one.
 - **Frame 0 is the topmost frame running *code*.** A throw is reported from
@@ -285,7 +317,7 @@ hold. `docs/plans/debug-plan.md` is the design and the measurements.
   `twice`, lives in `twice`'s `var_refs` and not in its frame -- so the values
   panel did not show it and `eval` of `n + K` was `ReferenceError`.
   `JS_DebugLocals` and `JS_DebugEval` read `closure_var` through the function
-  object's `var_refs` after the frame's own names (an own name hides an outer
+  object's `var_refs` (`bta_closure_slot`) after the frame's own names (an own name hides an outer
   one, as in the code), skipping what a parameter list cannot take (an arrow's
   `this`, `new.target`, the engine's `<...>`). The row carries `Closure: true`.
   The same was always true of a variable a nested function captures from an
@@ -401,6 +433,8 @@ its go-to-symbol all go empty together -- with the suite red in `tests/widgets`
 (`goto` asserts a method typed and not saved is still found).
 ### 7. The parser reports a class's base class
 
+*In patch 6.*
+
 `JSSymbolHandler` gains a `supertype`, which is the name in an `extends` clause.
 
 **It is the smallest change in this list and the one that was missing for
@@ -443,6 +477,8 @@ method, and **a class that breaks in its body still carrying the supertype it
 read before the break**), and without it the editor's completion of a library
 class is the 2 of 68 again.
 ### 8. The parser reports a member's parameters, and its kind
+
+*In patch 6.*
 
 `JS_SYMBOL_STATIC` / `_GETTER` / `_SETTER` beside `JS_SYMBOL_METHOD`, and a
 `params` on every method, in the spelling a declaration uses: `[name]`
@@ -504,8 +540,10 @@ getter.
 `([options], [callback])`, and `api.json` and completion offered to leave out a
 callback that is required. Seven of the HTTP part's verbs read
 `(url, [options], [onDone], [onError])` the same way. A rest is still
-`...name`; a destructuring parameter keeps the old rule, since it is reported
-before its initializer is read. `testCuratedLanguage` holds both spellings.
+`...name`, and a destructuring parameter follows the same rule (`a`, or `[a]`
+with a default), reported once its initializer has been read. It kept the old
+rule until the rebase onto v0.19.0, and a destructuring rest came out `...[a]`.
+`testCuratedLanguage` holds the names, the fork's `bintana-test.c` the rest.
 
 **Dropping it does not fail to build** either, and the fallback is the seventh
 patch's answer with no kinds: a member's name and nothing else. `tests/widgets`
@@ -514,6 +552,8 @@ plain, an accessor and a static), and `tests/ide` asserts that a library class's
 method says its parameter *names* — which is the half no runtime verb could
 reach.
 ### 9. The parser reports every scope and every declared variable
+
+*In patch 6.*
 
 `JS_SYMBOL_VARIABLE` and `JS_SYMBOL_SCOPE`, and the handler gains an
 `end_line`. It is what lets the IDE offer, for a bare name, the parameters and
@@ -528,7 +568,7 @@ function the parser finishes -- an arrow and a function expression as much as a
 method -- with `last_line_num` as its end, and in the `fail` path with the
 current token's line: a function that broke is a scope up to where it broke,
 which is the line somebody is typing on. A scope may be anonymous, which is the
-one kind `js_report_symbol_span` lets through with no name.
+one kind `bta_report` lets through with no name.
 
 **Every existing consumer filters by `Kind`**, and the ones that did not --
 `tests/widgets`' `named()`, and a count of what broken source reached -- were
@@ -543,19 +583,21 @@ line, a scope with its parameters and span, an arrow, and one that broke) and
 `tests/ide`'s `completion` asserts what the IDE makes of it.
 ### 10. The parser reports each declaration's JSDoc comment
 
+*In patch 6.*
+
 The handler gains a `doc`, and there is one more kind, `JS_SYMBOL_ASSIGNED`.
 It is what makes a member written in JavaScript document itself the way a
 native one does beside its C entry (see *what a member is for is written once*).
 
 **The lexer keeps the last comment that opens with two stars**, as a span of
 the source and the line it ended on, and a declaration takes it
-(`js_take_doc`) only when it is adjacent (`js_doc_adjacent`): ending on the
+(`bta_take_doc`) only when it is adjacent (`bta_look_doc`): ending on the
 line before or on the same line, with nothing between it and the token but an
 identifier, a dot, an `=`, a `*` or whitespace. Without the adjacency the first
 version documented a plain method with the last `/** … */` written inside the
 body of the one above it. A class's comment is taken at its line, a member's at
 its line, a top-level function's before its parameters -- and an anonymous
-class held in `pending_class_doc` until the assignment that names it reports it.
+class's is held until the assignment that names it reports it.
 
 **`JS_SYMBOL_ASSIGNED` is a function assigned at the top level, named by its
 target as written**: `File.LoadJson`, `Widget.prototype.Dump`. The
@@ -564,7 +606,7 @@ side is parsed and taken only if what was parsed made a closure
 (`OP_fclosure`/`OP_set_name`), because by the time a function on the right is
 read the last comment is one inside its body. **An object literal on the right
 reports each function it holds** as assigned to `<target>.<name>` --
-`GLOBAL.Settings.Get` -- through `literal_owner`, which the literal takes so a
+`GLOBAL.Settings.Get` -- through `bta_literal_owner`, which the literal takes so a
 literal nested inside it owns nothing; a getter is reported with no
 parameters and a setter not at all, since it is the same name. The host reads
 the target's segment before the member as the owner, and `prototype` before
@@ -618,6 +660,9 @@ it does not fail to build**: `tests/widgets`' `LongAppend` asserts twice the
 appends take less than three times as long, which was 4.45 on the old engine.
 ### 12. A string search is the C library's
 
+*Upstream's since v0.19.0 (`d4187c7`), which took the same change; what the patch
+still carries is its test. The reasons are kept because the assertion here is.*
+
 `string_cmp` compares two narrow (8-bit) strings with `memcmp`,
 `string_indexof_char` finds a byte with `memchr`, and
 `String.prototype.indexOf` (forwards) and `includes` go through
@@ -649,7 +694,9 @@ through the `memcmp` now; a backwards search has no `memrchr` the C standard
 promises, and the other two compare at one position only.
 ### 13. `await` and `import()` are refused where they are written
 
-`js_refuse_await` in `quickjs.c`, asked wherever the parser accepts an
+*In patch 5.*
+
+`bta_refuse_await`, asked wherever the parser accepts an
 `await` -- the expression, `for await`, and `await using` in a statement, a
 `for` head and a `for...of` head -- and a guard in the `import` case of the
 primary expression that refuses `import(` while the token is still `import`, so
@@ -687,8 +734,9 @@ patch 5 already refused the ones using `async`.
 ### 14. A module compiled to be looked at can be thrown away
 
 `JS_FreeUnevaluatedModule` in `quickjs.c`: `js_free_module_def` for a record
-still `UNLINKED`, nothing for one the context has linked or evaluated, and
-`JS_FreeValue` for anything that is not a module. `Source.Check` and
+still `UNLINKED`, and `JS_FreeValue` for the value itself, whatever it is: a
+module the context has linked or evaluated stays with the context, and the
+value's own reference goes in every case (v0.19.0 is why; see the top). `Source.Check` and
 `Source.Symbols` free what they compiled with it.
 
 **`JS_FreeValue` never frees a module**, and nothing says so: a module value is
@@ -713,8 +761,10 @@ both 4 KB. The test skips itself when `ASAN_OPTIONS` is set, which `asan.sh`
 exports. A memory assertion by RSS is an assertion about an unsanitized build.
 ### 15. The parser reports what a module exports and imports
 
+*In patch 6.*
+
 `JS_SYMBOL_EXPORT` and `JS_SYMBOL_IMPORT` for the handler of patches 6-10,
-reported by `js_report_module_entries` once an `export` or `import` statement
+reported by `bta_module_report` once an `export` or `import` statement
 has parsed, at the line of its keyword. **Every spelling of either ends in three
 tables of the module** -- export entries, star exports, import entries -- so the
 report reads the entries the statement added instead of hooking `js_parse_class`,
@@ -782,6 +832,8 @@ distributes, so a re-export becomes a second owner and refuses every use of
 the name. `Imports`' `reexportValue` and `sameValue` hold both directions.
 ### 18. A module's own top-level names, and free names without `typeof`
 
+*In patch 16.*
+
 `JS_EnumModuleDeclarations(ctx, compiled, cb, opaque)` reports the closure
 variables a module body creates itself (`JS_CLOSURE_MODULE_DECL`) -- its
 top-level `let`, `const`, `function` and `class`, exported or not; an import is
@@ -833,6 +885,8 @@ message, and the uncaught path still prints once.
 
 ### 20. A class field is a member
 
+*In patch 6.*
+
 `JS_SYMBOL_FIELD`: a public instance field (`total = 0;`) is reported with its
 class in `parent`, at its own line and with its documentation. A private field
 is not reached as `this.name`, and a static one belongs to the constructor and
@@ -850,7 +904,7 @@ another class's `this.total` alone.
 
 ### 21. A failed call says what it called
 
-`JS_ThrowTypeErrorNotCallable`, reached from `JS_CallInternal`'s
+`bta_throw_not_callable`, reached from `JS_CallInternal`'s
 `not_a_function`: **`Database has no function Open`** for a member that is not
 there, **`grid.rows.add is a number, not a function`** and **`local is
 undefined, not a function`** for a value that is there and cannot be called.
@@ -861,15 +915,15 @@ owner's: *Open is not a function* reads as if there were an `Open` of some
 other kind.
 
 **The interpreter has only the value, so the name comes from the caller's
-bytecode, and only on the way to the error.** `js_callee_name` takes the
+bytecode, and only on the way to the error.** `bta_callee_name` takes the
 calling frame's `cur_pc` (the instruction after the call), finds the call by
 a linear walk from the start, and asks `js_stack_levels` -- `compute_stack_size`'s
 walk, made to hand back its `stack_level_tab` -- how deep the stack was before
 each instruction. The function sits at `level - argc - 1` for every call
-spelling. `js_slot_writer` then answers **the last instruction before the call
+spelling. `bta_slot_writer` then answers **the last instruction before the call
 that left a value in that slot**: arguments are evaluated above it and never
 write below, so conditionals and nested calls in the arguments do not matter.
-`js_describe_slot` names what that instruction read -- a global, a local, an
+`bta_describe_slot` names what that instruction read -- a global, a local, an
 argument, a closure variable, `this` -- and for a property read recurses into
 the slot its object came from: `this.grid.Refresh`, `handlers[...]` (an index
 is not named). Anything else, a call's result or a literal, is no name, and
@@ -888,7 +942,7 @@ purpose.
 
 **Not covered**: `OP_apply` (a spread call, `f(...args)`) passes an array the
 engine built, so its `argv` is not on the stack and it keeps `not a function`;
-`new X()` is the constructor's own sentence; a value `js_describe_slot` cannot
+`new X()` is the constructor's own sentence; a value `bta_describe_slot` cannot
 read through (`swap`, `perm`, an optional chain's merge) is no name.
 
 **Dropping it does not fail to build**: `tests/widgets`' `NotAFunction` goes
@@ -916,7 +970,7 @@ name became a global read of `undefined`, and the failure was inside the
 nested function, not the method. `add_scope_var` at the body is both what
 works and what is true: the binding lives as long as the body.
 
-**`form_member` is read and cleared at the entry of
+**`form_member` is read and cleared by `bta_function_begin`, at the entry of
 `js_parse_function_decl2`.** The first version only read it, so every function
 nested in a form method was taken for the method itself: it got its own
 `<form>` local, initialised from its own `this` -- `undefined` in a normal
@@ -964,7 +1018,9 @@ control made in code, `this.`, the read-only refusals, a class with no
 
 ### 23. A debugger expression reads a form's names
 
-`JSFunctionBytecode` gains `bta_form_class`, the form class a function may use
+*In patch 22.*
+
+The bytecode gains `bta.form_class`, the form class a function may use
 -- set by the parser for an instance method, inherited by a function or arrow
 parsed inside it, and `JS_ATOM_NULL` everywhere else. The atom is duplicated
 onto the function def, moved to the bytecode in `js_create_function`, and freed
@@ -973,8 +1029,13 @@ the class a method belongs to is the class whose `.form` is in scope.
 
 `JS_DebugEval` asks `JS_SetFormScopeHandler` for that class's names, finds the
 hidden `<form>` value -- a local of the method or the closure variable a nested
-function captured -- and adds each name as a parameter of the synthetic
-expression function, read with `JS_GetProperty`. They go **after** the frame's
+function captured, or `this` when the method is stopped at its first statement,
+before the local is set -- and adds each name as a parameter of the synthetic
+expression function, read with `JS_GetProperty`. **The last two were wrong until
+the rebase onto v0.19.0**: `<form>` was looked for among an arrow's captured
+names by the check that skips every name a program cannot write, so in a callback
+`Lbl.Text` was *Lbl is not defined*, and so it was at a breakpoint on a handler's
+first line. The fork's `bintana-test.c` stops in both. They go **after** the frame's
 own and outer names, so a local or a closure of one spelling still wins, and a
 form name that already is one of those is skipped. A frame with no class (a
 static member, a constructor, an ordinary function) pays nothing.
@@ -986,6 +1047,8 @@ still shows `this` and not 98 control rows: what a method names bare is an
 expression the box answers, and the control is under `this` for the tree.
 
 ### 24. A compile reports a form's bare uses
+
+*In patch 22.*
 
 `JS_SetFormUseHandler`: the identifier path reports every bare name it resolves
 to a form's scope, with the 1-based line and column it was written at. It is
@@ -1009,6 +1072,8 @@ keeps the old name and the assertion says so.
 
 ### 25. The form-scope handler can be read back
 
+*In patch 22.*
+
 `JS_GetFormScopeHandler`: the current handler and its opaque, so a compile that
 installs a one-class scope can put the project's back when it is done.
 `Source.Check(text, class, names)` is the caller: with a form's class
@@ -1026,8 +1091,9 @@ syntax check*.
 
 ### 26. A `for` loop cannot assign a form's control
 
-`js_parse_for_in_of` marks the target of a `for (... of/in ...)` and the
-identifier path refuses a bare form name there: the head is an assignment on
+*In patch 22.*
+
+The head of a `for (... of/in ...)` is an assignment on
 every turn, so `for (Btn of ...)` would replace the control the `.form` bound,
 once per element. The sentence says *a for loop cannot assign it; write this.Btn
 if you mean it*; `for (Btn.Text of ...)` is a member and stays, a local of the
@@ -1035,9 +1101,21 @@ same name is a local, and `this.Btn` is the explicit escape hatch.
 
 **Dropping it does not fail to build**: `tests/widgets`' `CuratedLanguage` and
 `FormScope` compile `for (Btn of [])` under the form's names; without
-the flag it compiles and assigns `form.Btn` on every iteration.
+it the loop compiles and assigns `form.Btn` on every iteration.
+
+**It was the third place that asked, and the wrong kind of place.** Each asked at
+the identifier, from the token after it or from a flag the caller had set, so a
+spelling nobody listed went through: `++Btn`, `(Btn) = x`, `[Btn] = x`,
+`({ a: Btn } = x)`, `for ([Btn] of x)`, each replacing the control. And the flag
+of a `delete` outlived its operand: `delete this.rows[Btn]` was refused. One
+question replaced the three (`bta_refuse_control`), asked where the parser turns
+what it compiled into a target: `get_lvalue`, which every assignment goes
+through, and `js_parse_delete`. **A rule about what an expression is used for is
+asked where it is used.** The fork's `bintana-test.c` has the spellings.
 
 ### 27. The form scope handler knows the file
+
+*In patch 22.*
 
 `JSFormScopeHandler` gains `filename`, the name the compile was given: the
 parser passes its own source name and `JS_DebugEval` the frame's bytecode file.

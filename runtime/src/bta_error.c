@@ -211,8 +211,8 @@ static char *reference_hint(JSContext *ctx, JSValueConst exc, const char *msg)
 
     /*
      * **A member that went, or was renamed**: the engine's patched sentence is
-     * `"<receiver> has no function <member>"` (`JS_ThrowTypeErrorNotCallable`,
-     * `quickjs.c`), with the receiver as the caller wrote it -- `Text`,
+     * `"<receiver> has no function <member>"` (`bta_throw_not_callable`,
+     * the fork's `bintana/errors.inc`), with the receiver as the caller wrote it -- `Text`,
      * `Desktop.Shortcut`, `t`. The member is the last word and the receiver
      * everything before ` has no function `, so a receiver with a space in it
      * cannot be mistaken for the member.

@@ -11,6 +11,19 @@ three controls, a handler, a run -- and what got in the way.
 
 ### Runtime and libraries
 
+- **The engine is quickjs-ng v0.19.0.** A string that had been a property name no
+  longer hides the key made by appending to it, several uses of freed memory in
+  modules, generators, `Map` and `Set` are gone, and some of the engine's own
+  error messages are worded differently.
+- **The debugger reads a control by its bare name everywhere the code does**: at a
+  breakpoint on a handler's first line, and in a function inside a handler, where
+  `Lbl.Text` was *Lbl is not defined*. `this` in a generator shows what it is.
+- **`++Btn`, `(Btn) = x`, `[Btn] = x` and `for ([Btn] of x)` are refused**, as
+  `Btn = x` already was: each replaced the form's control and said nothing.
+  `this.Btn = x` is how to do it on purpose. `delete this.rows[Btn]`, which was
+  refused, is not.
+- **`Source.Symbols` marks a destructuring parameter optional only when it has a
+  default**, as it does the others, and has the parameter of `x => ...`.
 - **A certificate a `Socket` accepted with its own `Tls` is no longer good for
   the rest of the program.** After a `Tls: { Cert }` or `{ Ca }`, a socket with
   `Tls: true` and a bare `Http.Client()` reached that server too.

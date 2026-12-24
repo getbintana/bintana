@@ -16,7 +16,7 @@ window, and the rest is [plans/macos-plan.md](plans/macos-plan.md).
 | **GLib, GIO, GModule** | come with GTK. GModule is the plugin loader, `gio-unix-2.0` is `Exec`'s third stream |
 | **a C11 compiler** | gcc or clang |
 | **CMake 3.16+** and **pkg-config** | the build |
-| **QuickJS** | **not a dependency to install**: quickjs-ng v0.18.0, plus the twenty-eight patches of ours, is vendored in `vendor/quickjs` as a git submodule ([docs/agents/quickjs.md](agents/quickjs.md#the-twenty-eight-patches-in-vendor)) |
+| **QuickJS** | **not a dependency to install**: quickjs-ng v0.19.0, plus the patches of ours, is vendored in `vendor/quickjs` as a git submodule ([docs/agents/quickjs.md](agents/quickjs.md#the-patches-in-vendor)) |
 
 The optional dependencies are listed below, and CMake prints what it found
 either way. Without each the runtime builds and the thing itself says which
