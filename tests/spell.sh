@@ -77,6 +77,20 @@ is "Ignore is not written"                      "" "$(run C ignore nl_NL zzother
 is "so the next program marks it"               zzother "$(run C scan nl_NL zzother)"
 is "a word with two lines cannot be saved"      refused "$(run C refused nl_NL $'two\nlines')"
 
+# The person's packs, seen from a directory that is not theirs.
+packs=${XDG_DATA_HOME:-$HOME/.local/share}/liblanguage
+if [[ -e $packs/es.llpack ]]; then
+    mkdir -p "$tmp/late/liblanguage"
+    ln -s "$(realpath "$packs/es.llpack")" "$tmp/late/liblanguage/"
+    late=$(XDG_DATA_HOME="$tmp/late" LIBLANGUAGE_HUNSPELL_PATH="$tmp/dicts" LANGUAGE=C \
+           LC_ALL=C.UTF-8 XDG_CONFIG_HOME="$tmp/config" timeout "${TIMEOUT:-30}" \
+           "$BINTANA" tests/spell late es "Los puntos de la recta pertenece al plano." \
+           2>&1 | sed -n 's/^=//p')
+    is "the rules wait for Grammar and keep the words" "1 zzword waited" "$late"
+else
+    echo "spell.sh: no es.llpack for this person; the rules' own load was not tried"
+fi
+
 rm -r "$tmp/config/enchant" "$tmp/data/liblanguage"
 is "without Enchant's there is nothing to take" Bintana "$(run C scan nl_NL 'huis Bintana')"
 [[ ! -e $own ]]; is "and nothing is written until Add" 0 $?

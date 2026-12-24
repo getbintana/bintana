@@ -9,8 +9,9 @@
  * **The words are scanned here and the sentences in a thread.** A pass over
  * the words of a page takes a millisecond, so it runs 300 ms after the last
  * key; the sentences take a hundred times more, so they are read after a
- * longer pause, in a thread, and an edit cancels them. Loading a language
- * takes up to two seconds and is always done in a thread.
+ * longer pause, in a thread, and an edit cancels them. A language is always
+ * loaded in a thread: its words first, so that they are underlined at once, and
+ * its rules by the first pass over the sentences.
  *
  * **A job never touches a tagger.** It has its own copy of the text and
  * answers in the main loop, where a tagger that is gone, or whose text has
@@ -232,14 +233,16 @@ static gboolean scan_words(gpointer data)
     tagger->words_timer = 0;
     if (tagger->word_tag == NULL)
         return G_SOURCE_REMOVE;
-    clear_tag(tagger, tagger->word_tag);
     code = ready_code(tagger);
-    if (code == NULL) {
-        /* A grammar pass in flight keeps its place, and this waits for it. */
-        if (tagger->job != NULL && tagger->job->text != NULL)
-            schedule_words(tagger, WORDS_DELAY);
+    if (code == NULL && tagger->job != NULL && tagger->job->text != NULL) {
+        /* A grammar pass in flight keeps its place, and this waits for it with
+         * its marks on: it may be the one that loads the rules. */
+        schedule_words(tagger, WORDS_DELAY);
         return G_SOURCE_REMOVE;
     }
+    clear_tag(tagger, tagger->word_tag);
+    if (code == NULL)
+        return G_SOURCE_REMOVE;
     text   = tagger_text(tagger);
     ranges = bta_spell_scan(code, text, strlen(text));
     /* From the last one back: GTK walks the paragraph up to each, and a tag

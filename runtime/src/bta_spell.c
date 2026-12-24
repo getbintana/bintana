@@ -14,8 +14,12 @@
  * **Two engines.** `catalogue` never loads a language: it answers which ones
  * there are, at any time and from any thread. `engine` holds the loaded ones
  * behind a reader-writer lock: a load, `Add` and `Ignore` write, everything
- * else reads. A language is tens of megabytes and up to two seconds to load,
- * so the whole process shares it, and none is ever unloaded.
+ * else reads. The whole process shares a language, and none is ever unloaded.
+ *
+ * **The rules wait for somebody to ask.** The words of a language are 20 MB and
+ * a tenth of a second; its rules, five times that and up to two seconds. So
+ * they are loaded by the first `Grammar`, into the same language: the speller
+ * and what was added to it stay.
  *
  * **Offsets are the caller's.** `Scan` and `Grammar` answer JavaScript string
  * indices, a `GtkTextBuffer` counts characters and the library counts bytes;
@@ -36,6 +40,8 @@
 typedef struct {
     ll_speller *speller;   /* the engine's; NULL when it cannot check words */
     char       *error;     /* why it did not load, or NULL */
+    bool        complete;  /* the rules were loaded too, or tried */
+    char       *rules_error;
 } SpellLanguage;
 
 static GOnce       catalogue_once = G_ONCE_INIT;
@@ -303,13 +309,22 @@ static void language_free(gpointer data)
     SpellLanguage *language = data;
 
     g_free(language->error);
+    g_free(language->rules_error);
     g_free(language);
 }
 
-/* With the lock held for writing. */
-static void load_locked(const char *code)
+static char *load_error(void)
+{
+    const char *why = ll_last_error();
+
+    return g_strdup(why != NULL && *why != '\0' ? why : "out of memory");
+}
+
+/* These two with the lock held for writing. */
+static void load_words(const char *code)
 {
     SpellLanguage *language;
+    size_t         rules = 0;
 
     if (loaded == NULL)
         loaded = g_hash_table_new_full(g_str_hash, g_str_equal, g_free,
@@ -322,23 +337,36 @@ static void load_locked(const char *code)
         personal = personal_open();
 
     language = g_new0(SpellLanguage, 1);
-    if (engine == NULL || ll_engine_load_language(engine, code, NULL) != LL_OK) {
-        const char *why = ll_last_error();
-
-        language->error = g_strdup(why != NULL ? why : "out of memory");
+    if (engine == NULL || ll_engine_load_speller(engine, code, NULL) != LL_OK) {
+        language->error = load_error();
     } else if (ll_engine_get_speller(engine, code, &language->speller) != LL_OK) {
         language->speller = NULL;
     } else if (ll_speller_set_user_dictionary(language->speller,
                                               personal) != LL_OK) {
         g_warning("Spell: %s", ll_last_error());
     }
+    /* A dictionary has nothing else to load. */
+    language->complete = ll_engine_rule_count(engine, code, &rules) == LL_OK;
     g_hash_table_insert(loaded, g_strdup(code), language);
 }
 
-/* The language with the lock held for reading, or NULL with the lock free:
- * it did not load, and `*why` says it when asked to (the caller frees it), or
- * the program is closing. */
-static SpellLanguage *acquire(const char *code, char **why)
+static void load_locked(const char *code, bool rules)
+{
+    SpellLanguage *language;
+
+    load_words(code);
+    language = g_hash_table_lookup(loaded, code);
+    if (!rules || language->error != NULL || language->complete)
+        return;
+    if (ll_engine_load_language(engine, code, NULL) != LL_OK)
+        language->rules_error = load_error();
+    language->complete = true;
+}
+
+/* The language, with its rules or only its words, and the lock held for
+ * reading. Or NULL with the lock free: it did not load, and `*why` says it when
+ * asked to (the caller frees it), or the program is closing. */
+static SpellLanguage *acquire(const char *code, bool rules, char **why)
 {
     for (;;) {
         SpellLanguage *language;
@@ -349,12 +377,15 @@ static SpellLanguage *acquire(const char *code, char **why)
             return NULL;
         }
         language = loaded != NULL ? g_hash_table_lookup(loaded, code) : NULL;
-        if (language != NULL) {
-            if (language->error == NULL)
+        if (language != NULL &&
+            (!rules || language->complete || language->error != NULL)) {
+            const char *error = language->error != NULL || !rules
+                              ? language->error : language->rules_error;
+
+            if (error == NULL)
                 return language;
             if (why != NULL)
-                *why = g_strdup_printf("cannot load \"%s\": %s", code,
-                                       language->error);
+                *why = g_strdup_printf("cannot load \"%s\": %s", code, error);
             g_rw_lock_reader_unlock(&lock);
             return NULL;
         }
@@ -362,14 +393,14 @@ static SpellLanguage *acquire(const char *code, char **why)
 
         write_lock();
         if (!g_atomic_int_get(&closing))
-            load_locked(code);
+            load_locked(code, rules);
         g_rw_lock_writer_unlock(&lock);
     }
 }
 
 void bta_spell_load(const char *code)
 {
-    if (acquire(code, NULL) != NULL)
+    if (acquire(code, false, NULL) != NULL)
         g_rw_lock_reader_unlock(&lock);
 }
 
@@ -533,7 +564,7 @@ static GArray *scan_words(const ll_speller *speller, const char *text,
 
 GArray *bta_spell_scan(const char *code, const char *text, gsize len)
 {
-    SpellLanguage *language = acquire(code, NULL);
+    SpellLanguage *language = acquire(code, false, NULL);
     GArray        *out;
 
     if (language == NULL)
@@ -594,7 +625,7 @@ static char **corrections_of(const ll_speller *speller, const char *word)
 
 char **bta_spell_corrections(const char *code, const char *word)
 {
-    SpellLanguage *language = acquire(code, NULL);
+    SpellLanguage *language = acquire(code, false, NULL);
     char         **out;
 
     if (language == NULL)
@@ -633,7 +664,7 @@ char *bta_spell_learn(const char *code, const char *word, bool forever)
     char          *why = NULL;
     int            status;
 
-    language = acquire(code, &why);
+    language = acquire(code, false, &why);
     if (language == NULL)
         return why;
     g_rw_lock_reader_unlock(&lock);   /* it stays: none is ever unloaded */
@@ -702,7 +733,7 @@ static ll_result *check_sentences(const char *code, const char *text, gsize len,
         ll_result       *result = NULL;
         int              status;
 
-        if (acquire(code, why) == NULL)
+        if (acquire(code, true, why) == NULL)
             return NULL;
         ll_check_options_init(&check);
         check.include_spelling   = 0;   /* `Scan` answers for the words */
@@ -1217,7 +1248,7 @@ static JSValue spell_check(JSContext *ctx, JSValueConst this_val,
     (void)this_val;
     if (!read_word(ctx, argc, argv, "Spell.Check", &word, &code))
         return JS_EXCEPTION;
-    language = code != NULL ? acquire(code, &why) : NULL;
+    language = code != NULL ? acquire(code, false, &why) : NULL;
     if (language != NULL) {
         right = language->speller == NULL || *word == '\0' ||
                 word_is_right(language->speller, word);
@@ -1241,7 +1272,7 @@ static JSValue spell_corrections(JSContext *ctx, JSValueConst this_val,
     (void)this_val;
     if (!read_word(ctx, argc, argv, "Spell.Corrections", &word, &code))
         return JS_EXCEPTION;
-    language = code != NULL && *word != '\0' ? acquire(code, &why) : NULL;
+    language = code != NULL && *word != '\0' ? acquire(code, false, &why) : NULL;
     if (language != NULL) {
         if (language->speller != NULL)
             list = corrections_of(language->speller, word);
@@ -1277,8 +1308,8 @@ static GArray *scan_call(JSContext *ctx, const SpellCall *call)
     GArray        *ranges = NULL;
     char          *why    = NULL;
 
-    language = call->code != NULL && call->len > 0 ? acquire(call->code, &why)
-                                                   : NULL;
+    language = call->code != NULL && call->len > 0
+             ? acquire(call->code, false, &why) : NULL;
     if (language != NULL) {
         if (language->speller != NULL)
             ranges = scan_words(language->speller, call->text, call->len,

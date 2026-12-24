@@ -1344,13 +1344,16 @@ control; a program drawing for paper pins its ink, as `lib/report` does and
   console host and a `Task` check too; `bta_spell_editor.c` only draws.
 - **Two engines, because loading excludes everything else.** `catalogue` never
   loads a language and answers `Available`, `Languages` and `Supports` while
-  `engine` is loading one, which takes 0.3 s for Spanish and 1.7 for German. On
+  `engine` is loading one, which with its rules takes 0.3 s for Spanish and 1.7 for German. On
   `engine`, a load, `Add` and `Ignore` take the lock for writing. A `Grammar`
   that is reading a long text is cancelled by a waiting writer and starts
   again, or `Add` in a menu would wait for it. The wait is a loop on `writers`:
   glibc's reader-writer lock prefers readers, so a yield was not enough.
-- **A language is not cheap**: with its grammar, Spanish is about 80 MB and
-  English 160, and there is no loading the words alone. None is ever unloaded.
+- **The rules wait for the first `Grammar`.** The words of a language are about
+  20 MB and a tenth of a second (`ll_engine_load_speller`); with the rules,
+  Spanish is 85 MB and English 180. `ll_engine_load_language` adds them to the
+  same language, so its speller, `Add` and `Ignore` stay, and a pack whose rules
+  are damaged still checks words. None is ever unloaded.
 - **The scanner is ours, and the library's speller answers about one word.**
   The library's spelling rule reads whole sentences, a hundred times slower,
   and the underline runs as the person types. What the speller does not know is

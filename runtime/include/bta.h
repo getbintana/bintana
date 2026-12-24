@@ -813,8 +813,9 @@ void bta_text_register(void);      /* bta_text.c: Editor and TextEditor */
 void bta_spell_init(JSContext *ctx, JSValue global);
 void bta_spell_cleanup(void);
 /* What the editors' underline asks of it. All of these may be called from any
- * thread, and a language that is not loaded is loaded by the first that needs
- * it, which takes up to two seconds: `bta_spell_loaded` never waits. */
+ * thread. The first that needs the words of a language loads them, and the
+ * first `bta_spell_grammar` its rules, which takes up to two seconds:
+ * `bta_spell_loaded` never waits, and is about the words. */
 typedef struct {
     guint char_start, char_end;    /* a GtkTextBuffer's offsets */
     guint u16_start, u16_end;      /* JavaScript's */

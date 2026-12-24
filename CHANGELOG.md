@@ -62,8 +62,8 @@ three controls, a handler, a run -- and what got in the way.
 - **`Spell` needs liblanguage 0.6 instead of libspelling** when the runtime is
   built, and a language is a file with words and grammar or a Hunspell
   dictionary ([installing](docs/installing.md#the-optional-dependencies)). A
-  language with grammar takes more memory than a dictionary did: about 80 MB for
-  Spanish and 160 for English. The words added to Enchant's dictionaries are
+  language takes about 20 MB, and its grammar is loaded by the first check that
+  asks for it: 60 MB more for Spanish and 160 for English. The words added to Enchant's dictionaries are
   taken over the first time, and the personal dictionary is one for every
   language.
 - **`Stop`, a new `Uri` or a `Delete` while a clip is still starting no longer
