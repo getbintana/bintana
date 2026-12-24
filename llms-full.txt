@@ -8424,6 +8424,10 @@ control; a program drawing for paper pins its ink, as `lib/report` does and
   the library is linked. `Add` is `enchant_dict_add` (the person's word list,
   persistent); `Ignore` is `enchant_dict_add_to_session`, gone when the
   program ends.
+- **On Windows the dictionaries are Windows' own** (MSYS2's enchant is built
+  `--with-winspell`), and its English one takes `zzzz` for a word: CI listed
+  `en_CA,en_LR,en_PH,en_US` and refused nothing (2026-12-24). A test asks for
+  one refused among several misspellings, never for one word by name.
 - **The `SpellCheck` property is a tagger, not a property on the buffer.** The
   tag is created and removed with the switch, the text is scanned after a
   pause, and a deleted view takes its tagger with it through

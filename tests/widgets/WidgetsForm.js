@@ -15984,8 +15984,7 @@ class Form1 extends Form {
             Console.WriteLine("spell: no dictionary installed; surface only");
             return;
         }
-        /* An English one when there is: a dictionary of another script takes a
-         * Latin word it cannot judge for a good one. */
+        /* An English one when there is, since the words below are Latin. */
         const code = (languages.find((l) => l.Code.startsWith("en")) || languages[0]).Code;
         const listed = `${code} of ${languages.map((l) => l.Code).join(",")}`;
         check("a listed code is supported", Spell.Supports(code));
@@ -15994,30 +15993,34 @@ class Form1 extends Form {
                () => { Spell.Language = "zz_ZZ"; });
         throws("and a call with one is refused",
                () => { Spell.Check("zzzz", "zz_ZZ"); });
-        check("a nonsense word is not", !Spell.Check("zzzz", code), listed);
+        /* **Which words are wrong is the dictionary's to say**: Windows' own
+         * English one takes `zzzz` for good. One refused is what is asked. */
+        const tried = ["zzzz", "wrod", "mispeled", "qwxkjv"];
+        const wrong = tried.find((w) => !Spell.Check(w, code)) || tried[0];
+        check("a nonsense word is not", !Spell.Check(wrong, code), `${tried.join(",")} all taken by ${listed}`);
 
-        const found = Spell.Scan("a😀b zzzz", code).find((r) => r.Word === "zzzz");
+        const found = Spell.Scan(`a😀b ${wrong}`, code).find((r) => r.Word === wrong);
         check("Scan finds the last word", !!found, listed);
         if (found) {
             eq("with a UTF-16 start", found.Start, 5);
-            eq("and a UTF-16 end",    found.End, 9);
+            eq("and a UTF-16 end",    found.End, 5 + wrong.length);
         }
-        const at = Spell.WordAt("hola zzzz", 7, code);
-        check("WordAt names the word under an index", !!at && at.Word === "zzzz");
+        const at = Spell.WordAt(`hola ${wrong}`, 7, code);
+        check("WordAt names the word under an index", !!at && at.Word === wrong, listed);
         check("Corrections is a list",
-              Array.isArray(Spell.Corrections("zzzz", code)));
+              Array.isArray(Spell.Corrections(wrong, code)));
 
         /* Session ignore, and not `Add`: the personal dictionary belongs to
          * the person running the suite. */
-        Spell.Ignore("zzzz", code);
-        check("Ignore stops the word for this session", Spell.Check("zzzz", code));
+        Spell.Ignore(wrong, code);
+        check("Ignore stops the word for this session", Spell.Check(wrong, code));
 
         const memo = new TextEditor();
         memo.SpellLanguage = code;
         memo.SpellCheck = true;
         eq("a plain editor takes the switch", memo.SpellCheck, true);
         eq("and keeps the language",          memo.SpellLanguage, code);
-        memo.Text = "hola zzzz";
+        memo.Text = `hola ${wrong}`;
         memo.SpellCheck = false;
         eq("and can turn it off",             memo.SpellCheck, false);
         memo.Delete();
@@ -16025,7 +16028,7 @@ class Form1 extends Form {
         const source = new SourceEditor();
         source.SpellLanguage = code;
         source.SpellCheck = true;
-        source.Text = "hola zzzz";
+        source.Text = `hola ${wrong}`;
         eq("a source editor takes it too", source.SpellCheck, true);
         source.SpellCheck = false;
         source.Delete();
