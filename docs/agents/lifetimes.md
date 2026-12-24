@@ -384,7 +384,7 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   first version held the shared one as the job's, so one task's timeout ended
   its siblings and left the caller's token cancelled). The worker's
   `this.Cancellable` is the job's own, so a call handed it hears all three;
-  `task_ending` reads the shared one too, because `Cancel()` sets the flag
+  `task_stopped` reads the shared one too, because `Cancel()` sets the flag
   before it emits the signal (see `docs/notes/task-threads.md`).
 - **A token is last and nowhere else.** `bta_cancellable_arg` refuses one in
   any other position -- `Exec.Wait(argv, token, opts)` read the token as the

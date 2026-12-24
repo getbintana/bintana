@@ -1630,11 +1630,12 @@ static void task_exc_text(JSContext *ctx, char **msg, char **stack)
     JS_FreeValue(ctx, exc);
 }
 
-/* Which ending this was, once `Run` has returned or thrown.  The flag is the
- * answer and not the timing: a stop that landed between the last opcode and
- * the return still counts, and a run that saw `Stopping` and returned politely
- * is still a cancelled run -- the caller asked, and it stopped. */
-static void task_ending(BtaTaskJob *job, JSContext *ctx, bool threw)
+/* Whether the task was stopped, and if it was, its ending in those words,
+ * which replace an error's.  The flag is the answer and not the timing: a stop
+ * that landed between the last opcode and the return still counts, and a run
+ * that saw `Stopping` and returned politely is still a cancelled run -- the
+ * caller asked, and it stopped. */
+static bool task_stopped(BtaTaskJob *job)
 {
     gint stop = g_atomic_int_get(&job->stop);
 
@@ -1649,20 +1650,17 @@ static void task_ending(BtaTaskJob *job, JSContext *ctx, bool threw)
     if (stop == 0 && ((job->cancel && g_cancellable_is_cancelled(job->cancel)) ||
                       (job->shared && g_cancellable_is_cancelled(job->shared))))
         stop = 1;
+    if (stop == 0)
+        return false;
 
-    if (stop == 2) {
-        job->fail       = 3;
-        job->fail_msg   = g_strdup_printf("Task: timed out after %ld ms",
-                                          job->timeout_ms);
-        job->fail_stack = g_strdup("");
-    } else if (stop == 1 || stop == 3) {
-        job->fail       = 2;
-        job->fail_msg   = g_strdup("Task: cancelled");
-        job->fail_stack = g_strdup("");
-    } else if (threw) {
-        task_exc_text(ctx, &job->fail_msg, &job->fail_stack);
-        job->fail = 1;
-    }
+    g_free(job->fail_msg);
+    g_free(job->fail_stack);
+    job->fail       = stop == 2 ? 3 : 2;
+    job->fail_msg   = stop == 2
+                    ? g_strdup_printf("Task: timed out after %ld ms", job->timeout_ms)
+                    : g_strdup("Task: cancelled");
+    job->fail_stack = g_strdup("");
+    return true;
 }
 
 static gpointer task_thread(gpointer data)
@@ -1790,7 +1788,7 @@ static gpointer task_thread(gpointer data)
      * `Start`, a `Stop()` or a `Timeout` while the file loaded: the ending is
      * already decided, and the run that used to follow did its whole work
      * -- a `Run` that wrote a file wrote it, 20 times in 20 -- and was then
-     * reported cancelled.  `task_ending` reads the same signals and gives the
+     * reported cancelled.  `task_stopped` reads the same signals and gives the
      * ending its usual words.
      */
     bool    ended = g_atomic_int_get(&job->stop) != 0 ||
@@ -1808,9 +1806,13 @@ static gpointer task_thread(gpointer data)
     if (prof)
         bta_profile_end(prof, "Task", job->class_name, "");
 
-    task_ending(job, ctx, JS_IsException(ans));
-    if (job->fail) {
+    if (task_stopped(job)) {
         JS_FreeValue(ctx, ans);
+        goto unwind;
+    }
+    if (JS_IsException(ans)) {
+        task_exc_text(ctx, &job->fail_msg, &job->fail_stack);
+        job->fail = 1;
         goto unwind;
     }
 
@@ -1830,6 +1832,11 @@ static gpointer task_thread(gpointer data)
     }
 
 unwind:
+    /* **A stop can land before `Run`**, while the file loads or the class is
+     * built, and what fails there is whatever the interrupt cut short: a
+     * `Timeout` was reported as the engine's "interrupted". */
+    if (job->fail == 1)
+        task_stopped(job);
     bta_debug_worker_done(ctx);
     g_mutex_lock(&task_lock);
     task_rts = g_list_remove(task_rts, rt);

@@ -38809,6 +38809,30 @@ function Main() {
             t.Start({ mode: "touch", path }, raised);
         });
 
+        /* **A stop that lands before `Run` has the words of a stop.** What
+         * failed there was the interrupted constructor, and the task said
+         * "interrupted", which is the engine's word and nobody's reason. */
+        steps.push(() => {
+            const t = new LoadingTask();
+            t.Done  = () => fail("a task that never loads must not reach Done");
+            t.Error = (m) => {
+                eq("a Timeout while the class loads", String(m),
+                   "Task: timed out after 60 ms");
+                next();
+            };
+            t.Start(null, { Timeout: 60 });
+        });
+        steps.push(() => {
+            const t = new LoadingTask();
+            t.Done  = () => fail("a task that never loads must not reach Done");
+            t.Error = (m) => {
+                eq("a Stop while the class loads", String(m), "Task: cancelled");
+                next();
+            };
+            t.Start(null);
+            Timer.After(60, () => t.Stop({ KillAfter: 0 }));
+        });
+
         /* The shared token is one way: it stops every task holding it, but
          * one task's Timeout or Stop ends that task alone and leaves the token
          * as it was.  Three tasks on one token -- `a` times out, `c` is stopped,

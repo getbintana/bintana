@@ -12,6 +12,7 @@
     "Translated.js",
     "TaskWork.js",
     "LibraryTask.js",
+    "LoadingTask.js",
     "WidgetsForm.js"
   ],
   "uses": [

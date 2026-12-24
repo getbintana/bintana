@@ -116,11 +116,17 @@
   `communicate` cancel it, and the kill raced the child: `touch` made its file
   25 to 35 times in 1000. It asks before the spawn, after every option is
   read, since a getter can raise the token.
+- **A stop can land before `Run`, and what fails there is not the reason.** The
+  runtime, the file and the constructor all run under the interrupt handler, so a
+  `Timeout` during any of them failed as the engine's `interrupted`: seen once,
+  under ASan with seven suites at a time, as a 300 ms `Timeout` that was not
+  called one. Only `Run`'s own ending asked whether the task had been stopped;
+  every failure asks now, in one place, on the way out.
 - **A token cancelled from the main thread can wake the worker before the
   job's flag is up.** `g_cancellable_cancel` sets `Cancelled` first and emits
   the signal afterwards; a `Run` polling `this.Cancellable.Cancelled` can
-  return in between, and `task_ending` then read `stop == 0` and reported
-  `Done` for a run the caller had stopped. `task_ending` consults
+  return in between, and `task_stopped` then read `stop == 0` and reported
+  `Done` for a run the caller had stopped. `task_stopped` consults
   `g_cancellable_is_cancelled(job->cancel)` as well -- the signal is the job's
   own, so its state is the same answer and is already visible. The test is
   *a cancelled token must not reach Done*.
