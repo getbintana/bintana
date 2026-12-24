@@ -21,8 +21,8 @@ on every platform, before a release is handed to somebody else.
 - `./tests/pack.sh`, `./tests/install.sh`, `./tests/odbc.sh`,
   `./tests/serial.sh`, `./tests/serial-win.sh`, `./tests/keyring.sh`,
   `./tests/media.sh`, `./tests/icons.sh`, `./tests/styles.sh`.
-- CI: Linux full + no-optional-dependency jobs; Windows builds, project pass
-  and smoke; no macOS job.
+- CI: Linux full + no-optional-dependency jobs; Windows builds, project pass,
+  smoke and widgets; no macOS job.
 - `docs/testing.md` says what each project proves and what is by hand.
 
 ## The last full run (2026-11-12)

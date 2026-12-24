@@ -10,9 +10,9 @@ MSYS2/UCRT64, runs `tests/api.sh`, runs the project pass (`tests/check.sh`) and
 stages a portable zip (`tools/windows-portable.sh`), which is Stage 0/1 as far
 as it has got: what it proves is the build, that the runtime runs, and that the
 staged tree it ships runs too. The smoke suite is the first windowed project
-there, as a **diagnostic** step (`tests/run.sh smoke`, 171 assertions on a real
-Windows 11 desktop, 2026-11-10); the rest of the windowed suite is still the
-out-of-scope list at the end. The terminal has landed since: ConPTY plus
+there (`tests/run.sh smoke`, 171 assertions on a real Windows 11 desktop,
+2026-11-10) and `widgets` the second; both are gates since 2026-12-24, and the
+rest of the windowed suite is still the out-of-scope list at the end. The terminal has landed since: ConPTY plus
 libvterm, behind the same `Terminal` surface, and the IDE's tab appears by
 itself. The zip itself is unverified until somebody opens it on a Windows
 desktop. The
@@ -131,7 +131,7 @@ so nothing there changes.
 ## Out of scope here, and why
 
 - **The rest of the suite and CI.** `tests/check.sh` checks every project with
-  no window, and `tests/smoke` runs (171 assertions, 2026-11-10); the other
+  no window, and `tests/smoke` and `tests/widgets` run there; the other
   windowed projects, `tests/install` (Xvfb + xdotool) and `tests/icons`/`styles`
   (they read the Linux theme off the disk) are Linux-only as they stand. A
   second plan, and the first caller that wants it.

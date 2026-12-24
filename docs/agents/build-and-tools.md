@@ -334,7 +334,7 @@ disagree.
   **Darwin has no `sigtimedwait`**: the debugger's SIGPIPE drain checks
   `sigpending` and takes the blocked signal with `sigwait`, which is what
   compiles on both unions. Linux and Windows run the same `tests/platform.sh`;
-  the Windows job's is a gate beside its diagnostic windowed suites.
+  the Windows job runs its `smoke` and `widgets` suites after it, gates too.
 - **A `macos` job `cancelled` after fifteen minutes with no step is GitHub
   having no arm64 machine** ("The job was not acquired by Runner of type
   hosted"), and it turns the whole run red. Four of five pushes on 2026-12-22

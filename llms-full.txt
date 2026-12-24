@@ -997,7 +997,7 @@ disagree.
   **Darwin has no `sigtimedwait`**: the debugger's SIGPIPE drain checks
   `sigpending` and takes the blocked signal with `sigwait`, which is what
   compiles on both unions. Linux and Windows run the same `tests/platform.sh`;
-  the Windows job's is a gate beside its diagnostic windowed suites.
+  the Windows job runs its `smoke` and `widgets` suites after it, gates too.
 - **A `macos` job `cancelled` after fifteen minutes with no step is GitHub
   having no arm64 machine** ("The job was not acquired by Runner of type
   hosted"), and it turns the whole run red. Four of five pushes on 2026-12-22
@@ -5664,7 +5664,7 @@ save will edit `examples/hello` for real.
 - **`tests/widgets` hung on Windows' CI because the build left out
   `bintana-exec.exe`.** It took about 90 s up to `319e7a02` (2026-11-25) and ran
   into its timeout in every push from `4239ef91` (2026-12-16) on, behind a green
-  job: the step is `continue-on-error`. That commit made the job build three
+  job: the step was `continue-on-error` until 2026-12-24, and is a gate now. That commit made the job build three
   named targets; the helper, the drawing part and the test plugins were not
   among them. `Exec` without its helper starts the child directly and says
   nothing, and there `sh` and `printf` (MSYS2's) answered empty with status 0

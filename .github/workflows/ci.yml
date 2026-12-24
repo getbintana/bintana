@@ -845,14 +845,13 @@ jobs:
   # `runtime/src` and the references, so it is the check that says the runtime
   # *runs* on Windows and not merely compiles, and it is run again out of the
   # staged tree -- which is what proves the DLL closure. The windowed projects
-  # run on `tests/run.sh`'s private desktop (`tests/win-desktop.c`) **as
-  # diagnostics, not gates**: `smoke` and `widgets`, whose Windows-only
-  # assertions (Exec's helper and PATH, the Zip names, Network) have no other
-  # run in CI. Whether this runner's session lets GTK open windows on a desktop
-  # of its own is not something this file can know; when their logs are green
-  # for a while, dropping `continue-on-error` makes them gates. `Terminal` is
-  # ConPTY and libvterm there. The IDE is started once and left to a timeout
-  # as a diagnostic too.
+  # run on `tests/run.sh`'s private desktop (`tests/win-desktop.c`): `smoke`
+  # and `widgets`, whose Windows-only assertions (Exec's helper and PATH, the
+  # Zip names, Network) have no other run in CI. **Both are gates since
+  # 2026-12-24**: as diagnostics they hid a hang for a week behind a green job
+  # (docs/agents/testing.md). `Terminal` is ConPTY and libvterm there. The IDE
+  # is started once, in `windows-package`, and left to a timeout as a
+  # diagnostic.
   #
   # The packages are MSYS2's UCRT64 ones, which is the toolchain the plan named:
   # MinGW-w64 with the UCRT C runtime, and GTK4 from the same ecosystem. **Never
@@ -941,25 +940,19 @@ jobs:
       - name: The serial port's refusals
         run: BINTANA_SERIAL_OPTIONAL=1 ./build/bintana.exe tests/serial
 
-      # The first windowed project on Windows, and **not a gate**: whether this
-      # runner has a desktop for the windows to open on is not something this
-      # file can know. The log says what happened; a pass is the day the job
-      # can start widening it.
-      - name: The smoke suite (diagnostic)
+      # The first windowed project on Windows: red here is most likely the
+      # runner's desktop, or the build, before it is any one control.
+      - name: The smoke suite
         if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')))
-        continue-on-error: true
         env:
           BINTANA: ./build/bintana.exe
           TIMEOUT: 600
         run: ./tests/run.sh smoke
 
-      # The widgets suite, the same way and for the same reason: the only CI
-      # run of the Windows halves of Exec, Zip and Network. 6485 assertions
-      # on a Windows 11 desktop (2026-11-14); a red line here is read, not
-      # gated, until it has been green for a while.
-      - name: The widgets suite (diagnostic)
+      # The widgets suite: the only CI run of the Windows halves of Exec, Zip
+      # and Network. A failure stops the job, and `windows-package` with it.
+      - name: The widgets suite
         if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')))
-        continue-on-error: true
         env:
           BINTANA: ./build/bintana.exe
           TIMEOUT: 1200

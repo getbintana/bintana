@@ -499,7 +499,7 @@ save will edit `examples/hello` for real.
 - **`tests/widgets` hung on Windows' CI because the build left out
   `bintana-exec.exe`.** It took about 90 s up to `319e7a02` (2026-11-25) and ran
   into its timeout in every push from `4239ef91` (2026-12-16) on, behind a green
-  job: the step is `continue-on-error`. That commit made the job build three
+  job: the step was `continue-on-error` until 2026-12-24, and is a gate now. That commit made the job build three
   named targets; the helper, the drawing part and the test plugins were not
   among them. `Exec` without its helper starts the child directly and says
   nothing, and there `sh` and `printf` (MSYS2's) answered empty with status 0
