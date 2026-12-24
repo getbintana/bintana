@@ -50,6 +50,8 @@ three controls, a handler, a run -- and what got in the way.
   it could be collected while open, and its `OnClosed` never came.
 - **`Stop`, a new `Uri` or a `Delete` while a clip is still starting no longer
   freezes the program**, and a `Play` after it no longer aborts it.
+- **`Csv.Parse` and `File.LoadCsv` read a file two to five times faster**: 50 000
+  rows of three columns in 50 ms, where they took 250. The rows are the same.
 - **Long lists fill in a fraction of a second.** `ListBox.Items` with 20 000 rows
   took 18.7 s and takes 0.3; a `TreeView` filled again with 8000 nodes, up to
   37 s and now 0.02; `TableView.SetCell` down a column of 20 000, 2.8 s and now

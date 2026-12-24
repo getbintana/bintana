@@ -362,31 +362,35 @@ GLOBAL.Csv = {
         if (t.charCodeAt(0) === 0xFEFF) t = t.slice(1);
         const sep = o.Separator || csvDetect(t, o.Quote);
         const q = o.Quote;
-        const rows = [];
-        let row = [], value = "", quoted = false, started = false;
-        for (let i = 0; i < t.length; i++) {
-            const c = t[i];
-            if (quoted) {
-                if (c === q) {
-                    if (t[i + 1] === q) { value += q; i++; }
-                    else quoted = false;
-                } else value += c;
-                continue;
+        const n = t.length, rows = [];
+        const next = (c, from) => { const at = t.indexOf(c, from); return at < 0 ? n : at; };
+        /* Value by value, jumping to the mark that ends it. Where each mark is
+         * next is kept until it is passed: looked for again at every value, one
+         * that is not in the text would cost the whole text each time. */
+        let i = 0, sepAt = -1, lfAt = -1, crAt = -1, row = [];
+        while (i < n || row.length) {
+            let value = "";
+            if (t[i] === q) {
+                for (;;) {
+                    const close = t.indexOf(q, i + 1);
+                    if (close < 0) throw new SyntaxError("Csv.Parse: a quoted value is not closed");
+                    value += t.slice(i + 1, close);
+                    i = close + 1;
+                    if (t[i] !== q) break;
+                    value += q;     /* written twice: one, and the value goes on */
+                }
             }
-            if (c === q && value === "") { quoted = true; started = true; continue; }
-            if (c === sep) { row.push(value); value = ""; started = true; continue; }
-            if (c === "\r" || c === "\n") {
-                if (c === "\r" && t[i + 1] === "\n") i++;
-                row.push(value);
-                rows.push(row);
-                row = []; value = ""; started = false;
-                continue;
-            }
-            value += c;
-            started = true;
+            if (sepAt < i) sepAt = next(sep, i);
+            if (lfAt < i) lfAt = next("\n", i);
+            if (crAt < i) crAt = next("\r", i);
+            const end = Math.min(sepAt, lfAt, crAt);
+            row.push(value + t.slice(i, end));
+            i = end + 1;
+            if (end === sepAt && end < n) continue;
+            if (end === crAt && lfAt === i) i++;
+            rows.push(row);
+            row = [];
         }
-        if (quoted) throw new SyntaxError("Csv.Parse: a quoted value is not closed");
-        if (started || value !== "" || row.length) { row.push(value); rows.push(row); }
         return rows;
     },
 

@@ -21773,6 +21773,18 @@ class Form1 extends Form {
         eq("and can be given", Csv.Parse("a;b,c", { Separator: "," })[0].join("|"), "a;b|c");
         eq("values stay text", typeof Csv.Parse("007")[0][0], "string");
         eq("nothing is no rows", Csv.Parse("").length, 0);
+        const reads = (what, text, want, options = undefined) => {
+            const got = Csv.Parse(text, options);
+            check(what, sameJson(got, want), JSON.stringify(got));
+        };
+        reads("an empty line is a row of one empty value", "a\n\nb", [["a"], [""], ["b"]]);
+        reads("a separator at the end is one more value", "a,", [["a", ""]]);
+        reads("a CR alone ends a line", "a,b\rc\r\nd\n\re", [["a", "b"], ["c"], ["d"], [""], ["e"]]);
+        reads("a quoted value keeps its line breaks", '"a\r\nb\rc",d\r\ne', [["a\r\nb\rc", "d"], ["e"]]);
+        reads("a quote inside a value is a character", 'a"b,c"\nd', [['a"b', 'c"'], ["d"]]);
+        reads("what follows the closing quote is the value's", '"a"b"c,d', [['ab"c', "d"]]);
+        reads("only quotes", '"",""""\n""', [["", '"'], [""]]);
+        reads("another quote", "'a,b';\"c\n'it''s'", [["a,b", '"c'], ["it's"]], { Separator: ";", Quote: "'" });
         let threw = "";
         try { Csv.Parse('a,"open'); } catch (e) { threw = e.message; }
         check("an unclosed quote is refused", threw.indexOf("not closed") >= 0, threw);
