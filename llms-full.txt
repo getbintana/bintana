@@ -5656,6 +5656,11 @@ save will edit `examples/hello` for real.
   **One annotation per project**: GitHub keeps ten per step, and with one per
   `FAIL` the line about the hang was the eleventh. **A test that waits for a
   callback says `owe("Name")` and `paid("Name")`, never a bare count.**
+- **A crash under the sanitizer on CI says its stack.** `asan.sh` writes the
+  reports to files, which went away with the machine: the run of `057e9882`
+  (2026-12-24) ended `widgets` at `AddressSanitizer:DEADLYSIGNAL` and nothing
+  said where. Under GitHub Actions each report is printed whole and its head is
+  an annotation.
 - **Two older hangs by hand on Windows are still unexplained** (2026-11-24, two
   of about eight whole runs; the runner's timeout ended one, a person the
   other). Both times the log was lost: the output went through a `grep` that

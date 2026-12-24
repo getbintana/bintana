@@ -106,6 +106,20 @@ echo "== sanitizer"
 found=$(grep -hE "ERROR: (AddressSanitizer|LeakSanitizer)" "$LOG".* 2>/dev/null)
 if [[ -n $found ]]; then
     echo "$found"
+    # **The report itself where the machine goes away.** On CI the files above
+    # are gone with it, and "SEGV on unknown address" alone names no code. Printed
+    # and made an annotation, which is read with no login: the first lines of each
+    # are the fault and its stack.
+    if [[ ${GITHUB_ACTIONS:-} == true ]]; then
+        for report in "$LOG".*; do
+            grep -qE "ERROR: (AddressSanitizer|LeakSanitizer)" "$report" || continue
+            cat "$report"
+            text=$(grep -v "^=*$" "$report" | head -n 60)
+            text=${text//%/%25}
+            text=${text//$'\r'/%0D}
+            echo "::error title=sanitizer::${text//$'\n'/%0A}"
+        done
+    fi
     echo "(full reports in $LOG.*)"
     status=1
 else
