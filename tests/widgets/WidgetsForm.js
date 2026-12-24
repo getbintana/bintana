@@ -29,7 +29,9 @@ const SLOW = Math.max(1, Number(Environment.Get("BTA_TEST_SLOW") || 1));
  * block are ready together, and the timeout was dispatched first. On Windows
  * the blocks are longer -- a refused local connect alone takes ~2 s there --
  * and five server tests read `timeout` at 5 s in the whole run while passing
- * alone (2026-11-12). `testNetwork`'s `LONG` is the same lesson. */
+ * alone (2026-11-12). `testNetwork`'s `LONG` is the same lesson, and so is a
+ * child whose output is read by this loop: twice the sanitizer's run on CI held
+ * it for more than 20 s (2026-12-24). */
 const LOOPBACK = 60000;
 
 /* The pictures this project ships, for the tests that need a real file: a
@@ -864,7 +866,6 @@ const TESTS = [
      * of every `/shutdown` endpoint. */
     "HttpServerStop",
     "HttpServerStopOther",
-    "HttpProxy",
     "AbsoluteSources",
     "RenameHeld",
     "SaveHeld",
@@ -940,7 +941,7 @@ const TESTS = [
      * a few seconds that starts counting inside `Form_Open`, whose remaining
      * tests hold the loop -- 41 s of it in a sanitized run. A new test with a
      * clock of its own goes in this group. */
-    "HttpServerHold", "OpenHoldsItself", "ExecNotUtf8", "SocketHandlerChanges",
+    "HttpProxy", "HttpServerHold", "OpenHoldsItself", "ExecNotUtf8", "SocketHandlerChanges",
     /* A line that arrives after its child ended. */
     "ExecControlLate",
     /* A client that never speaks TLS, and what a redirect carries. */
@@ -35397,11 +35398,11 @@ export class FileChild extends Form {
 function Main() {
     const said = {};
     const out  = () => { Console.WriteLine("PROXY " + JSON.stringify(said)); };
-    const ask  = (key, fn, url, next) => fn(url, { Timeout: 20000 },
+    const ask  = (key, fn, url, next) => fn(url, { Timeout: ${LOOPBACK * SLOW} },
         (r) => { said[key] = r.Body.ToText(); next(); },
         (e) => { said[key] = "error " + e.Message; next(); });
     const get    = (u, o, d, f) => Http.Get(u, o, d, f);
-    const client = Http.Client({ Timeout: 20000 });
+    const client = Http.Client({ Timeout: ${LOOPBACK * SLOW} });
     const viaClient = (u, o, d, f) => client.Get(u, o, d, f);
     ask("local", get, Application.Arguments[0] + "direct", () =>
         ask("localhost", get, Application.Arguments[0].replace("127.0.0.1", "localhost") + "named", () =>
@@ -35414,7 +35415,7 @@ function Main() {
         const lines = [];
         const done  = (why) => { a.Stop(); b.Stop(); paid("HttpProxy"); if (why) failures.push(why); };
         Exec.Run([Application.Executable, dir, a.Url], {
-            Timeout: LOOPBACK,
+            Timeout: 2 * LOOPBACK * SLOW,
             Environment: { HTTP_PROXY: new Regex(/\/$/).Replace(b.Url, "", 1),
                            NO_PROXY: "example.org, .skip.invalid" },
         }, (line) => lines.push(line), (code) => {
@@ -36714,7 +36715,8 @@ function Main() {
         const got   = {};
         const run   = Exec.Run(["sh", "-c",
             "echo one; printf 'caf\\351\\n'; echo three; yes line | head -20000; echo end"],
-            { Timeout: 20000 },
+            /* 0.2 s of work, read by a loop the other tests hold. */
+            { Timeout: LOOPBACK * SLOW },
             (line) => lines.push(line),
             (code) => { got.code = code; });
 
