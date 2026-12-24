@@ -3445,16 +3445,24 @@ static void on_rows_motion(GtkEventControllerMotion *m, double x, double y,
                            gpointer data)
 {
     BtaWidget *w  = data;
-    GtkWidget *at = gtk_widget_pick(w->inner, x, y, GTK_PICK_DEFAULT);
+    GtkWidget *at;
 
     (void)m;
+    if (!bta_crossings_raise(w))       /* a handler there may take the rows away */
+        return;
+    at = gtk_widget_pick(w->inner, x, y, GTK_PICK_DEFAULT);
     table_hover_moved(w, table_row_position(table_row_widget(w, at)));
 }
 
 static void on_rows_leave(GtkEventControllerMotion *m, gpointer data)
 {
     (void)m;
-    table_hover_moved(data, -1);
+    bta_crossing_rows_left(data);           /* GTK is still walking */
+}
+
+void bta_table_rows_left(BtaWidget *w)
+{
+    table_hover_moved(w, -1);
 }
 
 static JSValue table_get_hover_row(JSContext *ctx, JSValueConst this_val)

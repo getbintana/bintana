@@ -410,3 +410,32 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   pointer outlives the lock, and one held across `JS_ToCString` deadlocks the
   reload. This is the same-thread half of the catalogue problem; the
   cross-thread half is the `GPrivate` in `bta_locale.c`.
+- **`GotFocus` and `LostFocus` are raised when the window has finished moving
+  the focus**, from `notify::focus-widget` (`crossing_queue`, `bta_widget.c`).
+  The controller's `enter` and `leave` come from inside
+  `synthesize_focus_change_events`, which reads each widget's parent as it
+  walks: a `LostFocus` that filled the `TableView` being entered took the row
+  away, and the walk for the common ancestor went on from NULL for ever; a
+  `GotFocus` that emptied it, with an editor opening, was a SIGSEGV (GTK 4.22,
+  2026-12-24). An idle would also be safe and would be wrong: Tab from a bound
+  field into a table selects in the same call, so the field would be written
+  into the next record. **How it was found is worth keeping**: CI's sanitizer
+  job said only `SEGV on unknown address 0x18 (pc 0x7fca876c355b)`. The last
+  three digits of a pc do not move with the load address, so disassembling the
+  runner's own `.deb`s and keeping the instructions at `...55b` that read
+  `0x18(reg)` left eleven, and only `libgtk-4`'s gave a sane load base:
+  `gtk_column_view_row_widget_get_column_view`, reading the parent of a row that
+  has none. That CI crash itself was never seen with a stack, so whether this was
+  its road is not proven; `asan.sh` prints the report now.
+- **`MouseEnter`, `MouseLeave` and the `Hover(-1)` of a table had the same bug**
+  in `gtk_synthesize_crossing_events`: a button's `MouseLeave` that emptied the
+  table below it was a SIGSEGV. They go through the same queue, but GTK
+  announces no end to that walk, so a handler of a pointer event that may follow
+  in the same dispatch (`MouseMove`, `MouseDown`, `MouseUp`, the rows' motion)
+  calls `bta_crossings_raise(w)` before it emits
+  (false when what waited deleted `w`, which must not be read then), and an idle at
+  `G_PRIORITY_HIGH` takes the rest. **A new handler of `enter` or `leave` that
+  runs JavaScript belongs in that queue.** `DragEnter` and
+  `DragLeave` are in it too: the second crashed the same way, and the answer GTK
+  wants from the first on the spot is always "accepted", since a `motion` at the
+  same point follows and sets the action again.

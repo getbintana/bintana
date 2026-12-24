@@ -21,6 +21,12 @@ three controls, a handler, a run -- and what got in the way.
   that counted on it asks with `FollowRedirects: false` and follows by itself.
 - **`Console.ReadAll` and `ReadLine` read a pipe's bytes as they are on
   Windows.** `ReadAll` turned CR LF into LF, and a 0x1A byte ended the input.
+- **A focus or pointer event that rebuilds a table no longer hangs or kills the
+  program**: `LostFocus`, `GotFocus`, `MouseEnter`, `MouseLeave`, `Hover`,
+  `DragEnter` and `DragLeave`. A
+  search box that filled the table as it was left did it, and so did a button's
+  `MouseLeave`. The focus's two are still raised by the time `SetFocus` returns,
+  and before the `Select` that follows.
 - **`ServerSocket.Timeout`**: a client has 30 seconds for its TLS handshake, or
   what you say, and `0` is forever as it was. One that connected and said nothing
   held its connection for good.

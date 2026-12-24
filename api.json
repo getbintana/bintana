@@ -106,7 +106,7 @@
         {
           "Name": "DragEnter",
           "Signature": "(data, x, y)",
-          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: a `false` from this one is overwritten by the very next `DragOver`, which in any real drag is immediately, so a target that refuses says so in `DragOver`"
+          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: what this one answers is not read, and a `DragOver` at the same point follows at once, so a target that refuses says so in `DragOver`"
         },
         {
           "Name": "DragOver",
@@ -353,7 +353,7 @@
         {
           "Name": "DragEnter",
           "Signature": "(data, x, y)",
-          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: a `false` from this one is overwritten by the very next `DragOver`, which in any real drag is immediately, so a target that refuses says so in `DragOver`"
+          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: what this one answers is not read, and a `DragOver` at the same point follows at once, so a target that refuses says so in `DragOver`"
         },
         {
           "Name": "DragOver",
@@ -605,7 +605,7 @@
         {
           "Name": "DragEnter",
           "Signature": "(data, x, y)",
-          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: a `false` from this one is overwritten by the very next `DragOver`, which in any real drag is immediately, so a target that refuses says so in `DragOver`"
+          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: what this one answers is not read, and a `DragOver` at the same point follows at once, so a target that refuses says so in `DragOver`"
         },
         {
           "Name": "DragOver",
@@ -820,7 +820,7 @@
         {
           "Name": "DragEnter",
           "Signature": "(data, x, y)",
-          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: a `false` from this one is overwritten by the very next `DragOver`, which in any real drag is immediately, so a target that refuses says so in `DragOver`"
+          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: what this one answers is not read, and a `DragOver` at the same point follows at once, so a target that refuses says so in `DragOver`"
         },
         {
           "Name": "DragOver",
@@ -1009,7 +1009,7 @@
         {
           "Name": "DragEnter",
           "Signature": "(data, x, y)",
-          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: a `false` from this one is overwritten by the very next `DragOver`, which in any real drag is immediately, so a target that refuses says so in `DragOver`"
+          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: what this one answers is not read, and a `DragOver` at the same point follows at once, so a target that refuses says so in `DragOver`"
         },
         {
           "Name": "DragOver",
@@ -1287,7 +1287,7 @@
         {
           "Name": "DragEnter",
           "Signature": "(data, x, y)",
-          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: a `false` from this one is overwritten by the very next `DragOver`, which in any real drag is immediately, so a target that refuses says so in `DragOver`"
+          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: what this one answers is not read, and a `DragOver` at the same point follows at once, so a target that refuses says so in `DragOver`"
         },
         {
           "Name": "DragOver",
@@ -1462,7 +1462,7 @@
         {
           "Name": "DragEnter",
           "Signature": "(data, x, y)",
-          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: a `false` from this one is overwritten by the very next `DragOver`, which in any real drag is immediately, so a target that refuses says so in `DragOver`"
+          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: what this one answers is not read, and a `DragOver` at the same point follows at once, so a target that refuses says so in `DragOver`"
         },
         {
           "Name": "DragOver",
@@ -1794,7 +1794,7 @@
         {
           "Name": "DragEnter",
           "Signature": "(data, x, y)",
-          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: a `false` from this one is overwritten by the very next `DragOver`, which in any real drag is immediately, so a target that refuses says so in `DragOver`"
+          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: what this one answers is not read, and a `DragOver` at the same point follows at once, so a target that refuses says so in `DragOver`"
         },
         {
           "Name": "DragOver",
@@ -1972,7 +1972,7 @@
         {
           "Name": "DragEnter",
           "Signature": "(data, x, y)",
-          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: a `false` from this one is overwritten by the very next `DragOver`, which in any real drag is immediately, so a target that refuses says so in `DragOver`"
+          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: what this one answers is not read, and a `DragOver` at the same point follows at once, so a target that refuses says so in `DragOver`"
         },
         {
           "Name": "DragOver",
@@ -2178,7 +2178,7 @@
         {
           "Name": "DragEnter",
           "Signature": "(data, x, y)",
-          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: a `false` from this one is overwritten by the very next `DragOver`, which in any real drag is immediately, so a target that refuses says so in `DragOver`"
+          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: what this one answers is not read, and a `DragOver` at the same point follows at once, so a target that refuses says so in `DragOver`"
         },
         {
           "Name": "DragOver",
@@ -2471,7 +2471,7 @@
         {
           "Name": "DragEnter",
           "Signature": "(data, x, y)",
-          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: a `false` from this one is overwritten by the very next `DragOver`, which in any real drag is immediately, so a target that refuses says so in `DragOver`"
+          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: what this one answers is not read, and a `DragOver` at the same point follows at once, so a target that refuses says so in `DragOver`"
         },
         {
           "Name": "DragOver",
@@ -2752,7 +2752,7 @@
         {
           "Name": "DragEnter",
           "Signature": "(data, x, y)",
-          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: a `false` from this one is overwritten by the very next `DragOver`, which in any real drag is immediately, so a target that refuses says so in `DragOver`"
+          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: what this one answers is not read, and a `DragOver` at the same point follows at once, so a target that refuses says so in `DragOver`"
         },
         {
           "Name": "DragOver",
@@ -3198,7 +3198,7 @@
         {
           "Name": "DragEnter",
           "Signature": "(data, x, y)",
-          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: a `false` from this one is overwritten by the very next `DragOver`, which in any real drag is immediately, so a target that refuses says so in `DragOver`"
+          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: what this one answers is not read, and a `DragOver` at the same point follows at once, so a target that refuses says so in `DragOver`"
         },
         {
           "Name": "DragOver",
@@ -3395,7 +3395,7 @@
         {
           "Name": "DragEnter",
           "Signature": "(data, x, y)",
-          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: a `false` from this one is overwritten by the very next `DragOver`, which in any real drag is immediately, so a target that refuses says so in `DragOver`"
+          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: what this one answers is not read, and a `DragOver` at the same point follows at once, so a target that refuses says so in `DragOver`"
         },
         {
           "Name": "DragOver",
@@ -3620,7 +3620,7 @@
         {
           "Name": "DragEnter",
           "Signature": "(data, x, y)",
-          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: a `false` from this one is overwritten by the very next `DragOver`, which in any real drag is immediately, so a target that refuses says so in `DragOver`"
+          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: what this one answers is not read, and a `DragOver` at the same point follows at once, so a target that refuses says so in `DragOver`"
         },
         {
           "Name": "DragOver",
@@ -3813,7 +3813,7 @@
         {
           "Name": "DragEnter",
           "Signature": "(data, x, y)",
-          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: a `false` from this one is overwritten by the very next `DragOver`, which in any real drag is immediately, so a target that refuses says so in `DragOver`"
+          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: what this one answers is not read, and a `DragOver` at the same point follows at once, so a target that refuses says so in `DragOver`"
         },
         {
           "Name": "DragOver",
@@ -4337,7 +4337,7 @@
         {
           "Name": "DragEnter",
           "Signature": "(data, x, y)",
-          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: a `false` from this one is overwritten by the very next `DragOver`, which in any real drag is immediately, so a target that refuses says so in `DragOver`"
+          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: what this one answers is not read, and a `DragOver` at the same point follows at once, so a target that refuses says so in `DragOver`"
         },
         {
           "Name": "DragOver",
@@ -4526,7 +4526,7 @@
         {
           "Name": "DragEnter",
           "Signature": "(data, x, y)",
-          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: a `false` from this one is overwritten by the very next `DragOver`, which in any real drag is immediately, so a target that refuses says so in `DragOver`"
+          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: what this one answers is not read, and a `DragOver` at the same point follows at once, so a target that refuses says so in `DragOver`"
         },
         {
           "Name": "DragOver",
@@ -4742,7 +4742,7 @@
         {
           "Name": "DragEnter",
           "Signature": "(data, x, y)",
-          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: a `false` from this one is overwritten by the very next `DragOver`, which in any real drag is immediately, so a target that refuses says so in `DragOver`"
+          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: what this one answers is not read, and a `DragOver` at the same point follows at once, so a target that refuses says so in `DragOver`"
         },
         {
           "Name": "DragOver",
@@ -4957,7 +4957,7 @@
         {
           "Name": "DragEnter",
           "Signature": "(data, x, y)",
-          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: a `false` from this one is overwritten by the very next `DragOver`, which in any real drag is immediately, so a target that refuses says so in `DragOver`"
+          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: what this one answers is not read, and a `DragOver` at the same point follows at once, so a target that refuses says so in `DragOver`"
         },
         {
           "Name": "DragOver",
@@ -5212,7 +5212,7 @@
         {
           "Name": "DragEnter",
           "Signature": "(data, x, y)",
-          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: a `false` from this one is overwritten by the very next `DragOver`, which in any real drag is immediately, so a target that refuses says so in `DragOver`"
+          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: what this one answers is not read, and a `DragOver` at the same point follows at once, so a target that refuses says so in `DragOver`"
         },
         {
           "Name": "DragOver",
@@ -5437,7 +5437,7 @@
         {
           "Name": "DragEnter",
           "Signature": "(data, x, y)",
-          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: a `false` from this one is overwritten by the very next `DragOver`, which in any real drag is immediately, so a target that refuses says so in `DragOver`"
+          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: what this one answers is not read, and a `DragOver` at the same point follows at once, so a target that refuses says so in `DragOver`"
         },
         {
           "Name": "DragOver",
@@ -5642,7 +5642,7 @@
         {
           "Name": "DragEnter",
           "Signature": "(data, x, y)",
-          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: a `false` from this one is overwritten by the very next `DragOver`, which in any real drag is immediately, so a target that refuses says so in `DragOver`"
+          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: what this one answers is not read, and a `DragOver` at the same point follows at once, so a target that refuses says so in `DragOver`"
         },
         {
           "Name": "DragOver",
@@ -6016,7 +6016,7 @@
         {
           "Name": "DragEnter",
           "Signature": "(data, x, y)",
-          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: a `false` from this one is overwritten by the very next `DragOver`, which in any real drag is immediately, so a target that refuses says so in `DragOver`"
+          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: what this one answers is not read, and a `DragOver` at the same point follows at once, so a target that refuses says so in `DragOver`"
         },
         {
           "Name": "DragOver",
@@ -6300,7 +6300,7 @@
         {
           "Name": "DragEnter",
           "Signature": "(data, x, y)",
-          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: a `false` from this one is overwritten by the very next `DragOver`, which in any real drag is immediately, so a target that refuses says so in `DragOver`"
+          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: what this one answers is not read, and a `DragOver` at the same point follows at once, so a target that refuses says so in `DragOver`"
         },
         {
           "Name": "DragOver",
@@ -6486,7 +6486,7 @@
         {
           "Name": "DragEnter",
           "Signature": "(data, x, y)",
-          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: a `false` from this one is overwritten by the very next `DragOver`, which in any real drag is immediately, so a target that refuses says so in `DragOver`"
+          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: what this one answers is not read, and a `DragOver` at the same point follows at once, so a target that refuses says so in `DragOver`"
         },
         {
           "Name": "DragOver",
@@ -6664,7 +6664,7 @@
         {
           "Name": "DragEnter",
           "Signature": "(data, x, y)",
-          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: a `false` from this one is overwritten by the very next `DragOver`, which in any real drag is immediately, so a target that refuses says so in `DragOver`"
+          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: what this one answers is not read, and a `DragOver` at the same point follows at once, so a target that refuses says so in `DragOver`"
         },
         {
           "Name": "DragOver",
@@ -6906,7 +6906,7 @@
         {
           "Name": "DragEnter",
           "Signature": "(data, x, y)",
-          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: a `false` from this one is overwritten by the very next `DragOver`, which in any real drag is immediately, so a target that refuses says so in `DragOver`"
+          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: what this one answers is not read, and a `DragOver` at the same point follows at once, so a target that refuses says so in `DragOver`"
         },
         {
           "Name": "DragOver",
@@ -7131,7 +7131,7 @@
         {
           "Name": "DragEnter",
           "Signature": "(data, x, y)",
-          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: a `false` from this one is overwritten by the very next `DragOver`, which in any real drag is immediately, so a target that refuses says so in `DragOver`"
+          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: what this one answers is not read, and a `DragOver` at the same point follows at once, so a target that refuses says so in `DragOver`"
         },
         {
           "Name": "DragOver",
@@ -7460,7 +7460,7 @@
         {
           "Name": "DragEnter",
           "Signature": "(data, x, y)",
-          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: a `false` from this one is overwritten by the very next `DragOver`, which in any real drag is immediately, so a target that refuses says so in `DragOver`"
+          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: what this one answers is not read, and a `DragOver` at the same point follows at once, so a target that refuses says so in `DragOver`"
         },
         {
           "Name": "DragOver",
@@ -7698,7 +7698,7 @@
         {
           "Name": "DragEnter",
           "Signature": "(data, x, y)",
-          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: a `false` from this one is overwritten by the very next `DragOver`, which in any real drag is immediately, so a target that refuses says so in `DragOver`"
+          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: what this one answers is not read, and a `DragOver` at the same point follows at once, so a target that refuses says so in `DragOver`"
         },
         {
           "Name": "DragOver",
@@ -7910,7 +7910,7 @@
         {
           "Name": "DragEnter",
           "Signature": "(data, x, y)",
-          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: a `false` from this one is overwritten by the very next `DragOver`, which in any real drag is immediately, so a target that refuses says so in `DragOver`"
+          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: what this one answers is not read, and a `DragOver` at the same point follows at once, so a target that refuses says so in `DragOver`"
         },
         {
           "Name": "DragOver",
@@ -8192,7 +8192,7 @@
         {
           "Name": "DragEnter",
           "Signature": "(data, x, y)",
-          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: a `false` from this one is overwritten by the very next `DragOver`, which in any real drag is immediately, so a target that refuses says so in `DragOver`"
+          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: what this one answers is not read, and a `DragOver` at the same point follows at once, so a target that refuses says so in `DragOver`"
         },
         {
           "Name": "DragOver",
@@ -8676,7 +8676,7 @@
         {
           "Name": "DragEnter",
           "Signature": "(data, x, y)",
-          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: a `false` from this one is overwritten by the very next `DragOver`, which in any real drag is immediately, so a target that refuses says so in `DragOver`"
+          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: what this one answers is not read, and a `DragOver` at the same point follows at once, so a target that refuses says so in `DragOver`"
         },
         {
           "Name": "DragOver",
@@ -8924,7 +8924,7 @@
         {
           "Name": "DragEnter",
           "Signature": "(data, x, y)",
-          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: a `false` from this one is overwritten by the very next `DragOver`, which in any real drag is immediately, so a target that refuses says so in `DragOver`"
+          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: what this one answers is not read, and a `DragOver` at the same point follows at once, so a target that refuses says so in `DragOver`"
         },
         {
           "Name": "DragOver",
@@ -9107,7 +9107,7 @@
         {
           "Name": "DragEnter",
           "Signature": "(data, x, y)",
-          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: a `false` from this one is overwritten by the very next `DragOver`, which in any real drag is immediately, so a target that refuses says so in `DragOver`"
+          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: what this one answers is not read, and a `DragOver` at the same point follows at once, so a target that refuses says so in `DragOver`"
         },
         {
           "Name": "DragOver",
@@ -9317,7 +9317,7 @@
         {
           "Name": "DragEnter",
           "Signature": "(data, x, y)",
-          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: a `false` from this one is overwritten by the very next `DragOver`, which in any real drag is immediately, so a target that refuses says so in `DragOver`"
+          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: what this one answers is not read, and a `DragOver` at the same point follows at once, so a target that refuses says so in `DragOver`"
         },
         {
           "Name": "DragOver",
@@ -9515,7 +9515,7 @@
         {
           "Name": "DragEnter",
           "Signature": "(data, x, y)",
-          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: a `false` from this one is overwritten by the very next `DragOver`, which in any real drag is immediately, so a target that refuses says so in `DragOver`"
+          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: what this one answers is not read, and a `DragOver` at the same point follows at once, so a target that refuses says so in `DragOver`"
         },
         {
           "Name": "DragOver",
@@ -9757,7 +9757,7 @@
         {
           "Name": "DragEnter",
           "Signature": "(data, x, y)",
-          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: a `false` from this one is overwritten by the very next `DragOver`, which in any real drag is immediately, so a target that refuses says so in `DragOver`"
+          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: what this one answers is not read, and a `DragOver` at the same point follows at once, so a target that refuses says so in `DragOver`"
         },
         {
           "Name": "DragOver",
@@ -10547,7 +10547,7 @@
         {
           "Name": "DragEnter",
           "Signature": "(data, x, y)",
-          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: a `false` from this one is overwritten by the very next `DragOver`, which in any real drag is immediately, so a target that refuses says so in `DragOver`"
+          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: what this one answers is not read, and a `DragOver` at the same point follows at once, so a target that refuses says so in `DragOver`"
         },
         {
           "Name": "DragOver",
@@ -10831,7 +10831,7 @@
         {
           "Name": "DragEnter",
           "Signature": "(data, x, y)",
-          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: a `false` from this one is overwritten by the very next `DragOver`, which in any real drag is immediately, so a target that refuses says so in `DragOver`"
+          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: what this one answers is not read, and a `DragOver` at the same point follows at once, so a target that refuses says so in `DragOver`"
         },
         {
           "Name": "DragOver",
@@ -11173,7 +11173,7 @@
         {
           "Name": "DragEnter",
           "Signature": "(data, x, y)",
-          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: a `false` from this one is overwritten by the very next `DragOver`, which in any real drag is immediately, so a target that refuses says so in `DragOver`"
+          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: what this one answers is not read, and a `DragOver` at the same point follows at once, so a target that refuses says so in `DragOver`"
         },
         {
           "Name": "DragOver",
@@ -11392,7 +11392,7 @@
         {
           "Name": "DragEnter",
           "Signature": "(data, x, y)",
-          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: a `false` from this one is overwritten by the very next `DragOver`, which in any real drag is immediately, so a target that refuses says so in `DragOver`"
+          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: what this one answers is not read, and a `DragOver` at the same point follows at once, so a target that refuses says so in `DragOver`"
         },
         {
           "Name": "DragOver",
@@ -11622,7 +11622,7 @@
         {
           "Name": "DragEnter",
           "Signature": "(data, x, y)",
-          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: a `false` from this one is overwritten by the very next `DragOver`, which in any real drag is immediately, so a target that refuses says so in `DragOver`"
+          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: what this one answers is not read, and a `DragOver` at the same point follows at once, so a target that refuses says so in `DragOver`"
         },
         {
           "Name": "DragOver",
@@ -11978,7 +11978,7 @@
         {
           "Name": "DragEnter",
           "Signature": "(data, x, y)",
-          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: a `false` from this one is overwritten by the very next `DragOver`, which in any real drag is immediately, so a target that refuses says so in `DragOver`"
+          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: what this one answers is not read, and a `DragOver` at the same point follows at once, so a target that refuses says so in `DragOver`"
         },
         {
           "Name": "DragOver",
@@ -12360,7 +12360,7 @@
         {
           "Name": "DragEnter",
           "Signature": "(data, x, y)",
-          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: a `false` from this one is overwritten by the very next `DragOver`, which in any real drag is immediately, so a target that refuses says so in `DragOver`"
+          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: what this one answers is not read, and a `DragOver` at the same point follows at once, so a target that refuses says so in `DragOver`"
         },
         {
           "Name": "DragOver",
@@ -13407,7 +13407,7 @@
         {
           "Name": "DragEnter",
           "Signature": "(data, x, y)",
-          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: a `false` from this one is overwritten by the very next `DragOver`, which in any real drag is immediately, so a target that refuses says so in `DragOver`"
+          "Doc": "the drag came over a widget with `AcceptDrop`, carrying the same point `Drop` will. What the target lights up with — a column, a highlight — goes here. **The refusal does not live here**: what this one answers is not read, and a `DragOver` at the same point follows at once, so a target that refuses says so in `DragOver`"
         },
         {
           "Name": "DragOver",

@@ -1380,6 +1380,13 @@ void       bta_widget_bind(BtaWidget *w, JSValueConst form, const char *name);
 /* Same, for every descendant that has no form yet: a subtree assembled before
  * being attached would otherwise dispatch no events. */
 void       bta_widget_bind_tree(BtaWidget *w, JSValueConst form);
+/* The `enter`/`leave` of the focus, the pointer and a drag, queued while GTK walks and
+ * raised after (bta_widget.c). A handler of a pointer event that emits calls
+ * the first before it does, and stops if it answers false: `w` is gone. The
+ * other two are the table's own leave. */
+bool       bta_crossings_raise(BtaWidget *w);
+void       bta_crossing_rows_left(BtaWidget *w);
+void       bta_table_rows_left(BtaWidget *w);
 /* "I connected a handler on this object, and it carries `w`." Anything that is
  * not the widget itself (a GtkTextBuffer, a selection model) has to say so, or
  * its handlers outlive the widget and fire into freed memory. */

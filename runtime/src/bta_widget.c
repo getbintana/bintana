@@ -7490,8 +7490,20 @@ static void on_drag_begin(GtkDragSource *src, GdkDrag *drag, gpointer user_data)
                              gtk_widget_get_height(w->gtk) / 2);
     g_object_unref(ghost);
 
+    if (!bta_crossings_raise(w))
+        return;
     bta_emit(w, "DragBegin", 0, NULL);
 }
+
+/* What GTK says while it walks the widgets, kept until it has done: see
+ * `crossing_queue`. */
+typedef enum {
+    CROSS_GOT, CROSS_LOST, CROSS_ENTER, CROSS_LEAVE, CROSS_ROWS_LEFT,
+    CROSS_DRAG_ENTER, CROSS_DRAG_LEAVE
+} CrossKind;
+
+static void crossing_queue(BtaWidget *w, CrossKind kind, double x, double y,
+                           const char *data);
 
 /* The drag is over: dropped or refused. `drag-end` is the signal GTK finishes
  * every drag with -- undoing `prepare`/`drag-begin` is its documented purpose
@@ -7500,6 +7512,8 @@ static void on_drag_begin(GtkDragSource *src, GdkDrag *drag, gpointer user_data)
 static void on_drag_end(GtkDragSource *src, GdkDrag *drag, gboolean delete_data,
                         gpointer user_data)
 {
+    if (!bta_crossings_raise(user_data))
+        return;
     bta_emit((BtaWidget *)user_data, "DragEnd", 0, NULL);
 }
 
@@ -7567,7 +7581,8 @@ static gboolean on_drop(GtkDropTarget *target, const GValue *value,
         JS_NewFloat64(ctx, y),
     };
 
-    bta_emit(w, "Drop", 3, argv);
+    if (bta_crossings_raise(w))
+        bta_emit(w, "Drop", 3, argv);
 
     for (int i = 0; i < 3; i++)
         JS_FreeValue(ctx, argv[i]);
@@ -7599,25 +7614,23 @@ static const char *drop_hover_string(GtkDropTarget *target)
  * point -- the motion answers *no action*, the cursor shows it, and Drop
  * never fires -- while anything else accepts it. No handler is an accept,
  * which is what every target written before this did.
- *
- * The event name is spelled out at each call site, because the check that
- * holds the documentation to the runtime (`tests/api.sh`) reads `bta_emit`
- * calls by their literal -- an event dispatched through a variable is one
- * nothing checks, and this file has been bitten by that before.
  */
-static GdkDragAction on_drag_hover(GtkDropTarget *target, double x, double y,
-                                   gpointer user_data, const char *event)
+static GdkDragAction on_drag_motion(GtkDropTarget *target, double x, double y,
+                                    gpointer user_data)
 {
     BtaWidget *w    = user_data;
     JSContext *ctx  = w->ctx;
-    JSValue    argv[3] = {
+
+    /* the `DragEnter` that brought it here */
+    if (!bta_crossings_raise(w))
+        return 0;
+
+    JSValue argv[3] = {
         JS_NewString(ctx, drop_hover_string(target)),
         JS_NewFloat64(ctx, x),
         JS_NewFloat64(ctx, y),
     };
-    JSValue r = g_str_equal(event, "DragEnter")
-        ? bta_emit_answer(w, "DragEnter", 3, argv, NULL)
-        : bta_emit_answer(w, "DragOver", 3, argv, NULL);
+    JSValue r = bta_emit_answer(w, "DragOver", 3, argv, NULL);
 
     /* Strictly false refuses: a handler that answers nothing returns undefined,
      * and `JS_ToBool` would read that as a refusal of every drag anywhere.
@@ -7639,23 +7652,23 @@ static GdkDragAction on_drag_hover(GtkDropTarget *target, double x, double y,
     return rejected ? 0 : GDK_ACTION_COPY;
 }
 
+/* GTK is walking the widgets here, so the event waits (`crossing_queue`). It
+ * accepts without having asked: a `motion` at the same point follows in the
+ * same event and sets the action again, so what `DragEnter` answered was never
+ * the answer. */
 static GdkDragAction on_drag_enter(GtkDropTarget *target, double x, double y,
                                    gpointer user_data)
 {
-    return on_drag_hover(target, x, y, user_data, "DragEnter");
-}
-
-static GdkDragAction on_drag_motion(GtkDropTarget *target, double x, double y,
-                                    gpointer user_data)
-{
-    return on_drag_hover(target, x, y, user_data, "DragOver");
+    crossing_queue(user_data, CROSS_DRAG_ENTER, x, y, drop_hover_string(target));
+    return GDK_ACTION_COPY;
 }
 
 /* Its main purpose is to undo what DragEnter did, as GTK's own documentation
  * puts it: the highlight goes off, the insertion line hides. */
 static void on_drag_leave(GtkDropTarget *target, gpointer user_data)
 {
-    bta_emit((BtaWidget *)user_data, "DragLeave", 0, NULL);
+    (void)target;
+    crossing_queue(user_data, CROSS_DRAG_LEAVE, 0, 0, NULL);
 }
 
 /* ------------------------------------------------------- files from outside
@@ -7720,7 +7733,8 @@ static gboolean on_file_drop(GtkDropTarget *target, const GValue *value,
     }
 
     JSValueConst argv[3] = { paths, JS_NewFloat64(ctx, x), JS_NewFloat64(ctx, y) };
-    bta_emit(w, "FileDrop", 3, argv);
+    if (bta_crossings_raise(w))
+        bta_emit(w, "FileDrop", 3, argv);
     JS_FreeValue(ctx, paths);
     return TRUE;
 }
@@ -9239,6 +9253,8 @@ static void on_mouse_pressed(GtkGestureClick *g, int n_press,
     GdkModifierType state =
         gtk_event_controller_get_current_event_state(GTK_EVENT_CONTROLLER(g));
 
+    if (!bta_crossings_raise(user_data))
+        return;
     mouse_state_note(GTK_GESTURE(g), x, y, TRUE);
     emit_mouse(user_data, "MouseDown", x, y, button, state);
 
@@ -9257,6 +9273,8 @@ static void on_mouse_pressed(GtkGestureClick *g, int n_press,
 static void on_mouse_released(GtkGestureClick *g, int n_press,
                               double x, double y, gpointer user_data)
 {
+    if (!bta_crossings_raise(user_data))
+        return;
     mouse_state_note(GTK_GESTURE(g), x, y, FALSE);
     emit_mouse(user_data, "MouseUp", x, y,
                (int)gtk_gesture_single_get_current_button(GTK_GESTURE_SINGLE(g)),
@@ -9355,6 +9373,9 @@ static void on_mouse_cancelled(GtkGesture *g, GdkEventSequence *sequence,
 static void on_mouse_motion(GtkEventControllerMotion *c,
                             double x, double y, gpointer user_data)
 {
+    /* `MouseEnter` before the move that brought it */
+    if (!bta_crossings_raise(user_data))
+        return;
     emit_mouse(user_data, "MouseMove", x, y, 0,
                gtk_event_controller_get_current_event_state(GTK_EVENT_CONTROLLER(c)));
 }
@@ -9427,14 +9448,172 @@ static gboolean on_key_pressed(GtkEventControllerKey *c, guint keyval,
  * controller on the outer widget reports focus arriving at it *or any descendant*,
  * which is what a form is asking about.
  */
+/*
+ * **What a crossing says is raised when GTK has finished it, not while it
+ * walks.**  `enter` and `leave`, of the focus, the pointer and a drag, come from the
+ * middle of a walk over the widgets left and entered
+ * (`synthesize_focus_change_events`, `gtk_synthesize_crossing_events`), which
+ * asks each for its parent as it goes.  A handler that rebuilt what was being
+ * entered -- a filter box whose `LostFocus` fills the table just clicked, a
+ * `MouseLeave` that does -- took a row out from under it: the walk looked for
+ * the common ancestor from a NULL, for ever or into a crash.  So they are
+ * queued, and raised in their order at the first safe moment:
+ *
+ *   - **The focus**: the window's `notify::focus-widget`, the last thing it
+ *     does and still inside the call that moved the focus.  That keeps what a
+ *     program counts on: `SetFocus()` returns with both raised, and a field's
+ *     `LostFocus` comes before the `Select` of the table it was left for.  An
+ *     idle would have written the field into the record chosen next.  A window
+ *     becoming active or not ends the same walk in `notify::is-active`.
+ *   - **The pointer and a drag**: GTK says nothing at the end, so the next thing the same
+ *     event raises asks for them first (`bta_crossings_raise`), and an idle
+ *     ahead of any other event raises them when there is nothing next.
+ */
+typedef struct {
+    GWeakRef  gtk;       /* the control, which a handler before this may delete */
+    CrossKind kind;
+    double    x, y;
+    char     *data;      /* what is dragged, for `DragEnter` */
+} Crossing;
+
+#define FOCUS_WATCH_KEY "bta-focus-watch"
+
+static GQueue crossings = G_QUEUE_INIT;
+static guint  crossings_idle;
+
+static void crossing_raise(BtaWidget *w, const Crossing *c)
+{
+    JSContext *ctx = w->ctx;
+
+    switch (c->kind) {
+    case CROSS_GOT:       bta_emit(w, "GotFocus", 0, NULL);   break;
+    case CROSS_LOST:      bta_emit(w, "LostFocus", 0, NULL);  break;
+    case CROSS_LEAVE:     bta_emit(w, "MouseLeave", 0, NULL); break;
+    case CROSS_ROWS_LEFT: bta_table_rows_left(w);             break;
+    case CROSS_DRAG_LEAVE: bta_emit(w, "DragLeave", 0, NULL); break;
+    case CROSS_DRAG_ENTER: {
+        JSValue argv[3] = { JS_NewString(ctx, c->data ? c->data : ""),
+                            JS_NewFloat64(ctx, c->x), JS_NewFloat64(ctx, c->y) };
+
+        bta_emit(w, "DragEnter", 3, argv);
+        for (int i = 0; i < 3; i++)
+            JS_FreeValue(ctx, argv[i]);
+        break;
+    }
+    case CROSS_ENTER: {
+        JSValue argv[2] = { JS_NewFloat64(ctx, c->x), JS_NewFloat64(ctx, c->y) };
+
+        bta_emit(w, "MouseEnter", 2, argv);
+        JS_FreeValue(ctx, argv[0]);
+        JS_FreeValue(ctx, argv[1]);
+        break;
+    }
+    }
+}
+
+static void crossings_raise(void)
+{
+    Crossing *c;
+
+    /* Taken off before it is raised: a handler that moves the focus comes back
+     * in here, and raises what was left first. */
+    while ((c = g_queue_pop_head(&crossings))) {
+        GObject   *g = g_weak_ref_get(&c->gtk);
+        BtaWidget *w = g ? g_object_get_data(g, BTA_WIDGET_QUARK) : NULL;
+
+        if (w) {
+            JSContext *ctx  = w->ctx;
+            JSValue    self = JS_DupValue(ctx, w->self);
+
+            crossing_raise(w, c);
+            JS_FreeValue(ctx, self);
+        }
+        g_clear_object(&g);
+        g_weak_ref_clear(&c->gtk);
+        g_free(c->data);
+        g_free(c);
+    }
+}
+
+/* For a handler about to raise an event of `w`'s own.  False when one of the
+ * waiting ones deleted it, and then `w` is not to be read. */
+bool bta_crossings_raise(BtaWidget *w)
+{
+    GWeakRef ref;
+
+    if (g_queue_is_empty(&crossings))
+        return true;
+    g_weak_ref_init(&ref, w->gtk);
+    crossings_raise();
+
+    GObject *g     = g_weak_ref_get(&ref);
+    bool     alive = g && g_object_get_data(g, BTA_WIDGET_QUARK) == (gpointer)w;
+
+    g_clear_object(&g);
+    g_weak_ref_clear(&ref);
+    return alive;
+}
+
+static gboolean crossings_idle_cb(gpointer data)
+{
+    (void)data;
+    crossings_idle = 0;
+    crossings_raise();
+    return G_SOURCE_REMOVE;
+}
+
+static void crossing_queue(BtaWidget *w, CrossKind kind, double x, double y,
+                           const char *data)
+{
+    Crossing *c = g_new0(Crossing, 1);
+
+    g_weak_ref_init(&c->gtk, w->gtk);
+    c->kind = kind;
+    c->x    = x;
+    c->y    = y;
+    c->data = g_strdup(data);
+    g_queue_push_tail(&crossings, c);
+    /* Ahead of GDK's own events, so nothing the person does next overtakes it. */
+    if (!crossings_idle)
+        crossings_idle = g_idle_add_full(G_PRIORITY_HIGH, crossings_idle_cb, NULL, NULL);
+}
+
+void bta_crossing_rows_left(BtaWidget *w)
+{
+    crossing_queue(w, CROSS_ROWS_LEFT, 0, 0, NULL);
+}
+
+static void on_window_focus_moved(GObject *window, GParamSpec *pspec, gpointer data)
+{
+    (void)window; (void)pspec; (void)data;
+    crossings_raise();
+}
+
+static void focus_queue(BtaWidget *w, CrossKind kind)
+{
+    GtkRoot *root = gtk_widget_get_root(w->gtk);
+
+    crossing_queue(w, kind, 0, 0, NULL);
+    /* The window is known only now: a control is made before it is in one. */
+    if (GTK_IS_WINDOW(root) && !g_object_get_data(G_OBJECT(root), FOCUS_WATCH_KEY)) {
+        g_object_set_data(G_OBJECT(root), FOCUS_WATCH_KEY, GINT_TO_POINTER(1));
+        g_signal_connect(root, "notify::focus-widget",
+                         G_CALLBACK(on_window_focus_moved), NULL);
+        g_signal_connect(root, "notify::is-active",
+                         G_CALLBACK(on_window_focus_moved), NULL);
+    }
+}
+
 static void on_focus_enter(GtkEventControllerFocus *c, gpointer user_data)
 {
-    bta_emit((BtaWidget *)user_data, "GotFocus", 0, NULL);
+    (void)c;
+    focus_queue(user_data, CROSS_GOT);
 }
 
 static void on_focus_leave(GtkEventControllerFocus *c, gpointer user_data)
 {
-    bta_emit((BtaWidget *)user_data, "LostFocus", 0, NULL);
+    (void)c;
+    focus_queue(user_data, CROSS_LOST);
 }
 
 /*
@@ -9447,18 +9626,14 @@ static void on_focus_leave(GtkEventControllerFocus *c, gpointer user_data)
 static void on_mouse_enter(GtkEventControllerMotion *c, double x, double y,
                            gpointer user_data)
 {
-    BtaWidget *w   = user_data;
-    JSValue    argv[2] = { JS_NewFloat64(w->ctx, x), JS_NewFloat64(w->ctx, y) };
-    JSValue    r   = bta_emit_answer(w, "MouseEnter", 2, argv, NULL);
-
-    JS_FreeValue(w->ctx, r);
-    JS_FreeValue(w->ctx, argv[0]);
-    JS_FreeValue(w->ctx, argv[1]);
+    (void)c;
+    crossing_queue(user_data, CROSS_ENTER, x, y, NULL);
 }
 
 static void on_mouse_leave(GtkEventControllerMotion *c, gpointer user_data)
 {
-    bta_emit((BtaWidget *)user_data, "MouseLeave", 0, NULL);
+    (void)c;
+    crossing_queue(user_data, CROSS_LEAVE, 0, 0, NULL);
 }
 
 /*

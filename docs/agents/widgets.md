@@ -641,8 +641,8 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   refusing answer is the falsy one and `undefined` -- what every handler that
   shows a line and answers nothing returns -- would refuse every drag anywhere.
 - **And the refusal lives in `DragOver` alone, although both events answer
-  one.** `on_drag_enter` and `on_drag_motion` go through the same helper and
-  return the same *no action*, which is what made *"`DragEnter` refuses
+  one.** `on_drag_enter` and `on_drag_motion` went through the same helper and
+  returned the same *no action*, which is what made *"`DragEnter` refuses
   too"* look true from the code -- and it is not, because GTK's `motion` sets
   the action again a few milliseconds later. Measured three ways with a real
   pointer, dropping on a target that refuses: in `DragEnter` only, the `Drop`
@@ -655,9 +655,9 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   documents said `DragEnter`/`DragOver` in three places and say `DragOver` now,
   and `examples/kanban` had the matching `return false` in its `dragEnter`,
   which is gone for the reason `examples/http`'s file server has no `".."` guard: a refusal
-  that cannot fire teaches the next reader the wrong vocabulary. Read from the
-  C this is invisible: the two paths are identical and what discards one of the
-  answers is in GTK.
+  that cannot fire teaches the next reader the wrong vocabulary. Since
+  2026-12-24 the answer is not read at all: `DragEnter` is raised after GTK's walk
+  (`crossing_queue`, see `lifetimes.md`), and nothing was lost by it.
 - **`drag-end` finishes every drag, so it is the only source-side signal
   connected.** Success and refusal were measured; Escape is GTK's documented
   finish rather than a measured one -- an `xdotool key Escape` mid-drag under

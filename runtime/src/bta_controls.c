@@ -9331,10 +9331,9 @@ void bta_core_register(void)
         /* DragEnter(data, x, y)
          *   the drag came over a widget with `AcceptDrop`, carrying the same
          *   point `Drop` will. What the target lights up with — a column, a
-         *   highlight — goes here. **The refusal does not live here**: a
-         *   `false` from this one is overwritten by the very next `DragOver`,
-         *   which in any real drag is immediately, so a target that refuses
-         *   says so in `DragOver`
+         *   highlight — goes here. **The refusal does not live here**: what
+         *   this one answers is not read, and a `DragOver` at the same point
+         *   follows at once, so a target that refuses says so in `DragOver`
          */
         /* DragOver(data, x, y)
          *   the drag moved over it, point after point. Where an insertion

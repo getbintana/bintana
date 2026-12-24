@@ -735,7 +735,7 @@ const TESTS = [
     "EditorSnippet",
     "EditorKeyPreview",
     /* Blocking too: a child types through the input method into a drawing. */
-    "DrawingInputMethod",
+    "DrawingInputMethod", "FocusRebuild", "PointerRebuild", "DragRebuild",
     /* Blocking too: a child shows a Message, and a real Escape closes it. */
     "MessageWindow",
     /* Blocking too: a child with a real pointer and keyboard on a tree. */
@@ -41481,6 +41481,250 @@ class PQ extends Form {
                      eq("quitting with a print dialog open ends cleanly", code, 0,
                         said.join(" | "));
                  });
+    }
+
+    /*
+     * A `GotFocus` or `LostFocus` that rebuilds what the focus is going to.
+     *
+     * GTK walks the widgets the focus leaves and enters, and the two events
+     * used to be raised from inside that walk: a filter's `LostFocus` that
+     * filled the table being entered hung the program for good, and a
+     * `GotFocus` that emptied it with an editor opening killed it (measured,
+     * GTK 4.22). **A child, because the red is a hang**: here it would be the
+     * whole suite's. What a program counts on is held too -- both are raised by
+     * the time `SetFocus` returns, the one left first.
+     */
+    testFocusRebuild() {
+        const dir = Path.Join(SCRATCH, "focus-rebuild");
+        Directory.Make(dir);
+        File.SaveJson(Path.Join(dir, "project.btp"),
+                      { id: "io.github.getbintana.test.FocusRebuild", name: "refocus", startup: "Refocus" });
+        File.SaveJson(Path.Join(dir, "Refocus.form"),
+                      { type: "Form", name: "Refocus", properties: { Width: 400, Height: 300 }, children: [] });
+        File.Save(Path.Join(dir, "Refocus.js"), `
+class Refocus extends Form {
+    Form_Open() {
+        Application.OnError = (m) => { Console.WriteLine("error " + m); Application.Quit(1); };
+        const box = new TextBox(), t = new TableView();
+        t.Columns = [{ Text: "A", Editor: "Text" }, { Text: "B" }];
+        t.Expand = true;
+        this.Add(box);
+        this.Add(t);
+        const fill = () => { t.Clear(); for (let i = 0; i < 5; i++) t.Add(["a" + i, "x"]); };
+        const seen = [];
+        let act = null, again = 0;
+        const on = (what) => () => { seen.push(what); const a = act; act = null; if (a && a[0] === what) a[1](); };
+        box.On("LostFocus", on("lost"));
+        t.On("GotFocus", on("got"));
+        t.On("LostFocus", on("left"));
+        const empty = () => t.Clear();
+        const steps = [["lost", fill, false], ["lost", empty, false], ["got", fill, false],
+                       ["got", empty, false], ["lost", empty, true], ["got", empty, true]];
+        const next = () => {
+            const step = steps.shift();
+            if (!step) return last();
+            fill();
+            Timer.After(80, () => {
+                t.CurrentCell = { Row: 1, Column: 0 };
+                box.SetFocus();
+                Timer.After(40, () => {
+                    /* Another window has the focus: the box's LostFocus was then. */
+                    if (!box.Focused && ++again < 40) { steps.unshift(step); return next(); }
+                    seen.length = 0;
+                    act = step;
+                    if (step[2]) t.EditCell(1, 0); else t.SetFocus();
+                    if (!step[2]) Console.WriteLine(step[0] + " " + seen.join(","));
+                    Timer.After(80, () => { Console.WriteLine("alive"); next(); });
+                });
+            });
+        };
+        /* The focus goes because the row under it does. */
+        const last = () => {
+            fill();
+            t.SetFocus();
+            Timer.After(80, () => {
+                act = ["left", fill];
+                t.Clear();
+                Timer.After(80, () => { Console.WriteLine("end"); Application.Quit(0); });
+            });
+        };
+        Timer.After(100, next);
+    }
+}
+`);
+        /* Waited for: another window of the suite's takes the focus and the
+         * pointer of this one. */
+        const ran  = Exec.Wait([Application.Executable, dir], { Timeout: 20000 * SLOW });
+        const said = ran.Output.split("\n").map((l) => l.trim()).filter((l) => l);
+
+        check("a table rebuilt as the focus enters it neither hangs nor crashes",
+              ran.ExitCode === 0 && said.includes("end"),
+              `exit ${ran.ExitCode}, timed out ${ran.TimedOut}: ${said.slice(-6).join(" | ")}`);
+        eq("...each of the six times", said.filter((l) => l === "alive").length, 6);
+        eq("SetFocus returns with both events raised, the one left first",
+           JSON.stringify(said.filter((l) => new Regex(/^(lost|got) /).IsMatch(l))
+                          .map((l) => l.split(" ")[1].startsWith("lost,got") || l)),
+           "[true,true,true,true]");
+    }
+
+    /*
+     * The same for the pointer: a `MouseLeave`, `MouseEnter` or `Hover` that
+     * empties or refills the table being left or entered.
+     *
+     * GTK walks the widgets here too, and a table emptied by the `MouseLeave`
+     * of the button beside it was a SIGSEGV (GTK 4.22).  A real pointer,
+     * because only the X server's makes GTK walk; a child, because the red is
+     * a crash.  Skipped, never failed, without `xdotool`.
+     */
+    testPointerRebuild() {
+        if (!Application.HasCommand("xdotool")) {
+            Console.WriteLine("  (skipping the pointer's crossings: they need xdotool)");
+            return;
+        }
+
+        const dir = Path.Join(SCRATCH, "pointer-rebuild");
+        Directory.Make(dir);
+        File.SaveJson(Path.Join(dir, "project.btp"),
+                      { id: "io.github.getbintana.test.PointerRebuild", name: "repoint", startup: "Repoint" });
+        File.SaveJson(Path.Join(dir, "Repoint.form"),
+                      { type: "Form", name: "Repoint",
+                        properties: { Arrangement: "Vertical", Width: 400, Height: 300 }, children: [] });
+        File.Save(Path.Join(dir, "Repoint.js"), `
+class Repoint extends Form {
+    Form_Open() {
+        Application.OnError = (m) => { Console.WriteLine("error " + m); Application.Quit(1); };
+        const b = new Button(), t = new TableView();
+        b.Text = "Refresh";
+        t.Columns = [{ Text: "A" }, { Text: "B" }];
+        t.Expand = true;
+        this.Add(b);
+        this.Add(t);
+        const fill = () => { t.Clear(); for (let i = 0; i < 12; i++) t.Add(["r" + i, "x"]); };
+        const empty = () => t.Clear();
+        let act = null, seen = [];
+        const hear = (what) => {
+            seen.push(what);
+            const a = act;
+            if (a && a[0] === what) { act = null; a[1](); }
+        };
+        b.On("MouseEnter", () => hear("enter"));
+        b.On("MouseLeave", () => hear("leave"));
+        t.On("MouseEnter", () => hear("tenter"));
+        t.On("MouseLeave", () => hear("tleave"));
+        t.On("Hover", (row) => { if (row < 0) hear("unhover"); });
+        const move = (y, then) => Exec.Run(["xdotool", "mousemove", "100", String(y)], null,
+                                           () => Timer.After(120, then));
+        const BUTTON = 12, TABLE = 150;
+        const steps = [["leave", fill], ["leave", empty], ["tenter", fill], ["tenter", empty],
+                       ["enter", empty], ["unhover", fill], ["unhover", empty],
+                       ["tleave", fill], ["tleave", empty]];
+        const next = () => {
+            const step = steps.shift();
+            if (!step) { Console.WriteLine("end"); return Application.Quit(0); }
+            const down = step[0] === "leave" || step[0] === "tenter";
+            fill();
+            move(down ? BUTTON : TABLE, () => {
+                seen = [];
+                act = step;
+                move(down ? TABLE : BUTTON, () => {
+                    Console.WriteLine((act ? "unheard " : "alive ") + seen.filter((w) => w !== "unhover").join(","));
+                    next();
+                });
+            });
+        };
+        Timer.After(400, next);
+    }
+}
+`);
+        /* Waited for: another window of the suite's takes the focus and the
+         * pointer of this one. */
+        const ran  = Exec.Wait([Application.Executable, dir], { Timeout: 30000 * SLOW });
+        const said = ran.Output.split("\n").map((l) => l.trim()).filter((l) => l);
+
+        const alive = said.filter((l) => l.startsWith("alive "));
+        check("a table rebuilt as the pointer crosses neither hangs nor crashes",
+              ran.ExitCode === 0 && said.includes("end"),
+              `exit ${ran.ExitCode}, timed out ${ran.TimedOut}: ${said.slice(-6).join(" | ")}`);
+        eq("...each of the nine times", alive.length, 9);
+        check("what the pointer leaves is told before what it enters",
+              alive.length > 0 && alive.every((l) => l.startsWith("alive leave,tenter") ||
+                                                     l.startsWith("alive tleave,enter")),
+              alive.join(" | "));
+    }
+
+    /*
+     * And a drag's: a `DragLeave` or `DragEnter` that rebuilds, or deletes, the
+     * table being dragged over.  The same walk and the same crash.  A real
+     * drag, in a child, once for each.  Skipped, never failed, without
+     * `xdotool`.
+     */
+    testDragRebuild() {
+        if (!Application.HasCommand("xdotool")) {
+            Console.WriteLine("  (skipping the drag's crossings: they need xdotool)");
+            return;
+        }
+
+        const dir = Path.Join(SCRATCH, "drag-rebuild");
+        Directory.Make(dir);
+        File.SaveJson(Path.Join(dir, "project.btp"),
+                      { id: "io.github.getbintana.test.DragRebuild", name: "redrag", startup: "Redrag" });
+        File.SaveJson(Path.Join(dir, "Redrag.form"),
+                      { type: "Form", name: "Redrag",
+                        properties: { Arrangement: "Vertical", Width: 400, Height: 300 }, children: [] });
+        File.Save(Path.Join(dir, "Redrag.js"), `
+class Redrag extends Form {
+    Form_Open() {
+        Application.OnError = (m) => { Console.WriteLine("error " + m); Application.Quit(1); };
+        const [what, how] = Application.Arguments;
+        const from = new Label(), box = new Label(), t = new TableView();
+        from.Text = "something to drag";
+        from.DragData = "card";
+        box.Text = "somewhere to drop";
+        box.AcceptDrop = true;
+        t.Columns = [{ Text: "A" }, { Text: "B" }];
+        t.Expand = true;
+        t.AcceptDrop = true;
+        for (const c of [from, box, t]) this.Add(c);
+        const fill = () => { t.Clear(); for (let i = 0; i < 12; i++) t.Add(["r" + i, "x"]); };
+        fill();
+        const seen = [];
+        let act = how === "fill" ? fill : how === "clear" ? () => t.Clear() : () => t.Delete();
+        const hear = (name) => {
+            if (seen[seen.length - 1] !== name) seen.push(name);
+            if (act && name === what) { const a = act; act = null; a(); }
+        };
+        for (const [n, c] of [["box", box], ["table", t]]) {
+            c.On("DragEnter", (data) => hear(n + "-enter" + (data === "card" ? "" : "?" + data)));
+            c.On("DragOver", () => { hear(n + "-over"); });
+            c.On("DragLeave", () => hear(n + "-leave"));
+            c.On("Drop", () => hear(n + "-drop"));
+        }
+        Timer.After(400, () => Exec.Run(["sh", "-c",
+            "m() { xdotool mousemove $1 $2; sleep 0.1; }\\n" +
+            "m 60 8; xdotool mousedown 1; sleep 0.1; m 70 10; m 85 12; m 95 14\\n" +
+            "m 60 26; m 62 27; m 60 120; m 62 122; m 60 26; m 62 27\\n" +
+            "xdotool mouseup 1; sleep 0.3"], null,
+            () => { Console.WriteLine((act ? "unheard " : "alive ") + seen.join(" ")); Application.Quit(0); }));
+    }
+}
+`);
+        const told = [];
+
+        for (const [what, how] of [["box-leave", "fill"], ["box-leave", "delete"],
+                                   ["table-enter", "clear"], ["table-leave", "clear"]]) {
+            const ran = Exec.Wait([Application.Executable, dir, what, how], { Timeout: 20000 * SLOW });
+            const end = ran.Output.split("\n").find((l) => l.startsWith("alive ") || l.startsWith("unheard "));
+
+            told.push({ what, how, exit: ran.ExitCode, heard: end || "" });
+        }
+        const say = JSON.stringify(told);
+
+        check("a table rebuilt as a drag crosses neither hangs nor crashes",
+              told.every((r) => r.exit === 0), say);
+        check("...in each of the four", told.every((r) => r.heard.startsWith("alive ")), say);
+        const road = "box-enter box-over box-leave table-enter table-over table-leave box-enter box-over box-drop";
+        check("each target hears its enter before its over, and the one left before the one entered",
+              told.every((r) => r.how === "delete" || r.heard === "alive " + road), say);
     }
 
     /*
