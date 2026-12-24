@@ -1942,6 +1942,15 @@ what to keep:
   shell, 2026-11-30): the prompt on stderr, `hunter2` typed and not echoed, the
   Enter written for it. The Windows half (`ReadConsoleW`, `SetConsoleMode`) is
   compiled by the Windows CI and has not been run by hand yet.
+- **Windows' stdin is in text mode until it is told otherwise.** A pipe read
+  through `stdin` lost its CRs and **ended at a 0x1A byte**, so `ReadAll` was
+  not what it promises; both readers set `_O_BINARY` when stdin is no console.
+  Output keeps text mode: a `WriteLine` ends in CR LF there, as a Windows
+  program's does, and a test compares through `outputLines` (2026-12-24).
+- **A `main` project on a Windows pty needs `bintana.exe`.**
+  `Application.Executable` in a window program is `bintana-gui.exe`, a GUI
+  program with no console: every stream answered "not a terminal" and the
+  screen was empty. `consoleHost()` in `tests/widgets` picks the core.
 
 ### Surface the documentation promised (the 2026-12-01 audit)
 
@@ -5634,9 +5643,12 @@ save will edit `examples/hello` for real.
   everything. The run of `cca7e375` printed its
   report (7187 passed, 50 failed, nearly all of them a child's missing output)
   and the runner still waited out its 1200 s: most likely a child left without
-  its stdin's end held the output pipe open. Not proven: read the next run
-  before calling the hang closed. The job had no `python3` either, so no HTTP
-  test ran there; it installs one now.
+  its stdin's end held the output pipe open. With the helper
+  built the suite ends in 122 s (`057e9882`, 7585 passed, 26 failed). The job
+  had no `python3` either, so no HTTP test had run there; it installs one. The
+  26 were tests written on Linux -- `/tmp` handed to a native Python, LF
+  expected of a console program, a GUI host on a pty, deadlines under what the
+  loop is held for -- and one runtime fault, text mode on stdin (`runtime.md`).
 - **A run that hangs says where, as an annotation, which needs no login.**
   `finish` gives up after three minutes in which no wait ended and names the
   ones left (`owe`/`paid`), and `tests/runner` adds the last line a project

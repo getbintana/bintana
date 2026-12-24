@@ -56,6 +56,8 @@
 
 #ifdef G_OS_WIN32
 #include <windows.h>
+#include <fcntl.h>
+#include <io.h>
 /* Older MinGW headers lack it; the value is the console API's. */
 #ifndef ENABLE_VIRTUAL_TERMINAL_PROCESSING
 #define ENABLE_VIRTUAL_TERMINAL_PROCESSING 0x0004
@@ -271,6 +273,16 @@ static char *win_console_line(void)
 }
 #endif
 
+/* **A pipe or a file on stdin is read as its bytes.** Windows' C library opens
+ * it in text mode, which turns CR LF into LF and, worse, takes a 0x1A byte for
+ * the end of the input: `ReadAll` lost whatever came after one. */
+static void stdin_as_bytes(void)
+{
+#ifdef G_OS_WIN32
+    _setmode(_fileno(stdin), _O_BINARY);
+#endif
+}
+
 /* One line with its newline, as read; NULL at the end of the input. */
 static char *read_raw_line(void)
 {
@@ -278,6 +290,7 @@ static char *read_raw_line(void)
     if (stream_is_terminal(0))
         return win_console_line();
 #endif
+    stdin_as_bytes();
     GString *line = g_string_new(NULL);
     char     buf[4096];
     bool     any = false;
@@ -336,6 +349,8 @@ static JSValue con_read_all(JSContext *ctx, JSValueConst this_val,
     {
         char   buf[65536];
         size_t got;
+
+        stdin_as_bytes();
         while ((got = fread(buf, 1, sizeof buf, stdin)) > 0)
             g_string_append_len(all, buf, (gssize)got);
     }

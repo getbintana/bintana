@@ -241,9 +241,10 @@ class LauncherForm extends Form {
         const file = Path.Join(Environment.TempDirectory,
                                `launcher-selftest-${Environment.ProcessId}.desktop`);
         Desktop.Entries.Write(file, this.entry());
+        /* The folder's name and not its path: the format writes a backslash twice. */
         const text = File.Load(file);
         check("the entry names this runtime and this project",
-              text.includes("Type=Application") && text.includes(Application.Directory));
+              text.includes("Type=Application") && text.includes(Path.Name(Application.Directory)));
         File.Delete(file);
 
         LstTasks.Index = TASKS.findIndex((t) => t.name === "Errors too");

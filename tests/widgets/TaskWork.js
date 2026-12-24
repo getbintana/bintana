@@ -464,7 +464,10 @@ class TaskWork extends Task {
             const code = s.Close();
             let stopped = "";
 
-            const slow = Exec.Open(TaskWork.Sleep10);
+            /* Silent: `ping` alone prints a line, which is an answer. */
+            const slow = Exec.Open(Environment.OS === "Windows"
+                                   ? ["cmd", "/c", "ping -n 11 127.0.0.1 >nul"]
+                                   : TaskWork.Sleep10);
             try { slow.Ask("q", { Timeout: 300 }); }
             catch (e) { stopped = e.message; }
             return { said: said, code: code, stopped: stopped, running: slow.Running };

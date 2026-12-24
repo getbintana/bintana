@@ -360,6 +360,15 @@ what to keep:
   shell, 2026-11-30): the prompt on stderr, `hunter2` typed and not echoed, the
   Enter written for it. The Windows half (`ReadConsoleW`, `SetConsoleMode`) is
   compiled by the Windows CI and has not been run by hand yet.
+- **Windows' stdin is in text mode until it is told otherwise.** A pipe read
+  through `stdin` lost its CRs and **ended at a 0x1A byte**, so `ReadAll` was
+  not what it promises; both readers set `_O_BINARY` when stdin is no console.
+  Output keeps text mode: a `WriteLine` ends in CR LF there, as a Windows
+  program's does, and a test compares through `outputLines` (2026-12-24).
+- **A `main` project on a Windows pty needs `bintana.exe`.**
+  `Application.Executable` in a window program is `bintana-gui.exe`, a GUI
+  program with no console: every stream answered "not a terminal" and the
+  screen was empty. `consoleHost()` in `tests/widgets` picks the core.
 
 ### Surface the documentation promised (the 2026-12-01 audit)
 

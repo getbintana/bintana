@@ -19,6 +19,8 @@ three controls, a handler, a run -- and what got in the way.
 - **A `Cookie` written in `Headers` is dropped by a redirect to another host or
   port, or from `https` to `http`**, as `Authorization` already was. A program
   that counted on it asks with `FollowRedirects: false` and follows by itself.
+- **`Console.ReadAll` and `ReadLine` read a pipe's bytes as they are on
+  Windows.** `ReadAll` turned CR LF into LF, and a 0x1A byte ended the input.
 - **`ServerSocket.Timeout`**: a client has 30 seconds for its TLS handshake, or
   what you say, and `0` is forever as it was. One that connected and said nothing
   held its connection for good.

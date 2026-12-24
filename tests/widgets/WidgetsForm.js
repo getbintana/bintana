@@ -329,6 +329,15 @@ function waitsFor(cond, then, tries = 50) {
     step(tries);
 }
 
+/* The host for a console program that has to have a console. On Windows
+ * `bintana-gui.exe` is a GUI program and gets none, on a pty either: its
+ * streams are no terminal and the screen stays empty. The core beside it is
+ * what a person runs from a shell. Elsewhere either host will do. */
+function consoleHost() {
+    const core = Path.Join(Path.Parent(Application.Executable), "bintana.exe");
+    return Environment.OS === "Windows" && File.Exists(core) ? core : Application.Executable;
+}
+
 /* A child's output as lines, whichever way its console writes them.  Windows
  * programs write CRLF; a test that splits on `\n` then keeps a `\r` on every
  * line and compares it to a literal fails for the line ending and not for the
@@ -15975,17 +15984,20 @@ class Form1 extends Form {
             Console.WriteLine("spell: no dictionary installed; surface only");
             return;
         }
-        const code = languages[0].Code;
+        /* An English one when there is: a dictionary of another script takes a
+         * Latin word it cannot judge for a good one. */
+        const code = (languages.find((l) => l.Code.startsWith("en")) || languages[0]).Code;
+        const listed = `${code} of ${languages.map((l) => l.Code).join(",")}`;
         check("a listed code is supported", Spell.Supports(code));
         check("a code nobody installed is not", !Spell.Supports("zz_ZZ"));
         throws("a bare language is not a dictionary",
                () => { Spell.Language = "zz_ZZ"; });
         throws("and a call with one is refused",
                () => { Spell.Check("zzzz", "zz_ZZ"); });
-        check("a nonsense word is not", !Spell.Check("zzzz", code));
+        check("a nonsense word is not", !Spell.Check("zzzz", code), listed);
 
         const found = Spell.Scan("a😀b zzzz", code).find((r) => r.Word === "zzzz");
-        check("Scan finds the last word", !!found);
+        check("Scan finds the last word", !!found, listed);
         if (found) {
             eq("with a UTF-16 start", found.Start, 5);
             eq("and a UTF-16 end",    found.End, 9);
@@ -22288,11 +22300,12 @@ function Main() {
 }
 `);
         const ran = Exec.Wait([Application.Executable, piped],
-                              { Input: "uno\ndós\r\ntres", Stderr: "separate", Timeout: 20000 });
+                              { Input: "uno\ndós\r\ntr\x1aes", Stderr: "separate", Timeout: 20000 });
         const out = outputLines(ran.Output);
         eq("a console program reads its piped input and exits 0", ran.ExitCode, 0, ran.Errors);
+        /* CR LF stays, and a 0x1A is a byte: Windows' text mode ended there. */
         eq("ReadLine is the first line, ReadAll the rest as it came, Write and print in order",
-           out[0], 'first:uno;rest:"dós\\r\\ntres"');
+           out[0], 'first:uno;rest:"dós\\r\\ntr\\u001aes"');
         eq("nothing is a terminal and nothing is wide", out[1], "facts:false,false,false,0,false");
         eq("so Style answers the text alone", out[2], 'style:"x"');
         eq("a style it does not know is refused anyway", out[3], "refused:true");
@@ -22335,7 +22348,7 @@ function Main() {
          * alone). That is a terminal resized mid-status, not a cut that failed. */
         const colours = !Environment.Get("NO_COLOR");
         until("Console: the terminal has its size", () => term.Bounds().Width > 0,
-              () => Timer.After(50, () => term.Run([Application.Executable, tty])));
+              () => Timer.After(50, () => term.Run([consoleHost(), tty])));
         /* Half a minute: how soon a program starts is the machine's business. */
         until("Console: the child on the pty ends", () => code !== null, () => {
             const screen = term.Text;
@@ -32417,7 +32430,7 @@ export class FileChild extends Form {
         const piped = Exec.Wait([Application.Executable, dir],
                                 { Input: "The cat and the dog.\nThe end, and the cat's tail.\n",
                                   Stderr: "separate", Timeout: 20000 });
-        eq("piped text is counted, plainly, ties in order", piped.Output,
+        eq("piped text is counted, plainly, ties in order", outputLines(piped.Output).join("\n"),
            "4\tthe\n2\tand\n1\tcat\n1\tcat's\n1\tdog\n1\tend\n1\ttail\n");
         eq("and stderr has nothing to say", piped.Errors || "", "");
 
@@ -32428,7 +32441,7 @@ export class FileChild extends Form {
         const named = Exec.Wait([Application.Executable, dir, a, b, "--top", "2"],
                                 { Input: "ignored", Stderr: "separate", Timeout: 20000 });
         eq("named files are read instead of stdin, --top holds, accents and case fold",
-           named.Output, "3\tdos\n2\tñandú\n");
+           outputLines(named.Output).join("\n"), "3\tdos\n2\tñandú\n");
 
         const bad = Exec.Wait([Application.Executable, dir, "--top", "x"],
                               { Input: "", Stderr: "separate", Timeout: 20000 });
@@ -32443,7 +32456,7 @@ export class FileChild extends Form {
         this.Fixed1.Add(term);
         let code = null;
         term.On("Exit", (c) => { code = c; });
-        term.Run([Application.Executable, dir]);
+        term.Run([consoleHost(), dir]);
         /* Half a minute: how soon a program starts is the machine's business. */
         until("ExampleTally: the child on the pty ends", () => code !== null, () => {
             eq("on a terminal with nothing piped it does not wait: status 2", code, 2);
@@ -33291,7 +33304,7 @@ export class FileChild extends Form {
            "Http.PostWait: a Cancellable is the last argument, not an option");
 
         const fast = Exec.Run(["python3", "-m", "http.server", "8471",
-                           "--directory", "/tmp"]);
+                           "--directory", Environment.TempDirectory]);
         const slow = Exec.Run(["python3", "-c", [
             "from http.server import BaseHTTPRequestHandler, HTTPServer",
             "import time",
@@ -41356,7 +41369,9 @@ function Main() {
         let   back  = 0;
 
         owe("ExecWriteLarge");
-        const job = Exec.Run(["cat"], { Timeout: 20000 },
+        /* The clock runs while the tests after this one hold the loop: of 20 s,
+         * CI's Windows had time for 730 lines. Red is still the guard's. */
+        const job = Exec.Run(["cat"], { Timeout: 120000 },
                              (line) => {
                                  if (line === row) back++;
                                  if (back === LINES) job.Stop();
@@ -41489,13 +41504,15 @@ class PQ extends Form {
         let   timedOut = null;
 
         owe("ExecGrandchild");
+        /* Under the grandchild's 30 s, and well over the 11 s the rest of the
+         * suite held the loop for on CI's Windows. */
         const guarded = Exec.Run(behind, { Timeout: 400 },
             null,
             () => {
                 paid("ExecGrandchild");
                 timedOut = guarded.TimedOut;
                 check("a Timeout reaches a grandchild holding the pipe",
-                      Date.now() - started < 10000, `${Date.now() - started} ms`);
+                      Date.now() - started < 25000, `${Date.now() - started} ms`);
                 eq("and says it timed out", timedOut, true);
             });
 

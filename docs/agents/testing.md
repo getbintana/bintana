@@ -507,9 +507,12 @@ save will edit `examples/hello` for real.
   everything. The run of `cca7e375` printed its
   report (7187 passed, 50 failed, nearly all of them a child's missing output)
   and the runner still waited out its 1200 s: most likely a child left without
-  its stdin's end held the output pipe open. Not proven: read the next run
-  before calling the hang closed. The job had no `python3` either, so no HTTP
-  test ran there; it installs one now.
+  its stdin's end held the output pipe open. With the helper
+  built the suite ends in 122 s (`057e9882`, 7585 passed, 26 failed). The job
+  had no `python3` either, so no HTTP test had run there; it installs one. The
+  26 were tests written on Linux -- `/tmp` handed to a native Python, LF
+  expected of a console program, a GUI host on a pty, deadlines under what the
+  loop is held for -- and one runtime fault, text mode on stdin (`runtime.md`).
 - **A run that hangs says where, as an annotation, which needs no login.**
   `finish` gives up after three minutes in which no wait ended and names the
   ones left (`owe`/`paid`), and `tests/runner` adds the last line a project
