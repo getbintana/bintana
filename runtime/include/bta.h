@@ -1288,6 +1288,10 @@ GPtrArray *bta_library_worker_sources(JSContext *ctx, const char *dir);
 /* A JSDoc comment's description and its `@returns {T}` type, each NULL when
  * absent; the caller frees both. */
 void    bta_prelude_sources(const char **rad, const char **forms);
+/* Runs one half of the prelude from the bytecode in the binary, not from the
+ * text above (bta_prelude.c).  Answers what the script did, or an exception. */
+typedef enum { BTA_PRELUDE_RAD, BTA_PRELUDE_FORMS } BtaPrelude;
+JSValue bta_prelude_run(JSContext *ctx, BtaPrelude which);
 void    bta_split_doc(const char *doc, char **text, char **returns, char **options);
 /* A C member's description with its `@options A, B` taken off the end: the
  * text before it and the names after it, each NULL when absent. */

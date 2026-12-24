@@ -403,7 +403,13 @@ static bool load_prelude(JSContext *ctx)
     JSValue global = JS_GetGlobalObject(ctx);
     bta_prelude_hooks_install(ctx, global);
     JS_FreeValue(ctx, global);
-    return eval_script(ctx, bta_prelude_js, strlen(bta_prelude_js), "<rad.js>");
+    JSValue r = bta_prelude_run(ctx, BTA_PRELUDE_RAD);
+    if (JS_IsException(r)) {
+        bta_dump_error(ctx);
+        return false;
+    }
+    JS_FreeValue(ctx, r);
+    return true;
 }
 
 /* --------------------------------------------------------------- the CLI */

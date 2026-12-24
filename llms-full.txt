@@ -879,6 +879,18 @@ source stale in the host that never built it. `runtime/js/forms.js` and
 `runtime/css/base.css` are baked the same way (`bta_forms.h`, `bta_base_css.h`),
 so they need the same rebuild for the same silent reason.
 
+**The hosts run the prelude's bytecode, not that text.** `compile_prelude`, a
+program of the build that links the engine and nothing else, compiles both files
+into `bta_prelude_code.h`; a syntax error in either now stops the build, with the
+line, where it used to be a runtime that came up with no `rad.js`. Bytecode is
+only good for the engine that wrote it, and the header depends on the program and
+so on the engine. **The build runs it**: every build here is native, Windows
+included, and a cross build would need one for the machine it builds on.
+**The bytecode keeps each function's source**, 460 KB of it: `Widget.Members`
+reads a signature out of the text and takes a function with none for a C one, so
+without it `tests/api.sh`, `tests/headless.sh` and 187 checks of `tests/widgets`
+failed.
+
 **A push is the machine owner's, and a failure to push is a question for them.**
 The remote is SSH (`git@github.com:getbintana/bintana.git`) and an agent's shell
 has no key, so `git push` answers `Permission denied (publickey)`. That is not a
@@ -16531,9 +16543,10 @@ dropping it costs. GTK4 (4.10 or newer) and GtkSourceView 5 come from pkg-config
 required; sqlite3, libsystemd, libsoup-3.0, gstreamer-1.0, VTE (Linux) and
 libvterm (Windows) come from pkg-config and are not.
 
-`rad.js` is turned into a C string at build time (`tools/embed_text.cmake`
-produces `bta_prelude.h`) and evaluated once, after the native classes are
-installed as globals. The rule for what goes where: **anything expressible in JS
+`rad.js` and `forms.js` are compiled at build time (`tools/compile_prelude.c`
+writes `bta_prelude_code.h`, and `bta_prelude_run` loads it) and run once, after
+the native classes are installed as globals. Their text is in the binary as well
+(`tools/embed_text.cmake`, `bta_prelude.h`), for the documentation comments. The rule for what goes where: **anything expressible in JS
 belongs in `rad.js`**, and today that means serialisation, the `Caption` aliases,
 `Form.Controls`, `PropertyNames()`, `Record`/`Field`, `Dictionary`, `Regex`,
 `Declared`/`Fill`/`SetDesign`, and building a tree from a `.form` node.

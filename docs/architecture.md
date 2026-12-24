@@ -91,9 +91,10 @@ dropping it costs. GTK4 (4.10 or newer) and GtkSourceView 5 come from pkg-config
 required; sqlite3, libsystemd, libsoup-3.0, gstreamer-1.0, VTE (Linux) and
 libvterm (Windows) come from pkg-config and are not.
 
-`rad.js` is turned into a C string at build time (`tools/embed_text.cmake`
-produces `bta_prelude.h`) and evaluated once, after the native classes are
-installed as globals. The rule for what goes where: **anything expressible in JS
+`rad.js` and `forms.js` are compiled at build time (`tools/compile_prelude.c`
+writes `bta_prelude_code.h`, and `bta_prelude_run` loads it) and run once, after
+the native classes are installed as globals. Their text is in the binary as well
+(`tools/embed_text.cmake`, `bta_prelude.h`), for the documentation comments. The rule for what goes where: **anything expressible in JS
 belongs in `rad.js`**, and today that means serialisation, the `Caption` aliases,
 `Form.Controls`, `PropertyNames()`, `Record`/`Field`, `Dictionary`, `Regex`,
 `Declared`/`Fill`/`SetDesign`, and building a tree from a `.form` node.

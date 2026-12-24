@@ -106,7 +106,6 @@
  * and a silent subset is how a total goes wrong on exactly one machine.
  */
 #include "bta.h"
-#include "bta_prelude.h"
 
 #include <math.h>
 #include <string.h>
@@ -1531,14 +1530,13 @@ static bool task_build_worker(JSContext *ctx, BtaTaskJob *job)
         return false;
     }
 
-    /* rad.js, the same text the main thread runs: Dictionary, Regex,
+    /* rad.js, the same one the main thread runs: Dictionary, Regex,
      * Stopwatch, Record, Field, Table and Namespace come from here, and
      * without it a worker would have no way to walk the keys of the plain
      * object a message is defined to be -- bta_close_hatches empties `Object`
      * and rad.js is what republishes the equivalent.  forms.js is the half
      * that is about widgets, and it is not evaluated here. */
-    r = JS_Eval(ctx, bta_prelude_js, strlen(bta_prelude_js),
-                "<rad.js>", JS_EVAL_TYPE_GLOBAL | JS_EVAL_FLAG_STRICT);
+    r = bta_prelude_run(ctx, BTA_PRELUDE_RAD);
     if (JS_IsException(r)) {
         JS_FreeValue(ctx, r);
         JS_FreeValue(ctx, global);

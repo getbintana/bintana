@@ -1600,8 +1600,7 @@ static bool install_globals(BtaApp *app)
      * this one and both run before the hatches close.  See docs/notes/task-threads.md.
      */
     bta_prelude_hooks_install(ctx, global);
-    JSValue r = JS_Eval(ctx, bta_prelude_js, strlen(bta_prelude_js),
-                        "<rad.js>", JS_EVAL_TYPE_GLOBAL | JS_EVAL_FLAG_STRICT);
+    JSValue r = bta_prelude_run(ctx, BTA_PRELUDE_RAD);
     if (JS_IsException(r))
         bta_dump_error(ctx);
     JS_FreeValue(ctx, r);
@@ -1611,8 +1610,7 @@ static bool install_globals(BtaApp *app)
     JS_SetPropertyStr(ctx, global, "formsHooks",
                       JS_NewCFunction(ctx, js_forms_hooks, "formsHooks", 1));
 
-    r = JS_Eval(ctx, bta_forms_js, strlen(bta_forms_js),
-                "<forms.js>", JS_EVAL_TYPE_GLOBAL | JS_EVAL_FLAG_STRICT);
+    r = bta_prelude_run(ctx, BTA_PRELUDE_FORMS);
     if (JS_IsException(r))
         bta_dump_error(ctx);
     JS_FreeValue(ctx, r);

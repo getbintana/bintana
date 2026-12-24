@@ -278,6 +278,28 @@ add_custom_command(
     DEPENDS ${FORMS_JS} ${CMAKE_SOURCE_DIR}/tools/embed_text.cmake
     COMMENT "Embedding forms.js prelude"
 )
+# ...and both compiled, which is what the hosts run: the text above is for the
+# documentation comments in it.  A Task has a runtime of its own and compiled
+# rad.js each time.  **The build runs this program**, so a cross build would
+# need one for the machine it builds on.
+add_executable(compile_prelude tools/compile_prelude.c)
+target_link_libraries(compile_prelude PRIVATE quickjs)
+set(PRELUDE_CODE_H ${CMAKE_BINARY_DIR}/generated/bta_prelude_code.h)
+# The headers made by `cmake -P` create the directory; a program does not, and in
+# a clean build it can be the first.
+file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/generated)
+add_custom_command(
+    OUTPUT ${PRELUDE_CODE_H}
+    COMMAND compile_prelude ${PRELUDE_CODE_H}
+            bta_rad_code "<rad.js>" ${PRELUDE_JS}
+            bta_forms_code "<forms.js>" ${FORMS_JS}
+    DEPENDS compile_prelude ${PRELUDE_JS} ${FORMS_JS}
+    COMMENT "Compiling the prelude"
+    VERBATIM
+)
+# One target makes it, before both hosts: each would run the command itself, and
+# with `make -j` one writes the file while the other compiles it.
+add_custom_target(prelude_code DEPENDS ${PRELUDE_CODE_H})
 
 # ------------------------------------------------------------- base sheet ---
 # The runtime's own stylesheet, baked in for the same reason the prelude is:
@@ -443,6 +465,7 @@ add_executable(${BTA_GUI_TARGET}
     runtime/src/bta_graceful.c
     runtime/src/bta_privilege.c
     runtime/src/bta_task.c
+    runtime/src/bta_prelude.c
     runtime/src/bta_cancellable.c
     runtime/src/bta_lock.c
     runtime/src/bta_random.c
@@ -487,12 +510,14 @@ add_executable(${BTA_GUI_TARGET}
     runtime/src/bta_plugin.c
     ${BTA_PDF_SOURCES}
     ${PRELUDE_H}
+    ${PRELUDE_CODE_H}
     ${FORMS_H}
     ${BASE_CSS_H}
     ${SIGNATURES_H}
     ${OPTIONS_H}
     ${STUBS_H}
 )
+add_dependencies(${BTA_GUI_TARGET} prelude_code)
 bta_add_version_resource(${BTA_GUI_TARGET} "Bintana graphical host" "bintana-gui.exe")
 
 if(WIN32)
@@ -907,6 +932,7 @@ set(BTA_HEADLESS_SOURCES
         runtime/src/bta_bytes.c
         runtime/src/bta_cancellable.c
         runtime/src/bta_task.c
+        runtime/src/bta_prelude.c
         runtime/src/bta_lock.c
         runtime/src/bta_random.c
         runtime/src/bta_spell.c
@@ -931,6 +957,7 @@ set(BTA_HEADLESS_SOURCES
         runtime/src/bta_desktop.c
         ${BTA_NOTIFICATION_SOURCE}
         ${PRELUDE_H}
+        ${PRELUDE_CODE_H}
         ${OPTIONS_H}
         ${STUBS_H}
     )
@@ -962,6 +989,7 @@ set(BTA_HEADLESS_SOURCES
                    ${CMAKE_BINARY_DIR}/check/api.json COPYONLY)
 
     add_executable(bintana ${BTA_HEADLESS_SOURCES})
+    add_dependencies(bintana prelude_code)
     if(WIN32)
         add_dependencies(bintana bintana-exec)    # see bintana-exec, above
     endif()

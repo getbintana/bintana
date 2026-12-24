@@ -93,6 +93,12 @@ reason (handing over an application without its sources), and speed is not
 one it can claim. **Reconsider when** a project's own compile is a visible
 share of its start-up -- measure `bta_compile`'s inclusive share as above.
 
+**The prelude is another matter, and it is built in now** (2026-12-23). That
+measure was of one start of the IDE, and a `Task` compiles `rad.js` every time:
+8 ms of the 11.5 an empty one lasted. Compiled by the build and loaded from the
+binary, it lasts 3.6, with none of that price: no directory, and nothing to
+invalidate, since the engine that reads it is the one that wrote it.
+
 Two things that read wrong and are not: `tests/widgets` under `perf` is mostly
 two children -- a debugged one spinning on `Date.now` while it waits to be
 paused (`DebuggerOrders`), and `ld.so` from the dozens of children the suite

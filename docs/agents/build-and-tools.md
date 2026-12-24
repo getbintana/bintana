@@ -215,6 +215,18 @@ source stale in the host that never built it. `runtime/js/forms.js` and
 `runtime/css/base.css` are baked the same way (`bta_forms.h`, `bta_base_css.h`),
 so they need the same rebuild for the same silent reason.
 
+**The hosts run the prelude's bytecode, not that text.** `compile_prelude`, a
+program of the build that links the engine and nothing else, compiles both files
+into `bta_prelude_code.h`; a syntax error in either now stops the build, with the
+line, where it used to be a runtime that came up with no `rad.js`. Bytecode is
+only good for the engine that wrote it, and the header depends on the program and
+so on the engine. **The build runs it**: every build here is native, Windows
+included, and a cross build would need one for the machine it builds on.
+**The bytecode keeps each function's source**, 460 KB of it: `Widget.Members`
+reads a signature out of the text and takes a function with none for a C one, so
+without it `tests/api.sh`, `tests/headless.sh` and 187 checks of `tests/widgets`
+failed.
+
 **A push is the machine owner's, and a failure to push is a question for them.**
 The remote is SSH (`git@github.com:getbintana/bintana.git`) and an agent's shell
 has no key, so `git push` answers `Permission denied (publickey)`. That is not a

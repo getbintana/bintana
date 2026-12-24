@@ -67,6 +67,9 @@ three controls, a handler, a run -- and what got in the way.
 - **`File.Save` and `File.SaveBytes` write through a symbolic link** and leave it.
   They replaced it with a file, and what it pointed at kept the old text.
 - **`Directory.Copy` refuses a folder inside the one it copies.**
+- **A `Task` starts in a third of the time**: an empty one took 11.5 ms and takes
+  3.6. The runtime's own JavaScript is compiled when Bintana is built and not by
+  each one, which also takes a few milliseconds off every program's start.
 - **A `Timeout` or a `Stop` while a `Task` is still loading says so**, and not
   `interrupted`.
 - **`Task.Stop` ends a task already cancelled**, and a second `Stop` can bring the
