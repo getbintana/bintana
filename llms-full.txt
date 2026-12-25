@@ -4277,19 +4277,31 @@ the column names the word. **The fifth patch's other half**, and written for
   four.
 
 **Dropping it does not fail to build**: `import()` compiles again and aborts at
-exit, and a module may await. `tests/widgets`' `testCuratedLanguage` asserts the
+exit, and a module may await. `JS_DetectModule` tells a module whose parse stopped
+at one of these refusals from a script: it asks the script parser, and a module
+fails on its `import`/`export` syntax, parses as a script, or refuses the word
+again. Without it `run-test262` and `qjs` take such a module for a script and
+report `Unexpected token '{'` at `1:1` instead of the refused word and line;
+`bintana-test.c`'s `module_detect` asserts both the module and the script cases,
+and `make test` says `0/145 errors, 12 excluded` with the 23 refused upstream
+tests listed at their real word and line.
+
+`tests/widgets`' `testCuratedLanguage` asserts the
 `import()` half (two spellings, refused at the word's column, and `import` and
 `await` still names in a script) and is red on four assertions without the
 patch; the top-level `await` half is `Modules`' (three spellings, at the
-word's column), since it needed a module to be compiled at all. The fork's own `make test` stays 0/118: the nine
-upstream tests it now refuses all use top-level `await` or `import()`, the way
-patch 5 already refused the ones using `async`.
+word's column), since it needed a module to be compiled at all.
 ### 14. A module compiled to be looked at can be thrown away
 
 `JS_FreeUnevaluatedModule` in `quickjs.c`: `js_free_module_def` for a record
 still `UNLINKED`, and `JS_FreeValue` for the value itself, whatever it is: a
 module the context has linked or evaluated stays with the context, and the
-value's own reference goes in every case (v0.19.0 is why; see the top). `Source.Check` and
+value's own reference goes in every case (v0.19.0 is why; see the top). **It
+unresolves the record first** (`js_unresolve_modules`): v0.19.0's resolution
+can leave other loaded modules pointing at an `UNLINKED` record, and removing
+those pointers before freeing it is what keeps them from dangling. Current
+`Source.Check` uses the fake `<import>` C module and has no cycle back, but the
+API holds for any loader. `Source.Check` and
 `Source.Symbols` free what they compiled with it.
 
 **`JS_FreeValue` never frees a module**, and nothing says so: a module value is
@@ -4529,6 +4541,18 @@ nested in a form method was taken for the method itself: it got its own
 `<form>` local, initialised from its own `this` -- `undefined` in a normal
 function -- and the bare names inside it failed.
 
+**Parameter expressions run before `<form>` is bound.** In a method's
+parameter list the hidden local is added only to the body scope, so `bta.form_class`
+alone made `f(x = Lbl.Text)` compile to `<form>.Lbl` and fail with
+`ReferenceError: <form> is not defined`. `BtaFunctionDef` now carries
+`form_this` (this function's `this` is the form's receiver: a method, or an
+arrow inheriting it) and `form_local` (`<form>` is in reach and captured). In
+a parameter expression a control is read off `this` when only `form_this` is
+true, off `<form>` whenever `form_local` is; an arrow inherits both, a plain
+function there inherits neither and is not rewritten, and a function in the
+body still captures `<form>`. `FormScope.ParamDefaults` asserts a parameter
+default, an arrow in one, a destructuring default and a function in the body.
+
 **`new` does not rewrite, and that is a semantic rule and not a test
 workaround.** A control is an object and never a constructor, so the
 identifier after `new` stays a name: `new Config()` is the project's class even
@@ -4565,6 +4589,7 @@ on the first bare control and `tests/ide`'s project-pass assertion goes back to
 the old *write this.Label1*. `FormScope` is the end-to-end probe:
 `./tests/run.sh widgets FormScope` checks read, write, call, a nested
 control, a `Timer` part, a nested function, an arrow, a local, a parameter, a
+parameter default and its destructuring, a
 control made in code, `this.`, the read-only refusals, a class with no
 `.form`, a nested class, the constructor and a static member.
 `docs/notes/form-scope.md` is the design record and the measurements.

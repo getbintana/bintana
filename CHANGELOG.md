@@ -22,6 +22,10 @@ three controls, a handler, a run -- and what got in the way.
   `Btn = x` already was: each replaced the form's control and said nothing.
   `this.Btn = x` is how to do it on purpose. `delete this.rows[Btn]`, which was
   refused, is not.
+- **A control in a method's parameter default is read off `this`**, without
+  writing `this.`: `f(x = Lbl.Text)` and an arrow in the default work, while a
+  plain function there has no form scope (the `<form>` local is bound in the
+  body). It used to fail with `ReferenceError: <form> is not defined`.
 - **`Source.Symbols` marks a destructuring parameter optional only when it has a
   default**, as it does the others, and has the parameter of `x => ...`.
 - **A certificate a `Socket` accepted with its own `Tls` is no longer good for

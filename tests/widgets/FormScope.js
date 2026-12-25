@@ -60,6 +60,10 @@ class FormScope extends Form {
         /* `this.` is still the form, and still the way to say "the form". */
         check("this", this.Lbl.Text, "arrow");
 
+        /* A parameter default has no `<form>` local yet; it reads the control
+         * off the form's `this`, as does an arrow in it. */
+        this.ParamDefaults(check);
+
         /* A control made in code is a property, not a `.form` name. */
         this.Extra = new Button();
         this.Extra.Text = "extra";
@@ -131,6 +135,18 @@ class FormScope extends Form {
     ParamWins(Lbl, check) {
         check("parameter wins", Lbl.Text, "param");
         check("parameter did not touch the control", this.Lbl.Text, "arrow");
+    }
+
+    /* No `<form>` local is bound while parameter expressions run, so a bare
+     * control there is read off the form's `this`; an arrow in a default has
+     * the same `this`, and a function in the body still captures the local. */
+    ParamDefaults(check, x = Lbl.Text, cb = () => Lbl.Text,
+                  { y = Lbl.Text } = {}) {
+        check("parameter default", x, "arrow");
+        check("arrow in parameter default", cb(), "arrow");
+        check("destructuring default", y, "arrow");
+        const through = function (z = Lbl.Text) { return z; };
+        check("function in the body", through(), "arrow");
     }
 
     /* Named like a control on purpose: a static member is the class's, and the
