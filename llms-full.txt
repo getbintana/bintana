@@ -19029,6 +19029,11 @@ in CI: `.github/workflows/ci.yml` installs the dependencies plus `xvfb` and runs
 checker is a console project, so that step is also the answer to how an
 application's CI uses it.
 
+`liblanguage` is optional at build time, so the jobs that build the runtime keep
+its no-library branch. A **`spell`** job builds the pinned liblanguage 0.6.0 and
+its language data, installs them, verifies that CMake found it, and runs
+`tests/spell.sh` plus the `Spell` and `Grammar` widget tests against that build.
+
 ## The seven projects
 
 | Project | What it covers |

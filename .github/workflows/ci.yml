@@ -216,6 +216,77 @@ jobs:
       - name: Test under AddressSanitizer
         run: ./tests/asan.sh
 
+  # Spell is optional at build time (`liblanguage`), so the jobs above and
+  # below build without it and only hold its surface. This one builds the
+  # release of the library and its pinned language data, installs it so both
+  # hosts really link it, and proves the engine on dictionaries and in the
+  # personal word list, and both underlines in the editors.
+  spell:
+    runs-on: ubuntu-24.04
+
+    env:
+      PKG_CONFIG_PATH: /usr/local/lib/pkgconfig
+      LD_LIBRARY_PATH: /usr/local/lib
+      LL_LIBLANGUAGE_TAG: v0.6.0
+      LL_DATA_TAG: data-2026.12.6-lt68
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build pkg-config git python3 curl \
+            libpcre2-dev libxml2-dev zlib1g-dev libhunspell-dev \
+            libgtk-4-dev libgtksourceview-5-dev \
+            xvfb dbus-daemon
+
+      - name: Build liblanguage 0.6.0
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch "$LL_LIBLANGUAGE_TAG" \
+            https://github.com/liblanguage/liblanguage.git "$RUNNER_TEMP/liblanguage"
+          git clone --depth 1 --branch "$LL_DATA_TAG" \
+            https://github.com/liblanguage/liblanguage-data.git "$RUNNER_TEMP/liblanguage-data"
+          python3 "$RUNNER_TEMP/liblanguage/scripts/fetch_data.py" \
+            --repo "$RUNNER_TEMP/liblanguage-data" \
+            --dest "$RUNNER_TEMP/liblanguage/data" --force
+          cmake -S "$RUNNER_TEMP/liblanguage" -B "$RUNNER_TEMP/liblanguage/build" \
+            -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX=/usr/local -DCMAKE_INSTALL_LIBDIR=lib \
+            -DLL_DATA_DIR=/usr/local/share/liblanguage/es \
+            -DLL_DATA_ROOT=/usr/local/share/liblanguage
+          cmake --build "$RUNNER_TEMP/liblanguage/build" -j"$(nproc)"
+          sudo cmake --install "$RUNNER_TEMP/liblanguage/build"
+          sudo ldconfig
+
+      - name: Build Bintana with liblanguage
+        run: |
+          set -euo pipefail
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo 2>&1 | tee cmake.log
+          grep -q "liblanguage 0.6.0: Spell and the editors' underlines" cmake.log
+          cmake --build build -j"$(nproc)"
+
+      - name: Fetch the Spanish grammar bundle
+        run: |
+          mkdir -p "$RUNNER_TEMP/liblanguage-pack/liblanguage"
+          curl -fsSL \
+            "https://github.com/liblanguage/liblanguage/releases/download/$LL_LIBLANGUAGE_TAG/es.llpack" \
+            -o "$RUNNER_TEMP/liblanguage-pack/liblanguage/es.llpack"
+
+      - name: Spell on dictionaries and a personal word list
+        env:
+          XDG_DATA_HOME: ${{ runner.temp }}/liblanguage-pack
+        run: ./tests/spell.sh
+
+      - name: Spell and Grammar in both editors
+        run: |
+          ./tests/run.sh widgets =Spell
+          ./tests/run.sh widgets =Grammar
+
   # A third job, and the only one that proves the optional half of an optional
   # dependency: `Terminal` without VTE. Nothing else can -- the two jobs above
   # both have it, so every `#else` in bta_terminal.c is dead code there, and the
@@ -688,11 +759,11 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')))
     runs-on: ubuntu-24.04
 
-    # A release asset waits for the suite, the sanitizer and the submodule pin:
-    # a tag that fails any of them publishes nothing. The local release tool
-    # runs the same gate before it tags; this is the one that cannot be skipped
-    # with `--quick`.
-    needs: [test, sanitizer, pin]
+    # A release asset waits for the suite, the sanitizer, Spell and the
+    # submodule pin: a tag that fails any of them publishes nothing. The local
+    # release tool runs the same gate before it tags; this is the one that
+    # cannot be skipped with `--quick`.
+    needs: [spell, test, sanitizer, pin]
 
     # The default token is read-only on a new repository, and `gh release
     # create` needs to write. Only this job asks for it.
@@ -969,7 +1040,7 @@ jobs:
   # gated job.
   windows-package:
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')))
-    needs: [test, sanitizer, pin, windows]
+    needs: [spell, test, sanitizer, pin, windows]
     runs-on: windows-latest
 
     defaults:
