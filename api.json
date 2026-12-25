@@ -9239,6 +9239,11 @@
       ],
       "Events": [
         {
+          "Name": "Moved",
+          "Signature": "(position)",
+          "Doc": "the divider moved, by dragging it or assigning `Position`. The number is the new value in pixels from the start of the axis, the same `Position` reads afterwards; after a drag the last `Moved` is where the divider was left"
+        },
+        {
           "Name": "MouseDown",
           "Signature": "(x, y, button, ctrl, shift)",
           "Doc": "coordinates are relative to the widget"

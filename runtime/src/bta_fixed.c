@@ -89,6 +89,33 @@ static BtaFixedLayout *layout_of(GtkWidget *widget)
  * here has to know which is which. That is what keeps a window with a
  * stretching control in it from having its design size as a hard minimum.
  */
+static void anchor_axis(BtaAlign align, int slack, int declared, int floor,
+                        int *pos, int *size);
+
+/*
+ * **A height-for-width child is measured at the width the layout will give it.**
+ * A wrapping `Flow` in an `Expander`'s fixed slot is the case: asking it for
+ * its height with no width asks for a shape that does not exist yet, and the
+ * Expander then takes only that stale minimum. `for_size` is the width GTK
+ * offers this surface when it measures it vertically; the child's width is the
+ * one `allocate` will give the child in that width -- declared or its own
+ * floor, `Fill` adding the slack -- and its height is measured against that.
+ */
+static GtkSizeRequestMode bta_fixed_layout_get_request_mode(GtkLayoutManager *manager,
+                                                            GtkWidget *widget)
+{
+    (void)manager;
+
+    for (GtkWidget *c = gtk_widget_get_first_child(widget); c;
+         c = gtk_widget_get_next_sibling(c)) {
+        if (!gtk_widget_should_layout(c))
+            continue;
+        if (gtk_widget_get_request_mode(c) == GTK_SIZE_REQUEST_HEIGHT_FOR_WIDTH)
+            return GTK_SIZE_REQUEST_HEIGHT_FOR_WIDTH;
+    }
+    return GTK_SIZE_REQUEST_CONSTANT_SIZE;
+}
+
 static void bta_fixed_layout_measure(GtkLayoutManager *manager, GtkWidget *widget,
                                      GtkOrientation orientation,
                                      int for_size, int *minimum, int *natural,
@@ -114,13 +141,28 @@ static void bta_fixed_layout_measure(GtkLayoutManager *manager, GtkWidget *widge
         if (!gtk_widget_should_layout(c))
             continue;
 
-        int child_min = 0;
-        gtk_widget_measure(c, orientation, -1, &child_min, NULL, NULL, NULL);
-
         BtaWidget *cw  = g_object_get_data(G_OBJECT(c), BTA_WIDGET_QUARK);
-        int offset     = !cw ? 0 : (horiz ? cw->x : cw->y);
-        int declared   = !cw ? 0 : (horiz ? cw->w : cw->h);
-        BtaAlign align = !cw ? BTA_ALIGN_START : (horiz ? cw->halign : cw->valign);
+        int        offset = !cw ? 0 : (horiz ? cw->x : cw->y);
+        int        declared = !cw ? 0 : (horiz ? cw->w : cw->h);
+        BtaAlign   align = !cw ? BTA_ALIGN_START : (horiz ? cw->halign : cw->valign);
+        int        child_for = -1;
+
+        if (!horiz && for_size > 0) {
+            int      floor_w = 0, x = 0, width = 0;
+            int      cw_w    = !cw ? 0 : cw->w;
+            BtaAlign halign  = !cw ? BTA_ALIGN_START : cw->halign;
+
+            gtk_widget_measure(c, GTK_ORIENTATION_HORIZONTAL, -1,
+                               &floor_w, NULL, NULL, NULL);
+            int slack = self->anchored && self->design_w > 0
+                      ? for_size - self->design_w : 0;
+            anchor_axis(halign, slack, cw_w, floor_w, &x, &width);
+            if (width > 0)
+                child_for = width;
+        }
+
+        int child_min = 0;
+        gtk_widget_measure(c, orientation, child_for, &child_min, NULL, NULL, NULL);
 
         /*
          * A stretched control was drawn with a gap on the far side too, and
@@ -520,6 +562,7 @@ static void bta_fixed_layout_class_init(BtaFixedLayoutClass *klass)
 {
     GtkLayoutManagerClass *lm = GTK_LAYOUT_MANAGER_CLASS(klass);
 
+    lm->get_request_mode = bta_fixed_layout_get_request_mode;
     lm->measure  = bta_fixed_layout_measure;
     lm->allocate = bta_fixed_layout_allocate;
 }

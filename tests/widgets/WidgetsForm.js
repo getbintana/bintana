@@ -830,7 +830,7 @@ const TESTS = [
      * the note below. */
     "DefaultButton", "ActivatesDefault", "Direction", "TabOrder", "Completion", "EventNames", "WindowState", "Frameless", "FormMargin", "HideOnClose", "Remember", "FormKeepalive", "PointerEvents", "On", "Field", "Separator",     "TableView", "TableBatch", "TableTree", "TableTreeColumn", "TableTreeMulti", "TableReorder", "TableOnDemand", "TableFilter", "TableFilterAsks", "TableSort", "TableHeaderMenu", "TableColumnVisible", "TableGeometry", "TableEditors", "TableCell", "TableCellHow", "TableIcon", "TableProse",
     "Arrangement", "Orientation", "Boxes", "Stacking", "Splits",
-    "Expand", "Spacing", "Designing", "CurrentPending", "IndexPending", "PageAt", "Scrolling", "FollowFocus", "FillScroll", "FileInfo", "FileWatch", "DesktopShortcut", "Bitmap", "Picture", "Media", "MediaAttach", "MediaStoppedEarly", "SmallOnes", "PropertyGrid", "Scrollbars", "Expander", "SourceEditor", "Format", "Diagnostics", "TextEditor", "Spell", "Grammar", "EditorScroll", "CursorBounds", "EditorAlignment", "PositionAt", "EditorMarks", "Allocated", "Capture", "ClientBounds", "EditorReveal", "Search", "Tree", "TreeIcons", "TreeExpand", "TreeFill", "RowRepaints", "ListsFilled",
+    "Expand", "Spacing", "Designing", "CurrentPending", "IndexPending", "PageAt", "Scrolling", "FollowFocus", "FillScroll", "FileInfo", "FileWatch", "DesktopShortcut", "Bitmap", "Picture", "Media", "MediaAttach", "MediaStoppedEarly", "SmallOnes", "PropertyGrid", "Scrollbars", "Expander", "FlowHeight", "SourceEditor", "Format", "Diagnostics", "TextEditor", "Spell", "Grammar", "EditorScroll", "CursorBounds", "EditorAlignment", "PositionAt", "EditorMarks", "Allocated", "Capture", "ClientBounds", "EditorReveal", "Search", "Tree", "TreeIcons", "TreeExpand", "TreeFill", "RowRepaints", "ListsFilled",
     "CloseVeto",
     "ContextMenu", "Combo", "Spin", "Focus", "Cursor", "Theme", "ThemeWindows", "ThemeForced", "LoadQuiet", "WindowEvents", "MouseCancel", "LongPress", "Gestures", "Record", "Nested", "Database", "DatabaseCursor", "DatabaseOdbc", "Action", "Groups",
     "Toggle", "Switch", "Progress", "Slider", "DecimalBox", "DecimalBoxShown", "Date", "Calendar", "Drawing", "PrintPreview", "Pdf", "Metrics", "Library", "Plugin", "ListMulti", "MenuState", "MenuVisible", "HandlerRemakes",
@@ -1862,8 +1862,16 @@ class WidgetsForm extends Form {
 
     testSplits() {
         eq("Position from .form", this.Split1.Position, 200);
+        const moved = [];
+        this.Split1.On("Moved", (position) => moved.push(position));
         this.Split1.Position = 150;
         eq("Position round-trip", this.Split1.Position, 150);
+        eq("moving the divider raises Moved with the new position", moved.join(), "150");
+        this.Split1.Position = 150;
+        eq("and assigning where it already is raises nothing else", moved.join(), "150");
+        this.Split1.Position = 180;
+        eq("and the next move carries its own", moved.join(), "150,180");
+        this.Split1.On("Moved", null);
 
         const s = new Split();
         s.Add(new Button());
@@ -9330,6 +9338,88 @@ export class F extends Form {
         eq("its caption is prose", JSON.stringify(ex.TextProperties()),
            JSON.stringify(["Text", "Tooltip", "AccessibleName", "AccessibleDescription"]));
         ex.Delete();
+    }
+
+    /*
+     * **A Flow inside an Expander's fixed slot takes the height it wraps into at
+     * the width it is given**, and the Expander takes that height with it -- no
+     * post-layout measurement, no caption constant, and no stale height when
+     * the width changes or the caption folds it. The slot is a `BtaFixed`; its
+     * vertical measure asks a child at the width allocation gives it, as GTK's
+     * height-for-width contract says.
+     */
+    testFlowHeight() {
+        const win = new ShrinkForm();
+        win.Resize(320, 420);
+
+        const panel = new Panel();
+        panel.X = 0; panel.Y = 0; panel.Width = 320; panel.Height = 420;
+        panel.HAlign = "Fill"; panel.VAlign = "Fill";
+        win.Add(panel);
+
+        const section = new Expander();
+        section.Text = "Calculator";
+        section.X = 0; section.Y = 0; section.Width = 300; section.Height = 0;
+        section.HAlign = "Fill";
+        section.Expanded = true;
+        panel.Add(section);
+
+        const flow = new Flow();
+        flow.ColumnSpacing = 2;
+        flow.RowSpacing = 2;
+        flow.Homogeneous = true;
+        flow.Width = 300;
+        flow.HAlign = "Fill";
+        for (let i = 0; i < 12; i++) {
+            const b = new Button();
+            b.Text = `${i}`;
+            b.Width = 50;
+            b.Height = 30;
+            flow.Add(b);
+        }
+        section.Add(flow);
+        win.Show();
+
+        until("the flow wraps inside its expander",
+              () => section.Bounds().Height > 60 && flow.Bounds().Height > 60, () => {
+            const narrowHeight  = flow.Bounds().Height;
+            const narrowSection = section.Bounds().Height;
+            const narrowInside  = flow.Bounds(section);
+
+            check("the expander takes the height the flow wrapped into",
+                  narrowSection >= narrowInside.Y + narrowInside.Height &&
+                  narrowSection - (narrowInside.Y + narrowInside.Height) <= 4,
+                  `section ${narrowSection}, flow ${narrowInside.Y}+${narrowInside.Height}`);
+            eq("and the flow has the width it was given", flow.Bounds().Width, 300);
+
+            win.Resize(620, 420);
+            until("the wider window reflows the flow",
+                  () => flow.Bounds().Width > 300 && flow.Bounds().Height < narrowHeight, () => {
+                const wideHeight  = flow.Bounds().Height;
+                const wideSection = section.Bounds().Height;
+                const wideInside  = flow.Bounds(section);
+
+                check("the wider flow wraps into fewer rows",
+                      wideHeight < narrowHeight, `${wideHeight} against ${narrowHeight}`);
+                check("and the expander shrinks to that height",
+                      Math.abs(wideSection - (wideInside.Y + wideInside.Height)) <= 4,
+                      `section ${wideSection}, flow ${wideInside.Y}+${wideInside.Height}`);
+                eq("with the width the wider window gave it", flow.Bounds().Width, 600);
+
+                section.Expanded = false;
+                until("folding takes the flow's height back",
+                      () => section.Bounds().Height < wideSection, () => {
+                    const folded = section.Bounds().Height;
+                    check("the folded expander is only its caption", folded < 60, `${folded}`);
+
+                    section.Expanded = true;
+                    until("unfolding wraps it again",
+                          () => section.Bounds().Height === wideSection, () => {
+                        win.Close();
+                    });
+                });
+            });
+        });
     }
 
     /* --- the room between things, and who takes it ------------------------

@@ -14,8 +14,6 @@ in the same form.
 
 | Issue | The missing capability |
 |---|---|
-| [ISSUE-fixed-height-for-width.md](ISSUE-fixed-height-for-width.md) | A Fixed slot (an `Expander`'s, a `Frame`'s) does not ask a child for its height-for-width, so a wrapping `Flow` gets the wrong height |
-| [ISSUE-split-divider-moved.md](ISSUE-split-divider-moved.md) | A `Split` does not report its divider moving; a drag has no event, so the application polls `Position` |
 | [ISSUE-appimage-packaging.md](ISSUE-appimage-packaging.md) | No AppImage, no deb or rpm, no signing, no updates |
 
 ## Upstream
@@ -50,8 +48,8 @@ who did not have it yet, in the directory of things that are missing. **An
 upstream issue is not answered by a workaround**: it stays until the dependency
 fixes it, because deleting it would hide the reason the workaround exists.
 
-Forty-eight runtime issues have left this directory, answering forty-nine gaps —
-forty-three filled, two refused, three that were never missing, and one that is
+Fifty runtime issues have left this directory, answering fifty-one gaps —
+forty-five filled, two refused, three that were never missing, and one that is
 now a plan ([`postgres-plan.md`](../plans/postgres-plan.md), not yet built).
 Filled: a drawing that could not carry an image, text that could not be measured outside a `Draw`, a
 document that could only leave as one PNG per page, a program that had to run

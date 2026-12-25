@@ -160,6 +160,13 @@ three controls, a handler, a run -- and what got in the way.
   so a page that needs a scroll puts a `Scroller` around it -- one for the
   page, not one per section. The IDE's palette and the factory's gallery are
   wrapped that way; the forms that only need the wrap are lighter for it.
+- **A `Flow` inside an `Expander` or `Frame` sizes it to the height it wraps
+  into at the width it is given**, and follows when that width changes or the
+  caption folds. The slot measures a height-for-width child at its allocated
+  width, as GTK's own boxes do; there is no `Bounds()` pass or caption constant.
+- **`Split.Moved(position)` reports the divider moving** as the person drags it
+  or `Position` is assigned, with the new position in pixels from the start of
+  the axis; the last one after a drag is where it was left.
 - **A workbook can be read.** `Xlsx.Read(path)`, `Xlsx.ReadSheet(path, which)` and
   `Xlsx.Sheets(path)` are the other half of the library that wrote `.xlsx`: every
   sheet in the workbook's order, **a cell as the value the file holds** -- text as a

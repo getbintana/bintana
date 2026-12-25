@@ -57,10 +57,23 @@ static JSValue split_set_arrangement(JSContext *ctx, JSValueConst this_val,
     return JS_UNDEFINED;
 }
 
+static void on_split_position(GObject *obj, GParamSpec *pspec, gpointer user_data)
+{
+    BtaWidget *w = user_data;
+
+    (void)obj; (void)pspec;
+    JSValue arg = JS_NewInt32(w->ctx, gtk_paned_get_position(GTK_PANED(w->gtk)));
+    bta_emit(w, "Moved", 1, &arg);
+    JS_FreeValue(w->ctx, arg);
+}
+
 static void build_split(BtaWidget *w)
 {
     w->gtk  = gtk_paned_new(GTK_ORIENTATION_HORIZONTAL);
     w->slot = w->gtk;
+
+    g_signal_connect(w->gtk, "notify::position",
+                     G_CALLBACK(on_split_position), w);
 
     /*
      * Neither half may be squeezed below what it needs, which GTK's own default
@@ -1962,7 +1975,13 @@ static const JSCFunctionListEntry grid_props[] = {
 void bta_layout_register(void)
 {
     const BtaClass rows[] = {
-        BTA_CLASS_ENUM("Split", "Container", build_split, split_props, false, split_options, NULL),
+        /* Moved(position)
+         *   the divider moved, by dragging it or assigning `Position`. The
+         *   number is the new value in pixels from the start of the axis, the
+         *   same `Position` reads afterwards; after a drag the last `Moved` is
+         *   where the divider was left
+         */
+        BTA_CLASS_ENUM("Split", "Container", build_split, split_props, false, split_options, "Moved"),
         /* A frame's Text is the caption drawn into its border. */
         BTA_CLASS_TEXT("Frame",  "Container", build_frame,  frame_props, false, "Text", NULL),
         /* And an expander's is the caption one presses to fold it. */

@@ -119,6 +119,23 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   real allocation otherwise; code that resizes a surface that declared nothing
   before it has ever been allocated is setting the design size, not resizing
   anything.
+- **A `BtaFixed` asks a height-for-width child for its height at the width it
+  will be given** (2026-12-25). Without it `GtkExpander` and `GtkFrame` measured
+  the slot vertically at `for_size = -1`, so a wrapping `Flow` inside an
+  `Expander` was allocated its wrapped height while the Expander kept the much
+  smaller one-row minimum and the Flow drew past it; the workaround measured
+  `Flow.Bounds().Height` after layout and assigned `Expander.Height` with a
+  caption constant. `bta_fixed_layout_get_request_mode` answers
+  `HEIGHT_FOR_WIDTH` when a child does; the vertical measure computes the width
+  that `allocate` will give each child (declared width or its floor, `HAlign:
+  Fill` adding the surface slack) and measures the child's height at that width.
+  Measured with 12 50x30 buttons in a homogeneous `Flow` 280 wide inside an
+  `Expander` 280 wide: old height **59 px**, now **143 = 19 caption + 124 flow**;
+  resized to 500 wide the flow is **82** and the section **101**; folded the
+  section is **19**. `tests/widgets`' `FlowHeight` asserts the section matches
+  the flow at both widths and after folding. A `Flow` still needs its width
+  (`Width`/`HAlign: Fill` or a box) to wrap; a code-added one with neither has
+  only its floor width, as every control in a `Fixed`.
 - **A `Split` used to let a window be made smaller than its own contents**, and
   the symptom is overlap rather than clipping: GTK's paned defaults to
   `shrink-*-child = TRUE`, so it reports a minimum of nothing and the halves are
@@ -612,6 +629,12 @@ is drawn.
   stays where it was left -- `Position` is where it *starts*, not where it
   returns to. `Grows` decides who takes new room, and neither of them undoes a
   drag.
+- **`Split.Moved(position)` is GTK's `notify::position`** (`build_split`
+  connects it): a drag emits it as the divider moves, assigning `Position`
+  emits it too, and assigning the value it already has emits nothing. The
+  argument is `gtk_paned_get_position`, the number `Position` reads back; after
+  a drag the last one is where the divider stayed. `tests/widgets`' `Splits`
+  asserts the event, the unchanged value and the next position.
 - **A `Button`'s natural size is its label and nothing else** -- 33x24 for
   `"Save"`, in a box and in a `Fixed` alike, and `GTK_THEME=Adwaita` changes
   nothing. A row of buttons laid out by a box therefore wants a declared `Width`
