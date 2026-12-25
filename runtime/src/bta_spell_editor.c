@@ -672,6 +672,13 @@ void bta_spell_editor_set_language(BtaWidget *w, const char *language)
         return;
     g_free(tagger->language);
     tagger->language = g_strdup(view_language(w->inner));
+    /* What was underlined and opened came from the other language. */
+    tagger->serial++;
+    if (tagger->word_tag != NULL)
+        clear_tag(tagger, tagger->word_tag);
+    if (tagger->sentence_tag != NULL)
+        clear_tag(tagger, tagger->sentence_tag);
+    g_clear_pointer(&tagger->issues, g_array_unref);
     job_cancel(tagger);
     schedule_words(tagger, 0);
     schedule_sentences(tagger, 0);

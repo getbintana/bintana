@@ -245,6 +245,12 @@ static void write_lock(void)
     (void)g_atomic_int_dec_and_test(&writers);
 }
 
+static gint word_compare(gconstpointer a, gconstpointer b, gpointer data)
+{
+    (void)data;
+    return strcmp(a, b);
+}
+
 /* The person's words, one file for every language and every program that uses
  * it: they are mostly names. The first time it takes the ones that Enchant
  * keeps, which are where `Add` wrote before; Enchant's files stay. */
@@ -260,8 +266,7 @@ static char *personal_open(void)
                      ? NULL : g_dir_open(from, 0, NULL);
 
     if (dir != NULL) {
-        GTree      *words = g_tree_new_full((GCompareDataFunc)(void (*)(void))strcmp,
-                                            NULL, g_free, NULL);
+        GTree      *words = g_tree_new_full(word_compare, NULL, g_free, NULL);
         GString    *out   = g_string_new(NULL);
         const char *name;
 
@@ -667,10 +672,14 @@ char *bta_spell_learn(const char *code, const char *word, bool forever)
     language = acquire(code, false, &why);
     if (language == NULL)
         return why;
-    g_rw_lock_reader_unlock(&lock);   /* it stays: none is ever unloaded */
-    if (language->speller == NULL)
+    if (language->speller == NULL) {
+        g_rw_lock_reader_unlock(&lock);
         return NULL;
+    }
+    g_rw_lock_reader_unlock(&lock);   /* it stays: none is ever unloaded */
 
+    /* `closing` is set before cleanup takes the writer lock; if cleanup got it
+     * first, `language` is gone and is not looked at again. */
     write_lock();
     if (g_atomic_int_get(&closing)) {
         status = LL_OK;
@@ -1161,12 +1170,12 @@ static JSValue spell_languages(JSContext *ctx, JSValueConst this_val,
     size_t           count = 0;
 
     (void)this_val; (void)argc; (void)argv;
+    if (catalogue != NULL)
+        ll_engine_available_count(catalogue, &count);
     /* The one in use is not always one of the machine's own rows: a desktop in
      * es_AR with only the data of es uses it as es_AR. */
-    if (used != NULL && find_language(used, &info)) {
+    if (used != NULL && find_language(used, &info))
         row_add(rows, &info);
-        ll_engine_available_count(catalogue, &count);
-    }
     for (size_t i = 0; i < count; i++) {
         info = (ll_language_info)LL_LANGUAGE_INFO_INIT;
         /* Another thread may have made a shorter list meanwhile. */
