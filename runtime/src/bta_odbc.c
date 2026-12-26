@@ -838,6 +838,23 @@ static bool ran(SQLRETURN r)
     return SQL_SUCCEEDED(r) || r == SQL_NO_DATA;
 }
 
+/* A statement or a table's name, or NULL with an exception pending: they reach
+ * the driver up to the first NUL, so one that holds a NUL would run as its
+ * beginning. A value holds one like any other character. */
+static const char *sql_text(JSContext *ctx, JSValueConst v)
+{
+    size_t      len;
+    const char *s = JS_ToCStringLen(ctx, &len, v);
+
+    if (s && strlen(s) != len) {
+        JS_FreeCString(ctx, s);
+        JS_ThrowTypeError(ctx, "a NUL character would end the SQL there -- a "
+                               "text that holds one goes in as a parameter");
+        return NULL;
+    }
+    return s;
+}
+
 /*
  * Prepared, counted, bound and executed. The count is the driver's
  * (`SQLNumParams`): three values for four `?` would run and answer about a
@@ -847,7 +864,7 @@ static bool ran(SQLRETURN r)
 static bool stmt_run(JSContext *ctx, SQLHSTMT st, JSValueConst sqlv,
                      OdbcParam *p, uint32_t n)
 {
-    const char *sql = JS_ToCString(ctx, sqlv);
+    const char *sql = sql_text(ctx, sqlv);
     if (!sql)
         return false;
     BtaOdbcChar *in = odbc_in(sql);
@@ -1031,11 +1048,28 @@ static JSValue column_text(JSContext *ctx, SQLHSTMT st, SQLUSMALLINT col)
     if (!all)
         return null ? JS_NULL : JS_EXCEPTION;
 
-    char *u = odbc_out((const BtaOdbcChar *)all->data,
-                       (gssize)(all->len / sizeof(BtaOdbcChar)));
+    /* Between its NULs, which are characters of the text: both conversions
+     * take one for the end or for a mistake. */
+    const BtaOdbcChar *at    = (const BtaOdbcChar *)all->data;
+    size_t             left  = all->len / sizeof(BtaOdbcChar);
+    GString           *whole = g_string_new(NULL);
+
+    for (;;) {
+        size_t n = 0;
+        while (n < left && at[n])
+            n++;
+        char *u = odbc_out(at, (gssize)n);
+        g_string_append(whole, u);
+        g_free(u);
+        if (n == left)
+            break;
+        g_string_append_c(whole, '\0');
+        at   += n + 1;
+        left -= n + 1;
+    }
     g_byte_array_unref(all);
-    JSValue v = JS_NewString(ctx, u);
-    g_free(u);
+    JSValue v = JS_NewStringLen(ctx, whole->str, whole->len);
+    g_string_free(whole, TRUE);
     return v;
 }
 
@@ -1301,7 +1335,7 @@ static JSValue script_body(JSContext *ctx, JSValueConst this_val,
     if (argc < 1 || !JS_IsString(argv[0]))
         return JS_ThrowTypeError(ctx, "this takes a statement");
 
-    const char *sql = JS_ToCString(ctx, argv[0]);
+    const char *sql = sql_text(ctx, argv[0]);
     if (!sql)
         return JS_EXCEPTION;
     BtaOdbcChar *in = odbc_in(sql);
@@ -1460,7 +1494,7 @@ static JSValue odbc_columns(JSContext *ctx, JSValueConst this_val,
     if (argc < 1 || !JS_IsString(argv[0]))
         return JS_ThrowTypeError(ctx, "Columns expects the name of a table");
 
-    const char *table = JS_ToCString(ctx, argv[0]);
+    const char *table = sql_text(ctx, argv[0]);
     if (!table)
         return JS_EXCEPTION;
 

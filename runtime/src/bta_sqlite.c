@@ -598,10 +598,12 @@ static bool bind_one(JSContext *ctx, sqlite3_stmt *st, int at, JSValueConst v)
     }
 
     if (JS_IsString(v)) {
-        const char *s = JS_ToCString(ctx, v);
+        size_t      len;
+        const char *s = JS_ToCStringLen(ctx, &len, v);
         if (!s)
             return false;
-        int rc = sqlite3_bind_text(st, at, s, -1, SQLITE_TRANSIENT);
+        /* With its length: -1 is "up to the first NUL", which cut the rest. */
+        int rc = sqlite3_bind_text64(st, at, s, len, SQLITE_TRANSIENT, SQLITE_UTF8);
         JS_FreeCString(ctx, s);
         return bind_ok(ctx, st, rc, at);
     }
@@ -672,14 +674,44 @@ static bool bind_params(JSContext *ctx, sqlite3_stmt *st, JSValueConst params,
     return true;
 }
 
+/*
+ * A statement or a name as sqlite takes one, or NULL with an exception pending.
+ *
+ * It is a C string there, so a NUL in it would end it: `DELETE FROM t\0 WHERE ...`
+ * ran as `DELETE FROM t`.  A *value* holds one like any other character and is
+ * bound with its length.
+ */
+static const char *sql_text(JSContext *ctx, JSValueConst v)
+{
+    size_t      len;
+    const char *s = JS_ToCStringLen(ctx, &len, v);
+
+    if (s && strlen(s) != len) {
+        JS_FreeCString(ctx, s);
+        JS_ThrowTypeError(ctx, "a NUL character would end the SQL there -- a "
+                               "text that holds one goes in as a parameter");
+        return NULL;
+    }
+    return s;
+}
+
+/* A string column whole: sqlite counts its bytes, and a NUL is one of them.
+ * The text is asked for before its length, as a blob is below. */
+static JSValue column_text(JSContext *ctx, sqlite3_stmt *st, int i)
+{
+    const unsigned char *s   = sqlite3_column_text(st, i);
+    int                  len = sqlite3_column_bytes(st, i);
+
+    return JS_NewStringLen(ctx, s ? (const char *)s : "", s && len > 0 ? (size_t)len : 0);
+}
+
 /* One text column of a statement of our own, where a NULL is not expected but
  * `JS_NewString(NULL)` would be a dereference rather than a wrong answer.  A
  * column with no declared type is `''` and not NULL, which is the case this is
  * really about. */
 static JSValue text_at(JSContext *ctx, sqlite3_stmt *st, int at)
 {
-    const unsigned char *s = sqlite3_column_text(st, at);
-    return JS_NewString(ctx, s ? (const char *)s : "");
+    return column_text(ctx, st, at);
 }
 
 /* -------------------------------------------------------------------- rows */
@@ -700,10 +732,8 @@ static JSValue column_value(JSContext *ctx, sqlite3_stmt *st, int i)
     case SQLITE_FLOAT:
         return JS_NewFloat64(ctx, sqlite3_column_double(st, i));
 
-    case SQLITE_TEXT: {
-        const unsigned char *s = sqlite3_column_text(st, i);
-        return JS_NewString(ctx, s ? (const char *)s : "");
-    }
+    case SQLITE_TEXT:
+        return column_text(ctx, st, i);
 
     default: {
         /*
@@ -798,7 +828,7 @@ static JSValue conn_query(JSContext *ctx, JSValueConst this_val,
     if (argc < 1)
         return JS_ThrowTypeError(ctx, "this takes a statement");
 
-    const char *sql = JS_ToCString(ctx, argv[0]);
+    const char *sql = sql_text(ctx, argv[0]);
     if (!sql)
         return JS_EXCEPTION;
 
@@ -873,7 +903,7 @@ static JSValue conn_each(JSContext *ctx, JSValueConst this_val,
         return JS_ThrowTypeError(ctx, "Each(sql, [params], fn): fn is called "
                                       "with each row");
 
-    const char *sql = JS_ToCString(ctx, argv[0]);
+    const char *sql = sql_text(ctx, argv[0]);
     if (!sql)
         return JS_EXCEPTION;
 
@@ -955,7 +985,7 @@ static JSValue conn_execute(JSContext *ctx, JSValueConst this_val,
     if (argc < 1)
         return JS_ThrowTypeError(ctx, "this takes a statement");
 
-    const char *sql = JS_ToCString(ctx, argv[0]);
+    const char *sql = sql_text(ctx, argv[0]);
     if (!sql)
         return JS_EXCEPTION;
 
@@ -1023,7 +1053,7 @@ static JSValue conn_script(JSContext *ctx, JSValueConst this_val,
     if (argc < 1)
         return JS_ThrowTypeError(ctx, "this takes a statement");
 
-    const char *sql = JS_ToCString(ctx, argv[0]);
+    const char *sql = sql_text(ctx, argv[0]);
     if (!sql)
         return JS_EXCEPTION;
 
@@ -1171,7 +1201,7 @@ static JSValue conn_columns(JSContext *ctx, JSValueConst this_val,
     if (argc < 1)
         return JS_ThrowTypeError(ctx, "Columns expects the name of a table");
 
-    const char *table = JS_ToCString(ctx, argv[0]);
+    const char *table = sql_text(ctx, argv[0]);
     if (!table)
         return JS_EXCEPTION;
 

@@ -603,6 +603,16 @@ text cannot be modelled beside its attributes (`<guid isPermaLink>`), and
   Rails'. `Table` refuses a decimal field over any column whose affinity is not
   TEXT, judged by `sqliteAffinity` in rad.js, which is sqlite's own five rules in
   sqlite's own order.
+- **A text has a length, and a C string is not it.** sqlite was handed `-1` and
+  read with `JS_NewString`, so a text stopped at its first NUL both ways: a row
+  somebody else had stored whole was read short, edited and saved short.
+  `sqlite3_bind_text64` takes the length and `sqlite3_column_bytes`, asked for
+  *after* the text, answers it. ODBC bound it right and read it wrong:
+  `g_utf8_make_valid` turns a NUL into U+FFFD, so `column_text` converts what is
+  between them. No driver here can test that half (sqliteodbc itself answers the
+  short length, PostgreSQL refuses a NUL); it was measured with an `LD_PRELOAD`
+  over `SQLGetData`. **In the statement a NUL is refused** (`sql_text`): `DELETE
+  FROM t\0 WHERE ...` ran as `DELETE FROM t`.
 - **The driver binds a `Decimal` as its own exact text, and what the column does
   with that text is affinity -- which the driver cannot see.** Into TEXT it stays
   exact; into a numeric column sqlite converts it to a REAL and the scale is

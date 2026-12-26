@@ -266,6 +266,18 @@ function statements(sqlite, dir) {
         check("bytes longer than one read come back whole", back.b.Equals(big),
               `${back.b.Length} bytes`);
 
+        /* A NUL is a character of a value and ends a statement. Reading one back
+         * is not asked: sqliteodbc itself answers a length of 2 for this text. */
+        const nul = "ab\u0000cd";
+        db.Execute("INSERT INTO t (id, name) VALUES (?, ?)", [4, nul]);
+        const cut = db.Query("SELECT length(CAST(name AS BLOB)) AS n FROM t WHERE id = 4")[0];
+        check("a text with a NUL is stored whole", Number(cut.n) === 5, cut.n);
+        const ended = caught(() => db.Execute("DELETE FROM t\u0000 WHERE id = 4"));
+        check("a statement with one is refused", ended && ended.message.includes("NUL"),
+              ended && ended.message);
+        check("...and does not run up to it", Number(db.Query("SELECT count(*) AS n FROM t")[0].n) > 1);
+        db.Execute("DELETE FROM t WHERE id = 4");
+
         done = db.Execute("UPDATE t SET name = ? WHERE id = ?", ["x", 99]);
         check("an UPDATE that matched nothing is Changes 0, not an error", done.Changes === 0,
               JSON.stringify(done));

@@ -4925,6 +4925,46 @@ class Form1 extends Form {
         check("a BLOB comes back as Bytes", dead instanceof Bytes, `${dead}`);
         eq("byte for byte", dead.ToHex(), "deadbeef");
 
+
+        /*
+         * **A text is as long as it is and not as far as its first NUL.** It
+         * was bound and read as a C string, so a row somebody else had written
+         * whole was read short, edited and saved short.
+         */
+        db.Script("CREATE TABLE nul (Code TEXT PRIMARY KEY, What TEXT)");
+        const NUL = "ab\u0000cd";
+        const width = (code) => db.Query(
+            "SELECT length(CAST(What AS BLOB)) AS n FROM nul WHERE Code = ?", [code])[0].n;
+        db.Execute("INSERT INTO nul VALUES ('mine', ?)", [NUL]);
+        db.Execute("INSERT INTO nul VALUES ('theirs', 'ab' || char(0) || 'cd')");
+        eq("a text with a NUL is stored whole", width("mine"), 5);
+        eq("...and one stored by somebody else is read whole",
+           db.Query("SELECT What FROM nul WHERE Code = 'theirs'")[0].What, NUL);
+        const nuls = db.Table("nul", Coded), theirs = nuls.Find("theirs");
+        theirs.What = `${theirs.What}!`;
+        nuls.Save(theirs);
+        eq("...so editing that row loses nothing", width("theirs"), 6);
+        eq("...and what differs after the NUL is another text",
+           db.Query("SELECT Code FROM nul WHERE What = ?", ["ab\u0000zz"]).length, 0);
+        eq("a NUL first is not an empty text", `${db.Query(
+            "SELECT ? AS t", ["\u0000x"])[0].t.length}`, "2");
+        eq("and an empty one is still a text and not null",
+           db.Query("SELECT ? AS t, typeof(?) AS k", ["", ""])[0].k, "text");
+
+        /* In the statement it ends what runs, with the rest unread. */
+        for (const [what, run] of [
+            ["Query",   () => db.Query("SELECT 1 AS a\u0000 nonsense")],
+            ["Execute", () => db.Execute("DELETE FROM nul\u0000 WHERE Code = 'none'")],
+            ["Each",    () => db.Each("SELECT 1 AS a\u0000 nonsense", () => {})],
+            ["Script",  () => db.Script("DELETE FROM nul;\u0000 nonsense")],
+            ["Columns", () => db.Columns("nul\u0000x")],
+        ]) {
+            const said = refusal(run);
+            check(`${what} refuses a NUL in what it is given`,
+                  said !== null && said.includes("NUL"), `${said}`);
+        }
+        eq("...and ran none of it", db.Query("SELECT count(*) AS n FROM nul")[0].n, 2);
+
         db.Script("CREATE TABLE blobs (name TEXT, data BLOB)");
         const bin = new Bytes([0, 1, 2, 255, 0]);
         db.Execute("INSERT INTO blobs VALUES (?, ?)", ["zeros", bin]);
