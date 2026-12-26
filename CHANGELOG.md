@@ -6,6 +6,12 @@ one-page answer to *what is new since the release I have*.
 
 ## Unreleased
 
+- **`examples/editor` chooses its spelling language and turns grammar checking
+  on and off.** View › Spell language lists `Spell.Languages()` and sets
+  `Spell.Language`; View › Grammar check drives `GrammarCheck` (disabled for a
+  dictionary-only language), while Spell check keeps working separately. Both
+  switches and the language are remembered, and the selftest checks them.
+
 ## 0.5.0 — 2026-12-26
 
 [Compare with 0.4.2](https://github.com/getbintana/bintana/compare/v0.4.2...v0.5.0)

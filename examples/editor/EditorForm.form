@@ -140,6 +140,17 @@
           "check": true
         },
         {
+          "name": "MnuGrammar",
+          "text": "Grammar check",
+          "check": true
+        },
+        {
+          "name": "MnuSpellLanguage",
+          "text": "Spell language",
+          "dynamic": true,
+          "radio": true
+        },
+        {
           "separator": true
         },
         {

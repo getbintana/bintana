@@ -43,9 +43,13 @@
  *
  * `Remember: true` in the `.form` brings the window back at the size it was
  * left. The recent files and the View choices -- wrapping, line numbers, the
- * map, the colour scheme and spell check -- are `Settings`, one key each,
- * written the moment they change. Spell check is offered only when
- * `Spell.Available` says this build and this machine have a language.
+ * map, the colour scheme, spell check, grammar check and the spelling
+ * language -- are `Settings`, one key each, written the moment they change.
+ * `Spell.Languages()` lists the spelling languages; the chosen one is put in
+ * `Spell.Language`, and each editor gets it as `SpellLanguage`. Spell check is
+ * offered only when `Spell.Available` says this build and this machine have
+ * that language; grammar check needs a language whose `Grammar` is true.
+ * The syntax `Language` menu (GtkSourceView highlighting) stays separate.
  *
  *   bintana examples/editor
  *   bintana examples/editor --selftest     # opens, edits, saves, asks; exits 0
@@ -77,13 +81,24 @@ class EditorForm extends Form {
         /* The choices this machine has, asked rather than listed: a
          * language GtkSourceView was not installed with is not offered. */
         this.languages = ["", ...Src.PropertyOptions("Language")];
+        this.spellLanguages = Spell.Languages();
         this.themes    = Src.PropertyOptions("Theme");
         this.MnuLanguage.Items = this.languages.map((l) => l || Locale.Text("Plain text"));
+        this.MnuSpellLanguage.Items = this.spellLanguages.map((l) => l.Name);
         this.MnuTheme.Items    = this.themes;
 
+        /* A remembered language wins; otherwise the one Spell already uses,
+         * if it is in the list. Otherwise none until the person picks one. */
+        const saved = Settings.Get("spellLanguage", "");
+        const current = Spell.Language;
+        const language = this.spellLanguages.some((l) => l.Code === saved) ? saved
+                       : this.spellLanguages.some((l) => l.Code === current) ? current
+                       : "";
         this.view(Settings.Get("wrap", false), Settings.Get("numbers", true),
-                  Settings.Get("map", false), Settings.Get("spell", Spell.Available),
-                  Settings.Get("theme", "classic"));
+                  Settings.Get("map", false),
+                  Settings.Get("spell", this.spellLanguages.length > 0),
+                  Settings.Get("grammar", true),
+                  Settings.Get("theme", "classic"), language);
         this.showRecent();
 
         const first = this.recent.find((p) => File.Exists(p)) ||
@@ -209,10 +224,22 @@ class EditorForm extends Form {
     MnuMap_Click(on)     { Src.ShowMap = on;         this.keep("map", on); }
 
     /* `Spell.Available` is false without liblanguage or a language; the
-     * item is then disabled and the editor stays unchecked. */
+     * items are then disabled and the editor stays unchecked. */
     MnuSpell_Click(on) {
-        Src.SpellCheck = on && Spell.Available;
-        this.keep("spell", Src.SpellCheck);
+        this.wantSpell = on;
+        this.spellSwitches();
+        this.keep("spell", this.wantSpell);
+    }
+
+    MnuGrammar_Click(on) {
+        this.wantGrammar = on;
+        this.spellSwitches();
+        this.keep("grammar", this.wantGrammar);
+    }
+
+    MnuSpellLanguage_Click(index) {
+        const row = this.spellLanguages[index];
+        if (row) this.spellLanguage(row.Code, true);
     }
 
     MnuLanguage_Click(index) { this.language(this.languages[index]); }
@@ -225,14 +252,47 @@ class EditorForm extends Form {
     /* The saved choices, applied to the editor and shown in the menu.
      * Assigning a `check` or `radio` item's `Value` raises no `Click`, so
      * restoring a choice does not run the command again. */
-    view(wrap, numbers, map, spell, theme) {
+    view(wrap, numbers, map, spell, grammar, theme, language) {
         Src.Wrap = this.MnuWrap.Value = wrap;
         Src.ShowLineNumbers = this.MnuNumbers.Value = numbers;
         Src.ShowMap = this.MnuMap.Value = map;
-        this.MnuSpell.Enabled = Spell.Available;
-        Src.SpellCheck = this.MnuSpell.Value = !!(spell && Spell.Available);
+        this.wantSpell = !!spell;
+        this.wantGrammar = !!grammar;
+        this.spellLanguage(language, false);
         if (this.themes.includes(theme)) Src.Theme = theme;
         this.MnuTheme.Value = this.themes.indexOf(Src.Theme);
+    }
+
+    /* The chosen language goes into `Spell.Language` and the editor; an empty
+     * or unknown code leaves both unchecked. A menu click remembers it. */
+    spellLanguage(code, remember) {
+        const row = this.spellLanguages.find((l) => l.Code === code);
+        this.spellCode = row ? row.Code : "";
+        if (row) {
+            try {
+                if (Spell.Language !== row.Code) Spell.Language = row.Code;
+            } catch (e) {
+                this.spellCode = "";
+            }
+        }
+        Src.SpellLanguage = this.spellCode;
+        if (this.spellCode)
+            this.MnuSpellLanguage.Value = this.spellLanguages.indexOf(row);
+        this.spellSwitches();
+        if (remember) this.keep("spellLanguage", this.spellCode);
+    }
+
+    /* Both underlines follow the chosen language, the menus and the editor;
+     * the wanted flags survive switching to a language that cannot do one. */
+    spellSwitches() {
+        const row = this.spellLanguages.find((l) => l.Code === this.spellCode);
+        const spell = !!row && Spell.Available;
+        const grammar = spell && row.Grammar;
+        this.MnuSpellLanguage.Enabled = this.spellLanguages.length > 0;
+        this.MnuSpell.Enabled = spell;
+        Src.SpellCheck = this.MnuSpell.Value = !!(this.wantSpell && spell);
+        this.MnuGrammar.Enabled = grammar;
+        Src.GrammarCheck = this.MnuGrammar.Value = !!(this.wantGrammar && grammar);
     }
 
     language(id) {
@@ -373,10 +433,47 @@ class EditorForm extends Form {
         check("it opens", this.load(copy));
         check("as Markdown", Src.Language === "markdown" || !this.languages.includes("markdown"));
         check("and clean, so Save is off", !Src.Modified && !this.ActSave.Enabled);
+
+        const chosen = this.spellLanguages.find((l) => l.Code === this.spellCode);
+        check("the spelling languages are Spell's list",
+              this.MnuSpellLanguage.Items.length === this.spellLanguages.length &&
+              this.MnuSpellLanguage.Enabled === (this.spellLanguages.length > 0));
+        check("the editor carries the chosen spell language",
+              Src.SpellLanguage === (chosen ? chosen.Code : ""));
         check("spell check is offered only with a language",
-              this.MnuSpell.Enabled === Spell.Available);
+              this.MnuSpell.Enabled === (!!chosen && Spell.Available));
         check("and the editor's switch follows the menu",
-              Src.SpellCheck === (this.MnuSpell.Value && Spell.Available));
+              Src.SpellCheck === (this.MnuSpell.Value && this.MnuSpell.Enabled));
+        check("grammar check follows the chosen language",
+              this.MnuGrammar.Enabled === (!!chosen && chosen.Grammar &&
+                                            this.MnuSpell.Enabled) &&
+              Src.GrammarCheck === (this.MnuGrammar.Value && this.MnuGrammar.Enabled));
+
+        if (this.spellLanguages.length) {
+            let at = this.spellLanguages.findIndex((l) => l.Grammar);
+            if (at < 0) at = 0;
+            const row = this.spellLanguages[at];
+            this.MnuSpellLanguage_Click(at);
+            check("choosing a language reaches Spell and the editor",
+                  Spell.Supports(row.Code) && Src.SpellLanguage === row.Code &&
+                  this.spellCode === row.Code && this.MnuSpellLanguage.Value === at);
+            this.MnuSpell_Click(false);
+            check("spell check turns off", !Src.SpellCheck && !this.MnuSpell.Value);
+            this.MnuSpell_Click(true);
+            check("and on again", Src.SpellCheck === Spell.Available &&
+                                  this.MnuSpell.Value === Spell.Available);
+            if (row.Grammar) {
+                check("a language with grammar offers grammar check",
+                      this.MnuGrammar.Enabled);
+                this.MnuGrammar_Click(false);
+                check("grammar check turns off", !Src.GrammarCheck && !this.MnuGrammar.Value);
+                this.MnuGrammar_Click(true);
+                check("and on again", Src.GrammarCheck && this.MnuGrammar.Value);
+            } else {
+                check("a dictionary-only language disables grammar check",
+                      !this.MnuGrammar.Enabled && !Src.GrammarCheck && !this.MnuGrammar.Value);
+            }
+        }
 
         Src.GotoLine(1);
         Src.Insert("Hello. ");

@@ -3,7 +3,7 @@
   "name": "editor",
   "startup": "EditorForm",
   "version": "1.0",
-  "description": "A text editor the classic way: a menu bar, commands shared by the menu, the toolbar and the keys, a SourceEditor, recent files, find and replace, and nothing lost on close",
+  "description": "A text editor the classic way: a menu bar, commands shared by the menu, the toolbar and the keys, a SourceEditor, recent files, find and replace, spell and grammar checks with a spelling-language choice, and nothing lost on close",
   "sources": [
     "SaveChanges.js",
     "EditorForm.js"
