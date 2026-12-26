@@ -10458,6 +10458,18 @@ install are too short to be worth an interruption.
   copy) or the paste lands in another form whose `.js` answers for that name.
   The handlers that stayed in the `.js` are the point of keeping it, so a cut
   deletes quietly (`deleteSelected(true)`, no *orphaned handlers* line).
+- **Whether a word is a variable is a question for the compiler, and it can be
+  asked from here.** `Refactor.renameLocal` took every word of the function, so
+  `this.name` and a key moved with the local and `{ size }` lost its key. A text
+  scan cannot tell an object from a block or a key from a ternary, and it does not
+  have to: `roleOf` puts in place of the word a spelling only one of them accepts
+  (`"k": k0` for a shorthand) and `Source.Check` answers. `proven` then gives each
+  group of uses a name nothing has and compares `Source.FreeNames`, so a wrong
+  split is a refusal. **It has a blind side**: an exported name taken for a local
+  leaves nothing undeclared in its own file (`PALETTE`, declared on the line of an
+  arrow), which is `keepsTop`. What proved it was not the cases thought of but
+  renaming 5915 locals of `lib/` and `ide/` in a copy and running every suite on
+  that copy; the first pass of it found `PALETTE`.
 - **Two methods of the same name in one class: the later one wins, silently.**
   `MainForm` had two `renameSelected` four hundred lines apart -- one renaming the
   open file, one renaming the selected control -- so F2 renamed a control and the

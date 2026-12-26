@@ -16319,8 +16319,87 @@ function* p_refs(ide) {
     const loop = ide.refactor.rename("i", "idx", {
         file: "RefL.js", at: loopSrc.indexOf("let i") + 4,
     });
-    check("a loop variable in a block is refused, not guessed",
-          loop.Refused && loop.Refused.includes("declared in a block"), loop.Refused);
+    eq("a loop variable moves with its loop", loop.Moved, 4);
+
+    /*
+     * **A word is not a variable because it is spelled like one.** The rename
+     * moved every occurrence in the function, so `this.name` and a key moved
+     * with the local, `{ size }` lost its key, a use beside an arrow with the
+     * same parameter stayed behind, and a new name already in use was captured:
+     * programs that still ran. The compiler is asked now, and what it cannot
+     * settle is refused with the file untouched.
+     */
+    const renameIn = (source, word, to, mark) => {
+        const disk = Path.Join(TMP, "RefC.js");
+        File.Save(disk, source);
+        const done = ide.refactor.rename(word, to, { file: "RefC.js", at: source.indexOf(mark) });
+        return { ...done, Text: File.Load(disk) };
+    };
+    const inside = (...lines) => `export function refCase(row, ok) {\n    ${lines.join("\n    ")}\n}\n`;
+
+    for (const [what, before, word, to, mark, after] of [
+        ["a member and a key are not the local",
+         inside("const name = row.name;", "row.name = name;",
+                "return { name: name, a: [...name], name() { return name; } };"),
+         "name", "title", "name =",
+         inside("const title = row.name;", "row.name = title;",
+                "return { name: title, a: [...title], name() { return title; } };")],
+        ["a shorthand keeps its key",
+         inside("const size = 3;", "return { a: 1, size };"), "size", "len", "size =",
+         inside("const len = 3;", "return { a: 1, size: len };")],
+        ["...in a pattern, with a default too",
+         inside("const { size = 4 } = row;", "return size;"), "size", "len", "size =",
+         inside("const { size: len = 4 } = row;", "return len;")],
+        ["a ternary and a case are uses",
+         inside("const size = 1;", "switch (ok) { case size: return 2; }",
+                "return ok ? size : { size: 1 };"), "size", "len", "size =",
+         inside("const len = 1;", "switch (ok) { case len: return 2; }",
+                "return ok ? len : { size: 1 };")],
+        ["a template's hole is code and its text is not",
+         inside("const size = 1;", "return `${size} size`;"), "size", "len", "size =",
+         inside("const len = 1;", "return `${len} size`;")],
+        ["a function that declares it again keeps its own",
+         inside("const name = 1;", "row.map((name) => name + 1);", "return name;"),
+         "name", "title", "name =",
+         inside("const title = 1;", "row.map((name) => name + 1);", "return title;")],
+        ["a name declared on the line of an arrow is not the arrow's",
+         inside("const all = row.map((x) => x + 1);", "return all;"), "all", "list", "all =",
+         inside("const list = row.map((x) => x + 1);", "return list;")],
+        ["the new name may be a member's",
+         inside("const a = 1;", "return row.total + a;"), "a", "total", "a =",
+         inside("const total = 1;", "return row.total + total;")],
+    ]) {
+        const got = renameIn(before, word, to, mark);
+        eq(`local rename: ${what}`, got.Text, after);
+    }
+
+    for (const [what, before, word, to, mark, why] of [
+        ["a use on the line of another declaration",
+         inside("const name = 1;", "return row.map((name) => name).concat(name);"),
+         "name", "title", "name =", "cannot tell every use"],
+        ["a new name the function already uses",
+         inside("const a = 1;", "return refTotal(a);"), "a", "refTotal", "a =", "already means"],
+        ["two variables of the same name in one function",
+         inside("for (const n of row) n.a();", "for (const n of ok) n.b();"),
+         "n", "m", "n of row", "declared more than once"],
+        ["a variable of a block under one of the file",
+         `const n = 9;\n${inside("if (ok) { const n = 2; row(n); }", "return n;")}`,
+         "n", "m", "n = 2", "cannot tell every use"],
+        ["a use only typeof makes, outside the block",
+         inside("if (ok) { const n = 2; row(n); }", "return typeof n;"),
+         "n", "m", "n = 2", "cannot tell every use"],
+        ["an exported name", `export const refPal = [1].map((x) => x);\n`,
+         "refPal", "refPalette", "refPal", "is exported"],
+        ["a word of the language", inside("const n = 2;", "return n;"),
+         "n", "class", "n =", "would not compile"],
+        ["a file that does not compile", inside("const n = 2;", "return n +;"),
+         "n", "m", "n =", "does not compile"],
+    ]) {
+        const got = renameIn(before, word, to, mark);
+        check(`local rename refuses ${what}`,
+              !!got.Refused && got.Refused.includes(why), JSON.stringify(got));
+        eq("...and leaves the file alone", got.Text, before);
+    }
 
     /* --- a class field ------------------------------------------------------
      *
@@ -16408,7 +16487,7 @@ function* p_refs(ide) {
     /* Nothing planted outlives its phase, tabs included. */
     ide.tabs.closeByName("RefM.js", true);
     for (const f of ["RefB.js", "RefM.js", "RefN.js", "RefS.js", "RefV.js",
-                     "RefF.js", "RefF.form", "RefR.js", "RefL.js",
+                     "RefF.js", "RefF.form", "RefR.js", "RefL.js", "RefC.js",
                      "RefD.js", "RefH.js", "RefJ.js"])
         File.Delete(Path.Join(TMP, f));
     ide.listFiles();

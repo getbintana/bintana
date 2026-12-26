@@ -156,12 +156,14 @@ export class Refactor {
         const syms = symbols || Source.Symbols(source);
         const scopes = syms.filter((s) => s.Kind === "Scope" && s.End > 0)
                            .sort((a, b) => a.Line - b.Line);
+        const early  = this.beforeScope(source, word);
 
         const within = (scope, l) => l >= scope.Line && l <= scope.End;
         const inner  = (l) => {
             let found = null;
             for (const scope of scopes)
-                if (within(scope, l) && (!found || scope.Line > found.Line))
+                if (within(scope, l) && !(scope.Line === l && early(l)) &&
+                    (!found || scope.Line > found.Line))
                     found = scope;
             return found;
         };
@@ -181,9 +183,7 @@ export class Refactor {
             const variable = variableOf(scope);
             if (param || variable)
                 return { kind: param ? "param" : "var",
-                         scope: scope.Line, name: word,
-                         blocked: variable ? this.blockedVariable(source, variable, scope)
-                                           : false };
+                         scope: scope.Line, name: word };
         }
 
         /* No function around it: a top-level `let`/`const`/`var` is the
@@ -191,93 +191,233 @@ export class Refactor {
         const top = syms.find((s) => s.Kind === "Variable" && s.Name === word &&
                                      !inner(s.Line));
         if (top)
-            return { kind: "var", scope: 0, name: word,
-                     blocked: this.blockedVariable(source, top, null) };
+            return { kind: "var", scope: 0, name: word };
 
         return null;
     }
 
     /*
-     * Whether the variable is one a block narrows.
-     *
-     * `Scope` is a function, and a `let`/`const` inside an `if`, a `for` or a
-     * catch belongs to the block, not to the function. Moving a use outside
-     * the block would be a wrong edit that still runs, so those are refused:
-     * the parser does not report block scopes, and a brace count is enough to
-     * know that it cannot be attributed. A `var` is function-scoped and stays
-     * safe wherever it is written.
+     * Whether, on a line where a function starts, the word stands before it:
+     * `const size = list.map((x) => ...)` declares `size` outside the arrow and
+     * on its line, and lines are all the parser reports. `=>` or `) {` in front
+     * of the word is a function already open. A wrong answer here is caught by
+     * `proven` and `keepsTop`.
      */
-    blockedVariable(source, variable, scope) {
-        const line = (source.split("\n")[variable.Line - 1] || "");
-        if (!new Regex(/\b(let|const)\b/).IsMatch(line))
-            return new Regex(/\bcatch\b/).IsMatch(line);   /* a catch binding is block-scoped */
-
-        if (new Regex(/\b(for|if|while|switch|catch)\b/).IsMatch(line))
-            return true;
-
-        const limit = scope ? 1 : 0;
-        return this.blockDepth(source, scope ? scope.Line : 1, variable.Line) > limit;
-    }
-
-    /* Braces opened between two lines, on the blanked source so a brace in a
-     * string or a comment is not one. */
-    blockDepth(source, from, to) {
+    beforeScope(source, word) {
         const lines = Lex.blank(source).split("\n");
-        let   depth = 0;
+        const spot  = this.wordPattern(word);
 
-        for (let l = from - 1; l < to - 1; l++)
-            for (const ch of lines[l] || "") {
-                if (ch === "{") depth++;
-                else if (ch === "}") depth--;
-            }
-        return depth;
-    }
-
-    /* Whether the file declares the name at all, in any kind or scope -- the
-     * collision question a local rename asks before writing. */
-    declaresIn(symbols, name) {
-        for (const s of symbols) {
-            if (s.Name === name &&
-                (s.Kind === "Variable" || REFACTOR_DECLS.includes(s.Kind)))
-                return true;
-            if (s.Kind === "Scope" &&
-                new Regex(/[^A-Za-z0-9_$]+/).Split((s.Params || "")).includes(name))
-                return true;
-        }
-        return false;
+        return (line) => {
+            const code  = lines[line - 1] || "";
+            const found = spot.Match(code);
+            return !!found &&
+                   !new Regex(/=>|\)\s*\{/).IsMatch(code.slice(0, found.Index + 1));
+        };
     }
 
     /*
-     * Rename one binding and only its uses. The file is the only one a local
-     * can live in; `replaceRows` writes the occurrences the resolver chose, so
-     * a same-named local in another function is left exactly as it was.
+     * Rename one binding and only its uses, or refuse.
+     *
+     * **The compiler decides, and nothing here guesses.** The first version took
+     * every word of the function that was not in a string: `this.name` and
+     * `{ name: 1 }` were renamed with the local, `{ size }` lost its key, a use
+     * on the line of an arrow with the same parameter was missed, and a new name
+     * the function already used was captured. Each was a program that still ran.
+     *
+     * So three steps. `roleOf` asks what each occurrence *is*; the occurrences of
+     * the function are split between this binding and the functions inside it that
+     * declare the name again; and `proven` compiles the result and compares what
+     * it leaves undeclared. A split that was wrong leaves a use with no
+     * declaration, which is a refusal and not an edit.
+     *
+     * One file is all a local can live in. A file's own top-level name is a local
+     * of the file only when nothing else can reach it, which is asked as well.
      */
     renameLocal(file, source, word, to, binding, symbols) {
-        if (binding.blocked)
-            return { Refused: `${word} is declared in a block -- this rename cannot tell its uses from the block's.` };
-        if (this.declaresIn(symbols, to))
-            return { Refused: `${to} is already declared in ${file}.` };
+        if (Source.Check(source))
+            return { Refused: `${file} does not compile, so this cannot tell what ${word} means in it.` };
 
-        const rows = this.occurrences(file, word).filter((row) => {
-            const at = this.bindingAt(source, word, row.At, symbols);
-            return at && at.kind === binding.kind && at.scope === binding.scope;
-        });
+        const last   = source.split("\n").length;
+        const early  = this.beforeScope(source, word);
+        const own    = binding.scope
+            ? symbols.find((s) => s.Kind === "Scope" && s.Line === binding.scope &&
+                                  this.scopeDeclares(symbols, s, word, early))
+            : { Line: 1, End: last };
+        const module = symbols.some((s) => s.Kind === "Export" || s.Kind === "Import");
 
-        if (!rows.length)
+        if (!own)
+            return { Refused: `This cannot tell which function ${word} belongs to.` };
+        if (!binding.scope) {
+            if (symbols.some((s) => s.Kind === "Export" && !s.From && s.Parent === word))
+                return { Refused: `${word} is exported by ${file}, so other files may use it.` };
+            const reader = module ? null : this.jsFiles().find((f) => f !== file &&
+                this.occurrences(f, word).length);
+            if (reader)
+                return { Refused: `${word} is a name of the whole program, and ${reader} mentions it.` };
+        }
+
+        const within = (row, s) => row.Line >= s.Line && row.Line <= s.End;
+        const inner  = symbols.filter((s) => s.Kind === "Scope" && s !== own &&
+            s.Line >= own.Line && s.End <= own.End && s.End > 0 &&
+            this.scopeDeclares(symbols, s, word, early));
+
+        /* Two bindings of one function -- two loops with the same variable, two
+         * arrows on one line -- cannot be told apart by line. */
+        const twins = inner.some((s) => s.Line === own.Line) ||
+            symbols.filter((s) => s.Kind === "Variable" && s.Name === word &&
+                within(s, own) && !inner.some((i) => within(s, i) &&
+                    !(i.Line === s.Line && early(s.Line)))).length +
+            (this.paramsHave(own, word) ? 1 : 0) > 1;
+        if (twins)
+            return { Refused: `${word} is declared more than once in this function -- this rename cannot tell which one a use means.` };
+
+        const code = Lex.blank(source);
+        const rows = this.occurrences(file, word)
+            .map((row) => ({ At: row.At, Line: row.Line,
+                             Role: this.roleOf(source, code, row.At, word) }))
+            .filter((row) => row.Role !== "name");
+
+        for (const row of rows)
+            row.Of = !within(row, own) ? "outside"
+                   : inner.some((s) => within(row, s)) ? "inner" : "own";
+
+        const taken = this.occurrences(file, to).find((row) => within(row, own) &&
+            this.roleOf(source, code, row.At, to) !== "name");
+        if (taken)
+            return { Refused: `${to} already means something at ${file}:${taken.Line}.` };
+
+        const mine = rows.filter((row) => row.Of === "own");
+        if (!mine.length)
             return { Refused: `Nothing in this scope uses ${word}.` };
+        if (!this.proven(source, word, rows, !binding.scope && !module))
+            return { Refused: `This rename cannot tell every use of ${word} from another ${word} in ${file}.` };
 
-        let moved = 0;
-        this.ide.tabs.rewriteSource(file, (text) => {
-            if (text !== source) return text;      /* see `replaceRows` */
-            const done = this.replaceRows(text, word, to, rows);
-            moved = done.moved;
-            return done.text;
-        });
-        return { Moved: moved, Files: [file] };
+        const text = this.replaceRows(source, word, mine.map((row) => ({ ...row, To: to })));
+        if (Source.Check(text))
+            return { Refused: `${file} would not compile with ${to} in place of ${word}.` };
+        if (binding.scope && !this.keepsTop(source, text, word))
+            return { Refused: `${word} is a name of the whole file and not of one function.` };
+
+        /* `rewriteSource` offers the file on disk as well, and with unsaved edits
+         * that is another text, where these offsets mean nothing: see
+         * `replaceRows`. */
+        this.ide.tabs.rewriteSource(file, (now) => (now === source ? text : now));
+        return { Moved: mine.length, Files: [file] };
     }
 
     /*
-     * The occurrences at these offsets, and only these, replaced.
+     * What an occurrence is: `use` (a variable, declared, read or written),
+     * `short` (one that is a key too, `{ size }`) or `name` -- a member, a key, a
+     * method, a field -- which no variable has anything to do with.
+     *
+     * A brace is an object, a pattern, a block or a class, and a colon a key, a
+     * ternary, a `case` or a label. Telling them apart takes a parser, and there
+     * is one: a spelling only one of them accepts is put in place of the word,
+     * and the compiler says whether it is that one.
+     */
+    roleOf(source, code, at, word) {
+        const before = code.slice(0, at).trimEnd();
+        const after  = code.slice(at + word.length).trimStart();
+        const prev   = before.slice(-1);
+        const next   = after.slice(0, 1);
+        const k0     = this.fresh(source, "k0");
+        const takes  = (text) => !Source.Check(
+            source.slice(0, at) + text + source.slice(at + word.length));
+
+        if (prev === "#" || (prev === "." && !before.endsWith("...")))
+            return "name";
+
+        /* `import { a as b }`, `export { a as b }`: names other files know. One
+         * of this file that is exported was refused before this is asked. */
+        if (new Regex(/\b(import|export)\s*([\w$]+\s*,\s*)?\{[^{}]*$/).IsMatch(before))
+            return "name";
+
+        /* Only a key may be a string with a colon and another key after it. */
+        if (next === ":")
+            return prev !== "?" && (takes(`"k": 0, ${word}`) || takes(`"k": ${k0}, ${word}`)) ? "name" : "use";
+
+        if ((prev === "{" || prev === ",") && ",}=".includes(next) && takes(`"k": ${k0}`))
+            return "short";
+
+        /* And only a class or an object may have a method in front of it. */
+        const first = !code.slice(code.lastIndexOf("\n", at - 1) + 1, at).trim();
+        if (first || "{};,*".includes(prev) ||
+            new Regex(/\b(static|get|set)$/).IsMatch(before))
+            if (takes(`"k"() {} ${word}`) || takes(`"k"() {}, ${word}`))
+                return "name";
+
+        return "use";
+    }
+
+    /*
+     * Whether the split of `rows` is the compiler's.
+     *
+     * The three groups are given three names nothing uses -- this binding's, the
+     * ones of the functions that declare it again, and the rest of the file's --
+     * and the names left with no declaration have to be the ones there were. A
+     * use put in the wrong group is then a use of a name its group does not
+     * declare **where it stands**, whatever else in the file is called the same.
+     */
+    proven(source, word, rows, global) {
+        const names = { own: this.fresh(source, "own$"), inner: this.fresh(source, "inner$"),
+                        outside: this.fresh(source, "outside$") };
+
+        const text = this.replaceRows(source, word,
+            rows.map((row) => ({ ...row, To: names[row.Of] })));
+        const base = this.plainTypeof(source, [word]);
+        const done = this.plainTypeof(text, [names.own, names.inner, names.outside]);
+        if (Source.Check(base) || Source.Check(done)) return false;
+
+        const list = (t, back) => Source.FreeNames(t).map(
+            (f) => `${f.Line} ${back.includes(f.Name) ? word : f.Name}`).join("\n");
+
+        /* What was free outside stays free; a script's top level is always listed. */
+        return list(base, []) ===
+               list(done, global ? [names.own, names.outside] : [names.outside]);
+    }
+
+    /*
+     * Whether the file still declares the word at its top level if it did: a
+     * second `let` of it does not compile. An exported name taken for a local
+     * leaves nothing undeclared in its own file, and every other one broken.
+     */
+    keepsTop(before, after, word) {
+        const declares = (text) => !!Source.Check(`${text}\n;let ${word};`);
+        return !declares(before) || declares(after);
+    }
+
+    /* `typeof x` is not a free name to the compiler, so the check reads `x`. */
+    plainTypeof(text, names) {
+        return new Regex(`\\btypeof(?=[\\s(]+(${names.map((n) => Regex.Escape(n)).join("|")})(?![\\w$]))`)
+            .Replace(text, "      ");
+    }
+
+    /* A name the text does not hold anywhere. */
+    fresh(source, base) {
+        let name = base;
+        while (source.includes(name)) name += "_";
+        return name;
+    }
+
+    paramsHave(scope, word) {
+        return new Regex(/[^A-Za-z0-9_$]+/).Split(scope.Params || "").includes(word);
+    }
+
+    /* Whether this function, and not one inside it, declares the name. */
+    scopeDeclares(symbols, scope, word, early) {
+        if (this.paramsHave(scope, word)) return true;
+        return symbols.some((v) => v.Kind === "Variable" && v.Name === word &&
+            v.Line >= scope.Line && v.Line <= scope.End &&
+            !(v.Line === scope.Line && early(v.Line)) &&
+            !symbols.some((s) => s.Kind === "Scope" && s !== scope && s.End > 0 &&
+                s.Line > scope.Line && s.End <= scope.End &&
+                v.Line >= s.Line && v.Line <= s.End &&
+                !(v.Line === s.Line && early(v.Line))));
+    }
+
+    /*
+     * The occurrences at these offsets, and only these, replaced by each one's
+     * `To`. A `short` one keeps its key: `{ size }` is `{ size: len }`.
      *
      * **The offsets belong to one text**, the one `sourceOf` answered: the
      * editor's while the file is open. `rewriteSource` applies a change to the
@@ -286,16 +426,16 @@ export class Refactor {
      * leave a text that is not theirs alone: the rename is then one more unsaved
      * edit of that tab, and the file on disk still agrees with itself.
      */
-    replaceRows(source, word, to, rows) {
-        let out = "", at = 0, moved = 0;
+    replaceRows(source, word, rows) {
+        let out = "", at = 0;
 
         for (const row of rows.slice().sort((a, b) => a.At - b.At)) {
             if (row.At < at) continue;
-            out += source.slice(at, row.At) + to;
+            out += source.slice(at, row.At) +
+                   (row.Role === "short" ? `${word}: ${row.To}` : row.To);
             at   = row.At + word.length;
-            moved++;
         }
-        return { text: out + source.slice(at), moved };
+        return out + source.slice(at);
     }
 
     /*
@@ -448,14 +588,10 @@ export class Refactor {
         if (!selected.some((r) => r.Decl))
             return { Refused: `Nothing in ${decl.Parent} declares ${word}.` };
 
-        let moved = 0;
-        this.ide.tabs.rewriteSource(decl.File, (text) => {
-            if (text !== source) return text;      /* see `replaceRows` */
-            const done = this.replaceRows(text, word, to, selected);
-            moved = done.moved;
-            return done.text;
-        });
-        return { Moved: moved, Files: [decl.File] };
+        /* Only the text the offsets are of: see `replaceRows`. */
+        const text = this.replaceRows(source, word, selected.map((row) => ({ ...row, To: to })));
+        this.ide.tabs.rewriteSource(decl.File, (now) => (now === source ? text : now));
+        return { Moved: selected.length, Files: [decl.File] };
     }
 
     /*
