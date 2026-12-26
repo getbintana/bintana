@@ -4524,6 +4524,22 @@ msgstr ""
 msgid "Diff"
 msgstr ""
 
+#: modules/FormFiles.js:489
+msgid "{0} does not compile, so its class cannot be renamed. Fix it first."
+msgstr ""
+
+#: modules/FormFiles.js:492
+msgid "{0} already uses the name {1} for something else."
+msgstr ""
+
+#: modules/FormFiles.js:495
+msgid "The uses of {1} in {0} cannot be told apart, so its class cannot be renamed."
+msgstr ""
+
+#: modules/FormFiles.js:544
+msgid "{0} still says {1} in a string or a comment, at line {2}\n"
+msgstr ""
+
 #: modules/FormFiles.js:507
 msgid "{0} is not UTF-8, so its class cannot be renamed. Convert the file first."
 msgstr ""

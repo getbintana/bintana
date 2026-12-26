@@ -701,6 +701,39 @@ export class Refactor {
     }
 
     /*
+     * One text with its form's class renamed: `{ Text, Left }`, or `{ Refused }`
+     * with `"broken"`, `"taken"` or `"unclear"`.
+     *
+     * The class and its uses, and `Ns.Word` where the class is in a namespace. A
+     * member, a key, a string and a comment that say the word are not the class --
+     * a form is often called what its table is -- so they stay, and `Left` is the
+     * lines of the last two, for a person to read.
+     */
+    classIn(source, word, to, ns) {
+        if (Source.Check(source)) return { Refused: "broken" };
+
+        const code  = Lex.blank(source);
+        const spots = (text, name) => this.wordPattern(name).Matches(text)
+                                          .map((m) => m.Index + m.Value.indexOf(name));
+        const role  = (at, name) => this.roleOf(source, code, at, name);
+        const under = ns ? new Regex(`(^|[^\\w$.])${Regex.Escape(ns)}\\s*\\.\\s*$`) : null;
+
+        if (spots(code, to).some((at) => role(at, to) !== "name"))
+            return { Refused: "taken" };
+
+        const named = spots(code, word);
+        const rows  = named.map((At) => ({ At, Of: "own",
+                Role: under && under.IsMatch(code.slice(0, At)) ? "qualified" : role(At, word) }))
+            .filter((row) => row.Role !== "name");
+        if (!this.proven(source, word, rows, true)) return { Refused: "unclear" };
+
+        const left = spots(source, word).filter((at) => !named.includes(at))
+                                        .map((at) => Text.LineOf(source, at));
+        return { Text: this.replaceRows(source, word, rows.map((row) => ({ ...row, To: to }))),
+                 Left: Array.from(new Set(left)) };
+    }
+
+    /*
      * Rename `word` to `to` across the project, or refuse and say why.
      *
      * Answers `{ Moved, Files }` when it wrote, and `{ Refused }` with a

@@ -4648,6 +4648,22 @@ msgstr "Este proyecto"
 msgid "Diff"
 msgstr "Diff"
 
+#: modules/FormFiles.js:489
+msgid "{0} does not compile, so its class cannot be renamed. Fix it first."
+msgstr "{0} no compila, así que no se puede renombrar su clase. Corregilo antes."
+
+#: modules/FormFiles.js:492
+msgid "{0} already uses the name {1} for something else."
+msgstr "{0} ya usa el nombre {1} para otra cosa."
+
+#: modules/FormFiles.js:495
+msgid "The uses of {1} in {0} cannot be told apart, so its class cannot be renamed."
+msgstr "No se pueden distinguir los usos de {1} en {0}, así que no se puede renombrar su clase."
+
+#: modules/FormFiles.js:544
+msgid "{0} still says {1} in a string or a comment, at line {2}\n"
+msgstr "{0} todavía dice {1} en un texto o un comentario, en la línea {2}\n"
+
 #: modules/FormFiles.js:507
 msgid ""
 "{0} is not UTF-8, so its class cannot be renamed. Convert the file first."

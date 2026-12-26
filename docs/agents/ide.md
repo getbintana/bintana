@@ -714,6 +714,8 @@ install are too short to be worth an interruption.
   arrow), which is `keepsTop`. What proved it was not the cases thought of but
   renaming 5915 locals of `lib/` and `ide/` in a copy and running every suite on
   that copy; the first pass of it found `PALETTE`.
+  A form's rename (`classIn`) asks the same `roleOf`: it was a `\b` pattern over
+  the whole `.js`, and a form called what its table is had its query rewritten.
 - **Two methods of the same name in one class: the later one wins, silently.**
   `MainForm` had two `renameSelected` four hundred lines apart -- one renaming the
   open file, one renaming the selected control -- so F2 renamed a control and the

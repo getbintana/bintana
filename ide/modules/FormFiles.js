@@ -149,42 +149,6 @@ function insertMethod(source, className, method) {
              line: Text.LineOf(out, out.indexOf(`${method}() {`, at)) + 1 };
 }
 
-/*
- * Moves a class between namespaces, in its own source.
- *
- * Two precise edits and not a global replace: the declaration `Namespace("X")`
- * and the assignment `X.Klass =` are the only two places the namespace appears,
- * and a folder name is a common enough word to be somewhere else in the file.
- *
- * Leaving a namespace turns the assignment back into a plain declaration, and
- * entering one does the reverse -- which is what makes moving a file between
- * folders in the IDE mean the same thing as writing it there by hand.
- */
-function retargetNamespace(source, klass, oldNs, newNs) {
-    if (oldNs === newNs) return source;
-
-    /* One each: a comment further down that happens to name the class is not a
-     * second declaration. */
-    if (oldNs) {
-        const declared = new Regex(
-            `^[ \\t]*Namespace\\s*\\(\\s*["\']${Regex.Escape(oldNs)}["\']\\s*\\)\\s*;?[ \\t]*\\n+`,
-            { Multiline: true });
-        const assigned = new Regex(
-            `\\b${Regex.Escape(oldNs)}\\.${Regex.Escape(klass)}\\s*=\\s*`);
-
-        source = declared.Replace(source, newNs ? `Namespace("${newNs}");\n\n` : "", 1);
-        source = assigned.Replace(source, newNs ? `${newNs}.${klass} = ` : "", 1);
-        return source;
-    }
-
-    /* Into a namespace: declare it, and make the declaration an assignment. */
-    const declares = new Regex(`\\bclass\\s+${Regex.Escape(klass)}\\b`);
-    if (!declares.IsMatch(source)) return source;
-
-    return `Namespace("${newNs}");\n\n` +
-           declares.Replace(source, `${newNs}.${klass} = class ${klass}`, 1);
-}
-
 export class FormFiles {
 
     /** @param {MainForm} ide */
@@ -509,6 +473,30 @@ export class FormFiles {
             return false;
         }
 
+        const oldFull = this.ide.qualifiedName(oldFormFile);
+        const oldNs   = oldFull.includes(".") ? oldFull.slice(0, oldFull.lastIndexOf(".")) : "";
+
+        /* The class is renamed in the file and in its open tab, which are two
+         * texts when something was typed: both have to be possible before either
+         * is written. */
+        const retext = (source) => this.ide.refactor.classIn(source, oldName, newName, oldNs);
+        let   onDisk = null;
+        if (hasJs && newName !== oldName) {
+            onDisk = retext(File.Load(Path.Join(this.ide.project, oldJsFile)));
+            const refused = onDisk.Refused ||
+                            retext(this.ide.refactor.sourceOf(oldJsFile)).Refused;
+            if (refused === "broken")
+                Message.Error("{0} does not compile, so its class cannot be renamed. Fix it first.",
+                              oldJsFile);
+            else if (refused === "taken")
+                Message.Error("{0} already uses the name {1} for something else.",
+                              oldJsFile, newName);
+            else if (refused)
+                Message.Error("The uses of {1} in {0} cannot be told apart, so its class cannot be renamed.",
+                              oldJsFile, oldName);
+            if (refused) return false;
+        }
+
         /* The rename is made from the files, so an unsaved `.form` is saved
          * first -- the bargain writing a handler already makes. The `.js` half
          * is not: its tab is carried along below, typed text and all. */
@@ -528,10 +516,7 @@ export class FormFiles {
          * Changing a class's namespace is an edit to that line, which is a change
          * to the code and belongs to whoever is writing it.
          */
-        const oldFull = this.ide.qualifiedName(oldFormFile);
-        const oldNs   = oldFull.includes(".") ? oldFull.slice(0, oldFull.lastIndexOf(".")) : "";
-        const newNs   = oldNs;
-        const newFull = newNs ? `${newNs}.${newName}` : newName;
+        const newFull = oldNs ? `${oldNs}.${newName}` : newName;
 
         if (newFull !== oldFull && this.ide.classExists(newFull)) {
             Message.Error("The project already has a {0}.", newFull);
@@ -546,15 +531,6 @@ export class FormFiles {
         File.SaveJson(newForm, node);
         File.Delete(oldForm);
 
-        /* With word boundaries, so renaming Form1 does not touch Form1Extra.
-         * Only inside its own file. The namespace lives in the code, so moving
-         * the file is not enough: the declaration has to move with it or the
-         * class keeps answering to the name of the folder it left. Applying it
-         * twice changes nothing, which is what lets the open tab have it too. */
-        const renamedWord = new Regex(`\\b${Regex.Escape(oldName)}\\b`);
-        const retext = (source) =>
-            retargetNamespace(renamedWord.Replace(source, newName), newName, oldNs, newNs);
-
         if (hasJs) {
             const oldJs = Path.Join(this.ide.project, oldJsFile);
             const newJs = Path.Join(this.ide.project, newJsFile);
@@ -562,8 +538,11 @@ export class FormFiles {
             if (newName === oldName) {
                 File.Rename(oldJs, newJs);
             } else {
-                File.Save(newJs, retext(File.Load(oldJs)));
+                File.Save(newJs, onDisk.Text);
                 File.Delete(oldJs);
+                if (onDisk.Left.length)
+                    this.ide.log(Locale.Text("{0} still says {1} in a string or a comment, at line {2}\n",
+                                             newJsFile, oldName, onDisk.Left.join(", ")));
             }
             this.ide.renameSource(oldJsFile, newJsFile);
         }
@@ -588,7 +567,12 @@ export class FormFiles {
         this.ide.tabs.reloadFromDisk(newFormFile);
         if (hasJs) {
             this.ide.renameTab(oldJsFile, newJsFile);
-            this.ide.tabs.rewriteSource(newJsFile, retext);
+            if (newName !== oldName)
+                this.ide.tabs.rewriteSource(newJsFile, (now) => {
+                    /* The file was written above, and has nothing left to rename. */
+                    const done = retext(now);
+                    return done.Refused ? now : done.Text;
+                });
         }
 
         this.ide.listFiles();

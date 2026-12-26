@@ -7585,6 +7585,57 @@ function* p_forms(ide) {
         ide.openNamed("Ventana.form");
         yield* settled(ide);
     }
+
+    /* **The class and not the word.** A form is often called what its table is,
+     * and the rename wrote the new name into the query, the label, the column
+     * and the key of a saved file. */
+    {
+        const body = (klass) => [
+            "/* Cust edits one customer. */",
+            `export class ${klass} extends Form {`,
+            "    static Last = null;",
+            "    Form_Open() {",
+            `        ${klass}.Last = this;`,
+            "        const sql = \"SELECT * FROM Cust\";",
+            `        const row = { Cust: sql, made: () => new ${klass}() };`,
+            "        return row.Cust;",
+            "    }",
+            "}", ""].join("\n");
+        const js   = (name) => Path.Join(TMP, `${name}.js`);
+        const form = (name) => Path.Join(TMP, `${name}.form`);
+        File.Save(js("Cust"), body("Cust"));
+        File.SaveJson(form("Cust"), { format: "bintana-form/1", class: "Cust", children: [] });
+        ide.listFiles();
+
+        const said = [], log = ide.log;
+        ide.log = (text) => said.push(text);
+        let ok;
+        try { ok = ide.renameForm("Cust", "Client"); }
+        finally { ide.log = log; }
+        eq("a form called what its table is renames", ok, true);
+        eq("...its class, and no string, comment, member or key",
+           File.Load(js("Client")), body("Client"));
+        check("...and says where the old name is still written",
+              said.some((t) => t.includes("Client.js") && t.includes("Cust") &&
+                               t.includes("1, 6")), JSON.stringify(said));
+        ide.closeTabByName("Client.form", true);
+
+        for (const [what, text] of [
+            ["whose code does not compile", `${body("Client")}\nconst = 1;\n`],
+            ["whose code uses the new name", body("Client").replace("static Last = null;",
+                                             "static Last = () => Buyer;")],
+        ]) {
+            File.Save(js("Client"), text);
+            eq(`a form ${what} is not renamed`, ide.renameForm("Client", "Buyer"), false);
+            check("...and stays whole", File.Load(js("Client")) === text &&
+                  File.Exists(form("Client")) && !File.Exists(js("Buyer")));
+        }
+        File.Delete(js("Client"));
+        File.Delete(form("Client"));
+        ide.listFiles();
+        ide.openNamed("Ventana.form");
+        yield* settled(ide);
+    }
     eq("renaming to the same name is a no-op",
        ide.renameForm("Ventana", "Ventana"), true);
     check("and nothing was lost", File.Exists(Path.Join(TMP, "Ventana.form")));
