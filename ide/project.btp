@@ -1,7 +1,7 @@
 {
   "name": "Bintana IDE",
   "id": "io.github.getbintana.Ide",
-  "version": "0.4.2",
+  "version": "0.5.0",
   "startup": "MainForm",
   "sources": [
     "forms/AskForm.js",

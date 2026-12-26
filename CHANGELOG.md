@@ -6,6 +6,10 @@ one-page answer to *what is new since the release I have*.
 
 ## Unreleased
 
+## 0.5.0 — 2026-12-26
+
+[Compare with 0.4.2](https://github.com/getbintana/bintana/compare/v0.4.2...v0.5.0)
+
 The first fifteen minutes, walked through on a fresh project -- new project,
 three controls, a handler, a run -- and what got in the way.
 
