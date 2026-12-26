@@ -601,6 +601,14 @@ save will edit `examples/hello` for real.
   due during the block are dispatched timeout first. On Windows the blocks are
   longer, and five server tests read `timeout` at 5 s in the whole run while
   passing alone. `testNetwork`'s `LONG` is the same lesson, learned first.
+  **A test's own silence deadline is shorter than that hold.** On 2026-12-25
+  Windows CI's full `widgets` run failed `HttpSave`'s `/slow` at Timeout 500
+  (a block every 100 ms) and, in another run, `ServerHandshakeTimeout` at
+  Timeout 400 (the good client's TLS handshake); both had passed in earlier
+  full runs and the time went to tests started later in the same `Form_Open`.
+  `/slow` now sends four seconds of blocks against 2000 ms and the handshake
+  gives 2000 ms -- the contracts are unchanged, only the room for the suite's
+  own load is. Do not shrink them back to the old margins.
 - **Windows has no Xvfb; `run.sh` gives it a private desktop.**  The helper is
   `tests/win-desktop.c`, built into `build/win-desktop.exe` by `run.sh` with the
   MSYS2 compiler; it creates a `CreateDesktop` desktop and starts the runner on

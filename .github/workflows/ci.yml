@@ -229,6 +229,10 @@ jobs:
       LD_LIBRARY_PATH: /usr/local/lib
       LL_LIBLANGUAGE_TAG: v0.6.0
       LL_DATA_TAG: data-2026.12.6-lt68
+      # Ubuntu 24.04 packages PCRE2 10.42, older than liblanguage's 10.43
+      # floor; build the release tarball into /usr/local like the library.
+      PCRE2_TAG: pcre2-10.50
+      PCRE2_SHA256: 6b82c13aec938cc8187e31d067277160ebd2262524c3ecd2dbf392511d623e4d
 
     steps:
       - uses: actions/checkout@v4
@@ -243,6 +247,26 @@ jobs:
             libpcre2-dev libxml2-dev zlib1g-dev libhunspell-dev \
             libgtk-4-dev libgtksourceview-5-dev \
             xvfb dbus-daemon
+
+      - name: Build PCRE2 10.50
+        run: |
+          set -euo pipefail
+          version=${PCRE2_TAG#pcre2-}
+          mkdir -p "$RUNNER_TEMP/pcre2-src"
+          curl -fsSL \
+            "https://github.com/PCRE2Project/pcre2/releases/download/$PCRE2_TAG/pcre2-$version.tar.gz" \
+            -o "$RUNNER_TEMP/pcre2.tar.gz"
+          echo "$PCRE2_SHA256  $RUNNER_TEMP/pcre2.tar.gz" | sha256sum -c -
+          tar -xz -C "$RUNNER_TEMP/pcre2-src" --strip-components=1 \
+            -f "$RUNNER_TEMP/pcre2.tar.gz"
+          cmake -S "$RUNNER_TEMP/pcre2-src" -B "$RUNNER_TEMP/pcre2-src/build" \
+            -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX=/usr/local -DCMAKE_INSTALL_LIBDIR=lib \
+            -DPCRE2_BUILD_PCRE2_16=OFF -DPCRE2_BUILD_PCRE2_32=OFF \
+            -DPCRE2_BUILD_PCRE2GREP=OFF -DPCRE2_BUILD_TESTS=OFF
+          cmake --build "$RUNNER_TEMP/pcre2-src/build" -j"$(nproc)"
+          sudo cmake --install "$RUNNER_TEMP/pcre2-src/build"
+          sudo ldconfig
 
       - name: Build liblanguage 0.6.0
         run: |

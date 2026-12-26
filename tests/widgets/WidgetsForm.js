@@ -34741,7 +34741,7 @@ export class FileChild extends Form {
             "        if self.path == \"/nolength\":",
             "            return self.body(50000, 5, 0, length=False)",
             "        if self.path == \"/slow\":",
-            "            return self.body(20000, 20, 0.1)",
+            "            return self.body(40000, 40, 0.1)",
             "        if self.path == \"/stall\":",
             "            return self.body(100000, 10, 0, stall=3)",
             "        if self.path == \"/gzip\":",
@@ -34888,11 +34888,11 @@ export class FileChild extends Form {
                     steps[3]();
                 });
             },
-            /* Timeout is silence: two seconds of steady arrival under 500 ms. */
+            /* Timeout is silence: four seconds of steady arrival under 2000 ms. */
             () => {
-                api.Get("/slow", { SaveTo: at("slow.bin"), Timeout: 500 }, (r) => {
+                api.Get("/slow", { SaveTo: at("slow.bin"), Timeout: 2000 }, (r) => {
                     eq("a download that keeps arriving outlives its Timeout",
-                       r.Length, 20000);
+                       r.Length, 40000);
                     steps[4]();
                 }, (e) => {
                     failures.push(`a steady download timed out: ${e.Kind} ${e.Message}`);
@@ -34940,8 +34940,8 @@ export class FileChild extends Form {
                    JSON.stringify(seen[seen.length - 1]), "[300000,300000]");
 
                 const slow = Http.GetWait("http://127.0.0.1:8475/slow",
-                                          { SaveTo: at("wait-slow.bin"), Timeout: 500 });
-                eq("a blocking download's Timeout is silence too", slow.Length, 20000);
+                                          { SaveTo: at("wait-slow.bin"), Timeout: 2000 });
+                eq("a blocking download's Timeout is silence too", slow.Length, 40000);
 
                 let said = null;
                 try {
@@ -35060,7 +35060,7 @@ export class FileChild extends Form {
                                    } }, (r) => {
                     check("the loop was held", held);
                     eq("a loop held past the Timeout does not time out a download that kept arriving",
-                       r.Length, 20000);
+                       r.Length, 40000);
                     steps[13]();
                 }, (e) => {
                     failures.push("a download timed out while its program held the loop: " +
@@ -36390,7 +36390,10 @@ function Main() {
         if (!tls) { Console.WriteLine("  (skipping the handshake timeout: it needs openssl)"); return; }
 
         const got = { errors: [] };
-        const srv = new ServerSocket({ Host: "local", Port: 0, Tls: tls, Timeout: 400 });
+        /* Two seconds, not 400 ms: Windows CI's loaded runner timed the good
+         * client's handshake out before `OnConnection`, while earlier full runs
+         * had passed. The extra room is for that load, not a weaker contract. */
+        const srv = new ServerSocket({ Host: "local", Port: 0, Tls: tls, Timeout: 2000 });
         srv.OnConnection = (c) => { got.peer = c; };
         srv.OnError = (e) => { got.errors.push(e.Kind); };
         srv.Listen();

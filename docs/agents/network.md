@@ -86,7 +86,7 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   waiting in the socket, both ready, and GLib dispatched whichever came first in
   its list -- the guard, since the read is started after `Progress` returns.
   CI's runners lost `testHttpSave`'s `/slow` (a block every 100 ms, Timeout
-  500) at random once the suite was busy; here it took two CPUs (`docker
+  500 then) at random once the suite was busy; here it took two CPUs (`docker
   --cpus=2`, the `no-libxml` job's packages): 7 failures in 10 full runs, never
   alone. A trace of every arm, free and fire settled it: the guard dispatched
   70 ms past its own deadline, the loop having been held, with the stream's
@@ -106,7 +106,11 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   in it -- a 0 ms `Timer` and `/stall` with `Timeout` 500 finished with its
   100000 bytes, the same program with a 1 ms `Timer` timed out. The grace is a
   delay, not a priority; `HttpSave`'s `starved.bin` step keeps the 0 ms timer
-  and fails on the idle revision.
+  and fails on the idle revision. On 2026-12-25 Windows CI's full run lost
+  `/slow` again at Timeout 500 under the suite's load; the route now sends four
+  seconds of blocks against 2000 ms, and the handshake-timeout test gives its
+  good client 2000 ms where it gave 400, so a held loop is not mistaken for
+  silence.
 - **The client had no ceiling at all, on any road.** `send_and_read` filled
   a `GBytes` with whatever came, an error page was spliced whole into memory,
   and `GDataInputStream` grew a line with no newline until the process died --
