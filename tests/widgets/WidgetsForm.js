@@ -882,6 +882,8 @@ const TESTS = [
     /* Async: `Allow` with no Request handler, and a WebSocket handler that ends
      * its own server. */
     "HttpServerWebSocketAllow", "HttpServerWebSocketEnds",
+    /* Async: `Auth` beside the two other limits, and a child for the memory. */
+    "HttpServerAuthGate", "HttpServerAuthBody",
     /* Async: a Task that reports faster than it is read, and the rest. */
     "TaskFlood", "TaskStopAgain", "TableSelectClears",
     "ChooseClears", "ComboKeysFollow", "RangeLimits", "CloseInOpen",
@@ -36769,6 +36771,125 @@ function Main() {
                 srv.Stop();
             });
         });
+    }
+
+    /*
+     * **`Auth` switched the other two limits off.** soup does not call an
+     * early handler once an auth domain covers the path, and `Allow` and
+     * `MaxBody` were asked there: a peer outside `Allow` opened a `WebSocket`
+     * with the password, and any body was read into memory, with the password
+     * or without it.
+     */
+    testHttpServerAuthGate() {
+        let srv = null;
+        try { srv = Http.Server({ Port: 0 }); } catch (e) { return; }   /* no libsoup */
+
+        let entered = 0;
+        srv.Auth      = { Realm: "gate", Users: { u: "p" } };
+        srv.MaxBody   = 1000;
+        srv.Request   = (req) => { entered++; req.Answer(200, "ok"); };
+        srv.Start();
+
+        /* With no `Request`, whose handler asks `Allow` again. */
+        const bare = Http.Server({ Port: 0 });
+        bare.Auth      = { Realm: "gate", Users: { u: "p" } };
+        bare.Allow     = ["10.9.9.9"];
+        bare.WebSocket = () => { entered++; };
+        bare.Start();
+
+        /* What a raw request is answered with, up to the end of its headers. */
+        const KEY = "Authorization: Basic dTpw\r\n";
+        const ask = (name, to, lines, then) => {
+            const s = new Socket({ Host: "127.0.0.1", Port: to.Port });
+            let   text = "", failed = "";
+            s.OnConnected = () => s.Write(`${lines}\r\n`);
+            s.OnData      = (b) => { text += b.ToText(); };
+            s.OnError     = (e) => { failed = e.Message; };
+            s.Connect();
+            until(`${name} is answered`, () => text.includes("\r\n\r\n") || failed, () => {
+                s.Close();
+                then(text || failed);
+            });
+        };
+        /* `Expect` makes the decision visible: a body that will be taken is
+         * asked for with a `100` first, so one that is not has no `100`. */
+        const post = (head) => "POST / HTTP/1.1\r\nHost: x\r\nContent-Length: 5000\r\n" +
+                               `Expect: 100-continue\r\n${head}`;
+        const upgrade = "GET / HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\n" +
+                        "Upgrade: websocket\r\nSec-WebSocket-Version: 13\r\n" +
+                        "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n";
+
+        ask("a body past MaxBody, with the password", srv, post(KEY), (a) => {
+            check("past MaxBody with the password is 413, with the body not asked for",
+                  a.startsWith("HTTP/1.1 413"), a);
+            ask("a body past MaxBody, with no password", srv, post(""), (b) => {
+                check("with no password it is 401 and not the limit",
+                      b.startsWith("HTTP/1.1 401") && !b.includes("MaxBody"), b);
+                ask("an upgrade from outside Allow", bare, upgrade + KEY, (c) => {
+                    check("outside Allow the password opens no WebSocket",
+                          c.startsWith("HTTP/1.1 403"), c);
+                    ask("a request from outside Allow", bare, post(""), (d) => {
+                        check("...and nobody there is asked for one",
+                              d.startsWith("HTTP/1.1 403") &&
+                              !d.toLowerCase().includes("www-authenticate"), d);
+                        eq("...and no handler ran", entered, 0);
+                        srv.Stop();
+                        bare.Stop();
+                    });
+                });
+            });
+        });
+    }
+
+    /*
+     * A body refused by `Auth` is not kept. Asked of a child, whose peak is its
+     * own: 48 MB in chunks with no password, and the peak must not follow.
+     */
+    testHttpServerAuthBody() {
+        if (!File.Exists("/proc/self/status") || Environment.Get("ASAN_OPTIONS")) return;
+        try { Http.Server({ Port: 0 }); } catch (e) { return; }         /* no libsoup */
+
+        const proj = Path.Join(SCRATCH, "auth-body");
+        Directory.Make(proj);
+        File.SaveJson(Path.Join(proj, "project.btp"),
+                      { id: "io.github.getbintana.test.AuthBody",
+                        name: "authbody", main: "Main", sources: ["Main.js"] });
+        File.Save(Path.Join(proj, "Main.js"), `
+            const peak = () => Number(new Regex("VmHWM:\\\\s+([0-9]+)")
+                .Match(File.Load("/proc/self/status")).Group(1));
+            let srv, s;
+            function Main() {
+                srv = Http.Server({ Port: 0 });
+                srv.MaxBody = 1000;
+                srv.Auth    = { Realm: "r", Users: { u: "p" } };
+                srv.Request = (q) => q.Answer(200, "ok");
+                srv.Start();
+                const piece = "100000\\r\\n" + "x".repeat(0x100000) + "\\r\\n";
+                let left = 48, text = "", before = 0;
+                s = new Socket({ Host: "127.0.0.1", Port: srv.Port });
+                s.OnConnected = () => {
+                    s.Write("POST / HTTP/1.1\\r\\nHost: x\\r\\nTransfer-Encoding: chunked\\r\\n\\r\\n");
+                };
+                s.OnWritable = () => {
+                    if (left === 46) before = peak();
+                    if (left > 0)        s.Write(piece);
+                    else if (left === 0) s.Write("0\\r\\n\\r\\n");
+                    left--;
+                };
+                s.OnData = (b) => {
+                    text += b.ToText();
+                    if (!text.includes("\\r\\n")) return;
+                    Console.WriteLine(text.slice(9, 12) + " " + (peak() - before) + " " + left);
+                    Application.Quit(0);
+                };
+                s.Connect();
+            }`);
+        const ran = Exec.Wait([Application.Executable, proj], { Timeout: 30000 });
+        const [status, grown, left] = ran.Output.trim().split(" ");
+        eq("a refused upload is a 401", status, "401");
+        check("...sent whole", Number(left) < 0, ran.Output);
+        check("...and not kept in memory", Number(grown) < 24000, `${grown} kB`);
+        Directory.DeleteTree(proj);
     }
 
     /* A connection's handler that stops the server, and a server's that lets go

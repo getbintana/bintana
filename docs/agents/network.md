@@ -274,7 +274,7 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   either way. **And the idle is not the next thing to run.** Until it does,
   the listener is open and soup's handlers still carry the freed struct; an
   idle is dispatched only when no socket is ready, so a request already on
-  another connection was read first and `on_server_early` ran on freed memory
+  another connection was read first and the gate ran on freed memory
   (ASan, 2026-11-30). The finaliser removes the handlers and the struct's
   signals as it hands the server to the idle, and soup answers that request
   `404` itself. `testHttpServerDroppedQueued` writes the second request from
@@ -538,10 +538,21 @@ each rule below; read it before changing a level.
 
 ## A server's gate, and a handler that ends it
 
-- **`Allow` is asked in the early handler**, which every server installs.
-  It was in `on_server_request`, and a server with a `WebSocket` handler and no
-  `Request` never registers that one: any peer was let in. A status set in the
-  early handler ends the request before the handler and before the upgrade.
+- **`Allow` and `MaxBody` are asked on each message's `got-headers`**
+  (`on_server_headers`), which every server installs. `Allow` was in `on_server_request`, and a server with a `WebSocket` handler and no
+  `Request` never registers that one: any peer was let in. A status set
+  there ends the request before the handler and before the upgrade.
+- **soup never calls an early handler where an auth domain covers the path**
+  (3.6.6), whether the password was right or not. Both questions lived in one,
+  so `Auth` switched them off: 200 MB against `MaxBody = 1000` took the server
+  from 25 to 435 MB, with no password and with the right one, and a peer
+  outside `Allow` opened a `WebSocket` with it (2026-12-26). The order now is
+  `Allow` (`403`, with no `WWW-Authenticate`), `Auth` (`401`, which does not say
+  the limit), `MaxBody` (`413`), and a refused body is read and not kept.
+  `testHttpServerAuthGate` and `testHttpServerAuthBody` hold it. The message
+  asks the `SoupServer` for its struct and does not carry it: every road that
+  lets go of the server calls `http_server_disown`, since the headers may come
+  after.
 - **`on_server_websocket` counts itself in `in_handler`**, as the request does:
   a `WebSocket` handler may drop the last reference to its server or stop it
   inside soup's own call. And `websocket_emit` and its callers take the context

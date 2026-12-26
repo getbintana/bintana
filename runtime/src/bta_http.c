@@ -6162,6 +6162,17 @@ typedef struct {
     SoupAuthDomain *auth_domain;
 } HttpLateStop;
 
+/* On the `SoupServer`: the struct it answers for, or nothing once that went. */
+#define HTTP_SERVER_OWNER "bta-server-owner"
+
+/* The server stops answering for the struct. **On every road that lets go of
+ * `s->server`**: a request half read holds the server past ours. */
+static void http_server_disown(HttpServerData *s)
+{
+    g_signal_handlers_disconnect_by_data(s->server, s);
+    g_object_set_data(G_OBJECT(s->server), HTTP_SERVER_OWNER, NULL);
+}
+
 static gboolean http_late_stop(gpointer data)
 {
     HttpLateStop *late = data;
@@ -6212,12 +6223,13 @@ static void http_server_free(JSRuntime *rt, HttpServerData *s)
          * **And nothing new reaches the struct while the idle waits.** The
          * listener is still open until it runs, and an idle comes after every
          * ready socket: a request already on another connection was read
-         * first, and `on_server_early` ran on the freed struct (ASan's
-         * heap-use-after-free, 2026-11-30). Without the handlers soup answers
-         * it `404` itself; the client-certificate check goes with them.
+         * first, and the gate ran on the freed struct (ASan's
+         * heap-use-after-free, 2026-11-30). Without the handlers it is
+         * answered `404`, and `on_server_headers` finds no owner; the
+         * client-certificate check goes with them.
          */
         soup_server_remove_handler(s->server, "/");
-        g_signal_handlers_disconnect_by_data(s->server, s);
+        http_server_disown(s);
 
         late->server      = s->server;          /* the reference moves */
         late->auth_domain = s->auth_domain;     /* and so does this one */
@@ -6233,6 +6245,7 @@ static void http_server_free(JSRuntime *rt, HttpServerData *s)
         s->auth_domain = NULL;
     }
     if (s->server) {
+        http_server_disown(s);
         if (s->running)
             soup_server_disconnect(s->server);
         g_object_unref(s->server);
@@ -6745,7 +6758,7 @@ static void http_server_too_large(HttpServerData *s, SoupServerMessage *msg)
 /*
  * **`MaxBody` is decided before the body is read.** soup calls the handler only
  * once the whole body is in memory, so a check there is a check after the
- * damage: an early handler runs on the headers. A declared length past the
+ * damage: `on_server_headers` runs on the headers. A declared length past the
  * limit is answered `413` there, and soup then skips the body (and sends no
  * `100 Continue`). A body with no length (chunked) is counted as it arrives
  * and, once past the limit, no longer kept -- the bytes are read and dropped,
@@ -6797,18 +6810,45 @@ static bool http_server_admits(HttpServerData *s, SoupServerMessage *msg)
     return ok;
 }
 
-static void on_server_early(SoupServer *server, SoupServerMessage *msg,
-                            const char *path, GHashTable *query, gpointer data)
+/*
+ * The gate, on the headers: `Allow`, then what `Auth` said, then `MaxBody`.
+ *
+ * **On the message's own `got-headers` and not in soup's early handler**: with
+ * an auth domain soup never calls that one, whether the password was right or
+ * not, so a server with `Auth` read any body into memory and let a peer outside
+ * `Allow` open a `WebSocket`. soup's own handler is connected first, so an
+ * `Auth` refusal is already in the status here.
+ *
+ * And not only in `on_server_request`, which a server with a `WebSocket`
+ * handler and no `Request` never installs. A status set this early ends the
+ * request before any handler or upgrade.
+ */
+static void on_server_headers(SoupServerMessage *msg, gpointer server)
 {
-    HttpServerData *s = data;
+    /* Asked of the server and not carried: the struct may go while a client is
+     * still writing its headers. */
+    HttpServerData  *s    = g_object_get_data(G_OBJECT(server), HTTP_SERVER_OWNER);
+    SoupMessageBody *body = soup_server_message_get_request_body(msg);
 
-    (void)server;
-    (void)path;
-    (void)query;
-    /* **Here and not only in `on_server_request`**, which a server with a
-     * `WebSocket` handler and no `Request` never installs: anybody was let in.
-     * A status set this early ends the request before any handler or upgrade. */
-    if (!http_server_admits(s, msg) || s->max_body <= 0)
+    if (!s) {
+        soup_message_body_set_accumulate(body, FALSE);
+        soup_server_message_set_status(msg, SOUP_STATUS_NOT_FOUND, NULL);
+        return;
+    }
+    if (!http_server_admits(s, msg)) {
+        /* Nobody outside `Allow` is asked for a password. */
+        soup_message_headers_remove(soup_server_message_get_response_headers(msg),
+                                    "WWW-Authenticate");
+        soup_message_body_set_accumulate(body, FALSE);
+        return;
+    }
+    /* Refused already, by `Auth`: the `401` stands -- a `413` would tell the
+     * limit to a stranger -- and what follows is read and not kept. */
+    if (soup_server_message_get_status(msg) != 0) {
+        soup_message_body_set_accumulate(body, FALSE);
+        return;
+    }
+    if (s->max_body <= 0)
         return;
 
     goffset declared = soup_message_headers_get_content_length(
@@ -6842,7 +6882,8 @@ static void on_server_request_started(SoupServer *server, SoupServerMessage *msg
 {
     HttpServerData *s = data;
 
-    (void)server;
+    g_signal_connect_object(msg, "got-headers", G_CALLBACK(on_server_headers),
+                            server, 0);
     if (s->tls_client_ca)
         g_signal_connect(msg, "accept-certificate",
                          G_CALLBACK(on_server_accept_client_certificate), NULL);
@@ -6869,7 +6910,7 @@ static void on_server_request(SoupServer *server, SoupServerMessage *msg,
         return;
 
     /*
-     * **A body past `MaxBody` never reaches the handler.** The early handler
+     * **A body past `MaxBody` never reaches the handler.** `on_server_headers`
      * above answered a declared length past it with nothing read, and marked
      * a chunked one that went past it while arriving (and stopped keeping it).
      * The size is asked again here for a limit lowered in between. The answer
@@ -7769,9 +7810,9 @@ static JSValue http_server_start(JSContext *ctx, JSValueConst this_val,
         soup_server_set_tls_auth_mode(s->server, G_TLS_AUTHENTICATION_REQUIRED);
     else if (s->tls_client_ca)
         soup_server_set_tls_auth_mode(s->server, G_TLS_AUTHENTICATION_REQUESTED);
-    if (s->tls_client_ca)
-        g_signal_connect(s->server, "request-started",
-                         G_CALLBACK(on_server_request_started), s);
+    g_object_set_data(G_OBJECT(s->server), HTTP_SERVER_OWNER, s);
+    g_signal_connect(s->server, "request-started",
+                     G_CALLBACK(on_server_request_started), s);
     SoupServerListenOptions flags = s->tls_cert ? SOUP_SERVER_LISTEN_HTTPS : 0;
 
     if (s->unix_path) {
@@ -7855,7 +7896,6 @@ static JSValue http_server_start(JSContext *ctx, JSValueConst this_val,
             return e;
         }
     }
-    soup_server_add_early_handler(s->server, "/", on_server_early, s, NULL);
     if (JS_IsFunction(ctx, s->handler)) {
         soup_server_add_handler(s->server, "/", on_server_request, s, NULL);
     }
@@ -7890,6 +7930,7 @@ static void http_server_finish_stop(HttpServerData *s)
     websocket_server_close_all(s);
     http_server_apply_auth(s);
     if (s->server) {
+        http_server_disown(s);
         soup_server_disconnect(s->server);
         g_object_unref(s->server);
         s->server = NULL;
@@ -8056,7 +8097,8 @@ static const JSCFunctionListEntry http_server_props[] = {
     JS_CGETSET_DEF("Tls",        http_server_get_tls, http_server_set_tls),
     /* Allow
      *   a list of **exact IPs or CIDR blocks**, or nothing (open). A refused
-     *   remote gets `403` before the handler runs. Exact means exact: on a
+     *   remote gets `403` before the handler runs, and before `Auth` asks it
+     *   for a password. Exact means exact: on a
      *   dual-stack `"any"` server, `::1` is not `127.0.0.1`; `127.0.0.0/8`
      *   matches any IPv4 loopback address
      */
@@ -8072,7 +8114,9 @@ static const JSCFunctionListEntry http_server_props[] = {
      *   for no limit; a declared `Content-Length` past it is answered `413`
      *   **with the body never read**, and a body that arrives without one
      *   (chunked) stops being kept once it passes the number and is refused
-     *   the same way. The handler runs for neither
+     *   the same way. The handler runs for neither. With `Auth`, a request
+     *   without the password gets its `401` whatever its size, and its body
+     *   is not kept
      */
     JS_CGETSET_DEF("MaxBody",    http_server_get_maxbody, http_server_set_maxbody),
     /* Running
@@ -8331,6 +8375,7 @@ void bta_http_cleanup(void)
                 g_object_unref(s->auth_domain);
                 s->auth_domain = NULL;
             }
+            http_server_disown(s);
             soup_server_disconnect(s->server);
             g_object_unref(s->server);
             s->server = NULL;
