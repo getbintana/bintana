@@ -28,7 +28,7 @@ jobs:
     runs-on: ubuntu-24.04
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with:
           submodules: recursive
 
@@ -170,7 +170,7 @@ jobs:
     runs-on: ubuntu-24.04
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with:
           submodules: recursive
           fetch-depth: 0
@@ -188,7 +188,7 @@ jobs:
     runs-on: ubuntu-24.04
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with:
           submodules: recursive
 
@@ -235,7 +235,7 @@ jobs:
       PCRE2_SHA256: 6b82c13aec938cc8187e31d067277160ebd2262524c3ecd2dbf392511d623e4d
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with:
           submodules: recursive
 
@@ -331,7 +331,7 @@ jobs:
     runs-on: ubuntu-24.04
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with:
           submodules: recursive
 
@@ -394,7 +394,7 @@ jobs:
     runs-on: ubuntu-24.04
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with:
           submodules: recursive
 
@@ -493,7 +493,7 @@ jobs:
     runs-on: ubuntu-24.04
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with:
           submodules: recursive
 
@@ -552,7 +552,7 @@ jobs:
     runs-on: ubuntu-24.04
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with:
           submodules: recursive
 
@@ -605,7 +605,7 @@ jobs:
     runs-on: ubuntu-24.04
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with:
           submodules: recursive
 
@@ -656,7 +656,7 @@ jobs:
     runs-on: ubuntu-24.04
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with:
           submodules: recursive
 
@@ -712,7 +712,7 @@ jobs:
     runs-on: ubuntu-24.04
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with:
           submodules: recursive
 
@@ -775,6 +775,12 @@ jobs:
   # then link a library nobody asked for. A distribution package is the
   # opposite trade and is a packager's to make.
   #
+  # **Spell is the one optional library bundled**, because it is the feature a
+  # download is expected to have: `tools/liblanguage.sh` builds liblanguage
+  # 0.6.0 with static PCRE2 and the Spanish `.llpack`, and the tarball carries it
+  # under `lib/bintana` beside the runtime parts and `share/liblanguage` beside
+  # the binary. Its relative rpath and pack lookup are verified before the tar.
+  #
   # **What it does not bundle is GTK.** The tarball needs GTK 4.10+ and
   # GtkSourceView 5 on the machine, and glibc at least as new as ubuntu-24.04's
   # (2.39) because it is built here. An AppImage, or a build on an older base,
@@ -795,7 +801,7 @@ jobs:
       contents: write
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with:
           submodules: recursive
 
@@ -811,8 +817,12 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            build-essential cmake pkg-config \
+            build-essential cmake ninja-build pkg-config git curl \
+            ca-certificates zlib1g-dev \
             libgtk-4-dev libgtksourceview-5-dev
+
+      - name: Build liblanguage 0.6.0
+        run: tools/liblanguage.sh "$RUNNER_TEMP/liblanguage"
 
       # `--prefix <staging>` at install time, configured for `/usr`: the archive
       # is then exactly a prefix tree -- `bin/`, `share/`, `lib/`, `include/` --
@@ -823,6 +833,7 @@ jobs:
       - name: Build and stage
         run: |
           set -euo pipefail
+          export PKG_CONFIG_PATH="$RUNNER_TEMP/liblanguage/prefix/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
           # libxml2 and libsecret hidden, and proved hidden: see the job's comment.
           mkdir -p fake
           printf '#!/bin/sh\ncase " $* " in *" libxml-2.0 "*) exit 1;; *" libsecret-1 "*) exit 1;; esac\nexec /usr/bin/pkg-config "$@"\n' \
@@ -839,12 +850,56 @@ jobs:
             || { echo "this runner has libxml2: the tarball would depend on it"; exit 1; }
           grep -q 'no libsecret:' cmake.log \
             || { echo "this runner has libsecret: the tarball would depend on it"; exit 1; }
+          grep -q "liblanguage 0.6.0: Spell and the editors' underlines" cmake.log \
+            || { echo "liblanguage was not found: the tarball would carry no Spell"; exit 1; }
           cmake --build build -j"$(nproc)"
 
           version=$(grep -m1 -oP 'project\(bintana VERSION \K[0-9][^ )]*' CMakeLists.txt)
           name="bintana-${version}-linux-$(uname -m)"
 
           cmake --install build --prefix "$PWD/stage/$name"
+          moddir=$(dirname "$(find "stage/$name" -type f -name bintana-drawing.so -print -quit)")
+          cp -a "$RUNNER_TEMP/liblanguage/prefix/lib"/liblanguage.so* "$moddir/"
+          mkdir -p "stage/$name/share/liblanguage" "stage/$name/share/licenses/bintana"
+          cp "$RUNNER_TEMP/liblanguage/prefix/share/liblanguage/es.llpack" \
+             "stage/$name/share/liblanguage/"
+          cp -R "$RUNNER_TEMP/liblanguage/prefix/share/licenses/bintana/liblanguage" \
+                "stage/$name/share/licenses/bintana/"
+
+          # The tree must find that library by its relative rpath and that pack
+          # by its relative share, with no LD_LIBRARY_PATH and no user data.
+          probe="$RUNNER_TEMP/spell-probe"
+          empty="$RUNNER_TEMP/spell-empty"
+          rm -rf "$probe" "$empty"; mkdir -p "$probe" "$empty"
+          printf '%s\n' '{"name":"probe","id":"io.github.getbintana.test.SpellProbe","main":"Main"}' \
+            > "$probe/project.btp"
+          printf '%s\n' \
+            'function Main() {' \
+            '    Application.OnError = (e) => {' \
+            '        File.Save(Path.Join(Application.Directory, "answer.txt"), `error=${e}\n`);' \
+            '        Application.Quit(1);' \
+            '    };' \
+            '    const sentence = "Los puntos de la recta pertenece al plano.";' \
+            '    File.Save(Path.Join(Application.Directory, "answer.txt"),' \
+            '        `Spell=${Spell.Supports("es")}\n` +' \
+            '        `Word=${!Spell.Check("funsion", "es") && Spell.Corrections("funsion", "es")[0] === "función"}\n` +' \
+            '        `Grammar=${Spell.Grammar(sentence, "es").length}\n`);' \
+            '}' > "$probe/Main.js"
+          if ! env -u LD_LIBRARY_PATH -u LIBLANGUAGE_DATA_ROOT \
+                  HOME="$empty" XDG_DATA_HOME="$empty/share" \
+                  "$PWD/stage/$name/bin/bintana" "$probe"; then
+              cat "$probe/answer.txt" 2>/dev/null || true
+              echo "the staged tree could not run Spell" >&2
+              exit 1
+          fi
+          out=$(cat "$probe/answer.txt"); echo "$out"
+          grep -q '^Spell=true$' <<<"$out" \
+            || { echo "the staged tree has no Spanish pack" >&2; exit 1; }
+          grep -q '^Word=true$' <<<"$out" \
+            || { echo "the staged tree cannot check Spanish words" >&2; exit 1; }
+          grep -q '^Grammar=1$' <<<"$out" \
+            || { echo "the staged tree cannot check Spanish grammar" >&2; exit 1; }
+
           tar -C "stage/$name" -czf "$name.tar.gz" .
           sha256sum "$name.tar.gz" > "$name.tar.gz.sha256"
 
@@ -907,7 +962,7 @@ jobs:
     runs-on: macos-15
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with:
           submodules: recursive
 
@@ -963,7 +1018,7 @@ jobs:
         shell: msys2 {0}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with:
           submodules: recursive
 
@@ -1051,6 +1106,9 @@ jobs:
         env:
           BINTANA: ./build/bintana.exe
           TIMEOUT: 1200
+          # Windows' runner holds the loop longer than the others; the waits
+          # scale, not the assertions.
+          BTA_TEST_SLOW: 2
           # The test a hang stopped in is the last line said, and the runner
           # makes an annotation of it: this log needs a login.
           BTA_TEST_TRACE: 1
@@ -1076,7 +1134,7 @@ jobs:
       contents: write
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with:
           submodules: recursive
 
@@ -1110,12 +1168,23 @@ jobs:
             mingw-w64-ucrt-x86_64-poppler
             mingw-w64-ucrt-x86_64-libvterm
             mingw-w64-ucrt-x86_64-tzdata
+            mingw-w64-ucrt-x86_64-zlib
+            git
+
+      - name: Build liblanguage 0.6.0
+        run: tools/liblanguage.sh build-liblanguage
 
       - name: Build
         run: |
+          export PKG_CONFIG_PATH="$(cygpath -m "$PWD/build-liblanguage/prefix/lib/pkgconfig")${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+          # The build's metadata step runs the freshly linked host; Windows
+          # finds liblanguage only on PATH until the staged tree puts it in bin.
+          export PATH="$PWD/build-liblanguage/prefix/bin:$PATH"
           # Optimised for the same reason as the tarball: the zip is what a
           # Windows user runs, and an unset type is Debug.
-          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo 2>&1 | tee cmake.log
+          grep -q "liblanguage 0.6.0: Spell and the editors' underlines" cmake.log \
+            || { echo "liblanguage was not found: the zip would carry no Spell" >&2; exit 1; }
           cmake --build build -j"$(nproc)"
 
       # The download: the executable, everything it links, the GTK data GTK
@@ -1128,7 +1197,7 @@ jobs:
           version=$(grep -m1 -oP 'project\(bintana VERSION \K[0-9][^ )]*' CMakeLists.txt)
           name="bintana-${version}-windows-$(uname -m)"
 
-          tools/windows-portable.sh build "stage/$name"
+          tools/windows-portable.sh build "stage/$name" build-liblanguage/prefix
           # Both are imported at load time and are not Windows' own: this
           # runner has a Vulkan loader in System32, which is where `ldd`
           # finds it and why the closure alone would drop it.
@@ -1137,6 +1206,12 @@ jobs:
           # The Windows terminal's screen: linked by the graphical host, and
           # without the DLL the runtime does not start at all.
           test -f "stage/$name/bin/libvterm-0.dll"
+          # Spell's library and Spanish pack travel in the tree, and the
+          # notices that cover them; the probe below proves the runtime finds
+          # both without this shell's build prefix on PATH.
+          test -f "stage/$name/bin/liblanguage.dll"
+          test -f "stage/$name/share/liblanguage/es.llpack"
+          test -d "stage/$name/share/licenses/bintana/liblanguage"
           # The optional halves the environment promises: `Video` asks the
           # GStreamer registry for `gtk4paintablesink` (the plugin DLL, opened
           # by name, never by the link closure), and poppler's data is what a
@@ -1264,10 +1339,11 @@ jobs:
           # without it `dialog-warning` and the playback icons are blank.
           test -f "stage/$name/share/icons/AdwaitaLegacy/index.theme" \
               || { echo "the tree has no AdwaitaLegacy: the IDE's toolbar is blank" >&2; exit 1; }
-          # Ask the tree itself for the two optional halves, with the same clean
-          # PATH: `Video` goes through the GStreamer registry and
-          # `PdfDocument.CanRead` is the poppler build flag. The checks above
-          # prove the files were copied; this proves the runtime finds them.
+          # Ask the tree itself for the bundled halves, with the same clean
+          # PATH: `Video` goes through the GStreamer registry,
+          # `PdfDocument.CanRead` is the poppler build flag and `Spell` reads
+          # the Spanish pack beside the binaries. The checks above prove the
+          # files were copied; this proves the runtime finds them.
           #
           # **The graphical host, not the core**: `Widget` is not installed for
           # a `main` under `bintana.exe`, so `Widget.Available` there is a
@@ -1290,6 +1366,9 @@ jobs:
               '    File.Save(Path.Join(Application.Directory, "answer.txt"),' \
               '              `Video=${Widget.Available("Video")}\n` +' \
               '              `PdfRead=${PdfDocument.CanRead}\n` +' \
+              '              `Spell=${Spell.Supports("es")}\n` +' \
+              '              `Word=${!Spell.Check("funsion", "es") && Spell.Corrections("funsion", "es")[0] === "función"}\n` +' \
+              '              `Grammar=${Spell.Grammar("Los puntos de la recta pertenece al plano.", "es").length}\n` +' \
               '              Runtime.Parts().map((p) =>' \
               '                  `Part ${p.Name}=${p.Ready ? "ready" : p.Error}\n`).join(""));' \
               '}' > "$probe/Main.js"
@@ -1304,6 +1383,12 @@ jobs:
               || { echo "the staged tree cannot build a Video pipeline" >&2; exit 1; }
           grep -q '^PdfRead=true$' <<<"$out" \
               || { echo "the staged tree cannot read a PDF" >&2; exit 1; }
+          grep -q '^Spell=true$' <<<"$out" \
+              || { echo "the staged tree has no Spanish pack" >&2; exit 1; }
+          grep -q '^Word=true$' <<<"$out" \
+              || { echo "the staged tree cannot check Spanish words" >&2; exit 1; }
+          grep -q '^Grammar=1$' <<<"$out" \
+              || { echo "the staged tree cannot check Spanish grammar" >&2; exit 1; }
           # The graphical host's own part (`bintana-gui-media.dll`, which
           # imports from `bintana-gui.exe`), asked of the host itself: its
           # `--parts` would print to a GUI executable's stdout, which this

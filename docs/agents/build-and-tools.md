@@ -525,6 +525,19 @@ second name is ignored and the line says `[only Hash]`.
   JavaScript cannot see. Windows never looks for libsecret -- CMake asks only
   on Linux -- and the Credential Manager half is what that build compiles,
   even on a machine where MSYS2 has the port installed.
+- **Spell ships in the downloads, as the one optional library bundled.**
+  `tools/liblanguage.sh` builds PCRE2 10.50 static/PIC into liblanguage 0.6.0
+  pack-only (no libxml2, no Hunspell) and downloads the pinned Spanish
+  `es.llpack` with SHA-256 checks. The Linux tarball sets the hosts'
+  `INSTALL_RPATH` to `$ORIGIN/../<libdir>/bintana`, copies `liblanguage.so*`
+  there and `es.llpack` under `share/liblanguage`; `engine_new` looks one hop
+  from the binary after the user and system data dirs. The Windows tree takes
+  the prefix as `windows-portable.sh`'s third argument, copies
+  `liblanguage.dll`, the pack and the notices, and `Nsis.js` carries
+  `share/liblanguage` too. Both package jobs probe the staged tree with an
+  empty user data dir (and no `LD_LIBRARY_PATH` on Linux) for Spanish words
+  and grammar before archiving. The full library, loose language data and
+  Hunspell spelling remain the `spell` job's.
 
 ## Cutting a release
 
@@ -602,9 +615,11 @@ failure unless the release is there after it -- the other job may have made
 it first, which `|| true` used to excuse along with every real failure. The
 `package` job runs on every push and, on a tag, creates the release
 with generated notes and attaches the Linux tarball, its `.sha256` and
-`api.json`; the `windows` job attaches the portable zip, its `.sha256`, and
-the setup with its own `.sha256` when its toolchain can build it. Both jobs
-`needs: [test, sanitizer, pin]`, so a tag that fails one publishes nothing. The Flatpak repository is a separate workflow with a manual or
+`api.json`; `windows-package` does the same for the portable zip, its
+`.sha256`, and the setup with its own `.sha256` when its toolchain can build
+it. `package` waits for `spell`, `test`, `sanitizer` and `pin`;
+`windows-package` also waits for `windows`, so a tag that fails any of them
+publishes nothing. The Flatpak repository is a separate workflow with a manual or
 scheduled trigger -- tag first, then dispatch it, so its planner sees the new
 tag and rebuilds the BaseApp and every application. The notes a changelog
 earns are in `CHANGELOG.md`; the generated release notes are the fallback.

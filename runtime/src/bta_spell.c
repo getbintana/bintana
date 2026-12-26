@@ -63,6 +63,7 @@ static ll_engine *engine_new(void)
     const char *const *dirs = g_get_system_data_dirs();
     ll_engine         *made = NULL;
     char              *path;
+    char              *exe;
 
     if (ll_engine_new(&made) != LL_OK)
         return NULL;
@@ -75,6 +76,20 @@ static ll_engine *engine_new(void)
         path = g_build_filename(dirs[i], "liblanguage", NULL);
         ll_engine_add_data_path(made, path);
         g_free(path);
+    }
+    /* And the pack the downloadable tree carries: `bin/../share/liblanguage`,
+     * the same hop the launcher and the shipped libraries walk. */
+    exe = bta_exe_path();
+    if (exe != NULL) {
+        char *bin = g_path_get_dirname(exe);
+        char *up  = g_path_get_dirname(bin);
+
+        path = g_build_filename(up, "share", "liblanguage", NULL);
+        ll_engine_add_data_path(made, path);
+        g_free(path);
+        g_free(up);
+        g_free(bin);
+        g_free(exe);
     }
     return made;
 }

@@ -2,13 +2,17 @@
 #
 # A portable Windows build: the tree somebody unzips and runs, DLLs and all.
 #
-#   tools/windows-portable.sh <build-dir> <destination>
+#   tools/windows-portable.sh <build-dir> <destination> [liblanguage-prefix]
 #
 # Run from the repository root, inside an MSYS2 UCRT64 shell, after the build:
 #
 #   cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
 #   cmake --build build -j
 #   tools/windows-portable.sh build stage/bintana-0.4.2-windows-x86_64
+#
+# With a `<liblanguage-prefix>` (the prefix `tools/liblanguage.sh` makes), the
+# tree also carries `liblanguage.dll`, the Spanish pack and their notices, so
+# `Spell`, `SpellCheck` and `GrammarCheck` work out of the unzipped folder.
 #
 # The layout is the install prefix with GTK's runtime data under it, which is
 # the layout GLib computes its own prefix from on Windows -- a DLL in
@@ -23,8 +27,16 @@
 # small and the why next to them -- the log names a line, not a reason.
 set -euo pipefail
 
-build=${1:?usage: tools/windows-portable.sh <build-dir> <destination>}
-dest=${2:?usage: tools/windows-portable.sh <build-dir> <destination>}
+build=${1:?usage: tools/windows-portable.sh <build-dir> <destination> [liblanguage-prefix]}
+dest=${2:?usage: tools/windows-portable.sh <build-dir> <destination> [liblanguage-prefix]}
+llprefix=
+if [ $# -ge 3 ] && [ -n "${3:-}" ]; then
+    llprefix=${3%/}
+    [ -f "$llprefix/bin/liblanguage.dll" ] \
+        || { echo "no $llprefix/bin/liblanguage.dll -- build it with tools/liblanguage.sh" >&2; exit 1; }
+    [ -f "$llprefix/share/liblanguage/es.llpack" ] \
+        || { echo "no $llprefix/share/liblanguage/es.llpack" >&2; exit 1; }
+fi
 
 # Where MSYS2 keeps the toolchain; the UCRT64 shell exports this, and every
 # path the build links comes from under it.
@@ -43,6 +55,12 @@ dest=$(cd "$dest" && pwd)
 # the examples and the reference.  --prefix instead of a configured one, so the
 # tree is exactly what lands here.
 cmake --install "$build" --prefix "$dest"
+
+# liblanguage goes beside the hosts before the closure below is read, so ldd
+# resolves the DLL the executables import from the same folder.
+if [ -n "$llprefix" ]; then
+    cp -f "$llprefix/bin/liblanguage.dll" "$dest/bin/"
+fi
 
 # The third-party DLLs below keep their own licences.  `cmake --install` lays
 # down Bintana's and QuickJS's under share/licenses; this adds the MSYS2
@@ -92,6 +110,7 @@ copy_deps "$dest/bin/bintana-drawing.dll"
 for part in bintana-media.dll bintana-gui-media.dll; do
     [ -f "$dest/bin/$part" ] && copy_deps "$dest/bin/$part"
 done
+[ -f "$dest/bin/liblanguage.dll" ] && copy_deps "$dest/bin/liblanguage.dll"
 
 # Vulkan, which `libgtk-4-1.dll` imports at load time -- GTK's Vulkan renderer
 # is built in -- and Windows does not carry: the loader is the GPU driver's,
@@ -283,6 +302,15 @@ fi
 # GTK project's own Windows notes name.
 mkdir -p "$dest/etc/gtk-4.0"
 printf '[Settings]\ngtk-font-name=Segoe UI 9\n' > "$dest/etc/gtk-4.0/settings.ini"
+
+# The Spanish pack and notices, when the build was linked with the liblanguage
+# `tools/liblanguage.sh` produces. The runtime looks beside `bin/` for
+# `share/liblanguage`.
+if [ -n "$llprefix" ]; then
+    mkdir -p "$dest/share/liblanguage" "$dest/share/licenses/bintana"
+    cp -f "$llprefix/share/liblanguage/es.llpack" "$dest/share/liblanguage/"
+    cp -R "$llprefix/share/licenses/bintana/liblanguage" "$dest/share/licenses/bintana/"
+fi
 
 # --- 4. the launcher ---------------------------------------------------------
 #

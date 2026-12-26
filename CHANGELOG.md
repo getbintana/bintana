@@ -66,6 +66,11 @@ three controls, a handler, a run -- and what got in the way.
   asks for it: 60 MB more for Spanish and 160 for English. The words added to Enchant's dictionaries are
   taken over the first time, and the personal dictionary is one for every
   language.
+- **The Linux tarball and the Windows zip and setup carry liblanguage 0.6.0 and
+  the Spanish pack**, so `Spell`, `Editor.SpellCheck` and
+  `Editor.GrammarCheck` work out of the box in Spanish without a separate
+  build. Other packs from liblanguage's releases go in `liblanguage/` under
+  the user's data directory and need no rebuild.
 - **`Stop`, a new `Uri` or a `Delete` while a clip is still starting no longer
   freezes the program**, and a `Play` after it no longer aborts it.
 - **`Csv.Parse` and `File.LoadCsv` read a file two to five times faster**: 50 000

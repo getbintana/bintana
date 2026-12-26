@@ -1243,6 +1243,13 @@ else()
     # The program `Exec` starts its child through; see bta_exec_win32.c.
     install(TARGETS bintana-exec RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 endif()
+# The downloadable Linux tarball carries liblanguage beside the runtime parts
+# (lib/bintana) and links it, so the hosts find it one hop from bin just as
+# they find their parts; an installed system liblanguage is still the fallback.
+if(LIBLANGUAGE_FOUND AND NOT WIN32 AND NOT APPLE)
+    set_target_properties(${BTA_GUI_TARGET} bintana PROPERTIES
+        INSTALL_RPATH "$ORIGIN/${BTA_BIN_TO_MODULES}")
+endif()
 install(PROGRAMS ${CMAKE_BINARY_DIR}/bintana-ide DESTINATION ${CMAKE_INSTALL_BINDIR})
 
 # `ide/` and `examples/` whole, because a Bintana project *is* its directory:

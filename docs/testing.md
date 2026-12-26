@@ -161,7 +161,11 @@ application's CI uses it.
 its no-library branch. A **`spell`** job builds PCRE2 10.50 and the pinned
 liblanguage 0.6.0 with its language data, installs them, verifies that CMake
 found liblanguage, and runs `tests/spell.sh` plus the `Spell` and `Grammar`
-widget tests against that build.
+widget tests against that build. The **`package`** and **`windows-package`**
+jobs build the shipped copy with `tools/liblanguage.sh` — PCRE2 10.50 static
+inside a pack-only liblanguage 0.6.0, plus the Spanish pack — and probe the
+staged tree's Spanish words and grammar before creating the archive and
+installer.
 
 ## The seven projects
 
@@ -1328,7 +1332,8 @@ sets `BTA_TEST_SLOW=3`, which `tests/widgets` applies to `until`, `waitsFor`,
 the settles and that one performance bound: a sanitized run then reports *slow*
 and not *broken*. A normal run reads 1 and every number is the one written down;
 raise it by hand (`BTA_TEST_SLOW=3 ./tests/run.sh`) on a machine that is simply
-slower than the one the numbers came from, instead of editing them.
+slower than the one the numbers came from, instead of editing them. The
+Windows widgets job sets `BTA_TEST_SLOW=2` for its loaded runner.
 
 **And one assertion is skipped there on purpose**, so `tests/widgets` counts
 **6959** under the sanitizer and 6960 without it: "checking a module's text

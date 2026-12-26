@@ -24,6 +24,25 @@ The Linux tarball and the Flatpak BaseApp link against the distribution's
 libraries (and, in a Flatpak, the GNOME runtime's): GTK, GtkSourceView,
 GStreamer, poppler and the rest. Those libraries are **not copied** into the
 artifact; their licenses and source belong to the distribution or the runtime.
+The Linux tarball also carries liblanguage, PCRE2 and the Spanish pack; see
+the section below.
+
+## liblanguage, PCRE2 and the Spanish pack
+
+The official Linux tarball and the Windows zip and setup ship
+[liblanguage](https://github.com/liblanguage/liblanguage) 0.6.0 tagged
+`v0.6.0`, with [PCRE2](https://github.com/PCRE2Project/pcre2) 10.50
+(`pcre2-10.50`, BSD-3-Clause with the PCRE2 exception) linked statically into
+it, and the Spanish bundle `es.llpack` from liblanguage's `v0.6.0` release
+(LanguageTool 6.8 data at tag `data-2026.12.6-lt68`).
+
+liblanguage is LGPL-2.1-or-later; its source is the tag above. The bundle
+retains the upstream licenses of its LanguageTool rules and Spanish POS
+dictionary (both LGPL-2.1), whose notices are included inside the bundle and
+copied under `share/licenses/bintana/liblanguage/`. That directory carries
+liblanguage's `LICENSE` and `THIRD_PARTY_NOTICES.md`, PCRE2's `LICENSE-PCRE2.md`,
+and the two Spanish data notices (`data/es/LICENSE-LanguageTool.txt` and
+`LICENSE-spanish-pos-dict.txt`).
 
 ## The Windows portable zip and the Windows setup
 
