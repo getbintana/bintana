@@ -1050,6 +1050,11 @@ static void put32(guint8 *p, guint32 v)
     p[3] = (guint8)(v >> 24);
 }
 
+/* Where an archive ends without zip64: every offset and size is 32 bits, and all
+ * ones is the sentinel. The room left is for what follows the last entry. */
+#define ZIPW_MAX ((guint64)(0xFFFFFFFFu - 4096))
+#define ZIPW_TOO_BIG "a zip past 4 GiB needs zip64, which is not written yet"
+
 static bool zipw_put(BtaZipWriter *w, const void *buf, gsize n)
 {
     if (n && fwrite(buf, 1, n, w->f) != n) {
@@ -1187,8 +1192,21 @@ static char *zipw_limits(BtaZipWriter *w, guint64 extra)
      * that many already needs one -- and this reader refuses it for that reason. */
     if (w->ents->len >= 65534)
         return g_strdup("a zip with more than 65,534 entries needs zip64, which is not written yet");
-    if (w->pos + extra + 100 > 0xFFFFFFFFu - 4096)
-        return g_strdup("a zip past 4 GiB needs zip64, which is not written yet");
+    if (w->pos + extra + 100 > ZIPW_MAX)
+        return g_strdup(ZIPW_TOO_BIG);
+    return NULL;
+}
+
+/* A block of an entry whose length was not known when it was started, or why not.
+ * The limit is asked of every block: `zipw_limits` before the entry sees where it
+ * starts, and an archive that crossed 4 GiB in its last one was finished with
+ * offsets cut to 32 bits, and reported as good. */
+static char *zipw_stream(BtaZipWriter *w, const void *buf, gsize n)
+{
+    if (w->pos + n + 16 > ZIPW_MAX)                      /* 16: the data descriptor */
+        return g_strdup(ZIPW_TOO_BIG);
+    if (!zipw_put(w, buf, n))
+        return g_strdup_printf("cannot write the archive: %s", bta_errno_text(errno));
     return NULL;
 }
 
@@ -1416,6 +1434,21 @@ static JSValue zipw_add_file(JSContext *ctx, JSValueConst this_val, int argc, JS
     if (!why && !(in = g_fopen(path, "rb")))
         why = g_strdup_printf("cannot read '%s': %s", path, bta_errno_text(errno));
 
+    /* Stored, it takes what it measures: refused here, with nothing written, the
+     * writer is still good for another entry. Compressed, only the end tells.
+     * Through GIO, whose size is 64 bits on Windows too. */
+    if (!why && store) {
+        GFile     *file = g_file_new_for_path(path);
+        GFileInfo *info = g_file_query_info(file, G_FILE_ATTRIBUTE_STANDARD_SIZE,
+                                            G_FILE_QUERY_INFO_NONE, NULL, NULL);
+        goffset    size = info ? g_file_info_get_size(info) : 0;
+
+        if (size > 0)
+            why = zipw_limits(w, (guint64)size + nlen);
+        g_clear_object(&info);
+        g_object_unref(file);
+    }
+
     if (!why) {
         ZipOut o = { 0 };
         guint16 flags = (g_str_is_ascii(name) ? 0 : 0x800) | 8;       /* sizes follow the data */
@@ -1469,8 +1502,8 @@ static JSValue zipw_add_file(JSContext *ctx, JSValueConst this_val, int argc, JS
                 }
 
                 if (!conv) {
-                    if (have && !zipw_put(w, inb, have))
-                        why = g_strdup_printf("cannot write the archive: %s", bta_errno_text(errno));
+                    if (have)
+                        why = zipw_stream(w, inb, have);
                     csize += have;
                     continue;
                 }
@@ -1485,8 +1518,7 @@ static JSValue zipw_add_file(JSContext *ctx, JSValueConst this_val, int argc, JS
                                                              &br, &bw, &err);
 
                     off += br;
-                    if (bw && !zipw_put(w, outb, bw)) {
-                        why = g_strdup_printf("cannot write the archive: %s", bta_errno_text(errno));
+                    if (bw && (why = zipw_stream(w, outb, bw))) {
                         g_clear_error(&err);
                         break;
                     }
@@ -1567,6 +1599,11 @@ static JSValue zipw_finish(JSContext *ctx, JSValueConst this_val, int argc, JSVa
     char   *why = NULL;
     guint64 cd_start = w->pos;
 
+    /* The last word on it, whatever wrote the entries: these two are the numbers
+     * the end record cuts to 32 bits. */
+    if (cd_start > ZIPW_MAX)
+        why = g_strdup(ZIPW_TOO_BIG);
+
     for (guint i = 0; i < w->ents->len && !why; i++) {
         ZipOut *o = &g_array_index(w->ents, ZipOut, i);
         guint8  c[46];
@@ -1588,6 +1625,9 @@ static JSValue zipw_finish(JSContext *ctx, JSValueConst this_val, int argc, JSVa
         if (!zipw_put(w, c, sizeof c) || !zipw_put(w, o->name, nlen))
             why = g_strdup_printf("cannot write the archive: %s", bta_errno_text(errno));
     }
+
+    if (!why && w->pos - cd_start > ZIPW_MAX)
+        why = g_strdup("the list of entries is past 4 GiB and needs zip64, which is not written yet");
 
     if (!why) {
         guint8 e[22];
@@ -1717,7 +1757,10 @@ static const JSCFunctionListEntry zipw_proto_props[] = {
      *   size is written after its data, as a data descriptor, since it is not
      *   known before the last block. Because it is streamed it cannot see
      *   whether deflating helped, so an incompressible file costs a few bytes
-     *   more than it is: pass `Store: true` for one that is known to be
+     *   more than it is: pass `Store: true` for one that is known to be.
+     *   **An archive that would pass 4 GiB is refused**: before anything is
+     *   written with `Store`, and on reaching it otherwise, which leaves the
+     *   writer broken
      */
     JS_CFUNC_DEF("AddFile", 3, zipw_add_file),
     /* Finish() -> number

@@ -23630,7 +23630,7 @@
           "Params": 3,
           "Signature": "(name, path, [{ Store, Modified }])",
           "Returns": "ZipWriter",
-          "Doc": "the same for a file, **streamed 64 KB at a time** rather than loaded; its size is written after its data, as a data descriptor, since it is not known before the last block. Because it is streamed it cannot see whether deflating helped, so an incompressible file costs a few bytes more than it is: pass `Store: true` for one that is known to be",
+          "Doc": "the same for a file, **streamed 64 KB at a time** rather than loaded; its size is written after its data, as a data descriptor, since it is not known before the last block. Because it is streamed it cannot see whether deflating helped, so an incompressible file costs a few bytes more than it is: pass `Store: true` for one that is known to be. **An archive that would pass 4 GiB is refused**: before anything is written with `Store`, and on reaching it otherwise, which leaves the writer broken",
           "Native": true
         },
         {

@@ -14998,6 +14998,18 @@ class Form1 extends Form {
         refuses("AddFile wants a path", () => w4.AddFile("m.txt", undefined), "path");
         refuses("AddFile will not make a folder of a file", () => w4.AddFile("m/", at("big.txt")), "folder");
 
+        /* The size of what is added counts, and not only where it starts: this
+         * was written, finished and reported as good with its offsets cut to 32
+         * bits. The file is a hole, so it takes no room; Windows has no `dd`. */
+        const hole = at("hole.bin");
+        const made = File.Exists("/bin/dd") || File.Exists("/usr/bin/dd");
+        if (made) {
+            Exec.Wait(["dd", "if=/dev/null", `of=${hole}`, "bs=1", "count=0", "seek=4294963100"]);
+            eq("a hole the size of a whole archive", File.Info(hole).Size, 4294963100);
+            refuses("AddFile of a stored file that no longer fits",
+                    () => w4.AddFile("hole.bin", hole, { Store: true }), "4 GiB");
+        }
+
         w4.Add("still-works.txt", "yes");
         eq("a refusal that came before a byte was written leaves the writer usable", w4.Finish(), 2);
         eq("and what it kept is exactly what was accepted",

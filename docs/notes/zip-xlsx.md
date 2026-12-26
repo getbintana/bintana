@@ -47,6 +47,11 @@ three programs that did not write it. What bit:
   -- the two paths shared a converter and not a loop, so only the streamed one hit it.
 - **65,534 entries and not 65,535.** `0xFFFF` in the end record is the zip64 sentinel, so an archive
   of exactly that many already needs the zip64 record -- and the reader refuses it for that reason.
+- **The 4 GiB limit is asked of every block and not only of where an entry starts.** An entry
+  that began below it and ended past it was finished with its offsets cut to 32 bits and answered
+  as good; `unzip -t` said otherwise. A stored file is measured first, so nothing is written; a
+  compressed one cannot be. The streamed half was tested in a build whose `ZIPW_MAX` was 1 MiB,
+  since nobody wants a suite that writes 4 GiB.
   The test writes 65,534 and reads them back; the entry after is refused.
 - **`g_utf8_validate` stops at a NUL and calls the name invalid**, so the NUL has to be asked for first or
   a hostile name is refused with the wrong sentence.
