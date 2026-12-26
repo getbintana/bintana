@@ -14131,7 +14131,7 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   Rearming when a block *arrives* rather than once it is written was tried
   first, because the write goes through GIO's thread pool; it is right and
   stays, but alone it still lost 2 in 6.
-  **The confirmation is a 100 ms timeout, and the first version was a
+  **The confirmation is a 500 ms timeout, and the first version was a
   `G_PRIORITY_DEFAULT_IDLE` source -- which an always-ready source starves.**
   A `Timer` of 0 ms keeps the loop from ever going idle, so the confirmation
   ran after the server's 3 s stall, the answer arrived, and the stalled
@@ -14144,7 +14144,11 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   `/slow` again at Timeout 500 under the suite's load; the route now sends four
   seconds of blocks against 2000 ms, and the handshake-timeout test gives its
   good client 2000 ms where it gave 400, so a held loop is not mistaken for
-  silence.
+  silence. On 2026-12-26 Windows still lost `HttpSave`'s 800 ms held-loop step
+  at Timeout 300: the 100 ms confirmation was not enough for Windows' loaded
+  I/O completion after the loop returned, so the confirmation grace is 500 ms.
+  The `starved.bin` stall still ends at 300 + 500 ms, well before its 3 s
+  server stall, and the held-loop step is the assertion that keeps it honest.
 - **The client had no ceiling at all, on any road.** `send_and_read` filled
   a `GBytes` with whatever came, an error page was spliced whole into memory,
   and `GDataInputStream` grew a line with no newline until the process died --

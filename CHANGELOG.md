@@ -50,6 +50,10 @@ three controls, a handler, a run -- and what got in the way.
 - **A program that was busy when a `Timeout` passed no longer loses a connection
   already made.** `Socket.Connect` failed with `Timeout`, and `Network.Reach`
   said a host that answers does not.
+- **An `Http` `Timeout` waits half a second, not a tenth, for what already
+  arrived** before it cancels a download whose loop was held past the deadline;
+  a loaded Windows runner's I/O completion outlasted the shorter grace and cut
+  blocks that were already waiting. The silence contract is unchanged.
 - **A `Socket` that only writes stays connected.** With no `OnData` and no `OnLine`
   it could be collected while open, and its `OnClosed` never came.
 - **`Spell.Grammar(text)` checks the sentences, not only the words**: agreement,

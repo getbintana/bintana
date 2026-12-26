@@ -1429,8 +1429,10 @@ static JSValue http_throw_text(JSContext *ctx, const char *msg, const char *kind
 #define HTTP_SAVE_CHUNK     (64 * 1024)
 #define HTTP_SAVE_REPORT_US (100 * 1000)   /* `Progress` at most ten times a second */
 /* How long an expired guard waits for what may already be in the socket before
- * it times the flight out; see `on_http_guard`. */
-#define HTTP_GUARD_CONFIRM_MS 100
+ * it times the flight out; see `on_http_guard`. Half a second, not a few tens
+ * of milliseconds: on Windows' loaded CI runner the read completion that
+ * follows a held loop took more than the first 100 ms grace. */
+#define HTTP_GUARD_CONFIRM_MS 500
 
 /*
  * **What an answer may hold in memory: 256 MiB unless asked** (`MaxSize`, per
@@ -2398,7 +2400,7 @@ static void on_http_save_headers(GObject *src, GAsyncResult *res, gpointer data)
  * alone. Traced: the guard dispatched 70 ms after its own deadline, the loop
  * having been held, with the stream's next block already sent.
  *
- * So the first expiry only queues a confirmation 100 ms later: anything already
+ * So the first expiry only queues a confirmation 500 ms later: anything already
  * waiting is read first, and a block that arrives rearms the guard, which
  * removes the confirmation. Only a guard still expired once that grace is over
  * times the flight out. A whole-flight Timeout is treated alike: an answer that
@@ -2412,7 +2414,9 @@ static void on_http_save_headers(GObject *src, GAsyncResult *res, gpointer data)
  * of timing out. Measured: a stalled download with `Timeout` 500 and a 0 ms
  * `Timer` finished with its 100000 bytes and no confirmation at all; the same
  * program with a 1 ms `Timer` times out. The grace is what the I/O needed, and
- * its length is a delay, not a priority.
+ * its length is a delay, not a priority. **Half a second since Windows' CI
+ * runner took longer than the first 100 ms** after a held loop read its next
+ * block; `HttpSave`'s held-loop step is what covers it.
  */
 static gboolean on_http_guard(gpointer data)
 {

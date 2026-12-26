@@ -35074,7 +35074,7 @@ export class FileChild extends Form {
              * only when nothing more urgent is ready: a `Timer` of 0 ms is
              * always ready, so the confirmation never ran, the server's stall
              * ended and the download completed instead of timing out (CI's
-             * sanitizer run, 2026-11-20). A 100 ms confirmation timeout cannot
+             * sanitizer run, 2026-11-20). A 500 ms confirmation timeout cannot
              * be starved by priority, and this step fails on that revision.
              */
             () => {
