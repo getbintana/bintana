@@ -824,7 +824,7 @@ const TESTS = [
     "Modules", "FreeNames", "Imports", "Records", "DataBinding", "SettableCache",
     "Time", "Zone",
     "Stopwatch", "UndoStack", "TestEq", "Network", "Sockets", "SerialPort", "Udp", "WebSocket", "Inhibit",
-    "Shortcut", "ButtonEllipsize", "ListItemsKeepIndex", "IconFolders", "Decimal", "BigFloat", "FieldDecimal",
+    "Shortcut", "ButtonEllipsize", "ListItemsKeepIndex", "IconFolders", "Decimal", "DecimalWritten", "BigFloat", "FieldDecimal",
     /* Early on purpose: they show windows of their own, and the pushed-surface
      * assertions in the async tail measure a form on the frame it settles. See
      * the note below. */
@@ -5268,6 +5268,26 @@ class Form1 extends Form {
         eq("...and decimal_sum does not",
            db.Query("SELECT decimal_sum(v) AS n FROM big")[0].n,
            "9007199254740993.01");
+
+        /* Eighteen places are bound, stored and totalled as they are. */
+        db.Script("CREATE TABLE fine (v TEXT COLLATE DECIMAL)");
+        db.Execute("INSERT INTO fine VALUES (?)", [new Decimal("1234.567891") * new Decimal("1.2345")]);
+        db.Execute("INSERT INTO fine VALUES (?)", ["0.000000000001"]);
+        eq("a product past nine places is bound whole",
+           db.Query("SELECT MAX(v) AS n FROM fine")[0].n, "1524.0740614395");
+        eq("...and totalled", db.Query("SELECT decimal_sum(v) AS n FROM fine")[0].n,
+           "1524.074061439501");
+
+        /* Thirty-seven values that, at eighteen places, add up to 2^128 and a
+         * bit: unchecked, the total was the bit -- 0.625392568231788545. */
+        db.Script("CREATE TABLE wide (v TEXT)");
+        db.Execute("INSERT INTO wide VALUES ('0.000000000000000001')");
+        for (let i = 0; i < 36; i++)
+            db.Execute("INSERT INTO wide VALUES ('9223372036854775807')");
+        db.Execute("INSERT INTO wide VALUES ('8240973594166534412')");
+        const lost = refusal(() => db.Query("SELECT decimal_sum(v) AS n FROM wide"));
+        check("a total past 128 bits is refused, not wrapped",
+              lost !== null && lost.includes("does not fit"), `${lost}`);
 
         eq("decimal_cmp answers the same order as a value",
            `${db.Query("SELECT decimal_cmp('9.00','10.00') AS a, " +
@@ -30304,7 +30324,7 @@ export class FileChild extends Form {
         /* --- what it refuses --- */
         for (const [what, fn] of [
             ["a text that is not a number", () => new Decimal("hola")],
-            ["more places than it holds", () => new Decimal("1.0000000001")],
+            ["more places than it holds", () => new Decimal("1.0000000000000000001")],
             ["division by zero", () => new Decimal("1") / new Decimal("0")],
             ["a rounding nobody has", () => new Decimal("1").Round(2, "Banker")],
             /* Falling through would reach ToPrimitive and answer with a double,
@@ -30342,6 +30362,69 @@ export class FileChild extends Form {
         eq("Number() is gone", typeof p.Number, "undefined");
         eq("...and its row names ToNumber",
            Runtime.Replacements()["Decimal.Number"], "ToNumber(), on the decimal: d.ToNumber()");
+    }
+
+    /*
+     * **Every value has a text.** The arithmetic was exact and the writing threw:
+     * past nine places ("10 decimal places is not between 0 and 9") and where
+     * nine places did not fit in 64 bits, so a price by a rate could be worked
+     * out and neither shown nor saved.
+     */
+    testDecimalWritten() {
+        const product = new Decimal("1234.567891") * new Decimal("1.2345");
+        eq("a product past nine places is written whole", `${product}`, "1524.0740614395");
+        eq("...says its places", product.Scale, 10);
+        eq("...and that its text is the value", product.IsExact, true);
+        check("...which reads back as itself", new Decimal(`${product}`).Equals(product));
+        eq("...in JSON", JSON.stringify([product]), '["1524.0740614395"]');
+        eq("...for the locale", Locale.Number(product, 2), Locale.Number(1524.07, 2));
+        check("...with its own places too",
+              Locale.Number(product).endsWith("0740614395"), Locale.Number(product));
+        const box = new DecimalBox();
+        box.Value = product;
+        eq("...and a DecimalBox takes it, at its own places", `${box.Value}`, "1524.07");
+
+        /* Eleven digits before the point leave room for eight after it. */
+        const big = new Decimal("50000000000") / new Decimal("3");
+        eq("a large third is written at the places that fit", `${big}`, "16666666666.66666667");
+        eq("...eight of them", big.Scale, 8);
+        eq("...and is not exact", big.IsExact, false);
+        eq("...while the value still is", `${big * 3}`, "50000000000");
+        eq("...and its text can be read", `${new Decimal(`${big}`)}`, "16666666666.66666667");
+        eq("...negative too", `${-big}`, "-16666666666.66666667");
+        eq("a small third is still nine places", `${new Decimal("10") / 3}`, "3.333333333");
+
+        /* The two ends of what a text holds. */
+        const most = new Decimal("9223372036854775807");
+        eq("the largest value reads and writes", `${most}`, "9223372036854775807");
+        eq("...its half is rounded", `${most / 2}`, "4611686018427387904");
+        eq("...and says so", (most / 2).IsExact, false);
+        eq("...its tenth is not", `${most / 10}`, "922337203685477580.7");
+        eq("eighteen places", `${new Decimal("0.000000000000000001")}`, "0.000000000000000001");
+        let half = new Decimal("1");
+        for (let i = 0; i < 20; i++) half = half / 2;
+        eq("a value of twenty is rounded to eighteen", `${half}`, "0.000000953674316406");
+        eq("...and is not exact", half.IsExact, false);
+        eq("...nor after Trim", half.Trim().Scale, 18);
+        eq("Round takes as many", `${(new Decimal("10") / 3).Round(12)}`, "3.333333333333");
+        throws("and no more", () => new Decimal("1").Round(19));
+
+        /* Zeros nobody wrote stop at nine, and at what fits. */
+        eq("a product does not pile up zeros",
+           `${new Decimal("1.50") * new Decimal("1.000000") * new Decimal("1.0000")}`,
+           "1.500000000");
+        eq("...keeps the ones that were written",
+           `${new Decimal("1.500000000000") * new Decimal("2.00")}`, "3.000000000000");
+        eq("...and drops those with no room",
+           `${new Decimal("123456789012.00") * new Decimal("1.0000000")}`,
+           "123456789012.0000000");
+
+        /* A double's seventeen digits would fit now, and are still its error. */
+        throws("an inexact double is refused as before", () => new Decimal(0.1 + 0.2));
+
+        /* The shares of a large third add up to what it is written as. */
+        eq("Split shares it", Decimal.Split(big, 3).join(" "),
+           "5555555555.55555556 5555555555.55555556 5555555555.55555555");
     }
 
     /* --- BigFloat ----------------------------------------------------------- */

@@ -81,9 +81,21 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* The most decimal places anything here writes: what a non-terminating value is
- * shown at, and the ceiling on a declared scale. */
-#define DEC_MAX_SCALE 9
+/*
+ * Two ceilings, and they answer different questions.
+ *
+ * DEC_MAX_SCALE is the most decimal places a text can hold, read or written, and
+ * the ceiling on a declared scale: 10^18 is the largest power of ten in an int64.
+ * A value that terminates within it is written whole, so what `toString` and
+ * `toJSON` say reads back as the same value.
+ *
+ * DEC_SHORT_SCALE is where digits stop when nobody wrote them: what a third is
+ * shown at, the zeros a product carries, and the places a *double* may bring.
+ * The last is what keeps `0.1 + 0.2`, worked out as numbers, refused: its
+ * seventeen places would fit in a text and are the double's error, not digits.
+ */
+#define DEC_MAX_SCALE   18
+#define DEC_SHORT_SCALE 9
 
 typedef struct {
     int64_t num;     /* the value, reduced... */
@@ -95,6 +107,9 @@ static JSClassID bta_decimal_class_id;
 
 static const int64_t dec_pow10[DEC_MAX_SCALE + 1] = {
     1, 10, 100, 1000, 10000, 100000, 1000000, 10000000, 100000000, 1000000000,
+    10000000000, 100000000000, 1000000000000, 10000000000000, 100000000000000,
+    1000000000000000, 10000000000000000, 100000000000000000,
+    1000000000000000000,
 };
 
 /* ------------------------------------------------------------------ helpers */
@@ -348,7 +363,9 @@ static DecTextHow dec_scan(const char *text, int64_t *out_units, int *out_scale)
 
         if (dot && scale == DEC_MAX_SCALE)
             return DEC_TEXT_TOO_MANY_PLACES;
-        if (units > (INT64_MAX - 9) / 10)
+        /* Against this digit and not against a nine: the largest value there
+         * is can be written, so it has to be readable. */
+        if (units > (INT64_MAX - (*p - '0')) / 10)
             return DEC_TEXT_TOO_BIG;
 
         units = units * 10 + (*p - '0');
@@ -427,7 +444,7 @@ static bool dec_from(JSContext *ctx, JSValueConst v, BtaDecimal *out)
          * shorter than the whole part, so `%.1g` of 10 is `1e+01`, which reads
          * back the same and is not a decimal's text.  %g also writes one for
          * anything under 1e-4 whatever the precision, so a small number gets
-         * a second try in fixed notation, at the places a decimal can hold. */
+         * a second try in fixed notation, at the places a double may bring. */
         bool found = false;
         for (int digits = 1; digits <= 17 && !found; digits++) {
             char how[8];
@@ -435,7 +452,7 @@ static bool dec_from(JSContext *ctx, JSValueConst v, BtaDecimal *out)
             g_ascii_formatd(buf, sizeof buf, how, d);
             found = g_ascii_strtod(buf, NULL) == d && !strchr(buf, 'e');
         }
-        for (int places = 0; places <= DEC_MAX_SCALE && !found; places++) {
+        for (int places = 0; places <= DEC_SHORT_SCALE && !found; places++) {
             char how[8];
             g_snprintf(how, sizeof how, "%%.%df", places);
             g_ascii_formatd(buf, sizeof buf, how, d);
@@ -448,7 +465,15 @@ static bool dec_from(JSContext *ctx, JSValueConst v, BtaDecimal *out)
 
         int64_t units = 0;
         int     scale = 0;
-        switch (found ? dec_scan(buf, &units, &scale) : DEC_TEXT_TOO_MANY_PLACES) {
+        DecTextHow read  = found ? dec_scan(buf, &units, &scale)
+                                 : DEC_TEXT_TOO_MANY_PLACES;
+
+        /* Past nine places a double's digits are its error far more often than
+         * anybody's: 0.30000000000000004 fits in a decimal and is not 0.3. */
+        if (read == DEC_TEXT_OK && scale > DEC_SHORT_SCALE)
+            read = DEC_TEXT_TOO_MANY_PLACES;
+
+        switch (read) {
         case DEC_TEXT_OK:
             return dec_reduce(ctx, units, dec_pow10[scale], scale, out);
         case DEC_TEXT_TOO_MANY_PLACES:
@@ -457,7 +482,7 @@ static bool dec_from(JSContext *ctx, JSValueConst v, BtaDecimal *out)
              * of arithmetic on doubles, usually -- and text is the cure. */
             JS_ThrowRangeError(ctx, "Decimal: the number %s has more than %d decimal "
                                "places -- a double is not exact; make the decimal "
-                               "from text, as new Decimal(\"...\")", buf, DEC_MAX_SCALE);
+                               "from text, as new Decimal(\"...\")", buf, DEC_SHORT_SCALE);
             return false;
         default:
             return dec_parse(ctx, buf, out);
@@ -469,31 +494,57 @@ static bool dec_from(JSContext *ctx, JSValueConst v, BtaDecimal *out)
 
 /* ------------------------------------------------------------------ writing */
 
-/* The places this value is written at: its own scale, or however many it needs
- * to be exact when that is more -- and the ceiling when no number of them would
- * do.  `1/8` shows three places nobody declared; `19.90` shows the two that were
- * declared over the one it needs. */
-static int dec_places(const BtaDecimal *d)
+/*
+ * The places this value is written at: its own scale, or however many it needs to
+ * be exact when that is more, and nine when no number of them would do.  `1/8`
+ * shows three places nobody declared; `19.90` shows the two that were declared
+ * over the one it needs.
+ *
+ * **And never more than fit**, so that every value has a text: the digits are an
+ * int64, and fifty thousand million over three has eleven before the point, which
+ * leaves room for eight after it.  Fewer places and not a wider text, because
+ * whoever reads it back has the same int64.
+ *
+ * `whole`, when asked for, says whether those places hold the value exactly.
+ */
+static int dec_places(const BtaDecimal *d, bool *whole)
 {
-    int exact = dec_exact_places(d);
+    int exact  = dec_exact_places(d);
+    int places = exact < 0 ? DEC_SHORT_SCALE
+               : exact > d->scale ? exact : d->scale;
 
-    if (exact < 0)
-        return DEC_MAX_SCALE;
-    return exact > d->scale ? exact : d->scale;
+    if (places > DEC_MAX_SCALE)
+        places = DEC_MAX_SCALE;
+
+    while (places > 0) {
+        __int128 q = (__int128)d->num * dec_pow10[places];
+
+        if (q < 0)
+            q = -q;
+        /* With the half that rounding may carry up. */
+        if ((q + d->den / 2) / d->den <= (__int128)INT64_MAX)
+            break;
+        places--;
+    }
+
+    if (whole)
+        *whole = exact >= 0 && exact <= places;
+    return places;
 }
 
 /*
  * The value as text.
  *
- * A value that **terminates** is written exactly.  One that does not -- a third,
- * a seventh -- has no exact decimal at any length, so it is written at nine
- * places, rounded.  That rounding is the only one here nobody asked for, and it
- * changes the text and never the value: the thirds are still in there, which is
+ * A value that **terminates** is written exactly, up to eighteen places and while
+ * its digits fit an int64; past either it is rounded to the places that do.  One
+ * that does not -- a third, a seventh -- has no exact decimal at any length, so
+ * it is written at nine places, rounded.  That rounding is the only one here
+ * nobody asked for, and it changes the text and never the value: the thirds are still in there, which is
  * why multiplying by three afterwards gives a whole ten.
  */
 static char *dec_text(JSContext *ctx, const BtaDecimal *d)
 {
-    int     places = dec_places(d);
+    int     places = dec_places(d, NULL);
     int64_t units;
 
     if (!dec_scaled(ctx, d, places, DEC_AWAY, &units))
@@ -684,6 +735,12 @@ static int dec_arith(JSContext *ctx, JSValue *sp, JSArithOp op)
      */
     int wide = x.scale > y.scale ? x.scale : y.scale;
     int sum  = x.scale + y.scale;
+
+    /* A product's zeros stop at nine, or where an operand somebody wrote longer
+     * has them: price by quantity by rate is not a column of eighteen.  Digits
+     * past that are never lost, since `dec_places` counts what the value needs. */
+    if (sum > DEC_SHORT_SCALE)
+        sum = wide > DEC_SHORT_SCALE ? wide : DEC_SHORT_SCALE;
     BtaDecimal r;
 
     switch (op) {
@@ -854,7 +911,7 @@ static JSValue dec_split(JSContext *ctx, JSValueConst this_val,
         return JS_ThrowRangeError(ctx, "Decimal.Split: %d is not a number of parts",
                                   parts);
 
-    int     places = dec_places(&total);
+    int     places = dec_places(&total, NULL);
     int64_t units;
 
     if (!dec_scaled(ctx, &total, places, DEC_AWAY, &units))
@@ -901,16 +958,17 @@ static JSValue dec_sign(JSContext *ctx, JSValueConst this_val)
 static JSValue dec_get_scale(JSContext *ctx, JSValueConst this_val)
 {
     BtaDecimal *d = dec_of(this_val);
-    return d ? JS_NewInt32(ctx, dec_places(d))
+    return d ? JS_NewInt32(ctx, dec_places(d, NULL))
              : JS_ThrowTypeError(ctx, "not a Decimal");
 }
 
 /*
- * Whether it has an exact decimal form at all.
+ * Whether its text is the value.
  *
- * True for anything money can be, false for a third or a seventh -- and the
- * distinction is worth a name, because it is the difference between a value that
- * is written exactly and one that is rounded to nine places on the way out.  The
+ * True for anything money can be, false for a third or a seventh, and for a value
+ * that terminates past the digits a text has room for -- and the distinction is
+ * worth a name, because it is the difference between a value that is written
+ * exactly and one that is rounded on the way out, to a file as to a label.  The
  * value itself is exact either way, which is why `(10/3) * 3` is ten.
  */
 static JSValue dec_is_exact(JSContext *ctx, JSValueConst this_val)
@@ -918,7 +976,11 @@ static JSValue dec_is_exact(JSContext *ctx, JSValueConst this_val)
     BtaDecimal *d = dec_of(this_val);
     if (!d)
         return JS_ThrowTypeError(ctx, "not a Decimal");
-    return JS_NewBool(ctx, dec_exact_places(d) >= 0);
+
+    bool whole;
+
+    dec_places(d, &whole);
+    return JS_NewBool(ctx, whole);
 }
 
 static JSValue dec_abs(JSContext *ctx, JSValueConst this_val,
@@ -1036,8 +1098,10 @@ static const JSCFunctionListEntry dec_proto_funcs[] = {
      */
     JS_CGETSET_DEF("Sign",    dec_sign, NULL),
     /* IsExact
-     *   whether the value is exactly what its digits say, which a division
-     *   may make false
+     *   whether the value is exactly what its digits say. `false` for a third,
+     *   written at nine places, and for one that needs more than eighteen
+     *   places or more digits than fit: its text, its JSON and what a database
+     *   stores are rounded, and the value in memory is not
      */
     JS_CGETSET_DEF("IsExact", dec_is_exact, NULL),
 };
@@ -1058,7 +1122,7 @@ int bta_decimal_parts(JSContext *ctx, JSValueConst v, int want,
     if (!d)
         return 0;
 
-    int places = want >= 0 ? want : dec_places(d);
+    int places = want >= 0 ? want : dec_places(d, NULL);
 
     if (!dec_scaled(ctx, d, places, DEC_AWAY, units))
         return -1;

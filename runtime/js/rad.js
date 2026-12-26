@@ -5281,7 +5281,7 @@ function fieldValue(field, name, v, mayBeEmpty, notes) {
          * now says 20.00 at the next save.  Said, so Problems keeps its
          * promise; kept rounded, since 20.00 is a thousandth away and the
          * default is not.  The exact value can always be made here: what
-         * would refuse it (past nine places, not a number) refused above. */
+         * would refuse it (past eighteen places, not a number) refused above. */
         if (notes) {
             const exact = new Decimal(v);
             if ((exact - out).Sign !== 0)

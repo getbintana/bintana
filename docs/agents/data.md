@@ -220,6 +220,18 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   of 10 is `1e+01`, which reads back as 10 and is not a decimal's text, and
   `lib/report`'s suite went red on it -- and for anything under 1e-4, so a
   small number gets a second try as `%.Nf` up to nine places.
+- **A `Decimal` could be worked out and not written.** The value is a fraction
+  and exact; the text had nine places at most, so `1234.567891 * 1.2345` (ten)
+  threw from `toString`, `toJSON`, `Locale.Number` and a database bind alike,
+  and so did `50000000000 / 3`, whose eleven digits plus nine places are past an
+  int64. `dec_places` is the one that decides now, and **it never answers more
+  places than fit**: exact up to eighteen (`DEC_MAX_SCALE`, the largest power of
+  ten in an int64), nine for what does not terminate, fewer when the whole part
+  needs the room. `IsExact` is `false` whenever that rounded. The limit for
+  digits **nobody wrote** stays at nine (`DEC_SHORT_SCALE`): a double's
+  seventeen would fit in a text now, and `0.1 + 0.2` has to stay refused.
+  Eighteen places also reach the 128 bits of `decimal_sum`, which wrapped: 38
+  rows can add up to 2^128, so its sums are checked.
 - **`g_base64_decode` ignores what it does not understand.** Hand it `"hello"`
   and it answers three bytes rather than an error, so a value that was meant to
   be text becomes a silent handful of nonsense -- and `Field.Bytes` reads base64

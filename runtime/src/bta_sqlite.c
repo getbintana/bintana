@@ -365,6 +365,7 @@ typedef struct {
     int      scale;
     int      rows;     /* decimals in the frame */
     int      bad;      /* values in it that were not decimals */
+    bool     over;     /* past 128 bits: the total is lost, and says so */
 } DecSum;
 
 /* One value in or out of the frame.  `sign` is +1 to add and -1 to remove,
@@ -395,12 +396,16 @@ static void decimal_sum_move(sqlite3_context *c, sqlite3_value *v, int sign)
      */
     __int128 move = (__int128)units;
     if (scale > acc->scale) {
-        for (int i = acc->scale; i < scale; i++) acc->units *= 10;
+        for (int i = acc->scale; i < scale; i++)
+            acc->over |= __builtin_mul_overflow(acc->units, 10, &acc->units);
         acc->scale = scale;
     } else {
         for (int i = scale; i < acc->scale; i++) move *= 10;
     }
-    acc->units += sign > 0 ? move : -move;
+    /* Checked, because eighteen places leave room for some eighteen of the
+     * largest values and no more. */
+    acc->over |= __builtin_add_overflow(acc->units, sign > 0 ? move : -move,
+                                        &acc->units);
     acc->rows  += sign;
 }
 
@@ -434,7 +439,7 @@ static void decimal_sum_answer(sqlite3_context *c)
                                 "decimal", -1);
         return;
     }
-    if (acc->units > (__int128)INT64_MAX || acc->units < (__int128)INT64_MIN) {
+    if (acc->over || acc->units > (__int128)INT64_MAX || acc->units < (__int128)INT64_MIN) {
         sqlite3_result_error(c, "decimal_sum: the total does not fit in a "
                                 "decimal", -1);
         return;

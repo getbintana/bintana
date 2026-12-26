@@ -14833,7 +14833,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "",
-          "Doc": "whether the value is exactly what its digits say, which a division may make false",
+          "Doc": "whether the value is exactly what its digits say. `false` for a third, written at nine places, and for one that needs more than eighteen places or more digits than fit: its text, its JSON and what a database stores are rounded, and the value in memory is not",
           "Native": true
         },
         {
