@@ -5106,6 +5106,28 @@ class Form1 extends Form {
         throws("...and over an INTEGER one too",
                () => db.Table("inty", Client).All());
 
+        /*
+         * **Refused by every statement and not by the first one**: the check
+         * marked itself done before it ran, so whoever caught the first error
+         * and went on stored 0.10 as the double 0.1 with nothing said.
+         */
+        const numericky = db.Table("numericky", Client);
+        throws("a table that does not fit refuses an Insert",
+               () => numericky.Insert(new Client({ Name: "Una", Balance: "19.90" })));
+        throws("...and the next one",
+               () => numericky.Insert(new Client({ Name: "Dos", Balance: "0.10" })));
+        throws("...and a reading after them", () => numericky.All());
+        eq("...so nothing was stored",
+           db.Query("SELECT count(*) AS n FROM numericky")[0].n, 0);
+
+        /* And the same Table works once the schema does. */
+        db.Script("DROP TABLE numericky; " +
+                  "CREATE TABLE numericky (id INTEGER PRIMARY KEY, name TEXT, " +
+                  "balance TEXT, active INTEGER, since TEXT, postal_code TEXT)");
+        numericky.Insert(new Client({ Name: "Tres", Balance: "0.10" }));
+        eq("a table put right after a refusal is asked again",
+           `${numericky.All()[0].Balance}`, "0.10");
+
         eq("Find answers null for a key that is not there", clients.Find(99), null);
         eq("All reads the table",  clients.All().length, 2);
         eq("Where takes SQL, and anything after the filter goes with it",

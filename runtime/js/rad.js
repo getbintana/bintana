@@ -7617,7 +7617,8 @@ GLOBAL.Table = class Table {
     }
 
     /*
-     * Does this shape fit this table?  Asked once, on the first statement.
+     * Does this shape fit this table?  Asked by the first statement, and by
+     * every one after it until the answer is yes.
      *
      * **This exists because of a silent failure that is worth the paragraph.**
      * SQL identifiers are case-insensitive, so a record whose `Naming` produces
@@ -7651,10 +7652,6 @@ GLOBAL.Table = class Table {
     #fit() {
         if (this.#fitted)
             return;
-        /* Set first: a shape that does not fit throws on every statement, and
-         * asking the database again each time would add a PRAGMA to each of
-         * them. */
-        this.#fitted = true;
         this.#spellings = [];
 
         const blank = this.#blank();
@@ -7751,6 +7748,12 @@ GLOBAL.Table = class Table {
                         `the column TEXT`);
             }
         }
+
+        /* Last, and only a yes is remembered: set before the asking, the first
+         * statement threw and the second stored the money as a double. Asking
+         * again costs a PRAGMA to a statement that was going to fail, and finds
+         * the table a program has put right since. */
+        this.#fitted = true;
     }
 
     /* --- the shape, asked once per call --------------------------------- */

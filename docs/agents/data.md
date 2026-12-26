@@ -550,7 +550,10 @@ text cannot be modelled beside its attributes (`<guid isPermaLink>`), and
   writing the first `Table`, in a test class that had no `Naming` line.
   `Table.#fit` compares the shape against `Columns()` on the first statement and
   refuses a spelling that differs by more than case; it catches a missing column
-  and an absent table on the way.
+  and an absent table on the way. **Only a yes is remembered**: `#fitted` was
+  set before the asking, so the first statement threw and the second ran, and a
+  decimal over a `DECIMAL(12,2)` column was stored as a double by whoever caught
+  the first error. A flag that says *checked* is set after the check passes.
 - **A difference of case alone is the same identifier to SQL, and the table
   translates rather than refusing.** `Code` against `code` is accepted:
   `#spell` renames the row's keys to the shape's spelling before `Load`, so the
