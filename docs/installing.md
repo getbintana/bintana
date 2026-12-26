@@ -229,10 +229,9 @@ below was installed, launched and uninstalled from it. The same job builds
 `bintana-<version>-windows-<arch>-setup.exe` -- the IDE as a per-user installer,
 compiled by the staged tree out of its own metainfo (`tools/pack.sh --nsis`) --
 which a tag attaches to the release beside the zip. The setup carries the same
-optional data as the zip: GStreamer's plugins and scanner, poppler's CMaps,
-the bundled NSIS and **liblanguage 0.6.0 with the Spanish pack**
-(`share/liblanguage/es.llpack`). **The tarball and both Windows artifacts carry
-the licences of what they bundle** under `share/licenses/bintana`: see
+optional data as the zip: GStreamer's plugins and scanner, poppler's CMaps and
+the bundled NSIS. **Both Windows artifacts carry the licences of the binaries
+they bundle** under `share/licenses/bintana`: see
 [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md) before redistributing one.
 A setup that never arrives is the installer step's warning in
 the log, not a failed job: the zip is the established artifact, and the
@@ -283,8 +282,8 @@ PoDoFo, poppler) so that none of them becomes a shared library the downloader
 has to have. **Spell is the exception**: the tarball carries liblanguage 0.6.0
 with PCRE2 linked into it and the Spanish pack under `share/liblanguage`, so
 `Spell`, `SpellCheck` and `GrammarCheck` work after unpacking. The Windows zip
-makes the opposite trade: it carries those libraries, their licences, and the
-same Spell library and pack.
+makes the opposite trade: it carries those libraries and their licences, and
+does not yet bundle liblanguage (its 0.6.0 release tag has no Windows port).
 
 ### The compiler inside the Windows build
 
@@ -411,7 +410,7 @@ project in [plugins.md](plugins.md#building-one) says where that is.
 |---|---|---|---|
 | `Database.Sqlite(path)` | `sqlite-devel` | `libsqlite3-dev` | the class is there and says which package is missing when called |
 | `Database.Odbc(connection)` | `unixODBC-devel` | `unixodbc-dev` | the name is there and says which package is missing when called. The runtime links the driver **manager** only: the drivers (`sqliteodbc`, `postgresql-odbc`, `mariadb-connector-odbc`, Microsoft's `msodbcsql18` …) are the machine's, installed and configured with `odbcinst` like any other ODBC program's. On Windows the manager is `odbc32`, part of the system, so `Database.Odbc` is always built there. On macOS, Homebrew's `unixodbc` -- iODBC is not supported |
-| `Spell`, `Editor.SpellCheck`, `Editor.GrammarCheck` (words, sentences and their wavy underlines) | [liblanguage](https://github.com/liblanguage/liblanguage) 0.6 or newer, built from source: no distribution packages it yet; plus the languages, below. **The downloadable tarball and Windows zip already carry it with the Spanish pack** | the same | `Spell` exists, `Available` is `false`, nothing is wrong with any text, the editors underline nothing, and assigning `Language` says what is missing. It is in the console host and in a `Task` as well |
+| `Spell`, `Editor.SpellCheck`, `Editor.GrammarCheck` (words, sentences and their wavy underlines) | [liblanguage](https://github.com/liblanguage/liblanguage) 0.6 or newer, built from source: no distribution packages it yet; plus the languages, below. **The downloadable Linux tarball already carries it with the Spanish pack** | the same | `Spell` exists, `Available` is `false`, nothing is wrong with any text, the editors underline nothing, and assigning `Language` says what is missing. It is in the console host and in a `Task` as well |
 | `PdfDocument`, `Probe.Pdf`, `lib/pdfview` (reading a PDF) | `poppler-glib-devel` | `libpoppler-glib-dev` | `PdfDocument.Load` and `Probe.Pdf` exist and refuse with a sentence naming the package; a `PdfView` shows nothing and throws where a file is assigned. 22.02 or newer |
 | `Logger.Target = "Journal"` | `systemd-devel` | `libsystemd-dev` | logging goes to the terminal |
 | `Http`, `Http.Server`, `Http.Stream` | `libsoup3-devel` | `libsoup-3.0-dev` | `Http` exists and refuses by name |
@@ -434,12 +433,13 @@ call for `Database.Sqlite` and `Database.Odbc`.
 `es.llpack` from liblanguage's releases, has the words and the grammar; it goes
 in `liblanguage/` under the user's data directory (`~/.local/share` on Linux,
 `%LOCALAPPDATA%` on Windows) or the system's (`XDG_DATA_DIRS`), then in the
-tree beside the binary (`share/liblanguage`; the downloadable tarball and
-Windows zip carry `es.llpack` there), and last the library looks where it was
+tree beside the binary (`share/liblanguage`; the downloadable Linux tarball
+carries `es.llpack` there), and last the library looks where it was
 built to. A **Hunspell dictionary** of the machine (`hunspell-es`,
 `hunspell-nl`) gives the words of its region, or a language that has no pack,
 without grammar; Windows has no Hunspell lookup, so it uses packs alone.
-Adding either needs no rebuild.
+Adding either needs no rebuild. The Windows zip does not bundle liblanguage
+yet; with a Windows build that has it, packs go in the same places.
 
 On Windows the same switches come from MSYS2 UCRT64: `mingw-w64-ucrt-x86_64-poppler`,
 `...-gstreamer` with `...-gst-plugins-base`, `...-gst-plugins-good`,

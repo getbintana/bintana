@@ -161,11 +161,11 @@ application's CI uses it.
 its no-library branch. A **`spell`** job builds PCRE2 10.50 and the pinned
 liblanguage 0.6.0 with its language data, installs them, verifies that CMake
 found liblanguage, and runs `tests/spell.sh` plus the `Spell` and `Grammar`
-widget tests against that build. The **`package`** and **`windows-package`**
-jobs build the shipped copy with `tools/liblanguage.sh` — PCRE2 10.50 static
-inside a pack-only liblanguage 0.6.0, plus the Spanish pack — and probe the
-staged tree's Spanish words and grammar before creating the archive and
-installer.
+widget tests against that build. The **`package`** job builds the shipped copy
+with `tools/liblanguage.sh` — PCRE2 10.50 static inside a pack-only liblanguage
+0.6.0, plus the Spanish pack — and probes the staged tree's Spanish words and
+grammar before creating the archive. The Windows package does not carry it:
+liblanguage 0.6.0's release tag has no Windows port yet.
 
 ## The seven projects
 

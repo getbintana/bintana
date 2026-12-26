@@ -29,12 +29,13 @@ the section below.
 
 ## liblanguage, PCRE2 and the Spanish pack
 
-The official Linux tarball and the Windows zip and setup ship
+The official Linux tarball ships
 [liblanguage](https://github.com/liblanguage/liblanguage) 0.6.0 tagged
 `v0.6.0`, with [PCRE2](https://github.com/PCRE2Project/pcre2) 10.50
 (`pcre2-10.50`, BSD-3-Clause with the PCRE2 exception) linked statically into
 it, and the Spanish bundle `es.llpack` from liblanguage's `v0.6.0` release
-(LanguageTool 6.8 data at tag `data-2026.12.6-lt68`).
+(LanguageTool 6.8 data at tag `data-2026.12.6-lt68`). The Windows zip and
+setup do not ship it yet: the 0.6.0 release tag has no Windows port.
 
 liblanguage is LGPL-2.1-or-later; its source is the tag above. The bundle
 retains the upstream licenses of its LanguageTool rules and Spanish POS

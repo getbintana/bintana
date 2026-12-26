@@ -1168,23 +1168,12 @@ jobs:
             mingw-w64-ucrt-x86_64-poppler
             mingw-w64-ucrt-x86_64-libvterm
             mingw-w64-ucrt-x86_64-tzdata
-            mingw-w64-ucrt-x86_64-zlib
-            git
-
-      - name: Build liblanguage 0.6.0
-        run: tools/liblanguage.sh build-liblanguage
 
       - name: Build
         run: |
-          export PKG_CONFIG_PATH="$(cygpath -m "$PWD/build-liblanguage/prefix/lib/pkgconfig")${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
-          # The build's metadata step runs the freshly linked host; Windows
-          # finds liblanguage only on PATH until the staged tree puts it in bin.
-          export PATH="$PWD/build-liblanguage/prefix/bin:$PATH"
           # Optimised for the same reason as the tarball: the zip is what a
           # Windows user runs, and an unset type is Debug.
-          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo 2>&1 | tee cmake.log
-          grep -q "liblanguage 0.6.0: Spell and the editors' underlines" cmake.log \
-            || { echo "liblanguage was not found: the zip would carry no Spell" >&2; exit 1; }
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
           cmake --build build -j"$(nproc)"
 
       # The download: the executable, everything it links, the GTK data GTK
@@ -1197,7 +1186,7 @@ jobs:
           version=$(grep -m1 -oP 'project\(bintana VERSION \K[0-9][^ )]*' CMakeLists.txt)
           name="bintana-${version}-windows-$(uname -m)"
 
-          tools/windows-portable.sh build "stage/$name" build-liblanguage/prefix
+          tools/windows-portable.sh build "stage/$name"
           # Both are imported at load time and are not Windows' own: this
           # runner has a Vulkan loader in System32, which is where `ldd`
           # finds it and why the closure alone would drop it.
@@ -1206,12 +1195,6 @@ jobs:
           # The Windows terminal's screen: linked by the graphical host, and
           # without the DLL the runtime does not start at all.
           test -f "stage/$name/bin/libvterm-0.dll"
-          # Spell's library and Spanish pack travel in the tree, and the
-          # notices that cover them; the probe below proves the runtime finds
-          # both without this shell's build prefix on PATH.
-          test -f "stage/$name/bin/liblanguage.dll"
-          test -f "stage/$name/share/liblanguage/es.llpack"
-          test -d "stage/$name/share/licenses/bintana/liblanguage"
           # The optional halves the environment promises: `Video` asks the
           # GStreamer registry for `gtk4paintablesink` (the plugin DLL, opened
           # by name, never by the link closure), and poppler's data is what a
@@ -1339,11 +1322,10 @@ jobs:
           # without it `dialog-warning` and the playback icons are blank.
           test -f "stage/$name/share/icons/AdwaitaLegacy/index.theme" \
               || { echo "the tree has no AdwaitaLegacy: the IDE's toolbar is blank" >&2; exit 1; }
-          # Ask the tree itself for the bundled halves, with the same clean
-          # PATH: `Video` goes through the GStreamer registry,
-          # `PdfDocument.CanRead` is the poppler build flag and `Spell` reads
-          # the Spanish pack beside the binaries. The checks above prove the
-          # files were copied; this proves the runtime finds them.
+          # Ask the tree itself for the two optional halves, with the same clean
+          # PATH: `Video` goes through the GStreamer registry and
+          # `PdfDocument.CanRead` is the poppler build flag. The checks above
+          # prove the files were copied; this proves the runtime finds them.
           #
           # **The graphical host, not the core**: `Widget` is not installed for
           # a `main` under `bintana.exe`, so `Widget.Available` there is a
@@ -1366,9 +1348,6 @@ jobs:
               '    File.Save(Path.Join(Application.Directory, "answer.txt"),' \
               '              `Video=${Widget.Available("Video")}\n` +' \
               '              `PdfRead=${PdfDocument.CanRead}\n` +' \
-              '              `Spell=${Spell.Supports("es")}\n` +' \
-              '              `Word=${!Spell.Check("funsion", "es") && Spell.Corrections("funsion", "es")[0] === "función"}\n` +' \
-              '              `Grammar=${Spell.Grammar("Los puntos de la recta pertenece al plano.", "es").length}\n` +' \
               '              Runtime.Parts().map((p) =>' \
               '                  `Part ${p.Name}=${p.Ready ? "ready" : p.Error}\n`).join(""));' \
               '}' > "$probe/Main.js"
@@ -1383,12 +1362,6 @@ jobs:
               || { echo "the staged tree cannot build a Video pipeline" >&2; exit 1; }
           grep -q '^PdfRead=true$' <<<"$out" \
               || { echo "the staged tree cannot read a PDF" >&2; exit 1; }
-          grep -q '^Spell=true$' <<<"$out" \
-              || { echo "the staged tree has no Spanish pack" >&2; exit 1; }
-          grep -q '^Word=true$' <<<"$out" \
-              || { echo "the staged tree cannot check Spanish words" >&2; exit 1; }
-          grep -q '^Grammar=1$' <<<"$out" \
-              || { echo "the staged tree cannot check Spanish grammar" >&2; exit 1; }
           # The graphical host's own part (`bintana-gui-media.dll`, which
           # imports from `bintana-gui.exe`), asked of the host itself: its
           # `--parts` would print to a GUI executable's stdout, which this

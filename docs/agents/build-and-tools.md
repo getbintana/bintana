@@ -525,19 +525,20 @@ second name is ignored and the line says `[only Hash]`.
   JavaScript cannot see. Windows never looks for libsecret -- CMake asks only
   on Linux -- and the Credential Manager half is what that build compiles,
   even on a machine where MSYS2 has the port installed.
-- **Spell ships in the downloads, as the one optional library bundled.**
+- **Spell ships in the Linux tarball, as the one optional library bundled.**
   `tools/liblanguage.sh` builds PCRE2 10.50 static/PIC into liblanguage 0.6.0
   pack-only (no libxml2, no Hunspell) and downloads the pinned Spanish
-  `es.llpack` with SHA-256 checks. The Linux tarball sets the hosts'
-  `INSTALL_RPATH` to `$ORIGIN/../<libdir>/bintana`, copies `liblanguage.so*`
-  there and `es.llpack` under `share/liblanguage`; `engine_new` looks one hop
-  from the binary after the user and system data dirs. The Windows tree takes
-  the prefix as `windows-portable.sh`'s third argument, copies
-  `liblanguage.dll`, the pack and the notices, and `Nsis.js` carries
-  `share/liblanguage` too. Both package jobs probe the staged tree with an
-  empty user data dir (and no `LD_LIBRARY_PATH` on Linux) for Spanish words
-  and grammar before archiving. The full library, loose language data and
-  Hunspell spelling remain the `spell` job's.
+  `es.llpack` with SHA-256 checks. The tarball sets the hosts' `INSTALL_RPATH`
+  to `$ORIGIN/../<libdir>/bintana`, copies `liblanguage.so*` there and
+  `es.llpack` under `share/liblanguage`; `engine_new` looks one hop from the
+  binary after the user and system data dirs. The `package` job probes the
+  staged tree with an empty user data dir and no `LD_LIBRARY_PATH` for Spanish
+  words and grammar before archiving. **The Windows zip and setup do not carry
+  it**: liblanguage 0.6.0's release tag has no Windows port (upstream's
+  `windows` branch is based on 0.4.0 and unmerged), so its build stopped at
+  `threads.h`; the Windows artifact still provides Spell's surface only. The
+  full library, loose language data and Hunspell spelling remain the `spell`
+  job's.
 
 ## Cutting a release
 

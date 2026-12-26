@@ -1,13 +1,11 @@
 #!/usr/bin/env bash
-# Builds the pinned liblanguage 0.6.0 for the downloadable Linux tarball and
-# Windows zip/installer.
+# Builds the pinned liblanguage 0.6.0 for the downloadable Linux tarball.
 #
 #   tools/liblanguage.sh <dir>
 #
 # Everything is built under `<dir>` and installed into `<dir>/prefix`:
 #
-#   prefix/lib/liblanguage.so*            Linux runtime library
-#   prefix/bin/liblanguage.dll            Windows runtime library
+#   prefix/lib/liblanguage.so*            runtime library
 #   prefix/lib/pkgconfig/liblanguage.pc   for building Bintana against it
 #   prefix/share/liblanguage/es.llpack    the Spanish words and grammar
 #   prefix/share/licenses/bintana/liblanguage/  liblanguage, PCRE2 and data notices
@@ -15,12 +13,17 @@
 # **PCRE2 is static and PIC and linked into liblanguage**, so the artifact
 # carries no libpcre2 shared library; Ubuntu 24.04's own 10.42 is too old for
 # liblanguage 0.6.0 anyway. **liblanguage is pack-only** -- no libxml2 and no
-# libhunspell -- because the downloads ship a compressed Spanish pack and no
+# libhunspell -- because the tarball ships a compressed Spanish pack and no
 # loose LanguageTool data. Zlib is required to read the compressed pack.
+#
+# **The Windows zip and setup do not bundle it**: liblanguage 0.6.0's release
+# tag has no Windows port (the upstream `windows` branch is based on 0.4.0 and
+# has not been merged), so the Windows artifact would fail at `threads.h`.
+# The path helpers below are ready for a future tag that carries that port.
 #
 # The `spell` CI job still builds the full library with loose data and Hunspell
 # spelling to test system dictionaries and the editors' grammar. This script is
-# for the shipped artifacts; the versions and checksums are pinned here.
+# for the shipped Linux artifact; the versions and checksums are pinned here.
 set -euo pipefail
 
 dir=${1:?usage: tools/liblanguage.sh <dir>}
