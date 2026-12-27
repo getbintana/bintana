@@ -12888,6 +12888,13 @@ Measured on 2026-11-11 with unixODBC 2.3.14, sqliteodbc 0.99991 and psqlODBC
   empty date, time, datetime or decimal as NULL on an engine with real types
   (PostgreSQL refuses `""` with `22007`). Found only by running the same
   `Table` test on a second engine.
+- **`Locale.Parse` ungroups by writing the number again.** `bta_locale_parse_number`
+  (also `DecimalBox`'s typing) dropped every thousands separator once there was a
+  decimal point, so `1,234.56` in Spanish was 1.23456. `locale_ungroup` groups the bare
+  digits with `locale_group_run` and compares, which holds for India's rule too. With no
+  decimal point a separator out of place still is one (`12.5`). The symbol, prefix and
+  suffix are optional: a `DecimalBox` of money put the old value back when a person
+  typed the amount without the `$`.
 
 ---
 

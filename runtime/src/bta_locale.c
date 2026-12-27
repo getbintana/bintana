@@ -1689,31 +1689,6 @@ char *bta_locale_format_number(JSContext *ctx, JSValueConst v, const BtaNumberFm
     return g_string_free(out, FALSE);
 }
 
-/* The last group's size, against the locale's rule: `1.234` is 1234 where the
- * rule groups by three, and `1.5` is one and a half -- a dot typed as a decimal
- * point, which is not this desktop's spelling but is what a hand does. */
-static bool locale_last_group_ok(const char *body, const char *sep)
-{
-    const char *last = NULL;
-
-    for (const char *p = strstr(body, sep); p; p = strstr(p + 1, sep))
-        last = p;
-    if (!last || last == body)
-        return false;
-
-    size_t after = strlen(last + strlen(sep));
-
-    for (size_t i = 0; i < after; i++)
-        if (!g_ascii_isdigit(last[strlen(sep) + i]))
-            return false;
-
-    struct lconv *lc   = localeconv();
-    int           step = lc->grouping && *lc->grouping && *lc->grouping != CHAR_MAX
-                             ? *lc->grouping : 3;
-
-    return after == (size_t)step;
-}
-
 static char *str_without(const char *s, const char *what)
 {
     GString *out = g_string_new(NULL);
@@ -1728,15 +1703,40 @@ static char *str_without(const char *s, const char *what)
     return g_string_free(out, FALSE);
 }
 
-/* `start`/`len` trimmed at the front by `what`, with the space the formatter
- * may have left between them.  false when it is not there. */
+/*
+ * The whole part of a number with its separators taken out, or NULL when they
+ * are not where this locale puts them.  Where that is, is asked of what writes
+ * them: India groups by three and then by twos.  And nothing grouped starts
+ * with a zero, so `0.500` is a half and not five hundred.
+ */
+static char *locale_ungroup(const char *whole, const char *sep)
+{
+    char *digits = str_without(whole, sep);
+    char *found  = NULL;
+
+    if (*digits && strspn(digits, "0123456789") == strlen(digits) && *digits != '0') {
+        GString *written = g_string_new(NULL);
+
+        locale_group_run(written, digits, strlen(digits));
+        if (!strcmp(written->str, whole))
+            found = g_steal_pointer(&digits);
+        g_string_free(written, TRUE);
+    }
+    g_free(digits);
+    return found;
+}
+
+/*
+ * What stands outside the digits, taken off when it is there: the prefix, the
+ * currency's symbol, the suffix.  **None is required**: a person who clears a
+ * field of money types the amount and not the `$`, and asking for it threw the
+ * amount away.
+ */
 static bool strip_front(const char **start, size_t *len, const char *what)
 {
-    size_t n = strlen(what);
+    size_t n = what ? strlen(what) : 0;
 
-    if (!n)
-        return true;
-    if (*len < n || strncmp(*start, what, n) != 0)
+    if (!n || *len < n || strncmp(*start, what, n) != 0)
         return false;
 
     *start += n;
@@ -1748,19 +1748,28 @@ static bool strip_front(const char **start, size_t *len, const char *what)
     return true;
 }
 
-static bool strip_back(const char *start, size_t *len, const char *what)
+static void strip_back(const char *start, size_t *len, const char *what)
 {
-    size_t n = strlen(what);
+    size_t n = what ? strlen(what) : 0;
 
-    if (!n)
-        return true;
-    if (*len < n || strncmp(start + *len - n, what, n) != 0)
-        return false;
+    if (!n || *len < n || strncmp(start + *len - n, what, n) != 0)
+        return;
 
     *len -= n;
     while (*len > 0 && g_ascii_isspace(start[*len - 1]))
         (*len)--;
-    return true;
+}
+
+/* A sign here, which is one more of those seen: `-$ 5` and `$ -5` are the same
+ * amount, and `-$ -5` is none. */
+static void strip_sign(const char **start, size_t *len, int *seen, bool *minus)
+{
+    if (*len > 0 && (**start == '-' || **start == '+')) {
+        *minus = **start == '-';
+        (*start)++;
+        (*len)--;
+        (*seen)++;
+    }
 }
 
 bool bta_locale_parse_number(const char *text, const BtaNumberFmt *f,
@@ -1780,27 +1789,25 @@ bool bta_locale_parse_number(const char *text, const BtaNumberFmt *f,
 
     /* The affixes are the outside, so they come off first -- and the symbol
      * sits inside them, where the formatter put it. */
-    if (!strip_front(&start, &len, f->prefix ? f->prefix : ""))
-        return false;
-
-    bool        before = false, space = false;
+    int         signs  = 0;
+    bool        minus  = false, before = false, space = false;
     const char *symbol = number_symbol(f, &before, &space);
-    char       *sym    = symbol ? g_strdup(symbol) : NULL;
 
-    if (sym && before && !strip_front(&start, &len, sym)) {
-        g_free(sym);
-        return false;
-    }
-    if (sym && !before && !strip_back(start, &len, sym)) {
-        g_free(sym);
-        return false;
-    }
-    g_free(sym);
+    bool prefixed = strip_front(&start, &len, f->prefix);
+    strip_sign(&start, &len, &signs, &minus);
+    if (!prefixed && strip_front(&start, &len, f->prefix))
+        strip_sign(&start, &len, &signs, &minus);
+    if (before && strip_front(&start, &len, symbol))
+        strip_sign(&start, &len, &signs, &minus);
+    strip_back(start, &len, f->suffix);
+    if (!before)
+        strip_back(start, &len, symbol);
 
-    if (!strip_back(start, &len, f->suffix ? f->suffix : ""))
+    /* A digit or a decimal point from here on, whatever was taken off. */
+    if (signs > 1 || len == 0 || *start == '-' || *start == '+')
         return false;
 
-    char *body = g_strndup(start, len);
+    char *body = g_strdup_printf("%s%.*s", minus ? "-" : "", (int)len, start);
 
     struct lconv *lc    = localeconv();
     const char   *point = lc->decimal_point[0] ? lc->decimal_point : ".";
@@ -1809,11 +1816,25 @@ bool bta_locale_parse_number(const char *text, const BtaNumberFmt *f,
     char *flat = NULL;
 
     if (*sep && strcmp(sep, point) != 0 && strstr(body, sep)) {
-        /* The point is there, so the separator can only be grouping; without
-         * it, the groups have to have the locale's size or it is a decimal
-         * point typed the foreign way. */
-        if (strstr(body, point) || locale_last_group_ok(body, sep))
-            flat = str_without(body, sep);
+        const char *digits = body + (minus ? 1 : 0);
+        const char *at     = strstr(digits, point);
+        char       *whole  = at ? g_strndup(digits, (gsize)(at - digits))
+                                : g_strdup(digits);
+        char       *plain  = locale_ungroup(whole, sep);
+
+        g_free(whole);
+        if (plain && !(at && strstr(at, sep))) {
+            flat = g_strconcat(minus ? "-" : "", plain, at ? at : "", NULL);
+        } else if (at) {
+            /* Both signs and not in their places: `1,234.56` where the comma is
+             * the point. It read as 1.23456, a thousandth of what was typed. */
+            g_free(plain);
+            g_free(body);
+            return false;
+        }
+        /* With no point, a separator out of place is a decimal point typed the
+         * foreign way: `12.5`, which is what a hand does. */
+        g_free(plain);
     }
 
     bool ok = bta_decimal_from_text(flat ? flat : body, units, scale);
@@ -2812,7 +2833,10 @@ static const JSCFunctionListEntry locale_props[] = {
     /* Parse(text, [options]) -> Decimal or null
      *   a [`Decimal`](docs/reference/globals/Decimal.md), or `null` when the
      *   text is not a number. **`null` and not a throw**: a field being typed
-     *   into is not an error. The same format read backwards
+     *   into is not an error. The same format read backwards, with the symbol,
+     *   the prefix and the suffix read when they are there and not asked for.
+     *   A thousands separator has to be where this desktop puts it: `1,234.56`
+     *   is `null` where the comma is the decimal point
      *   @options Decimals, Group, Currency, Prefix, Suffix, Symbol, Before, Space
      */
     JS_CFUNC_DEF("Parse",   2, js_locale_parse),

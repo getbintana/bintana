@@ -31047,6 +31047,18 @@ export class FileChild extends Form {
         eq("a comma is a decimal point too",
            Locale.Parse("12,5").toString(), "12.5");
         eq("what is not a number is null and not a throw", Locale.Parse("hola"), null);
+
+        /* Nothing outside the digits is asked for: who clears a field of money
+         * types the amount alone. And the sign goes on either side of it. */
+        const dollars = { Symbol: "US$", Before: true };
+        for (const [text, opts, wants] of [
+            ["5.25", dollars, "5.25"], ["-5.25", dollars, "-5.25"],
+            ["-US$ 5.25", dollars, "-5.25"], ["US$ -5.25", dollars, "-5.25"],
+            ["US$+5.25", dollars, "5.25"], ["+5.25", {}, "5.25"],
+            ["5.25", { Suffix: " kg" }, "5.25"], ["-5.25 kg", { Suffix: " kg" }, "-5.25"],
+            ["-#5.25", { Prefix: "#" }, "-5.25"], ["#-5.25", { Prefix: "#" }, "-5.25"],
+            ["-US$ -5.25", dollars, "null"], ["--5.25", {}, "null"], ["US$", dollars, "null"],
+        ]) eq(`${text} is read`, `${Locale.Parse(text, opts)}`, wants);
         throws("and the text is required", () => Locale.Parse(3));
 
         /* --- Date: what is locale-independent --- */
@@ -31166,6 +31178,35 @@ export class FileChild extends Form {
             eq("the day's name is lower case, as Spanish writes it", dicho[4], "lunes");
             eq("and the month's", dicho[5], "agosto");
         }
+
+        /*
+         * **A separator out of its place is not a number.** `1,234.56` read as
+         * 1.23456 where the comma is the decimal point: every dot was dropped
+         * once there was a comma, wherever they were. A locale with both signs
+         * is needed, so it is a child's and not this run's.
+         */
+        const parse = Path.Join(SCRATCH, "cparse");
+        const texts = [["1.234,56", "1234.56"], ["1234,56", "1234.56"], ["1.234.567", "1234567"],
+                       ["-1.234,5", "-1234.5"], ["+1.234", "1234"], ["1.234", "1234"],
+                       ["12.5", "12.5"], ["1234.56", "1234.56"], ["0.500", "0.500"],
+                       ["1,234.56", "null"], ["1.23,45", "null"], ["1..234", "null"],
+                       ["12.34.567", "null"], ["1,234.567", "null"]];
+        Directory.Make(parse);
+        File.SaveJson(Path.Join(parse, "project.btp"), { id: "io.github.getbintana.test.CParse", name: "cparse", main: "main" });
+        File.Save(Path.Join(parse, "Main.js"),
+                  'function main() {\n' +
+                  '    Console.WriteLine(Locale.Number(1234567.5, 1));\n' +
+                  `    for (const t of ${JSON.stringify(texts.map((t) => t[0]))})\n` +
+                  '        Console.WriteLine(`${Locale.Parse(t)}`);\n' +
+                  '    Application.Quit(0);\n' +
+                  '}\n');
+        const read = outputLines(Exec.Wait([Application.Executable, parse],
+                                           { Environment: { LC_ALL: "es_ES.UTF-8", LANG: "es_ES.UTF-8" },
+                                             Timeout: 20000 }).Output.trim());
+        if (read[0] !== "1.234.567,5")
+            Console.WriteLine(`  SKIP  es_ES.UTF-8 does not group here (${read[0]}): Locale.Parse in Spanish not checked`);
+        else
+            texts.forEach(([text, wants], i) => eq(`in Spanish ${text} is read`, read[i + 1], wants));
 
         /*
          * **Weekday and Month are the Gregorian calendar's**, whatever the

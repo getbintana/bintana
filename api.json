@@ -16864,7 +16864,7 @@
           "Params": 2,
           "Signature": "(text, [options])",
           "Returns": "Decimal or null",
-          "Doc": "a [`Decimal`](docs/reference/globals/Decimal.md), or `null` when the text is not a number. **`null` and not a throw**: a field being typed into is not an error. The same format read backwards",
+          "Doc": "a [`Decimal`](docs/reference/globals/Decimal.md), or `null` when the text is not a number. **`null` and not a throw**: a field being typed into is not an error. The same format read backwards, with the symbol, the prefix and the suffix read when they are there and not asked for. A thousands separator has to be where this desktop puts it: `1,234.56` is `null` where the comma is the decimal point",
           "Options": [
             "Decimals",
             "Group",
