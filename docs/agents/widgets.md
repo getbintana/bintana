@@ -1193,6 +1193,16 @@ control; a program drawing for paper pins its ink, as `lib/report` does and
   and `activate` leave that row alone selected before they emit
   (`bta_list_box_activated`), not under Ctrl or Shift -- asked of the keyboard
   device, since neither signal carries an event. `ActivateByHand` drives it.
+- **A row that leaves with the focus in it sends the focus to the next control**,
+  at the window's next frame, and a `GtkListBox` or a `GtkColumnView` that
+  receives it selects a row: refilling one list raised `Select` in the list
+  beside it. So the focus is moved *before* the row goes: `bta_list_box_row_leaving`
+  (to the row that takes its place, focused and not selected, or to the box) and
+  `table_focus_lend`/`table_focus_back`. In a `RowList` that is a `LostFocus` of
+  the program's inside `RemoveRow`, `Clear` and `Delete`, so each asks again
+  after it. **A `GtkListBox` holding the focus itself ignores the arrows**, which
+  move from a row: `on_list_move_cursor` gives them the first one
+  (`ListKeepsFocus`, 2026-12-27).
 - **There are two editors now, and which one a name means matters.**
   `SourceEditor` is GtkSourceView (`bta_editor.c`) and `TextEditor` is a plain
   GtkTextView (`bta_text.c`); the shared half -- `Text`, `Line`, `Column`,

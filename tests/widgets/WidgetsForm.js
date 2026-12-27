@@ -741,7 +741,7 @@ const TESTS = [
     /* Blocking too: a child shows a Message, and a real Escape closes it. */
     "MessageWindow",
     /* Blocking too: a child with a real pointer and keyboard on a tree. */
-    "TableMultiKeys", "ActivateByHand",
+    "TableMultiKeys", "ActivateByHand", "ListKeepsFocus",
     /* And again: the expander clicked in the column that carries it. */
     "TableTreeColumnClick",
     /* And a heading dragged to another place. */
@@ -15740,6 +15740,172 @@ class Form1 extends Form {
         check("assigning the list again takes the folder out", !Application.HasIcon(name));
         throws("a folder is a path", () => { Application.IconFolders = [42]; });
         throws("and the list is a list", () => { Application.IconFolders = dir; });
+    }
+
+    /*
+     * A list emptied, refilled or left without the row the focus was in keeps
+     * the focus: GTK moved it on to the next control at the next frame, and a
+     * list there -- or the same one -- chose its row and raised `Select`. A
+     * child with three lists beside each other, the middle one clicked, changed
+     * from code and then walked with Down. The first half needs no pointer: the
+     * focus leaving a row is a `LostFocus` of the program's, which may delete
+     * the row or the list in the middle of it.
+     */
+    testListKeepsFocus() {
+        const boxes = () => {
+            const c = new RowList();
+            this.Fixed1.Add(c);
+            for (let i = 0; i < 3; i++) c.Add(new TextBox());
+            return c;
+        };
+        let c = boxes(), first = c.Children[0], lost = 0;
+        first.SetFocus();
+        first.On("LostFocus", () => { lost++; first.Delete(); });
+        c.RemoveRow(0);
+        eq("a row that deletes itself as it loses the focus goes once", c.Count, 2);
+        eq("and heard it", lost, 1);
+        c.Delete();
+
+        c = boxes();
+        first = c.Children[1];
+        first.SetFocus();
+        first.On("LostFocus", () => { lost++; c.Delete(); });
+        c.Clear();
+        eq("a list deleted by the row it was clearing is survived", lost, 2);
+
+        if (!Application.HasCommand("xdotool")) {
+            Console.WriteLine("  (skipping the real focus: it needs xdotool)");
+            return;
+        }
+
+        const proj = Path.Join(SCRATCH, "list-keeps-focus");
+        const out  = Path.Join(proj, "out.json");
+        Directory.Make(proj);
+        if (File.Exists(out)) File.Delete(out);
+        File.SaveJson(Path.Join(proj, "project.btp"),
+                      { id: "io.github.getbintana.test.ListKeepsFocus",
+                        name: "listkeepsfocus", startup: "Form1", sources: ["Form1.js"] });
+        File.SaveJson(Path.Join(proj, "Form1.form"),
+                      { format: "bintana-form/1", class: "Form1",
+                        properties: { Width: 640, Height: 260 } });
+        File.Save(Path.Join(proj, "Form1.js"), `
+const MAKES = {
+    ListBox:   () => new ListBox(),
+    RowList:   () => new RowList(),
+    TableView: () => { const t = new TableView(); t.Columns = [{ Text: "A" }, { Text: "B" }]; return t; },
+};
+const fill = (c, texts) => {
+    for (const k of texts) {
+        if (c instanceof RowList) { const l = new Label(); l.Text = k; c.Add(l); }
+        else c.Add(c instanceof TableView ? [k, k] : k);
+    }
+};
+const DOES = {
+    refill: (c) => { c.Clear(); fill(c, ["x", "y", "z"]); },
+    gone:   (c) => c.RemoveRow(1),
+    other:  (c) => c.RemoveRow(3),
+    last:   (c) => { for (let i = 4; i > 0; i--) c.RemoveRow(i); },
+    items:  (c) => { c.Items = ["x", "y", "z"]; },
+    node:   (c) => c.RemoveNode("p"),
+    fewer:  (c) => { c.Count = 1; },
+};
+const TODO = [
+    ["ListBox", "refill"], ["ListBox", "gone"], ["ListBox", "other"], ["ListBox", "last"],
+    ["ListBox", "items"],
+    ["RowList", "refill"], ["RowList", "gone"], ["RowList", "other"], ["RowList", "last"],
+    ["TableView", "refill"], ["TableView", "gone"], ["TableView", "other"],
+    ["TableView", "last"], ["TableView", "node"], ["TableView", "fewer"],
+];
+class Form1 extends Form {
+    Form_Open() { this.got = {}; Timer.After(300, () => this.next()); }
+    sh(cmd, then) { Exec.Run(["/bin/sh", "-c", cmd], {}, () => {}, () => Timer.After(150, then)); }
+    next() {
+        const at = TODO.shift();
+        if (!at) {
+            File.SaveJson(Application.Directory + "/out.json", this.got);
+            Application.Quit(0);
+            return;
+        }
+        const [type, what] = at;
+        for (const c of [...this.Children]) c.Delete();
+        const said = [];
+        const lists = ["ListBox", type, "ListBox"].map((t, i) => {
+            const c = MAKES[t]();
+            c.Move(10 + 210 * i, 10);
+            c.Resize(190, 230);
+            this.Add(c);
+            c.On("Select", () => said.push([i, c.Index]));
+            return c;
+        });
+        const c = lists[1];
+        for (const l of lists)
+            if (l !== c) fill(l, ["a", "b", "c"]);
+        if (what === "node") {
+            c.Add(["p", ""], { Key: "p" });
+            c.Add(["q", ""], { Key: "q", Parent: "p" });
+            c.Add(["r", ""], { Key: "r" });
+        } else if (what === "fewer") {
+            c.On("Data", (row, col) => "v" + row);
+            c.Count = 5;
+        } else {
+            fill(c, ["a", "b", "c", "d", "e"]);
+        }
+        Timer.After(200, () => {
+            /* The list deleted a moment ago had the focus, and it arrived here. */
+            for (const l of lists) l.Index = -1;
+            const b = c.Bounds();
+            const y = type === "TableView" ? c.HeaderHeight + c.RowHeight * 1.5 : this.tall(c) * 1.5;
+            this.sh("xdotool mousemove " + Math.round(b.X + 70) + " " + Math.round(b.Y + y) +
+                    " click 1", () => {
+                const from = c.Index;
+                said.length = 0;
+                DOES[what](c);
+                Timer.After(150, () => {
+                    const then = [lists[0].Index, c.Index, lists[2].Index];
+                    const events = JSON.stringify(said);
+                    this.sh("xdotool key Down", () => {
+                        this.got[type + " " + what] =
+                            [from, then.join(), events,
+                             [lists[0].Index, c.Index, lists[2].Index].join()].join(" ");
+                        this.next();
+                    });
+                });
+            });
+        });
+    }
+    tall(c) {
+        if (c instanceof RowList) this.step = c.Children[1].Bounds().Y - c.Children[0].Bounds().Y;
+        return this.step || 23;
+    }
+}
+`);
+        const ran = Exec.Wait(["/usr/bin/env", "GTK_A11Y=none", Application.Executable, proj],
+                              { Timeout: 60000 });
+        const got = File.Exists(out) ? File.LoadJson(out) : null;
+        check("the child drove itself to the end", got !== null, ran.Output);
+        if (!got) return;
+
+        /* The row clicked; the three `Index` after the change, and what
+         * `Select` said; the three after Down. */
+        for (const type of ["ListBox", "RowList", "TableView"]) {
+            const is = (what, was, want) => eq(`${type}: ${was}`, got[`${type} ${what}`], want);
+            is("refill", "emptied and filled, nothing is chosen, and Down enters it",
+               "1 -1,-1,-1 [] -1,0,-1");
+            is("other", "a row that is not the reader's goes and nothing moves",
+               "1 -1,1,-1 [] -1,2,-1");
+            check(`${type}: the reader's row goes, nothing is chosen, and Down goes on in it`,
+                  new Regex(/^1 -1,-1,-1 \[\] -1,[0-2],-1$/).IsMatch(got[`${type} gone`] ?? ""),
+                  got[`${type} gone`]);
+            check(`${type}: the rest go with it, and the lists beside hear nothing`,
+                  new Regex(/^1 -1,-1,-1 \[\] -1,-?[01],-1$/).IsMatch(got[`${type} last`] ?? ""),
+                  got[`${type} last`]);
+        }
+        eq("ListBox: new Items keep the row and the reader on it",
+           got["ListBox items"], "1 -1,1,-1 [] -1,2,-1");
+        for (const what of ["node", "fewer"])
+            check(`TableView: the same for ${what}`,
+                  (got[`TableView ${what}`] ?? "").includes(" -1,-1,-1 [] -1,"),
+                  got[`TableView ${what}`]);
     }
 
     /*

@@ -6693,6 +6693,40 @@ static JSValue table_add_rows(JSContext *ctx, JSValueConst this_val,
     return JS_UNDEFINED;
 }
 
+/*
+ * Around rows leaving: the focus waits on the list itself, and goes back to the
+ * widget that had it when its row is still drawn. Left on a row that goes, GTK
+ * looks for somewhere else for it at the next frame, and that was the control
+ * beside the table: see `bta_list_box_row_leaving`. On the list the arrows go on
+ * from the place it had. Lent and given back rather than asked of the row,
+ * because a cell with no editor does not know which row it draws.
+ *
+ * Not with an editor open, whose commit is the program's `CellEdit` and would
+ * run in the middle of this. The reference is the caller's to give back.
+ */
+static GtkWidget *table_focus_lend(BtaWidget *w)
+{
+    GtkWidget *list = table_list_view(w);
+    GtkRoot   *root = list ? gtk_widget_get_root(list) : NULL;
+    GtkWidget *at   = root ? gtk_root_get_focus(root) : NULL;
+
+    if (!at || !gtk_widget_is_ancestor(at, list) ||
+        table_find_cell(w->inner, NULL, -1, -1))
+        return NULL;
+    g_object_ref(at);
+    gtk_root_set_focus(root, list);
+    return at;
+}
+
+static void table_focus_back(BtaWidget *w, GtkWidget *at)
+{
+    GtkWidget *list = at && w->inner ? table_list_view(w) : NULL;
+
+    if (list && gtk_widget_is_ancestor(at, list) && gtk_widget_get_mapped(at))
+        gtk_root_set_focus(gtk_widget_get_root(list), at);
+    g_clear_object(&at);
+}
+
 static JSValue table_clear(JSContext *ctx, JSValueConst this_val,
                            int argc, JSValueConst *argv)
 {
@@ -6708,6 +6742,8 @@ static JSValue table_clear(JSContext *ctx, JSValueConst this_val,
      * the cell is still drawn. */
     table_current_clear(w);
 
+    GtkWidget *focus = table_focus_lend(w);   /* not given back: no row stays */
+    g_clear_object(&focus);
     g_list_store_remove_all(st->rows);
 
     /*
@@ -6783,9 +6819,12 @@ static JSValue table_remove_node(JSContext *ctx, JSValueConst this_val,
     GListStore *store = table_store_of(w, node);
     int         at    = table_index_in(store, node);
 
+    GtkWidget *focus = table_focus_lend(w);
+
     table_forget(w, node);
     if (at >= 0)
         g_list_store_remove(store, (guint)at);
+    table_focus_back(w, focus);
 
     /* **A row taken away is not the reader's cell any more** -- and the walk
      * is the question, because the node may have been an ancestor of the
@@ -6827,7 +6866,10 @@ static JSValue table_remove_row(JSContext *ctx, JSValueConst this_val,
         g_object_unref(row);
     }
     st->answered = true;
+
+    GtkWidget *focus = table_focus_lend(w);
     g_list_store_remove(rows, (guint)i);
+    table_focus_back(w, focus);
 
     if (st->cell && table_still_holds(w, st->cell) < 0)
         table_current_clear(w);
@@ -7180,6 +7222,8 @@ static JSValue table_set_count(JSContext *ctx, JSValueConst this_val,
                                       "the on-demand mode is a flat list, so "
                                       "Clear() this table first");
 
+    GtkWidget *focus = table_focus_lend(w);
+
     /* Assigned at all is remade: a program sets `Count` to say the data is
      * new, even at the same number. */
     st->epoch++;
@@ -7193,6 +7237,7 @@ static JSValue table_set_count(JSContext *ctx, JSValueConst this_val,
         table_use_model(w, G_LIST_MODEL(st->virt));
     }
     table_model_set_count(st->virt, (guint)n);
+    table_focus_back(w, focus);
 
     /* A count that shrank past the current cell leaves it outside. */
     if (st->cell && !st->cell->cells &&

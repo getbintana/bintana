@@ -10054,6 +10054,25 @@ bool bta_container_detach(JSContext *ctx, BtaWidget *child)
     if (!slot)
         return true;   /* already detached */
 
+    /* The focus goes to another row before this one leaves. Asked again after:
+     * that is a `LostFocus` of the program's, which may have taken it out. */
+    if (GTK_IS_LIST_BOX_ROW(slot) && GTK_IS_LIST_BOX(gtk_widget_get_parent(slot))) {
+        JSValue held = JS_DupValue(ctx, child->self);
+
+        g_object_ref(slot);
+        bta_list_box_row_leaving(GTK_LIST_BOX(gtk_widget_get_parent(slot)), slot);
+
+        bool there = child->gtk && gtk_widget_get_parent(child->gtk) == slot &&
+                     gtk_widget_get_parent(slot);
+
+        g_object_unref(slot);
+        if (!there) {
+            JS_FreeValue(ctx, held);
+            return true;
+        }
+        JS_FreeValue(ctx, held);
+    }
+
     /*
      * **A widget on its way out must not still be the window's default button.**
      * GTK4 keeps an unowned pointer to it and takes the `.default` CSS class off

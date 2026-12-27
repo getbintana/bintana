@@ -1682,6 +1682,14 @@ JSValue bta_container_clear(JSContext *ctx, JSValueConst this_val)
         return JS_UNDEFINED;
     }
 
+    /* Before the rows are collected: it can run a `LostFocus`, and the program
+     * may take rows out in it, or the list. */
+    if (GTK_IS_LIST_BOX(p->slot)) {
+        bta_list_box_row_leaving(GTK_LIST_BOX(p->slot), NULL);
+        if (!p->slot)
+            return JS_UNDEFINED;
+    }
+
     /*
      * Two passes, and both halves matter.
      *
@@ -4281,6 +4289,7 @@ static void build_listbox(BtaWidget *w)
      * highlight goes and two are a decision. */
     gtk_list_box_set_activate_on_single_click(GTK_LIST_BOX(w->inner), FALSE);
     bta_list_headers_init(GTK_LIST_BOX(w->inner));
+    bta_list_box_enter_init(GTK_LIST_BOX(w->inner));
 
     w->gtk = gtk_scrolled_window_new();
     gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(w->gtk),
@@ -4402,9 +4411,74 @@ static void listbox_append(BtaWidget *w, const char *text, const char *key)
                                g_strdup(key), g_free);
 }
 
+/*
+ * **The focus is moved before the row goes, or GTK moves it after**: a window
+ * whose focus was unparented looks for the next place forward at its next
+ * frame, and when that is a list, arriving selects its row -- so refilling one
+ * list chose a row in the list beside it, and raised its `Select`. It goes to
+ * the row that takes the place, focused and not selected, or to the list when
+ * there is none.
+ */
+void bta_list_box_row_leaving(GtkListBox *box, GtkWidget *row)
+{
+    GtkRoot   *root = gtk_widget_get_root(GTK_WIDGET(box));
+    GtkWidget *at   = root ? gtk_root_get_focus(root) : NULL;
+    GtkWidget *from = row ? row : GTK_WIDGET(box);
+    GtkWidget *next = NULL;
+
+    if (!at || gtk_widget_in_destruction(GTK_WIDGET(box)) ||
+        (at != from && !gtk_widget_is_ancestor(at, from)))
+        return;
+
+    if (row) {
+        for (next = gtk_widget_get_next_sibling(row);
+             next && !(GTK_IS_LIST_BOX_ROW(next) && gtk_widget_get_child_visible(next));
+             next = gtk_widget_get_next_sibling(next))
+            ;
+        if (!next)
+            for (next = gtk_widget_get_prev_sibling(row);
+                 next && !(GTK_IS_LIST_BOX_ROW(next) && gtk_widget_get_child_visible(next));
+                 next = gtk_widget_get_prev_sibling(next))
+                ;
+    }
+    if (!next || !gtk_widget_grab_focus(next))
+        gtk_root_set_focus(root, GTK_WIDGET(box));
+}
+
+/*
+ * A list emptied under the focus holds it on itself, and there GTK's arrows do
+ * nothing: they move from a row. The first one goes to the first row -- the
+ * last, for End -- and selects it, as they do anywhere else in the list.
+ */
+static void on_list_move_cursor(GtkListBox *box, GtkMovementStep step, int count,
+                                gboolean extend, gboolean modify, gpointer data)
+{
+    GtkRoot *root = gtk_widget_get_root(GTK_WIDGET(box));
+
+    if (!root || gtk_root_get_focus(root) != GTK_WIDGET(box))
+        return;
+
+    bool       last = step == GTK_MOVEMENT_BUFFER_ENDS && count > 0;
+    GtkWidget *row  = last ? gtk_widget_get_last_child(GTK_WIDGET(box))
+                           : gtk_widget_get_first_child(GTK_WIDGET(box));
+
+    while (row && !(GTK_IS_LIST_BOX_ROW(row) && gtk_widget_get_child_visible(row)))
+        row = last ? gtk_widget_get_prev_sibling(row) : gtk_widget_get_next_sibling(row);
+
+    g_signal_stop_emission_by_name(box, "move-cursor");
+    if (row && gtk_widget_grab_focus(row) && !modify)
+        bta_list_box_select_only(box, GTK_LIST_BOX_ROW(row));
+}
+
+void bta_list_box_enter_init(GtkListBox *box)
+{
+    g_signal_connect(box, "move-cursor", G_CALLBACK(on_list_move_cursor), NULL);
+}
+
 static void listbox_clear(BtaWidget *w)
 {
     GtkListBoxRow *row;
+    bta_list_box_row_leaving(GTK_LIST_BOX(w->inner), NULL);
     while ((row = gtk_list_box_get_row_at_index(GTK_LIST_BOX(w->inner), 0)))
         gtk_list_box_remove(GTK_LIST_BOX(w->inner), GTK_WIDGET(row));
 }
@@ -4478,6 +4552,11 @@ static JSValue listbox_set_items(JSContext *ctx, JSValueConst this_val, JSValueC
         gtk_list_box_select_row(GTK_LIST_BOX(w->inner), again);
         g_signal_handlers_unblock_by_func(w->inner, on_rows_changed, w);
         g_signal_handlers_unblock_by_func(w->inner, on_row_selected, w);
+
+        /* And the reader's place with it, when the focus was in the list. */
+        GtkRoot *root = gtk_widget_get_root(w->inner);
+        if (root && gtk_root_get_focus(root) == w->inner)
+            gtk_widget_grab_focus(GTK_WIDGET(again));
     }
     return JS_UNDEFINED;
 }
@@ -4832,6 +4911,7 @@ static JSValue listbox_remove(JSContext *ctx, JSValueConst this_val,
     if (!row)
         return JS_ThrowRangeError(ctx, "RemoveRow: there is no row %d", i);
 
+    bta_list_box_row_leaving(GTK_LIST_BOX(w->inner), GTK_WIDGET(row));
     gtk_list_box_remove(GTK_LIST_BOX(w->inner), GTK_WIDGET(row));
     return JS_UNDEFINED;
 }

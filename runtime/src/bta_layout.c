@@ -1050,6 +1050,7 @@ static void build_rowlist(BtaWidget *w)
      * default `ListBox` sets, and GTK's own is the other one. */
     gtk_list_box_set_activate_on_single_click(GTK_LIST_BOX(w->inner), FALSE);
     bta_list_headers_init(GTK_LIST_BOX(w->inner));
+    bta_list_box_enter_init(GTK_LIST_BOX(w->inner));
 
     w->gtk = gtk_scrolled_window_new();
     gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(w->gtk),

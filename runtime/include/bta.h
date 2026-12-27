@@ -1429,6 +1429,11 @@ void bta_list_box_select_only(GtkListBox *box, GtkListBoxRow *row);
 void bta_list_box_activated(BtaWidget *w, GtkListBox *box, GtkListBoxRow *row);
 /* Whether Ctrl or Shift is down: the reader is adding to a selection. */
 bool bta_selection_extending(GtkWidget *at);
+/* Before a row leaves (all of them, for NULL): the focus in it stays in the list,
+ * and nothing is selected by that. It can run a `LostFocus` of the program's. */
+void bta_list_box_row_leaving(GtkListBox *box, GtkWidget *row);
+/* The arrows enter a list that has the focus on itself and not on a row. */
+void bta_list_box_enter_init(GtkListBox *box);
 /* Calls form.<Name>_<event>() if the form defines it. */
 void       bta_emit(BtaWidget *w, const char *event, int argc, JSValueConst *argv);
 /* The same, answering whether the handler threw -- which only an exporter needs:
