@@ -1464,8 +1464,12 @@ control; a program drawing for paper pins its ink, as `lib/report` does and
   **And a signal is not a call, so that scan did not see it**:
   `GtkSpinButton::activate` is **4.14**, and on 4.10–4.13 the `g_signal_connect`
   was a critical at startup and `SpinBox`'s `Activate` an event that never
-  fired -- nothing compiles differently. It is guarded now, with a key
-  controller for the older GTK. A signal's `version` is in the GIR
+  fired -- nothing compiles differently. (It is the inner `GtkText`'s `activate`
+  now, on every GTK: the spin's own **stays silent for the Enter that commits a
+  value**, by design, so a person had to press it twice. The spin's handler on the
+  text runs first, so the value is in place; `SPIN_REFUSED_KEY` says the text was no
+  number, and that Enter raises nothing. **GTK reads a word as 0**, with `Numeric` off, or a
+  lone `-` with it on: `on_spin_input` keeps the value.) A signal's `version` is in the GIR
   (`/usr/share/gir-1.0/Gtk-4.0.gir`) or the docs, and a property's is too;
   check both, not only the functions.
 - **`TextBox.Completion` is `GtkEntryCompletion`, and that is deprecated.** It

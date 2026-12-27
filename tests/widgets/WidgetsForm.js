@@ -833,7 +833,7 @@ const TESTS = [
     "Expand", "Spacing", "Designing", "CurrentPending", "NotebookSwitch", "NotebookSwitchClick", "IndexPending", "PageAt", "Scrolling", "FollowFocus", "FillScroll", "FileInfo", "FileWatch", "DesktopShortcut", "Bitmap", "Picture", "Media", "MediaAttach", "MediaStoppedEarly", "SmallOnes", "PropertyGrid", "Scrollbars", "Expander", "FlowHeight", "SourceEditor", "Format", "Diagnostics", "TextEditor", "Spell", "Grammar", "EditorScroll", "CursorBounds", "EditorAlignment", "PositionAt", "EditorMarks", "Allocated", "Capture", "ClientBounds", "EditorReveal", "Search", "Tree", "TreeIcons", "TreeExpand", "TreeFill", "RowRepaints", "ListsFilled",
     "CloseVeto",
     "ContextMenu", "ChangeInside", "Combo", "Spin", "Focus", "Cursor", "Theme", "ThemeWindows", "ThemeForced", "LoadQuiet", "WindowEvents", "MouseCancel", "LongPress", "Gestures", "Record", "Nested", "Database", "DatabaseCursor", "DatabaseOdbc", "Action", "Groups",
-    "Toggle", "Switch", "Progress", "Slider", "DecimalBox", "DecimalBoxShown", "Date", "Calendar", "Drawing", "PrintPreview", "Pdf", "Metrics", "Library", "Plugin", "ListMulti", "MenuState", "MenuVisible", "HandlerRemakes",
+    "Toggle", "Switch", "Progress", "Slider", "DecimalBox", "DecimalBoxShown", "SpinEnter", "Date", "Calendar", "Drawing", "PrintPreview", "Pdf", "Metrics", "Library", "Plugin", "ListMulti", "MenuState", "MenuVisible", "HandlerRemakes",
     "RowList", "RowFilter", "ListFurniture", "Reveal", "PropertyOptions", "CssNode", "TabAction", "Popover", "Image", "Switcher", "Reorder", "Aspect",
     "Removal", "AddMoves", "NumericSetters", "MissingArgs", "StrictArgs",
     "Caption", "LabelWrap", "LabelEllipsize", "LabelAlignment", "EnumCase", "PropertyTypes", "ChildRefs", "DragDrop", "Errors", "Component", "Namespace", "FormScope",
@@ -17919,6 +17919,96 @@ class Form1 extends Form {
     }
 
     /* The other road: a click, which no verb of ours is around. */
+    /*
+     * One Enter in a number's field is `Activate`, with the number typed.
+     *
+     * GTK keeps the first for itself when it commits a value and says so in its
+     * documentation: a form that calculates on Enter answered to the second.
+     * And the Enter that refuses a text is not one, or what is saved on
+     * `Activate` is the value from before. Real keys, since the signal is
+     * what a key does; the last field deletes itself in the `Change` that
+     * comes first.
+     */
+    testSpinEnter() {
+        if (!Application.HasCommand("xdotool")) {
+            Console.WriteLine("  (skipping Enter in a SpinBox: it needs xdotool)");
+            return;
+        }
+
+        const proj = Path.Join(SCRATCH, "spin-enter");
+        Directory.Make(proj);
+        File.SaveJson(Path.Join(proj, "project.btp"),
+                      { id: "io.github.getbintana.test.SpinEnter",
+                        name: "spinenter", startup: "Form1", sources: ["Form1.js"] });
+        File.SaveJson(Path.Join(proj, "Form1.form"),
+                      { format: "bintana-form/1", class: "Form1",
+                        properties: { Width: 400, Height: 240, Decorated: false } });
+        File.Save(Path.Join(proj, "Form1.js"), `
+class Form1 extends Form {
+    Form_Open() {
+        const dir = Application.Directory, log = [];
+        const kinds = ["SpinBox", "DecimalBox", "SpinBox"];
+        const next = (n) => {
+            if (n === kinds.length) {
+                File.Save(dir + "/out", log.join("|"));
+                Application.Quit(0);
+                return;
+            }
+            const c = Widget.New(kinds[n]), said = [];
+            this.Add(c);
+            c.Move(10, 10); c.Resize(300, 40);
+            if (c.Numeric !== undefined) c.Numeric = false;
+            c.Value = 5;
+            c.On("Change", () => { said.push("C" + Number(c.Value)); if (n === 2) c.Delete(); });
+            c.On("Activate", () => said.push("A" + Number(c.Value)));
+            Timer.After(500, () => { c.SetFocus(); File.Save(dir + "/ready" + n, "1"); });
+            const wait = () => {
+                if (!File.Exists(dir + "/typed" + n)) return Timer.After(50, wait);
+                if (n < 2) said.push('"' + (c.Text ?? "") + '"');
+                log.push(said.join(" "));
+                if (n < 2) c.Delete();
+                next(n + 1);
+            };
+            wait();
+        };
+        next(0);
+        Timer.After(40000, () => Application.Quit(3));
+    }
+}
+`);
+        for (const old of ["out", "ready0", "ready1", "ready2", "typed0", "typed1", "typed2"])
+            if (File.Exists(Path.Join(proj, old))) File.Delete(Path.Join(proj, old));
+
+        const script = Path.Join(proj, "run.sh");
+        File.Save(script, `
+bin=$1; dir=$2
+export GTK_A11Y=none
+"$bin" "$dir" &
+child=$!
+type() { xdotool key ctrl+a; xdotool type --delay 30 -- "$1"; sleep 0.1; xdotool key Return; sleep 0.3; }
+for n in 0 1 2; do
+    i=0; while [ ! -s "$dir/ready$n" ] && [ $i -lt 100 ]; do sleep 0.1; i=$((i+1)); done
+    for wid in $(xdotool search --pid $child --onlyvisible '' 2>/dev/null); do
+        xdotool windowraise "$wid" mousemove --window "$wid" 350 200
+    done
+    sleep 0.3
+    type 12
+    if [ $n -lt 2 ]; then type 12; type hola; xdotool key Return; sleep 0.3; fi
+    echo 1 > "$dir/typed$n"
+done
+wait $child; echo "child=$?"
+`);
+        const ran = Exec.Wait(["/bin/sh", script, Application.Executable, proj],
+                              { Timeout: 60000 });
+        check("Enter in a number: the child ended by itself", ran.Output.includes("child=0"), ran.Output.slice(-400));
+        const out  = Path.Join(proj, "out");
+        const said = File.Exists(out) ? File.Load(out).split("|") : [];
+        /* 12 typed, 12 again, a word, and Enter once more. */
+        eq("a SpinBox: each Enter once, and none for a word", said[0], 'C12 A12 A12 A12 ""');
+        eq("a DecimalBox the same", said[1], `C12 A12 A12 A12 "${Locale.Number(12, 2)}"`);
+        check("one deleted in its own Change is not heard from again", said[2] === "C12", said[2]);
+    }
+
     testNotebookSwitchClick() {
         if (!Application.HasCommand("xdotool")) {
             Console.WriteLine("  (skipping the click on a tab: it needs xdotool)");

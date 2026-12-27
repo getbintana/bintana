@@ -5648,44 +5648,66 @@ static void spin_settle(BtaWidget *w)
                           gtk_spin_button_get_value(GTK_SPIN_BUTTON(w->gtk))));
 }
 
-#if GTK_CHECK_VERSION(4, 14, 0)
-static void on_enter_activate(GtkSpinButton *b, gpointer user_data)
-{
-    bta_emit((BtaWidget *)user_data, "Activate", 0, NULL);
-}
-#else
 /*
- * `GtkSpinButton::activate` is **4.14**, and this tree's floor is 4.10: on the
- * older GTK the connect above would be a critical at startup and an `Activate`
- * that never fires -- the floor trap in its signal shape, where nothing
- * compiles differently and no header scan sees it. The fallback is the same
- * event said with a key controller: Enter in the field.
+ * Enter means `Activate` in both fields built on a `GtkSpinButton`, once the
+ * value is the one typed.
+ *
+ * It is the inner text's signal and not `GtkSpinButton::activate`, which stays
+ * silent for the Enter that commits a value and waits for a second one -- and
+ * is 4.14, over a floor of 4.10.  The spin connected to this one when it was
+ * made, so by now it has read the text and said `Change`.
+ *
+ * **Not when the text was refused**: that Enter puts the old value back, and a
+ * form that saves on `Activate` would save it as if it were the new one.
  */
-static gboolean on_enter_key(GtkEventControllerKey *c, guint key,
-                             guint code, GdkModifierType state, gpointer user_data)
-{
-    if (key != GDK_KEY_Return && key != GDK_KEY_KP_Enter)
-        return GDK_EVENT_PROPAGATE;
+#define SPIN_REFUSED_KEY "bta-spin-refused"
 
-    bta_emit((BtaWidget *)user_data, "Activate", 0, NULL);
-    return GDK_EVENT_PROPAGATE;
+static void spin_refused(GtkSpinButton *spin, bool refused)
+{
+    g_object_set_data(G_OBJECT(spin), SPIN_REFUSED_KEY, GINT_TO_POINTER(refused));
 }
-#endif
 
-/* Enter means `Activate` in any field built on a `GtkSpinButton`, whichever GTK
- * this is -- one place, because the two controls share it. */
-static void wire_enter(GtkWidget *gtk, BtaWidget *w)
+static void on_enter_activate(GtkText *text, gpointer user_data)
 {
-#if GTK_CHECK_VERSION(4, 14, 0)
-    g_signal_connect(gtk, "activate", G_CALLBACK(on_enter_activate), w);
-#else
-    {
-        GtkEventController *keys = gtk_event_controller_key_new();
+    BtaWidget *w = user_data;
 
-        g_signal_connect(keys, "key-pressed", G_CALLBACK(on_enter_key), w);
-        gtk_widget_add_controller(gtk, keys);
-    }
-#endif
+    /* Taken out of the form by the `Change` that came first. */
+    if (!w->gtk || !gtk_widget_get_root(w->gtk))
+        return;
+
+    GObject *spin    = G_OBJECT(w->gtk);
+    bool     refused = g_object_get_data(spin, SPIN_REFUSED_KEY) != NULL;
+
+    /* A field that is read only reads nothing on Enter: what is noted there is
+     * from before. */
+    if (refused && gtk_editable_get_editable(GTK_EDITABLE(spin)))
+        return;
+    bta_emit(w, "Activate", 0, NULL);
+}
+
+static void wire_enter(BtaWidget *w)
+{
+    GtkEditable *text = gtk_editable_get_delegate(GTK_EDITABLE(w->gtk));
+
+    g_signal_connect(text, "activate", G_CALLBACK(on_enter_activate), w);
+    bta_widget_watch(w, text);
+}
+
+/* What is no number leaves the value it had, as in a DecimalBox: GTK's own
+ * reading made it 0.  TRUE and never GTK_INPUT_ERROR; see DecimalBox. */
+static gint on_spin_input(GtkSpinButton *spin, gdouble *new_value, gpointer user_data)
+{
+    char *end = NULL;
+
+    g_strtod(gtk_editable_get_text(GTK_EDITABLE(spin)), &end);
+
+    bool refused = end && *end;
+
+    spin_refused(spin, refused);
+    if (!refused)
+        return FALSE;                   /* GTK reads it, as it always has */
+    *new_value = gtk_spin_button_get_value(spin);
+    return TRUE;
 }
 
 /*
@@ -5704,7 +5726,8 @@ static void build_spinbox(BtaWidget *w)
     gtk_editable_set_max_width_chars(GTK_EDITABLE(w->gtk), 6);
 
     g_signal_connect(w->gtk, "value-changed", G_CALLBACK(on_spin_changed),  w);
-    wire_enter(w->gtk, w);
+    g_signal_connect(w->gtk, "input",         G_CALLBACK(on_spin_input),    w);
+    wire_enter(w);
 }
 
 enum { SPIN_VALUE, SPIN_MIN, SPIN_MAX, SPIN_STEP, SPIN_DECIMALS };
@@ -6163,6 +6186,7 @@ static gint on_decimal_input(GtkSpinButton *spin, gdouble *new_value,
             *slot = v;
 
             *new_value = decimal_as_double(units, scale);
+            spin_refused(spin, false);
             g_object_set_data(G_OBJECT(spin), DECIMAL_UPDATING_KEY,
                               GINT_TO_POINTER(1));
             return TRUE;
@@ -6174,6 +6198,7 @@ static gint on_decimal_input(GtkSpinButton *spin, gdouble *new_value,
      * and never GTK_INPUT_ERROR** -- measured, that answer leaves GTK using an
      * uninitialized `new_value`. */
     *new_value = gtk_spin_button_get_value(spin);
+    spin_refused(spin, true);
     decimal_render(w);
     return TRUE;
 }
@@ -6541,7 +6566,7 @@ static void build_decimalbox(BtaWidget *w)
     g_signal_connect(w->gtk, "output",        G_CALLBACK(on_decimal_output),  w);
     g_signal_connect(w->gtk, "input",         G_CALLBACK(on_decimal_input),   w);
     g_signal_connect(w->gtk, "value-changed", G_CALLBACK(on_decimal_changed), w);
-    wire_enter(w->gtk, w);
+    wire_enter(w);
 }
 
 /* What the field says, formatted -- a reading, like `ListBox.Text`: what is in
@@ -9606,14 +9631,16 @@ void bta_core_register(void)
          *   None for the value it already has
          */
         /* Activate()
-         *   Enter in the field, or a double click on a row
+         *   Enter in the field, with the value typed already in `Value`. Not when what
+         *   was typed is no number: that Enter puts the old value back
          */
         BTA_CLASS     ("SpinBox",   "Control",   build_spinbox,  spinbox_props,   false, "Change,Activate"),
         /* Change()
          *   the value changed — stepped, typed, or **assigned from code**
          */
         /* Activate()
-         *   Enter in the field
+         *   Enter in the field, with the value typed already in `Value`. Not when what
+         *   was typed is no number: that Enter puts the old value back
          */
         BTA_CLASS_ENUM_TEXT("DecimalBox", "Control", build_decimalbox,
                             decimalbox_props, false, decimalbox_options, NULL,
