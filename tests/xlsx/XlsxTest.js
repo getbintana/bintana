@@ -379,6 +379,23 @@ class XlsxTest extends Form {
                () => Xlsx.Write(nothing, [{ Name: "S", Columns: [{ Text: "N", Kind: "number" }], Rows: [["12 euros"]] }]), "not a number");
         throws("a value that is not a date is refused",
                () => Xlsx.Write(nothing, [{ Name: "S", Columns: [{ Text: "D", Kind: "date" }], Rows: [["2024-3-1"]] }]), "YYYY-MM-DD");
+        /* 2026-02-30 went out as the 2nd of March, and nobody was told. */
+        for (const day of ["2026-02-30", "2025-02-29", "2026-13-45", "2026-00-10", "0000-01-01", "1850-02-30"])
+            throws(`${day} is not a day, and is refused naming its cell`,
+                   () => Xlsx.Write(nothing, [{ Name: "S", Columns: [{ Text: "D", Kind: "date" }], Rows: [[day]] }]), "'S' A2");
+
+        /* Before March of 1900 the format has a wrong number or none: text, which
+         * every program shows as it is. */
+        const old  = ["1900-03-01", "1900-02-28", "1899-12-30", "1850-06-01", "0050-01-01"];
+        const aged = Path.Join(SCRATCH, "old-dates.xlsx");
+        Xlsx.Write(aged, [{ Name: "S", Columns: [{ Text: "D", Kind: "date" }], Rows: old.map((d) => [d]) }]);
+        eq("dates from before 1900 come back as written", Xlsx.Read(aged)[0].Rows.slice(1).join(), old.join());
+        const oldBook  = Zip.Open(aged);
+        const oldCells = Xml.ParseBytes(oldBook.Read("xl/worksheets/sheet1.xml")).Root.Find("sheetData").FindAll("row").slice(1).map((r) => r.Find("c"));
+        oldBook.Close();
+        eq("...the first of March of 1900 as a number", oldCells[0].Find("v").Text, "61");
+        eq("...and the ones before it as text", oldCells.slice(1).map((c) => c.Attr("t")).join(), "inlineStr,inlineStr,inlineStr,inlineStr");
+
         throws("a value that is not a boolean is refused",
                () => Xlsx.Write(nothing, [{ Name: "S", Columns: [{ Text: "B", Kind: "bool" }], Rows: [["yes"]] }]), "true or false");
         throws("a kind that is not one of the five is refused",
