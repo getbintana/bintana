@@ -4,6 +4,11 @@ The traps and decisions of this area, each with what it cost and the rule it lef
 
 ## Containers, lists and pages
 
+- **GtkStack picks nobody when its visible child leaves**, where GtkNotebook goes to a neighbour: a
+  `Switcher` was left blank, `Current` at `-1` and no `Switch`, with the other pages on the strip.
+  `bta_switcher_heir` chooses before the removal, in `bta_container_detach`, so `RemovePage`, `Delete`
+  and moving the page elsewhere share it; `Clear` takes the showing page out last, or it would say
+  `Switch` for each page on its way out.
 - **A `GtkStack` cannot be reordered and its pages are addressed by name.** GTK
   offers nothing for either, so a `Switcher` counts pages by walking the stack's
   children and `Reorder` takes every page out and puts it back -- referencing

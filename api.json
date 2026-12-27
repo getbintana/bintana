@@ -9655,7 +9655,7 @@
           "Params": 1,
           "Signature": "(index)",
           "Returns": "",
-          "Doc": "takes it out, with the control in it",
+          "Doc": "takes it out, with the control in it. When it was the one showing, the page that takes its place is shown -- the one before, if it was the last -- and `Switch` is raised, as a `Notebook` does",
           "Native": true
         },
         {

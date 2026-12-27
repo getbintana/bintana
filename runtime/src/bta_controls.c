@@ -1715,6 +1715,13 @@ JSValue bta_container_clear(JSContext *ctx, JSValueConst this_val)
             g_ptr_array_add(ours, g_object_ref(c));
     }
 
+    /* The page showing goes last: before it, each one taken out would hand the
+     * switcher to the next and say so, for pages that are all leaving. */
+    guint at;
+    if (GTK_IS_STACK(p->slot) &&
+        g_ptr_array_find(ours, gtk_stack_get_visible_child(GTK_STACK(p->slot)), &at))
+        g_ptr_array_add(ours, g_ptr_array_steal_index(ours, at));
+
     JSValue ret = JS_UNDEFINED;
 
     for (guint i = 0; i < ours->len; i++) {

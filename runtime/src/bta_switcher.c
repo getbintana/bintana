@@ -94,6 +94,30 @@ void bta_switcher_settle(BtaWidget *w)
                           shown ? stack_index(w->slot, shown) : -1);
 }
 
+/*
+ * The page that takes over when `page` leaves: the one that will sit in its place,
+ * or the one before when it was the last -- what a `Notebook` does. NULL when it is
+ * not the one showing, or is the only one that can be shown.
+ *
+ * GtkStack picks nobody: taking out the visible child leaves a stack showing
+ * nothing, with the other pages still on the strip and `Current` at -1.
+ */
+GtkWidget *bta_switcher_heir(GtkWidget *stack, GtkWidget *page)
+{
+    if (gtk_stack_get_visible_child(GTK_STACK(stack)) != page)
+        return NULL;
+
+    for (GtkWidget *c = gtk_widget_get_next_sibling(page); c;
+         c = gtk_widget_get_next_sibling(c))
+        if (gtk_widget_get_visible(c))
+            return c;
+    for (GtkWidget *c = gtk_widget_get_prev_sibling(page); c;
+         c = gtk_widget_get_prev_sibling(c))
+        if (gtk_widget_get_visible(c))
+            return c;
+    return NULL;
+}
+
 static void build_switcher(BtaWidget *w)
 {
     w->gtk   = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
@@ -668,7 +692,9 @@ static const JSCFunctionListEntry switcher_props[] = {
      */
     JS_CFUNC_DEF("PageAt", 2, switcher_page_at),
     /* RemovePage(index)
-     *   takes it out, with the control in it
+     *   takes it out, with the control in it. When it was the one showing, the
+     *   page that takes its place is shown -- the one before, if it was the last --
+     *   and `Switch` is raised, as a `Notebook` does
      */
     JS_CFUNC_DEF("RemovePage", 1, switcher_remove),
 };

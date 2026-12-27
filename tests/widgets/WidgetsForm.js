@@ -834,7 +834,7 @@ const TESTS = [
     "CloseVeto",
     "ContextMenu", "ChangeInside", "Combo", "Spin", "Focus", "Cursor", "Theme", "ThemeWindows", "ThemeForced", "LoadQuiet", "WindowEvents", "MouseCancel", "LongPress", "Gestures", "Record", "Nested", "Database", "DatabaseCursor", "DatabaseOdbc", "Action", "Groups",
     "Toggle", "Switch", "Progress", "Slider", "DecimalBox", "DecimalBoxShown", "SpinEnter", "Date", "Calendar", "Drawing", "PrintPreview", "Pdf", "Metrics", "Library", "Plugin", "ListMulti", "MenuState", "MenuVisible", "HandlerRemakes",
-    "RowList", "RowFilter", "ListFurniture", "Reveal", "PropertyOptions", "CssNode", "TabAction", "Popover", "Image", "Switcher", "Reorder", "Aspect",
+    "RowList", "RowFilter", "ListFurniture", "Reveal", "PropertyOptions", "CssNode", "TabAction", "Popover", "Image", "Switcher", "SwitcherHeir", "Reorder", "Aspect",
     "Removal", "AddMoves", "NumericSetters", "MissingArgs", "StrictArgs",
     "Caption", "LabelWrap", "LabelEllipsize", "LabelAlignment", "EnumCase", "PropertyTypes", "ChildRefs", "DragDrop", "Errors", "Component", "Namespace", "FormScope",
     "CuratedLanguage", "RenamedProperties", "OptionsDeclared", "OptionsRefused", "ReferenceHint", "NotAFunction", "LongAppend", "StringSearch", "StyleSameValue", "StyleIsLocal", "StyleNoAccumulation", "Dictionary", "Csv", "Regex", "Bytes", "Hash", "Cipher", "Random", "Gzip", "Zlib", "Zip", "ZipWrite", "Screen", "JsonFiles", "XmlFiles", "XmlWrite", "XmlNamespaces", "XmlRecord", "XmlOrder", "XmlSchema", "Keyring", "Log", "Privilege", "Apply", "TimerShorthand", "Terminal", "Console",
@@ -41124,6 +41124,59 @@ function Main() {
      * because a page that fills by accident (its own content happens to be
      * exactly as tall as the room) proves nothing.
      */
+    testSwitcherHeir() {
+        /* **The page showing leaves, and another is shown.** GtkStack picks nobody:
+         * the switcher was left blank, `Current` at -1 and nothing said, with the
+         * other pages still on the strip. Each case is asked of a Notebook too,
+         * which is what a Switcher is held to. */
+        const go = (label, kind, act, current, said, hide) => {
+            const s = new kind();
+            this.Add(s);
+            const pages = ["A", "B", "C", "D"].map((text) => { const l = new Label(); l.Text = text; s.Add(l); return l; });
+            if (hide !== undefined) pages[hide].Visible = false;
+            s.Current = 1;
+            const heard = [];
+            s.On("Switch", (i) => heard.push(i));
+            act(s, pages);
+            const who = `${kind.name}: ${label}`;
+            eq(`${who}, the page showing`, s.Current, current);
+            eq(`${who}, and what Switch said`, JSON.stringify(heard), said);
+            s.Delete();
+            for (const p of pages) if (p.Parent) p.Delete();
+        };
+        for (const kind of [Notebook, Switcher]) {
+            go("the next takes its place", kind, (s) => s.RemovePage(1), 1, "[1]");
+            go("one before it leaves", kind, (s) => s.RemovePage(0), 0, "[]");
+            go("one after it leaves", kind, (s) => s.RemovePage(2), 1, "[]");
+            go("the last goes back one", kind, (s) => { s.Current = 3; s.RemovePage(3); }, 2, "[3,2]");
+            go("a page deleted", kind, (s, p) => p[1].Delete(), 1, "[1]");
+            go("a page moved elsewhere", kind, (s, p) => this.Add(p[1]), 1, "[1]");
+            go("a hidden page is passed over", kind, (s) => s.RemovePage(1), 2, "[2]", 2);
+            go("going back too", kind, (s) => { s.Current = 3; s.RemovePage(3); }, 1, "[3,1]", 2);
+            go("one page after another", kind, (s) => { while (s.Count) s.RemovePage(0); }, -1, "[0,0]");
+        }
+        go("Clear says nothing on the way", Switcher, (s) => s.Clear(), -1, "[]");
+
+        /* The handler is the program's: it may take out the next one, or all of it. */
+        const chain = new Switcher();
+        this.Add(chain);
+        for (const n of ["a", "b", "c"]) chain.Append(new Panel(), n);
+        const heard = [];
+        chain.On("Switch", (i) => { heard.push(i); if (chain.Count === 2) chain.RemovePage(i); });
+        chain.RemovePage(0);
+        eq("a handler may remove the page it was told of", chain.Count, 1);
+        eq("and the one left is shown", chain.Current, 0);
+        eq("said once each", JSON.stringify(heard), "[0,0]");
+        chain.Delete();
+
+        const gone = new Switcher();
+        this.Add(gone);
+        for (const n of ["a", "b"]) gone.Append(new Panel(), n);
+        let told = 0;
+        gone.On("Switch", () => { told++; gone.Delete(); });
+        gone.RemovePage(0);
+        eq("or delete the switcher", told, 1);
+    }
     testSwitcherRoom(done) {
         /* Given a size, by a surface: the page has to be worth all of it. */
         const host = new Panel();

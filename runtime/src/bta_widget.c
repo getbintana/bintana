@@ -10074,6 +10074,8 @@ bool bta_container_detach(JSContext *ctx, BtaWidget *child)
             gtk_window_set_default_widget(GTK_WINDOW(root), NULL);
     }
 
+    GtkWidget *heir = NULL;     /* the switcher page that takes over */
+
     /* Is it a notebook page?  Asked before anything else, because a page's GTK
      * parent is an internal stack and none of the branches below would match it.
      * The page_num check is what tells a page from something merely inside one. */
@@ -10112,10 +10114,12 @@ bool bta_container_detach(JSContext *ctx, BtaWidget *child)
         bta_notebook_hold(slot);
         gtk_notebook_remove_page(GTK_NOTEBOOK(page_of), page_index);
     }
-    else if (GTK_IS_STACK(slot))
+    else if (GTK_IS_STACK(slot)) {
         /* Unparenting would leave the GtkStackPage behind, and with it a button
          * on the strip for a page that is no longer there. */
+        heir = bta_switcher_heir(slot, child->gtk);
         gtk_stack_remove(GTK_STACK(slot), child->gtk);
+    }
     else if (GTK_IS_GRID(slot))
         /* A grid holds a position per child, so unparenting would leave the
          * attach behind; `bta_grid_reflow` below then re-places everyone that
@@ -10203,8 +10207,16 @@ bool bta_container_detach(JSContext *ctx, BtaWidget *child)
         bta_widget_release(ctx, parent->self, child->self);
     if (page_of && page_index >= 0)
         bta_notebook_settle(page_of);
-    else if (parent && GTK_IS_STACK(slot) && parent->slot == slot)
+    else if (parent && GTK_IS_STACK(slot) && parent->slot == slot) {
+        /* Shown last, with the page already gone and let go of: `Switch` is the
+         * program's, and it may let go of the switcher too. */
+        JSValue held = JS_DupValue(ctx, parent->self);
+
+        if (heir)
+            gtk_stack_set_visible_child(GTK_STACK(slot), heir);
         bta_switcher_settle(parent);
+        JS_FreeValue(ctx, held);
+    }
     return true;
 }
 

@@ -801,6 +801,7 @@ void bta_change_signal_arg(BtaWidget *w, const char *event, gint64 now, int arg)
 void bta_change_settle_arg(BtaWidget *w, const char *event, gint64 now, int arg);
 gint64 bta_change_double(double v);
 void bta_switcher_settle(BtaWidget *w);
+GtkWidget *bta_switcher_heir(GtkWidget *stack, GtkWidget *page);
 
 /* Around anything that makes a notebook change page: `Switch` is raised by the
  * outermost settle, and never from inside GTK. NULL is no notebook. */
