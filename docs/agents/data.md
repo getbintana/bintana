@@ -403,7 +403,7 @@ bag. Eight things are worth knowing before touching either half:
   or above is refused, because shadowing it would move whatever already used it.
 - **A child added under a default namespace had none in the tree and the parent's in the text.**
   libxml2 writes a bare `<row>`, which every reader puts in the default namespace; the tree answered
-  `""`. `xml_take_default_ns` runs on whatever `Add`/`Insert` placed, down its subtree. The case given
+  `""`. `xml_settle_ns` runs on whatever `Add`/`Insert` placed, down its subtree. The case given
   up is a child meant to have no namespace under a default one, which would need `xmlns=""`; nothing in
   this tree writes one, and `rad.js` reads `Namespace` only off a document's root, which is why the
   change was low risk -- `XmlRecord` and `XmlFiles` stayed green without a line changed.
@@ -411,6 +411,21 @@ bag. Eight things are worth knowing before touching either half:
   is every tree built from `Xml.Element`, so a child given its parent's namespace got a second
   `xmlns="..."` written on it. `xml_ns_in_scope` walks the parents by hand and needs no document.
   The three were each put back and went red (`XmlWrite`): the text check, the adoption, the old search.
+- **libxml2 writes a prefix and never looks whether it is declared where it is written.** A node's `ns`
+  points at the declaration it was parsed under, wherever the node is now: `<x:k/>` moved past the
+  element declaring `x` was written with nobody declaring it and read back *named* `x:k`; under another
+  default namespace, or another `x`, it was read as that one's; and `SetNamespace` did it to the children
+  already there. `xml_settle_ns` runs over whatever was placed or had a declaration put above it, and
+  points each element and attribute at one in reach that means the same, writing it where there is none.
+  Nothing is written when all are in reach. **Test it through a document**: `Stringify` of an element
+  copies it first, and `xmlStaticCopyNode` hides part of this and adds its own. A node that was removed
+  has the same problem on the way out, so every copy goes through `xml_copy_out`. The hand-written cases
+  (`XmlNamespaces`) missed that one; a random walk comparing the tree with its text after every step
+  found it at the second seed.
+- **`xmlSearchNsByHref` asked about an element answers a default declaration**, which does not apply to
+  attributes, so `SetAttrNS` wrote the attribute bare -- with a prefix for the same URI beside it, too.
+  `xml_ns_prefixed` is the search for an attribute. And **`xmlNewNs` takes any text as a prefix**
+  (`xmlns:a b=`), as `xmlSetProp` takes `xmlns` for an attribute: `xml_prefix_ok` and `SetAttr` refuse.
 - **A surplus argument is the binding's to refuse, and two verbs were the hole
   in that.** `Remove` declares none and `Add` one, so `parent.Remove(child)` --
   the call a DOM reads as *take this child out* -- took the **parent** out: on

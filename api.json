@@ -23354,7 +23354,7 @@
           "Params": 1,
           "Signature": "(child)",
           "Returns": "XmlNode",
-          "Doc": "a node or an element name. An element with no namespace added under a default namespace **takes it** -- and so does what is under it with none -- because that is what the written text says; the tree used to answer `\"\"` for it while the text, read back, answered the URI. A second argument is refused: the value goes on what it answers -- `parent.Add(Xml.Element(\"Name\")).Text = text`",
+          "Doc": "a node or an element name. An element with no namespace added under a default namespace **takes it** -- and so does what is under it with none -- because that is what the written text says; the tree used to answer `\"\"` for it while the text, read back, answered the URI. A second argument is refused: the value goes on what it answers -- `parent.Add(Xml.Element(\"Name\")).Text = text`. What has a namespace keeps it wherever it is put, attributes too: a declaration is written where the new place has none that says the same",
           "Native": true
         },
         {
@@ -23525,7 +23525,7 @@
           "Params": 2,
           "Signature": "(name, value)",
           "Returns": "",
-          "Doc": "both as text; creates or replaces. A value XML cannot carry is refused, as `Text` refuses one",
+          "Doc": "both as text; creates or replaces. A value XML cannot carry is refused, as `Text` refuses one, and so is `xmlns`, which is a declaration: `SetNamespace` writes it",
           "Native": true
         },
         {
@@ -23534,7 +23534,7 @@
           "Params": 3,
           "Signature": "(uri, name, value)",
           "Returns": "",
-          "Doc": "writes one. The namespace has to have a prefix in scope -- declared on this element or an ancestor, by `DeclareNamespace` or by a parsed document",
+          "Doc": "writes one. The namespace has to have a prefix in scope -- declared on this element or an ancestor, by `DeclareNamespace` or by a parsed document. A default declaration is not one: it does not apply to attributes",
           "Native": true
         },
         {
@@ -23543,7 +23543,7 @@
           "Params": 2,
           "Signature": "(uri, [prefix])",
           "Returns": "",
-          "Doc": "puts the element in that namespace, reusing a declaration already in reach -- in a detached tree too, where it used to declare it again",
+          "Doc": "puts the element in that namespace, reusing a declaration already in reach -- in a detached tree too, where it used to declare it again. What is under it keeps the namespace it had, and what had none takes a default one, as with `Add`",
           "Native": true
         },
         {

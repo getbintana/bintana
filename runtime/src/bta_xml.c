@@ -360,31 +360,152 @@ static xmlNsPtr xml_ns_in_scope(xmlNodePtr node, const char *prefix)
     return NULL;
 }
 
+/* `xml:` is built into every document: always in scope, and never declared. */
+static bool xml_ns_builtin(const xmlNs *ns)
+{
+    return ns->prefix && !strcmp((const char *)ns->prefix, "xml");
+}
+
+/* The nearest declaration of `uri` with a prefix, that nothing nearer took over. */
+static xmlNsPtr xml_ns_prefixed(xmlNodePtr node, const char *uri)
+{
+    for (xmlNodePtr at = node; at && at->type == XML_ELEMENT_NODE; at = at->parent)
+        for (xmlNsPtr d = at->nsDef; d; d = d->next)
+            if (d->prefix && d->href && !strcmp((const char *)d->href, uri) &&
+                xml_ns_in_scope(node, (const char *)d->prefix) == d)
+                return d;
+    return NULL;
+}
+
 /*
- * An element with no namespace, placed under one whose default namespace is in
- * scope, takes that namespace -- and so does every element under it that has none.
+ * What this element, or one of its attributes, spells the namespace `href` with:
+ * the declaration to point at, written on `node` when none in reach will do.
  *
- * **Because that is what the text will say.** libxml2 writes such a child as a bare
- * `<row>`, which a reader puts in the parent's default namespace; the tree said it
- * had none. Measured: `Namespace` answered `""` in this process and the URI after a
- * `Stringify` and a `Parse` -- one element, two answers. Writing a child that is
- * *meant* to have no namespace under a default one would need `xmlns=""`, which
- * this API does not write; that is the case given up, and it is rare enough to say
- * so rather than to support. An empty default declaration (`xmlns=""`) in scope
- * means "none" and is left alone.
+ * `prefix` is the spelling it had, and is kept wherever it can be. An attribute
+ * needs one -- a default declaration does not apply to attributes -- and may not
+ * take the prefix over when it is bound to something else here, since the element
+ * itself may be using it; then another prefix in reach serves, or an invented one
+ * (`ns1`), which is also the way out for an element that declares its own prefix as
+ * something else.
  */
-static void xml_take_default_ns(xmlNodePtr node)
+static xmlNsPtr xml_ns_for(xmlNodePtr node, const xmlChar *href,
+                           const xmlChar *prefix, bool attribute)
+{
+    if (prefix || !attribute) {
+        xmlNsPtr d = xml_ns_in_scope(node, (const char *)prefix);
+
+        if (d && d->href && xmlStrEqual(d->href, href))
+            return d;
+        if (!d || !attribute) {
+            /* NULL when this very element declares the prefix as another URI. */
+            xmlNsPtr made = xmlNewNs(node, href, prefix);
+
+            if (made)
+                return made;
+        }
+    }
+
+    xmlNsPtr d = xml_ns_prefixed(node, (const char *)href);
+
+    if (d)
+        return d;
+
+    char name[32];
+    for (int i = 1; ; i++) {
+        g_snprintf(name, sizeof name, "ns%d", i);
+        if (!xml_ns_in_scope(node, name))
+            return xmlNewNs(node, href, BAD_CAST name);
+    }
+}
+
+/*
+ * Makes a subtree say in the text what it says in the tree, after it was placed or
+ * after a declaration was put over it. **libxml2 writes a prefix and never looks
+ * whether it is declared where it is written**, and a node's `ns` is a pointer to
+ * the declaration it was *parsed* under, wherever the node is now. Measured:
+ *
+ * - `<x:k/>` moved out of the element declaring `x` was written with nobody
+ *   declaring it, and read back as an element *named* `x:k` -- `Find("k")` null;
+ * - moved under another binding of `x`, or another default namespace, it was read
+ *   as belonging to that one;
+ * - a namespace set on an element did the same to the children already there.
+ *
+ * So each element and attribute is pointed at a declaration in reach that means the
+ * same, and one is written where there is none. A document whose declarations are
+ * all in reach is left exactly as it was.
+ *
+ * An element with **no** namespace under a default one takes it, and so does every
+ * element under it that has none, because that is what the text will say: a bare
+ * `<row>` is in the parent's default namespace to every reader. Writing a child
+ * *meant* to have none there would need `xmlns=""`, which is written only for one
+ * that was put out of every namespace by `SetNamespace("")`. An empty default
+ * declaration in scope means "none" and is left alone.
+ *
+ * Parents first, since a child may use what its parent has just declared. What this
+ * cannot see is a prefix inside a *value* (`xsi:type="x:Kind"`).
+ */
+static void xml_settle_ns(xmlNodePtr node)
 {
     if (!node || node->type != XML_ELEMENT_NODE)
         return;
+
     if (!node->ns) {
         xmlNsPtr d = xml_ns_in_scope(node, NULL);
 
         if (d && d->href && *d->href)
             node->ns = d;
+    } else if (!node->ns->href || !*node->ns->href) {
+        xmlNsPtr d = xml_ns_in_scope(node, NULL);
+
+        node->ns = d ? xml_ns_for(node, BAD_CAST "", NULL, false) : NULL;
+    } else if (!xml_ns_builtin(node->ns)) {
+        node->ns = xml_ns_for(node, node->ns->href, node->ns->prefix, false);
     }
+
+    for (xmlAttrPtr a = node->properties; a; a = a->next)
+        if (a->ns && a->ns->href && !xml_ns_builtin(a->ns))
+            a->ns = xml_ns_for(node, a->ns->href, a->ns->prefix, true);
+
     for (xmlNodePtr c = node->children; c; c = c->next)
-        xml_take_default_ns(c);
+        xml_settle_ns(c);
+}
+
+/*
+ * A copy of `node` in `doc` (NULL for a detached one), or NULL.
+ *
+ * libxml2 declares on the copy what the original had in reach. A node that was
+ * removed and is still answered for has out of reach what its old place declared:
+ * its attributes came out with no namespace, two of them as one written twice. So
+ * the removed piece is settled first; what is in a tree already is.
+ */
+static xmlNodePtr xml_copy_out(BtaXmlTree *t, xmlNodePtr node, xmlDocPtr doc)
+{
+    xmlNodePtr top = node;
+
+    while (top->parent && top->parent->type == XML_ELEMENT_NODE)
+        top = top->parent;
+    if (!top->parent && top != t->root)   /* a root has a document, or is `root` */
+        xml_settle_ns(top);
+    return xmlDocCopyNode(node, doc, 1);
+}
+
+/*
+ * Whether `prefix` can be bound to `uri`, asked by the two verbs that bind one.
+ * False when it threw.
+ */
+static bool xml_prefix_ok(JSContext *ctx, const char *uri, const char *prefix,
+                          const char *who)
+{
+    if (!xml_name_ok(prefix))
+        JS_ThrowTypeError(ctx, "%s: '%s' is not a prefix (a name, with no colon)",
+                          who, prefix);
+    else if (!g_ascii_strcasecmp(prefix, "xml") || !g_ascii_strcasecmp(prefix, "xmlns"))
+        JS_ThrowTypeError(ctx, "%s: '%s' is reserved by XML itself", who, prefix);
+    else if (!*uri)
+        JS_ThrowTypeError(ctx, "%s: a prefix cannot be bound to an empty URI", who);
+    else
+        return true;
+    return false;
 }
 
 static JSValue xml_throw_last(JSContext *ctx)
@@ -520,7 +641,7 @@ static JSValue xml_place_child(JSContext *ctx, BtaXmlNode *parent,
         if (parent->tree->doc)
             xmlSetTreeDoc(el, parent->tree->doc);
         xml_place(parent->node, index, el);
-        xml_take_default_ns(el);
+        xml_settle_ns(el);
 
         JSValue w = xml_node_new(ctx, parent->tree, el, false);
         if (JS_IsException(w)) {
@@ -548,17 +669,17 @@ static JSValue xml_place_child(JSContext *ctx, BtaXmlNode *parent,
         if (child->tree->root == child->node)
             child->tree->root = NULL;
         xml_place(parent->node, index, child->node);
-        xml_take_default_ns(child->node);
+        xml_settle_ns(child->node);
         return JS_DupValue(ctx, value);
     }
 
-    xmlNodePtr copy = xmlDocCopyNode(child->node, parent->tree->doc, 1);
+    xmlNodePtr copy = xml_copy_out(child->tree, child->node, parent->tree->doc);
     if (!copy)
         return JS_EXCEPTION;
     if (parent->tree->doc)
         xmlSetTreeDoc(copy, parent->tree->doc);
     xml_place(parent->node, index, copy);
-    xml_take_default_ns(copy);
+    xml_settle_ns(copy);
 
     JSValue w = xml_node_new(ctx, parent->tree, copy, false);
     if (JS_IsException(w)) {
@@ -634,7 +755,7 @@ static JSValue xml_stringify(JSContext *ctx, JSValueConst this_val,
     /* A detached element is written by copying it into a document of its own:
      * the declaration is part of the canonical shape, and a node has none. */
     xmlDocPtr  tmp  = xmlNewDoc(BAD_CAST "1.0");
-    xmlNodePtr copy = xmlDocCopyNode(n->node, tmp, 1);
+    xmlNodePtr copy = xml_copy_out(n->tree, n->node, tmp);
 
     if (!copy) {
         xmlFreeDoc(tmp);
@@ -927,6 +1048,17 @@ static JSValue xml_node_set_attr(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
     }
 
+    /* Written as an attribute it is a declaration to whoever reads the text and
+     * nothing to this tree -- and a second one beside a real declaration, which is
+     * a document no parser takes. */
+    if (!strcmp(name, "xmlns")) {
+        JS_FreeCString(ctx, name);
+        JS_FreeCString(ctx, v);
+        return JS_ThrowTypeError(ctx, "SetAttr: 'xmlns' declares a namespace and is "
+                                      "not an attribute -- SetNamespace(uri) is the "
+                                      "verb for it");
+    }
+
     xmlAttrPtr made = xmlSetProp(n->node, BAD_CAST name, BAD_CAST v);
     JS_FreeCString(ctx, name);
     JS_FreeCString(ctx, v);
@@ -985,7 +1117,20 @@ static JSValue xml_node_set_attr_ns(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
     }
 
-    xmlNsPtr ns = xmlSearchNsByHref(n->node->doc, n->node, BAD_CAST uri);
+    /* Not `xmlSearchNsByHref` for the rest: asked about an element it answers a
+     * *default* declaration, which an attribute cannot use -- the attribute was
+     * written bare and read back in no namespace. The element's own spelling is
+     * the answer for one that was removed and declares nothing. */
+    xmlNsPtr ns;
+
+    if (!strcmp(uri, (const char *)XML_XML_NAMESPACE)) {
+        ns = xmlSearchNsByHref(n->node->doc, n->node, BAD_CAST uri);
+    } else {
+        ns = xml_ns_prefixed(n->node, uri);
+        if (!ns && n->node->ns && n->node->ns->prefix && n->node->ns->href &&
+            !strcmp((const char *)n->node->ns->href, uri))
+            ns = n->node->ns;
+    }
     if (!ns) {
         JSValue e = JS_ThrowTypeError(ctx,
             "SetAttrNS: no prefix for '%s' is declared on this element or around "
@@ -1276,7 +1421,7 @@ static JSValue xml_node_copy(JSContext *ctx, JSValueConst this_val,
     if (!n)
         return JS_EXCEPTION;
 
-    xmlNodePtr copy = xmlCopyNode(n->node, 1);
+    xmlNodePtr copy = xml_copy_out(n->tree, n->node, NULL);
     if (!copy)
         return JS_EXCEPTION;
     return xml_node_new(ctx, xml_tree_root(copy), copy, true);
@@ -1292,17 +1437,23 @@ static JSValue xml_node_set_namespace(JSContext *ctx, JSValueConst this_val,
     if (argc < 1 || !JS_IsString(argv[0]))
         return JS_ThrowTypeError(ctx, "SetNamespace(uri, [prefix]) expects "
                                       "the URI");
+    if (argc > 1 && !JS_IsUndefined(argv[1]) && !JS_IsNull(argv[1]) &&
+        !JS_IsString(argv[1]))
+        return JS_ThrowTypeError(ctx, "SetNamespace(uri, [prefix]) expects "
+                                      "the prefix as text");
 
     size_t      ulen   = 0;
     const char *uri    = JS_ToCStringLen(ctx, &ulen, argv[0]);
-    const char *prefix = argc > 1 && JS_IsString(argv[1])
-                       ? JS_ToCString(ctx, argv[1]) : NULL;
+    bool        given  = argc > 1 && JS_IsString(argv[1]);
+    const char *prefix = given ? JS_ToCString(ctx, argv[1]) : NULL;
 
-    if (!uri) {
+    if (!uri || (given && !prefix)) {
+        if (uri)    JS_FreeCString(ctx, uri);
         if (prefix) JS_FreeCString(ctx, prefix);
         return JS_EXCEPTION;
     }
-    if (!xml_text_ok(ctx, uri, ulen, "SetNamespace")) {
+    if (!xml_text_ok(ctx, uri, ulen, "SetNamespace") ||
+        (prefix && !xml_prefix_ok(ctx, uri, prefix, "SetNamespace"))) {
         JS_FreeCString(ctx, uri);
         if (prefix) JS_FreeCString(ctx, prefix);
         return JS_EXCEPTION;
@@ -1357,7 +1508,9 @@ static JSValue xml_node_set_namespace(JSContext *ctx, JSValueConst this_val,
         return JS_ThrowTypeError(ctx, "SetNamespace: libxml2 refused the "
                                       "declaration");
 
+    /* The declaration is over the children too, and they keep what they had. */
     xmlSetNs(n->node, ns);
+    xml_settle_ns(n->node);
     return JS_UNDEFINED;
 }
 
@@ -1403,15 +1556,8 @@ static JSValue xml_node_declare_namespace(JSContext *ctx, JSValueConst this_val,
 
     if (!xml_text_ok(ctx, uri, ulen, "DeclareNamespace")) {
         r = JS_EXCEPTION;
-    } else if (!*uri) {
-        r = JS_ThrowTypeError(ctx, "DeclareNamespace: a prefix cannot be bound to an "
-                                   "empty URI");
-    } else if (!xml_name_ok(prefix)) {
-        r = JS_ThrowTypeError(ctx, "DeclareNamespace: '%s' is not a prefix (a name, "
-                                   "with no colon)", prefix);
-    } else if (!g_ascii_strcasecmp(prefix, "xml") || !g_ascii_strcasecmp(prefix, "xmlns")) {
-        r = JS_ThrowTypeError(ctx, "DeclareNamespace: '%s' is reserved by XML itself",
-                              prefix);
+    } else if (!xml_prefix_ok(ctx, uri, prefix, "DeclareNamespace")) {
+        r = JS_EXCEPTION;
     } else {
         xmlNsPtr there = xml_ns_in_scope(n->node, prefix);
 
@@ -1426,6 +1572,9 @@ static JSValue xml_node_declare_namespace(JSContext *ctx, JSValueConst this_val,
         } else if (!xmlNewNs(n->node, BAD_CAST uri, BAD_CAST prefix)) {
             r = JS_ThrowPlainError(ctx, "DeclareNamespace: libxml2 refused the "
                                         "declaration");
+        } else {
+            /* A removed node may be using the prefix with nobody declaring it. */
+            xml_settle_ns(n->node);
         }
     }
     JS_FreeCString(ctx, uri);
@@ -1482,7 +1631,8 @@ static const JSCFunctionListEntry xml_node_props[] = {
     JS_CFUNC_DEF("Attr",           1, xml_node_attr),
     /* SetAttr(name, value)
      *   both as text; creates or replaces. A value XML cannot carry is refused, as
-     *   `Text` refuses one
+     *   `Text` refuses one, and so is `xmlns`, which is a declaration:
+     *   `SetNamespace` writes it
      */
     JS_CFUNC_DEF("SetAttr",        2, xml_node_set_attr),
     /* RemoveAttr(name)
@@ -1499,7 +1649,8 @@ static const JSCFunctionListEntry xml_node_props[] = {
     JS_CFUNC_DEF("AttrNS",         2, xml_node_attr_ns),
     /* SetAttrNS(uri, name, value)
      *   writes one. The namespace has to have a prefix in scope -- declared on this
-     *   element or an ancestor, by `DeclareNamespace` or by a parsed document
+     *   element or an ancestor, by `DeclareNamespace` or by a parsed document. A
+     *   default declaration is not one: it does not apply to attributes
      */
     JS_CFUNC_DEF("SetAttrNS",      3, xml_node_set_attr_ns),
     /* RemoveAttrNS(uri, name)
@@ -1525,7 +1676,9 @@ static const JSCFunctionListEntry xml_node_props[] = {
      *   because that is what the written text says; the tree used to answer `""`
      *   for it while the text, read back, answered the URI. A second argument
      *   is refused: the value goes on what it answers --
-     *   `parent.Add(Xml.Element("Name")).Text = text`
+     *   `parent.Add(Xml.Element("Name")).Text = text`. What has a namespace keeps
+     *   it wherever it is put, attributes too: a declaration is written where the
+     *   new place has none that says the same
      */
     JS_CFUNC_DEF("Add",            1, xml_node_add),
     /* Insert(index, child) -> XmlNode
@@ -1544,7 +1697,9 @@ static const JSCFunctionListEntry xml_node_props[] = {
     JS_CFUNC_DEF("Copy",           0, xml_node_copy),
     /* SetNamespace(uri, [prefix])
      *   puts the element in that namespace, reusing a declaration already in
-     *   reach -- in a detached tree too, where it used to declare it again
+     *   reach -- in a detached tree too, where it used to declare it again. What
+     *   is under it keeps the namespace it had, and what had none takes a default
+     *   one, as with `Add`
      */
     JS_CFUNC_DEF("SetNamespace",   2, xml_node_set_namespace),
     /* DeclareNamespace(uri, prefix)

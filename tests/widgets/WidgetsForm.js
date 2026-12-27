@@ -837,7 +837,7 @@ const TESTS = [
     "RowList", "RowFilter", "ListFurniture", "Reveal", "PropertyOptions", "CssNode", "TabAction", "Popover", "Image", "Switcher", "Reorder", "Aspect",
     "Removal", "AddMoves", "NumericSetters", "MissingArgs", "StrictArgs",
     "Caption", "LabelWrap", "LabelEllipsize", "LabelAlignment", "EnumCase", "PropertyTypes", "ChildRefs", "DragDrop", "Errors", "Component", "Namespace", "FormScope",
-    "CuratedLanguage", "RenamedProperties", "OptionsDeclared", "OptionsRefused", "ReferenceHint", "NotAFunction", "LongAppend", "StringSearch", "StyleSameValue", "StyleIsLocal", "StyleNoAccumulation", "Dictionary", "Csv", "Regex", "Bytes", "Hash", "Cipher", "Random", "Gzip", "Zlib", "Zip", "ZipWrite", "Screen", "JsonFiles", "XmlFiles", "XmlWrite", "XmlRecord", "XmlOrder", "XmlSchema", "Keyring", "Log", "Privilege", "Apply", "TimerShorthand", "Terminal", "Console",
+    "CuratedLanguage", "RenamedProperties", "OptionsDeclared", "OptionsRefused", "ReferenceHint", "NotAFunction", "LongAppend", "StringSearch", "StyleSameValue", "StyleIsLocal", "StyleNoAccumulation", "Dictionary", "Csv", "Regex", "Bytes", "Hash", "Cipher", "Random", "Gzip", "Zlib", "Zip", "ZipWrite", "Screen", "JsonFiles", "XmlFiles", "XmlWrite", "XmlNamespaces", "XmlRecord", "XmlOrder", "XmlSchema", "Keyring", "Log", "Privilege", "Apply", "TimerShorthand", "Terminal", "Console",
     "Settings", "Parts", "PartSurface", "Timer", "ArgumentRefusals", "Icons", "Font", "Style", "Radius", "Padding", "Shadow", "StyleRule",
     "Toast",
     "ColorButton",
@@ -20375,6 +20375,129 @@ wait $child; echo "child=$?"
 
         eq("under no default namespace a child has none", Xml.Element("plain").Add("child").Namespace, "");
         eq("and in a parsed document the same rule holds", Xml.Parse('<a xmlns="urn:u"/>').Root.Add("b").Namespace, "urn:u");
+    }
+    testXmlNamespaces() {
+        /* **What the tree says is what the text says.** Moving an element past the
+         * one that declared its prefix wrote `<x:k/>` with nobody declaring `x`, and
+         * the reader found no `k` at all; a namespace set over children left them in
+         * one namespace here and in another once read. Every case is asked of the
+         * tree and of the text read back, written as a document (which dumps the
+         * tree) and as an element (which copies it first, and used to hide half). */
+        if (!Xml.Available) {
+            check("this build has no libxml2, so there are no namespaces to keep", true);
+            return;
+        }
+        const refused = (label, fn, phrase) => {
+            let msg = "nothing was refused";
+
+            try { fn(); } catch (e) { msg = e.message; }
+            check(label, msg.includes(phrase), msg);
+        };
+        const show = (el) => `${el.Name}{${el.Namespace}}` +
+            ["urn:0", "urn:1", "urn:2"].map((u) => el.AttrNS(u, "id") === null ? "" : `@${u}=${el.AttrNS(u, "id")}`).join("") +
+            (el.Attr("id") === null ? "" : `@=${el.Attr("id")}`) +
+            (el.Children.length ? `(${el.Children.map(show).join(" ")})` : "");
+        const agrees = (label, node, expected) => {
+            const root = node.Root ?? node;
+
+            eq(`${label}: the tree`, show(root), expected);
+            eq(`${label}: written and read back`, show(Xml.Parse(Xml.Stringify(node)).Root), expected);
+            eq(`${label}: and as an element`, show(Xml.Parse(Xml.Stringify(root)).Root), expected);
+        };
+        const move = (label, text, expected) => {
+            const d = Xml.Parse(text);
+
+            d.Root.Find("c").Add(d.Root.Find("a").Children[0]);
+            agrees(label, d, expected);
+            return Xml.Stringify(d);
+        };
+
+        /* ------------------------------------------------ moving */
+        move("a prefix declared where it was", '<r><a xmlns:x="urn:1"><x:k/></a><c/></r>',
+             "r{}(a{} c{}(k{urn:1}))");
+        move("an attribute's", '<r><a xmlns:x="urn:1"><k x:id="7"/></a><c/></r>',
+             "r{}(a{} c{}(k{}@urn:1=7))");
+        move("a default namespace, to where there is none", '<r><a xmlns="urn:1"><k><j/></k></a><c/></r>',
+             "r{}(a{urn:1} c{}(k{urn:1}(j{urn:1})))");
+        move("a default namespace, to under another", '<r xmlns="urn:0"><a xmlns="urn:1"><k/></a><c/></r>',
+             "r{urn:0}(a{urn:1} c{urn:0}(k{urn:1}))");
+        move("a prefix that means something else there",
+             '<r><a xmlns:x="urn:1"><x:k x:id="7"><x:j/></x:k></a><c xmlns:x="urn:2"/></r>',
+             "r{}(a{} c{}(k{urn:1}@urn:1=7(j{urn:1})))");
+        move("an attribute whose prefix the element uses for another",
+             '<r><a xmlns:x="urn:1" xmlns:y="urn:2"><y:k x:id="7" y:id="8"/></a><c xmlns:x="urn:2" xmlns:y="urn:1"/></r>',
+             "r{}(a{} c{}(k{urn:2}@urn:1=7@urn:2=8))");
+        const same = move("a prefix in reach at both ends", '<r xmlns:x="urn:1"><a><x:k x:id="7"/></a><c/></r>',
+                          "r{}(a{} c{}(k{urn:1}@urn:1=7))");
+        eq("and then nothing is declared again", same.split("xmlns").length - 1, 1);
+
+        const placed = Xml.Parse('<r><a xmlns:x="urn:1"><x:k/></a><c><z/></c></r>');
+        placed.Root.Find("c").Insert(0, placed.Root.Find("a").Find("k"));
+        agrees("Insert keeps it too", placed, "r{}(a{} c{}(k{urn:1} z{}))");
+
+        /* A second wrapper still answers for a removed node, and brings it back. */
+        const gone = Xml.Parse('<r><a xmlns:x="urn:1"><x:k/></a></r>');
+        const kept = gone.Root.Find("a").Find("k");
+        gone.Root.Find("a").Find("k").Remove();
+        kept.DeclareNamespace("urn:2", "x");
+        eq("binding the prefix of a removed node does not move it", show(Xml.Parse(Xml.Stringify(kept)).Root), "k{urn:1}");
+        gone.Root.Add(kept);
+        agrees("nor does bringing it back", gone, "r{}(a{} k{urn:1})");
+        eq("and a copy of it says the same", show(Xml.Parse(Xml.Stringify(kept.Copy())).Root), "k{urn:1}");
+
+        const pair = Xml.Parse('<r><a xmlns:x="urn:1" xmlns:y="urn:2"><k x:id="7" y:id="8"/></a></r>');
+        const held = pair.Root.Find("a").Find("k");
+        pair.Root.Find("a").Find("k").Remove();
+        eq("a removed node is written with its attributes where they were",
+           show(Xml.Parse(Xml.Stringify(held)).Root), "k{}@urn:1=7@urn:2=8");
+
+        /* ------------------------------------------------ SetNamespace */
+        const set = (label, text, expected, ...ns) => {
+            const d = Xml.Parse(text);
+
+            d.Root.Find("a").SetNamespace(...ns);
+            agrees(label, d, expected);
+        };
+        set("another default over children", '<r xmlns="urn:0"><a><k/></a></r>',
+            "r{urn:0}(a{urn:2}(k{urn:0}))", "urn:2");
+        set("a prefix the children use", '<r xmlns:x="urn:1"><a x:id="7"><x:k x:id="8"/></a></r>',
+            "r{}(a{urn:2}@urn:1=7(k{urn:1}@urn:1=8))", "urn:2", "x");
+        set("out of every namespace", '<r xmlns="urn:0"><a><k/></a></r>',
+            "r{urn:0}(a{}(k{urn:0}))", "");
+        const late = Xml.Element("r");
+        const child = late.Add("k");
+        child.Add("j");
+        late.SetNamespace("urn:1");
+        eq("children there before the default namespace take it", child.Namespace, "urn:1");
+        agrees("as those added after do", late, "r{urn:1}(k{urn:1}(j{urn:1}))");
+
+        /* ------------------------------------------------ SetAttrNS */
+        const both = Xml.Parse('<r xmlns="urn:1" xmlns:p="urn:1"/>');
+        both.Root.SetAttrNS("urn:1", "id", "7");
+        agrees("an attribute takes the prefix, not the default", both, "r{urn:1}@urn:1=7");
+        const alone = Xml.Parse('<r xmlns="urn:1"/>').Root;
+        refused("with only the default there is no spelling for it",
+                () => alone.SetAttrNS("urn:1", "id", "7"), "DeclareNamespace");
+        eq("and nothing was written", alone.AttributeNames().length, 0);
+        alone.DeclareNamespace("urn:1", "p");
+        alone.SetAttrNS("urn:1", "id", "7");
+        agrees("declaring a prefix is what makes it possible", alone, "r{urn:1}@urn:1=7");
+        const hidden = Xml.Parse('<r xmlns:p="urn:1"><k xmlns:p="urn:2"/></r>').Root;
+        refused("a prefix something nearer took over is not in reach",
+                () => hidden.Find("k").SetAttrNS("urn:1", "id", "7"), "DeclareNamespace");
+
+        /* ------------------------------------------------ what is not a prefix */
+        const bare = Xml.Element("r");
+        refused("a prefix with a space", () => bare.SetNamespace("urn:1", "a b"), "not a prefix");
+        refused("an empty one", () => bare.SetNamespace("urn:1", ""), "not a prefix");
+        refused("a number", () => bare.SetNamespace("urn:1", 5), "expects");
+        refused("xml", () => bare.SetNamespace("urn:1", "xml"), "reserved");
+        refused("xmlns", () => bare.SetNamespace("urn:1", "xmlns"), "reserved");
+        refused("a prefix for no URI", () => bare.SetNamespace("", "x"), "empty URI");
+        refused("a declaration is not an attribute", () => bare.SetAttr("xmlns", "urn:1"), "SetNamespace");
+        eq("and the element is as it was", Xml.Stringify(bare).split("\n")[1], "<r/>");
+        bare.SetNamespace("urn:1", undefined);
+        eq("no prefix is the default namespace", Xml.Stringify(bare).split("\n")[1], '<r xmlns="urn:1"/>');
     }
     testXmlRecord() {
         /* The other half of the optional fork: a shape with `static Xml` and no
