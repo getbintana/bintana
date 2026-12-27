@@ -1172,7 +1172,9 @@ control; a program drawing for paper pins its ink, as `lib/report` does and
 - **`gtk_list_box_get_selected_row` is no answer in `SELECTION_MULTIPLE`.** It is
   the row the last gesture touched: `NULL` after a `select_all`, and a row that
   is *not* selected after an `unselect_row` of it (measured on GTK 4.22). So
-  `ListBox.Index` and `.Text` walk the rows looking for `row_is_selected`.
+  `Index`, `.Text` and `Activate()` walk the rows looking for
+  `row_is_selected`, in `ListBox` and in `RowList` (whose `Index` asked GTK, and
+  answered `-1` with every row selected).
 - **GTK raises `row-selected` *and* `selected-rows-changed` for a row chosen, in
   both modes.** The notes here said the first was for one row and the second for
   several, and only the second handler looked at the mode, so with `MultiSelect`

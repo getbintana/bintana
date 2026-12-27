@@ -4901,15 +4901,16 @@ static JSValue listbox_reveal(JSContext *ctx, JSValueConst this_val,
 }
 
 /*
- * Selects a row and raises `row-activated` for it, if it is still there: the
- * `Select` in between is the program's, and one that empties or refills the
- * list -- or deletes it -- has taken the row away.
+ * Selects a row -- alone, or `Index` would name another in the handler -- and
+ * raises `row-activated` for it, if it is still there: the `Select` in between
+ * is the program's, and one that empties or refills the list -- or deletes it
+ * -- has taken the row away.
  */
 bool bta_list_box_choose(GtkListBox *box, GtkListBoxRow *row)
 {
     g_object_ref(box);
     g_object_ref(row);
-    gtk_list_box_select_row(box, row);
+    bta_list_box_select_only(box, row);
 
     bool there = gtk_widget_get_parent(GTK_WIDGET(row)) == GTK_WIDGET(box);
 
@@ -4942,7 +4943,7 @@ static JSValue listbox_activate(JSContext *ctx, JSValueConst this_val,
         if (!bta_to_int(ctx, argv[0], "Activate", &index))
             return JS_EXCEPTION;
     } else {
-        GtkListBoxRow *at = gtk_list_box_get_selected_row(GTK_LIST_BOX(w->inner));
+        GtkListBoxRow *at = listbox_first_selected(w);
         index = at ? gtk_list_box_row_get_index(at) : -1;
     }
 
@@ -5056,9 +5057,10 @@ static const JSCFunctionListEntry listbox_props[] = {
      *   unselects it
      */
     JS_CFUNC_MAGIC_DEF("Deselect", 1, listbox_select_one, LB_DESELECT),
-    /* Activate(index)
-     *   raises `Activate` for that row, as a double click would; answers
-     *   whether there was one
+    /* Activate([index])
+     *   raises `Activate` for that row, as a double click would, and leaves it
+     *   the only one selected; the row `Index` answers with no argument.
+     *   Answers whether there was one
      */
     JS_CFUNC_DEF("Activate", 1, listbox_activate),
     /* SelectAll()

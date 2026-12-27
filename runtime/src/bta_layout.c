@@ -1377,13 +1377,29 @@ static GtkListBoxRow *rowlist_row(BtaWidget *w, int i)
     return gtk_list_box_get_row_at_index(GTK_LIST_BOX(w->slot), i);
 }
 
+/* The first selected row, walked for the reason `listbox_first_selected` is:
+ * GTK's own answer is the row last touched when several are allowed. */
+static GtkListBoxRow *rowlist_first_selected(BtaWidget *w)
+{
+    GtkListBox    *lb = GTK_LIST_BOX(w->slot);
+    GtkListBoxRow *row;
+
+    if (gtk_list_box_get_selection_mode(lb) != GTK_SELECTION_MULTIPLE)
+        return gtk_list_box_get_selected_row(lb);
+
+    for (int i = 0; (row = rowlist_row(w, i)); i++)
+        if (gtk_list_box_row_is_selected(row))
+            return row;
+    return NULL;
+}
+
 static JSValue rowlist_get_index(JSContext *ctx, JSValueConst this_val)
 {
     BtaWidget *w = bta_this(ctx, this_val);
     if (!w)
         return JS_EXCEPTION;
 
-    GtkListBoxRow *row = gtk_list_box_get_selected_row(GTK_LIST_BOX(w->slot));
+    GtkListBoxRow *row = rowlist_first_selected(w);
     return JS_NewInt32(ctx, row ? gtk_list_box_row_get_index(row) : -1);
 }
 
@@ -1570,7 +1586,7 @@ static JSValue rowlist_activate(JSContext *ctx, JSValueConst this_val,
         if (!bta_to_int(ctx, argv[0], "Activate", &index))
             return JS_EXCEPTION;
     } else {
-        GtkListBoxRow *at = gtk_list_box_get_selected_row(GTK_LIST_BOX(w->slot));
+        GtkListBoxRow *at = rowlist_first_selected(w);
         index = at ? gtk_list_box_row_get_index(at) : -1;
     }
 
@@ -1643,9 +1659,9 @@ static JSValue rowlist_reveal(JSContext *ctx, JSValueConst this_val,
 static const JSCFunctionListEntry rowlist_props[] = {
     /* Index -> number
      *   the selected row, `-1` for none. Assigning selects it alone and
-     *   **raises `Select`**; `Select(index)` is what adds one. **A hidden row
-     *   is still a row**: `Filter` changes what is on screen, not what the
-     *   list holds. Default `-1`
+     *   **raises `Select`**. With several selected it is the first of them, and
+     *   `Select(index)` is what adds one. **A hidden row is still a row**:
+     *   `Filter` changes what is on screen, not what the list holds. Default `-1`
      */
     JS_CGETSET_DEF("Index", rowlist_get_index, rowlist_set_index),
     /* Count
@@ -1697,8 +1713,9 @@ static const JSCFunctionListEntry rowlist_props[] = {
      */
     JS_CFUNC_DEF("Reveal",   1, rowlist_reveal),
     /* Activate([index])
-     *   raises `Activate` for that row, as a double click would; the selected
-     *   one with no argument. Answers whether there was one
+     *   raises `Activate` for that row, as a double click would, and leaves it
+     *   the only one selected; the row `Index` answers with no argument.
+     *   Answers whether there was one
      */
     JS_CFUNC_DEF("Activate", 1, rowlist_activate),
     /* Select(index)

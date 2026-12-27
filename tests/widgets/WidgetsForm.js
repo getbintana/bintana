@@ -15796,6 +15796,36 @@ class Form1 extends Form {
 
             c.MultiSelect = false;
             does("one at a time, as ever", () => { c.Index = 0; }, "[0]", "[0]");
+
+            /* `Activate` carries no row: the handler reads `Index`, so the row
+             * activated has to be the one it answers. */
+            c.MultiSelect = true;
+            c.Index = 0;
+            let at = [];
+            c.On("Activate", () => at.push(c.Index));
+            does("Activate(n) chooses that row alone",
+                 () => { c.Activate(2); }, "[2]", "[2]");
+            eq(`${type}: and Index names it in the handler`, JSON.stringify(at), "[2]");
+            c.Select(0);
+            at = [];
+            does("Activate() is the row Index answers",
+                 () => { c.Activate(); }, "[0]", "[0]");
+            eq(`${type}: and it was that one`, JSON.stringify(at), "[0]");
+            c.Select(2);
+            c.Deselect(2);
+            at = [];
+            does("Activate() brings back no row taken out",
+                 () => { c.Activate(); }, "[0]", "");
+            eq(`${type}: it activates the one left`, JSON.stringify(at), "[0]");
+            c.DeselectAll();
+            check(`${type}: nothing chosen is nothing to activate`, c.Activate() === false);
+            eq(`${type}: and Index says none`, c.Index, -1);
+            c.SelectAll();
+            eq(`${type}: Index with all of them is the first`, c.Index, 0);
+            c.Deselect(0);
+            eq(`${type}: and the next when the first goes`, c.Index, 1);
+            c.Deselect(3);
+            eq(`${type}: never one that is not selected`, c.Index, 1);
             c.Delete();
         }
 

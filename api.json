@@ -5740,9 +5740,9 @@
           "Name": "Activate",
           "Kind": "Method",
           "Params": 1,
-          "Signature": "(index)",
+          "Signature": "([index])",
           "Returns": "",
-          "Doc": "raises `Activate` for that row, as a double click would; answers whether there was one",
+          "Doc": "raises `Activate` for that row, as a double click would, and leaves it the only one selected; the row `Index` answers with no argument. Answers whether there was one",
           "Native": true
         },
         {
@@ -7235,7 +7235,7 @@
           "Params": 1,
           "Signature": "([index])",
           "Returns": "",
-          "Doc": "raises `Activate` for that row, as a double click would; the selected one with no argument. Answers whether there was one",
+          "Doc": "raises `Activate` for that row, as a double click would, and leaves it the only one selected; the row `Index` answers with no argument. Answers whether there was one",
           "Native": true
         },
         {
@@ -7298,7 +7298,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "number",
-          "Doc": "the selected row, `-1` for none. Assigning selects it alone and **raises `Select`**; `Select(index)` is what adds one. **A hidden row is still a row**: `Filter` changes what is on screen, not what the list holds. Default `-1`",
+          "Doc": "the selected row, `-1` for none. Assigning selects it alone and **raises `Select`**. With several selected it is the first of them, and `Select(index)` is what adds one. **A hidden row is still a row**: `Filter` changes what is on screen, not what the list holds. Default `-1`",
           "Native": true
         },
         {
