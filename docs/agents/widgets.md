@@ -1169,13 +1169,21 @@ control; a program drawing for paper pins its ink, as `lib/report` does and
   has had. `Matches`/`MatchIndex` walk the matches with
   `gtk_source_search_context_forward` instead: synchronous, exact, assertable, and
   unmeasurable on a source file.
-- **`gtk_list_box_get_selected_row` answers `NULL` in `SELECTION_MULTIPLE`.** So
-  `ListBox.Index` and `.Text` would have gone blank the moment `MultiSelect` was
-  turned on, on a list with three rows selected. Both walk the rows looking for
-  `row_is_selected` now. GTK also reports the two modes through different signals
-  (`row-selected` / `selected-rows-changed`) and emits the second in *both*, so
-  the multiple handler has to stay quiet in single mode or every selection arrives
-  twice.
+- **`gtk_list_box_get_selected_row` is no answer in `SELECTION_MULTIPLE`.** It is
+  the row the last gesture touched: `NULL` after a `select_all`, and a row that
+  is *not* selected after an `unselect_row` of it (measured on GTK 4.22). So
+  `ListBox.Index` and `.Text` walk the rows looking for `row_is_selected`.
+- **GTK raises `row-selected` *and* `selected-rows-changed` for a row chosen, in
+  both modes.** The notes here said the first was for one row and the second for
+  several, and only the second handler looked at the mode, so with `MultiSelect`
+  every choice raised `Select` twice (2026-12-27). Each handler answers in one
+  mode.
+- **`gtk_list_box_select_row` adds a row where several are allowed**, and
+  `Index = n` and `Key` used it: the assignment left the others chosen and read
+  back the first of them. An assignment goes through `bta_list_box_select_only`,
+  which clears the others with the two signals blocked, so the one `Select` sees
+  the selection made; `Select(index)` is the verb that adds. The first list to
+  have this right was `TableView`.
 - **There are two editors now, and which one a name means matters.**
   `SourceEditor` is GtkSourceView (`bta_editor.c`) and `TextEditor` is a plain
   GtkTextView (`bta_text.c`); the shared half -- `Text`, `Line`, `Column`,

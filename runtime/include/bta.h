@@ -1421,6 +1421,9 @@ BtaWidget *bta_active_form(void);
 /* Selects a row and raises `row-activated` for it, unless the `Select` handler
  * took it away: false then. `ListBox.Activate` and `RowList.Activate`. */
 bool bta_list_box_choose(GtkListBox *box, GtkListBoxRow *row);
+/* Selects that row and no other, with one `Select`: what assigning `Index` or
+ * `Key` does where several are allowed. */
+void bta_list_box_select_only(GtkListBox *box, GtkListBoxRow *row);
 /* Calls form.<Name>_<event>() if the form defines it. */
 void       bta_emit(BtaWidget *w, const char *event, int argc, JSValueConst *argv);
 /* The same, answering whether the handler threw -- which only an exporter needs:

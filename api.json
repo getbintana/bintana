@@ -5823,7 +5823,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "number",
-          "Doc": "the selected row, `-1` for none. Assigning selects it — and **raises `Select`**. Default `-1`",
+          "Doc": "the selected row, `-1` for none. Assigning selects it alone — and **raises `Select`**. With several selected it is the first of them, and `Select(index)` is what adds one. Default `-1`",
           "Native": true
         },
         {
@@ -5841,7 +5841,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "string",
-          "Doc": "the selected row's key, `\"\"` for none; assigning selects the row it belongs to, `\"\"` clears the selection, and a key nothing has is a `RangeError`. **Compare `Key`, never `Text`** — the words are prose and a translated build answers in another language",
+          "Doc": "the selected row's key, `\"\"` for none; assigning selects the row it belongs to, alone; `\"\"` clears the selection, and a key nothing has is a `RangeError`. **Compare `Key`, never `Text`** — the words are prose and a translated build answers in another language",
           "Native": true
         },
         {
@@ -7298,7 +7298,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "number",
-          "Doc": "the selected row, `-1` for none. Assigning selects it and **raises `Select`**. **A hidden row is still a row**: `Filter` changes what is on screen, not what the list holds. Default `-1`",
+          "Doc": "the selected row, `-1` for none. Assigning selects it alone and **raises `Select`**; `Select(index)` is what adds one. **A hidden row is still a row**: `Filter` changes what is on screen, not what the list holds. Default `-1`",
           "Native": true
         },
         {

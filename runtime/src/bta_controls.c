@@ -4224,18 +4224,22 @@ static const JSCFunctionListEntry switch_props[] = {
 
 /* --------------------------------------------------------------- ListBox */
 
+/*
+ * **Quiet while several are allowed**: GtkListBox raises `row-selected` *and*
+ * `selected-rows-changed` for a row chosen in either mode, so the two handlers
+ * divide the modes between them, or every choice arrives twice.
+ */
 static void on_row_selected(GtkListBox *lb, GtkListBoxRow *row, gpointer user_data)
 {
-    if (row)
+    if (row && gtk_list_box_get_selection_mode(lb) != GTK_SELECTION_MULTIPLE)
         bta_emit((BtaWidget *)user_data, "Select", 0, NULL);
 }
 
 /*
- * Selecting more than one row is a different signal: GtkListBox reports a single
- * selection through `row-selected` and a multiple one through
- * `selected-rows-changed`, and it emits the second in both modes -- so this has
- * to stay quiet while the first is doing the talking, or every single selection
- * would arrive twice.
+ * Where several are allowed this is the one that speaks: it is the signal that
+ * comes once per change with the selection already made, whether a row was
+ * added, taken out or chosen alone. It comes in single mode too, where
+ * `on_row_selected` has already said it.
  *
  * Emitted only when something is selected, which is what `Select` has always
  * meant here: a list that just went empty did not select anything.
@@ -4480,9 +4484,9 @@ static JSValue listbox_set_items(JSContext *ctx, JSValueConst this_val, JSValueC
 
 /*
  * The first selected row, whatever the selection mode.  Walked by index rather
- * than asked of GTK, because `gtk_list_box_get_selected_row` answers NULL in
- * multiple mode -- so `Index` and `Text` would have gone blank the moment
- * MultiSelect was turned on, on a list with three rows selected.
+ * than asked of GTK, because in multiple mode `gtk_list_box_get_selected_row` is
+ * the row last touched: NULL after a `select_all`, and a row no longer selected
+ * after an `unselect_row`.
  */
 static GtkListBoxRow *listbox_first_selected(BtaWidget *w)
 {
@@ -4494,6 +4498,39 @@ static GtkListBoxRow *listbox_first_selected(BtaWidget *w)
             return row;
     }
     return NULL;
+}
+
+/*
+ * Selects a row **and only that one**, which is what an assignment says
+ * (`Index`, `Key`): with several allowed `gtk_list_box_select_row` adds it to
+ * the others, and that is `Select(index)`. The others go quietly first, so the
+ * program hears one `Select`, with the selection already made -- and none when
+ * the row was the only one selected to begin with.
+ */
+void bta_list_box_select_only(GtkListBox *box, GtkListBoxRow *row)
+{
+    if (gtk_list_box_get_selection_mode(box) == GTK_SELECTION_MULTIPLE) {
+        GList *rows  = gtk_list_box_get_selected_rows(box);
+        bool   alone = rows && !rows->next && rows->data == row;
+
+        g_list_free(rows);
+        if (alone)
+            return;
+
+        guint one  = g_signal_lookup("row-selected", GTK_TYPE_LIST_BOX);
+        guint many = g_signal_lookup("selected-rows-changed", GTK_TYPE_LIST_BOX);
+
+        g_signal_handlers_block_matched(box, G_SIGNAL_MATCH_ID, one, 0,
+                                        NULL, NULL, NULL);
+        g_signal_handlers_block_matched(box, G_SIGNAL_MATCH_ID, many, 0,
+                                        NULL, NULL, NULL);
+        gtk_list_box_unselect_all(box);
+        g_signal_handlers_unblock_matched(box, G_SIGNAL_MATCH_ID, many, 0,
+                                          NULL, NULL, NULL);
+        g_signal_handlers_unblock_matched(box, G_SIGNAL_MATCH_ID, one, 0,
+                                          NULL, NULL, NULL);
+    }
+    gtk_list_box_select_row(box, row);
 }
 
 static JSValue listbox_get_index(JSContext *ctx, JSValueConst this_val)
@@ -4521,7 +4558,7 @@ static JSValue listbox_set_index(JSContext *ctx, JSValueConst this_val, JSValueC
     } else {
         GtkListBoxRow *row = gtk_list_box_get_row_at_index(GTK_LIST_BOX(w->inner), i);
         if (row)
-            gtk_list_box_select_row(GTK_LIST_BOX(w->inner), row);
+            bta_list_box_select_only(GTK_LIST_BOX(w->inner), row);
     }
     return JS_UNDEFINED;
 }
@@ -4741,7 +4778,7 @@ static JSValue listbox_set_key(JSContext *ctx, JSValueConst this_val,
         return e;
     }
 
-    gtk_list_box_select_row(GTK_LIST_BOX(w->inner), row);
+    bta_list_box_select_only(GTK_LIST_BOX(w->inner), row);
     JS_FreeCString(ctx, key);
     return JS_UNDEFINED;
 }
@@ -4935,8 +4972,9 @@ static const JSCFunctionListEntry listbox_props[] = {
      */
     JS_CGETSET_DEF("Items", listbox_get_items, listbox_set_items),
     /* Index -> number
-     *   the selected row, `-1` for none. Assigning selects it — and **raises
-     *   `Select`**. Default `-1`
+     *   the selected row, `-1` for none. Assigning selects it alone — and
+     *   **raises `Select`**. With several selected it is the first of them, and
+     *   `Select(index)` is what adds one. Default `-1`
      */
     JS_CGETSET_DEF("Index", listbox_get_index, listbox_set_index),
     /* Text
@@ -4957,7 +4995,7 @@ static const JSCFunctionListEntry listbox_props[] = {
     JS_CGETSET_DEF("Selection",   listbox_get_selection, NULL),
     /* Key -> string
      *   the selected row's key, `""` for none; assigning selects the row it
-     *   belongs to, `""` clears the selection, and a key nothing has is a
+     *   belongs to, alone; `""` clears the selection, and a key nothing has is a
      *   `RangeError`. **Compare `Key`, never `Text`** — the words are prose
      *   and a translated build answers in another language
      */

@@ -755,9 +755,10 @@ static const JSCFunctionListEntry flow_props[] = {
  * child's GTK parent is that row rather than the slot -- bta_slot_child() and
  * bta_container_detach() look through it.
  */
+/* Quiet while several are allowed, as `ListBox`'s is: GTK raises both signals. */
 static void on_rowlist_selected(GtkListBox *lb, GtkListBoxRow *row, gpointer user_data)
 {
-    if (row)
+    if (row && gtk_list_box_get_selection_mode(lb) != GTK_SELECTION_MULTIPLE)
         bta_emit((BtaWidget *)user_data, "Select", 0, NULL);
 }
 
@@ -1056,10 +1057,8 @@ static void build_rowlist(BtaWidget *w)
     gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(w->gtk), w->inner);
 
     g_signal_connect(w->inner, "row-selected", G_CALLBACK(on_rowlist_selected), w);
-    /* **`row-selected` says nothing in multiple mode** -- GTK reports a set
-     * changing through its own signal, and without this `Select` would simply
-     * stop firing the moment `MultiSelect` was turned on. `ListBox` connects
-     * both for the same reason. */
+    /* GTK raises both in either mode; each handler answers in one of them, so
+     * `Select` comes once. `ListBox` connects both for the same reason. */
     g_signal_connect(w->inner, "selected-rows-changed",
                      G_CALLBACK(on_rowlist_rows_changed), w);
     g_signal_connect(w->inner, "row-activated",
@@ -1400,7 +1399,7 @@ static JSValue rowlist_set_index(JSContext *ctx, JSValueConst this_val, JSValueC
 
     GtkListBoxRow *row = i < 0 ? NULL : rowlist_row(w, i);
     if (row)
-        gtk_list_box_select_row(GTK_LIST_BOX(w->slot), row);
+        bta_list_box_select_only(GTK_LIST_BOX(w->slot), row);
     else
         gtk_list_box_unselect_all(GTK_LIST_BOX(w->slot));
     return JS_UNDEFINED;
@@ -1643,9 +1642,10 @@ static JSValue rowlist_reveal(JSContext *ctx, JSValueConst this_val,
 
 static const JSCFunctionListEntry rowlist_props[] = {
     /* Index -> number
-     *   the selected row, `-1` for none. Assigning selects it and **raises
-     *   `Select`**. **A hidden row is still a row**: `Filter` changes what is
-     *   on screen, not what the list holds. Default `-1`
+     *   the selected row, `-1` for none. Assigning selects it alone and
+     *   **raises `Select`**; `Select(index)` is what adds one. **A hidden row
+     *   is still a row**: `Filter` changes what is on screen, not what the
+     *   list holds. Default `-1`
      */
     JS_CGETSET_DEF("Index", rowlist_get_index, rowlist_set_index),
     /* Count

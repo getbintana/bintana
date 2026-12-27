@@ -834,7 +834,7 @@ const TESTS = [
     "CloseVeto",
     "ContextMenu", "ChangeInside", "Combo", "Spin", "Focus", "Cursor", "Theme", "ThemeWindows", "ThemeForced", "LoadQuiet", "WindowEvents", "MouseCancel", "LongPress", "Gestures", "Record", "Nested", "Database", "DatabaseCursor", "DatabaseOdbc", "Action", "Groups",
     "Toggle", "Switch", "Progress", "Slider", "DecimalBox", "DecimalBoxShown", "SpinEnter", "Date", "Calendar", "Drawing", "PrintPreview", "Pdf", "Metrics", "Library", "Plugin", "ListMulti", "MenuState", "MenuVisible", "HandlerRemakes",
-    "RowList", "RowFilter", "ListFurniture", "Reveal", "PropertyOptions", "CssNode", "TabAction", "Popover", "Image", "Switcher", "SwitcherHeir", "PainterStaysAlive", "Reorder", "Aspect",
+    "RowList", "RowFilter", "ListOnly", "ListFurniture", "Reveal", "PropertyOptions", "CssNode", "TabAction", "Popover", "Image", "Switcher", "SwitcherHeir", "PainterStaysAlive", "Reorder", "Aspect",
     "Removal", "AddMoves", "NumericSetters", "MissingArgs", "StrictArgs",
     "Caption", "LabelWrap", "LabelEllipsize", "LabelAlignment", "EnumCase", "PropertyTypes", "ChildRefs", "DragDrop", "Errors", "Component", "Namespace", "FormScope",
     "CuratedLanguage", "RenamedProperties", "OptionsDeclared", "OptionsRefused", "ReferenceHint", "NotAFunction", "LongAppend", "StringSearch", "StyleSameValue", "StyleIsLocal", "StyleNoAccumulation", "Dictionary", "Csv", "Regex", "Bytes", "Hash", "Cipher", "Random", "Gzip", "Zlib", "Zip", "ZipWrite", "ZipOptionsRunCode", "Screen", "JsonFiles", "XmlFiles", "XmlWrite", "XmlNamespaces", "XmlRecord", "XmlOrder", "XmlSchema", "Keyring", "Log", "Privilege", "Apply", "TimerShorthand", "Terminal", "Console",
@@ -15740,6 +15740,83 @@ class Form1 extends Form {
         check("assigning the list again takes the folder out", !Application.HasIcon(name));
         throws("a folder is a path", () => { Application.IconFolders = [42]; });
         throws("and the list is a list", () => { Application.IconFolders = dir; });
+    }
+
+    /*
+     * An assignment says which row is chosen, and `Select` is the verb that
+     * adds one: with `MultiSelect` an `Index` left the others chosen, so it
+     * read back a row nobody had assigned. The same in the three controls,
+     * and one `Select` each time, raised with the selection already made.
+     */
+    testListOnly() {
+        const four = {
+            ListBox: () => {
+                const c = new ListBox();
+                for (const k of ["a", "b", "c", "d"]) c.Add(k, "k" + k);
+                return c;
+            },
+            RowList: () => {
+                const c = new RowList();
+                for (let i = 0; i < 4; i++) c.Add(new Label());
+                return c;
+            },
+            TableView: () => {
+                const c = new TableView();
+                c.Columns = [{ Title: "A" }];
+                for (const k of ["a", "b", "c", "d"]) c.Add([k]);
+                return c;
+            },
+        };
+
+        for (const type of ["ListBox", "RowList", "TableView"]) {
+            const c = four[type]();
+            this.Fixed1.Add(c);
+            c.MultiSelect = true;
+
+            let saw = [];
+            c.On("Select", () => saw.push(JSON.stringify(c.Selection)));
+            const does = (what, act, selection, events) => {
+                saw = [];
+                act();
+                eq(`${type}: ${what}`, JSON.stringify(c.Selection), selection);
+                eq(`${type}: ${what}, what Select saw`, saw.join(" "), events);
+            };
+
+            does("Index chooses a row", () => { c.Index = 1; }, "[1]", "[1]");
+            does("and another, alone",  () => { c.Index = 3; }, "[3]", "[3]");
+            eq(`${type}: Index reads back what was assigned`, c.Index, 3);
+            does("the same row again says nothing", () => { c.Index = 3; }, "[3]", "");
+            does("Select adds one", () => { c.Select(1); }, "[1,3]", "[1,3]");
+            does("Index of one of several leaves it alone",
+                 () => { c.Index = 3; }, "[3]", "[3]");
+            does("SelectAll is one event", () => { c.SelectAll(); },
+                 "[0,1,2,3]", "[0,1,2,3]");
+            does("Index after it", () => { c.Index = 2; }, "[2]", "[2]");
+            eq(`${type}: and reads back`, c.Index, 2);
+
+            c.MultiSelect = false;
+            does("one at a time, as ever", () => { c.Index = 0; }, "[0]", "[0]");
+            c.Delete();
+        }
+
+        const keyed = four.ListBox();
+        this.Fixed1.Add(keyed);
+        keyed.MultiSelect = true;
+        let n = 0;
+        keyed.On("Select", () => { n++; });
+        keyed.Key = "kb";
+        keyed.Key = "kd";
+        eq("ListBox: Key chooses a row alone", JSON.stringify(keyed.Selection), "[3]");
+        eq("and reads back what was assigned", keyed.Key, "kd");
+        eq("one Select for each", n, 2);
+        keyed.Select(0);
+        throws("a key nothing has is refused", () => { keyed.Key = "no"; });
+        eq("and the selection stands", JSON.stringify(keyed.Selection), "[0,3]");
+
+        /* A handler that takes the list away in the middle of it. */
+        keyed.On("Select", () => keyed.Delete());
+        keyed.Key = "kb";
+        check("a Select that deletes the list is survived", true);
     }
 
     /* --- ListBox: more than one ----------------------------------------- */
