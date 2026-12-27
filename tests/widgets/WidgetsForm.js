@@ -837,7 +837,7 @@ const TESTS = [
     "RowList", "RowFilter", "ListFurniture", "Reveal", "PropertyOptions", "CssNode", "TabAction", "Popover", "Image", "Switcher", "SwitcherHeir", "Reorder", "Aspect",
     "Removal", "AddMoves", "NumericSetters", "MissingArgs", "StrictArgs",
     "Caption", "LabelWrap", "LabelEllipsize", "LabelAlignment", "EnumCase", "PropertyTypes", "ChildRefs", "DragDrop", "Errors", "Component", "Namespace", "FormScope",
-    "CuratedLanguage", "RenamedProperties", "OptionsDeclared", "OptionsRefused", "ReferenceHint", "NotAFunction", "LongAppend", "StringSearch", "StyleSameValue", "StyleIsLocal", "StyleNoAccumulation", "Dictionary", "Csv", "Regex", "Bytes", "Hash", "Cipher", "Random", "Gzip", "Zlib", "Zip", "ZipWrite", "Screen", "JsonFiles", "XmlFiles", "XmlWrite", "XmlNamespaces", "XmlRecord", "XmlOrder", "XmlSchema", "Keyring", "Log", "Privilege", "Apply", "TimerShorthand", "Terminal", "Console",
+    "CuratedLanguage", "RenamedProperties", "OptionsDeclared", "OptionsRefused", "ReferenceHint", "NotAFunction", "LongAppend", "StringSearch", "StyleSameValue", "StyleIsLocal", "StyleNoAccumulation", "Dictionary", "Csv", "Regex", "Bytes", "Hash", "Cipher", "Random", "Gzip", "Zlib", "Zip", "ZipWrite", "ZipOptionsRunCode", "Screen", "JsonFiles", "XmlFiles", "XmlWrite", "XmlNamespaces", "XmlRecord", "XmlOrder", "XmlSchema", "Keyring", "Log", "Privilege", "Apply", "TimerShorthand", "Terminal", "Console",
     "Settings", "Parts", "PartSurface", "Timer", "ArgumentRefusals", "Icons", "Font", "Style", "Radius", "Padding", "Shadow", "StyleRule",
     "Toast",
     "ColorButton",
@@ -14858,6 +14858,47 @@ class Form1 extends Form {
      * until `Finish()`, that a refusal or an abort leaves nothing beside it, and
      * that it refuses the names `ExtractAll` refuses.
      */
+    testZipOptionsRunCode() {
+        /* An option may be a getter, so reading the options runs the program: it
+         * may finish the very archive the verb is about to write. That wrote to a
+         * file already closed, and the process died. */
+        Directory.Make(SCRATCH);
+        const dir = Path.Join(SCRATCH, "zipopts");
+        if (File.IsDir(dir)) Directory.DeleteTree(dir);
+        Directory.Make(dir);
+        const at = (n) => Path.Join(dir, n);
+        const said = (fn) => { try { return `answered ${fn()}`; } catch (e) { return e.message; } };
+        const own = { get Store() { throw new Error("my own error"); } };
+
+        File.Save(at("in.txt"), "hello");
+        for (const verb of ["Add", "AddFile"]) {
+            const what = verb === "Add" ? "hello" : at("in.txt");
+
+            for (const how of ["Abort", "Finish"]) {
+                const w = Zip.Create(at("o.zip"));
+                w.Add("first.txt", "1");
+                check(`${verb}, and its options ${how} the archive`,
+                      said(() => w[verb]("a.txt", what, { get Store() { w[how](); return true; } })).includes("finished (or was aborted)"));
+                check(`${verb}, by Modified's road too`,
+                      said(() => { const v = Zip.Create(at("p.zip")); v[verb]("a.txt", what, { get Modified() { v[how](); return new Date(); } }); }).includes("finished (or was aborted)"));
+            }
+            eq(`${verb}: what was finished holds what it had`, Zip.Open(at("o.zip")).Entries.map((e) => e.Name).join(), "first.txt");
+
+            const w = Zip.Create(at("q.zip"));
+            eq(`${verb}: an option's own error is the one heard`, said(() => w[verb]("a.txt", what, own)), "my own error");
+            eq(`${verb}: Modified's too`, said(() => w[verb]("a.txt", what, { get Modified() { throw new Error("mine"); } })), "mine");
+            eq(`${verb}: and from inside the date`, said(() => w[verb]("a.txt", what, { Modified: { getTime() { throw new Error("inside"); } } })), "inside");
+            w[verb]("a.txt", what);
+            eq(`${verb}: the writer is still good`, w.Finish(), 1);
+        }
+
+        for (const [verb, ...args] of [["Read", "a.txt"], ["Extract", "a.txt", at("x.txt")], ["ExtractAll", at("out")]]) {
+            const z = Zip.Open(at("q.zip"));
+            eq(`${verb}, and its options close the archive`,
+               said(() => z[verb](...args, { get MaxSize() { z.Close(); return 1000; } })), "the archive is closed");
+        }
+        Directory.DeleteTree(dir);
+    }
     testZipWrite() {
         Directory.Make(SCRATCH);
         const dir = Path.Join(SCRATCH, "zipw");

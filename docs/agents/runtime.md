@@ -1015,6 +1015,12 @@ caller.
   before `exec_apply_options`**: with two getters that throw, the first one
   read is the error, not the later `Directory` the launcher applied with the
   first still pending (a `Timeout` was replaced by `Directory`, 2026-11-14).
+- **Reading an option runs the program, so what was checked before it is checked again after.** A getter
+  on `Store` that called `Abort()` or `Finish()` left `ZipWriter.Add` writing to a closed `FILE`
+  (exit 139), and one on `MaxSize` that closed the archive had `ExtractAll` answer 0 files with no
+  error. The verb asks its handle's `_this` once more when the options are read, before anything else is
+  taken from the handle -- `ZipOptionsRunCode`. It is the options' form of *what C holds across a
+  `bta_emit` may be gone after it*.
 - **`JS_SetPropertyStr` over a getter with no setter fails, and leaves the
   exception pending** ("no setter for property"). `bta_privilege_init` did
   that to `CanElevate` in every `Task` worker since `Privilege` arrived: the

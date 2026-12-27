@@ -265,6 +265,12 @@ static char *zip_parse(BtaZip *z)
     return NULL;
 }
 
+/*
+ * Asked **twice** by a verb that takes options, here and in the writer
+ * (`zipw_this`): an option may be a getter, so reading them runs the program, and it
+ * may close the very archive in hand. The writer went on to a `FILE` that was
+ * closed, which is a crash.
+ */
 static BtaZip *zip_this(JSContext *ctx, JSValueConst this_val)
 {
     BtaZip *z = JS_GetOpaque2(ctx, this_val, bta_zip_class_id);
@@ -601,7 +607,8 @@ static JSValue zip_read(JSContext *ctx, JSValueConst this_val, int argc, JSValue
 
     uint64_t max;
 
-    if (!zip_max(ctx, argc > 1 ? argv[1] : JS_UNDEFINED, "ZipArchive.Read", &max))
+    if (!zip_max(ctx, argc > 1 ? argv[1] : JS_UNDEFINED, "ZipArchive.Read", &max) ||
+        !zip_this(ctx, this_val))
         return JS_EXCEPTION;
 
     const char *name = JS_ToCString(ctx, argv[0]);
@@ -756,7 +763,8 @@ static JSValue zip_extract(JSContext *ctx, JSValueConst this_val, int argc, JSVa
 
     uint64_t max;
 
-    if (!zip_max(ctx, argc > 2 ? argv[2] : JS_UNDEFINED, "ZipArchive.Extract", &max))
+    if (!zip_max(ctx, argc > 2 ? argv[2] : JS_UNDEFINED, "ZipArchive.Extract", &max) ||
+        !zip_this(ctx, this_val))
         return JS_EXCEPTION;
 
     const char *name = JS_ToCString(ctx, argv[0]);
@@ -811,7 +819,8 @@ static JSValue zip_extract_all_in(JSContext *ctx, JSValueConst this_val,
 
     uint64_t max;
 
-    if (!zip_max(ctx, argc > 1 ? argv[1] : JS_UNDEFINED, "ZipArchive.ExtractAll", &max)) {
+    if (!zip_max(ctx, argc > 1 ? argv[1] : JS_UNDEFINED, "ZipArchive.ExtractAll", &max) ||
+        !zip_this(ctx, this_val)) {
         JS_FreeCString(ctx, dir);
         return JS_EXCEPTION;
     }
@@ -1117,6 +1126,9 @@ static bool zipw_options(JSContext *ctx, JSValueConst opts, const char *who,
 
         JSValue st = JS_GetPropertyStr(ctx, opts, "Store");
 
+        if (JS_IsException(st))
+            return false;
+
         if (!JS_IsUndefined(st)) {
             if (!JS_IsBool(st)) {
                 JS_FreeValue(ctx, st);
@@ -1127,6 +1139,9 @@ static bool zipw_options(JSContext *ctx, JSValueConst opts, const char *who,
         JS_FreeValue(ctx, st);
 
         JSValue m = JS_GetPropertyStr(ctx, opts, "Modified");
+
+        if (JS_IsException(m))
+            return false;
 
         if (!JS_IsUndefined(m)) {
             JSValue f = JS_IsObject(m) ? JS_GetPropertyStr(ctx, m, "getTime") : JS_UNDEFINED;
@@ -1142,8 +1157,8 @@ static bool zipw_options(JSContext *ctx, JSValueConst opts, const char *who,
             JS_FreeValue(ctx, f);
             JS_FreeValue(ctx, m);
             if (!isfinite(ms)) {
-                if (JS_HasException(ctx))
-                    JS_FreeValue(ctx, JS_GetException(ctx));
+                if (JS_HasException(ctx))      /* the program's own */
+                    return false;
                 return JS_ThrowTypeError(ctx, "%s: Modified is a Date", who), false;
             }
             when = g_date_time_new_from_unix_local((gint64)floor(ms / 1000.0));
@@ -1299,7 +1314,8 @@ static JSValue zipw_add(JSContext *ctx, JSValueConst this_val, int argc, JSValue
     bool    store;
     guint16 dostime, dosdate;
 
-    if (!zipw_options(ctx, opts, "ZipWriter.Add", &store, &dostime, &dosdate))
+    if (!zipw_options(ctx, opts, "ZipWriter.Add", &store, &dostime, &dosdate) ||
+        !zipw_this(ctx, this_val))
         return JS_EXCEPTION;
 
     size_t      nlen = 0, dlen = 0;
@@ -1405,7 +1421,8 @@ static JSValue zipw_add_file(JSContext *ctx, JSValueConst this_val, int argc, JS
     guint16 dostime, dosdate;
 
     if (!zipw_options(ctx, argc > 2 ? argv[2] : JS_UNDEFINED, "ZipWriter.AddFile",
-                      &store, &dostime, &dosdate))
+                      &store, &dostime, &dosdate) ||
+        !zipw_this(ctx, this_val))
         return JS_EXCEPTION;
 
     size_t      nlen = 0;
