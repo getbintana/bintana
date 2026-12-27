@@ -830,7 +830,7 @@ const TESTS = [
      * the note below. */
     "DefaultButton", "ActivatesDefault", "Direction", "TabOrder", "Completion", "EventNames", "WindowState", "Frameless", "FormMargin", "HideOnClose", "Remember", "FormKeepalive", "PointerEvents", "On", "Field", "Separator",     "TableView", "TableBatch", "TableTree", "TableTreeColumn", "TableTreeMulti", "TableReorder", "TableOnDemand", "TableFilter", "TableFilterAsks", "TableSort", "TableHeaderMenu", "TableColumnVisible", "TableGeometry", "TableEditors", "TableCell", "TableCellHow", "TableIcon", "TableProse",
     "Arrangement", "Orientation", "Boxes", "Stacking", "Splits",
-    "Expand", "Spacing", "Designing", "CurrentPending", "NotebookSwitch", "NotebookSwitchClick", "IndexPending", "PageAt", "Scrolling", "FollowFocus", "FillScroll", "FileInfo", "FileWatch", "DesktopShortcut", "Bitmap", "Picture", "Media", "MediaAttach", "MediaStoppedEarly", "SmallOnes", "PropertyGrid", "Scrollbars", "Expander", "FlowHeight", "SourceEditor", "Format", "Diagnostics", "TextEditor", "Spell", "Grammar", "EditorScroll", "CursorBounds", "EditorAlignment", "PositionAt", "EditorMarks", "Allocated", "Capture", "ClientBounds", "EditorReveal", "Search", "Tree", "TreeIcons", "TreeExpand", "TreeFill", "RowRepaints", "ListsFilled",
+    "Expand", "Spacing", "Designing", "CurrentPending", "NotebookSwitch", "NotebookSwitchClick", "IndexPending", "PageAt", "Scrolling", "FollowFocus", "FillScroll", "FileInfo", "FileWatch", "DesktopShortcut", "Bitmap", "Picture", "Media", "MediaAttach", "MediaStoppedEarly", "SmallOnes", "PropertyGrid", "Scrollbars", "Expander", "FlowHeight", "SourceEditor", "Format", "Diagnostics", "TextEditor", "Spell", "Grammar", "EditorScroll", "CursorBounds", "EditorAlignment", "PositionAt", "EditorMarks", "Allocated", "Capture", "ClientBounds", "EditorReveal", "Search", "Tree", "TreeIcons", "TreeExpand", "TreeKeys", "TreeFill", "RowRepaints", "ListsFilled",
     "CloseVeto",
     "ContextMenu", "ChangeInside", "Combo", "Spin", "Focus", "Cursor", "Theme", "ThemeWindows", "ThemeForced", "LoadQuiet", "WindowEvents", "MouseCancel", "LongPress", "Gestures", "Record", "Nested", "Database", "DatabaseCursor", "DatabaseOdbc", "Action", "Groups",
     "Toggle", "Switch", "Progress", "Slider", "DecimalBox", "DecimalBoxShown", "SpinEnter", "Date", "Calendar", "Drawing", "PrintPreview", "Pdf", "Metrics", "Library", "Plugin", "ListMulti", "MenuState", "MenuVisible", "HandlerRemakes",
@@ -41165,6 +41165,48 @@ function Main() {
      * because a page that fills by accident (its own content happens to be
      * exactly as tall as the room) proves nothing.
      */
+    testTreeKeys() {
+        /* A key from a database is a number. The key took one and the parent did not:
+         * the node went to the root, with nothing said. */
+        const tree = new TreeView();
+        this.Add(tree);
+        const refused = (label, act, phrase) => {
+            const before = tree.Count;
+            let said = "nothing was refused";
+            try { act(); } catch (e) { said = e.message; }
+            check(label, said.includes(phrase), said);
+            eq(`${label}: and the tree is as it was`, tree.Count, before);
+        };
+        const text = (key) => { tree.Key = key; return tree.Text; };
+
+        tree.Add(1, "Sales");
+        tree.Add(2, 2026, 1);
+        tree.Add(3, "March", "2");
+        tree.Add(0, "Zero");
+        tree.Add(4, "Under zero", 0);
+        eq("a number is a text", text("2"), "2026");
+        refused("a parent that is not there", () => tree.Add(9, "x", 99), "no node '99'");
+        refused("nor as text", () => tree.Add(9, "x", "99"), "no node '99'");
+        refused("a key twice, once as text", () => tree.Add("1", "x"), "already has a '1'");
+        refused("no key", () => tree.Add(undefined, "x"), "needs a key");
+        refused("a null one", () => tree.Add(null, "x"), "needs a key");
+        refused("an empty one", () => tree.Add("", "x"), "needs a key");
+        refused("a key's own error", () => tree.Add({ toString() { throw new Error("mine"); } }, "x"), "mine");
+        refused("and a parent's", () => tree.Add(9, "x", { toString() { throw new Error("mine too"); } }), "mine too");
+        refused("a parent taken out while the key was read",
+                () => tree.Add({ toString() { tree.Add(50, "gone"); tree.RemoveNode(50); return "9"; } }, "x", 50), "no node '50'");
+
+        tree.Add("r1", "a root", undefined);
+        tree.Add("r2", "another", null);
+        tree.Add("r3", undefined, "");
+        eq("a node with no text shows its key", text("r3"), "r3");
+        eq("the last three are roots", tree.Count, 8);
+        tree.RemoveNode(1);
+        eq("what hangs from a number goes with it", tree.Count, 5);
+        tree.RemoveNode(0);
+        eq("and from 0, which is a key like another", tree.Count, 3);
+        tree.Delete();
+    }
     testPainterStaysAlive() {
         /* **A cairo context that met an error draws nothing more, and says nothing.**
          * One wrong call blanked the rest of the picture. Each case is judged by the

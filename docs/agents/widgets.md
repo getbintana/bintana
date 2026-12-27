@@ -73,6 +73,11 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   and is written down in `llm/controls.md` and `widgets.md` for that reason. A
   base swap reparents two widgets (unrealize/realize); a move among floaters is
   one `insert_after` and reparents nothing.
+- **An argument taken only `if (JS_IsString(...))` is dropped in silence when it is a number.**
+  `TreeView.Add` converted its key and not its parent, so `Add(2, "x", 1)` hung the node from the root,
+  and a parent that is not there was an error as `"99"` and not as `99`. `undefined` and `null` are the
+  only values that mean *none*; everything else is converted, before the control is looked at, since a
+  `toString` runs the program (`tree_text`, `TreeKeys`).
 - `GtkTreeListModel`'s child-model callback must never return `NULL`. Returning
   it for a childless node marks that node a leaf permanently, and children
   added later never appear. `bta_tree.c` returns the empty store instead and

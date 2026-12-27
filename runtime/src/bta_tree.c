@@ -450,30 +450,52 @@ static BtaTreeNode *selected_node(BtaWidget *w)
     return node;
 }
 
+/* An argument as text, or NULL for one that is not there. A number is as good as
+ * its digits: a key out of a database is one. False when the conversion threw. */
+static bool tree_text(JSContext *ctx, int argc, JSValueConst *argv, int i,
+                      const char **out)
+{
+    *out = NULL;
+    if (i >= argc || JS_IsUndefined(argv[i]) || JS_IsNull(argv[i]))
+        return true;
+    *out = JS_ToCString(ctx, argv[i]);
+    return *out != NULL;
+}
+
 static JSValue tree_add(JSContext *ctx, JSValueConst this_val,
                         int argc, JSValueConst *argv)
 {
-    BtaWidget *w = bta_this(ctx, this_val);
-    if (!w)
-        return JS_EXCEPTION;
+    /* All of it before the tree is looked at: reading one may run the program. */
+    const char *key = NULL, *text = NULL, *parent = NULL;
 
-    const char *key  = argc > 0 ? JS_ToCString(ctx, argv[0]) : NULL;
-    if (!key || !*key) {
+    if (!tree_text(ctx, argc, argv, 0, &key) ||
+        !tree_text(ctx, argc, argv, 1, &text) ||
+        !tree_text(ctx, argc, argv, 2, &parent)) {
         JS_FreeCString(ctx, key);
-        return JS_ThrowTypeError(ctx, "Add(key, text, [parentKey], [icon]) needs a key");
+        JS_FreeCString(ctx, text);
+        JS_FreeCString(ctx, parent);
+        return JS_EXCEPTION;
+    }
+
+    BtaWidget *w = bta_this(ctx, this_val);
+
+    if (!w || !key || !*key) {
+        JS_FreeCString(ctx, key);
+        JS_FreeCString(ctx, text);
+        JS_FreeCString(ctx, parent);
+        return !w ? JS_EXCEPTION
+                  : JS_ThrowTypeError(ctx, "Add(key, text, [parentKey], [icon]) needs a key");
     }
 
     GHashTable *index = tree_index(w);
     if (g_hash_table_contains(index, key)) {
         JSValue e = JS_ThrowRangeError(ctx, "the tree already has a '%s'", key);
         JS_FreeCString(ctx, key);
+        JS_FreeCString(ctx, text);
+        JS_FreeCString(ctx, parent);
         return e;
     }
 
-    const char *text   = argc > 1 && JS_IsString(argv[1])
-                             ? JS_ToCString(ctx, argv[1]) : NULL;
-    const char *parent = argc > 2 && JS_IsString(argv[2])
-                             ? JS_ToCString(ctx, argv[2]) : NULL;
     const char *icon   = argc > 3 && JS_IsString(argv[3])
                              ? JS_ToCString(ctx, argv[3]) : NULL;
 
@@ -1004,7 +1026,8 @@ static const JSCFunctionListEntry tree_props[] = {
     JS_CGETSET_DEF("Count", tree_get_count, NULL),
     /* Add(key, text, [parentKey], [icon])
      *   a node. `key` is yours to choose and must be unique in this tree; an
-     *   empty `parentKey` is a root; `icon` is a name from the theme, and one
+     *   empty `parentKey`, or none, is a root. A number is as good as its text for
+     *   all three, so a database's `id` serves as it is. `icon` is a name from the theme, and one
      *   the theme lacks is dropped rather than drawn as a hole
      */
     JS_CFUNC_DEF("Add",    4, tree_add),

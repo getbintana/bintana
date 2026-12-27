@@ -11745,7 +11745,7 @@
           "Params": 4,
           "Signature": "(key, text, [parentKey], [icon])",
           "Returns": "",
-          "Doc": "a node. `key` is yours to choose and must be unique in this tree; an empty `parentKey` is a root; `icon` is a name from the theme, and one the theme lacks is dropped rather than drawn as a hole",
+          "Doc": "a node. `key` is yours to choose and must be unique in this tree; an empty `parentKey`, or none, is a root. A number is as good as its text for all three, so a database's `id` serves as it is. `icon` is a name from the theme, and one the theme lacks is dropped rather than drawn as a hole",
           "Native": true
         },
         {
