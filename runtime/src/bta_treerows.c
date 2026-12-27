@@ -211,3 +211,44 @@ void bta_list_view_focus_selected(GtkWidget *view)
     (void)view;
 #endif
 }
+
+/*
+ * **Tab comes in on the row selected too.** Asked before GTK chooses a row and not
+ * when the focus has arrived: by then it is on another one, and a row with no
+ * widget was selected on the way. The one call the keyboard walk makes on the
+ * view, and a press does not, is the class's `focus`; neither class can be derived
+ * from, so it is wrapped, for the views marked here and no other of the process --
+ * a `GtkDropDown` has a list view of its own.
+ */
+#define FOCUS_MARK "bta-focus-selected"
+
+static gboolean (*column_view_focus)(GtkWidget *, GtkDirectionType);
+static gboolean (*list_view_focus)(GtkWidget *, GtkDirectionType);
+
+static gboolean on_column_view_focus(GtkWidget *view, GtkDirectionType way)
+{
+    if (g_object_get_data(G_OBJECT(view), FOCUS_MARK))
+        bta_list_view_focus_selected(view);
+    return column_view_focus(view, way);
+}
+
+static gboolean on_list_view_focus(GtkWidget *view, GtkDirectionType way)
+{
+    if (g_object_get_data(G_OBJECT(view), FOCUS_MARK))
+        bta_list_view_focus_selected(view);
+    return list_view_focus(view, way);
+}
+
+void bta_list_view_focus_init(GtkWidget *view)
+{
+    GtkWidgetClass *klass = GTK_WIDGET_GET_CLASS(view);
+
+    g_object_set_data(G_OBJECT(view), FOCUS_MARK, GINT_TO_POINTER(1));
+    if (GTK_IS_COLUMN_VIEW(view) && !column_view_focus) {
+        column_view_focus = klass->focus;
+        klass->focus      = on_column_view_focus;
+    } else if (GTK_IS_LIST_VIEW(view) && !list_view_focus) {
+        list_view_focus = klass->focus;
+        klass->focus    = on_list_view_focus;
+    }
+}

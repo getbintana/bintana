@@ -411,6 +411,12 @@ static void build_tree(BtaWidget *w)
     g_signal_connect(factory, "unbind", G_CALLBACK(on_unbind_row), NULL);
 
     w->inner = gtk_list_view_new(GTK_SELECTION_MODEL(selection), factory);
+    bta_list_view_focus_init(w->inner);
+#if GTK_CHECK_VERSION(4, 12, 0)
+    /* Tab leaves the tree, as it does every other list, and comes back to the row
+     * it left: GTK's default walks each row, and backwards starts at the last. */
+    gtk_list_view_set_tab_behavior(GTK_LIST_VIEW(w->inner), GTK_LIST_TAB_ITEM);
+#endif
 
     /* The roots outlive the tree model only through this reference. */
     g_object_set_data_full(G_OBJECT(w->inner), ROOT_KEY, g_object_ref(roots),

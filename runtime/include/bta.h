@@ -1439,6 +1439,8 @@ GtkWidget *bta_list_view_focus_lend(GtkWidget *list);
 void       bta_list_view_focus_back(GtkWidget *list, GtkWidget *at);
 /* Before a TableView or a TreeView is given the focus: it goes to its row selected. */
 void bta_list_view_focus_selected(GtkWidget *view);
+/* And the same when the keyboard walks into it, with Tab or an arrow. */
+void bta_list_view_focus_init(GtkWidget *view);
 /* The arrows enter a list that has the focus on itself and not on a row. */
 void bta_list_box_enter_init(GtkListBox *box);
 /* Calls form.<Name>_<event>() if the form defines it. */

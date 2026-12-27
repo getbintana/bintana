@@ -5602,6 +5602,7 @@ static void build_table(BtaWidget *w)
     gtk_single_selection_set_can_unselect(sel, TRUE);
 
     w->inner = gtk_column_view_new(GTK_SELECTION_MODEL(sel));
+    bta_list_view_focus_init(w->inner);
 #if GTK_CHECK_VERSION(4, 12, 0)
     /* **Tab leaves the table**, the convention of a list: GTK's default
      * walks every row with it and, coming in backwards, goes to the last one

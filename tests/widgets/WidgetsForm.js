@@ -15806,6 +15806,7 @@ const fill = (c, texts) => {
         else c.Add(c instanceof TableView ? [k, k] : k);
     }
 };
+const choose = (c) => { if (c instanceof TreeView) c.Key = "c"; else c.Index = 2; };
 const DOES = {
     refill: (c) => { c.Clear(); fill(c, ["x", "y", "z"]); },
     gone:   (c) => drop(c, 1),
@@ -15815,11 +15816,9 @@ const DOES = {
     node:   (c) => c.RemoveNode("p"),
     fewer:  (c) => { c.Count = 1; },
     shut:   (c) => c.CollapseNode("p"),
-    enter:  (c, beside) => {
-        beside.SetFocus();
-        if (c instanceof TreeView) c.Key = "c"; else c.Index = 2;
-        c.SetFocus();
-    },
+    enter:  (c, beside) => { beside.SetFocus(); choose(c); c.SetFocus(); },
+    tab:    (c, beside, ends) => { ends[0].SetFocus(); choose(c); },
+    back:   (c, beside, ends) => { ends[1].SetFocus(); choose(c); },
 };
 const TODO = [
     ["ListBox", "refill"], ["ListBox", "gone"], ["ListBox", "other"], ["ListBox", "last"],
@@ -15830,6 +15829,7 @@ const TODO = [
     ["TableView", "shut"], ["TableView", "enter"],
     ["TreeView", "refill"], ["TreeView", "gone"], ["TreeView", "other"], ["TreeView", "last"],
     ["TreeView", "node"], ["TreeView", "shut"], ["TreeView", "enter"],
+    ...["ListBox", "RowList", "TableView", "TreeView"].flatMap((t) => [[t, "tab"], [t, "back"]]),
 ];
 class Form1 extends Form {
     Form_Open() { this.got = {}; Timer.After(300, () => this.next()); }
@@ -15844,7 +15844,11 @@ class Form1 extends Form {
         const [type, what] = at;
         for (const c of [...this.Children]) c.Delete();
         const said = [];
+        /* A button on each side of the list, to come in from by Tab. */
+        const ends = [new Button(), new Button()];
         const lists = ["ListBox", type, "ListBox"].map((t, i) => {
+            if (i === 1) this.Add(ends[0]);
+            if (i === 2) { ends[1].Move(500, 240); this.Add(ends[1]); }
             const c = MAKES[t]();
             c.Move(10 + 210 * i, 10);
             c.Resize(190, 230);
@@ -15877,11 +15881,13 @@ class Form1 extends Form {
                     " click 1", () => {
                 const from = where(c);
                 said.length = 0;
-                DOES[what](c, lists[0]);
+                DOES[what](c, lists[0], ends);
                 Timer.After(150, () => {
                     const then = [lists[0].Index, where(c), lists[2].Index];
                     const events = JSON.stringify(said);
-                    this.sh("xdotool key Down", () => {
+                    this.sh(({ tab: "xdotool key Tab; sleep 0.1; ",
+                              back: "xdotool key shift+Tab; sleep 0.1; " }[what] ?? "") +
+                            "xdotool key Down", () => {
                         this.got[type + " " + what] =
                             [from, then.join(), events,
                              [lists[0].Index, where(c), lists[2].Index].join()].join(" ");
@@ -15924,6 +15930,11 @@ class Form1 extends Form {
             eq(`${type}: SetFocus on a row chosen from code, and Down goes on from it`,
                (got[`${type} enter`] ?? "").split(" ").filter((x, i) => i !== 2).join(" "),
                "1 -1,2,-1 -1,3,-1");
+        for (const type of ["ListBox", "RowList", "TableView", "TreeView"])
+            for (const how of ["tab", "back"])
+                eq(`${type}: so does coming in with ${how === "tab" ? "Tab" : "Shift+Tab"}`,
+                   (got[`${type} ${how}`] ?? "").split(" ").filter((x, i) => i !== 2).join(" "),
+                   "1 -1,2,-1 -1,3,-1");
         for (const it of ["TableView node", "TableView fewer", "TreeView node"])
             check(`${it}: the same`, (got[it] ?? "").includes(" -1,-1,-1 [] -1,"), got[it]);
         for (const it of ["TableView shut", "TreeView shut"])

@@ -8504,6 +8504,13 @@ control; a program drawing for paper pins its ink, as `lib/report` does and
   `TableView` and `TreeView` keep the keyboard's place apart from the selection, on
   row 0 of a list just filled, so `SetFocus` moves it to the row selected first
   (`bta_list_view_focus_selected`; GTK 4.12, on 4.10 the place is GTK's own).
+- **Tab into a `GtkListView` or a `GtkColumnView` has to be answered before GTK
+  picks a row**: the `enter` of a focus controller comes with the focus on another
+  one, and says nothing of whether a press brought it. Neither class can be
+  derived from, so their `focus` is wrapped, for the views marked
+  (`bta_list_view_focus_init`). `TreeView` had GTK's default tab behaviour, a stop
+  per row and the last one with Shift+Tab; it is `GTK_LIST_TAB_ITEM` now, as
+  `TableView`.
 - **There are two editors now, and which one a name means matters.**
   `SourceEditor` is GtkSourceView (`bta_editor.c`) and `TextEditor` is a plain
   GtkTextView (`bta_text.c`); the shared half -- `Text`, `Line`, `Column`,
