@@ -15808,10 +15808,11 @@ const DOES = {
     items:  (c) => { c.Items = ["x", "y", "z"]; },
     node:   (c) => c.RemoveNode("p"),
     fewer:  (c) => { c.Count = 1; },
+    enter:  (c, beside) => { beside.SetFocus(); c.Index = 2; c.SetFocus(); },
 };
 const TODO = [
     ["ListBox", "refill"], ["ListBox", "gone"], ["ListBox", "other"], ["ListBox", "last"],
-    ["ListBox", "items"],
+    ["ListBox", "items"], ["ListBox", "enter"], ["RowList", "enter"],
     ["RowList", "refill"], ["RowList", "gone"], ["RowList", "other"], ["RowList", "last"],
     ["TableView", "refill"], ["TableView", "gone"], ["TableView", "other"],
     ["TableView", "last"], ["TableView", "node"], ["TableView", "fewer"],
@@ -15859,7 +15860,7 @@ class Form1 extends Form {
                     " click 1", () => {
                 const from = c.Index;
                 said.length = 0;
-                DOES[what](c);
+                DOES[what](c, lists[0]);
                 Timer.After(150, () => {
                     const then = [lists[0].Index, c.Index, lists[2].Index];
                     const events = JSON.stringify(said);
@@ -15902,6 +15903,10 @@ class Form1 extends Form {
         }
         eq("ListBox: new Items keep the row and the reader on it",
            got["ListBox items"], "1 -1,1,-1 [] -1,2,-1");
+        for (const type of ["ListBox", "RowList"])
+            eq(`${type}: SetFocus on a row chosen from code, and Down goes on from it`,
+               (got[`${type} enter`] ?? "").split(" ").filter((x, i) => i !== 2).join(" "),
+               "1 -1,2,-1 -1,3,-1");
         for (const what of ["node", "fewer"])
             check(`TableView: the same for ${what}`,
                   (got[`TableView ${what}`] ?? "").includes(" -1,-1,-1 [] -1,"),

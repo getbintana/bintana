@@ -4446,9 +4446,10 @@ void bta_list_box_row_leaving(GtkListBox *box, GtkWidget *row)
 }
 
 /*
- * A list emptied under the focus holds it on itself, and there GTK's arrows do
- * nothing: they move from a row. The first one goes to the first row -- the
- * last, for End -- and selects it, as they do anywhere else in the list.
+ * A list emptied under the focus holds it on itself, and so does one given it by
+ * `SetFocus`, and there GTK's arrows do nothing: they move from a row. With a row
+ * selected they go on from that one; with none they go to the first row -- the
+ * last, for End -- and select it, as they do anywhere else in the list.
  */
 static void on_list_move_cursor(GtkListBox *box, GtkMovementStep step, int count,
                                 gboolean extend, gboolean modify, gpointer data)
@@ -4457,6 +4458,13 @@ static void on_list_move_cursor(GtkListBox *box, GtkMovementStep step, int count
 
     if (!root || gtk_root_get_focus(root) != GTK_WIDGET(box))
         return;
+
+    for (GtkWidget *at = gtk_widget_get_first_child(GTK_WIDGET(box)); at;
+         at = gtk_widget_get_next_sibling(at))
+        if (GTK_IS_LIST_BOX_ROW(at) && gtk_widget_get_child_visible(at) &&
+            gtk_list_box_row_is_selected(GTK_LIST_BOX_ROW(at)) &&
+            gtk_widget_grab_focus(at))
+            return;                 /* GTK moves from there */
 
     bool       last = step == GTK_MOVEMENT_BUFFER_ENDS && count > 0;
     GtkWidget *row  = last ? gtk_widget_get_last_child(GTK_WIDGET(box))

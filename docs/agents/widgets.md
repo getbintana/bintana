@@ -1201,8 +1201,8 @@ control; a program drawing for paper pins its ink, as `lib/report` does and
   `table_focus_lend`/`table_focus_back`. In a `RowList` that is a `LostFocus` of
   the program's inside `RemoveRow`, `Clear` and `Delete`, so each asks again
   after it. **A `GtkListBox` holding the focus itself ignores the arrows**, which
-  move from a row: `on_list_move_cursor` gives them the first one
-  (`ListKeepsFocus`, 2026-12-27).
+  move from a row -- and `SetFocus` leaves it there: `on_list_move_cursor` starts
+  them from the row selected, or the first (`ListKeepsFocus`, 2026-12-27).
 - **There are two editors now, and which one a name means matters.**
   `SourceEditor` is GtkSourceView (`bta_editor.c`) and `TextEditor` is a plain
   GtkTextView (`bta_text.c`); the shared half -- `Text`, `Line`, `Column`,
