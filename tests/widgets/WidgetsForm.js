@@ -22648,6 +22648,18 @@ wait $child; echo "child=$?"
            lit.Matches("1.5 and 22.75").map((m) => m.Group("n")).join(), "1,22");
         eq("...and its Pattern is what is between the slashes", lit.Pattern, "(?<n>\\d+)\\.(\\d+)");
         check("...with its flags as options", new Regex(/abc/i).IsMatch("ABC"));
+        /* Matching nothing in the middle of an emoji left two broken halves. */
+        eq("a match of nothing steps over a whole character",
+           new Regex(/x*/).Replace("a😀b", "-"), "-a-😀-b-");
+        eq("...the same with Unicode", new Regex(/x*/u).Replace("a😀b", "-"), "-a-😀-b-");
+        eq("...two emojis in a row", new Regex(/x*/).Replace("😀😀", "-"), "-😀-😀-");
+        eq("...and splitting on nothing", new Regex("").Split("a😀").join("|"), "|a|😀|");
+        eq("no match is found inside one", new Regex(/\B/).Matches("a😀b").length, 0);
+        eq("...nor by Match", new Regex(/\B/).Match("a😀b"), null);
+        eq("...nor by IsMatch", new Regex(/\B/).IsMatch("a😀b"), false);
+        eq("what is not a pair is left as it is",
+           new Regex(/x*/).Replace("\uD83Da\uDE00", "-"), "-\uD83D-a-\uDE00-");
+
         eq("...the g a literal carries changes nothing", new Regex(/a/g).Replace("aaa", "b", 1), "baa");
         const shared = new Regex(/\d/), other = new Regex(/\d/);
         shared.Match("a1b2", 2);

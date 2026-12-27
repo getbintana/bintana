@@ -18299,7 +18299,7 @@
           "Params": 1,
           "Signature": "(text)",
           "Returns": "{ Value, Index, Length, Group(n), GroupCount }[]",
-          "Doc": "every match, for a `for…of`",
+          "Doc": "every match, for a `for…of`. A match of nothing is never inside an emoji",
           "Native": false
         },
         {

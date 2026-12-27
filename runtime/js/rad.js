@@ -4621,6 +4621,31 @@ class Match {
     }
 }
 
+/* Whether `at` is between the two halves of a character written as a pair. */
+function insidePair(subject, at) {
+    const lo = subject.charCodeAt(at);
+    if (!(lo >= 0xDC00 && lo <= 0xDFFF)) return false;
+    const hi = subject.charCodeAt(at - 1);
+    return hi >= 0xD800 && hi <= 0xDBFF;
+}
+
+/*
+ * The next match from `lastIndex`, but for one of nothing inside a character.
+ *
+ * `x*` and `\B` match empty between the halves of an emoji, since a pattern
+ * without `Unicode` counts in UTF-16 units, and what `Replace` put there left
+ * two broken halves that no later step can join. A match that *has* half a
+ * character is the pattern's own doing (`.` with no `Unicode`) and stands.
+ */
+function nextMatch(re, subject) {
+    let found = regexpExec.call(re, subject);
+    while (found && found[0] === "" && insidePair(subject, found.index)) {
+        re.lastIndex = found.index + 1;
+        found = regexpExec.call(re, subject);
+    }
+    return found;
+}
+
 GLOBAL.Regex = class Regex {
 
     #re;
@@ -4628,7 +4653,6 @@ GLOBAL.Regex = class Regex {
     #source;
     #flags;
     #pattern;
-    #unicode;
 
     constructor(pattern, options) {
         /* Text, or a literal for the pattern: `String(/x/)` is "/x/", slashes
@@ -4661,7 +4685,6 @@ GLOBAL.Regex = class Regex {
         this.#source  = source;
         this.#flags   = flags;
         this.#pattern = written;
-        this.#unicode = flags.includes("u");
     }
 
     /* What it was built from, for whoever has to report it. */
@@ -4674,7 +4697,7 @@ GLOBAL.Regex = class Regex {
      */
     IsMatch(text) {
         this.#re.lastIndex = 0;
-        return regexpExec.call(this.#re, String(text)) !== null;
+        return nextMatch(this.#re, String(text)) !== null;
     }
 
     /*
@@ -4719,12 +4742,13 @@ GLOBAL.Regex = class Regex {
      */
     Match(text, start = 0) {
         this.#re.lastIndex = Math.max(0, start);
-        const found = regexpExec.call(this.#re, String(text));
+        const found = nextMatch(this.#re, String(text));
         return found ? new Match(found) : null;
     }
 
     /**
-     * every match, for a `for…of`
+     * every match, for a `for…of`. A match of nothing is never inside
+     * an emoji
      * @returns {{ Value, Index, Length, Group(n), GroupCount }[]}
      */
     Matches(text) {
@@ -4732,23 +4756,16 @@ GLOBAL.Regex = class Regex {
         const out     = [];
 
         this.#re.lastIndex = 0;
-        for (let found = regexpExec.call(this.#re, subject); found;
-             found = regexpExec.call(this.#re, subject)) {
+        for (let found = nextMatch(this.#re, subject); found;
+             found = nextMatch(this.#re, subject)) {
             out.push(new Match(found));
 
             /* A pattern that can match nothing ("x*") would otherwise never
-             * move -- the same step bta_editor.c takes when it counts.  Under
-             * `u` it moves by a **code point**, which is what
-             * `Symbol.matchAll` does: stepping onto a low surrogate would ask
-             * the next match to start in the middle of a character. */
+             * move -- the same step bta_editor.c takes when it counts, and a
+             * whole character of it. */
             if (found[0] === "") {
-                const at = this.#re.lastIndex;
-                const hi = subject.charCodeAt(at);
-                const lo = subject.charCodeAt(at + 1);
-
-                this.#re.lastIndex += this.#unicode &&
-                                      hi >= 0xD800 && hi <= 0xDBFF &&
-                                      lo >= 0xDC00 && lo <= 0xDFFF ? 2 : 1;
+                this.#re.lastIndex += 1;
+                if (insidePair(subject, this.#re.lastIndex)) this.#re.lastIndex += 1;
             }
         }
         return out;
