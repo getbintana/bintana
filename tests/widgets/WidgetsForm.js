@@ -38383,6 +38383,107 @@ function Main() {
         client.Connect();
     }
 
+    /* What `testWebSocket` asks of a socket that ends and starts again, against
+     * servers of its own: the one there is stopped half way. */
+    webSocketLifecycle() {
+        const server = this.wsServer = Http.Server({ Host: "local", Port: 0 });
+        const heard  = [];
+        let   limit  = 0;
+
+        server.WebSocket = (ws) => {
+            limit = ws.MaxSize;
+            ws.OnError   = (e) => heard.push(`${e.Kind}: ${e.Message}`);
+            ws.OnMessage = (bytes, isText) => {
+                const n = Number(bytes.ToText());
+                ws.Send(isText && n ? "x".repeat(n) : bytes);
+            };
+        };
+        server.Start();
+        const url = `ws://127.0.0.1:${server.Port}/`;
+
+        eq("a client takes 256 MiB unless told", new WebSocket({ Url: url }).MaxSize, 256 * 1024 * 1024);
+        eq("MaxSize is an option", new WebSocket({ Url: url, MaxSize: 10 }).MaxSize, 10);
+        throws("and not a negative one", () => new WebSocket({ MaxSize: -1 }));
+        throws("nor a word", () => new WebSocket({ MaxSize: "big" }));
+
+        /* libsoup's own 128 KiB, and a byte more. */
+        const big = {};
+        const a = new WebSocket({ Url: url });
+        a.OnOpen    = () => a.Send("1000000");
+        a.OnMessage = (bytes) => { big.got = bytes.Length; a.Close(); };
+        a.OnClosed  = (code) => { big.closed = code; };
+        a.Open();
+        until("a long message ends", () => big.closed !== undefined, () => {
+            eq("a client receives a million bytes", big.got, 1000000);
+            eq("...and closes as it asked", big.closed, 1000);
+        }, 6000);
+
+        const small = [];
+        const b = new WebSocket({ Url: url, MaxSize: 100 });
+        b.OnOpen   = () => b.Send("101");
+        b.OnError  = (e) => small.push(e.Kind, e.Message);
+        b.OnClosed = () => small.push("closed");
+        b.Open();
+        until("a message past MaxSize ends it", () => small.includes("closed"), () => {
+            eq("...saying which limit", small.join("|"),
+               "TooLarge|a message arrived that is larger than MaxSize (100 bytes)|closed");
+        }, 6000);
+
+        /* From the server's side: whatever the limit is there, it is the one
+         * `MaxSize` says. */
+        const c = new WebSocket({ Url: url });
+        const edge = {};
+        c.OnOpen    = () => { edge.limit = limit; c.Send(new Bytes("y".repeat(limit))); };
+        c.OnMessage = (bytes) => { edge.got = bytes.Length; c.Send(new Bytes("y".repeat(edge.limit + 1))); };
+        c.OnClosed  = () => { edge.closed = true; };
+        c.Open();
+        until("a server refuses what is past its MaxSize", () => edge.closed && heard.length, () => {
+            check("a server's MaxSize is MaxBody, or what libsoup allows",
+                  edge.limit === 1048576 || edge.limit === 131072, edge.limit);
+            eq("...a message of exactly that arrives", edge.got, edge.limit);
+            eq("...and a byte more does not", heard.join("|"),
+               `TooLarge: a message arrived that is larger than MaxSize (${edge.limit} bytes)`);
+        }, 6000);
+
+        /* Closed before it was open: nothing at all was said. */
+        const early = [];
+        const d = new WebSocket({ Url: url });
+        d.OnOpen   = () => early.push("open");
+        d.OnError  = () => early.push("error");
+        d.OnClosed = (code) => early.push(`closed ${code}`);
+        d.Open();
+        d.Close();
+        eq("closed while it connects, it is closing", d.State, "Closing");
+        throws("...and cannot open until it has", () => d.Open());
+        until("Close while connecting is heard", () => early.length, () => {
+            eq("...as OnClosed and nothing else", early.join(), "closed 0");
+            eq("...with the socket closed", d.State, "Closed");
+        }, 6000);
+
+        /* Again and again, from OnClosed. */
+        const again = [];
+        const e = new WebSocket({ Url: url });
+        e.OnOpen    = () => { again.push(`open ${e.State}`); e.Send("hi"); };
+        e.OnMessage = (bytes) => { again.push(bytes.ToText()); e.Close(); };
+        e.OnClosed  = () => { again.push(`closed ${e.State}`); if (again.length < 9) e.Open(); };
+        e.Open();
+        until("a socket opens three times", () => again.length === 9, () => {
+            eq("...and each is a whole connection", again.join(),
+               "open Open,hi,closed Closed,open Open,hi,closed Closed,open Open,hi,closed Closed");
+        }, 6000);
+
+        /* An address nobody answers: the error and the end; and an OnError
+         * that connects again hears no end of the first one. */
+        const lost = [];
+        const f = new WebSocket({ Url: "ws://127.0.0.1:1/" });
+        f.OnError  = (err) => { lost.push(err.Kind); if (lost.length === 1) f.Open(); };
+        f.OnClosed = (code) => lost.push(`closed ${code}`);
+        f.Open();
+        until("a refused connection ends", () => lost.length === 3, () => {
+            eq("...with OnClosed after the last error", lost.join(), "Refused,Refused,closed 0");
+        }, 6000);
+    }
+
     testWebSocket() {
         let server;
         try {
@@ -38416,6 +38517,8 @@ function Main() {
             };
         };
         server.Start();
+
+        this.webSocketLifecycle();
 
         const got = {};
         const client = new WebSocket({ Url: `ws://127.0.0.1:${server.Port}/ws` });

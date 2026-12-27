@@ -869,3 +869,9 @@ each rule below; read it before changing a level.
   getters/setters outside `static Properties`, set in `Form_Open` from
   `Settings` or `Keyring`. The fake server in `testSmtp` is a `ServerSocket`
   with the same line mode, plain and wrapped in `ServerSocket.Tls`.
+- **libsoup's WebSocket limit is 128 KiB, both ways, and nothing said so**: a byte more was
+  "broke the protocol" here and a broken pipe there. `MaxSize` sets it. A server's half may have
+  a second one that cannot be set ([UPSTREAM-libsoup-websocket-128k](../issues/UPSTREAM-libsoup-websocket-128k.md)).
+- **A `WebSocket` lets go of its connection before `OnClosed` runs**, or the `Open` in that
+  handler is undone by the letting go. After `OnError` it asks `closed` again: the handler may
+  be connecting already, and the `OnClosed` that follows is not that connection's.

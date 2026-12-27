@@ -5134,6 +5134,10 @@ typedef struct {
     bool closed;
     bool in_pending;    /* client: the console loop waits for us */
 
+    /* `MaxSize`: the longest message taken, 0 for no ceiling.  soup's own is
+     * 128 KiB, on both sides, and a byte more ended the connection. */
+    goffset max_size;
+
     gulong sig_message;
     gulong sig_error;
     gulong sig_closed;
@@ -5160,10 +5164,63 @@ static WebSocketData *websocket_data(JSValueConst v)
     return JS_GetOpaque(v, websocket_class_id);
 }
 
+/* A frame past the limit: soup says so with the close code it answers with. */
+static bool websocket_too_big(const GError *err)
+{
+    return err && err->domain == SOUP_WEBSOCKET_ERROR &&
+           err->code == SOUP_WEBSOCKET_CLOSE_TOO_BIG;
+}
+
+#define WS_TOTAL_LIMIT "max-total-message-size"
+#define WS_FIXED_TOTAL ((goffset)128 * 1024)
+
+/*
+ * Whether this libsoup takes 128 KiB from a client and not a byte more.
+ *
+ * A message in many frames had no ceiling (CVE-2025-32049).  3.8 has it as a
+ * property; distributions carry the fix on 3.6 (Fedora's 3.6.6-11, measured)
+ * with the number written in the server's half and nothing to raise it by.
+ * That build is told by the function the fix brought, without the property.
+ */
+static bool websocket_total_is_fixed(SoupWebsocketConnection *conn)
+{
+    static int fixed = -1;
+
+    if (fixed < 0) {
+        GModule *self  = g_module_open(NULL, 0);
+        gpointer found = NULL;
+
+        fixed = !g_object_class_find_property(G_OBJECT_GET_CLASS(conn), WS_TOTAL_LIMIT) &&
+                self && g_module_symbol(self,
+                    "soup_websocket_extension_process_incoming_message_with_limit", &found);
+        if (self)
+            g_module_close(self);
+    }
+    return fixed;
+}
+
+/* The ceiling, on a connection: a frame's and a whole message's.  Where it
+ * cannot be raised, `max_size` is what there is, so `MaxSize` says it. */
+static void websocket_apply_max(WebSocketData *w)
+{
+    if (!w->conn)
+        return;
+    if (!w->client && (!w->max_size || w->max_size > WS_FIXED_TOTAL) &&
+        websocket_total_is_fixed(w->conn))
+        w->max_size = WS_FIXED_TOTAL;
+
+    soup_websocket_connection_set_max_incoming_payload_size(w->conn,
+                                                            (guint64)w->max_size);
+    if (g_object_class_find_property(G_OBJECT_GET_CLASS(w->conn), WS_TOTAL_LIMIT))
+        g_object_set(w->conn, WS_TOTAL_LIMIT, (guint64)w->max_size, NULL);
+}
+
 static const char *websocket_kind_for(const GError *err)
 {
     if (!err)
         return "Error";
+    if (websocket_too_big(err))
+        return "TooLarge";
     if (err->domain == G_TLS_ERROR)
         return "Tls";
     if (err->domain == G_RESOLVER_ERROR)
@@ -5194,8 +5251,12 @@ static const char *websocket_kind_for(const GError *err)
  * there was one -- `Status` carries it as a number too -- and falls back to
  * the shared table for everything that is not soup's.
  */
-static char *websocket_error_text(const GError *err, const char *url, guint status)
+static char *websocket_error_text(const GError *err, const char *url, guint status,
+                                  goffset max)
 {
+    if (websocket_too_big(err))
+        return g_strdup_printf("a message arrived that is larger than MaxSize (%"
+                               G_GINT64_FORMAT " bytes)", (gint64)max);
     if (err && err->domain == SOUP_WEBSOCKET_ERROR) {
         switch (err->code) {
         case SOUP_WEBSOCKET_ERROR_NOT_WEBSOCKET:
@@ -5330,6 +5391,28 @@ static void websocket_force_close(WebSocketData *w)
     websocket_close_full(w, false);
 }
 
+static void websocket_emit_error(WebSocketData *w, const GError *err, guint status)
+{
+    JSContext *ctx  = w->ctx;          /* `w` may not survive the handler */
+    char      *text = websocket_error_text(err, w->url, status, w->max_size);
+    JSValue    e    = websocket_error_object(ctx, websocket_kind_for(err), text, status);
+
+    g_free(text);
+    websocket_emit(w, w->on_error, 1, &e);
+    JS_FreeValue(ctx, e);
+}
+
+/* `OnClosed`, and the reason with it: 0 when no close frame said a code. */
+static void websocket_emit_closed(WebSocketData *w, int code, const char *reason)
+{
+    JSContext *ctx     = w->ctx;
+    JSValue    argv[2] = { JS_NewInt32(ctx, code), JS_NewString(ctx, reason ? reason : "") };
+
+    websocket_emit(w, w->on_closed, 2, argv);
+    JS_FreeValue(ctx, argv[0]);
+    JS_FreeValue(ctx, argv[1]);
+}
+
 static void on_ws_message(SoupWebsocketConnection *conn, gint type,
                           GBytes *message, gpointer data)
 {
@@ -5337,6 +5420,17 @@ static void on_ws_message(SoupWebsocketConnection *conn, gint type,
     gsize          len = 0;
     const void    *bytes = g_bytes_get_data(message, &len);
     JSContext     *ctx = w->ctx;       /* `w` may not survive the handler */
+
+    if (w->max_size && len > (guint64)w->max_size) {
+        GError *big = g_error_new_literal(SOUP_WEBSOCKET_ERROR,
+                                          SOUP_WEBSOCKET_CLOSE_TOO_BIG, "");
+
+        soup_websocket_connection_close(conn, SOUP_WEBSOCKET_CLOSE_TOO_BIG, "");
+        websocket_emit_error(w, big, 0);
+        g_error_free(big);
+        return;
+    }
+
     JSValue        b = bta_bytes_new(ctx, bytes, len);
     JSValue        argv[2];
 
@@ -5367,36 +5461,27 @@ static void on_ws_error(SoupWebsocketConnection *conn, GError *err, gpointer dat
          soup_websocket_connection_get_close_code(conn) != 0))
         return;
 
-    JSContext *ctx  = w->ctx;          /* `w` may not survive the handler */
-    char      *text = websocket_error_text(err, w->url, 0);
-    JSValue    e    = websocket_error_object(ctx, websocket_kind_for(err), text, 0);
-
-    g_free(text);
-    websocket_emit(w, w->on_error, 1, &e);
-    JS_FreeValue(ctx, e);
+    websocket_emit_error(w, err, 0);
 }
 
 static void on_ws_closed(SoupWebsocketConnection *conn, gpointer data)
 {
     WebSocketData *w = data;
-    JSValue hold;
 
     if (w->closed)
         return;
-    w->closed = true;
-    hold = JS_DupValue(w->ctx, w->self);
 
-    JSValue argv[2] = {
-        JS_NewInt32(w->ctx, soup_websocket_connection_get_close_code(conn)),
-        JS_NewString(w->ctx, soup_websocket_connection_get_close_data(conn) ?
-                            soup_websocket_connection_get_close_data(conn) : ""),
-    };
-    websocket_emit(w, w->on_closed, 2, argv);
-    JS_FreeValue(w->ctx, argv[0]);
-    JS_FreeValue(w->ctx, argv[1]);
+    JSContext  *ctx    = w->ctx;
+    JSValue     hold   = JS_DupValue(ctx, w->self);
+    int         code   = soup_websocket_connection_get_close_code(conn);
+    char       *reason = g_strdup(soup_websocket_connection_get_close_data(conn));
 
+    /* Let go of before it is told: a handler that connects again opens the
+     * next connection, which letting go afterwards would close. */
     websocket_close_full(w, false);
-    JS_FreeValue(w->ctx, hold);
+    websocket_emit_closed(w, code, reason);
+    g_free(reason);
+    JS_FreeValue(ctx, hold);
 }
 
 static void websocket_connect_signals(WebSocketData *w)
@@ -5424,28 +5509,29 @@ static void on_ws_connect(GObject *src, GAsyncResult *res, gpointer data)
     g_clear_object(&w->msg);
     g_clear_object(&w->session);
 
+    /* `job` holds the wrapper through both events, and goes last. */
     if (w->closing || w->closed) {
-        if (conn)
-            g_object_unref(conn);
+        bool told = w->closed;          /* the runtime is going: nobody to tell */
+
+        g_clear_object(&conn);
         g_clear_error(&err);
         w->connecting = false;
         websocket_close_full(w, false);
+        if (!told)
+            websocket_emit_closed(w, 0, "");
         websocket_job_free(job);
         return;
     }
 
     if (!conn) {
-        char   *text = err ? websocket_error_text(err, w->url, status)
-                           : g_strdup("the WebSocket did not connect");
-        JSValue e    = websocket_error_object(w->ctx, websocket_kind_for(err), text,
-                                              status);
-
-        g_free(text);
-        websocket_emit(w, w->on_error, 1, &e);
-        JS_FreeValue(w->ctx, e);
-        g_clear_error(&err);
         w->connecting = false;
         websocket_close_full(w, false);
+        websocket_emit_error(w, err, status);
+        g_clear_error(&err);
+        /* Unless `OnError` is already connecting again: this end is not that
+         * connection's. */
+        if (w->closed)
+            websocket_emit_closed(w, 0, "");
         websocket_job_free(job);
         return;
     }
@@ -5454,6 +5540,7 @@ static void on_ws_connect(GObject *src, GAsyncResult *res, gpointer data)
     w->conn       = conn;
     w->connecting = false;
     w->open       = true;
+    websocket_apply_max(w);
     websocket_connect_signals(w);
 
     websocket_emit(w, w->on_open, 0, NULL);
@@ -5470,7 +5557,9 @@ static JSValue websocket_open(JSContext *ctx, JSValueConst this_val,
     if (!w->client)
         return JS_ThrowPlainError(ctx, "WebSocket.Open: a server-side connection is already open");
     if (w->connecting || w->open)
-        return JS_ThrowPlainError(ctx, "WebSocket.Open: it is already open");
+        return JS_ThrowPlainError(ctx, w->closing
+            ? "WebSocket.Open: it is still closing; open it again from OnClosed"
+            : "WebSocket.Open: it is already open");
     if (!w->url || !*w->url)
         return JS_ThrowPlainError(ctx, "WebSocket.Open: Url is empty");
     if (!g_str_has_prefix(w->url, "ws://") && !g_str_has_prefix(w->url, "wss://"))
@@ -5505,6 +5594,10 @@ static JSValue websocket_open(JSContext *ctx, JSValueConst this_val,
         }
         http_guard_cookie(w->msg);
     }
+
+    /* It may have been open before. */
+    w->closing    = false;
+    w->closed     = false;
 
     w->cancel     = g_cancellable_new();
     w->connecting = true;
@@ -5585,7 +5678,10 @@ static JSValue websocket_close_method(JSContext *ctx, JSValueConst this_val,
     }
     if (w->conn && w->open && !w->closing)
         soup_websocket_connection_close(w->conn, (gushort)code, reason);
-    w->closing = true;
+    else if (w->connecting && w->cancel)
+        g_cancellable_cancel(w->cancel);    /* `on_ws_connect` says OnClosed */
+    if (w->connecting || w->open)
+        w->closing = true;
     if (argc > 1 && !JS_IsUndefined(argv[1]))
         JS_FreeCString(ctx, reason);
     return JS_DupValue(ctx, this_val);
@@ -5634,7 +5730,7 @@ static JSValue websocket_get_state(JSContext *ctx, JSValueConst this_val)
     const char *state = "Closed";
 
     if (w) {
-        if (w->connecting) state = "Connecting";
+        if (w->connecting && !w->closing) state = "Connecting";
         else if (w->open && !w->closing) state = "Open";
         else if (w->closing && !w->closed) state = "Closing";
     }
@@ -5645,6 +5741,31 @@ static JSValue websocket_get_opened(JSContext *ctx, JSValueConst this_val)
 {
     WebSocketData *w = websocket_data(this_val);
     return JS_NewBool(ctx, w && w->open && !w->closing);
+}
+
+static JSValue websocket_get_maxsize(JSContext *ctx, JSValueConst this_val)
+{
+    WebSocketData *w = websocket_data(this_val);
+
+    if (!w)
+        return JS_ThrowTypeError(ctx, "MaxSize: not a WebSocket");
+    return JS_NewInt64(ctx, (int64_t)w->max_size);
+}
+
+static JSValue websocket_set_maxsize(JSContext *ctx, JSValueConst this_val, JSValueConst v)
+{
+    WebSocketData *w = websocket_data(this_val);
+    double         d = 0;
+
+    if (!w)
+        return JS_ThrowTypeError(ctx, "MaxSize: not a WebSocket");
+    if (!bta_to_number(ctx, v, "MaxSize", &d))
+        return JS_EXCEPTION;
+    if (!(d >= 0))
+        return JS_ThrowRangeError(ctx, "MaxSize is a number of bytes, 0 or more");
+    w->max_size = d >= 9.0e18 ? 0 : (goffset)d;
+    websocket_apply_max(w);
+    return JS_UNDEFINED;
 }
 
 static JSValue websocket_get_handler(JSContext *ctx, JSValueConst this_val,
@@ -5704,6 +5825,7 @@ static JSValue websocket_construct(JSContext *ctx, JSValueConst new_target,
     w->headers   = JS_UNDEFINED;
     w->query     = JS_UNDEFINED;
     w->client    = true;
+    w->max_size  = HTTP_MAX_SIZE_DEFAULT;
     JS_SetOpaque(obj, w);
 
     if (argc > 0 && !JS_IsUndefined(argv[0])) {
@@ -5747,6 +5869,11 @@ static JSValue websocket_construct(JSContext *ctx, JSValueConst new_target,
                 }
                 JS_FreeValue(ctx, w->headers);
                 w->headers = JS_DupValue(ctx, v);
+            } else if (!strcmp(key, "MaxSize")) {
+                JSValue set = websocket_set_maxsize(ctx, obj, v);
+
+                if (JS_IsException(set))
+                    goto bad;
             } else if (!strcmp(key, "Protocols")) {
                 if (!JS_IsArray(v)) {
                     JS_ThrowTypeError(ctx, "WebSocket.Protocols: expected a list");
@@ -5777,7 +5904,7 @@ static JSValue websocket_construct(JSContext *ctx, JSValueConst new_target,
                 }
             } else {
                 JS_ThrowTypeError(ctx, "WebSocket: no option called '%s'; the options "
-                                       "are Url, Origin, Headers and Protocols", key);
+                                       "are Url, Origin, Headers, Protocols and MaxSize", key);
                 goto bad;
             }
             JS_FreeValue(ctx, v);
@@ -5902,7 +6029,9 @@ static JSValue websocket_server_new(JSContext *ctx, HttpServerData *s,
     w->open      = true;
     w->conn      = g_object_ref(conn);
     w->server    = s;
+    w->max_size  = s->max_body;
     JS_SetOpaque(obj, w);
+    websocket_apply_max(w);
 
     w->headers = websocket_headers_from(ctx, msg);
     w->query   = websocket_query_from(ctx, msg);
@@ -5970,6 +6099,15 @@ static const JSCFunctionListEntry websocket_props[] = {
      *   the constructor set on a client; `""` when there is none
      */
     JS_CGETSET_DEF("Origin", websocket_get_origin, NULL),
+    /* MaxSize -> number
+     *   bytes a message that arrives may hold, `0` for no ceiling: **256 MiB**
+     *   on a client, which takes it as an option too, and the server's
+     *   `MaxBody` on its side. A longer one is `OnError` with `Kind`
+     *   `"TooLarge"`, and the connection ends. Some builds of libsoup 3.6
+     *   take 128 KiB from a client and cannot be told otherwise: there a
+     *   server's connection answers `131072`, whatever it was given
+     */
+    JS_CGETSET_DEF("MaxSize", websocket_get_maxsize, websocket_set_maxsize),
     /* State
      *   `"Connecting"`, `"Open"`, `"Closing"` or `"Closed"`
      */
@@ -5990,8 +6128,10 @@ static const JSCFunctionListEntry websocket_props[] = {
      */
     JS_CGETSET_DEF("OnMessage", websocket_get_on_message, websocket_set_on_message),
     /* OnClosed
-     *   assign `(code, reason) => …`: the close handshake finished, from
-     *   either side
+     *   assign `(code, reason) => …`: the connection ended, from either side
+     *   or before it was made -- a `Close` while it connects, an `Open` that
+     *   failed. `code` is `0` when no close frame said one. The socket may
+     *   `Open` again from here
      */
     JS_CGETSET_DEF("OnClosed", websocket_get_on_closed, websocket_set_on_closed),
     /* OnError
@@ -5999,12 +6139,14 @@ static const JSCFunctionListEntry websocket_props[] = {
      *   followed by `OnClosed`. `Kind` is `"Dns"`, `"Refused"`, `"Timeout"`,
      *   `"NotAllowed"`, `"Tls"`, `"Handshake"` (the server did not switch:
      *   `Status` is what it answered instead, `401` from its gate for one),
-     *   `"Protocol"` (a broken frame once open) or `"Error"`; `Status` is `0`
+     *   `"Protocol"` (a broken frame once open), `"TooLarge"` (a message past
+     *   `MaxSize`) or `"Error"`; `Status` is `0`
      *   when no answer came
      */
     JS_CGETSET_DEF("OnError", websocket_get_on_error, websocket_set_on_error),
     /* Open()
-     *   connect a client; answers the socket
+     *   connect a client, again if it was closed: the same address and the
+     *   same handlers. Answers the socket
      */
     JS_CFUNC_DEF("Open", 0, websocket_open),
     /* Send(data, [text])
@@ -8116,7 +8258,8 @@ static const JSCFunctionListEntry http_server_props[] = {
      *   (chunked) stops being kept once it passes the number and is refused
      *   the same way. The handler runs for neither. With `Auth`, a request
      *   without the password gets its `401` whatever its size, and its body
-     *   is not kept
+     *   is not kept. A `WebSocket` message is held to it too, as that
+     *   socket's `MaxSize`
      */
     JS_CGETSET_DEF("MaxBody",    http_server_get_maxbody, http_server_set_maxbody),
     /* Running

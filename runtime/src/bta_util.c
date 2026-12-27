@@ -345,6 +345,7 @@ const char *bta_gerror_text(const GError *err)
         case G_IO_ERROR_HOST_UNREACHABLE:    return "the host is unreachable";
         case G_IO_ERROR_NETWORK_UNREACHABLE: return "the network is unreachable";
         case G_IO_ERROR_CONNECTION_REFUSED:  return "the connection was refused";
+        case G_IO_ERROR_CONNECTION_CLOSED:   return "the other side closed the connection";
         case G_IO_ERROR_PROXY_FAILED:        return "the proxy failed";
         case G_IO_ERROR_PROXY_AUTH_FAILED:   return "the proxy refused the credentials";
         case G_IO_ERROR_PROXY_NEED_AUTH:     return "the proxy wants credentials";

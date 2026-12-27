@@ -20368,12 +20368,21 @@
           "Native": true
         },
         {
+          "Name": "MaxSize",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "number",
+          "Doc": "bytes a message that arrives may hold, `0` for no ceiling: **256 MiB** on a client, which takes it as an option too, and the server's `MaxBody` on its side. A longer one is `OnError` with `Kind` `\"TooLarge\"`, and the connection ends. Some builds of libsoup 3.6 take 128 KiB from a client and cannot be told otherwise: there a server's connection answers `131072`, whatever it was given",
+          "Native": true
+        },
+        {
           "Name": "OnClosed",
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
           "Returns": "",
-          "Doc": "assign `(code, reason) => …`: the close handshake finished, from either side",
+          "Doc": "assign `(code, reason) => …`: the connection ended, from either side or before it was made -- a `Close` while it connects, an `Open` that failed. `code` is `0` when no close frame said one. The socket may `Open` again from here",
           "Native": true
         },
         {
@@ -20382,7 +20391,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "",
-          "Doc": "assign `(err) => …` with `{ Message, Kind, Status }`; a fatal error is followed by `OnClosed`. `Kind` is `\"Dns\"`, `\"Refused\"`, `\"Timeout\"`, `\"NotAllowed\"`, `\"Tls\"`, `\"Handshake\"` (the server did not switch: `Status` is what it answered instead, `401` from its gate for one), `\"Protocol\"` (a broken frame once open) or `\"Error\"`; `Status` is `0` when no answer came",
+          "Doc": "assign `(err) => …` with `{ Message, Kind, Status }`; a fatal error is followed by `OnClosed`. `Kind` is `\"Dns\"`, `\"Refused\"`, `\"Timeout\"`, `\"NotAllowed\"`, `\"Tls\"`, `\"Handshake\"` (the server did not switch: `Status` is what it answered instead, `401` from its gate for one), `\"Protocol\"` (a broken frame once open), `\"TooLarge\"` (a message past `MaxSize`) or `\"Error\"`; `Status` is `0` when no answer came",
           "Native": true
         },
         {
@@ -20409,7 +20418,7 @@
           "Params": 0,
           "Signature": "()",
           "Returns": "",
-          "Doc": "connect a client; answers the socket",
+          "Doc": "connect a client, again if it was closed: the same address and the same handlers. Answers the socket",
           "Native": true
         },
         {
@@ -21768,7 +21777,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "",
-          "Doc": "bytes of request body accepted. **1 MiB when nothing is said**, `0` for no limit; a declared `Content-Length` past it is answered `413` **with the body never read**, and a body that arrives without one (chunked) stops being kept once it passes the number and is refused the same way. The handler runs for neither. With `Auth`, a request without the password gets its `401` whatever its size, and its body is not kept",
+          "Doc": "bytes of request body accepted. **1 MiB when nothing is said**, `0` for no limit; a declared `Content-Length` past it is answered `413` **with the body never read**, and a body that arrives without one (chunked) stops being kept once it passes the number and is refused the same way. The handler runs for neither. With `Auth`, a request without the password gets its `401` whatever its size, and its body is not kept. A `WebSocket` message is held to it too, as that socket's `MaxSize`",
           "Native": true
         },
         {
@@ -23213,12 +23222,21 @@
           "Native": true
         },
         {
+          "Name": "MaxSize",
+          "Kind": "Property",
+          "Params": -1,
+          "Signature": "",
+          "Returns": "number",
+          "Doc": "bytes a message that arrives may hold, `0` for no ceiling: **256 MiB** on a client, which takes it as an option too, and the server's `MaxBody` on its side. A longer one is `OnError` with `Kind` `\"TooLarge\"`, and the connection ends. Some builds of libsoup 3.6 take 128 KiB from a client and cannot be told otherwise: there a server's connection answers `131072`, whatever it was given",
+          "Native": true
+        },
+        {
           "Name": "OnClosed",
           "Kind": "Property",
           "Params": -1,
           "Signature": "",
           "Returns": "",
-          "Doc": "assign `(code, reason) => …`: the close handshake finished, from either side",
+          "Doc": "assign `(code, reason) => …`: the connection ended, from either side or before it was made -- a `Close` while it connects, an `Open` that failed. `code` is `0` when no close frame said one. The socket may `Open` again from here",
           "Native": true
         },
         {
@@ -23227,7 +23245,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "",
-          "Doc": "assign `(err) => …` with `{ Message, Kind, Status }`; a fatal error is followed by `OnClosed`. `Kind` is `\"Dns\"`, `\"Refused\"`, `\"Timeout\"`, `\"NotAllowed\"`, `\"Tls\"`, `\"Handshake\"` (the server did not switch: `Status` is what it answered instead, `401` from its gate for one), `\"Protocol\"` (a broken frame once open) or `\"Error\"`; `Status` is `0` when no answer came",
+          "Doc": "assign `(err) => …` with `{ Message, Kind, Status }`; a fatal error is followed by `OnClosed`. `Kind` is `\"Dns\"`, `\"Refused\"`, `\"Timeout\"`, `\"NotAllowed\"`, `\"Tls\"`, `\"Handshake\"` (the server did not switch: `Status` is what it answered instead, `401` from its gate for one), `\"Protocol\"` (a broken frame once open), `\"TooLarge\"` (a message past `MaxSize`) or `\"Error\"`; `Status` is `0` when no answer came",
           "Native": true
         },
         {
@@ -23254,7 +23272,7 @@
           "Params": 0,
           "Signature": "()",
           "Returns": "",
-          "Doc": "connect a client; answers the socket",
+          "Doc": "connect a client, again if it was closed: the same address and the same handlers. Answers the socket",
           "Native": true
         },
         {

@@ -192,6 +192,7 @@ a runtime gap, check here and name the project and version.
 
 | Upstream defect | Where it is written down |
 |---|---|
+| A `WebSocket` on a server takes 128 KiB from a client and cannot be told to take more -- libsoup 3.6.6 with a distribution's security fix (Fedora 44); its `MaxSize` says `131072` there | [UPSTREAM-libsoup-websocket-128k](../issues/UPSTREAM-libsoup-websocket-128k.md) |
 | On Windows, replacing clipboard text with an image can crash the program when another program reads the clipboard -- GTK 4.24.1's Win32 clipboard render | [UPSTREAM-windows-clipboard-crash](../issues/UPSTREAM-windows-clipboard-crash.md) |
 | Unmapping a scrolled window whose adjustment is animating makes GTK 4.22.5 print two criticals and lose count of a frame-clock update -- the runtime's own trigger is only a `Notebook` page switch | [UPSTREAM-gtk-animation-reentry](../issues/UPSTREAM-gtk-animation-reentry.md), no workaround that keeps smooth scrolling |
 | `SourceEditor.Completion` offers a word only about five seconds after it was written, later while typing goes on -- GtkSourceView 5.20's words provider waits that long before indexing new text | [UPSTREAM-gtksourceview-words-delay](../issues/UPSTREAM-gtksourceview-words-delay.md), no workaround short of a provider of our own |

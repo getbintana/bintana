@@ -26,6 +26,7 @@ grep do not mix them with this runtime's own `ISSUE-` files.
 
 | Issue | The upstream defect | The runtime's workaround |
 |---|---|---|
+| [UPSTREAM-libsoup-websocket-128k.md](UPSTREAM-libsoup-websocket-128k.md) | A WebSocket server takes 128 KiB from a client and has nothing to raise it by -- libsoup 3.6.6 with the distribution's fix for CVE-2025-32049 (Fedora 44) | `websocket_apply_max` finds the build out and a server's connection says `MaxSize` 131072 |
 | [UPSTREAM-windows-clipboard-crash.md](UPSTREAM-windows-clipboard-crash.md) | On Windows, replacing clipboard text with an image can crash when another program reads it — GTK 4.24.1's Win32 clipboard render | `Clipboard.Copy("")` empties the clipboard instead of offering empty text; the crash itself has no fix |
 | [UPSTREAM-windows-maximize-restyle.md](UPSTREAM-windows-maximize-restyle.md) | A maximize from the system title bar is not in GTK's toplevel layout, so a menu's restyle lays the window out at its natural size — GTK 4.24.1's Win32 backend | `form_sync_maximized` writes the state back, putting back the rectangle a restore's `SW_RESTORE` moves; a key on the window keeps a program's own `Maximized` from presenting it twice |
 | [UPSTREAM-gtk-uri-launcher-no-bus.md](UPSTREAM-gtk-uri-launcher-no-bus.md) | With no session bus, `GtkUriLauncher` crashes looking for the OpenURI portal -- GTK 4.14.5 (fine on 4.22.5) | `Desktop.OpenUri` asks for the session bus first, and with none goes to `g_app_info_launch_default_for_uri_async` directly |
