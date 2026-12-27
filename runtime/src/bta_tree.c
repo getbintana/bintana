@@ -615,10 +615,12 @@ static JSValue tree_remove(JSContext *ctx, JSValueConst this_val,
 
     GListStore *store = node->parent ? node->parent->children : tree_roots(w);
     guint       at    = 0;
+    GtkWidget  *focus = bta_list_view_focus_lend(w->inner);
 
     tree_forget(w, node);
     if (g_list_store_find(store, node, &at))
         g_list_store_remove(store, at);
+    bta_list_view_focus_back(w->inner, focus);
     g_object_unref(node);
     return JS_UNDEFINED;
 }
@@ -698,8 +700,11 @@ static JSValue tree_clear(JSContext *ctx, JSValueConst this_val,
      * branch by branch, each was a change of its own to everything on screen.
      * The index first, which borrows the nodes. */
     tree_land(w);
+    GtkWidget *focus = bta_list_view_focus_lend(w->inner);
+
     g_hash_table_remove_all(tree_index(w));
     g_list_store_remove_all(tree_roots(w));
+    bta_list_view_focus_back(w->inner, focus);
     return JS_UNDEFINED;
 }
 
@@ -823,8 +828,12 @@ static JSValue tree_expand(JSContext *ctx, JSValueConst this_val,
 
     if (magic)
         tree_reveal(w, node, true);
-    else
+    else {
+        GtkWidget *focus = bta_list_view_focus_lend(w->inner);
+
         tree_set_expanded(w, node, false);
+        bta_list_view_focus_back(w->inner, focus);
+    }
     return JS_UNDEFINED;
 }
 
@@ -872,6 +881,7 @@ static JSValue tree_expand_all(JSContext *ctx, JSValueConst this_val,
     }
 
     GListModel *model = G_LIST_MODEL(tree_model(w));
+    GtkWidget  *focus = bta_list_view_focus_lend(w->inner);
 
     for (guint i = 0; i < g_list_model_get_n_items(model); i++) {
         GtkTreeListRow *row = g_list_model_get_item(model, i);
@@ -880,6 +890,7 @@ static JSValue tree_expand_all(JSContext *ctx, JSValueConst this_val,
             gtk_tree_list_row_set_expanded(row, FALSE);
         g_clear_object(&row);
     }
+    bta_list_view_focus_back(w->inner, focus);
     return JS_UNDEFINED;
 }
 

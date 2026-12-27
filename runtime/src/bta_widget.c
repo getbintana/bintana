@@ -2592,6 +2592,8 @@ static JSValue w_set_focus(JSContext *ctx, JSValueConst this_val,
     BtaWidget *w = bta_this(ctx, this_val);
     if (!w)
         return JS_EXCEPTION;
+    if (w->inner)
+        bta_list_view_focus_selected(w->inner);
     gtk_widget_grab_focus(w->inner ? w->inner : w->gtk);
     return JS_UNDEFINED;
 }
@@ -9051,7 +9053,8 @@ static const JSCFunctionListEntry widget_props[] = {
      */
     JS_CFUNC_DEF("SizeRequest", 0, w_size_request),
     /* SetFocus()
-     *   gives it the keyboard focus
+     *   gives it the keyboard focus. In a list it arrives on the row
+     *   selected
      */
     JS_CFUNC_DEF("SetFocus", 0, w_set_focus),
     /* Delete()

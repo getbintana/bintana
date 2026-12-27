@@ -15793,22 +15793,33 @@ const MAKES = {
     ListBox:   () => new ListBox(),
     RowList:   () => new RowList(),
     TableView: () => { const t = new TableView(); t.Columns = [{ Text: "A" }, { Text: "B" }]; return t; },
+    TreeView:  () => new TreeView(),
 };
+/* A tree has no index: the place each key has where it is put. */
+const PLACE = { a: 0, b: 1, c: 2, d: 3, e: 4, x: 0, y: 1, z: 2, p: 0, q: 1, r: 2 };
+const where = (c) => !(c instanceof TreeView) ? c.Index : c.Key ? PLACE[c.Key] : -1;
+const drop  = (c, i) => c instanceof TreeView ? c.RemoveNode("abcde"[i]) : c.RemoveRow(i);
 const fill = (c, texts) => {
     for (const k of texts) {
         if (c instanceof RowList) { const l = new Label(); l.Text = k; c.Add(l); }
+        else if (c instanceof TreeView) c.Add(k, k);
         else c.Add(c instanceof TableView ? [k, k] : k);
     }
 };
 const DOES = {
     refill: (c) => { c.Clear(); fill(c, ["x", "y", "z"]); },
-    gone:   (c) => c.RemoveRow(1),
-    other:  (c) => c.RemoveRow(3),
-    last:   (c) => { for (let i = 4; i > 0; i--) c.RemoveRow(i); },
+    gone:   (c) => drop(c, 1),
+    other:  (c) => drop(c, 3),
+    last:   (c) => { for (let i = 4; i > 0; i--) drop(c, i); },
     items:  (c) => { c.Items = ["x", "y", "z"]; },
     node:   (c) => c.RemoveNode("p"),
     fewer:  (c) => { c.Count = 1; },
-    enter:  (c, beside) => { beside.SetFocus(); c.Index = 2; c.SetFocus(); },
+    shut:   (c) => c.CollapseNode("p"),
+    enter:  (c, beside) => {
+        beside.SetFocus();
+        if (c instanceof TreeView) c.Key = "c"; else c.Index = 2;
+        c.SetFocus();
+    },
 };
 const TODO = [
     ["ListBox", "refill"], ["ListBox", "gone"], ["ListBox", "other"], ["ListBox", "last"],
@@ -15816,6 +15827,9 @@ const TODO = [
     ["RowList", "refill"], ["RowList", "gone"], ["RowList", "other"], ["RowList", "last"],
     ["TableView", "refill"], ["TableView", "gone"], ["TableView", "other"],
     ["TableView", "last"], ["TableView", "node"], ["TableView", "fewer"],
+    ["TableView", "shut"], ["TableView", "enter"],
+    ["TreeView", "refill"], ["TreeView", "gone"], ["TreeView", "other"], ["TreeView", "last"],
+    ["TreeView", "node"], ["TreeView", "shut"], ["TreeView", "enter"],
 ];
 class Form1 extends Form {
     Form_Open() { this.got = {}; Timer.After(300, () => this.next()); }
@@ -15835,13 +15849,15 @@ class Form1 extends Form {
             c.Move(10 + 210 * i, 10);
             c.Resize(190, 230);
             this.Add(c);
-            c.On("Select", () => said.push([i, c.Index]));
+            c.On("Select", () => said.push([i, where(c)]));
             return c;
         });
         const c = lists[1];
         for (const l of lists)
             if (l !== c) fill(l, ["a", "b", "c"]);
-        if (what === "node") {
+        if (type === "TreeView" && (what === "node" || what === "shut")) {
+            c.Add("p", "p"); c.Add("q", "q", "p"); c.Add("r", "r");
+        } else if (what === "node" || what === "shut") {
             c.Add(["p", ""], { Key: "p" });
             c.Add(["q", ""], { Key: "q", Parent: "p" });
             c.Add(["r", ""], { Key: "r" });
@@ -15853,21 +15869,22 @@ class Form1 extends Form {
         }
         Timer.After(200, () => {
             /* The list deleted a moment ago had the focus, and it arrived here. */
-            for (const l of lists) l.Index = -1;
+            for (const l of lists)
+                if (l instanceof TreeView) l.Key = ""; else l.Index = -1;
             const b = c.Bounds();
             const y = type === "TableView" ? c.HeaderHeight + c.RowHeight * 1.5 : this.tall(c) * 1.5;
             this.sh("xdotool mousemove " + Math.round(b.X + 70) + " " + Math.round(b.Y + y) +
                     " click 1", () => {
-                const from = c.Index;
+                const from = where(c);
                 said.length = 0;
                 DOES[what](c, lists[0]);
                 Timer.After(150, () => {
-                    const then = [lists[0].Index, c.Index, lists[2].Index];
+                    const then = [lists[0].Index, where(c), lists[2].Index];
                     const events = JSON.stringify(said);
                     this.sh("xdotool key Down", () => {
                         this.got[type + " " + what] =
                             [from, then.join(), events,
-                             [lists[0].Index, c.Index, lists[2].Index].join()].join(" ");
+                             [lists[0].Index, where(c), lists[2].Index].join()].join(" ");
                         this.next();
                     });
                 });
@@ -15888,7 +15905,7 @@ class Form1 extends Form {
 
         /* The row clicked; the three `Index` after the change, and what
          * `Select` said; the three after Down. */
-        for (const type of ["ListBox", "RowList", "TableView"]) {
+        for (const type of ["ListBox", "RowList", "TableView", "TreeView"]) {
             const is = (what, was, want) => eq(`${type}: ${was}`, got[`${type} ${what}`], want);
             is("refill", "emptied and filled, nothing is chosen, and Down enters it",
                "1 -1,-1,-1 [] -1,0,-1");
@@ -15903,14 +15920,15 @@ class Form1 extends Form {
         }
         eq("ListBox: new Items keep the row and the reader on it",
            got["ListBox items"], "1 -1,1,-1 [] -1,2,-1");
-        for (const type of ["ListBox", "RowList"])
+        for (const type of ["ListBox", "RowList", "TableView", "TreeView"])
             eq(`${type}: SetFocus on a row chosen from code, and Down goes on from it`,
                (got[`${type} enter`] ?? "").split(" ").filter((x, i) => i !== 2).join(" "),
                "1 -1,2,-1 -1,3,-1");
-        for (const what of ["node", "fewer"])
-            check(`TableView: the same for ${what}`,
-                  (got[`TableView ${what}`] ?? "").includes(" -1,-1,-1 [] -1,"),
-                  got[`TableView ${what}`]);
+        for (const it of ["TableView node", "TableView fewer", "TreeView node"])
+            check(`${it}: the same`, (got[it] ?? "").includes(" -1,-1,-1 [] -1,"), got[it]);
+        for (const it of ["TableView shut", "TreeView shut"])
+            check(`${it}: a branch closed over the reader keeps the focus`,
+                  new Regex(/^1 -1,-?[01],-1 .* -1,-?[0-2],-1$/).IsMatch(got[it] ?? ""), got[it]);
     }
 
     /*

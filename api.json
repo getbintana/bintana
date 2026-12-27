@@ -13148,7 +13148,7 @@
           "Params": 0,
           "Signature": "()",
           "Returns": "",
-          "Doc": "gives it the keyboard focus",
+          "Doc": "gives it the keyboard focus. In a list it arrives on the row selected",
           "Native": true
         },
         {

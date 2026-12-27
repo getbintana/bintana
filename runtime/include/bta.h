@@ -1432,6 +1432,13 @@ bool bta_selection_extending(GtkWidget *at);
 /* Before a row leaves (all of them, for NULL): the focus in it stays in the list,
  * and nothing is selected by that. It can run a `LostFocus` of the program's. */
 void bta_list_box_row_leaving(GtkListBox *box, GtkWidget *row);
+/* The same for a GtkListView, around rows leaving: the focus waits on the list and
+ * goes back to the widget that had it, when it is still drawn. `back` takes the
+ * reference `lend` gave, NULL included. */
+GtkWidget *bta_list_view_focus_lend(GtkWidget *list);
+void       bta_list_view_focus_back(GtkWidget *list, GtkWidget *at);
+/* Before a TableView or a TreeView is given the focus: it goes to its row selected. */
+void bta_list_view_focus_selected(GtkWidget *view);
 /* The arrows enter a list that has the focus on itself and not on a row. */
 void bta_list_box_enter_init(GtkListBox *box);
 /* Calls form.<Name>_<event>() if the form defines it. */

@@ -149,3 +149,65 @@ void bta_tree_reveal(BtaWidget *w, GtkTreeListModel *tree, gpointer node,
                                 with_node ? REACH_NODE : REACH_PATH, shape);
     g_clear_object(&row);
 }
+
+/*
+ * The focus around rows leaving a `GtkListView`. Left on a row that goes, GTK
+ * looks for somewhere else for it at the next frame, and that was the control
+ * beside the list: see `bta_list_box_row_leaving`. On the list itself the arrows
+ * go on from the place it had. Lent and given back rather than asked which row
+ * it is in, because the widget GTK focuses does not say.
+ */
+GtkWidget *bta_list_view_focus_lend(GtkWidget *list)
+{
+    GtkRoot   *root = list ? gtk_widget_get_root(list) : NULL;
+    GtkWidget *at   = root ? gtk_root_get_focus(root) : NULL;
+
+    if (!at || !gtk_widget_is_ancestor(at, list))
+        return NULL;
+    g_object_ref(at);
+    gtk_root_set_focus(root, list);
+    return at;
+}
+
+void bta_list_view_focus_back(GtkWidget *list, GtkWidget *at)
+{
+    if (at && list && gtk_widget_is_ancestor(at, list) && gtk_widget_get_mapped(at))
+        gtk_root_set_focus(gtk_widget_get_root(list), at);
+    g_clear_object(&at);
+}
+
+/*
+ * **The focus arrives on the row selected.** GTK keeps where the keyboard is
+ * apart from the selection, and a row chosen from code moves only the second: a
+ * window that chose a row and gave its list the focus had Down go to the top. Not
+ * when the list has the focus already, nor with several rows selected, where the
+ * place the reader left is the better answer. GTK 4.12; before it, GTK's own.
+ */
+void bta_list_view_focus_selected(GtkWidget *view)
+{
+#if GTK_CHECK_VERSION(4, 12, 0)
+    GtkRoot           *root  = gtk_widget_get_root(view);
+    GtkWidget         *at    = root ? gtk_root_get_focus(root) : NULL;
+    GtkSelectionModel *model =
+        GTK_IS_COLUMN_VIEW(view) ? gtk_column_view_get_model(GTK_COLUMN_VIEW(view))
+      : GTK_IS_LIST_VIEW(view)   ? gtk_list_view_get_model(GTK_LIST_VIEW(view)) : NULL;
+
+    if (!model || (at && gtk_widget_is_ancestor(at, view)))
+        return;
+
+    GtkBitset *set = gtk_selection_model_get_selection(model);
+    guint      row = gtk_bitset_get_size(set) == 1 ? gtk_bitset_get_minimum(set)
+                                                   : GTK_INVALID_LIST_POSITION;
+
+    gtk_bitset_unref(set);
+    if (row >= g_list_model_get_n_items(G_LIST_MODEL(model)))
+        return;
+    if (GTK_IS_COLUMN_VIEW(view))
+        gtk_column_view_scroll_to(GTK_COLUMN_VIEW(view), row, NULL,
+                                  GTK_LIST_SCROLL_FOCUS, NULL);
+    else
+        gtk_list_view_scroll_to(GTK_LIST_VIEW(view), row, GTK_LIST_SCROLL_FOCUS, NULL);
+#else
+    (void)view;
+#endif
+}

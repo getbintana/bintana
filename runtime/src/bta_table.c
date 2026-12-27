@@ -6694,37 +6694,19 @@ static JSValue table_add_rows(JSContext *ctx, JSValueConst this_val,
 }
 
 /*
- * Around rows leaving: the focus waits on the list itself, and goes back to the
- * widget that had it when its row is still drawn. Left on a row that goes, GTK
- * looks for somewhere else for it at the next frame, and that was the control
- * beside the table: see `bta_list_box_row_leaving`. On the list the arrows go on
- * from the place it had. Lent and given back rather than asked of the row,
- * because a cell with no editor does not know which row it draws.
- *
- * Not with an editor open, whose commit is the program's `CellEdit` and would
- * run in the middle of this. The reference is the caller's to give back.
+ * The focus around rows leaving: see `bta_list_view_focus_lend`. Not with an
+ * editor open, whose commit is the program's `CellEdit` and would run in the
+ * middle of this.
  */
 static GtkWidget *table_focus_lend(BtaWidget *w)
 {
-    GtkWidget *list = table_list_view(w);
-    GtkRoot   *root = list ? gtk_widget_get_root(list) : NULL;
-    GtkWidget *at   = root ? gtk_root_get_focus(root) : NULL;
-
-    if (!at || !gtk_widget_is_ancestor(at, list) ||
-        table_find_cell(w->inner, NULL, -1, -1))
-        return NULL;
-    g_object_ref(at);
-    gtk_root_set_focus(root, list);
-    return at;
+    return table_find_cell(w->inner, NULL, -1, -1)
+        ? NULL : bta_list_view_focus_lend(table_list_view(w));
 }
 
 static void table_focus_back(BtaWidget *w, GtkWidget *at)
 {
-    GtkWidget *list = at && w->inner ? table_list_view(w) : NULL;
-
-    if (list && gtk_widget_is_ancestor(at, list) && gtk_widget_get_mapped(at))
-        gtk_root_set_focus(gtk_widget_get_root(list), at);
-    g_clear_object(&at);
+    bta_list_view_focus_back(at && w->inner ? table_list_view(w) : NULL, at);
 }
 
 static JSValue table_clear(JSContext *ctx, JSValueConst this_val,
@@ -7744,8 +7726,12 @@ static JSValue table_expand_node(JSContext *ctx, JSValueConst this_val,
      * nothing at all. Closing needs no such walk. */
     if (magic == NODE_EXPAND)
         table_reveal(w, node, true);
-    else
+    else {
+        GtkWidget *focus = table_focus_lend(w);
+
         table_set_expanded(w, node, false);
+        table_focus_back(w, focus);
+    }
     return JS_UNDEFINED;
 }
 
@@ -7777,7 +7763,9 @@ static JSValue table_expand_every(JSContext *ctx, JSValueConst this_val,
         return table_not_a_tree(ctx, magic == NODE_EXPAND ? "ExpandAll"
                                                           : "CollapseAll");
 
+    GtkWidget *focus = table_focus_lend(w);
     table_expand_all(w, G_LIST_MODEL(table_state(w)->rows), magic == NODE_EXPAND);
+    table_focus_back(w, focus);
     return JS_UNDEFINED;
 }
 
