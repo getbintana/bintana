@@ -15942,7 +15942,7 @@
           "Params": 2,
           "Signature": "(path, value)",
           "Returns": "",
-          "Doc": "one canonical shape: indented by two, one trailing newline. Every `.form` and every `project.btp` in this tree is written by it, which is why a file saved by the IDE and one written by hand look the same. **What JSON cannot hold is refused**, naming where it is: `NaN`, `Infinity` and `-Infinity`, and `undefined` inside a list -- all of which `JSON.stringify` writes as `null` without a word. To write those nulls on purpose, `File.Save(path, JSON.stringify(value, null, 2))`",
+          "Doc": "one canonical shape: indented by two, one trailing newline. Every `.form` and every `project.btp` in this tree is written by it, which is why a file saved by the IDE and one written by hand look the same. **What JSON cannot hold is refused**, naming where it is: `NaN`, `Infinity` and `-Infinity`, an invalid `Date`, and `undefined` or a function inside a list -- all of which `JSON.stringify` writes as `null` without a word. To write those nulls on purpose, `File.Save(path, JSON.stringify(value, null, 2))`",
           "Native": false
         },
         {
@@ -18791,8 +18791,8 @@
           "Kind": "Method",
           "Params": 2,
           "Signature": "(key, value)",
-          "Returns": "",
-          "Doc": "stores `value` under `key`, anything JSON carries, and writes the file at once",
+          "Returns": "boolean",
+          "Doc": "stores `value` under `key` and writes the file at once; `false` when it could not be written. **It is kept as JSON carries it**, so a `Date` or a `Decimal` reads back as text from then on. What JSON cannot hold is refused and nothing changes: `undefined` (`Delete` forgets a key), a function, `NaN`, an infinity, an object that contains itself",
           "Native": false
         }
       ]

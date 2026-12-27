@@ -848,3 +848,14 @@ Measured on 2026-11-11 with unixODBC 2.3.14, sqliteodbc 0.99991 and psqlODBC
   decimal point a separator out of place still is one (`12.5`). The symbol, prefix and
   suffix are optional: a `DecimalBox` of money put the old value back when a person
   typed the amount without the `$`.
+
+## Settings: one bad value stopped every write
+
+- **The map is written whole, so a value it could not write stayed and took the rest
+  with it**: after one `NaN`, every `Set` answered `false` and nobody read it; the
+  loss showed at the next start. `Set` turns the value into what the file will say
+  before it keeps it, with the walk `File.SaveJson` refuses by (`jsonText`), and what
+  is read now is what a restart reads.
+- **"Cannot be read counts as empty" was a delete with a delay**: the next `Set` wrote
+  over a file with one comma too many. It is moved to `.bad` first, and if it cannot
+  be moved nothing is written.

@@ -224,37 +224,43 @@ File.LoadJson = function (path) {
  * text will, and a WeakMap from each holder to its path is what lets the
  * refusal say `items[3].x` rather than `x`.  `JSON.stringify` itself stays the
  * language's, and is the way to write the nulls on purpose.
+ *
+ * `File.SaveJson` and `Settings.Set` share it: `root` is what the value itself is
+ * called, and `refuse(where, what)` throws the caller's sentence.
  */
-function jsonRefusal(path, where, what) {
-    const at = where === "" ? "the value itself" : `'${where}'`;
-    return new RangeError(`File.SaveJson: ${path}: ${at} is ${what}, which JSON cannot hold`
-                          + ` -- JSON.stringify writes it as null, if that is what is meant`);
+function jsonText(value, root, refuse) {
+    const paths = new WeakMap();
+
+    return JSON.stringify(value, function (key, v) {
+        const above = paths.get(this);
+        const here  = above === undefined ? root
+                    : Array.isArray(this) ? `${above}[${key}]`
+                    : above === "" ? key : `${above}.${key}`;
+
+        if (typeof v === "number" && !Number.isFinite(v)) refuse(here, String(v));
+        if (v === undefined && Array.isArray(this))       refuse(here, "undefined in a list");
+        if (typeof v === "function" && Array.isArray(this)) refuse(here, "a function in a list");
+        if (v === null && this[key] instanceof Date)      refuse(here, "a date that is not one");
+        if (v !== null && typeof v === "object") paths.set(v, here);
+        return v;
+    }, 2);
 }
 
 /**
  * one canonical shape: indented by two, one trailing newline. Every `.form` and
  * every `project.btp` in this tree is written by it, which is why a file saved
  * by the IDE and one written by hand look the same. **What JSON cannot hold is
- * refused**, naming where it is: `NaN`, `Infinity` and `-Infinity`, and
- * `undefined` inside a list -- all of which `JSON.stringify` writes as `null`
+ * refused**, naming where it is: `NaN`, `Infinity` and `-Infinity`, an invalid
+ * `Date`, and `undefined` or a function inside a list -- all of which `JSON.stringify` writes as `null`
  * without a word. To write those nulls on purpose, `File.Save(path,
  * JSON.stringify(value, null, 2))`
  */
 File.SaveJson = function (path, value) {
-    const paths = new WeakMap();
-    const text  = JSON.stringify(value, function (key, v) {
-        const above = paths.get(this);
-        const here  = above === undefined ? ""
-                    : Array.isArray(this) ? `${above}[${key}]`
-                    : above === "" ? key : `${above}.${key}`;
-
-        if (typeof v === "number" && !Number.isFinite(v))
-            throw jsonRefusal(path, here, String(v));
-        if (v === undefined && Array.isArray(this))
-            throw jsonRefusal(path, here, "undefined in a list");
-        if (v !== null && typeof v === "object") paths.set(v, here);
-        return v;
-    }, 2);
+    const text = jsonText(value, "", (where, what) => {
+        const at = where === "" ? "the value itself" : `'${where}'`;
+        throw new RangeError(`File.SaveJson: ${path}: ${at} is ${what}, which JSON cannot hold`
+                             + ` -- JSON.stringify writes it as null, if that is what is meant`);
+    });
     File.Save(path, `${text}\n`);
 };
 
@@ -560,35 +566,78 @@ Locale.Duration = function (seconds, options = undefined) {
  * on every change: a setting lost because the application crashed before some
  * flush would be a poor trade for the writes it saves.
  *
- * A file that cannot be read counts as empty.  Settings are the last thing that
- * should stop an application from starting.
+ * **What is kept in memory is what the file says**: `Set` keeps the value as JSON
+ * carries it, so a date is text now and not only after a restart, and refuses
+ * what JSON cannot hold.  The whole map is written each time, so one `NaN` in it
+ * used to make every later write fail, and `Set`'s `false` was all that said so.
+ *
+ * A file that cannot be read counts as empty: settings are the last thing that
+ * should stop an application from starting.  It is not written over, though --
+ * a comma too many cost every preference at the next `Set`.  It is set aside
+ * first, as `settings.json.bad`.
  * ---------------------------------------------------------------------- */
 
 const SETTINGS_FILE = Path.Join(Application.ConfigDirectory, "settings.json");
 
-let settingsCache = null;
+let settingsCache   = null;
+let settingsDamaged = false;      /* there is a file, and it is not ours to replace yet */
 
 function settingsAll() {
     if (settingsCache) return settingsCache;
 
     settingsCache = {};
+    if (!File.Exists(SETTINGS_FILE)) return settingsCache;      /* the first run */
+
+    let why = "it is not an object of keys and values";
     try {
         const saved = File.LoadJson(SETTINGS_FILE);
-        if (saved && typeof saved === "object") settingsCache = saved;
+        if (saved && typeof saved === "object" && !Array.isArray(saved))
+            return settingsCache = saved;
     } catch (e) {
-        /* First run, or a half-written file. */
+        why = e.message;
     }
+    settingsDamaged = true;
+    Logger.Warning(`Settings: ${SETTINGS_FILE} cannot be read, and the program starts without it `
+                   + `(${why}). It is kept as ${SETTINGS_FILE}.bad when the next one is written`);
     return settingsCache;
 }
 
 function settingsFlush() {
     try {
-        File.SaveJson(SETTINGS_FILE, settingsAll());
+        const all = settingsAll();
+
+        if (settingsDamaged) {
+            const aside = `${SETTINGS_FILE}.bad`;
+
+            if (File.Exists(aside)) File.Delete(aside);
+            File.Rename(SETTINGS_FILE, aside);
+            settingsDamaged = false;
+        }
+        File.SaveJson(SETTINGS_FILE, all);
         return true;
     } catch (e) {
         /* A read-only home is not a reason to fall over. */
         return false;
     }
+}
+
+/* The value as the file will carry it, or a refusal naming the key. */
+function settingsValue(key, value) {
+    const refuse = (where, what) => {
+        throw new TypeError(`Settings.Set: '${where}' is ${what}, which the file cannot hold`);
+    };
+    let text;
+
+    if (typeof value === "bigint") refuse(key, "a BigInt");
+    try {
+        text = jsonText(value, String(key), refuse);
+    } catch (e) {
+        if (e.message !== "circular reference") throw e;
+        refuse(key, "an object that contains itself");
+    }
+    if (text === undefined)
+        refuse(key, typeof value === "function" ? "a function" : "undefined");
+    return JSON.parse(text);
 }
 
 /* ------------------------------------------------------------------------
@@ -657,11 +706,16 @@ GLOBAL.Settings = {
     },
 
     /**
-     * stores `value` under `key`, anything JSON carries, and writes the file at
-     * once
+     * stores `value` under `key` and writes the file at once; `false` when it
+     * could not be written. **It is kept as JSON carries it**, so a `Date` or a
+     * `Decimal` reads back as text from then on. What JSON cannot hold is refused
+     * and nothing changes: `undefined` (`Delete` forgets a key), a function,
+     * `NaN`, an infinity, an object that contains itself
+     * @returns {boolean}
      */
     Set(key, value) {
-        settingsAll()[key] = value;
+        const kept = settingsValue(key, value);
+        settingsAll()[key] = kept;
         return settingsFlush();
     },
 
@@ -681,7 +735,7 @@ GLOBAL.Settings = {
     /** forgets the value under `key`, and writes the file */
     Delete(key) { delete settingsAll()[key]; return settingsFlush(); },
     /** forgets every value, and writes the file */
-    Clear()     { settingsCache = {}; return settingsFlush(); },
+    Clear()     { settingsAll(); settingsCache = {}; return settingsFlush(); },
 
     /** where the settings are kept: `Application.ConfigDirectory/settings.json` */
     get Path()  { return SETTINGS_FILE; },

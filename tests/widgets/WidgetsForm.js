@@ -19762,6 +19762,9 @@ wait $child; echo "child=$?"
         const inf = refusal(() => File.SaveJson(path, { items: [{ x: 1 }, { x: -Infinity }] }));
         check(`an infinity inside a list says the index: ${inf}`,
               inf !== null && inf.includes("'items[1].x' is -Infinity"));
+        const never = refusal(() => File.SaveJson(path, { at: new Date(NaN) }));
+        check(`an invalid date is refused: ${never}`,
+              never !== null && never.includes("'at' is a date that is not one"));
         const hole = refusal(() => File.SaveJson(path, [1, undefined]));
         check(`undefined in a list is refused: ${hole}`,
               hole !== null && hole.includes("'[1]' is undefined in a list"));
@@ -23280,8 +23283,88 @@ function Main() {
         eq("and the file follows",
            "on" in JSON.parse(File.Load(Settings.Path)), false);
 
+        /* What the file cannot hold is refused by name, and changes nothing. It
+         * stayed in memory, and since the file is written whole every `Set`
+         * after it failed too, with a `false` nobody read. */
+        Settings.Set("zoom", 1);
+        const cycle = {};
+        cycle.me = cycle;
+        const says = (what, value, where = "zoom") =>
+            eq(`Set refuses ${what}`, refusal(() => Settings.Set("zoom", value)),
+               `Settings.Set: '${where}' is ${what}, which the file cannot hold`);
+        says("NaN", NaN);
+        says("Infinity", Infinity);
+        says("undefined", undefined);
+        says("a function", () => 1);
+        says("a BigInt", 5n);
+        says("a date that is not one", new Date(NaN));
+        says("an object that contains itself", cycle);
+        says("NaN", { size: [1, { w: 0 / 0 }] }, "zoom.size[1].w");
+        says("undefined in a list", [undefined], "zoom[0]");
+        says("a function in a list", [() => 1], "zoom[0]");
+        eq("...with the old value still there", Settings.Get("zoom"), 1);
+        eq("...and the next one written", Settings.Set("width", 800), true);
+        eq("......to the file", JSON.parse(File.Load(Settings.Path)).width, 800);
+
+        /* What is read is what a restart would read. */
+        const list = [1];
+        Settings.Set("when", new Date(0));
+        Settings.Set("price", new Decimal("1.50"));
+        Settings.Set("list", list);
+        list.push(2);
+        eq("a date is text at once", Settings.Get("when"), "1970-01-01T00:00:00.000Z");
+        eq("...and a Decimal", Settings.Get("price"), "1.50");
+        eq("what was given is not what is kept", Settings.Get("list").length, 1);
+        Settings.Set("bag", { gone: undefined, kept: 1 });
+        eq("undefined in an object is a key that is not there",
+           Dictionary.Keys(Settings.Get("bag")).join(), "kept");
+
         Settings.Clear();
         eq("Clear empties it", Settings.Keys().length, 0);
+        this.settingsDamaged();
+    }
+
+    /* A file that cannot be read is an empty one, said, and set aside before
+     * another takes its place. A child each: the file is read once. */
+    settingsDamaged() {
+        const dir  = Path.Join(SCRATCH, "settings-bad");
+        const home = Path.Join(dir, "home");
+        Directory.Make(dir);
+        File.SaveJson(Path.Join(dir, "project.btp"),
+            { id: "io.github.getbintana.test.SettingsBad", name: "settings-bad",
+              main: "Main", sources: ["Main.js"], version: "1.0" });
+        File.Save(Path.Join(dir, "Main.js"), `
+function Main() {
+    const file = Settings.Path;
+    if (!file.startsWith(${JSON.stringify(home)})) { Console.WriteLine("elsewhere"); return; }
+    if (Application.Arguments[0] !== "") File.Save(file, Application.Arguments[0]);
+    const read = Settings.Get("a", "none");
+    const kept = File.Exists(file) ? File.Load(file) : "";
+    const set  = Settings.Set("b", 1);
+    Console.WriteLine(JSON.stringify({ read, kept, set, now: File.Load(file),
+        bad: File.Exists(file + ".bad") ? File.Load(file + ".bad") : null }));
+}
+`);
+        const run = (text) => {
+            const ran = Exec.Wait([Application.Executable, dir, text],
+                { Timeout: 30000, Environment: { XDG_CONFIG_HOME: home, LOCALAPPDATA: home } });
+            const line = ran.Output.split("\n").find((l) => l.startsWith("{"));
+            return { got: line ? JSON.parse(line) : {}, output: ran.Output };
+        };
+        const fresh = run("");
+        eq("a first run has nothing to set aside", fresh.got.bad, null);
+        check("...and nothing to say", !fresh.output.includes("Settings:"), fresh.output);
+
+        for (const text of ['{ "a": 5, }', "[1]"]) {
+            const { got, output } = run(text);
+            eq(`${text} reads as empty`, got.read, "none");
+            eq("...and reading leaves it alone", got.kept, text);
+            eq("...a Set works", got.set, true);
+            eq("...over a file of its own", got.now, '{\n  "b": 1\n}\n');
+            eq("...with the damaged one set aside", got.bad, text);
+            check("...and said", output.includes("settings.json cannot be read"), output);
+        }
+        Directory.DeleteTree(dir);
     }
 
     /* --- Timer ---------------------------------------------------------------
