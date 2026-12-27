@@ -13,6 +13,14 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   round, which had been drawing the number 10 at a NaN y for as long as it had
   been there. **The whole frame is the unit of damage**, which is why the check
   belongs at the argument.
+- **NaN was not the only way into that state, and the rest were still open.** `Pop` with no `Push`,
+  `Scale(0)`, a dash of zeros and an infinite `LineWidth` each blanked everything after them, `Pop` or no
+  `Pop`. Three are refused; `Scale(0)` is a real size -- what a thing growing from nothing starts at --
+  so it draws nothing until its `Pop`, by an empty clip (`painter_scale`). `Pop` counts the program's own
+  `Push`es, or one too many undid the `cairo_save` of whoever opened the frame, and `painter_close` pops
+  what was left. `Color` is the painter's own memory, so it is pushed beside cairo's. A new call that
+  takes a number wants the question *can cairo refuse this?* -- judge it by what is drawn **after** it
+  (`PainterStaysAlive`).
 - **A `Painter` outliving its frame is the one way to crash a drawing**, so it
   refuses instead. The `cairo_t` belongs to GTK's draw function and is destroyed
   when it returns; `painter_of` in `bta_paint.c` is the single door every call

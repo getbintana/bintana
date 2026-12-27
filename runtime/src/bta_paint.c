@@ -56,6 +56,7 @@ typedef struct {
     PangoFontDescription *base;  /* the font it started with, under every `Font` */
     GString     *dump;      /* what this frame was asked to do */
     char        *color;     /* what Color was last set to: cairo has no getter */
+    GPtrArray   *pushed;    /* ...and at each `Push` still open, NULL for the ink */
     int          width, height;
 } BtaPainter;
 
@@ -73,7 +74,21 @@ static void painter_finalizer(JSRuntime *rt, JSValue val)
     if (p->dump)
         g_string_free(p->dump, TRUE);
     g_free(p->color);
+    if (p->pushed)
+        g_ptr_array_free(p->pushed, TRUE);
     g_free(p);
+}
+
+/* The frame is over: every call on the painter refuses from here on. What it left
+ * pushed is popped, or the caller's own `cairo_restore` would undo that instead --
+ * and the next page of a PDF would begin with it. */
+static void painter_close(BtaPainter *p)
+{
+    while (p->pushed && p->pushed->len) {
+        cairo_restore(p->cr);
+        g_ptr_array_set_size(p->pushed, p->pushed->len - 1);
+    }
+    p->cr = NULL;
 }
 
 static JSClassDef painter_class = {
@@ -488,7 +503,7 @@ static JSValue painter_set_pen(JSContext *ctx, JSValueConst this_val,
         double v;
         if (JS_ToFloat64(ctx, &v, val))
             return JS_EXCEPTION;
-        if (!(v >= 0))
+        if (!(v >= 0) || !isfinite(v))
             return JS_ThrowRangeError(ctx, "LineWidth: %g is not a width", v);
         cairo_set_line_width(p->cr, v);
         char nb[NUMLEN];
@@ -550,6 +565,7 @@ static JSValue painter_set_dash(JSContext *ctx, JSValueConst this_val,
 
     double *dashes = n ? g_new0(double, n) : NULL;
     GString *shown = g_string_new("LineDash [");
+    double   total = 0;
 
     for (uint32_t i = 0; i < n; i++) {
         JSValue e  = JS_GetPropertyUint32(ctx, val, i);
@@ -571,6 +587,14 @@ static JSValue painter_set_dash(JSContext *ctx, JSValueConst this_val,
         if (i)
             g_string_append_c(shown, ',');
         note_num(shown, dashes[i]);
+        total += dashes[i];
+    }
+
+    if (n && !(total > 0)) {
+        g_free(dashes);
+        g_string_free(shown, TRUE);
+        return JS_ThrowRangeError(ctx, "LineDash: every length is 0, which is no "
+                                       "pattern ([] is a solid line)");
     }
 
     cairo_set_dash(p->cr, dashes, (int)n, 0);
@@ -2490,6 +2514,11 @@ static JSValue painter_polyline(JSContext *ctx, JSValueConst this_val,
  * do not collide: `Save` in this language writes a file -- `File.Save`, and
  * `DrawingArea.Save` two screens down -- and a `Save` that pushes a clip onto a
  * stack would be the third meaning of the word in one API.
+ *
+ * **A cairo context that met an error draws nothing more and says nothing**, so
+ * what would put it in one is refused before it gets there: a `Pop` with nothing
+ * pushed here, a dash of zeros and an endless width above, and a scale to nothing
+ * below.
  */
 enum { STATE_PUSH, STATE_POP };
 
@@ -2500,8 +2529,24 @@ static JSValue painter_state(JSContext *ctx, JSValueConst this_val,
     if (!p)
         return JS_EXCEPTION;
 
-    if (magic == STATE_PUSH) { cairo_save(p->cr);    note(p, "Push"); }
-    else                     { cairo_restore(p->cr); note(p, "Pop");  }
+    if (!p->pushed)
+        p->pushed = g_ptr_array_new_with_free_func(g_free);
+
+    if (magic == STATE_PUSH) {
+        cairo_save(p->cr);
+        g_ptr_array_add(p->pushed, g_strdup(p->color));
+        note(p, "Push");
+        return JS_UNDEFINED;
+    }
+    if (!p->pushed->len)
+        return JS_ThrowPlainError(ctx, "Pop: there is no Push to go back to");
+
+    cairo_restore(p->cr);
+    g_free(p->color);
+    p->color = p->pushed->pdata[p->pushed->len - 1];
+    p->pushed->pdata[p->pushed->len - 1] = NULL;
+    g_ptr_array_set_size(p->pushed, p->pushed->len - 1);
+    note(p, "Pop");
     return JS_UNDEFINED;
 }
 
@@ -2576,6 +2621,50 @@ static JSValue painter_render(JSContext *ctx, JSValueConst this_val,
 
 enum { XFORM_TRANSLATE, XFORM_SCALE, XFORM_ROTATE };
 
+/*
+ * `Scale`, where the size may be none. Zero is what a thing growing from nothing
+ * starts at, and cairo cannot hold a transform it cannot undo: the context went into
+ * error, and `Pop` did not bring it back. So nothing is drawn, which is what that
+ * size looks like, and it is said with a clip, which `Pop` does undo. False for one
+ * past what a number holds, with nothing changed.
+ */
+static bool painter_scale(BtaPainter *p, double a, double b)
+{
+    cairo_matrix_t m;
+
+    cairo_get_matrix(p->cr, &m);
+    cairo_matrix_scale(&m, a, b);
+
+    double area = m.xx * m.yy - m.xy * m.yx;
+
+    if (!isfinite(area))
+        return false;
+    if (area != 0) {
+        cairo_scale(p->cr, a, b);
+        return true;
+    }
+
+    cairo_path_t *path = cairo_copy_path(p->cr);    /* a clip takes it */
+
+    cairo_new_path(p->cr);
+    cairo_rectangle(p->cr, 0, 0, 0, 0);
+    cairo_clip(p->cr);
+    cairo_append_path(p->cr, path);
+    cairo_path_destroy(path);
+
+    /* A path begun in here and painted after the `Pop` has to be as small as it was
+     * asked to be, so it is shrunk to a point, by the least cairo can still undo. */
+    double sa = fabs(a) < 1e-6 ? 1e-6 : a;
+    double sb = fabs(b) < 1e-6 ? 1e-6 : b;
+
+    cairo_get_matrix(p->cr, &m);
+    cairo_matrix_scale(&m, sa, sb);
+    area = m.xx * m.yy - m.xy * m.yx;
+    if (area != 0 && isfinite(area))
+        cairo_scale(p->cr, sa, sb);
+    return true;
+}
+
 static JSValue painter_transform(JSContext *ctx, JSValueConst this_val,
                                  int argc, JSValueConst *argv, int magic)
 {
@@ -2599,7 +2688,9 @@ static JSValue painter_transform(JSContext *ctx, JSValueConst this_val,
         note(p, "Translate (%s,%s)", num(nb, a), num(nb2, b));
         break;
     case XFORM_SCALE:
-        cairo_scale(p->cr, a, b);
+        if (!painter_scale(p, a, b))
+            return JS_ThrowRangeError(ctx, "Scale: %g by %g is past what can be "
+                                           "drawn", a, b);
         note(p, "Scale (%s,%s)", num(nb, a), num(nb2, b));
         break;
     default:
@@ -2620,7 +2711,7 @@ static const JSCFunctionListEntry painter_props[] = {
      */
     JS_CGETSET_DEF("Color",      painter_get_color,      painter_set_color),
     /* LineDash
-     *   an array of lengths, `[]` for solid
+     *   an array of lengths, `[]` for solid. Lengths that are all 0 are refused
      */
     JS_CGETSET_DEF("LineDash",   painter_get_dash,       painter_set_dash),
     /* LineCap
@@ -2763,7 +2854,8 @@ static const JSCFunctionListEntry painter_props[] = {
      */
     JS_CFUNC_MAGIC_DEF("Push", 0, painter_state, STATE_PUSH),
     /* Pop()
-     *   back to the last `Push`
+     *   back to the last `Push`, and `Color` reads what it was then. Throws with
+     *   none to go back to
      */
     JS_CFUNC_MAGIC_DEF("Pop",  0, painter_state, STATE_POP),
     /* Translate(x, y)
@@ -2771,7 +2863,8 @@ static const JSCFunctionListEntry painter_props[] = {
      */
     JS_CFUNC_MAGIC_DEF("Translate", 2, painter_transform, XFORM_TRANSLATE),
     /* Scale(x, [y])
-     *   one argument scales both
+     *   one argument scales both. By 0, nothing is drawn until the `Pop` that
+     *   undoes it
      */
     JS_CFUNC_MAGIC_DEF("Scale",     2, painter_transform, XFORM_SCALE),
     /* Rotate(degrees)
@@ -3494,8 +3587,7 @@ static bool paint_frame_page(BtaWidget *w, cairo_t *cr, int width, int height,
         bta_profile_end(prof, "Bintana", onpaper ? "DrawPage" : "Draw", said);
     g_free(said);
 
-    /* The frame is over: every call on this painter refuses from here on. */
-    p->cr = NULL;
+    painter_close(p);
     JS_FreeValue(ctx, obj);
 
     /* The handler's own error has been reported already and consumed; what an
@@ -4167,8 +4259,7 @@ static bool free_frame(void *data, cairo_t *cr, int width, int height, int page)
         r = JS_Call(ctx, f->draw, JS_UNDEFINED, 3, argv);
     }
 
-    /* The frame is over: a painter the drawing kept refuses from here on. */
-    p->cr = NULL;
+    painter_close(p);
 
     bool ok = !JS_IsException(r);
     JS_FreeValue(ctx, r);

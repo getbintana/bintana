@@ -834,7 +834,7 @@ const TESTS = [
     "CloseVeto",
     "ContextMenu", "ChangeInside", "Combo", "Spin", "Focus", "Cursor", "Theme", "ThemeWindows", "ThemeForced", "LoadQuiet", "WindowEvents", "MouseCancel", "LongPress", "Gestures", "Record", "Nested", "Database", "DatabaseCursor", "DatabaseOdbc", "Action", "Groups",
     "Toggle", "Switch", "Progress", "Slider", "DecimalBox", "DecimalBoxShown", "SpinEnter", "Date", "Calendar", "Drawing", "PrintPreview", "Pdf", "Metrics", "Library", "Plugin", "ListMulti", "MenuState", "MenuVisible", "HandlerRemakes",
-    "RowList", "RowFilter", "ListFurniture", "Reveal", "PropertyOptions", "CssNode", "TabAction", "Popover", "Image", "Switcher", "SwitcherHeir", "Reorder", "Aspect",
+    "RowList", "RowFilter", "ListFurniture", "Reveal", "PropertyOptions", "CssNode", "TabAction", "Popover", "Image", "Switcher", "SwitcherHeir", "PainterStaysAlive", "Reorder", "Aspect",
     "Removal", "AddMoves", "NumericSetters", "MissingArgs", "StrictArgs",
     "Caption", "LabelWrap", "LabelEllipsize", "LabelAlignment", "EnumCase", "PropertyTypes", "ChildRefs", "DragDrop", "Errors", "Component", "Namespace", "FormScope",
     "CuratedLanguage", "RenamedProperties", "OptionsDeclared", "OptionsRefused", "ReferenceHint", "NotAFunction", "LongAppend", "StringSearch", "StyleSameValue", "StyleIsLocal", "StyleNoAccumulation", "Dictionary", "Csv", "Regex", "Bytes", "Hash", "Cipher", "Random", "Gzip", "Zlib", "Zip", "ZipWrite", "ZipOptionsRunCode", "Screen", "JsonFiles", "XmlFiles", "XmlWrite", "XmlNamespaces", "XmlRecord", "XmlOrder", "XmlSchema", "Keyring", "Log", "Privilege", "Apply", "TimerShorthand", "Terminal", "Console",
@@ -41165,6 +41165,54 @@ function Main() {
      * because a page that fills by accident (its own content happens to be
      * exactly as tall as the room) proves nothing.
      */
+    testPainterStaysAlive() {
+        /* **A cairo context that met an error draws nothing more, and says nothing.**
+         * One wrong call blanked the rest of the picture. Each case is judged by the
+         * square drawn after it. */
+        const png  = (draw) => Hash.Sha256(Drawing.ToPng(40, 40, draw));
+        const mark = (p) => { p.Color = "red"; p.Rectangle(5, 5, 20, 20); p.Fill(); };
+        const good = png(mark), blank = png(() => {});
+        let said = "";
+        const after = (act) => png((p) => { said = ""; try { act(p); } catch (e) { said = e.message; } mark(p); });
+        const refused = (label, act, phrase) => {
+            eq(`${label}: the drawing goes on`, after(act), good);
+            check(`${label}: and it is said`, said.includes(phrase), said);
+        };
+
+        check("the square is told from nothing", good !== blank);
+        refused("Pop with no Push", (p) => p.Pop(), "no Push");
+        refused("a Pop too many", (p) => { p.Push(); p.Pop(); p.Pop(); }, "no Push");
+        refused("a dash of nothing", (p) => { p.LineDash = [0, 0]; }, "LineDash");
+        refused("an endless width", (p) => { p.LineWidth = Infinity; }, "LineWidth");
+        refused("a scale past any number", (p) => { p.Scale(1e200); }, "Scale");
+
+        for (const [label, ...by] of [["to nothing", 0], ["to a line", 1, 0], ["to as good as nothing", 1e-300]]) {
+            eq(`Scale ${label}, until Pop`, after((p) => {
+                p.Push(); p.Scale(...by); mark(p); p.Text("x", 5, 5); p.Pop();
+            }), good);
+            eq(`Scale ${label}: nothing refused`, said, "");
+            eq(`Scale ${label}: with no Pop, nothing more is drawn`, after((p) => p.Scale(...by)), blank);
+        }
+        eq("the path under way is not lost to it", png((p) => {
+            p.Color = "red"; p.Rectangle(5, 5, 20, 20); p.Push(); p.Scale(0); p.Pop(); p.Fill();
+        }), good);
+
+        eq("nor does one begun at no size come out at full size", after((p) => {
+            p.Push(); for (let i = 0; i < 80; i++) p.Scale(0); p.Rectangle(0, 0, 30, 30); p.Pop();
+        }), good);
+
+        /* `Color` is ours to remember, and Pop put back only what cairo knew. */
+        const read = [];
+        png((p) => {
+            const first = p.Color;
+            p.Push(); p.Color = "lime"; p.Pop();
+            read.push(p.Color === first);
+            p.Color = "blue"; p.Push(); p.Push(); p.Color = "lime"; p.Pop(); read.push(p.Color);
+            p.Color = "red"; p.Pop(); read.push(p.Color);
+        });
+        eq("Color reads what Pop put back", JSON.stringify(read), '[true,"blue","blue"]');
+        eq("a Push left open ends with the drawing", png((p) => { p.Push(); p.Scale(0); }) === blank && png(mark) === good, true);
+    }
     testSwitcherHeir() {
         /* **The page showing leaves, and another is shown.** GtkStack picks nobody:
          * the switcher was left blank, `Current` at -1 and nothing said, with the

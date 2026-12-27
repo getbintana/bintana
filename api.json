@@ -17372,7 +17372,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "",
-          "Doc": "an array of lengths, `[]` for solid",
+          "Doc": "an array of lengths, `[]` for solid. Lengths that are all 0 are refused",
           "Native": true
         },
         {
@@ -17435,7 +17435,7 @@
           "Params": 0,
           "Signature": "()",
           "Returns": "",
-          "Doc": "back to the last `Push`",
+          "Doc": "back to the last `Push`, and `Color` reads what it was then. Throws with none to go back to",
           "Native": true
         },
         {
@@ -17480,7 +17480,7 @@
           "Params": 2,
           "Signature": "(x, [y])",
           "Returns": "",
-          "Doc": "one argument scales both",
+          "Doc": "one argument scales both. By 0, nothing is drawn until the `Pop` that undoes it",
           "Native": true
         },
         {
