@@ -904,6 +904,113 @@ static JSValue http_multipart_construct(JSContext *ctx, JSValueConst new_target,
     return obj;
 }
 
+/* ------------------------------------------------- text that becomes a header */
+
+/*
+ * What libsoup will not put in a header it drops: a line on stderr with the
+ * whole value in it -- the key it was -- and the request goes out without. A
+ * key read from a file ends in a newline, and the server's 401 was the only
+ * sign. So every text on its way to a header is asked here first, and the
+ * sentence never quotes a value. A NUL is ours to see: C cut the text there.
+ */
+static bool http_header_text_ok(JSContext *ctx, const char *s, size_t len,
+                                const char *who, const char *what)
+{
+    const char *bad = memchr(s, '\0', len)                          ? "a null character"
+                    : memchr(s, '\n', len) || memchr(s, '\r', len)  ? "a line break"
+                                                                    : NULL;
+
+    if (bad)
+        bta_throw_text(ctx, "%s: %s has %s in it", who, what, bad);
+    return !bad;
+}
+
+/* The same from a value: the text, to free with JS_FreeCString, or NULL with
+ * the exception pending. */
+static const char *http_header_cstring(JSContext *ctx, JSValueConst v,
+                                       const char *who, const char *what)
+{
+    size_t      len = 0;
+    const char *s   = JS_ToCStringLen(ctx, &len, v);
+
+    if (s && !http_header_text_ok(ctx, s, len, who, what)) {
+        JS_FreeCString(ctx, s);
+        return NULL;
+    }
+    return s;
+}
+
+static bool http_header_name_ok(JSContext *ctx, const char *k, size_t len, const char *who)
+{
+    if (!len) {
+        bta_throw_text(ctx, "%s: a header has an empty name", who);
+        return false;
+    }
+    if (strlen(k) != len || strcspn(k, " \t\r\n:") != len) {
+        bta_throw_text(ctx, "%s: '%s' is not a header's name: it has a space, a colon, "
+                            "a line break or a null character in it", who, k);
+        return false;
+    }
+    return true;
+}
+
+/*
+ * An object of headers, checked and then put on `hdrs` -- or only checked, with
+ * NULL, where a client or a socket is handed the object it will send later. All
+ * of it is read before any of it is put, so a refusal leaves the message as it
+ * was.
+ */
+static bool http_headers_put(JSContext *ctx, JSValueConst h, SoupMessageHeaders *hdrs,
+                             const char *who)
+{
+    JSPropertyEnum *tab = NULL;
+    uint32_t        len = 0;
+    bool            ok  = true;
+
+    if (JS_GetOwnPropertyNames(ctx, &tab, &len, h,
+                               JS_GPN_STRING_MASK | JS_GPN_ENUM_ONLY) < 0)
+        return false;
+
+    GPtrArray *pairs = g_ptr_array_new_with_free_func(g_free);   /* name, value, ... */
+
+    for (uint32_t i = 0; ok && i < len; i++) {
+        size_t      klen = 0;
+        const char *k    = JS_AtomToCStringLen(ctx, &klen, tab[i].atom);
+
+        if (!k || !http_header_name_ok(ctx, k, klen, who)) {
+            JS_FreeCString(ctx, k);
+            ok = false;
+            break;
+        }
+
+        JSValue     v    = JS_GetProperty(ctx, h, tab[i].atom);
+        size_t      vlen = 0;
+        const char *vs   = JS_IsException(v) ? NULL : JS_ToCStringLen(ctx, &vlen, v);
+        char       *what = g_strdup_printf("the value of header '%s'", k);
+
+        if (!vs) {
+            JS_FreeValue(ctx, JS_GetException(ctx));
+            bta_throw_text(ctx, "%s: %s is not text", who, what);
+            ok = false;
+        } else if (!http_header_text_ok(ctx, vs, vlen, who, what)) {
+            ok = false;
+        } else {
+            g_ptr_array_add(pairs, g_strdup(k));
+            g_ptr_array_add(pairs, g_strdup(vs));
+        }
+        g_free(what);
+        JS_FreeCString(ctx, vs);
+        JS_FreeCString(ctx, k);
+        JS_FreeValue(ctx, v);
+    }
+    JS_FreePropertyEnum(ctx, tab, len);
+
+    for (guint i = 0; ok && hdrs && i + 1 < pairs->len; i += 2)
+        soup_message_headers_replace(hdrs, pairs->pdata[i], pairs->pdata[i + 1]);
+    g_ptr_array_unref(pairs);
+    return ok;
+}
+
 static JSValue http_multipart_field(JSContext *ctx, JSValueConst this_val,
                                     int argc, JSValueConst *argv)
 {
@@ -915,8 +1022,8 @@ static JSValue http_multipart_field(JSContext *ctx, JSValueConst this_val,
         return JS_ThrowTypeError(ctx, "Field: not a Multipart");
     if (argc < 2)
         return JS_ThrowTypeError(ctx, "Field(name, value) needs both");
-    name = JS_ToCString(ctx, argv[0]);
-    value = JS_ToCString(ctx, argv[1]);
+    name = http_header_cstring(ctx, argv[0], "Multipart.Field", "the name");
+    value = name ? JS_ToCString(ctx, argv[1]) : NULL;
     if (!name || !value) {
         if (name)
             JS_FreeCString(ctx, name);
@@ -948,8 +1055,8 @@ static JSValue http_multipart_file(JSContext *ctx, JSValueConst this_val,
         return JS_ThrowTypeError(ctx, "File: not a Multipart");
     if (argc < 3)
         return JS_ThrowTypeError(ctx, "File(name, filename, body, [contentType]) needs three");
-    name = JS_ToCString(ctx, argv[0]);
-    filename = JS_ToCString(ctx, argv[1]);
+    name = http_header_cstring(ctx, argv[0], "Multipart.File", "the name");
+    filename = name ? http_header_cstring(ctx, argv[1], "Multipart.File", "the file name") : NULL;
     if (!name || !filename) {
         if (name)
             JS_FreeCString(ctx, name);
@@ -974,7 +1081,7 @@ static JSValue http_multipart_file(JSContext *ctx, JSValueConst this_val,
         len = text_len;
     }
     if (argc > 3 && !JS_IsUndefined(argv[3]) && !JS_IsNull(argv[3])) {
-        const char *cs = JS_ToCString(ctx, argv[3]);
+        const char *cs = http_header_cstring(ctx, argv[3], "Multipart.File", "the content type");
 
         /* A failed conversion leaves its exception pending: report that. */
         if (!cs) {
@@ -1132,44 +1239,12 @@ static bool http_apply_headers(JSContext *ctx, SoupMessage *msg, HttpClientData 
             return false;
         }
 
-        JSPropertyEnum *tab = NULL;
-        uint32_t        len = 0;
+        bool put = http_headers_put(ctx, h, hdrs, who);
 
-        if (JS_GetOwnPropertyNames(ctx, &tab, &len, (JSValue)h,
-                                   JS_GPN_STRING_MASK | JS_GPN_ENUM_ONLY) == 0) {
-            for (uint32_t i = 0; i < len; i++) {
-                const char *k = JS_AtomToCString(ctx, tab[i].atom);
-                JSValue     v = JS_GetProperty(ctx, h, tab[i].atom);
-                const char *vs = JS_ToCString(ctx, v);
-
-                /*
-                 * A header whose value cannot become text is a refusal: the
-                 * entry used to be skipped with the conversion's exception still
-                 * pending, so the request went out without the header and the
-                 * error surfaced on whoever asked next.
-                 */
-                if (!vs) {
-                    JS_ThrowTypeError(ctx, "%s: the value of header '%s' is "
-                                           "not text", who, k ? k : "?");
-                    if (k)
-                        JS_FreeCString(ctx, k);
-                    JS_FreeValue(ctx, v);
-                    JS_FreePropertyEnum(ctx, tab, len);
-                    if (owned)
-                        JS_FreeValue(ctx, h);
-                    return false;
-                }
-                if (k)
-                    soup_message_headers_replace(hdrs, k, vs);
-                if (k)
-                    JS_FreeCString(ctx, k);
-                JS_FreeCString(ctx, vs);
-                JS_FreeValue(ctx, v);
-            }
-            JS_FreePropertyEnum(ctx, tab, len);
-        }
         if (owned)
             JS_FreeValue(ctx, h);
+        if (!put)
+            return false;
     }
     return true;
 }
@@ -1193,7 +1268,7 @@ static bool http_body_bytes(JSContext *ctx, JSValueConst body, JSValueConst opts
         JSValue cv = JS_GetPropertyStr(ctx, opts, "ContentType");
 
         if (!JS_IsUndefined(cv) && !JS_IsNull(cv)) {
-            const char *cs = JS_ToCString(ctx, cv);
+            const char *cs = http_header_cstring(ctx, cv, who, "ContentType");
 
             /* A failed conversion leaves its exception pending: report that. */
             if (!cs) {
@@ -2521,6 +2596,8 @@ static JSValue http_client_set_headers(JSContext *ctx, JSValueConst this_val, JS
     }
     if (!JS_IsObject(v) || JS_IsArray(v) || JS_IsFunction(ctx, v))
         return JS_ThrowTypeError(ctx, "Headers must be an object");
+    if (!http_headers_put(ctx, v, NULL, "Http.Client"))
+        return JS_EXCEPTION;
     JS_FreeValue(ctx, c->headers);
     c->headers = JS_DupValue(ctx, v);
     return JS_UNDEFINED;
@@ -2634,7 +2711,7 @@ static JSValue http_client_set_language(JSContext *ctx, JSValueConst this_val, J
         http_client_apply_session(c);
         return JS_UNDEFINED;
     }
-    s = JS_ToCString(ctx, v);
+    s = http_header_cstring(ctx, v, "Http.Client", "Language");
     if (!s)
         return JS_EXCEPTION;
     g_free(c->language);
@@ -2775,7 +2852,7 @@ static JSValue http_client_set_user_agent(JSContext *ctx, JSValueConst this_val,
         http_client_apply_session(c);
         return JS_UNDEFINED;
     }
-    s = JS_ToCString(ctx, v);
+    s = http_header_cstring(ctx, v, "Http.Client", "UserAgent");
     if (!s)
         return JS_EXCEPTION;
     g_free(c->user_agent);
@@ -4288,7 +4365,8 @@ static const JSCFunctionListEntry http_client_props[] = {
      */
     JS_CGETSET_DEF("BaseUrl",         http_client_get_baseurl, http_client_set_baseurl),
     /* Headers
-     *   sent with every request this client makes — an API key, an `Accept`
+     *   sent with every request this client makes — an API key, an `Accept`.
+     *   A name or a value a header cannot carry is refused here
      */
     JS_CGETSET_DEF("Headers",         http_client_get_headers, http_client_set_headers),
     /* Timeout
@@ -4547,7 +4625,10 @@ static JSValue http_client_new(JSContext *ctx, int max_conns, int max_per_host,
  * option unset, where the matching setters refuse -- one object, two answers
  * for the same bad value. Empty text means "send none", which is what the
  * setters mean by it too. */
-static bool http_text_opt(JSContext *ctx, JSValueConst opts, const char *key, char **out)
+/* `header` names the class when the option goes out as a header, and is NULL
+ * when it does not. */
+static bool http_text_opt(JSContext *ctx, JSValueConst opts, const char *key,
+                          const char *header, char **out)
 {
     JSValue v;
     const char *cs;
@@ -4559,7 +4640,7 @@ static bool http_text_opt(JSContext *ctx, JSValueConst opts, const char *key, ch
         JS_FreeValue(ctx, v);
         return true;
     }
-    cs = JS_ToCString(ctx, v);
+    cs = header ? http_header_cstring(ctx, v, header, key) : JS_ToCString(ctx, v);
     JS_FreeValue(ctx, v);
     if (!cs)
         return false;
@@ -4605,7 +4686,7 @@ static JSValue js_http_client(JSContext *ctx, JSValueConst this_val,
      * before either session exists. */
     char *socket_path = NULL;
 
-    if (JS_IsObject(opts) && !http_text_opt(ctx, opts, "SocketPath", &socket_path))
+    if (JS_IsObject(opts) && !http_text_opt(ctx, opts, "SocketPath", NULL, &socket_path))
         return JS_EXCEPTION;
     if (socket_path && !socket_path[0])
         g_clear_pointer(&socket_path, g_free);
@@ -4632,7 +4713,7 @@ static JSValue js_http_client(JSContext *ctx, JSValueConst this_val,
     HttpClientData *c = http_client_data(obj);
 
     if (JS_IsObject(opts)) {
-        if (!http_text_opt(ctx, opts, "BaseUrl", &c->base_url)) {
+        if (!http_text_opt(ctx, opts, "BaseUrl", NULL, &c->base_url)) {
             JS_FreeValue(ctx, obj);
             return JS_EXCEPTION;
         }
@@ -4644,6 +4725,11 @@ static JSValue js_http_client(JSContext *ctx, JSValueConst this_val,
                 JS_FreeValue(ctx, h);
                 JS_FreeValue(ctx, obj);
                 return JS_ThrowTypeError(ctx, "Http.Client: Headers must be an object");
+            }
+            if (!http_headers_put(ctx, h, NULL, "Http.Client")) {
+                JS_FreeValue(ctx, h);
+                JS_FreeValue(ctx, obj);
+                return JS_EXCEPTION;
             }
             c->headers = JS_DupValue(ctx, h);
         }
@@ -4667,7 +4753,7 @@ static JSValue js_http_client(JSContext *ctx, JSValueConst this_val,
         c->follow = http_bool_opt(ctx, opts, "FollowRedirects", true, &present);
         c->http1  = http_bool_opt(ctx, opts, "Http1", false, &present);
 
-        if (!http_text_opt(ctx, opts, "Language", &c->language)) {
+        if (!http_text_opt(ctx, opts, "Language", "Http.Client", &c->language)) {
             JS_FreeValue(ctx, obj);
             return JS_EXCEPTION;
         }
@@ -4729,7 +4815,7 @@ static JSValue js_http_client(JSContext *ctx, JSValueConst this_val,
         }
         JS_FreeValue(ctx, lv);
 
-        if (!http_text_opt(ctx, opts, "UserAgent", &c->user_agent)) {
+        if (!http_text_opt(ctx, opts, "UserAgent", "Http.Client", &c->user_agent)) {
             JS_FreeValue(ctx, obj);
             return JS_EXCEPTION;
         }
@@ -5573,24 +5659,12 @@ static JSValue websocket_open(JSContext *ctx, JSValueConst this_val,
         return JS_ThrowPlainError(ctx, "WebSocket.Open: cannot make a session");
     }
     if (JS_IsObject(w->headers)) {
-        JSPropertyEnum *props = NULL;
-        uint32_t        n = 0;
-        SoupMessageHeaders *h = soup_message_get_request_headers(w->msg);
-
-        if (JS_GetOwnPropertyNames(ctx, &props, &n, w->headers,
-                                   JS_GPN_STRING_MASK | JS_GPN_ENUM_ONLY) >= 0) {
-            for (uint32_t i = 0; i < n; i++) {
-                const char *key = JS_AtomToCString(ctx, props[i].atom);
-                JSValue v = JS_GetPropertyStr(ctx, w->headers, key ? key : "");
-                const char *value = JS_IsException(v) ? NULL : JS_ToCString(ctx, v);
-
-                if (key && value)
-                    soup_message_headers_append(h, key, value);
-                JS_FreeValue(ctx, v);
-                JS_FreeCString(ctx, value);
-                JS_FreeCString(ctx, key);
-            }
-            JS_FreePropertyEnum(ctx, props, n);
+        /* Asked when it was given, and it is the program's object since. */
+        if (!http_headers_put(ctx, w->headers, soup_message_get_request_headers(w->msg),
+                              "WebSocket.Open")) {
+            g_clear_object(&w->session);
+            g_clear_object(&w->msg);
+            return JS_EXCEPTION;
         }
         http_guard_cookie(w->msg);
     }
@@ -5857,7 +5931,8 @@ static JSValue websocket_construct(JSContext *ctx, JSValueConst new_target,
                     JS_ThrowTypeError(ctx, "WebSocket.%s: expected text", key);
                     goto bad;
                 }
-                const char *s = JS_ToCString(ctx, v);
+                const char *s = !strcmp(key, "Url") ? JS_ToCString(ctx, v)
+                                                    : http_header_cstring(ctx, v, "WebSocket", key);
                 if (!s) goto bad;
                 if (!strcmp(key, "Url")) { g_free(w->url); w->url = g_strdup(s); }
                 else                     { g_free(w->origin); w->origin = g_strdup(s); }
@@ -5867,6 +5942,8 @@ static JSValue websocket_construct(JSContext *ctx, JSValueConst new_target,
                     JS_ThrowTypeError(ctx, "WebSocket.Headers: expected an object");
                     goto bad;
                 }
+                if (!http_headers_put(ctx, v, NULL, "WebSocket"))
+                    goto bad;
                 JS_FreeValue(ctx, w->headers);
                 w->headers = JS_DupValue(ctx, v);
             } else if (!strcmp(key, "MaxSize")) {
@@ -5896,7 +5973,7 @@ static JSValue websocket_construct(JSContext *ctx, JSValueConst new_target,
                         JS_ThrowTypeError(ctx, "WebSocket.Protocols: every entry is text");
                         goto bad;
                     }
-                    const char *s = JS_ToCString(ctx, item);
+                    const char *s = http_header_cstring(ctx, item, "WebSocket", "a protocol");
                     JS_FreeValue(ctx, item);
                     if (!s) goto bad;
                     w->protocols[p] = g_strdup(s);
@@ -6629,41 +6706,13 @@ static JSValue http_request_answer(JSContext *ctx, JSValueConst this_val,
                 g_free(ctype_free);
                 return JS_ThrowTypeError(ctx, "Answer: Headers must be an object");
             }
-            SoupMessageHeaders *rh =
-                soup_server_message_get_response_headers(r->msg);
-            JSPropertyEnum *tab = NULL;
-            uint32_t        len = 0;
-
-            if (JS_GetOwnPropertyNames(ctx, &tab, &len, (JSValue)hv,
-                                       JS_GPN_STRING_MASK | JS_GPN_ENUM_ONLY) == 0) {
-                for (uint32_t i = 0; i < len; i++) {
-                    const char *k = JS_AtomToCString(ctx, tab[i].atom);
-                    JSValue     vv = JS_GetProperty(ctx, hv, tab[i].atom);
-                    const char *vs = JS_ToCString(ctx, vv);
-
-                    /* Same as the request's: a value that cannot become text is
-                     * a refusal and not a header nobody sees. */
-                    if (!vs) {
-                        JS_ThrowTypeError(ctx, "Answer: the value of header "
-                                               "'%s' is not text", k ? k : "?");
-                        if (k)
-                            JS_FreeCString(ctx, k);
-                        JS_FreeValue(ctx, vv);
-                        JS_FreePropertyEnum(ctx, tab, len);
-                        JS_FreeValue(ctx, hv);
-                        if (b)
-                            g_bytes_unref(b);
-                        g_free(ctype_free);
-                        return JS_EXCEPTION;
-                    }
-                    if (k)
-                        soup_message_headers_replace(rh, k, vs);
-                    if (k)
-                        JS_FreeCString(ctx, k);
-                    JS_FreeCString(ctx, vs);
-                    JS_FreeValue(ctx, vv);
-                }
-                JS_FreePropertyEnum(ctx, tab, len);
+            if (!http_headers_put(ctx, hv, soup_server_message_get_response_headers(r->msg),
+                                  "Answer")) {
+                JS_FreeValue(ctx, hv);
+                if (b)
+                    g_bytes_unref(b);
+                g_free(ctype_free);
+                return JS_EXCEPTION;
             }
         }
         JS_FreeValue(ctx, hv);
@@ -7265,7 +7314,7 @@ static JSValue http_server_set_name(JSContext *ctx, JSValueConst this_val, JSVal
         s->server_name = NULL;
         return JS_UNDEFINED;
     }
-    n = JS_ToCString(ctx, v);
+    n = http_header_cstring(ctx, v, "Http.Server", "ServerName");
     if (!n)
         return JS_EXCEPTION;
     g_free(s->server_name);
@@ -7457,7 +7506,7 @@ static bool http_server_parse_auth(JSContext *ctx, JSValueConst v, const char *w
         JS_FreeValue(ctx, uv);
         return false;
     }
-    rs = JS_ToCString(ctx, rv);
+    rs = http_header_cstring(ctx, rv, who, "the Realm");
     JS_FreeValue(ctx, rv);
     if (!rs) {
         JS_FreeValue(ctx, uv);
@@ -8279,12 +8328,12 @@ static JSValue js_http_server(JSContext *ctx, JSValueConst this_val,
         }
         JS_FreeValue(ctx, hv);
 
-        if (!http_text_opt(ctx, opts, "ServerName", &s->server_name)) {
+        if (!http_text_opt(ctx, opts, "ServerName", "Http.Server", &s->server_name)) {
             JS_FreeValue(ctx, obj);
             return JS_EXCEPTION;
         }
 
-        if (!http_text_opt(ctx, opts, "SocketPath", &s->unix_path)) {
+        if (!http_text_opt(ctx, opts, "SocketPath", NULL, &s->unix_path)) {
             JS_FreeValue(ctx, obj);
             return JS_EXCEPTION;
         }

@@ -853,3 +853,8 @@ each rule below; read it before changing a level.
 - **A `WebSocket` lets go of its connection before `OnClosed` runs**, or the `Open` in that
   handler is undone by the letting go. After `OnError` it asks `closed` again: the handler may
   be connecting already, and the `OnClosed` that follows is not that connection's.
+- **libsoup drops a header it does not like and prints the value**: a line break in it, a
+  space or a colon in the name, and `replace` has already taken the good one out. A key read
+  from a file ended in a newline and the only sign was a 401. Every text on its way to a
+  header goes through `http_header_cstring` or `http_headers_put`, which refuse it without
+  quoting the value and put nothing until all of it is read (`HttpHeaderText`).

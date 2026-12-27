@@ -21396,7 +21396,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "",
-          "Doc": "sent with every request this client makes — an API key, an `Accept`",
+          "Doc": "sent with every request this client makes — an API key, an `Accept`. A name or a value a header cannot carry is refused here",
           "Native": true
         },
         {

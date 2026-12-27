@@ -864,6 +864,7 @@ const TESTS = [
     "HttpServerSwap",
     /* Async: a handler that answers and then stops its own server -- the shape
      * of every `/shutdown` endpoint. */
+    "HttpHeaderText",
     "HttpServerStop",
     "HttpServerStopOther",
     "AbsoluteSources",
@@ -35849,6 +35850,108 @@ class F extends Form {
                 done();
             }, (e) => done(`second request errored: ${e.Message}`));
         }, (e) => done(`first request errored: ${e.Message}`));
+    }
+
+    /*
+     * What a header cannot carry is refused where it is written, on every road
+     * by which text becomes one. libsoup dropped the header and said so on
+     * stderr, with the key in the line; a NUL cut the value there.
+     */
+    testHttpHeaderText() {
+        let srv = null;
+        try { srv = Http.Server({ Port: 0 }); } catch (e) { return; }   /* no libsoup */
+
+        const NL = "\n", secret = "s3cret" + NL;
+        const key = { Headers: { "X-Key": secret } };
+        const value = "the value of header 'X-Key' has a line break in it";
+        const url = "http://127.0.0.1:1/";
+        const none = () => {};
+
+        eq("a value that ends in a newline is refused",
+           refusal(() => Http.Get(url, key, none)), `Http.Get: ${value}`);
+        eq("...the sentence does not carry the value",
+           refusal(() => Http.Get(url, key, none)).includes("s3cret"), false);
+        eq("...a carriage return is one too",
+           refusal(() => Http.Get(url, { Headers: { "X-Key": "a\r\nX-Evil: 1" } }, none)),
+           `Http.Get: ${value}`);
+        eq("...and a null character is another",
+           refusal(() => Http.Get(url, { Headers: { "X-Key": "ab\u0000c" } }, none)),
+           "Http.Get: the value of header 'X-Key' has a null character in it");
+        for (const name of ["X Key", "X-Key:", "X-Key" + NL, "X\u0000Key"])
+            check(`${JSON.stringify(name)} is no header's name`,
+                  refusal(() => Http.Get(url, { Headers: { [name]: "a" } }, none))
+                      .includes("is not a header's name"));
+        eq("...nor is nothing", refusal(() => Http.Get(url, { Headers: { "": "a" } }, none)),
+           "Http.Get: a header has an empty name");
+        eq("ContentType is held to it",
+           refusal(() => Http.Post(url, "x", { ContentType: "text/x" + NL }, none)),
+           "Http.Post: ContentType has a line break in it");
+
+        eq("a client refuses it when it is made", refusal(() => Http.Client(key)),
+           `Http.Client: ${value}`);
+        const client = Http.Client();
+        eq("...and when it is assigned", refusal(() => { client.Headers = key.Headers; }),
+           `Http.Client: ${value}`);
+        for (const name of ["UserAgent", "Language"]) {
+            const says = `Http.Client: ${name} has a line break in it`;
+            eq(`${name} too`, refusal(() => { client[name] = "es" + NL; }), says);
+            eq(`...as an option`, refusal(() => Http.Client({ [name]: "es" + NL })), says);
+        }
+        const mine = { "X-Key": "good" };
+        client.Headers = mine;
+        mine["X-Key"] = secret;
+        check("an object changed after it was given is refused by the request",
+              refusal(() => client.Get(url, none)).endsWith(value));
+
+        eq("a WebSocket's Headers", refusal(() => new WebSocket(key)), `WebSocket: ${value}`);
+        eq("...its Origin", refusal(() => new WebSocket({ Origin: "http://a" + NL })),
+           "WebSocket: Origin has a line break in it");
+        eq("...its Protocols", refusal(() => new WebSocket({ Protocols: ["a" + NL] })),
+           "WebSocket: a protocol has a line break in it");
+        const late = { "X-Key": "good" };
+        const ws = new WebSocket({ Url: "ws://127.0.0.1:1/", Headers: late });
+        late["X-Key"] = secret;
+        eq("...and at Open, changed since", refusal(() => ws.Open()), `WebSocket.Open: ${value}`);
+        eq("...which leaves it closed", ws.State, "Closed");
+
+        const form = new Multipart();
+        eq("a Multipart's names", refusal(() => form.Field("a" + NL, "b")),
+           "Multipart.Field: the name has a line break in it");
+        eq("...its file names", refusal(() => form.File("a", "b" + NL, "c")),
+           "Multipart.File: the file name has a line break in it");
+        eq("...and its types", refusal(() => form.File("a", "b", "c", "text/x" + NL)),
+           "Multipart.File: the content type has a line break in it");
+        eq("...with nothing added", form.Length, 0);
+        form.Field("a", "two" + NL + "lines");
+        eq("...while a field's value is a body, and takes any text", form.Length, 1);
+
+        eq("a server's name", refusal(() => { srv.ServerName = "a" + NL; }),
+           "Http.Server: ServerName has a line break in it");
+        check("...and its realm",
+              refusal(() => { srv.Auth = { Realm: "a" + NL, Users: { a: "b" } }; })
+                  .endsWith("the Realm has a line break in it"));
+
+        /* The round trip: a refused answer leaves none of its headers behind,
+         * and what a header can carry arrives. */
+        let said = null;
+        srv.Request = (req) => {
+            said = refusal(() => req.Answer(200, "x", { Headers: { "X-First": "1", "X-Out": secret } }));
+            req.Answer(200, req.Headers["x-key"]);
+        };
+        srv.Start();
+        owe("HttpHeaderText");
+        const done = (why) => {
+            srv.Stop();
+            paid("HttpHeaderText");
+            if (why) failures.push(why);
+        };
+        Http.Get(srv.Url, { Timeout: LOOPBACK, Headers: { "X-Key": "a\tb ñ €" } }, (r) => {
+            eq("Answer refuses it", said,
+               "Answer: the value of header 'X-Out' has a line break in it");
+            eq("...having put none of the others", r.Headers["x-first"], undefined);
+            eq("a tab and letters beyond ASCII still arrive", r.Body.ToText(), "a\tb ñ €");
+            done();
+        }, (e) => done(`the header round trip failed: ${e.Message}`));
     }
 
     /*
