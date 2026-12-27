@@ -14774,7 +14774,7 @@
           "Params": 2,
           "Signature": "(date, days)",
           "Returns": "string",
-          "Doc": "the date `days` later. `days` may be negative, and it **refuses to leave the calendar** rather than answering something impossible",
+          "Doc": "the date `days` later. `days` may be negative, and it **refuses to leave the calendar** rather than answering something impossible. A whole number: `undefined`, an empty text or a fraction throws",
           "Native": true
         },
         {
@@ -14800,7 +14800,7 @@
           "Kind": "Method",
           "Params": 1,
           "Signature": "(date)",
-          "Returns": "number",
+          "Returns": "string",
           "Doc": "`\"Monday\"` … `\"Sunday\"` — **a key to test against, never text to show**",
           "Native": true
         }
@@ -14842,7 +14842,7 @@
           "Params": 2,
           "Signature": "(decimals, [how])",
           "Returns": "Decimal",
-          "Doc": "`\"Away\"` (the default — the half goes away from zero, which is what an invoice does), `\"Even\"` (banker's), `\"Zero\"`, `\"Up\"`, `\"Down\"`",
+          "Doc": "`\"Away\"` (the default — the half goes away from zero, which is what an invoice does), `\"Even\"` (banker's), `\"Zero\"`, `\"Up\"`, `\"Down\"`. `decimals` is a whole number, and anything else throws",
           "Native": true
         },
         {
@@ -16182,7 +16182,7 @@
           "Params": 1,
           "Signature": "(v)",
           "Returns": "string",
-          "Doc": "the MD5 digest. Old and broken for anything adversarial; fine for a cache key or an etag somebody else chose. `v` is text (hashed as its UTF-8) or a [`Bytes`](docs/llm/library.md#bytes) (hashed as the bytes it is)",
+          "Doc": "the MD5 digest. Old and broken for anything adversarial; fine for a cache key or an etag somebody else chose. `v` is text (hashed as its UTF-8) or a [`Bytes`](docs/llm/library.md#bytes) (hashed as the bytes it is), and **nothing else**: `undefined` or a number throws, in the four",
           "Native": true
         },
         {
@@ -16883,7 +16883,7 @@
           "Params": 3,
           "Signature": "(one, many, n, ...args)",
           "Returns": "string",
-          "Doc": "the form `n` takes **by the catalogue's own rule** — which is not *one or many* in every language, and is why this is not an `if` you write yourself. `n` also fills `{0}`",
+          "Doc": "the form `n` takes **by the catalogue's own rule** — which is not *one or many* in every language, and is why this is not an `if` you write yourself. `n` also fills `{0}`. A fraction takes the plural, and `{0}` is all of it, spelled as `Locale.Text` spells a number. What is no number throws",
           "Native": true
         },
         {
@@ -19692,7 +19692,7 @@
           "Params": 2,
           "Signature": "(time, minutes)",
           "Returns": "string",
-          "Doc": "`minutes` may be negative, and it **wraps at midnight**, because a time of day has no day to fall off",
+          "Doc": "`minutes` may be negative, and it **wraps at midnight**, because a time of day has no day to fall off. `0.5` is thirty seconds; what is no number, `undefined` or an empty text, throws",
           "Native": true
         },
         {

@@ -982,20 +982,32 @@ static JSValue js_locale_context(JSContext *ctx, JSValueConst this_val,
  *
  * `n` fills `{0}` without being passed twice, and anything after it fills
  * `{1}` onwards.
+ *
+ * **A fraction takes the form of two**, and is written whole: gettext's rules are
+ * about integers, `1.5` was cut to 1 and read "1 hour", and two is the form a
+ * fraction goes with in English, Spanish and the Slavic languages alike.
  */
 static JSValue js_locale_plural(JSContext *ctx, JSValueConst this_val,
                                 int argc, JSValueConst *argv)
 {
     const char *one  = argc > 0 ? JS_ToCString(ctx, argv[0]) : NULL;
     const char *many = argc > 1 ? JS_ToCString(ctx, argv[1]) : NULL;
-    int64_t     n    = 0;
+    double      said = 0;
 
-    if (!one || !many || argc < 3 || JS_ToInt64(ctx, &n, argv[2]) < 0) {
+    if (!one || !many || argc < 3) {
         JS_FreeCString(ctx, one);
         JS_FreeCString(ctx, many);
         return JS_ThrowTypeError(ctx,
             "Locale.Plural(one, many, n, ...) expects two texts and a number");
     }
+    if (!bta_to_amount(ctx, argv[2], "Locale.Plural: n", &said)) {
+        JS_FreeCString(ctx, one);
+        JS_FreeCString(ctx, many);
+        return JS_EXCEPTION;
+    }
+
+    bool    whole = said == floor(said) && fabs(said) < 9007199254740992.0;
+    int64_t n     = whole ? (int64_t)said : 2;
 
     const char *found = lookup_form(NULL, one, plural_index((long)n));
     /* No catalogue: English's rule over the two the caller wrote, which is the
@@ -1005,7 +1017,7 @@ static JSValue js_locale_plural(JSContext *ctx, JSValueConst this_val,
 
     /* n as {0}, then the caller's own arguments. */
     JSValue *args = g_new0(JSValue, (size_t)argc - 2);
-    args[0] = JS_NewInt64(ctx, n);
+    args[0] = whole ? JS_NewInt64(ctx, n) : JS_DupValue(ctx, argv[2]);
     for (int i = 3; i < argc; i++)
         args[i - 2] = JS_DupValue(ctx, argv[i]);
 
@@ -2790,7 +2802,9 @@ static const JSCFunctionListEntry locale_props[] = {
     /* Plural(one, many, n, ...args) -> string
      *   the form `n` takes **by the catalogue's own rule** — which is not
      *   *one or many* in every language, and is why this is not an `if` you
-     *   write yourself. `n` also fills `{0}`
+     *   write yourself. `n` also fills `{0}`. A fraction takes the plural, and
+     *   `{0}` is all of it, spelled as `Locale.Text` spells a number. What is
+     *   no number throws
      */
     JS_CFUNC_DEF("Plural",  3, js_locale_plural),
     /* Context(ctxt, msgid, ...args) -> string

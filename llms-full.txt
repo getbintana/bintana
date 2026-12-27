@@ -3117,6 +3117,11 @@ goes in that object**, not on the global object. The symbol pass still reads
 the block's classes and prototype assignments, so `Widget.Members` keeps
 their `Doc`; it no longer reports the block's plain functions, which are
 not members.
+- **`bta_to_int` takes `null`, `""` and `true` for 0, 0 and 1**, and cuts a fraction,
+  because a property has always been assigned that way. An argument somebody computed
+  goes through `bta_to_whole`, or `bta_to_amount` where a fraction means something:
+  `Day.Add(date, undefined)` was the same date and `Decimal.Round("abc")` rounded to
+  units.
 
 ---
 

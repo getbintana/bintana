@@ -661,7 +661,7 @@ static JSValue dec_construct(JSContext *ctx, JSValueConst new_target,
      * means by rounding money; `Round` is where another rule is asked for. */
     if (argc > 1 && !JS_IsUndefined(argv[1])) {
         int32_t want = 0;
-        if (JS_ToInt32(ctx, &want, argv[1]))
+        if (!bta_to_whole(ctx, argv[1], "Decimal(value, decimals): decimals", &want))
             return JS_EXCEPTION;
         if (!dec_at_scale(ctx, &v, want, DEC_AWAY))
             return JS_EXCEPTION;
@@ -844,8 +844,10 @@ static JSValue dec_round(JSContext *ctx, JSValueConst this_val,
         return JS_ThrowTypeError(ctx, "not a Decimal");
 
     int32_t want = 0;
-    if (argc < 1 || JS_ToInt32(ctx, &want, argv[0]))
+    if (argc < 1)
         return JS_ThrowTypeError(ctx, "Decimal.Round(decimals, [how]) needs a number");
+    if (!bta_to_whole(ctx, argv[0], "Decimal.Round: decimals", &want))
+        return JS_EXCEPTION;
 
     DecRound how = DEC_AWAY;
     if (argc > 1 && !JS_IsUndefined(argv[1]) && !dec_round_named(ctx, argv[1], &how))
@@ -905,7 +907,7 @@ static JSValue dec_split(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
 
     int32_t parts = 0;
-    if (JS_ToInt32(ctx, &parts, argv[1]))
+    if (!bta_to_whole(ctx, argv[1], "Decimal.Split: parts", &parts))
         return JS_EXCEPTION;
     if (parts < 1)
         return JS_ThrowRangeError(ctx, "Decimal.Split: %d is not a number of parts",
@@ -1059,7 +1061,8 @@ static const JSCFunctionListEntry dec_proto_funcs[] = {
     JS_CFUNC_DEF("toJSON",   0, dec_to_json),
     /* Round(decimals, [how]) -> Decimal
      *   `"Away"` (the default — the half goes away from zero, which is what
-     *   an invoice does), `"Even"` (banker's), `"Zero"`, `"Up"`, `"Down"`
+     *   an invoice does), `"Even"` (banker's), `"Zero"`, `"Up"`, `"Down"`.
+     *   `decimals` is a whole number, and anything else throws
      */
     JS_CFUNC_DEF("Round",    2, dec_round),
     /* Trim() -> Decimal

@@ -6573,6 +6573,9 @@ enum { HASH_MD5, HASH_SHA1, HASH_SHA256, HASH_SHA512 };   /* HASHES' own order *
  * become text first (`JSON.stringify`, a `Decimal`'s own digits), and that is
  * the caller's decision because the encoding is part of what was hashed.
  */
+static const uint8_t *hmac_input(JSContext *ctx, JSValueConst v, const char *who,
+                                 const char *what, size_t *len, const char **text);
+
 static JSValue sys_hash_text(JSContext *ctx, JSValueConst this_val,
                              int argc, JSValueConst *argv, int magic)
 {
@@ -6582,16 +6585,16 @@ static JSValue sys_hash_text(JSContext *ctx, JSValueConst this_val,
     /* A `Bytes` is hashed as the bytes it is -- which is the case a checksum
      * is *for*, and the one that had no answer at all before there was a value
      * to carry a file in. Text is still text, hashed as its UTF-8. */
+    char           who[32];
     size_t         len   = 0;
-    const uint8_t *bytes = bta_bytes_get(argv[0], &len);
     const char    *text  = NULL;
 
-    if (!bytes) {
-        text = JS_ToCStringLen(ctx, &len, argv[0]);
-        if (!text)
-            return JS_EXCEPTION;
-        bytes = (const uint8_t *)text;
-    }
+    g_snprintf(who, sizeof who, "Hash.%s", HASHES[magic].name);
+
+    const uint8_t *bytes = hmac_input(ctx, argv[0], who, "value", &len, &text);
+
+    if (!bytes)
+        return JS_EXCEPTION;
 
     char *hex = g_compute_checksum_for_data(HASHES[magic].type,
                                             (const guchar *)bytes, len);
@@ -6620,7 +6623,8 @@ static const JSCFunctionListEntry hash_props[] = {
      *   the MD5 digest. Old and broken for anything adversarial; fine for a
      *   cache key or an etag somebody else chose. `v` is text (hashed as its
      *   UTF-8) or a [`Bytes`](docs/llm/library.md#bytes) (hashed as the bytes
-     *   it is)
+     *   it is), and **nothing else**: `undefined` or a number throws, in the
+     *   four
      */
     JS_CFUNC_MAGIC_DEF("Md5",    1, sys_hash_text, HASH_MD5),
     /* Sha1(v) -> string
@@ -6680,12 +6684,11 @@ static int hash_kind(JSContext *ctx, JSValueConst v, const char *who)
 }
 
 /*
- * A key or a message for `Hmac`: text (its UTF-8) or `Bytes`, and nothing else.
+ * What a digest is taken of: text (its UTF-8) or `Bytes`, and nothing else.
  *
- * `Hash.Sha256(v)` takes anything `JS_ToCString` will convert, which is a
- * leniency a checksum can afford and a signature cannot: `Hmac(secret, undefined)`
- * would sign the word "undefined" and the caller would have a valid-looking
- * signature of nothing. Here a number or a missing argument is a refusal.
+ * Converting would answer the digest of the word "undefined" -- a valid-looking
+ * checksum, or signature, of nothing. A number is a refusal too: which text it
+ * is written as is part of what is hashed, and the caller's to say.
  * The returned pointer is borrowed -- from the `Bytes`, or from `*text`, which
  * the caller frees with `JS_FreeCString` when it is not NULL.
  */

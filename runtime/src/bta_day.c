@@ -164,7 +164,7 @@ static JSValue js_day_add(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
 
     int32_t days;
-    if (JS_ToInt32(ctx, &days, argv[1]))
+    if (!bta_to_whole(ctx, argv[1], "Day.Add: days", &days))
         return JS_EXCEPTION;
 
     /*
@@ -378,14 +378,12 @@ static JSValue js_time_add(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
 
     double minutes;
-    if (JS_ToFloat64(ctx, &minutes, argv[1]))
+    if (!bta_to_amount(ctx, argv[1], "Time.Add: minutes", &minutes))
         return JS_EXCEPTION;
-    if (!isfinite(minutes))
-        return JS_ThrowRangeError(ctx, "Time.Add: %g is not a number of minutes",
-                                  minutes);
 
-    long long moved = (long long)at + (long long)(minutes * 60);
+    /* Within the day before it is an integer: 1e300 is past any there is. */
     long long day   = 24 * 3600;
+    long long moved = (long long)at + (long long)(fmod(minutes, 24 * 60) * 60);
 
     moved %= day;
     if (moved < 0)
@@ -426,7 +424,8 @@ static JSValue js_time_seconds(JSContext *ctx, JSValueConst this_val,
 static const JSCFunctionListEntry time_props[] = {
     /* Add(time, minutes) -> string
      *   `minutes` may be negative, and it **wraps at midnight**, because a
-     *   time of day has no day to fall off
+     *   time of day has no day to fall off. `0.5` is thirty seconds; what is
+     *   no number, `undefined` or an empty text, throws
      */
     JS_CFUNC_DEF("Add",     2, js_time_add),
     /* Between(from, to) -> number
@@ -447,14 +446,15 @@ static const JSCFunctionListEntry time_props[] = {
 static const JSCFunctionListEntry day_props[] = {
     /* Add(date, days) -> string
      *   the date `days` later. `days` may be negative, and it **refuses to
-     *   leave the calendar** rather than answering something impossible
+     *   leave the calendar** rather than answering something impossible. A
+     *   whole number: `undefined`, an empty text or a fraction throws
      */
     JS_CFUNC_DEF("Add",     2, js_day_add),
     /* Between(from, to) -> number
      *   whole days from one to the other, signed
      */
     JS_CFUNC_DEF("Between", 2, js_day_between),
-    /* Weekday(date) -> number
+    /* Weekday(date) -> string
      *   `"Monday"` … `"Sunday"` — **a key to test against, never text to
      *   show**
      */

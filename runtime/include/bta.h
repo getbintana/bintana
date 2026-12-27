@@ -1400,6 +1400,13 @@ JSValue     bta_throw_text(JSContext *ctx, const char *fmt, ...) G_GNUC_PRINTF(2
  * silent zero. */
 bool       bta_to_number(JSContext *ctx, JSValueConst val, const char *name,
                          double *out);
+/* The same two for an argument somebody computed -- days to add, places to round
+ * to -- where `null` and an empty text are a value that never arrived and not a
+ * zero, and `true` is not a one.  `bta_to_whole` refuses a fraction too. */
+bool       bta_to_amount(JSContext *ctx, JSValueConst val, const char *name,
+                         double *out);
+bool       bta_to_whole(JSContext *ctx, JSValueConst val, const char *name,
+                        int32_t *out);
 bool       bta_to_int(JSContext *ctx, JSValueConst val, const char *name,
                       int32_t *out);
 /* The form whose event handler is running now, or NULL outside one -- the

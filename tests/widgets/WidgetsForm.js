@@ -12875,6 +12875,12 @@ function Main() {
         throws("and something that is not a time",  () => Time.Seconds("half eight"));
         throws("and nothing at all",                () => Time.Seconds());
         throws("Add needs both",                    () => Time.Add("08:00"));
+        for (const n of [undefined, null, "", "abc", NaN, Infinity])
+            throws(`Add refuses ${n === "" ? "an empty text" : n}`, () => Time.Add("08:00", n));
+        eq("half a minute is thirty seconds",       Time.Add("08:00", 0.5), "08:00:30");
+        eq("many days wrap",                        Time.Add("08:00", 1440 * 1e9), "08:00");
+        check("and past any integer it is a time still",
+              new Regex(/^[0-2]\d:[0-5]\d$/).IsMatch(Time.Add("08:00", 1e300)), Time.Add("08:00", 1e300));
         throws("Between needs both",                () => Time.Between("08:00"));
 
         check("and they order as text", "09:30" < "17:00" && "23:00" > "08:15");
@@ -14252,6 +14258,8 @@ class Form1 extends Form {
         throws("a file that is not there says so",
                () => File.Hash(Path.Join(SCRATCH, "no-such-file")));
         throws("and hashing needs something to hash", () => Hash.Sha256());
+        for (const what of [undefined, null, 5, {}])
+            throws(`...and ${what} is not text`, () => Hash.Sha256(what));
 
         /* **A keyed digest is held to what the RFCs published, not to itself**:
          * a test that compared `Hmac` with what `Hmac` said yesterday would
@@ -29172,6 +29180,14 @@ function Main() {
 
         /* With no catalogue the two forms the caller wrote are all there is,
          * which is English's rule and the only honest answer. */
+        /* A field that is not there was a zero, and 1.5 was cut to "1 file". */
+        eq("a fraction is plural, and all of it is said",
+           Locale.Plural("{0} file", "{0} files", 1.5), "1.5 files");
+        eq("...a Decimal's too", Locale.Plural("{0} file", "{0} files", new Decimal("0.5")), "0.5 files");
+        eq("a whole Decimal is a count", Locale.Plural("{0} file", "{0} files", new Decimal("1.00")), "1 file");
+        for (const n of [undefined, null, "", "abc", NaN, true])
+            throws(`${n === "" ? "an empty text" : n} is not a count`, () => Locale.Plural("{0} file", "{0} files", n));
+
         eq("plural with no catalogue, one", Locale.Plural("{0} file", "{0} files", 1),
            "1 file");
         eq("plural with no catalogue, many", Locale.Plural("{0} file", "{0} files", 3),
@@ -30793,6 +30809,14 @@ export class FileChild extends Form {
             ["more places than it holds", () => new Decimal("1.0000000000000000001")],
             ["division by zero", () => new Decimal("1") / new Decimal("0")],
             ["a rounding nobody has", () => new Decimal("1").Round(2, "Banker")],
+            ["places that are not there", () => new Decimal("1.25").Round(undefined)],
+            ["places that are a word", () => new Decimal("1.25").Round("abc")],
+            ["places that are null", () => new Decimal("1.25").Round(null)],
+            ["a place and a half", () => new Decimal("1.25").Round(1.5)],
+            ["a scale that is a word", () => new Decimal("5", "abc")],
+            ["a scale that is null", () => new Decimal("5", null)],
+            ["two parts and a half", () => Decimal.Split("10", 2.5)],
+            ["parts that are not there", () => Decimal.Split("10", undefined)],
             /* Falling through would reach ToPrimitive and answer with a double,
              * which is the floating point this type exists to avoid. */
             ["%", () => new Decimal("5") % new Decimal("2")],
@@ -31823,6 +31847,10 @@ export class FileChild extends Form {
         eq("a week on", Day.Add("2026-03-08", 7), "2026-03-15");
         eq("and a week back", Day.Add("2026-03-15", -7), "2026-03-08");
         eq("nowhere at all", Day.Add("2026-03-08", 0), "2026-03-08");
+        eq("a count that is text", Day.Add("2026-03-08", "7"), "2026-03-15");
+        /* A misspelt field gave the same date back, and nothing said so. */
+        for (const n of [undefined, null, "", " ", "abc", 1.9, NaN, Infinity, true, 1e12])
+            throws(`Day.Add refuses ${JSON.stringify(n) ?? "undefined"} days`, () => Day.Add("2026-03-08", n));
 
         eq("over the end of a month", Day.Add("2026-01-31", 1), "2026-02-01");
         eq("back over one", Day.Add("2026-03-01", -1), "2026-02-28");

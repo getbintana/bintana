@@ -200,6 +200,58 @@ bool bta_to_int(JSContext *ctx, JSValueConst val, const char *name, int32_t *out
     return true;
 }
 
+bool bta_to_amount(JSContext *ctx, JSValueConst val, const char *name, double *out)
+{
+    if (JS_IsNull(val) || JS_IsBool(val)) {
+        JS_ThrowTypeError(ctx, "%s: %s is not a number", name,
+                          JS_IsNull(val) ? "null" : JS_ToBool(ctx, val) ? "true" : "false");
+        return false;
+    }
+    if (JS_IsString(val)) {
+        const char *text = JS_ToCString(ctx, val);
+
+        if (!text)
+            return false;
+
+        bool blank = text[strspn(text, " \t\r\n")] == '\0';
+
+        JS_FreeCString(ctx, text);
+        if (blank) {
+            JS_ThrowTypeError(ctx, "%s: an empty text is not a number", name);
+            return false;
+        }
+    }
+
+    double n;
+
+    if (!bta_to_number(ctx, val, name, &n))
+        return false;
+    if (!isfinite(n)) {
+        JS_ThrowRangeError(ctx, "%s: %sInfinity is not a number to work with",
+                           name, n < 0 ? "-" : "");
+        return false;
+    }
+    *out = n;
+    return true;
+}
+
+bool bta_to_whole(JSContext *ctx, JSValueConst val, const char *name, int32_t *out)
+{
+    double n;
+
+    if (!bta_to_amount(ctx, val, name, &n))
+        return false;
+    if (n != floor(n)) {
+        const char *had = JS_ToCString(ctx, val);
+
+        JS_ThrowRangeError(ctx, "%s: %s is not a whole number", name, had ? had : "?");
+        if (had)
+            JS_FreeCString(ctx, had);
+        return false;
+    }
+    return bta_to_int(ctx, val, name, out);
+}
+
 /*
  * A `GError` said in words of ours.
  *
