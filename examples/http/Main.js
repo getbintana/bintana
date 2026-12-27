@@ -26,9 +26,9 @@
  * loopback only, which is `Http.Server`'s default: opening a port to the
  * network is `Host: "any"`, something somebody has to type.
  *
- * `srv` is at module scope on purpose: a server lives as long as its object,
- * and one held in a `const` inside `Main` would be collected after `Main`
- * returned -- before the first request ever arrived.
+ * `srv` is at module scope for the functions below to name it. It would go on
+ * listening without: what is running stops at its `Stop`, not when the last
+ * variable that names it goes.
  *
  * **`Console` is the output, `Logger` is the diagnosis.** The story of the
  * visit is what this program is run for, so it is printed; a request that

@@ -872,12 +872,14 @@ const TESTS = [
     "DeleteTreeHeld",
     "RemoveHeld",
     "HttpServerDropped",
-    /* Async: a request queued while a dropped server waits to disconnect. */
+    /* A child with one of each thing that works on its own, held by nothing. */
+    "RunningObjects",
+    /* Async: a request queued while a stopped server waits to disconnect. */
     "HttpServerDroppedQueued",
     /* Async: Allow's CIDR entries, and the handoff from Request to WebSocket. */
     "HttpServerAllow",
     "HttpServerWebSocket",
-    /* Async: an upgrade to a server its handler dropped is refused. */
+    /* Async: an upgrade to a server its handler dropped is taken. */
     "HttpServerWebSocketDropped",
     /* Async: `Allow` with no Request handler, and a WebSocket handler that ends
      * its own server. */
@@ -33417,6 +33419,59 @@ export class FileChild extends Form {
               new Regex(/StatusNotifierWatcher/).IsMatch(child.Output) &&
               !child.Output.includes("SENT"), child.Output);
         Directory.DeleteTree(dir);
+        this.trayHeldByNobody();
+    }
+
+    /* An icon that is shown stays with nobody naming the tray: it went with the
+     * object. On a bus of its own, where `dbus-test-tool` answers for the panel
+     * and nothing is drawn; the click is a real `Activate` from outside. */
+    trayHeldByNobody() {
+        if (!Application.HasCommand("dbus-test-tool") || !Application.HasCommand("gdbus")) {
+            Console.WriteLine("Tray: dbus-test-tool or gdbus is not installed; the held-icon "
+                  + "child is skipped");
+            return;
+        }
+        const dir = Path.Join(SCRATCH, "tray-held");
+        Directory.Make(dir);
+        File.SaveJson(Path.Join(dir, "project.btp"),
+            { id: "io.github.getbintana.test.TrayHeld",
+              name: "tray-held", startup: "F", sources: ["F.js"], version: "1.0" });
+        File.Save(Path.Join(dir, "F.form"),
+            '{ "type": "Form", "name": "F", ' +
+            '"properties": { "Width": 80, "Height": 60 }, "children": [] }');
+        File.Save(Path.Join(dir, "F.js"), `
+class F extends Form {
+    another() { try { new Tray().Show(); return "gone"; } catch (e) { return e.message.includes("one tray") ? "there" : e.message; } }
+    /* More the second time: what one collection leaves behind sets when the next comes. */
+    litter(n) { for (let i = 0; i < 3; i++) { const all = []; for (let k = 0; k < n; k++) all.push({ k }); } }
+    Form_Open() {
+        let clicks = 0;
+        { const tray = new Tray({ Icon: "x", Tooltip: "t" });
+          tray.OnClick = () => { clicks++; tray.Hide(); };
+          tray.Show(); }
+        Timer.After(100, () => {
+            this.litter(300000);
+            const before = this.another();
+            Exec.Run(["gdbus", "call", "--session", "--dest", "org.kde.StatusNotifierItem-" + Environment.ProcessId + "-1",
+                      "--object-path", "/StatusNotifierItem", "--method",
+                      "org.kde.StatusNotifierItem.Activate", "0", "0"], {}, () => {}, () =>
+                Timer.After(100, () => {
+                    this.litter(1200000);
+                    Console.WriteLine([before, clicks, this.another()].join());
+                    Application.Quit(0);
+                }));
+        });
+    }
+}
+`);
+        const child = Exec.Wait(["dbus-run-session", "--", "sh", "-c",
+            'dbus-test-tool echo --name=org.kde.StatusNotifierWatcher 2>/dev/null & ' +
+            'gdbus wait --session --timeout 20 org.kde.StatusNotifierWatcher && "$0" "$1"',
+            Application.Executable, dir], { Timeout: 60000 * SLOW });
+        check("a shown icon outlives its last name, is clicked, and a hidden one goes",
+              child.Output.split("\n").includes("there,1,gone"), child.Output);
+        eq("...and the program ends cleanly with one showing", child.ExitCode, 0);
+        Directory.DeleteTree(dir);
     }
 
     testNotification() {
@@ -36249,17 +36304,18 @@ function Main() {
     }
 
     /*
-     * The same `/shutdown` shape arriving through the finaliser: the handler
-     * lets go of the last reference to its server, which is finalised inside
-     * the dispatch -- and the finaliser disconnected at once, so the client got
-     * a closed connection. It hands the disconnect to an idle now, as `Stop`
-     * does.
+     * A server nobody names goes on listening, till `Stop`: it was finalised
+     * inside the handler that let go of it, and refused the next request. This
+     * one is left listening: the suite's own end is what stops it.
+     * `RunningObjects` has the same against the collector.
      */
     testHttpServerDropped() {
         let srv = null;
         try { srv = Http.Server({ Port: 0 }); } catch (e) { return; }   /* no libsoup */
 
-        srv.Request = (req) => { req.Answer(200, "bye"); srv = null; };
+        let asked = 0;
+
+        srv.Request = (req) => { asked++; req.Answer(200, `bye ${asked}`); srv = null; };
         srv.Start();
         const url = srv.Url;
 
@@ -36267,34 +36323,32 @@ function Main() {
         const done = (why) => { paid("HttpServerDropped"); if (why) failures.push(why); };
         Http.Get(url, { Timeout: LOOPBACK }, (r) => {
             eq("a server dropped inside its own handler still answers",
-               r.Body.ToText(), "bye");
+               r.Body.ToText(), "bye 1");
             eq("...and that reference really was the last", srv, null);
-            done();
+            Http.Get(url, { Timeout: LOOPBACK }, (again) => {
+                eq("...and it answers the next one too", again.Body.ToText(), "bye 2");
+                done();
+            }, (e) => done(`a server nobody names stopped listening: ${e.Message}`));
         }, (e) => done(`a server dropped in its handler cut the answer: ${e.Message}`));
     }
 
     /*
-     * ...and what arrives while that late disconnect waits. The listener stays
-     * open until its idle runs, and an idle comes after every ready socket: a
-     * request already written on another connection was read first, and soup
-     * called the early handler with the freed server (ASan's
-     * heap-use-after-free). The handlers go with the struct now, and soup
-     * answers that request itself. The second request is written from inside
-     * the first's handler, by a `GetWait` nothing can answer -- the loop is
-     * the handler's -- so it is on the wire before the server is dropped.
-     * **Red under tests/asan.sh**; an ordinary build read the freed memory.
+     * ...and a `Stop` with a request queued on another connection, written from
+     * inside the first's handler by a `GetWait` nothing can answer -- the loop
+     * is the handler's -- so it is on the wire before the stop is asked for.
+     * The disconnect waits for an idle and an idle comes after every ready
+     * socket: the queued request is read first, by a server that is all there.
+     * **For tests/asan.sh**: that road once ran on a freed one.
      */
     testHttpServerDroppedQueued() {
         let srv = null;
         try { srv = Http.Server({ Port: 0 }); } catch (e) { return; }   /* no libsoup */
 
         let url = "";
-        let reachedB = 0;
         let waitSaid = "";
 
         srv.Request = (req) => {
             if (req.Path !== "/a") {
-                reachedB++;
                 req.Answer(200, "b");
                 return;
             }
@@ -36304,6 +36358,7 @@ function Main() {
                 waitSaid = e.message;
             }
             req.Answer(200, "a");
+            srv.Stop();
             srv = null;
         };
         srv.Start();
@@ -36312,17 +36367,96 @@ function Main() {
         owe("HttpServerDroppedQueued");
         const done = (why) => { paid("HttpServerDroppedQueued"); if (why) failures.push(why); };
         Http.Get(url + "a", { Timeout: LOOPBACK }, (r) => {
-            eq("a server dropped with a request queued still answers its own",
+            eq("a server stopped with a request queued still answers its own",
                r.Body.ToText(), "a");
             check("...the queued one was on the wire and nobody answered it",
                   waitSaid.includes("timeout"), waitSaid);
-            /* A turn for the queued request to be read, as it was when the
-             * early handler ran on the freed server. */
-            Timer.After(200, () => {
-                eq("...and no handler of the dropped server ran for it", reachedB, 0);
-                done();
-            });
-        }, (e) => done(`a server dropped with a request queued cut the answer: ${e.Message}`));
+            /* The disconnect is an idle's, and a busy suite is late to it. */
+            let left = 100;
+            const look = () => Http.Get(url, { Timeout: LOOPBACK }, () => {
+                if (left-- > 0) Timer.After(50 * SLOW, look);
+                else done("a server stopped and dropped is still listening");
+            }, (e) => { eq("...and it stops listening", e.Kind, "Refused"); done(); });
+            look();
+        }, (e) => done(`a server stopped with a request queued cut the answer: ${e.Message}`));
+    }
+
+    /*
+     * **What is running is the runtime's to keep, and what is not is the
+     * language's.** One of each, held by nothing but a `const` that has gone
+     * and, for half of them, by a handler that names the object itself -- a
+     * cycle, which only the collector undoes. A child, because it collects by
+     * making four hundred thousand objects. It ends with all of them running:
+     * a reference nobody drops there aborts the process.
+     */
+    testRunningObjects() {
+        const dir = Path.Join(SCRATCH, "running");
+        Directory.Make(dir);
+        File.SaveJson(Path.Join(dir, "project.btp"),
+            { id: "io.github.getbintana.test.Running", name: "running",
+              main: "Main", sources: ["Main.js"], version: "1.0" });
+        File.Save(Path.Join(dir, "w.txt"), "1");
+        File.Save(Path.Join(dir, "Main.js"), `
+let keep = {}, seen = {};
+function litter() { for (let i = 0; i < 3; i++) { const all = []; for (let k = 0; k < 400000; k++) all.push({ k }); } }
+function run(name, make) { seen[name] = false; make(() => { seen[name] = true; }); }
+
+function Main() {
+    const file = Path.Join(Application.Directory, "w.txt");
+    let push = null, peer = null, web = "", tcp = 0, udp = 0, stopped = "";
+
+    keep.http = Http.Server({ Port: 0 });
+    keep.http.Request   = () => {};
+    keep.http.WebSocket = (ws) => { push = ws; };
+    keep.http.Start();
+    keep.tcp = new ServerSocket({ Host: "local", Port: 0 });
+    keep.tcp.OnConnection = (c) => { peer = c; };
+    keep.tcp.Listen();
+
+    run("Http.Server", (ok) => { const s = Http.Server({ Port: 0 });
+        s.Request = (r) => { ok(s.Running); r.Answer(200, "x"); }; s.Start(); web = s.Url; });
+    run("ServerSocket", (ok) => { const s = new ServerSocket({ Host: "local", Port: 0 });
+        s.OnConnection = () => ok(s.Port); s.Listen(); tcp = s.Port; });
+    run("UdpSocket", (ok) => { const s = new UdpSocket({ Host: "local", Port: 0 });
+        s.OnData = () => ok(s.Port); s.Bind(); udp = s.Port; });
+    run("Socket", (ok) => { const s = new Socket({ Host: "127.0.0.1", Port: keep.tcp.Port });
+        s.OnData = () => ok(s.Port); s.Connect(); });
+    run("WebSocket", (ok) => { const s = new WebSocket({ Url: keep.http.Url.replace("http:", "ws:") });
+        s.OnMessage = () => ok(s.State); s.Open(); });
+    run("Timer", (ok) => { const t = new Timer(); t.Delay = 1200; t.On("Tick", () => { ok(t); t.Stop(); }); t.Start(); });
+    run("File.Watch", (ok) => { File.Watch(file, () => ok()); });
+    run("Exec.Run", (ok) => { Exec.Run(["sh", "-c", "sleep 1; echo x"], {}, () => ok(), () => {}); });
+    run("a stopped Http.Server", (ok) => { const s = Http.Server({ Port: 0 });
+        s.Request = (r) => r.Answer(200, s.Url); s.Start(); stopped = s.Url; s.Stop(); });
+
+    Timer.After(500, () => {
+        litter();
+        Http.Get(web, () => {}, () => {});
+        Http.Get(stopped, () => {}, () => { seen["a stopped Http.Server"] = true; });
+        keep.a = new Socket({ Host: "127.0.0.1", Port: tcp });
+        keep.a.Connect();
+        keep.b = new UdpSocket({ Host: "local", Port: 0 });
+        keep.b.Bind();
+        keep.b.Send("x", "127.0.0.1", udp);
+        if (peer) peer.Write("x");
+        if (push) push.Send("x");
+        File.Save(file, "2");
+    });
+    let left = 100;
+    const look = () => {
+        const lost = Dictionary.Keys(seen).filter((name) => !seen[name]);
+        if (lost.length && left-- > 0) { Timer.After(100, look); return; }
+        Console.WriteLine(lost.length ? "lost: " + lost.join(", ") : "all of them");
+        Application.Quit(0);
+    };
+    Timer.After(100, look);
+}
+`);
+        try { Http.Server({ Port: 0 }); } catch (e) { return; }   /* no libsoup */
+        const ran = Exec.Wait([Application.Executable, dir], { Timeout: 60000 * SLOW });
+        eq("what is running goes on with nobody naming it", ran.Output.trim(), "all of them");
+        eq("...and the program ends cleanly with all of it running", ran.ExitCode, 0);
+        Directory.DeleteTree(dir);
     }
 
     /*
@@ -37522,9 +37656,9 @@ function Main() {
         Directory.DeleteTree(proj);
     }
 
-    /* A connection's handler that stops the server, and a server's that lets go
-     * of it: both freed what the C read on the way out, which only
-     * `tests/asan.sh` says out loud. */
+    /* A connection's handler that stops the server, which freed what the C read
+     * on the way out (only `tests/asan.sh` says it out loud); and a server's
+     * that lets go of it, whose connection goes on. */
     testHttpServerWebSocketEnds() {
         let srv = null, lone = null;
         try {
@@ -37540,18 +37674,22 @@ function Main() {
         ws.OnClosed = () => { got.closed = true; };
         ws.Open();
 
-        lone.WebSocket = () => { lone = null; got.dropped = true; };
+        lone.WebSocket = (peer) => {
+            lone = null;
+            peer.OnMessage = (bytes) => peer.Send(bytes);
+        };
         lone.Start();
         const other = new WebSocket({ Url: `ws://127.0.0.1:${lone.Port}/` });
-        other.OnClosed = () => { got.otherClosed = true; };
-        other.OnError  = () => { got.otherClosed = true; };
+        other.OnOpen    = () => other.Send("still");
+        other.OnMessage = (bytes) => { got.other = bytes.ToText(); other.Close(); };
+        other.OnError   = (e) => { got.other = e.Message; };
         other.Open();
 
         until("a WebSocket handler ends its own server",
-              () => got.closed && got.otherClosed, () => {
+              () => got.closed && got.other, () => {
             check("the handler that stopped it ran", got.asked);
             eq("...and it is stopped", srv.Running, false);
-            check("the handler that dropped its server ran", got.dropped);
+            eq("a connection outlives the last name of its server", got.other, "still");
         }, 600);
     }
 
@@ -38034,49 +38172,28 @@ function Main() {
 
     /*
      * `HttpServerDropped` on an upgrade: the handler lets go of the last
-     * reference to its server and leaves an `Upgrade: websocket` unanswered.
-     * The handoff read the finalised server's freed struct and handed soup a
-     * WebSocket handler whose server was gone. The upgrade gets the 500 now,
-     * and the handler never runs. **Red under tests/asan.sh only**: an
-     * ordinary build read the freed memory quietly and the client saw a
-     * refusal either way.
+     * reference to its server and leaves an `Upgrade: websocket` unanswered,
+     * and the handoff that follows asks that server for its WebSocket handler.
      */
     testHttpServerWebSocketDropped() {
         let srv = null;
         try { srv = Http.Server({ Port: 0 }); } catch (e) { return; }   /* no libsoup */
 
-        let opened = false;
-
-        srv.WebSocket = (ws) => { opened = true; };
+        srv.WebSocket = (ws) => { ws.OnMessage = (bytes) => ws.Send(bytes); };
         srv.Request = (req) => { srv = null; };
         srv.Start();
 
-        owe("HttpServerWebSocketDropped");
-        let finished = false;
-        let watchdog = null;
-        const done = (why) => {
-            if (finished) return;
-            finished = true;
-            if (watchdog) watchdog.Stop();
-            if (why) failures.push(why);
-            paid("HttpServerWebSocketDropped");
-        };
-        /* OnError comes first and OnClosed after it: asserted once. */
-        const refused = (e) => {
-            if (finished) return;
-            eq("...and that reference really was the last", srv, null);
-            eq("a dropped server's WebSocket handler never runs", opened, false);
-            eq("an upgrade to a server dropped in its handler is answered 500",
-               e && e.Status, 500);
-            done();
-        };
         const ws = new WebSocket({ Url: `ws://127.0.0.1:${srv.Port}/live` });
+        let said = "";
 
-        watchdog = Timer.After(30000 * SLOW, () => done("the dropped-server upgrade timed out"));
-        ws.OnOpen = () => done("an upgrade to a server dropped in its handler opened");
-        ws.OnError = refused;
-        ws.OnClosed = () => refused(null);
+        ws.OnOpen = () => ws.Send("hello");
+        ws.OnMessage = (bytes) => { said = bytes.ToText(); ws.Close(); };
+        ws.OnError = (e) => { said = `error ${e.Status} ${e.Message}`; };
         ws.Open();
+        until("a server dropped in its handler answers the upgrade", () => said, () => {
+            eq("...with its WebSocket handler", said, "hello");
+            eq("...and that reference really was the last", srv, null);
+        }, LOOPBACK);
     }
 
     /*

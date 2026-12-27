@@ -181,12 +181,10 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   as its second argument -- compare it against the one being waited for.
   Reproduced both ways against a 3 s server before it was believed: without
   the check the status showed `Cancelled` twice, with it never.
-- **A server lives as long as its object, so an example keeps it at module
-  scope.** Dropping a listening server disconnects (a port is not left held
-  past whoever held it), which means a `const` inside `Main` dies with the
-  return, before the first request ever arrives -- and it looks exactly like
-  `Start` never listened. The suite never notices, because its chain closes
-  over the server to stop it at the end.
+- **A listening server holds itself, till `Stop`** ([lifetimes.md](lifetimes.md#who-keeps-what-is-running)).
+  It lived as long as its object until 2026-12-27: a `const` inside `Main` died
+  with the return, before the first request ever arrived, and it looked exactly
+  like `Start` never listened.
 - **One feature instance on two sessions corrupts the heap on the way out.**
   A `SoupCookieJar` added to both of a client's sessions dies twice -- once
   per session finalizer -- and the crash lands in `soup_session_finalize`,
@@ -257,32 +255,13 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   stopped while another one's handler ran or another one's answer streamed
   stayed `Running`, its port held. `HttpServerStopOther` (2026-12-01) is red
   on the global counters.
-  **And the finaliser is the second door to the same disconnect.** A handler
-  that lets go of the last reference (`srv = null` after the `Answer`) has the
-  server finalised inside the dispatch, and `http_server_free` disconnected at
-  once -- the same closed connection, and the fix in `Stop` could not see it.
-  The finaliser hands the `SoupServer` and its gate to an idle when
-  `http_dispatching > 0` (`HttpLateStop`). `testHttpServerDropped` is red
-  without it. **The struct waits for the call** (`in_handler`, `finalized`):
-  the WebSocket handoff asks one question of the server after the handler
-  returns, and while the struct went at once that question was ASan's
-  heap-use-after-free on `s->ws_handler` (2026-11-30) -- and, past it, soup
-  would have called the WebSocket handler with the freed struct as its data. A
-  server finalised in the call now refuses the upgrade with the `500`.
-  `testHttpServerWebSocketDropped` is red under `tests/asan.sh` only: an
-  ordinary build read the freed memory quietly, and the client saw a refusal
-  either way. **And the idle is not the next thing to run.** Until it does,
-  the listener is open and soup's handlers still carry the freed struct; an
-  idle is dispatched only when no socket is ready, so a request already on
-  another connection was read first and the gate ran on freed memory
-  (ASan, 2026-11-30). The finaliser removes the handlers and the struct's
-  signals as it hands the server to the idle, and soup answers that request
-  `404` itself. `testHttpServerDroppedQueued` writes the second request from
-  inside the first's handler with a `GetWait` nothing can answer, so it is on
-  the wire before the drop; red under `tests/asan.sh`. The rule: **a deferral
-  written into a verb is owed by every other road to the same effect**, and a
-  finaliser is always one of them -- **and whatever a deferred object still
-  calls back into is part of it**.
+  **The finaliser was a second door to the same disconnect**, and closing it took
+  a deferred stop of its own and a struct that outlived its wrapper, each found
+  by ASan as a use after free (2026-11-30). A listening server holds itself now,
+  so a handler that lets go of the last name finalises nothing, and all of that
+  went. `testHttpServerDropped`, `...DroppedQueued` and `...WebSocketDropped`
+  walk the same roads. The rule it left: **a deferral written into a verb is
+  owed by every other road to the same effect** -- or the road is closed.
 
 ## Proxies: one resolver, and Windows answers for itself
 
@@ -554,8 +533,7 @@ each rule below; read it before changing a level.
   lets go of the server calls `http_server_disown`, since the headers may come
   after.
 - **`on_server_websocket` counts itself in `in_handler`**, as the request does:
-  a `WebSocket` handler may drop the last reference to its server or stop it
-  inside soup's own call. And `websocket_emit` and its callers take the context
+  a `WebSocket` handler may stop its server inside soup's own call. And `websocket_emit` and its callers take the context
   first: an `OnMessage` that stops the server leaves `self` as the last
   reference to the connection (`HttpServerWebSocketEnds`, red under ASan only).
 

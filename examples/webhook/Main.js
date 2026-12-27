@@ -64,7 +64,7 @@ const SECRET = Random.Bytes(32).ToHex();
  * queue, short enough that a captured request goes stale. */
 const TOLERANCE = 300;
 
-/* Held at module scope: a server lives as long as its object. */
+/* At module scope for the functions below to name it. */
 const srv  = Http.Server({ Port: 0 });
 const seen = {};          /* delivery id -> true; `Dictionary` safe: ids are UUIDs */
 let   accepted = 0;

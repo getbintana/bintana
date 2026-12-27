@@ -671,8 +671,10 @@ because a bus with no daemon has nothing to click.
   GNOME without the AppIndicator extension. `Show` asks the backend again and
   refuses with a sentence; the no-host child on a private bus is the test.
 - **A visible tray holds the application alive.** `g_application_hold` in
-  `Show`, released in `Hide`, the finalizer and `bta_tray_cleanup`; a hidden
-  form does not end a program whose menu is the way back.
+  `Show`, released in `Hide` and `bta_tray_cleanup`; a hidden form does not end
+  a program whose menu is the way back. **And it holds itself** (`keep`), or the
+  icon went with the object. So a click whose handler says `Hide` may free the
+  tray, and the backend's struct with it: nothing reads either after an emit.
 - **`WindowId` is 0 and `IconName` is a theme name.** A path is split into an
   icon theme name and a directory for `IconThemePath`; the panel resolves it.
 - **macOS is a stub for now.** It compiles, `Tray.Available` is `false` and

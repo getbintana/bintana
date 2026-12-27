@@ -2,6 +2,27 @@
 
 The traps and decisions of this area, each with what it cost and the rule it left. [`AGENTS.md`](../../AGENTS.md) states the rules that apply to every change; this file is the evidence behind them and the detail that only matters here.
 
+## Who keeps what is running
+
+**What is running holds itself; what is not belongs to whoever names it.** The verb
+that starts it (`Start`, `Open`, `Listen`, `Show`) takes a reference to its own
+wrapper (`keep`), the one that ends it lets go, and so does an end of its own.
+Letting go of the name stops nothing.
+
+- `keep` is absent from `gc_mark`, with a sentence saying why: a collector that sees
+  it collects the cycle it was there to prevent.
+- **Letting go is the last thing the verb does**: the struct may go with it. From a
+  method the caller's reference is on the stack; from an idle or a signal it is not.
+- The module's `_cleanup` lets go of whatever is still running, or `JS_FreeRuntime`
+  aborts. Letting go of one may finalise others, so it reads its list from the start.
+- What owes nobody anything -- a `Database` connection, a paused `AudioPlayer` --
+  does not hold itself.
+
+`Http.Server` and `Tray` were the two that did not (until 2026-12-27): a server kept
+by a `const` of `Main` refused its first request, and one whose handler named it went
+whenever the collector came. `tests/widgets`' `RunningObjects` has one of each;
+**a class that runs goes there**.
+
 ## Memory rules
 
 - Controls point back at their form, so the object graph has cycles. Report the

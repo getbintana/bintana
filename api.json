@@ -20074,7 +20074,7 @@
           "Params": 0,
           "Signature": "()",
           "Returns": "",
-          "Doc": "add the icon and its menu; answers the tray. Refused with no application, or with no status-notifier host on the desktop",
+          "Doc": "add the icon and its menu; answers the tray. Refused with no application, or with no status-notifier host on the desktop. The icon stays until `Hide`, whether or not the program keeps the object",
           "Native": true
         },
         {
@@ -21830,8 +21830,8 @@
           "Kind": "Method",
           "Params": 0,
           "Signature": "()",
-          "Returns": "Stopwatch",
-          "Doc": "listens; throws naming the reason (a busy port says which one). A second `Start` is refused",
+          "Returns": "",
+          "Doc": "listens until `Stop`, whether or not the program keeps the object; throws naming the reason (a busy port says which one). A second `Start` is refused",
           "Native": true
         },
         {
@@ -23082,7 +23082,7 @@
           "Params": 0,
           "Signature": "()",
           "Returns": "",
-          "Doc": "add the icon and its menu; answers the tray. Refused with no application, or with no status-notifier host on the desktop",
+          "Doc": "add the icon and its menu; answers the tray. Refused with no application, or with no status-notifier host on the desktop. The icon stays until `Hide`, whether or not the program keeps the object",
           "Native": true
         },
         {

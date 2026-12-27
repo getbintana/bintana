@@ -321,22 +321,26 @@ static BtaTray *tray_of(JSContext *ctx, JSValueConst v)
     return JS_GetOpaque2(ctx, v, tray_class_id);
 }
 
+/* **The tray may be gone after this**: a handler that hides it lets go of the
+ * reference it held on itself. The context is taken first. */
 static void tray_emit(BtaTray *tray, JSValueConst fn, int argc,
                       JSValueConst *argv)
 {
-    if (!JS_IsFunction(tray->ctx, fn))
+    JSContext *ctx = tray->ctx;
+
+    if (!JS_IsFunction(ctx, fn))
         return;
 
-    JSValue self = JS_DupValue(tray->ctx, tray->self);
-    JSValue call = JS_DupValue(tray->ctx, fn);
-    JSValue r    = JS_Call(tray->ctx, call, self, argc, argv);
+    JSValue self = JS_DupValue(ctx, tray->self);
+    JSValue call = JS_DupValue(ctx, fn);
+    JSValue r    = JS_Call(ctx, call, self, argc, argv);
 
     if (JS_IsException(r))
-        bta_dump_error(tray->ctx);
-    JS_FreeValue(tray->ctx, r);
-    JS_FreeValue(tray->ctx, call);
-    JS_FreeValue(tray->ctx, self);
-    bta_drain_jobs(JS_GetRuntime(tray->ctx));
+        bta_dump_error(ctx);
+    JS_FreeValue(ctx, r);
+    JS_FreeValue(ctx, call);
+    JS_FreeValue(ctx, self);
+    bta_drain_jobs(JS_GetRuntime(ctx));
 }
 
 void bta_tray_emit_click(BtaTray *tray)
@@ -349,12 +353,13 @@ void bta_tray_emit_menu(BtaTray *tray, const char *action)
 {
     if (!tray || !action)
         return;
-    JSValue a = JS_NewString(tray->ctx, action);
+    JSContext *ctx = tray->ctx;
+    JSValue    a   = JS_NewString(ctx, action);
 
     if (JS_IsException(a))
         return;
     tray_emit(tray, tray->on_menu, 1, &a);
-    JS_FreeValue(tray->ctx, a);
+    JS_FreeValue(ctx, a);
 }
 
 static void tray_free_menu(BtaTray *tray)
@@ -430,6 +435,7 @@ static JSValue tray_construct(JSContext *ctx, JSValueConst new_target,
 
     tray->ctx       = ctx;
     tray->self      = obj;
+    tray->keep      = JS_UNDEFINED;
     tray->on_click  = JS_UNDEFINED;
     tray->on_menu   = JS_UNDEFINED;
     tray->menu_src  = JS_NewArray(ctx);
@@ -499,14 +505,6 @@ static void tray_finalizer(JSRuntime *rt, JSValue v)
     if (!tray)
         return;
 
-    if (tray->visible) {
-        BtaApp *app = bta_current_app();
-
-        bta_tray_backend.destroy(tray);
-        if (app && app->gapp)
-            g_application_release(G_APPLICATION(app->gapp));
-        tray->visible = false;
-    }
     JS_FreeValueRT(rt, tray->on_click);
     JS_FreeValueRT(rt, tray->on_menu);
     JS_FreeValueRT(rt, tray->menu_src);
@@ -518,6 +516,8 @@ static void tray_finalizer(JSRuntime *rt, JSValue v)
     g_free(tray);
 }
 
+/* `keep` is not reported: an icon that is shown is in use whatever the
+ * program still holds. */
 static void tray_gc_mark(JSRuntime *rt, JSValueConst v, JS_MarkFunc *mark)
 {
     BtaTray *tray = JS_GetOpaque(v, tray_class_id);
@@ -655,6 +655,7 @@ static JSValue tray_show(JSContext *ctx, JSValueConst this_val,
     tray->visible = true;
     bta_tray_backend.show(tray);
     g_application_hold(G_APPLICATION(app->gapp));
+    tray->keep = JS_DupValue(ctx, this_val);
     return JS_DupValue(ctx, this_val);
 }
 
@@ -673,6 +674,8 @@ static JSValue tray_hide(JSContext *ctx, JSValueConst this_val,
         bta_tray_backend.destroy(tray);
         if (app && app->gapp)
             g_application_release(G_APPLICATION(app->gapp));
+        JS_FreeValue(ctx, tray->keep);      /* the caller's is on the stack */
+        tray->keep = JS_UNDEFINED;
     }
     return JS_DupValue(ctx, this_val);
 }
@@ -712,7 +715,8 @@ static const JSCFunctionListEntry tray_props[] = {
     JS_CGETSET_DEF("Visible", tray_get_visible, NULL),
     /* Show()
      *   add the icon and its menu; answers the tray. Refused with no
-     *   application, or with no status-notifier host on the desktop
+     *   application, or with no status-notifier host on the desktop. The icon
+     *   stays until `Hide`, whether or not the program keeps the object
      */
     JS_CFUNC_DEF("Show", 0, tray_show),
     /* Hide()
@@ -771,10 +775,14 @@ void bta_tray_cleanup(void)
     if (!tray_current || !tray_current->visible)
         return;
 
-    BtaApp *app = bta_current_app();
+    BtaTray *tray = tray_current;
+    BtaApp  *app  = bta_current_app();
+    JSValue  keep = tray->keep;
 
-    bta_tray_backend.destroy(tray_current);
-    tray_current->visible = false;
+    bta_tray_backend.destroy(tray);
+    tray->visible = false;
+    tray->keep    = JS_UNDEFINED;
     if (app && app->gapp)
         g_application_release(G_APPLICATION(app->gapp));
+    JS_FreeValue(tray->ctx, keep);          /* and the tray with it, maybe */
 }

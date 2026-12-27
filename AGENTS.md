@@ -286,6 +286,9 @@ Each of these was paid for; the evidence is in the linked file.
   that gives up — `JS_FreeRuntime` aborts on anything left. When you write a
   give-up branch, read the success branch beside it and account for every
   release.
+- **What is running holds itself till its closing verb, and what is not does
+  not** (`keep`, absent from `gc_mark`, let go last, swept by the module's
+  `_cleanup`); a new class that runs goes in `tests/widgets`' `RunningObjects`.
 - **Every path that adds a child calls `bta_widget_adopt`, every path that
   removes one `bta_widget_release`**, and a verb that brings a control into a
   container asks `bta_widget_bring_in` first.

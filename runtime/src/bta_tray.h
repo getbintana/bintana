@@ -29,6 +29,7 @@ struct BtaTrayItem {
 struct BtaTray {
     JSContext *ctx;
     JSValue    self;       /* BORROWED: the wrapper owns this struct */
+    JSValue    keep;       /* shown: a reference to self, till Hide */
     JSValue    on_click;
     JSValue    on_menu;
     JSValue    menu_src;   /* the array the caller assigned, for Menu */

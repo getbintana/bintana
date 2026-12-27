@@ -5070,7 +5070,7 @@ struct HttpServerData {
     guint        ws_keepalive; /* seconds between pings; 0 is off */
     bool         running;
     int          in_handler; /* on_server_request calls inside Request now */
-    bool         finalized;  /* finalised inside one: the struct waits for it */
+    JSValue      keep;       /* listening: a reference to self, till Stop */
     int          port;       /* declared until Start, actual after */
     char        *url;        /* actual base URL after Start */
     char        *unix_path;  /* SocketPath; NULL for TCP */
@@ -6204,9 +6204,9 @@ static void on_server_websocket(SoupServer *server, SoupServerMessage *msg,
     if (JS_IsException(ws))
         return;
     fn = JS_DupValue(ctx, s->ws_handler);
-    /* The handler may let go of the server, or stop it, inside soup's own call:
-     * counted as `on_server_request` counts itself, so the struct and the
-     * `SoupServer` both last until this returns. */
+    /* The handler may stop the server inside soup's own call: counted as
+     * `on_server_request` counts itself, so the stop waits for this to return
+     * and the server holds itself until then. */
     s->in_handler++;
     r = JS_Call(ctx, fn, JS_UNDEFINED, 1, &ws);
     if (JS_IsException(r))
@@ -6216,8 +6216,6 @@ static void on_server_websocket(SoupServer *server, SoupServerMessage *msg,
     JS_FreeValue(ctx, ws);
     bta_drain_jobs(JS_GetRuntime(ctx));
     s->in_handler--;
-    if (s->finalized && s->in_handler == 0)
-        g_free(s);
 }
 
 static JSClassID http_server_class_id;
@@ -6257,17 +6255,15 @@ typedef struct {
  * answer that was just unpaused.
  *
  * Both were global counters, "because the counter is decremented after a call
- * that may have freed the server". That was answered since by `in_handler`
- * keeping the struct through the call; what the global cost was every other
+ * that may have freed the server". It cannot: a listening server holds itself
+ * (`keep`) and lets go once both are zero. What the global cost was every other
  * server's traffic: a program with an API and a webhook that stopped one while
  * the other streamed a slow answer kept the stopped one `Running`, its port or
  * socket held, until somebody else's client finished reading -- found as the
  * Unix-socket test failing one run in a few under the whole suite (2026-12-01).
  *
  * The late answers are counted on the `SoupServer` they go out through, which
- * each one holds a reference to until soup is done with it: the server's own
- * struct may be finalised first, and the disconnect that waits (`HttpLateStop`)
- * holds the same object.
+ * each one holds a reference to until soup is done with it.
  */
 #define HTTP_LATE_KEY   "bta-http-late"        /* on a message: its server, ref'd */
 #define HTTP_LATE_COUNT "bta-http-late-count"  /* on a server: answers in flight */
@@ -6297,13 +6293,6 @@ static HttpReqData *http_req_data(JSValueConst v)
         ? JS_GetOpaque(v, http_request_class_id) : NULL;
 }
 
-/* What a server finalised inside its own handler still owes: the disconnect,
- * a turn of the loop later, so the answer the handler wrote is sent first. */
-typedef struct {
-    SoupServer     *server;
-    SoupAuthDomain *auth_domain;
-} HttpLateStop;
-
 /* On the `SoupServer`: the struct it answers for, or nothing once that went. */
 #define HTTP_SERVER_OWNER "bta-server-owner"
 
@@ -6315,28 +6304,8 @@ static void http_server_disown(HttpServerData *s)
     g_object_set_data(G_OBJECT(s->server), HTTP_SERVER_OWNER, NULL);
 }
 
-static gboolean http_late_stop(gpointer data)
-{
-    HttpLateStop *late = data;
-
-    /* An answer given after its handler is still being written: look again
-     * shortly rather than cut it. */
-    if (http_late_count(late->server) > 0) {
-        g_timeout_add(10, http_late_stop, late);
-        return G_SOURCE_REMOVE;
-    }
-    if (late->auth_domain) {
-        soup_server_remove_auth_domain(late->server, late->auth_domain);
-        g_object_unref(late->auth_domain);
-    }
-    soup_server_disconnect(late->server);
-    g_object_unref(late->server);
-    g_free(late);
-    return G_SOURCE_REMOVE;
-}
-
-/* `rt` is the runtime to free the handler against, or NULL when the caller
- * has already dropped it (teardown, which runs before the wrappers die). */
+/* A server that is not listening: one that is holds itself, and `Stop` or the
+ * program's end let go of it after disconnecting. */
 static void http_server_free(JSRuntime *rt, HttpServerData *s)
 {
     if (!s)
@@ -6348,54 +6317,14 @@ static void http_server_free(JSRuntime *rt, HttpServerData *s)
     http_servers = g_list_remove(http_servers, s);
     websocket_server_close_all(s);
 
-    /*
-     * **Finalised inside a handler, it disconnects the way `Stop` does: after
-     * the handler.** `srv.Request = req => { req.Answer(200, "bye"); srv =
-     * null; }` dropped the last reference mid-dispatch, the finaliser
-     * disconnected at once, and the client got a closed connection instead of
-     * the answer -- the `/shutdown` case `Stop` already defers for, arriving by
-     * the other door. Its contents go now and the struct at the end of the
-     * call (see `in_handler`); the socket and the gate go on an idle that owns
-     * them.
-     */
-    if ((s->in_handler > 0 || http_late_count(s->server) > 0) && s->server && s->running) {
-        HttpLateStop *late = g_new0(HttpLateStop, 1);
-
-        /*
-         * **And nothing new reaches the struct while the idle waits.** The
-         * listener is still open until it runs, and an idle comes after every
-         * ready socket: a request already on another connection was read
-         * first, and the gate ran on the freed struct (ASan's
-         * heap-use-after-free, 2026-11-30). Without the handlers it is
-         * answered `404`, and `on_server_headers` finds no owner; the
-         * client-certificate check goes with them.
-         */
-        soup_server_remove_handler(s->server, "/");
-        http_server_disown(s);
-
-        late->server      = s->server;          /* the reference moves */
-        late->auth_domain = s->auth_domain;     /* and so does this one */
-        s->server         = NULL;
-        s->auth_domain    = NULL;
-        g_idle_add(http_late_stop, late);
-    }
-
-    if (s->auth_domain) {
-        if (s->server && s->running)
-            soup_server_remove_auth_domain(s->server, s->auth_domain);
+    if (s->auth_domain)
         g_object_unref(s->auth_domain);
-        s->auth_domain = NULL;
-    }
-    if (s->server) {
+    if (s->server) {         /* a `Start` that failed half way */
         http_server_disown(s);
-        if (s->running)
-            soup_server_disconnect(s->server);
         g_object_unref(s->server);
     }
-    if (rt)
-        JS_FreeValueRT(rt, s->handler);
-    if (rt)
-        JS_FreeValueRT(rt, s->ws_handler);
+    JS_FreeValueRT(rt, s->handler);
+    JS_FreeValueRT(rt, s->ws_handler);
     if (s->ws_clients)
         g_ptr_array_free(s->ws_clients, TRUE);
     g_strfreev(s->ws_protocols);
@@ -6416,14 +6345,6 @@ static void http_server_free(JSRuntime *rt, HttpServerData *s)
     g_free(s->auth_realm);
     if (s->auth_users)
         g_hash_table_unref(s->auth_users);
-    /* **Finalised inside its own handler, the struct outlives the call** --
-     * emptied, and read for nothing but these two fields: `on_server_request`
-     * has to ask whether the server is still there before handing an upgrade
-     * to it, and frees it then. */
-    if (s->in_handler > 0) {
-        s->finalized = true;
-        return;
-    }
     g_free(s);
 }
 
@@ -6472,15 +6393,14 @@ static void http_server_finalizer(JSRuntime *rt, JSValue v)
 {
     HttpServerData *s = JS_GetOpaque(v, http_server_class_id);
 
-    /* Dropping a listening server stops it: the alternative is a port held
-     * past the program by an object nobody references. */
     http_server_free(rt, s);
 }
 
 /* The handler is a strong reference in an opaque slot, and the shape every
  * server is written in closes over the server itself (`srv.Request = (req)
- * => { ... srv ... }`). Without this that pair is an uncollectable cycle --
- * a listening socket nothing can reach and nothing can free. */
+ * => { ... srv ... }`). Without this that pair is an uncollectable cycle that
+ * nothing can reach and nothing can free. `keep` is not reported: a listening
+ * server is in use whatever the program still holds. */
 static void http_server_gc_mark(JSRuntime *rt, JSValueConst v, JS_MarkFunc *mark)
 {
     HttpServerData *s = JS_GetOpaque(v, http_server_class_id);
@@ -7125,13 +7045,9 @@ static void on_server_request(SoupServer *server, SoupServerMessage *msg,
      * successor (`srv.Request = next`) freed the closure it was executing in:
      * `http_server_set_request` drops the old value at once, and the next
      * allocation inside the running function was a heap-use-after-free --
-     * ASan's report on the first request. And the server may not survive the
-     * call: a handler that let go of the last reference to it has had it
-     * finalised, so the context is taken first, as `on_file_changed` does, and
-     * `in_handler` keeps the struct until the call has asked `finalized`. The
-     * WebSocket handoff read `s->ws_handler` after a finalised server's
-     * `g_free` -- ASan's heap-use-after-free on an upgrade whose handler
-     * dropped the server.
+     * ASan's report on the first request. **The server outlives the call**: it
+     * holds itself while it listens, and a `Stop` in here waits for
+     * `in_handler` to come down.
      */
     JSContext *ctx = s->ctx;
 
@@ -7153,15 +7069,7 @@ static void on_server_request(SoupServer *server, SoupServerMessage *msg,
         JS_FreeValue(ctx, fn);
         bta_drain_jobs(JS_GetRuntime(ctx));
     }
-    /* **A server finalised inside the call is not asked anything** -- its
-     * struct waited only so that this could be known (see http_server_free).
-     * The one question after the call is the handoff below. */
     s->in_handler--;
-    if (s->finalized) {
-        if (s->in_handler == 0)
-            g_free(s);
-        s = NULL;
-    }
 
     /*
      * **Held and not answered yet: paused, and the request lives on** -- in the
@@ -8045,6 +7953,9 @@ static JSValue http_server_start(JSContext *ctx, JSValueConst this_val,
         soup_server_add_websocket_handler(s->server, "/", s->ws_origin, s->ws_protocols,
                                           on_server_websocket, s, NULL);
     s->running = true;
+    /* It listens whatever the program still holds: a server kept by a `const`
+     * of `Main` went with the return, before the first request. */
+    s->keep = JS_DupValue(ctx, this_val);
     http_server_apply_auth(s);
 
     if (!s->unix_path) {
@@ -8064,9 +7975,13 @@ static JSValue http_server_start(JSContext *ctx, JSValueConst this_val,
     return JS_UNDEFINED;
 }
 
-/* The disconnect itself, once nothing is dispatching. */
+/* The disconnect itself, once nothing is dispatching. **`s` may be gone
+ * after it**: the reference it held on itself is the last thing it drops. */
 static void http_server_finish_stop(HttpServerData *s)
 {
+    JSValue keep = s->keep;
+
+    s->keep     = JS_UNDEFINED;
     s->running  = false;
     s->stopping = false;
     websocket_server_close_all(s);
@@ -8085,6 +8000,7 @@ static void http_server_finish_stop(HttpServerData *s)
      * is the answer to a question nobody asked. */
     g_free(s->url);
     s->url = NULL;
+    JS_FreeValue(s->ctx, keep);
 }
 
 static gboolean http_server_stop_idle(gpointer data)
@@ -8271,9 +8187,10 @@ static const JSCFunctionListEntry http_server_props[] = {
      *   `""` until `Start`, the real one after, and empty again after `Stop`
      */
     JS_CGETSET_DEF("Url",        http_server_get_url, NULL),
-    /* Start() -> Stopwatch
-     *   listens; throws naming the reason (a busy port says which one). A
-     *   second `Start` is refused
+    /* Start()
+     *   listens until `Stop`, whether or not the program keeps the object;
+     *   throws naming the reason (a busy port says which one). A second
+     *   `Start` is refused
      */
     JS_CFUNC_DEF("Start", 0, http_server_start),
     /* Stop() -> boolean
@@ -8317,6 +8234,7 @@ static JSValue js_http_server(JSContext *ctx, JSValueConst this_val,
     s->ctx = ctx;
     s->handler = JS_UNDEFINED;
     s->ws_handler = JS_UNDEFINED;
+    s->keep = JS_UNDEFINED;
     s->port = 8080;
     s->local = true;
     s->max_body = HTTP_SERVER_MAX_BODY;
@@ -8503,26 +8421,18 @@ void bta_http_cleanup(void)
     }
     /* A client needs nothing here: its defaults object is reported to the
      * collector and freed by the finalizer against the runtime, so the
-     * ordinary teardown frees it. A listening server does, because a port
-     * held past the program is not the collector's problem. */
-    for (GList *l = http_servers; l; l = l->next) {
+     * ordinary teardown frees it. A listening server holds itself, and its
+     * port is not to outlive the program: stopped here, whatever is still
+     * being written. Letting go of one may finalise others, so the list is
+     * read from the start each time. */
+    for (GList *l = http_servers; l; ) {
         HttpServerData *s = l->data;
 
-        if (s->running && s->server) {
-            websocket_server_close_all(s);
-            if (s->auth_domain) {
-                soup_server_remove_auth_domain(s->server, s->auth_domain);
-                /* Ours is a reference of its own (`http_server_apply_auth`),
-                 * and removing it from the server releases only the server's:
-                 * dropping the pointer here leaked it. */
-                g_object_unref(s->auth_domain);
-                s->auth_domain = NULL;
-            }
-            http_server_disown(s);
-            soup_server_disconnect(s->server);
-            g_object_unref(s->server);
-            s->server = NULL;
-            s->running = false;
+        if (s->running) {
+            http_server_finish_stop(s);
+            l = http_servers;
+        } else {
+            l = l->next;
         }
     }
     g_clear_object(&http_default_session);

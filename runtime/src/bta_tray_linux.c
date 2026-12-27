@@ -530,13 +530,19 @@ static void menu_method_call(GDBusConnection *conn, const char *sender,
 
         g_variant_get(parameters, "(@a(isvu))", &events);
         g_variant_iter_init(&iter, events);
-        while (g_variant_iter_next(&iter, "(i&s@vu)", &id, &event, &data,
-                                   &when)) {
+        /* One click a group, and nothing of `lt` after it: the handler may have
+         * hidden the tray, which frees it. */
+        bool chosen = false;
+
+        while (!chosen && g_variant_iter_next(&iter, "(i&s@vu)", &id, &event, &data,
+                                              &when)) {
             if (strcmp(event, "clicked") == 0) {
                 BtaTrayItem *item = menu_find(lt, id);
 
-                if (item && item->action && *item->action)
+                if (item && item->action && *item->action) {
+                    chosen = true;
                     bta_tray_emit_menu(lt->tray, item->action);
+                }
             }
             g_variant_unref(data);
         }
