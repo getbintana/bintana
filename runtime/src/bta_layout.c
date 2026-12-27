@@ -771,7 +771,7 @@ static void on_rowlist_rows_changed(GtkListBox *lb, gpointer user_data)
 static void on_rowlist_activated(GtkListBox *lb, GtkListBoxRow *row,
                                  gpointer user_data)
 {
-    bta_emit((BtaWidget *)user_data, "Activate", 0, NULL);
+    bta_list_box_activated(user_data, lb, row);
 }
 
 /*
@@ -2020,7 +2020,10 @@ void bta_layout_register(void)
          *   what is *in* them is the widgets you put there
          */
         /* Activate()
-         *   Enter in the field, or a double click on a row
+         *   a double click on a row, or Enter on it: the gesture for *use
+         *   this one*. **The row is left the only one
+         *   selected**, so `Index` names it -- unless Ctrl or Shift is held,
+         *   which is adding rows
          */
         /* Filter(control, index)
          *   asked while the list is laid out. **Returning `false` hides the

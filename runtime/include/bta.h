@@ -1424,6 +1424,11 @@ bool bta_list_box_choose(GtkListBox *box, GtkListBoxRow *row);
 /* Selects that row and no other, with one `Select`: what assigning `Index` or
  * `Key` does where several are allowed. */
 void bta_list_box_select_only(GtkListBox *box, GtkListBoxRow *row);
+/* `Activate` for a row the reader activated, which is left the only one selected
+ * unless Ctrl or Shift is held; `ListBox` and `RowList`. */
+void bta_list_box_activated(BtaWidget *w, GtkListBox *box, GtkListBoxRow *row);
+/* Whether Ctrl or Shift is down: the reader is adding to a selection. */
+bool bta_selection_extending(GtkWidget *at);
 /* Calls form.<Name>_<event>() if the form defines it. */
 void       bta_emit(BtaWidget *w, const char *event, int argc, JSValueConst *argv);
 /* The same, answering whether the handler threw -- which only an exporter needs:

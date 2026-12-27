@@ -741,7 +741,7 @@ const TESTS = [
     /* Blocking too: a child shows a Message, and a real Escape closes it. */
     "MessageWindow",
     /* Blocking too: a child with a real pointer and keyboard on a tree. */
-    "TableMultiKeys",
+    "TableMultiKeys", "ActivateByHand",
     /* And again: the expander clicked in the column that carries it. */
     "TableTreeColumnClick",
     /* And a heading dragged to another place. */
@@ -15740,6 +15740,127 @@ class Form1 extends Form {
         check("assigning the list again takes the folder out", !Application.HasIcon(name));
         throws("a folder is a path", () => { Application.IconFolders = [42]; });
         throws("and the list is a list", () => { Application.IconFolders = dir; });
+    }
+
+    /*
+     * The row a reader activates with several selected, by a real pointer and
+     * keyboard: GTK activates the row under its own cursor and leaves the
+     * selection as it was -- or adds to it -- so `Index` named another row in
+     * the handler. It is the only one selected now, as a double click always
+     * left it; Ctrl held is the reader adding rows, and the set stands. Each
+     * gesture starts from rows 0 and 1 selected. A child that drives itself.
+     * Skipped, never failed, without `xdotool`.
+     */
+    testActivateByHand() {
+        if (!Application.HasCommand("xdotool")) {
+            Console.WriteLine("  (skipping the real gestures: they need xdotool)");
+            return;
+        }
+
+        const proj = Path.Join(SCRATCH, "activate-by-hand");
+        const out  = Path.Join(proj, "out.json");
+        Directory.Make(proj);
+        if (File.Exists(out)) File.Delete(out);
+        File.SaveJson(Path.Join(proj, "project.btp"),
+                      { id: "io.github.getbintana.test.ActivateByHand",
+                        name: "activatebyhand", startup: "Form1", sources: ["Form1.js"] });
+        File.SaveJson(Path.Join(proj, "Form1.form"),
+                      { format: "bintana-form/1", class: "Form1",
+                        properties: { Width: 640, Height: 260 } });
+        File.Save(Path.Join(proj, "Form1.js"), `
+class Form1 extends Form {
+    Form_Open() {
+        const a = new ListBox(), b = new RowList(), t = new TableView();
+        t.Columns = [{ Text: "A" }];
+        this.lists = [a, b, t];
+        this.lists.forEach((c, i) => {
+            c.Move(10 + 210 * i, 10);
+            c.Resize(190, 230);
+            this.Add(c);
+            c.MultiSelect = true;
+            c.On("Activate", () => { this.said.push([c.Index, c.Selection]); });
+            c.On("Select", () => { if (this.clears === c) c.Clear(); });
+        });
+        for (const k of ["a", "b", "c", "d", "e"]) {
+            const l = new Label();
+            l.Text = k;
+            a.Add(k); b.Add(l); t.Add([k]);
+        }
+        this.said = [];
+        this.got  = {};
+        this.wait();
+    }
+    wait() {
+        const k = this.lists[1].Children, t = this.lists[2];
+        this.step = k[1].Bounds().Y - k[0].Bounds().Y;
+        if (!(this.step > 0 && t.RowHeight > 0 && t.HeaderHeight > 0)) {
+            Timer.After(50, () => this.wait());
+            return;
+        }
+        this.todo = [];
+        for (let i = 0; i < 3; i++)
+            for (const g of ["enter", "double", "single", "ctrl", "clears"]) this.todo.push([i, g]);
+        this.next();
+    }
+    to(i, row) {
+        const c = this.lists[i], b = c.Bounds();
+        const y = i < 2 ? this.step * (row + 0.5) : c.HeaderHeight + c.RowHeight * (row + 0.5);
+        return "xdotool mousemove " + Math.round(b.X + 60) + " " + Math.round(b.Y + y) + "; ";
+    }
+    sh(cmd, then) {
+        Exec.Run(["/bin/sh", "-c", cmd], {}, () => {}, () => Timer.After(250, then));
+    }
+    next() {
+        const at = this.todo.shift();
+        if (!at) {
+            File.SaveJson(Application.Directory + "/out.json", this.got);
+            Application.Quit(0);
+            return;
+        }
+        const [i, g] = at, c = this.lists[i];
+        const click = "xdotool click 1; ";
+        c.ActivateOnSingleClick = false;
+        this.sh(this.to(i, 0) + click + "xdotool keydown ctrl; " + this.to(i, 1) + click +
+                "xdotool keyup ctrl; sleep 0.5", () => {
+            const from = JSON.stringify(c.Selection);
+            this.said = [];
+            this.clears = g === "clears" ? c : null;
+            c.ActivateOnSingleClick = g === "single";
+            this.sh({
+                enter:  "xdotool key ctrl+Down ctrl+Down; xdotool key Return",
+                clears: "xdotool key ctrl+Down ctrl+Down; xdotool key Return",
+                double: this.to(i, 3) + "xdotool click --repeat 2 --delay 60 1",
+                single: this.to(i, 3) + click,
+                ctrl:   "xdotool keydown ctrl; " + this.to(i, 3) +
+                        "xdotool click --repeat 2 --delay 60 1; sleep 0.1; xdotool keyup ctrl",
+            }[g], () => {
+                this.clears = null;
+                this.got[i + g] = [from, JSON.stringify(this.said), c.Count];
+                this.next();
+            });
+        });
+    }
+}
+`);
+        const ran = Exec.Wait(["/usr/bin/env", "GTK_A11Y=none", Application.Executable, proj],
+                              { Timeout: 60000 });
+        const got = File.Exists(out) ? File.LoadJson(out) : null;
+        check("the child drove itself to the end", got !== null, ran.Output);
+        if (!got) return;
+
+        ["ListBox", "RowList", "TableView"].forEach((type, i) => {
+            const said = (g) => got[i + g] ? got[i + g][1] : "(nothing)";
+            eq(`${type}: each gesture starts from two rows`,
+               ["enter", "double", "single", "ctrl", "clears"].map((g) => got[i + g][0]).join(" "),
+               "[0,1] [0,1] [0,1] [0,1] [0,1]");
+            eq(`${type}: Enter activates the row it is on, alone`, said("enter"), "[[3,[3]]]");
+            eq(`${type}: a double click does`,                     said("double"), "[[3,[3]]]");
+            eq(`${type}: one click does, where one is enough`,     said("single"), "[[3,[3]]]");
+            eq(`${type}: with Ctrl held the set stands`,           said("ctrl"), "[[0,[0,1,3]]]");
+            eq(`${type}: a Select that empties it leaves nothing to activate`,
+               said("clears"), "[]");
+            eq(`${type}: and it is empty`, got[i + "clears"][2], 0);
+        });
     }
 
     /*

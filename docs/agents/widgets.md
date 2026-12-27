@@ -1186,6 +1186,13 @@ control; a program drawing for paper pins its ink, as `lib/report` does and
   which clears the others with the two signals blocked, so the one `Select` sees
   the selection made; `Select(index)` is the verb that adds. The first list to
   have this right was `TableView`.
+- **Enter activates the row under the toolkit's cursor, which Ctrl and the arrows
+  move without selecting**, in `GtkListBox` (it adds the row to the selection)
+  and in `GtkColumnView` (it leaves the selection alone): `Activate` carries no
+  row, so `Index` named the first of the old ones. The handlers of `row-activated`
+  and `activate` leave that row alone selected before they emit
+  (`bta_list_box_activated`), not under Ctrl or Shift -- asked of the keyboard
+  device, since neither signal carries an event. `ActivateByHand` drives it.
 - **There are two editors now, and which one a name means matters.**
   `SourceEditor` is GtkSourceView (`bta_editor.c`) and `TextEditor` is a plain
   GtkTextView (`bta_text.c`); the shared half -- `Text`, `Line`, `Column`,

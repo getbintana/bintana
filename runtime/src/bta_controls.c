@@ -4270,7 +4270,7 @@ static void on_rows_changed(GtkListBox *lb, gpointer user_data)
 static void on_row_activated(GtkListBox *box, GtkListBoxRow *row,
                              gpointer user_data)
 {
-    bta_emit((BtaWidget *)user_data, "Activate", 0, NULL);
+    bta_list_box_activated(user_data, box, row);
 }
 
 static void build_listbox(BtaWidget *w)
@@ -4919,6 +4919,51 @@ bool bta_list_box_choose(GtkListBox *box, GtkListBoxRow *row)
     g_object_unref(row);
     g_object_unref(box);
     return there;
+}
+
+/*
+ * Asked of the keyboard and not of an event, because the signals that say a row
+ * was activated carry none. Return with either held is no activation in GTK's
+ * lists, so with one down it is the pointer's.
+ */
+bool bta_selection_extending(GtkWidget *at)
+{
+    GdkSeat   *seat = gdk_display_get_default_seat(gtk_widget_get_display(at));
+    GdkDevice *keys = seat ? gdk_seat_get_keyboard(seat) : NULL;
+
+    return keys && (gdk_device_get_modifier_state(keys) &
+                    (GDK_CONTROL_MASK | GDK_SHIFT_MASK));
+}
+
+/*
+ * `Activate` carries no row and the handler asks `Index`, which is the first one
+ * selected: Enter with several activated the row under GTK's cursor and `Index`
+ * named another. So the row activated is left the only one, as a double click
+ * leaves it -- but not under Ctrl or Shift, where the reader is adding rows. The
+ * `Select` in between is the program's, and one that takes the row away, or
+ * chooses another, has given the gesture up.
+ */
+void bta_list_box_activated(BtaWidget *w, GtkListBox *box, GtkListBoxRow *row)
+{
+    if (gtk_list_box_get_selection_mode(box) != GTK_SELECTION_MULTIPLE ||
+        bta_selection_extending(GTK_WIDGET(box))) {
+        bta_emit(w, "Activate", 0, NULL);
+        return;
+    }
+
+    JSContext *ctx  = w->ctx;
+    JSValue    self = JS_DupValue(ctx, w->self);
+
+    g_object_ref(box);
+    g_object_ref(row);
+    bta_list_box_select_only(box, row);
+    if (w->inner == GTK_WIDGET(box) &&
+        gtk_widget_get_parent(GTK_WIDGET(row)) == GTK_WIDGET(box) &&
+        gtk_list_box_row_is_selected(row))
+        bta_emit(w, "Activate", 0, NULL);
+    g_object_unref(row);
+    g_object_unref(box);
+    JS_FreeValue(ctx, self);
 }
 
 /*
@@ -9664,7 +9709,9 @@ void bta_core_register(void)
          */
         /* Activate()
          *   a double click on a row, or Enter on it: the gesture for *use
-         *   this one*
+         *   this one*. **The row is left the only one
+         *   selected**, so `Index` names it -- unless Ctrl or Shift is held,
+         *   which is adding rows
          */
         BTA_CLASS_DEFERRED("ListBox", "Control", build_listbox, listbox_props, false,
                            NULL, "Items", "Select,Activate", "Index"),

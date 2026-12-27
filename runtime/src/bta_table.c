@@ -5528,11 +5528,37 @@ static void on_selection_changed(GtkSelectionModel *model, guint pos, guint n,
     bta_emit((BtaWidget *)user_data, "Select", 0, NULL);
 }
 
-/* Double click, or Enter: the row is meant, not merely pointed at. */
+/*
+ * Double click, or Enter: the row is meant, not merely pointed at -- and left
+ * the only one selected, for the reason `bta_list_box_activated` gives: the
+ * handler asks `Index`. Enter activates the row GTK's cursor is on, which Ctrl
+ * and the arrows move without selecting, so this is not only `MultiSelect`'s.
+ */
 static void on_row_activated(GtkColumnView *view, guint position,
                              gpointer user_data)
 {
-    bta_emit((BtaWidget *)user_data, "Activate", 0, NULL);
+    BtaWidget         *w   = user_data;
+    GtkSelectionModel *sel = table_model(w);
+    GtkBitset         *set = gtk_selection_model_get_selection(sel);
+    bool alone = gtk_bitset_get_size(set) == 1 && gtk_bitset_contains(set, position);
+
+    gtk_bitset_unref(set);
+    if (alone || bta_selection_extending(w->inner)) {
+        bta_emit(w, "Activate", 0, NULL);
+        return;
+    }
+
+    JSContext *ctx   = w->ctx;
+    JSValue    self  = JS_DupValue(ctx, w->self);
+    guint      epoch = table_state(w)->epoch;
+
+    gtk_selection_model_select_item(sel, position, TRUE);
+    /* The `Select` in between is the program's: the table remade, or another
+     * row chosen, is the gesture given up. */
+    if (w->inner && table_state(w)->epoch == epoch &&
+        gtk_selection_model_is_selected(table_model(w), position))
+        bta_emit(w, "Activate", 0, NULL);
+    JS_FreeValue(ctx, self);
 }
 
 /* ---------------------------------------------------------------- build */
@@ -8659,7 +8685,9 @@ void bta_table_register(void)
          */
         /* Activate()
          *   a double click on a row, or Enter on it. The gesture for *open
-         *   this one*
+         *   this one*. **The row is left the only one
+         *   selected**, so `Index` names it -- unless Ctrl or Shift is held,
+         *   which is adding rows
          */
         /* Data(row, column)
          *   the table needs a cell. **The return value is the answer**: a
