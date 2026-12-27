@@ -778,6 +778,11 @@ void bta_notebook_register(void);  /* bta_notebook.c */
 /* A page just added: give it the tab name the .form promised, if any. Properties
  * are applied before children exist, so the promise outlives the assignment. */
 void bta_notebook_page_added(GtkWidget *notebook, GtkWidget *page);
+
+/* Around anything that makes a notebook change page: `Switch` is raised by the
+ * outermost settle, and never from inside GTK. NULL is no notebook. */
+void bta_notebook_hold(GtkWidget *notebook);
+void bta_notebook_settle(GtkWidget *notebook);
 void bta_switcher_register(void);  /* bta_switcher.c */
 /* The same promise a Switcher's Tabs makes, kept as each page arrives; a page
  * nothing named gets one anyway, because a nameless button is a blank one. */

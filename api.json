@@ -6134,7 +6134,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "number",
-          "Doc": "which page is showing, `-1` when there are none. Assigning it switches, and **raises `Switch`**. An index past the last page is **kept and applied when that page arrives**, so a `.form` may declare the page it opens on. Default `-1`",
+          "Doc": "which page is showing, `-1` when there are none. Assigning it switches, and **raises `Switch`** before the assignment is over. An index past the last page is **kept and applied when that page arrives**, so a `.form` may declare the page it opens on. Default `-1`",
           "Native": true
         },
         {
@@ -6214,7 +6214,7 @@
         {
           "Name": "Switch",
           "Signature": "(index)",
-          "Doc": "a different page is showing — chosen by the user or assigned"
+          "Doc": "a different page is showing — chosen by the user, assigned, or left in front by a page that was taken out. `index` is `Current`, **the page arrived at**, and the handler may assign `Current`, add pages and take any of them out, the one just shown included"
         },
         {
           "Name": "Reordered",

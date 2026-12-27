@@ -17,15 +17,110 @@
  */
 #include "bta.h"
 
+/*
+ * **`Switch` is raised when GTK is done, and never from `switch-page`.**
+ *
+ * That signal arrives half way: before the page has changed, and from inside
+ * the insertion or the removal that made it change. A handler that read
+ * `Current` got the page being left, one that assigned it was overruled, and
+ * one that took a page out freed what GTK was about to touch -- a segfault.
+ * Connecting after GTK's own handler cures the first two and moves the third:
+ * a removal is still not finished then.
+ *
+ * So the signal only says that it is due. A verb of ours holds the notebook
+ * and settles it on its way out, which keeps `nb.Current = 1` raising before
+ * it returns; what the user does with the mouse or the keyboard is held by
+ * nobody, and an idle raises it.
+ *
+ * The index is asked at that moment and not carried: GTK counts the page it is
+ * about to remove, so what it said was one too many as soon as it was gone.
+ */
+#define SWITCH_STATE_KEY "bta-notebook-switch"
+
+typedef struct {
+    int   held;
+    bool  due;
+    guint idle;
+} SwitchState;
+
+static void switch_state_free(gpointer p)
+{
+    SwitchState *st = p;
+
+    if (st->idle)
+        g_source_remove(st->idle);
+    g_free(st);
+}
+
+static SwitchState *switch_state(GtkWidget *notebook)
+{
+    SwitchState *st = g_object_get_data(G_OBJECT(notebook), SWITCH_STATE_KEY);
+
+    if (!st) {
+        st = g_new0(SwitchState, 1);
+        g_object_set_data_full(G_OBJECT(notebook), SWITCH_STATE_KEY, st,
+                               switch_state_free);
+    }
+    return st;
+}
+
+static void switch_raise(GtkWidget *notebook)
+{
+    SwitchState *st = switch_state(notebook);
+    BtaWidget   *w  = g_object_get_data(G_OBJECT(notebook), BTA_WIDGET_QUARK);
+    int          at = gtk_notebook_get_current_page(GTK_NOTEBOOK(notebook));
+
+    if (!st->due || st->held)
+        return;
+    st->due = false;                  /* first: the handler may switch again */
+    if (!w || at < 0)
+        return;
+
+    JSContext *ctx = w->ctx;
+    JSValue    arg = JS_NewInt32(ctx, at);
+
+    bta_emit(w, "Switch", 1, &arg);
+    JS_FreeValue(ctx, arg);
+}
+
+static gboolean switch_idle(gpointer p)
+{
+    GtkWidget *notebook = p;
+
+    switch_state(notebook)->idle = 0;
+    g_object_ref(notebook);
+    switch_raise(notebook);
+    g_object_unref(notebook);
+    return G_SOURCE_REMOVE;
+}
+
+void bta_notebook_hold(GtkWidget *notebook)
+{
+    if (!notebook)
+        return;
+    g_object_ref(notebook);           /* until settle: a handler may let go of it */
+    switch_state(notebook)->held++;
+}
+
+void bta_notebook_settle(GtkWidget *notebook)
+{
+    if (!notebook)
+        return;
+    switch_state(notebook)->held--;
+    switch_raise(notebook);
+    g_object_unref(notebook);
+}
+
 static void on_switch_page(GtkNotebook *nb, GtkWidget *page, guint index,
                            gpointer user_data)
 {
-    (void)nb; (void)page;
-    BtaWidget *w   = user_data;
-    JSContext *ctx = w->ctx;
-    JSValue    arg = JS_NewInt32(ctx, (int32_t)index);
-    bta_emit(w, "Switch", 1, &arg);
-    JS_FreeValue(ctx, arg);
+    (void)page; (void)index; (void)user_data;
+    SwitchState *st = switch_state(GTK_WIDGET(nb));
+
+    st->due = true;
+    /* Before the next frame, so a page is not painted ahead of its handler. */
+    if (!st->held && !st->idle)
+        st->idle = g_idle_add_full(G_PRIORITY_HIGH, switch_idle, nb, NULL);
 }
 
 /*
@@ -116,6 +211,7 @@ static JSValue notebook_append(JSContext *ctx, JSValueConst this_val,
         (labelw && !bta_widget_bring_in(ctx, this_val, w, labelw, true)))
         return JS_EXCEPTION;
 
+    bta_notebook_hold(w->gtk);
     gint index = gtk_notebook_append_page(GTK_NOTEBOOK(w->gtk), child->gtk,
                                          labelw ? labelw->gtk : NULL);
     tab_make_movable(w->gtk, child->gtk);
@@ -128,6 +224,7 @@ static JSValue notebook_append(JSContext *ctx, JSValueConst this_val,
         bta_widget_adopt(ctx, this_val, w, argv[1], labelw);
 
     current_pending_arrived(w->gtk);
+    bta_notebook_settle(w->gtk);
     return JS_NewInt32(ctx, index);
 }
 
@@ -161,8 +258,13 @@ static JSValue notebook_remove(JSContext *ctx, JSValueConst this_val,
      * -- and what rebuilds a radio chain the page was part of. Doing it by hand
      * here left all of that behind.
      */
-    if (child && !bta_container_detach(ctx, child))
+    GtkWidget *book = w->gtk;
+
+    bta_notebook_hold(book);
+    if (child && !bta_container_detach(ctx, child)) {
+        bta_notebook_settle(book);
         return JS_EXCEPTION;
+    }
     if (!child)
         gtk_notebook_remove_page(nb, index);
 
@@ -170,6 +272,7 @@ static JSValue notebook_remove(JSContext *ctx, JSValueConst this_val,
      * every other label this file lets go of. */
     if (tab)
         bta_widget_release(ctx, this_val, tab->self);
+    bta_notebook_settle(book);
     return JS_UNDEFINED;
 }
 
@@ -345,7 +448,9 @@ static JSValue notebook_set_current(JSContext *ctx, JSValueConst this_val,
         return JS_UNDEFINED;
     }
     current_pending_set(w->gtk, -1);
+    bta_notebook_hold(w->gtk);
     gtk_notebook_set_current_page(GTK_NOTEBOOK(w->gtk), index);
+    bta_notebook_settle(w->gtk);
     return JS_UNDEFINED;
 }
 
@@ -673,7 +778,7 @@ static const JSCFunctionListEntry notebook_props[] = {
     JS_CGETSET_DEF("Count",   notebook_get_count,   NULL),
     /* Current -> number
      *   which page is showing, `-1` when there are none. Assigning it
-     *   switches, and **raises `Switch`**. An index past the last page is **kept and
+     *   switches, and **raises `Switch`** before the assignment is over. An index past the last page is **kept and
      *   applied when that page arrives**, so a `.form` may declare the page it
      *   opens on. Default `-1`
      */
@@ -728,7 +833,10 @@ void bta_notebook_register(void)
     const BtaClass rows[] = {
         /* The tab labels: a list of strings a person reads. */
         /* Switch(index)
-         *   a different page is showing — chosen by the user or assigned
+         *   a different page is showing — chosen by the user, assigned, or
+         *   left in front by a page that was taken out. `index` is `Current`,
+         *   **the page arrived at**, and the handler may assign `Current`, add
+         *   pages and take any of them out, the one just shown included
          */
         /* Reordered(page, index)
          *   the pages changed order — a tab dragged along the strip, or

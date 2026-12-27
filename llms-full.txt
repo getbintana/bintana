@@ -7841,6 +7841,16 @@ The traps and decisions of this area, each with what it cost and the rule it lef
 - A `Notebook` whose page is empty -- the IDE hides the editor while designing --
   still absorbs height if it expands, and that shows up as a blank band that
   grows with the window. `setMode` turns its `VExpand` off and leaves `HExpand`.
+- **`switch-page` is not the moment to run a handler, and neither is right after
+  it.** GTK emits it before the page changes and from inside the insertion or the
+  removal that causes it. `Notebook.Switch` was raised there: `Current` was the
+  page being left, assigning it was overruled, and removing the page arrived at,
+  every page, or the first one as it was appended was a segfault.
+  `g_signal_connect_after` cured those and broke one that worked, a removal from
+  the `Switch` of another removal (measured: exit 139). So the signal only marks
+  it due, `bta_notebook_hold`/`settle` around our verbs raise it on the way out,
+  and an idle raises what a click did. **A new path that adds, removes or shows a
+  page needs the pair**, or its `Switch` comes from the idle: late, not lost.
 
 ## Drag and drop
 

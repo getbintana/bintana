@@ -830,7 +830,7 @@ const TESTS = [
      * the note below. */
     "DefaultButton", "ActivatesDefault", "Direction", "TabOrder", "Completion", "EventNames", "WindowState", "Frameless", "FormMargin", "HideOnClose", "Remember", "FormKeepalive", "PointerEvents", "On", "Field", "Separator",     "TableView", "TableBatch", "TableTree", "TableTreeColumn", "TableTreeMulti", "TableReorder", "TableOnDemand", "TableFilter", "TableFilterAsks", "TableSort", "TableHeaderMenu", "TableColumnVisible", "TableGeometry", "TableEditors", "TableCell", "TableCellHow", "TableIcon", "TableProse",
     "Arrangement", "Orientation", "Boxes", "Stacking", "Splits",
-    "Expand", "Spacing", "Designing", "CurrentPending", "IndexPending", "PageAt", "Scrolling", "FollowFocus", "FillScroll", "FileInfo", "FileWatch", "DesktopShortcut", "Bitmap", "Picture", "Media", "MediaAttach", "MediaStoppedEarly", "SmallOnes", "PropertyGrid", "Scrollbars", "Expander", "FlowHeight", "SourceEditor", "Format", "Diagnostics", "TextEditor", "Spell", "Grammar", "EditorScroll", "CursorBounds", "EditorAlignment", "PositionAt", "EditorMarks", "Allocated", "Capture", "ClientBounds", "EditorReveal", "Search", "Tree", "TreeIcons", "TreeExpand", "TreeFill", "RowRepaints", "ListsFilled",
+    "Expand", "Spacing", "Designing", "CurrentPending", "NotebookSwitch", "NotebookSwitchClick", "IndexPending", "PageAt", "Scrolling", "FollowFocus", "FillScroll", "FileInfo", "FileWatch", "DesktopShortcut", "Bitmap", "Picture", "Media", "MediaAttach", "MediaStoppedEarly", "SmallOnes", "PropertyGrid", "Scrollbars", "Expander", "FlowHeight", "SourceEditor", "Format", "Diagnostics", "TextEditor", "Spell", "Grammar", "EditorScroll", "CursorBounds", "EditorAlignment", "PositionAt", "EditorMarks", "Allocated", "Capture", "ClientBounds", "EditorReveal", "Search", "Tree", "TreeIcons", "TreeExpand", "TreeFill", "RowRepaints", "ListsFilled",
     "CloseVeto",
     "ContextMenu", "Combo", "Spin", "Focus", "Cursor", "Theme", "ThemeWindows", "ThemeForced", "LoadQuiet", "WindowEvents", "MouseCancel", "LongPress", "Gestures", "Record", "Nested", "Database", "DatabaseCursor", "DatabaseOdbc", "Action", "Groups",
     "Toggle", "Switch", "Progress", "Slider", "DecimalBox", "DecimalBoxShown", "Date", "Calendar", "Drawing", "PrintPreview", "Pdf", "Metrics", "Library", "Plugin", "ListMulti", "MenuState", "MenuVisible", "HandlerRemakes",
@@ -17683,6 +17683,153 @@ class Form1 extends Form {
     }
 
     Sw_Switch(index) { this.switched.push(index); }
+
+    /*
+     * --- Notebook.Switch: the handler may do anything to the notebook --------
+     *
+     * It ran from inside GTK's `switch-page`, before the page had changed:
+     * `Current` was the page being left, assigning it was overruled, and
+     * taking a page out was a segfault. The cases that died are the ones that
+     * take out the page arrived at, all of them, and the first one on arrival;
+     * the removal from inside a removal is what breaks if the event is merely
+     * raised a little later, still inside GTK.
+     */
+    testNotebookSwitch() {
+        /* Three pages, then `act` on every Switch the `start` causes. */
+        const drive = (start, act) => {
+            const book = new Notebook();
+            this.Fixed1.Add(book);
+            for (const name of ["a", "b", "c"]) {
+                const page = new Label();
+                page.Text = name;
+                book.Append(page);
+            }
+            const seen = [];
+            book.On("Switch", (index) => {
+                seen.push(`${index}/${book.Current}`);
+                if (seen.length < 20) act(book, seen.length, index);
+            });
+            start(book);
+            const left = `${book.Children.map((c) => c.Text).join("")} ${book.Current}`;
+            book.On("Switch", null);
+            book.Delete();
+            return { Seen: seen.join(" "), Left: left };
+        };
+        const to = (index) => (book) => { book.Current = index; };
+        const case_ = (what, got, seen, left) => {
+            eq(`Switch: ${what}`, got.Left, left);
+            eq("...raised with the page showing, before the call returned", got.Seen, seen);
+        };
+
+        case_("the page arrived at", drive(to(1), () => {}), "1/1", "abc 1");
+        case_("the page already showing raises nothing", drive(to(0), () => {}), "", "abc 0");
+        case_("sent back from inside", drive(to(1), (b, n) => { if (n === 1) b.Current = 0; }),
+              "1/1 0/0", "abc 0");
+        case_("the page arrived at, taken out",
+              drive(to(1), (b, n) => { if (n === 1) b.RemovePage(1); }), "1/1 1/1", "ac 1");
+        case_("the same through the page's own Delete",
+              drive(to(1), (b, n) => { if (n === 1) b.Children[1].Delete(); }), "1/1 1/1", "ac 1");
+        case_("the page left, taken out",
+              drive(to(1), (b, n) => { if (n === 1) b.RemovePage(0); }), "1/1", "bc 0");
+        case_("every page taken out",
+              drive(to(1), (b) => { while (b.Count) b.RemovePage(0); }), "1/1 0/0", " -1");
+        case_("a removal from inside a removal",
+              drive((b) => b.RemovePage(0), (b) => { if (b.Count > 1) b.RemovePage(b.Current); }),
+              "0/0 0/0", "c 0");
+        case_("a page added from inside",
+              drive(to(1), (b, n) => { if (n === 1) { const l = new Label(); l.Text = "d"; b.Add(l); } }),
+              "1/1", "abcd 1");
+
+        /* Taking out the page showing leaves another in front: the index is
+         * where that one is now, and not where it was before the removal. */
+        case_("the page showing is taken out", drive((b) => b.RemovePage(0), () => {}), "0/0", "bc 0");
+
+        const fresh = new Notebook();
+        this.Fixed1.Add(fresh);
+        const seen = [];
+        fresh.On("Switch", (index) => { seen.push(index); if (seen.length === 1) fresh.RemovePage(0); });
+        fresh.Append(new Label());
+        eq("the first page, taken out as it arrives", `${seen.join()} ${fresh.Count}`, "0 0");
+        fresh.Add(new Label());
+        eq("...and the notebook still takes pages", `${seen.join()} ${fresh.Count}`, "0,0 1");
+        fresh.Delete();
+
+        let gone = 0;
+        const book = new Notebook();
+        this.Fixed1.Add(book);
+        for (let i = 0; i < 3; i++) book.Append(new Label());
+        book.On("Switch", () => { gone++; book.Delete(); });
+        book.Current = 2;
+        eq("a handler may delete the notebook", `${gone} ${this.Fixed1.Children.includes(book)}`, "1 false");
+    }
+
+    /* The other road: a click, which no verb of ours is around. */
+    testNotebookSwitchClick() {
+        if (!Application.HasCommand("xdotool")) {
+            Console.WriteLine("  (skipping the click on a tab: it needs xdotool)");
+            return;
+        }
+
+        const proj = Path.Join(SCRATCH, "tab-click");
+        Directory.Make(proj);
+        File.SaveJson(Path.Join(proj, "project.btp"),
+                      { id: "io.github.getbintana.test.TabClick",
+                        name: "tabclick", startup: "Form1", sources: ["Form1.js"] });
+        File.SaveJson(Path.Join(proj, "Form1.form"),
+                      { format: "bintana-form/1", class: "Form1",
+                        properties: { Width: 400, Height: 240, Decorated: false } });
+        File.Save(Path.Join(proj, "Form1.js"),
+                  "class Form1 extends Form {\n" +
+                  "    Form_Open() {\n" +
+                  "        const book = this.book = new Notebook();\n" +
+                  "        this.Add(book);\n" +
+                  "        book.Move(0, 0); book.Resize(380, 200);\n" +
+                  "        for (let i = 0; i < 3; i++) book.Append(new Label());\n" +
+                  "        book.Tabs = ['First', 'Second', 'Third'];\n" +
+                  "        book.Name = 'Book'; this.seen = [];\n" +
+                  "        Timer.After(800, () => {\n" +
+                  "            const on = [];\n" +
+                  "            for (let x = 1; x < 380; x += 2) if (book.PageAt(x, 15) === 1) on.push(x);\n" +
+                  "            File.Save(Application.Directory + '/ready', `${on[Math.floor(on.length / 2)]} 15`);\n" +
+                  "        });\n" +
+                  "        Timer.After(20000, () => Application.Quit(3));\n" +
+                  "    }\n" +
+                  "    Book_Switch(index) {\n" +
+                  "        this.seen.push(`${index}/${this.book.Current}`);\n" +
+                  "        if (this.seen.length > 1) return;\n" +
+                  "        this.book.RemovePage(index);\n" +
+                  "        Timer.After(500, () => {\n" +
+                  "            File.Save(Application.Directory + '/out', `${this.seen.join(' ')} ${this.book.Tabs.join()}`);\n" +
+                  "            Application.Quit(0);\n" +
+                  "        });\n" +
+                  "    }\n" +
+                  "}\n");
+        for (const old of ["ready", "out"])
+            if (File.Exists(Path.Join(proj, old))) File.Delete(Path.Join(proj, old));
+
+        const script = Path.Join(proj, "run.sh");
+        File.Save(script,
+                  "bin=$1; dir=$2\n" +
+                  "export GTK_A11Y=none\n" +
+                  "\"$bin\" \"$dir\" &\n" +
+                  "child=$!\n" +
+                  "i=0; while [ ! -s \"$dir/ready\" ] && [ $i -lt 100 ]; do sleep 0.1; i=$((i+1)); done\n" +
+                  /* Asked for until it lands: with no window manager a window
+                   * that says it is ready can still be under another one. */
+                  "i=0; while [ ! -f \"$dir/out\" ] && [ $i -lt 20 ]; do\n" +
+                  "    for wid in $(xdotool search --pid $child --onlyvisible '' 2>/dev/null); do\n" +
+                  "        xdotool windowraise \"$wid\" mousemove --window \"$wid\" $(cat \"$dir/ready\")\n" +
+                  "    done\n" +
+                  "    sleep 0.2; xdotool click 1; sleep 0.6; i=$((i+1))\n" +
+                  "done\n" +
+                  "wait $child; echo \"child=$?\"\n");
+        const ran = Exec.Wait(["/bin/sh", script, Application.Executable, proj],
+                              { Timeout: 60000 });
+        check("a clicked tab: the child ended by itself", ran.Output.includes("child=0"), ran.Output.slice(-400));
+        const out = Path.Join(proj, "out");
+        eq("...the click arrived, and its page went", File.Exists(out) ? File.Load(out) : null,
+           "1/1 1/1 First,Third");
+    }
 
     /* --- PageAt: which tab is under a point ---------------------------------
      *

@@ -9903,6 +9903,7 @@ bool bta_container_attach(JSContext *ctx, BtaWidget *parent, BtaWidget *child)
         /* Pages added by the .form loader (a child widget, not a JS call)
          * are appended without a tab label: it can be set later via
          * SetTabLabel, or the default label can be used. */
+        bta_notebook_hold(slot);
         gtk_notebook_append_page(GTK_NOTEBOOK(slot), child->gtk, NULL);
         bta_notebook_page_added(slot, child->gtk);
     } else if (GTK_IS_STACK(slot)) {
@@ -9931,6 +9932,11 @@ bool bta_container_attach(JSContext *ctx, BtaWidget *parent, BtaWidget *child)
      * stretch it at all, are facts about where it just arrived. */
     if (GTK_IS_SEPARATOR(child->gtk))
         bta_separator_room(child);
+
+    /* Last, since a page that arrived may be the first one shown and `Switch`
+     * is the program's: after this nothing here may be what it was. */
+    if (GTK_IS_NOTEBOOK(slot))
+        bta_notebook_settle(slot);
     return true;
 }
 
@@ -10000,6 +10006,7 @@ bool bta_container_detach(JSContext *ctx, BtaWidget *child)
         /* Not the notebook's own child: GTK keeps pages in a stack of its own, so
          * the parent above is that stack and the notebook is further up. */
         slot = page_of;
+        bta_notebook_hold(slot);
         gtk_notebook_remove_page(GTK_NOTEBOOK(page_of), page_index);
     }
     else if (GTK_IS_STACK(slot))
@@ -10091,6 +10098,8 @@ bool bta_container_detach(JSContext *ctx, BtaWidget *child)
     BtaWidget *parent = g_object_get_data(G_OBJECT(slot), BTA_WIDGET_QUARK);
     if (parent)
         bta_widget_release(ctx, parent->self, child->self);
+    if (page_of && page_index >= 0)
+        bta_notebook_settle(page_of);
     return true;
 }
 

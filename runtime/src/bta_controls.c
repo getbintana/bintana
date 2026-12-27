@@ -1242,13 +1242,20 @@ static JSValue container_add(JSContext *ctx, JSValueConst this_val,
     if (!bta_widget_bring_in(ctx, this_val, p, c, true))
         return JS_EXCEPTION;
 
-    if (!bta_container_attach(ctx, p, c))
+    /* A page is the notebook's before `Switch` says it is showing. */
+    GtkWidget *book = p->slot && GTK_IS_NOTEBOOK(p->slot) ? p->slot : NULL;
+
+    bta_notebook_hold(book);
+    if (!bta_container_attach(ctx, p, c)) {
+        bta_notebook_settle(book);
         return JS_EXCEPTION;
+    }
     bta_widget_relayout(c);
 
     /* Hold a JS reference so the wrapper (and its event bindings) outlive the
      * caller's expression, and bind the child to the form. */
     bta_widget_adopt(ctx, this_val, p, argv[0], c);
+    bta_notebook_settle(book);
     return JS_UNDEFINED;
 }
 

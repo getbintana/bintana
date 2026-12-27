@@ -1517,9 +1517,7 @@ export class MainForm extends Form {
      */
     ConsoleBox_Switch(index) {
         /* A tab clicked is the bottom panel moving without the menu: its mark
-         * follows, before the shell's own business below.  From `index` and not
-         * from `Current`: `Switch` is GTK's `switch-page`, which arrives while
-         * the notebook still reports the page it is leaving.  Not before
+         * follows, before the shell's own business below.  Not before
          * `Form_Open` has dressed the views: the menu it speaks about is not
          * there yet. */
         if (this.viewDressed) {
