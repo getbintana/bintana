@@ -579,6 +579,24 @@ The traps and decisions of this area, each with what it cost and the rule it lef
 - A `Notebook` whose page is empty -- the IDE hides the editor while designing --
   still absorbs height if it expands, and that shows up as a blank band that
   grows with the window. `setMode` turns its `VExpand` off and leaves `HExpand`.
+- **A control may be changed by its own event, and `notify` makes that a loop.**
+  GLib holds a `notify::*` (and any `NO_RECURSE` signal, `value-changed`) back while
+  its handler runs and repeats it afterwards, so `if (busy) return; busy = true; ...;
+  busy = false` protected nothing: `ComboBox`, `Switcher`, `Expander`, `Switch`,
+  `Slider`, `SpinBox` and `DecimalBox` never ended. `bta_change_*` raises the inner
+  change at once and drops the repeat. `ColorButton` and `FontButton` mute their own
+  write, but the repeat comes with the mute off: they compare it with what they put.
+- **GTK replaces a text by deleting and inserting, and reports both.** A handler ran
+  first with the field empty, and one that wrote from there had its text joined to
+  the one arriving (`oneone`). The same text assigned again was two events more, so
+  `Text = Text.toUpperCase()` in `Change` never ended. `textbox_write` and
+  `ed_set_text` raise one, and none for the text already there. **A test of ours
+  passed because of the empty one**: `QuickForm` let go of the chosen row only when
+  `Text` was assigned, never when a person typed.
+- **`DecimalBox` asked late reads its value back from a double.** `output` is held
+  back too, past the guard that says the exact value is set: `900000000000000.07`
+  assigned from `Change` was kept as `.00`. It is not read back when the double is
+  already the one of the exact value.
 - **`switch-page` is not the moment to run a handler, and neither is right after
   it.** GTK emits it before the page changes and from inside the insertion or the
   removal that causes it. `Notebook.Switch` was raised there: `Current` was the

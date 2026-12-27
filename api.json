@@ -515,7 +515,7 @@
         {
           "Name": "Change",
           "Signature": "()",
-          "Doc": "the value changed, including from an assignment in code — the round trip goes out to GTK and back"
+          "Doc": "the value changed, including from an assignment in code. One event each time, and **none for the value it already has**"
         },
         {
           "Name": "MouseDown",
@@ -919,7 +919,7 @@
         {
           "Name": "Change",
           "Signature": "()",
-          "Doc": "the value changed, including from an assignment in code — the round trip goes out to GTK and back"
+          "Doc": "the value changed, including from an assignment in code. One event each time, and **none for the value it already has**"
         },
         {
           "Name": "MouseDown",
@@ -2088,7 +2088,7 @@
         {
           "Name": "Change",
           "Signature": "()",
-          "Doc": "the value changed, including from an assignment in code — the round trip goes out to GTK and back"
+          "Doc": "the value changed, including from an assignment in code. One event each time, and **none for the value it already has**"
         },
         {
           "Name": "MouseDown",
@@ -3102,7 +3102,7 @@
         {
           "Name": "Change",
           "Signature": "()",
-          "Doc": "the value changed, including from an assignment in code — the round trip goes out to GTK and back"
+          "Doc": "the value changed, including from an assignment in code. One event each time, and **none for the value it already has**"
         },
         {
           "Name": "Cursor",
@@ -3732,7 +3732,7 @@
         {
           "Name": "Change",
           "Signature": "()",
-          "Doc": "the value changed, including from an assignment in code — the round trip goes out to GTK and back"
+          "Doc": "the value changed, including from an assignment in code. One event each time, and **none for the value it already has**"
         },
         {
           "Name": "MouseDown",
@@ -8570,7 +8570,7 @@
         {
           "Name": "Change",
           "Signature": "()",
-          "Doc": "the value changed, including from an assignment in code — the round trip goes out to GTK and back"
+          "Doc": "the value changed, including from an assignment in code. One event each time, and **none for the value it already has**"
         },
         {
           "Name": "Cursor",
@@ -8838,7 +8838,7 @@
         {
           "Name": "Change",
           "Signature": "()",
-          "Doc": "the value changed — stepped, typed, or **assigned from code**: the round trip goes out to GTK and back"
+          "Doc": "the value changed — stepped, typed, or **assigned from code**. None for the value it already has"
         },
         {
           "Name": "Activate",
@@ -11087,7 +11087,7 @@
         {
           "Name": "Change",
           "Signature": "()",
-          "Doc": "the value changed — typed, pasted, cleared, **or assigned from code**: the round trip goes out to GTK and back, so a form that fills a field in raises its own handler"
+          "Doc": "the value changed — typed, pasted, cleared, **or assigned from code**, so a form that fills a field in raises its own handler. One event for a whole assignment, and **none for the text it already has**"
         },
         {
           "Name": "Activate",
@@ -11301,7 +11301,7 @@
         {
           "Name": "Change",
           "Signature": "()",
-          "Doc": "the value changed, including from an assignment in code — the round trip goes out to GTK and back"
+          "Doc": "the value changed, including from an assignment in code. One event each time, and **none for the value it already has**"
         },
         {
           "Name": "Cursor",

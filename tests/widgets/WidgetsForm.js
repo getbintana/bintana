@@ -832,7 +832,7 @@ const TESTS = [
     "Arrangement", "Orientation", "Boxes", "Stacking", "Splits",
     "Expand", "Spacing", "Designing", "CurrentPending", "NotebookSwitch", "NotebookSwitchClick", "IndexPending", "PageAt", "Scrolling", "FollowFocus", "FillScroll", "FileInfo", "FileWatch", "DesktopShortcut", "Bitmap", "Picture", "Media", "MediaAttach", "MediaStoppedEarly", "SmallOnes", "PropertyGrid", "Scrollbars", "Expander", "FlowHeight", "SourceEditor", "Format", "Diagnostics", "TextEditor", "Spell", "Grammar", "EditorScroll", "CursorBounds", "EditorAlignment", "PositionAt", "EditorMarks", "Allocated", "Capture", "ClientBounds", "EditorReveal", "Search", "Tree", "TreeIcons", "TreeExpand", "TreeFill", "RowRepaints", "ListsFilled",
     "CloseVeto",
-    "ContextMenu", "Combo", "Spin", "Focus", "Cursor", "Theme", "ThemeWindows", "ThemeForced", "LoadQuiet", "WindowEvents", "MouseCancel", "LongPress", "Gestures", "Record", "Nested", "Database", "DatabaseCursor", "DatabaseOdbc", "Action", "Groups",
+    "ContextMenu", "ChangeInside", "Combo", "Spin", "Focus", "Cursor", "Theme", "ThemeWindows", "ThemeForced", "LoadQuiet", "WindowEvents", "MouseCancel", "LongPress", "Gestures", "Record", "Nested", "Database", "DatabaseCursor", "DatabaseOdbc", "Action", "Groups",
     "Toggle", "Switch", "Progress", "Slider", "DecimalBox", "DecimalBoxShown", "Date", "Calendar", "Drawing", "PrintPreview", "Pdf", "Metrics", "Library", "Plugin", "ListMulti", "MenuState", "MenuVisible", "HandlerRemakes",
     "RowList", "RowFilter", "ListFurniture", "Reveal", "PropertyOptions", "CssNode", "TabAction", "Popover", "Image", "Switcher", "Reorder", "Aspect",
     "Removal", "AddMoves", "NumericSetters", "MissingArgs", "StrictArgs",
@@ -16486,6 +16486,161 @@ class Form1 extends Form {
         check("and forgets the keys", !t.Exists("raiz1"));
         t.Add("raiz1", "reutilizada");
         eq("so a key can be used again", t.Count, 1);
+    }
+
+    /*
+     * --- A control changed from inside its own event -------------------------
+     *
+     * Every class that says its value changed, changed again by the handler it
+     * is telling, behind the flag anybody puts up for it (`if (busy) return`).
+     * What GTK reports through `notify` or `value-changed` comes when the
+     * handler is over, with the flag down again, and seven of these never
+     * ended. Each is told of the change at once, and once.
+     *
+     * The table is held to the classes there are: a new one with such an event
+     * goes in it, or says why not.
+     */
+    testChangeInside() {
+        const set = (prop, a, b) => ({ Go: (c) => { c[prop] = a; }, Away: (c) => { c[prop] = b; },
+                                       Read: (c) => `${c[prop]}` });
+        const rows = (c) => { for (const t of ["a", "b", "c"]) c.Add(t, t); return c; };
+        const pages = (c) => { for (let i = 0; i < 3; i++) c.Append(new Label()); return c; };
+        const text = (type) => () => { const c = Widget.New(type); c.Text = "old"; return c; };
+        const plain = (type) => () => Widget.New(type);
+        const TABLE = {
+            ComboBox:     ["Select", () => rows(new ComboBox()), set("Index", 1, 2)],
+            ListBox:      ["Select", () => rows(new ListBox()), set("Index", 1, 2)],
+            RowList:      ["Select", () => { const c = new RowList(); for (let i = 0; i < 3; i++) c.Add(new Label()); return c; }, set("Index", 1, 2)],
+            TreeView:     ["Select", () => rows(new TreeView()), set("Key", "b", "a")],
+            TableView:    ["Select", () => { const c = new TableView(); c.Columns = [{ Title: "a" }]; for (const t of ["a", "b", "c"]) c.Add([t]); return c; }, set("Index", 1, 2)],
+            Switcher:     ["Switch", () => pages(new Switcher()), set("Current", 1, 2)],
+            Notebook:     ["Switch", () => pages(new Notebook()), set("Current", 1, 2)],
+            Expander:     ["Toggle", plain("Expander"), set("Expanded", true, false)],
+            Switch:       ["Click", plain("Switch"), set("Active", true, false)],
+            CheckButton:  ["Click", plain("CheckButton"), set("Active", true, false)],
+            ToggleButton: ["Click", plain("ToggleButton"), set("Active", true, false)],
+            Slider:       ["Change", plain("Slider"), set("Value", 5, 6)],
+            SpinBox:      ["Change", plain("SpinBox"), set("Value", 5, 6)],
+            DecimalBox:   ["Change", plain("DecimalBox"), set("Value", "5.00", "6.00")],
+            DatePicker:   ["Change", plain("DatePicker"), set("Value", "2026-01-05", "2026-02-06")],
+            Calendar:     ["Change", plain("Calendar"), set("Value", "2026-01-05", "2026-02-06")],
+            ColorButton:  ["Change", plain("ColorButton"), set("Value", "#ff0000", "#00ff00")],
+            FontButton:   ["Change", plain("FontButton"), set("Value", "Sans 12", "Sans 14")],
+            TextBox:      ["Change", text("TextBox"), set("Text", "one", "two")],
+            TextEditor:   ["Change", text("TextEditor"), set("Text", "one", "two")],
+            SourceEditor: ["Change", text("SourceEditor"), set("Text", "one", "two")],
+        };
+        /* `Editor` is what the two editors share, and is never made. */
+        const APART = ["Editor"];
+        const says = ["Change", "Select", "Toggle", "Switch"];
+        const missing = Widget.Types().filter((type) =>
+            !Dictionary.Has(TABLE, type) && !APART.includes(type) &&
+            Widget.EventNames(type).some((name) => says.includes(name)));
+        eq("every class that says its value changed is in the table", missing.join(), "");
+
+        for (const type of Dictionary.Keys(TABLE)) {
+            const [event, make, value] = TABLE[type];
+            const c = make();
+            this.Fixed1.Add(c);
+            let seen = [], busy = false, inside = false;
+            c.On(event, () => {
+                seen.push(value.Read(c));
+                if (!inside || busy || seen.length > 20) return;
+                busy = true;
+                try { value.Away(c); value.Go(c); } finally { busy = false; }
+            });
+
+            value.Go(c);
+            const a = value.Read(c);
+            eq(`${type}: one ${event} for one assignment, with the new value`, seen.join(" "), a);
+            seen = [];
+            value.Go(c);
+            eq("...none for the value it has", seen.join(" "), "");
+            value.Away(c);
+            const b = value.Read(c);
+
+            seen = []; inside = true;
+            value.Go(c);
+            eq("...changed twice by its own handler, told as it happens", seen.join(" "), `${a} ${b} ${a}`);
+            eq("...and it stays where the handler left it", value.Read(c), a);
+
+            seen = []; inside = false;
+            value.Away(c); value.Go(c);
+            eq("...and the next changes are heard", seen.join(" "), `${b} ${a}`);
+            c.On(event, null);
+            c.Delete();
+        }
+
+        /* The case it was reported with: a list filled again by its own Select. */
+        for (const empty of [false, true]) {
+            const combo = new ComboBox();
+            combo.AllowEmpty = empty;
+            rows(combo);
+            this.Fixed1.Add(combo);
+            let told = 0, busy = false;
+            combo.On("Select", () => {
+                if (++told > 20 || busy) return;
+                busy = true;
+                combo.Clear(); combo.Add("x", "kx"); combo.Add("y", "ky"); combo.Key = "ky";
+                busy = false;
+            });
+            combo.Index = 2;
+            check(`a combo${empty ? " that may be empty" : ""} filled again by its own Select ends`,
+                  told < 6, `${told}`);
+            eq("...on the row the handler chose", `${combo.Count} ${combo.Key}`, "2 ky");
+            combo.Delete();
+        }
+        const sw = pages(new Switcher());
+        this.Fixed1.Add(sw);
+        const shown = [];
+        let once = true;
+        sw.On("Switch", (index) => {
+            shown.push(`${index}/${sw.Current}`);
+            if (!once) return;
+            once = false;
+            sw.Clear(); sw.Append(new Label(), "x"); sw.Append(new Label(), "y"); sw.Current = 1;
+        });
+        sw.Current = 2;
+        eq("a switcher filled again by its own Switch: index and page agree",
+           shown.join(" "), "2/2 -1/-1 0/0 1/1");
+        sw.Delete();
+
+        /* No flag at all: the text settles, and the event stops with it. */
+        for (const type of ["TextBox", "TextEditor", "SourceEditor"]) {
+            const c = text(type)();
+            this.Fixed1.Add(c);
+            let told = 0;
+            c.On("Change", () => { if (++told < 20) c.Text = c.Text.toUpperCase(); });
+            c.Text = "hello";
+            eq(`${type}: upper case from Change settles`, `${c.Text} ${told}`, "HELLO 2");
+            c.Delete();
+        }
+        const short = new TextBox();
+        short.MaxLength = 3;
+        short.Text = "abc";
+        this.Fixed1.Add(short);
+        let cut = 0;
+        short.On("Change", () => { cut++; });
+        short.Text = "abcdef";
+        eq("a text MaxLength cuts back to the one there is no change", `${short.Text} ${cut}`, "abc 0");
+        short.Delete();
+
+        const kept = text("TextEditor")();
+        this.Fixed1.Add(kept);
+        kept.Insert("x");
+        const undo = kept.CanUndo;
+        kept.Text = kept.Text;
+        eq("the same text leaves the undo history", kept.CanUndo, undo);
+        kept.Delete();
+
+        /* Exact past what a double holds, set from inside its own event. */
+        const big = new DecimalBox();
+        this.Fixed1.Add(big);
+        let first = true;
+        big.On("Change", () => { if (first) { first = false; big.Value = "900000000000000.07"; } });
+        big.Value = "1.00";
+        eq("a decimal set from inside keeps its digits", `${big.Value}`, "900000000000000.07");
+        big.Delete();
     }
 
     /* --- ComboBox -------------------------------------------------------- */

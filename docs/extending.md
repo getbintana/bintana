@@ -305,6 +305,14 @@ static void on_meter_changed(GtkLevelBar *bar, gpointer user_data)
 }
 ```
 
+**An event that says a value changed goes through `bta_change_signal` when GTK
+reports it with `notify::*` or `value-changed`**, and every verb that may change the
+value ends with `bta_change_settle` (`bta.h`). Those signals do not recurse: what a
+handler changes in its own control is reported when it is over, past the `busy` flag
+it had up, and for ever. A setter that keeps GTK quiet raises with
+`bta_change_raise`, and only if the value is another one. `testChangeInside` has a
+row per class and fails on a class with such an event and no row.
+
 `bta_emit` looks up `<Name>_Change` on the widget's form; a missing handler is not
 an error. Free every `JSValue` you make.
 

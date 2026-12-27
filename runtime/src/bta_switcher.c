@@ -78,15 +78,20 @@ static const char *page_title(GtkWidget *stack, GtkWidget *child)
 static void on_visible_child(GObject *stack, GParamSpec *spec, gpointer user_data)
 {
     (void)spec;
-    BtaWidget *w   = user_data;
-    JSContext *ctx = w->ctx;
-
     GtkWidget *shown = gtk_stack_get_visible_child(GTK_STACK(stack));
-    JSValue    arg   = JS_NewInt32(ctx,
-        shown ? stack_index(GTK_WIDGET(stack), shown) : -1);
 
-    bta_emit(w, "Switch", 1, &arg);
-    JS_FreeValue(ctx, arg);
+    bta_change_signal_arg(user_data, "Switch", (gint64)(gintptr)shown,
+                          shown ? stack_index(GTK_WIDGET(stack), shown) : -1);
+}
+
+/* The end of every verb that may have changed the page showing. The page and
+ * not its index: taking out one before it moves the index and switches nothing. */
+void bta_switcher_settle(BtaWidget *w)
+{
+    GtkWidget *shown = gtk_stack_get_visible_child(GTK_STACK(w->slot));
+
+    bta_change_settle_arg(w, "Switch", (gint64)(gintptr)shown,
+                          shown ? stack_index(w->slot, shown) : -1);
 }
 
 static void build_switcher(BtaWidget *w)
@@ -402,6 +407,7 @@ static JSValue switcher_set_current(JSContext *ctx, JSValueConst this_val,
     if (page) {
         current_pending_set(w->slot, -1);
         gtk_stack_set_visible_child(GTK_STACK(w->slot), page);
+        bta_switcher_settle(w);
     } else {
         current_pending_set(w->slot, index);
     }
@@ -523,7 +529,9 @@ static JSValue switcher_append(JSContext *ctx, JSValueConst this_val,
     /* The wrapper owns the BtaWidget: a page only GTK holds is collected while
      * GTK still shows it. */
     bta_widget_adopt(ctx, this_val, w, argv[0], child);
-    return JS_NewInt32(ctx, stack_index(w->slot, child->gtk));
+    int at = stack_index(w->slot, child->gtk);
+    bta_switcher_settle(w);
+    return JS_NewInt32(ctx, at);
 }
 
 static JSValue switcher_remove(JSContext *ctx, JSValueConst this_val,
@@ -550,6 +558,7 @@ static JSValue switcher_remove(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
     if (!cw)
         gtk_stack_remove(GTK_STACK(w->slot), page);
+    bta_switcher_settle(w);
 
     return JS_UNDEFINED;
 }
@@ -618,6 +627,7 @@ bool bta_switcher_reorder(BtaWidget *w, GtkWidget *child, int index)
         g_object_unref(kids->pdata[i]);
     g_ptr_array_free(kids, TRUE);
     g_ptr_array_free(titles, TRUE);
+    bta_switcher_settle(w);
     return true;
 }
 

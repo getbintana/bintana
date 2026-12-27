@@ -261,7 +261,8 @@ static const char *split_options(const char *prop)
  */
 static void on_expander_toggled(GObject *obj, GParamSpec *pspec, gpointer user_data)
 {
-    bta_emit((BtaWidget *)user_data, "Toggle", 0, NULL);
+    bta_change_signal(user_data, "Toggle",
+                      gtk_expander_get_expanded(GTK_EXPANDER(obj)));
 }
 
 static void build_expander(BtaWidget *w)
@@ -330,6 +331,7 @@ static JSValue expander_set_open(JSContext *ctx, JSValueConst this_val,
     if (b < 0)
         return JS_EXCEPTION;
     gtk_expander_set_expanded(GTK_EXPANDER(w->gtk), b);
+    bta_change_settle(w, "Toggle", gtk_expander_get_expanded(GTK_EXPANDER(w->gtk)));
     return JS_UNDEFINED;
 }
 

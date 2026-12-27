@@ -17686,10 +17686,10 @@ function* p_quick(ide) {
           third.name);
 
     /*
-     * And typing again lets go of the row, which is `RowList`'s doing and not
-     * this window's: `Refilter` leaves no selection behind. Measured, because
-     * the guard in `wanted()` was written for the other answer -- it is kept as
-     * the cheap defence it is, and this says which of the two actually happens.
+     * And typing again lets go of the row, which is this window's doing and
+     * not `RowList`'s: `Refilter` hides a chosen row and leaves it chosen. This
+     * passed without it while an assigned `Text` raised a first `Change` with
+     * the field empty, which rebuilt the list; a person typing never did.
      */
     dlg.TxtFind.Text = ">quit";
     dlg.TxtFind_Change();

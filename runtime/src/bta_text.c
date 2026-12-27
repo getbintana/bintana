@@ -206,7 +206,26 @@ static JSValue ed_set_text(JSContext *ctx, JSValueConst this_val, JSValueConst v
         return JS_EXCEPTION;
 
     GtkTextBuffer *buf = buffer_of(w);
+    GtkTextIter    from, to;
+
+    /* The text it has is not a change: no event, and the cursor, the scroll
+     * and the undo history stay. `Text = Text.toUpperCase()` in `Change` never
+     * ended. */
+    gtk_text_buffer_get_bounds(buf, &from, &to);
+    char *was  = gtk_text_buffer_get_text(buf, &from, &to, TRUE);
+    bool  same = !strcmp(was, s);
+    g_free(was);
+    if (same) {
+        JS_FreeCString(ctx, s);
+        return JS_UNDEFINED;
+    }
+
+    /* One `Change`, at the end and with the text in it: GTK deletes and then
+     * inserts and reports both, and a handler that wrote from the first one,
+     * with the editor empty, had its text joined to the one arriving. */
+    g_signal_handlers_block_by_func(buf, G_CALLBACK(on_buffer_changed), w);
     gtk_text_buffer_set_text(buf, s, -1);
+    g_signal_handlers_unblock_by_func(buf, G_CALLBACK(on_buffer_changed), w);
 
     /* gtk_text_buffer_set_text leaves the cursor and the scroll where they were
      * before the set: cursor at the end, view scrolled to the end of the
@@ -219,6 +238,7 @@ static JSValue ed_set_text(JSContext *ctx, JSValueConst this_val, JSValueConst v
                                  0.0, TRUE, 0.0, 0.0);
 
     JS_FreeCString(ctx, s);
+    on_buffer_changed(buf, w);
     return JS_UNDEFINED;
 }
 
@@ -1850,8 +1870,8 @@ void bta_text_register(void)
          * writes, so `Change` has to stay at the head.
          */
         /* Change()
-         *   the value changed, including from an assignment in code — the
-         *   round trip goes out to GTK and back
+         *   the value changed, including from an assignment in code. One
+         *   event each time, and **none for the value it already has**
          */
         /* Cursor()
          *   the cursor moved. `Line` and `Column` say where

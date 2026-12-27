@@ -3173,6 +3173,28 @@ static void on_entry_changed(GtkEditable *e, gpointer user_data)
     bta_emit(w, "Change", 0, NULL);
 }
 
+/*
+ * A text assigned: one `Change`, with the new text in it, and none when it is
+ * the text already there.  GTK replaces by deleting and inserting and reports
+ * both, so a handler ran first with the field empty; and it reports the same
+ * text assigned again, so `Text = Text.toUpperCase()` in `Change` never ended.
+ * Asked afterwards as well, since `MaxLength` may cut it back to what it was.
+ */
+static void textbox_write(BtaWidget *w, const char *text)
+{
+    GtkEditable *e   = GTK_EDITABLE(w->gtk);
+    char        *was = g_strdup(gtk_editable_get_text(e));
+
+    if (strcmp(was, text) != 0) {
+        g_signal_handlers_block_by_func(e, G_CALLBACK(on_entry_changed), w);
+        gtk_editable_set_text(e, text);
+        g_signal_handlers_unblock_by_func(e, G_CALLBACK(on_entry_changed), w);
+        if (strcmp(was, gtk_editable_get_text(e)) != 0)
+            on_entry_changed(e, w);
+    }
+    g_free(was);
+}
+
 static void on_entry_activate(GtkEntry *e, gpointer user_data)
 {
     bta_emit((BtaWidget *)user_data, "Activate", 0, NULL);
@@ -3259,10 +3281,10 @@ static JSValue textbox_set_text(JSContext *ctx, JSValueConst this_val, JSValueCo
             JS_FreeCString(ctx, s);
             return error;
         }
-        gtk_editable_set_text(GTK_EDITABLE(w->gtk), out);
+        textbox_write(w, out);
         g_free(out);
     } else {
-        gtk_editable_set_text(GTK_EDITABLE(w->gtk), s);
+        textbox_write(w, s);
     }
     JS_FreeCString(ctx, s);
     return JS_UNDEFINED;
@@ -3308,7 +3330,7 @@ static JSValue textbox_set_mask(JSContext *ctx, JSValueConst this_val, JSValueCo
 
     g_object_set_data_full(G_OBJECT(w->gtk), "bta-mask", g_strdup(mask), g_free);
     if (out) {
-        gtk_editable_set_text(GTK_EDITABLE(w->gtk), out);
+        textbox_write(w, out);
         g_free(out);
     }
     JS_FreeCString(ctx, mask);
@@ -4152,9 +4174,8 @@ static const JSCFunctionListEntry checkbutton_props[] = {
  */
 static void on_switch_active(GObject *sw, GParamSpec *pspec, gpointer user_data)
 {
-    (void)sw;
     (void)pspec;
-    bta_emit((BtaWidget *)user_data, "Click", 0, NULL);
+    bta_change_signal(user_data, "Click", gtk_switch_get_active(GTK_SWITCH(sw)));
 }
 
 static void build_switch(BtaWidget *w)
@@ -4182,6 +4203,7 @@ static JSValue switch_set_active(JSContext *ctx, JSValueConst this_val,
     if (b < 0)
         return JS_EXCEPTION;
     gtk_switch_set_active(GTK_SWITCH(w->gtk), b);
+    bta_change_settle(w, "Click", gtk_switch_get_active(GTK_SWITCH(w->gtk)));
     return JS_UNDEFINED;
 }
 
@@ -5028,9 +5050,23 @@ static const JSCFunctionListEntry listbox_props[] = {
  * and `Index` count the rows it put there.  The drop-down's list shows it as a
  * blank first line, which is also how a person undoes a choice.
  */
+static int combo_selected(BtaWidget *w);
+
 static void on_combo_selected(GObject *obj, GParamSpec *pspec, gpointer user_data)
 {
-    bta_emit((BtaWidget *)user_data, "Select", 0, NULL);
+    bta_change_signal(user_data, "Select", combo_selected(user_data));
+}
+
+/* The end of every verb that touches the model or the choice. */
+static void combo_settle(BtaWidget *w)
+{
+    bta_change_settle(w, "Select", combo_selected(w));
+}
+
+static void combo_choose(BtaWidget *w, guint row)
+{
+    gtk_drop_down_set_selected(GTK_DROP_DOWN(w->gtk), row);
+    combo_settle(w);
 }
 
 static void build_combobox(BtaWidget *w)
@@ -5092,7 +5128,7 @@ static void combo_quiet_end(BtaWidget *w, gboolean quiet, int prev, gboolean cle
         gtk_drop_down_set_selected(GTK_DROP_DOWN(w->gtk), 0);
     g_signal_handlers_unblock_by_func(w->gtk, on_combo_selected, w);
     if (combo_selected(w) != prev)
-        bta_emit(w, "Select", 0, NULL);
+        bta_change_raise(w, "Select", combo_selected(w));
 }
 
 /* The parallel array of keys; defined below, beside the four doors that keep it
@@ -5175,6 +5211,7 @@ static JSValue combo_set_items(JSContext *ctx, JSValueConst this_val, JSValueCon
                            (const char *const *)strv);
     g_strfreev(strv);
     combo_quiet_end(w, quiet, prev, TRUE);
+    combo_settle(w);
     return JS_UNDEFINED;
 }
 
@@ -5200,9 +5237,9 @@ static JSValue combo_set_index(JSContext *ctx, JSValueConst this_val, JSValueCon
     /* -1 clears only where the combo says it may be empty; otherwise, like an
      * index out of range, it leaves the selection alone, as a ListBox does. */
     if (i == -1 && combo_allows_empty(w))
-        gtk_drop_down_set_selected(GTK_DROP_DOWN(w->gtk), 0);
+        combo_choose(w, 0);
     else if (i >= 0 && (guint)i < combo_count(w))
-        gtk_drop_down_set_selected(GTK_DROP_DOWN(w->gtk), (guint)i + combo_off(w));
+        combo_choose(w, (guint)i + combo_off(w));
     return JS_UNDEFINED;
 }
 
@@ -5237,7 +5274,7 @@ static JSValue combo_set_text(JSContext *ctx, JSValueConst this_val, JSValueCons
         return JS_EXCEPTION;
 
     if (!*s && combo_allows_empty(w)) {
-        gtk_drop_down_set_selected(GTK_DROP_DOWN(w->gtk), 0);
+        combo_choose(w, 0);
         JS_FreeCString(ctx, s);
         return JS_UNDEFINED;
     }
@@ -5257,7 +5294,7 @@ static JSValue combo_set_text(JSContext *ctx, JSValueConst this_val, JSValueCons
         return e;
     }
     if (found != GTK_INVALID_LIST_POSITION)
-        gtk_drop_down_set_selected(GTK_DROP_DOWN(w->gtk), found + combo_off(w));
+        combo_choose(w, found + combo_off(w));
 
     JS_FreeCString(ctx, s);
     return JS_UNDEFINED;
@@ -5324,6 +5361,7 @@ static JSValue combo_add(JSContext *ctx, JSValueConst this_val,
 
     JS_FreeCString(ctx, key);
     JS_FreeCString(ctx, s);
+    combo_settle(w);
     return JS_UNDEFINED;
 }
 
@@ -5360,7 +5398,7 @@ static JSValue combo_set_key(JSContext *ctx, JSValueConst this_val,
      * The same answer `Index = -1` gives: it moves nothing. */
     if (!*key) {
         if (combo_allows_empty(w))
-            gtk_drop_down_set_selected(GTK_DROP_DOWN(w->gtk), 0);
+            combo_choose(w, 0);
         JS_FreeCString(ctx, key);
         return JS_UNDEFINED;
     }
@@ -5371,7 +5409,7 @@ static JSValue combo_set_key(JSContext *ctx, JSValueConst this_val,
         const char *k = g_ptr_array_index(keys, i);
 
         if (k && !strcmp(k, key)) {
-            gtk_drop_down_set_selected(GTK_DROP_DOWN(w->gtk), i + combo_off(w));
+            combo_choose(w, i + combo_off(w));
             JS_FreeCString(ctx, key);
             return JS_UNDEFINED;
         }
@@ -5435,6 +5473,7 @@ static JSValue combo_remove(JSContext *ctx, JSValueConst this_val,
     g_ptr_array_remove_index(combo_keys(w), (guint)i);
     gtk_string_list_splice(combo_model(w), (guint)i + combo_off(w), 1, NULL);
     combo_quiet_end(w, quiet, prev, prev == i);
+    combo_settle(w);
     return JS_UNDEFINED;
 }
 
@@ -5467,6 +5506,7 @@ static JSValue combo_set_row_text(JSContext *ctx, JSValueConst this_val,
 
     gtk_string_list_splice(combo_model(w), (guint)i + combo_off(w), 1, one);
     JS_FreeCString(ctx, s);
+    combo_settle(w);
     return JS_UNDEFINED;
 }
 
@@ -5480,6 +5520,7 @@ static JSValue combo_clear(JSContext *ctx, JSValueConst this_val,
     /* The sentinel stays, and is what is chosen. */
     gtk_string_list_splice(combo_model(w), combo_off(w), combo_count(w), NULL);
     g_ptr_array_set_size(combo_keys(w), 0);
+    combo_settle(w);
     return JS_UNDEFINED;
 }
 
@@ -5524,6 +5565,7 @@ static JSValue combo_set_allow_empty(JSContext *ctx, JSValueConst this_val, JSVa
             gtk_drop_down_set_selected(GTK_DROP_DOWN(w->gtk), chosen < 0 ? 0 : (guint)chosen);
     }
     g_signal_handlers_unblock_by_func(w->gtk, on_combo_selected, w);
+    combo_settle(w);
     return JS_UNDEFINED;
 }
 
@@ -5596,7 +5638,14 @@ static const JSCFunctionListEntry combobox_props[] = {
 
 static void on_spin_changed(GtkSpinButton *b, gpointer user_data)
 {
-    bta_emit((BtaWidget *)user_data, "Change", 0, NULL);
+    bta_change_signal(user_data, "Change",
+                      bta_change_double(gtk_spin_button_get_value(b)));
+}
+
+static void spin_settle(BtaWidget *w)
+{
+    bta_change_settle(w, "Change", bta_change_double(
+                          gtk_spin_button_get_value(GTK_SPIN_BUTTON(w->gtk))));
 }
 
 #if GTK_CHECK_VERSION(4, 14, 0)
@@ -5736,6 +5785,7 @@ static JSValue spin_set(JSContext *ctx, JSValueConst this_val,
         gtk_spin_button_set_range(sb, lo, hi);
         break;
     }
+    spin_settle(w);
     return JS_UNDEFINED;
 }
 
@@ -6060,13 +6110,28 @@ static void decimal_read_back(BtaWidget *w)
     JS_FreeValue(w->ctx, nv);
 }
 
+/* Whether the exact value is the one the spin is on. Then the double has
+ * nothing to add, and reading it back could only lose digits: GTK asks late
+ * when the value was assigned from inside `Change`. */
+static bool decimal_holds(BtaWidget *w, double shown)
+{
+    JSValue v = decimal_value(w);
+    int64_t units;
+    int     scale;
+    bool    same = bta_decimal_parts(w->ctx, v, -1, &units, &scale) > 0 &&
+                   decimal_as_double(units, scale) == shown;
+
+    JS_FreeValue(w->ctx, v);
+    return same;
+}
+
 static gboolean on_decimal_output(GtkSpinButton *spin, gpointer user_data)
 {
     BtaWidget *w = user_data;
 
     if (g_object_get_data(G_OBJECT(spin), DECIMAL_UPDATING_KEY)) {
         g_object_set_data(G_OBJECT(spin), DECIMAL_UPDATING_KEY, NULL);
-    } else {
+    } else if (!decimal_holds(w, gtk_spin_button_get_value(spin))) {
         decimal_read_back(w);
     }
     decimal_render(w);
@@ -6116,7 +6181,7 @@ static gint on_decimal_input(GtkSpinButton *spin, gdouble *new_value,
 static void on_decimal_changed(GtkSpinButton *spin, gpointer user_data)
 {
     g_object_set_data(G_OBJECT(spin), DECIMAL_UPDATING_KEY, NULL);
-    bta_emit((BtaWidget *)user_data, "Change", 0, NULL);
+    on_spin_changed(spin, user_data);
 }
 
 /*
@@ -6212,6 +6277,7 @@ static JSValue decimalbox_set_value(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
 
     decimal_put(w, units, scale);
+    spin_settle(w);
     return JS_UNDEFINED;
 }
 
@@ -6304,6 +6370,7 @@ static JSValue decimalbox_set_limit(JSContext *ctx, JSValueConst this_val,
     if (bta_decimal_parts(ctx, v, -1, &units, &scale) > 0)
         decimal_put(w, units, scale);
     JS_FreeValue(ctx, v);
+    spin_settle(w);
 
     return JS_UNDEFINED;
 }
@@ -7738,7 +7805,7 @@ static const JSCFunctionListEntry progressbar_props[] = {
  */
 static void on_slider_changed(GtkRange *r, gpointer user_data)
 {
-    bta_emit((BtaWidget *)user_data, "Change", 0, NULL);
+    bta_change_signal(user_data, "Change", bta_change_double(gtk_range_get_value(r)));
 }
 
 static void build_slider(BtaWidget *w)
@@ -7854,6 +7921,7 @@ static JSValue slider_set(JSContext *ctx, JSValueConst this_val,
         gtk_adjustment_set_upper(a, v);
         break;
     }
+    bta_change_settle(w, "Change", bta_change_double(gtk_range_get_value(r)));
     return JS_UNDEFINED;
 }
 
@@ -8210,6 +8278,21 @@ static void date_relabel(BtaWidget *w)
     g_date_time_unref(when);
 }
 
+/* The value as one number, to tell two apart: 0 is the empty date. */
+static gint64 date_said(BtaWidget *w)
+{
+    if (date_empty(w))
+        return 0;
+
+    GDateTime *when = gtk_calendar_get_date(date_calendar(w));
+    gint64     said = g_date_time_get_year(when) * 10000 +
+                      g_date_time_get_month(when) * 100 +
+                      g_date_time_get_day_of_month(when);
+
+    g_date_time_unref(when);
+    return said;
+}
+
 /* Choosing a day is the gesture that means *this date*, so it is what ends the
  * empty state -- and the only thing that does. */
 static void on_date_selected(GtkCalendar *cal, gpointer user_data)
@@ -8218,7 +8301,7 @@ static void on_date_selected(GtkCalendar *cal, gpointer user_data)
 
     date_set_empty(w, FALSE);
     date_relabel(w);
-    bta_emit(w, "Change", 0, NULL);
+    bta_change_raise(w, "Change", date_said(w));
 }
 
 #define MARKS_KEY "bta-calendar-marks"
@@ -8296,12 +8379,13 @@ static void on_date_page(GObject *cal, GParamSpec *spec, gpointer user_data)
     cal_apply_marks(w);
     date_relabel(w);
 
-    /* Unless there is no date: then the page is a page and nothing else --
+    /* `Change` is raised through `date_said`, since `notify` repeats itself when
+     * the handler turns the page. Unless there is no date: then the page is a page and nothing else --
      * looking through the months of an empty picker for the one wanted must not
      * fill it in on the way, and `Value` did not change, so neither did
      * anything to raise `Change` about. */
     if (!date_empty(w))
-        bta_emit(w, "Change", 0, NULL);
+        bta_change_signal(w, "Change", date_said(w));
 }
 
 static void build_datepicker(BtaWidget *w)
@@ -8368,9 +8452,12 @@ static JSValue date_set_value(JSContext *ctx, JSValueConst this_val,
         /* The calendar keeps the date it had: it is what the popover opens on,
          * and picking a day out of the month one was already looking at is the
          * ordinary way back out of empty. */
+        bool had = !date_empty(w);
+
         date_set_empty(w, TRUE);
         date_relabel(w);
-        bta_emit(w, "Change", 0, NULL);
+        if (had)
+            bta_change_raise(w, "Change", 0);
         return JS_UNDEFINED;
     }
 
@@ -8381,6 +8468,8 @@ static JSValue date_set_value(JSContext *ctx, JSValueConst this_val,
         return e;
     }
     JS_FreeCString(ctx, s);
+
+    gint64 was = date_said(w);
 
     date_set_empty(w, FALSE);
 
@@ -8418,7 +8507,8 @@ static JSValue date_set_value(JSContext *ctx, JSValueConst this_val,
 
     cal_apply_marks(w);            /* the month on screen may be another one */
     date_relabel(w);
-    bta_emit(w, "Change", 0, NULL);
+    if (date_said(w) != was)
+        bta_change_raise(w, "Change", date_said(w));
     return JS_UNDEFINED;
 }
 
@@ -8752,8 +8842,12 @@ static void colorbtn_store(BtaWidget *w, const char *css)
 /* Assigning the swatch makes GTK notify, and that notification is our own
  * doing rather than the user's -- muted so Change means "it changed", not
  * "something wrote to it". */
+#define COLORBTN_SHOWN_KEY "bta-colorbutton-shown"
+
 static void colorbtn_show(BtaWidget *w, const GdkRGBA *rgba)
 {
+    g_object_set_data_full(G_OBJECT(w->gtk), COLORBTN_SHOWN_KEY,
+                           gdk_rgba_copy(rgba), (GDestroyNotify)gdk_rgba_free);
     g_object_set_data(G_OBJECT(w->gtk), COLORBTN_MUTE_KEY, GINT_TO_POINTER(1));
     gtk_color_dialog_button_set_rgba(GTK_COLOR_DIALOG_BUTTON(w->inner), rgba);
     g_object_set_data(G_OBJECT(w->gtk), COLORBTN_MUTE_KEY, NULL);
@@ -8768,6 +8862,14 @@ static void on_colorbtn_rgba(GObject *src, GParamSpec *spec, gpointer user_data)
 
     const GdkRGBA *rgba = gtk_color_dialog_button_get_rgba(
         GTK_COLOR_DIALOG_BUTTON(w->inner));
+
+    /* What `colorbtn_show` put there, reported late: `notify` holds it back
+     * while its own handler runs, and the mute is off by the time it comes. */
+    const GdkRGBA *put = g_object_get_data(G_OBJECT(w->gtk), COLORBTN_SHOWN_KEY);
+    if (put && rgba && gdk_rgba_equal(put, rgba))
+        return;
+    g_object_set_data(G_OBJECT(w->gtk), COLORBTN_SHOWN_KEY, NULL);
+
     char *css = rgba ? gdk_rgba_to_string(rgba) : NULL;
 
     colorbtn_store(w, css);
@@ -8815,10 +8917,14 @@ static JSValue colorbtn_set_value(JSContext *ctx, JSValueConst this_val,
     GdkRGBA rgba = { 0, 0, 0, 0 };
     bool    some = *s && gdk_rgba_parse(&rgba, s);
 
+    bool same = !strcmp(colorbtn_stored(w), some ? s : "");
+
     colorbtn_show(w, &rgba);
     colorbtn_store(w, some ? s : "");
 
     JS_FreeCString(ctx, s);
+    if (same)
+        return JS_UNDEFINED;
 
     /* Like a TextBox's Text: assigning it goes out to GTK and comes back as a
      * real change, which is the round trip worth having. */
@@ -8852,6 +8958,7 @@ static const JSCFunctionListEntry colorbutton_props[] = {
  */
 #define FONTBTN_VALUE_KEY "bta-fontbutton-value"
 #define FONTBTN_MUTE_KEY  "bta-fontbutton-mute"
+#define FONTBTN_SHOWN_KEY "bta-fontbutton-shown"
 
 static const char *fontbtn_stored(BtaWidget *w)
 {
@@ -8899,6 +9006,8 @@ static void fontbtn_show(BtaWidget *w, const PangoFontDescription *d)
         return;                 /* nothing to show it as; leave it alone */
     }
 
+    g_object_set_data_full(G_OBJECT(w->gtk), FONTBTN_SHOWN_KEY,
+                           pango_font_description_to_string(shown), g_free);
     g_object_set_data(G_OBJECT(w->gtk), FONTBTN_MUTE_KEY, GINT_TO_POINTER(1));
     gtk_font_dialog_button_set_font_desc(GTK_FONT_DIALOG_BUTTON(w->inner), shown);
     g_object_set_data(G_OBJECT(w->gtk), FONTBTN_MUTE_KEY, NULL);
@@ -8933,6 +9042,14 @@ static void on_fontbtn_changed(GObject *src, GParamSpec *spec, gpointer user_dat
     PangoFontDescription *d = gtk_font_dialog_button_get_font_desc(
         GTK_FONT_DIALOG_BUTTON(w->inner));
     char *desc = d ? pango_font_description_to_string(d) : NULL;
+
+    /* Our own, reported late: see the ColorButton's. */
+    const char *put = g_object_get_data(G_OBJECT(w->gtk), FONTBTN_SHOWN_KEY);
+    if (put && !g_strcmp0(put, desc)) {
+        g_free(desc);
+        return;
+    }
+    g_object_set_data(G_OBJECT(w->gtk), FONTBTN_SHOWN_KEY, NULL);
 
     fontbtn_store(w, desc);
     g_free(desc);
@@ -8978,6 +9095,8 @@ static JSValue fontbtn_set_value(JSContext *ctx, JSValueConst this_val,
 
     PangoFontDescription *d    = font_desc_of(s);
     char                 *desc = d ? pango_font_description_to_string(d) : NULL;
+    bool same = !strcmp(fontbtn_stored(w), desc ? desc : "");
+
     fontbtn_show(w, d);
     fontbtn_store(w, desc);
 
@@ -8985,7 +9104,8 @@ static JSValue fontbtn_set_value(JSContext *ctx, JSValueConst this_val,
     if (d) pango_font_description_free(d);
     JS_FreeCString(ctx, s);
 
-    bta_emit(w, "Change", 0, NULL);
+    if (!same)
+        bta_emit(w, "Change", 0, NULL);
     return JS_UNDEFINED;
 }
 
@@ -9439,8 +9559,9 @@ void bta_core_register(void)
          * the hint behind it, which is prose that is only ever read. */
         /* Change()
          *   the value changed — typed, pasted, cleared, **or assigned from
-         *   code**: the round trip goes out to GTK and back, so a form that
-         *   fills a field in raises its own handler
+         *   code**, so a form that fills a field in raises its own handler. One
+         *   event for a whole assignment, and **none for the text it already
+         *   has**
          */
         /* Activate()
          *   Enter in the field, when `ActivatesDefault` is off
@@ -9481,8 +9602,8 @@ void bta_core_register(void)
         BTA_CLASS_DEFERRED("ComboBox", "Control", build_combobox, combobox_props, false,
                            NULL, "Items,Text", "Select", "Index"),
         /* Change()
-         *   the value changed — stepped, typed, or **assigned from code**:
-         *   the round trip goes out to GTK and back
+         *   the value changed — stepped, typed, or **assigned from code**.
+         *   None for the value it already has
          */
         /* Activate()
          *   Enter in the field, or a double click on a row
@@ -9531,26 +9652,26 @@ void bta_core_register(void)
          * `TextBox` draws: one is read by a person, the other is a strftime
          * pattern that a catalogue would turn into a different date. */
         /* Change()
-         *   the value changed, including from an assignment in code — the
-         *   round trip goes out to GTK and back
+         *   the value changed, including from an assignment in code. One
+         *   event each time, and **none for the value it already has**
          */
         BTA_CLASS_TEXT("DatePicker",   "Control", build_datepicker,
                        datepicker_props, false, "Placeholder", "Change"),
         /* Change()
-         *   the value changed, including from an assignment in code — the
-         *   round trip goes out to GTK and back
+         *   the value changed, including from an assignment in code. One
+         *   event each time, and **none for the value it already has**
          */
         BTA_CLASS     ("Calendar",     "Control", build_calendar,
                        calendar_props, false, "Change"),
         /* Change()
-         *   the value changed, including from an assignment in code — the
-         *   round trip goes out to GTK and back
+         *   the value changed, including from an assignment in code. One
+         *   event each time, and **none for the value it already has**
          */
         BTA_CLASS     ("ColorButton", "Control",  build_colorbutton,
                        colorbutton_props, false, "Change"),
         /* Change()
-         *   the value changed, including from an assignment in code — the
-         *   round trip goes out to GTK and back
+         *   the value changed, including from an assignment in code. One
+         *   event each time, and **none for the value it already has**
          */
         BTA_CLASS     ("FontButton",  "Control",  build_fontbutton,
                        fontbutton_props, false, "Change"),

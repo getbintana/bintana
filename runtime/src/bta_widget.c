@@ -9829,6 +9829,107 @@ int bta_container_count(GtkWidget *slot)
     return n;
 }
 
+/* See bta.h. The state hangs from the GTK widget, which is held across the
+ * emit: the handler may delete the control. */
+typedef struct {
+    int    depth;       /* handlers of this event running now */
+    int    in_signal;   /* ...and how many of them GTK called */
+    bool   echo;        /* GTK owes one repeat, for what was said already */
+    gint64 last;        /* the value last said */
+} ChangeState;
+
+static ChangeState *change_state(BtaWidget *w)
+{
+    ChangeState *st = g_object_get_data(G_OBJECT(w->gtk), "bta-change");
+
+    if (!st) {
+        st = g_new0(ChangeState, 1);
+        g_object_set_data_full(G_OBJECT(w->gtk), "bta-change", st, g_free);
+    }
+    return st;
+}
+
+static void change_raise(BtaWidget *w, const char *event, gint64 now,
+                         int argc, int arg)
+{
+    JSValue argv = JS_NewInt32(w->ctx, arg);      /* a number: nothing to free */
+
+    GtkWidget   *held = g_object_ref(w->gtk);
+    ChangeState *st   = change_state(w);
+
+    st->last = now;
+    st->depth++;
+    bta_emit(w, event, argc, &argv);
+    st->depth--;
+    g_object_unref(held);
+}
+
+static void change_signal(BtaWidget *w, const char *event, gint64 now,
+                          int argc, int arg)
+{
+    GtkWidget   *held = g_object_ref(w->gtk);
+    ChangeState *st   = change_state(w);
+    bool         echo = st->echo;
+
+    st->echo = false;
+    if (!echo || now != st->last) {
+        st->in_signal++;
+        change_raise(w, event, now, argc, arg);
+        st->in_signal--;
+    }
+    g_object_unref(held);
+}
+
+static void change_settle(BtaWidget *w, const char *event, gint64 now,
+                          int argc, int arg)
+{
+    ChangeState *st = g_object_get_data(G_OBJECT(w->gtk), "bta-change");
+
+    if (!st)                      /* it never raised one: it is not inside one */
+        return;
+    if (!st->depth) {
+        st->echo = false;         /* GTK has said all it had to say */
+        return;
+    }
+    if (st->in_signal)
+        st->echo = true;
+    if (now != st->last)
+        change_raise(w, event, now, argc, arg);
+}
+
+void bta_change_raise(BtaWidget *w, const char *event, gint64 now)
+{
+    change_raise(w, event, now, 0, 0);
+}
+
+void bta_change_signal(BtaWidget *w, const char *event, gint64 now)
+{
+    change_signal(w, event, now, 0, 0);
+}
+
+void bta_change_settle(BtaWidget *w, const char *event, gint64 now)
+{
+    change_settle(w, event, now, 0, 0);
+}
+
+void bta_change_signal_arg(BtaWidget *w, const char *event, gint64 now, int arg)
+{
+    change_signal(w, event, now, 1, arg);
+}
+
+void bta_change_settle_arg(BtaWidget *w, const char *event, gint64 now, int arg)
+{
+    change_settle(w, event, now, 1, arg);
+}
+
+gint64 bta_change_double(double v)
+{
+    gint64 bits;
+
+    memcpy(&bits, &v, sizeof bits);
+    return bits;
+}
+
 bool bta_container_attach(JSContext *ctx, BtaWidget *parent, BtaWidget *child)
 {
     GtkWidget *slot = parent->slot;
@@ -9937,6 +10038,8 @@ bool bta_container_attach(JSContext *ctx, BtaWidget *parent, BtaWidget *child)
      * is the program's: after this nothing here may be what it was. */
     if (GTK_IS_NOTEBOOK(slot))
         bta_notebook_settle(slot);
+    else if (GTK_IS_STACK(slot))
+        bta_switcher_settle(parent);
     return true;
 }
 
@@ -10100,6 +10203,8 @@ bool bta_container_detach(JSContext *ctx, BtaWidget *child)
         bta_widget_release(ctx, parent->self, child->self);
     if (page_of && page_index >= 0)
         bta_notebook_settle(page_of);
+    else if (parent && GTK_IS_STACK(slot) && parent->slot == slot)
+        bta_switcher_settle(parent);
     return true;
 }
 

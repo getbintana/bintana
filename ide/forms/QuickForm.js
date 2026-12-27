@@ -243,9 +243,8 @@ export class QuickForm extends Form {
      * **Otherwise the first still showing**, which is what makes *type three
      * letters and press Enter* the whole gesture.
      *
-     * The `matches` guard is a cheap defence and not a case that is known to
-     * happen: measured, `Refilter` leaves no selection behind, so typing already
-     * lets go of the row. It costs one comparison to not depend on that.
+     * Typing lets go of the row (`TxtFind_Change`), so the `matches` guard is a
+     * cheap defence: a filter hides a chosen row and leaves it chosen.
      */
     wanted() {
         const at = List.Index;
@@ -281,6 +280,7 @@ export class QuickForm extends Form {
                                         : Locale.Text("Go to file");
             return;
         }
+        List.Index = -1;
         List.Refilter();
         this.say();
     }

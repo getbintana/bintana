@@ -779,6 +779,29 @@ void bta_notebook_register(void);  /* bta_notebook.c */
  * are applied before children exist, so the promise outlives the assignment. */
 void bta_notebook_page_added(GtkWidget *notebook, GtkWidget *page);
 
+/*
+ * The event a control raises when its value changes, for the ones GTK reports
+ * through a signal that does not recurse (`notify::*`, `value-changed`). Such a
+ * signal says nothing while its own handler runs and repeats itself afterwards,
+ * so a handler that changed its own control was told when it was over -- past
+ * the `busy` flag it had put up for exactly that -- and told again for ever.
+ *
+ *   `_signal`  in GTK's handler, with the value there is now;
+ *   `_settle`  at the end of every verb that may have changed the value: it
+ *              raises at once what was changed from inside the event;
+ *   `_raise`   for a verb that kept GTK quiet and says it itself.
+ *
+ * The value is only compared, so anything that tells two apart will do.
+ */
+void bta_change_signal(BtaWidget *w, const char *event, gint64 now);
+void bta_change_settle(BtaWidget *w, const char *event, gint64 now);
+void bta_change_raise(BtaWidget *w, const char *event, gint64 now);
+/* The first two, for an event that carries one argument: a plain number. */
+void bta_change_signal_arg(BtaWidget *w, const char *event, gint64 now, int arg);
+void bta_change_settle_arg(BtaWidget *w, const char *event, gint64 now, int arg);
+gint64 bta_change_double(double v);
+void bta_switcher_settle(BtaWidget *w);
+
 /* Around anything that makes a notebook change page: `Switch` is raised by the
  * outermost settle, and never from inside GTK. NULL is no notebook. */
 void bta_notebook_hold(GtkWidget *notebook);
