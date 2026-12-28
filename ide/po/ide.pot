@@ -2211,8 +2211,29 @@ msgstr ""
 msgid "{0} is used by more than one command."
 msgstr ""
 
-#: forms/ActionForm.js:275
-#: forms/MenuForm.js:443
+#: forms/ShortcutForm.form: ShortcutForm.Text
+msgid "Shortcut"
+msgstr ""
+
+#: forms/ShortcutForm.form: KeyBox.AccessibleName LblKeys.Text
+#: modules/PropertyGrid.js:1137
+msgid "Press the keys"
+msgstr ""
+
+#: forms/ShortcutForm.form: LblHint.Text
+msgid "Enter accepts and Escape cancels. A combination the desktop keeps for itself does not arrive here: type it in the field."
+msgstr ""
+
+#: forms/ShortcutForm.js:35
+msgid "Keep {0} as well"
+msgstr ""
+
+#: forms/ActionForm.form: TxtShortcut.Tooltip forms/MenuForm.form: TxtShortcut.Tooltip
+msgid "The keyboard at the end takes the keys as they are pressed"
+msgstr ""
+
+#: forms/ActionForm.js:284
+#: forms/MenuForm.js:444
 msgid "{0}: \"{1}\" is not a shortcut."
 msgstr ""
 

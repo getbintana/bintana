@@ -228,6 +228,15 @@ export class ActionForm extends Form {
         });
     }
 
+    /* Pressed instead of typed. */
+    TxtShortcut_IconClick() {
+        const act = this.current();
+        if (!act) return;
+        this.shortcutPicker = ShortcutForm.press(act.shortcut, (keys) => {
+            TxtShortcut.Text = keys.join(", ");
+        });
+    }
+
     TxtShortcut_Change() {
         this.edited((act) => {
             /* One accelerator stays a string; several become a list. */
@@ -271,7 +280,7 @@ export class ActionForm extends Form {
             } else if (this.taken.includes(name)) {
                 bad.push(Locale.Text("{0} is already the name of something else on the form.", name));
             }
-            for (const key of MenuForm.badShortcuts(act.shortcut))
+            for (const key of ShortcutForm.bad(act.shortcut))
                 bad.push(Locale.Text("{0}: \"{1}\" is not a shortcut.", name, key));
             seen.push(name);
         }

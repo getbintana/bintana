@@ -28,6 +28,7 @@
     "forms/ImageForm.js",
     "forms/ColumnForm.js",
     "forms/ListForm.js",
+    "forms/ShortcutForm.js",
     "forms/ReportForm.js",
     "forms/RecordForm.js",
     "forms/ConnectionForm.js",

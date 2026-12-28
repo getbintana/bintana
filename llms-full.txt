@@ -12202,6 +12202,18 @@ report. The design and the measured limits are in
   every project, and the window on the last one's came up for this one's.
   `leaveProject` asks about them and `openProject` closes them.
 
+## A shortcut that is pressed (2026-12-28)
+
+- **`KeyPress` is enough to capture one**, measured with real keys under `xfwm4`:
+  each combination captured was given to a `Button.Shortcut` and pressed again.
+  The key arrives by its GDK name, so `ISO_Left_Tab` is Shift+Tab and Ctrl and `+`
+  is `plus` with Shift held; `ShortcutForm.spec` leaves that Shift out, and GTK
+  still matches it. A combination a menu of the window behind has reaches the
+  modal dialog and not the menu. Super is not in `KeyPress`' arguments.
+- **A focusable `Panel` listens, not the form**: with the focus on a button, Enter
+  and space are the button's and Tab is GTK's, so the dialog can be left with the
+  keyboard.
+
 ---
 
 # docs/agents/data.md

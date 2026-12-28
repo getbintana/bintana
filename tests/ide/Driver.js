@@ -8968,6 +8968,12 @@ function* p_nested(ide) {
     ide.actionEditor.List.Key = "1";
     yield;
     ide.actionEditor.TxtText.Text = "Abrir de otro modo";
+    ide.actionEditor.TxtShortcut.Emit("IconClick");
+    yield;
+    ide.actionEditor.shortcutPicker.KeyBox.Emit("KeyPress", "o", true, false, true);
+    ide.actionEditor.shortcutPicker.BtnOk_Click();
+    check("a key pressed is the command's",
+          `${ide.actionEditor.current().shortcut}`.endsWith("<Control><Alt>o"), ide.actionEditor.TxtShortcut.Text);
     ide.actionEditor.BtnOk_Click();
     yield* settled(ide);
     eq("a command's new text reaches the controls",
@@ -11324,6 +11330,15 @@ function* p_menus(ide) {
     menuDlg.Tree.Key = addedPath;
     menuDlg.BtnUp_Click();
     check("moving up reorders it", menuDlg.Tree.Key !== addedPath, menuDlg.Tree.Key);
+
+    menuDlg.TxtShortcut.Emit("IconClick");
+    yield;
+    menuDlg.shortcutPicker.KeyBox.Emit("KeyPress", "k", true, false, false);
+    menuDlg.shortcutPicker.BtnOk_Click();
+    eq("a key pressed is added to the item's", JSON.stringify(kind.shortcut),
+       JSON.stringify(["<Control>2", "F7", "<Control>k"]));
+    menuDlg.TxtShortcut.Text = "<Control>2, F7";
+    menuDlg.TxtShortcut_Activate();
 
     /* A key GTK cannot read would be a form that does not load. */
     const good = kind.shortcut;
@@ -13813,13 +13828,40 @@ function* p_columns(ide) {
           !!keysBox && keysBox.Icon !== "", keysBox ? keysBox.Icon : "no editor");
     keysBox.Emit("IconClick");
     yield;
-    const keyLister = ide.listEditor;
-    eq("...which opens on nothing", keyLister.TxtItems.Text, "");
-    keyLister.TxtItems.Text = "F5\n<Control>r";
-    keyLister.BtnOk_Click();
+    let keyer = ide.shortcutPicker;
+    check("...which waits for a key", !keyer.BtnOk.Enabled && !keyer.ChkKeep.Visible);
+    keyer.KeyBox.Emit("KeyPress", "Control_L", false, false, false);
+    check("half a combination is not one", !keyer.BtnOk.Enabled);
+    keyer.KeyBox.Emit("KeyPress", "R", true, true, false);
+    eq("a combination is shown as a person reads it", keyer.LblKeys.Text, "Ctrl+Shift+R");
+    keyer.KeyBox.Emit("KeyPress", "r", true, false, false);
+    eq("...and the last one pressed is the one", keyer.LblSpec.Text, "<Control>r");
+    keyer.KeyBox.Emit("KeyPress", "Return", false, false, false);
     yield* settled(ide);
-    eq("what comes back is the list of keys",
-       JSON.stringify(keyed.Shortcut), JSON.stringify(["F5", "<Control>r"]));
+    eq("Enter accepts it, written as GTK writes it", keyed.Shortcut, "<Control>r");
+    keysBox.Emit("IconClick");
+    yield;
+    keyer = ide.shortcutPicker;
+    check("the one there was is offered to be kept",
+          keyer.ChkKeep.Visible && keyer.ChkKeep.Text.includes("Ctrl+R"), keyer.ChkKeep.Text);
+    keyer.KeyBox.Emit("KeyPress", "F5", false, false, false);
+    keyer.BtnOk_Click();
+    yield* settled(ide);
+    eq("and a second one makes the list",
+       JSON.stringify(keyed.Shortcut), JSON.stringify(["<Control>r", "F5"]));
+    keysBox.Emit("IconClick");
+    yield;
+    keyer = ide.shortcutPicker;
+    keyer.KeyBox.Emit("KeyPress", "F7", false, false, false);
+    keyer.ChkKeep.Active = false;
+    keyer.BtnOk_Click();
+    yield* settled(ide);
+    eq("...or takes the place of them", JSON.stringify(ide.designer.selected.Shortcut), JSON.stringify("F7"));
+    for (const [press, wanted] of [
+            [["plus", true, true, false], "<Control>plus"], [["S", false, false, false], "s"],
+            [["F5", false, true, true], "<Alt><Shift>F5"], [["ISO_Left_Tab", true, true, false], "<Control><Shift>Tab"],
+            [["space", true, true, false], "<Control><Shift>space"], [["Shift_L", false, false, false], ""]])
+        eq(`${press.join(" ")} is written`, ShortcutForm.spec(...press), wanted);
     keysBox.Text = "F6";
     ide.designer.grid.applyEditor("Shortcut");
     yield* settled(ide);

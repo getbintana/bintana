@@ -1,0 +1,95 @@
+{
+  "format": "bintana-form/1",
+  "class": "ShortcutForm",
+  "properties": {
+    "Text": "Shortcut",
+    "Width": 380,
+    "Height": 240,
+    "Arrangement": "Vertical",
+    "Margin": 12,
+    "Spacing": 8
+  },
+  "children": [
+    {
+      "type": "Panel",
+      "name": "KeyBox",
+      "properties": {
+        "Arrangement": "Vertical",
+        "Expand": true,
+        "Padding": 12,
+        "Spacing": 6,
+        "Style": "view frame",
+        "Focusable": true,
+        "AccessibleName": "Press the keys"
+      },
+      "children": [
+        {
+          "type": "Label",
+          "name": "LblKeys",
+          "properties": {
+            "Text": "Press the keys",
+            "Style": "title-2",
+            "Alignment": "Center",
+            "HExpand": true,
+            "VExpand": true
+          }
+        },
+        {
+          "type": "Label",
+          "name": "LblSpec",
+          "properties": {
+            "Style": "dim-label",
+            "Alignment": "Center",
+            "HExpand": true
+          }
+        }
+      ]
+    },
+    {
+      "type": "Label",
+      "name": "LblHint",
+      "properties": {
+        "Text": "Enter accepts and Escape cancels. A combination the desktop keeps for itself does not arrive here: type it in the field.",
+        "Style": "dim-label",
+        "Wrap": true
+      }
+    },
+    {
+      "type": "CheckButton",
+      "name": "ChkKeep",
+      "properties": {
+        "Active": true
+      }
+    },
+    {
+      "type": "Panel",
+      "name": "Buttons",
+      "properties": {
+        "Arrangement": "Horizontal",
+        "Spacing": 8,
+        "HAlign": "End"
+      },
+      "children": [
+        {
+          "type": "Button",
+          "name": "BtnCancel",
+          "properties": {
+            "Text": "Cancel",
+            "Width": 90,
+            "Cancel": true
+          }
+        },
+        {
+          "type": "Button",
+          "name": "BtnOk",
+          "properties": {
+            "Text": "OK",
+            "Width": 90,
+            "Enabled": false,
+            "Style": "suggested-action"
+          }
+        }
+      ]
+    }
+  ]
+}

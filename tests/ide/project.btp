@@ -28,6 +28,7 @@
     "../../ide/forms/ImageForm.js",
     "../../ide/forms/ColumnForm.js",
     "../../ide/forms/ListForm.js",
+    "../../ide/forms/ShortcutForm.js",
     "../../ide/forms/ReportForm.js",
     "../../ide/forms/RecordForm.js",
     "../../ide/forms/ConnectionForm.js",

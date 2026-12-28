@@ -175,7 +175,9 @@
                   "type": "TextBox",
                   "name": "TxtShortcut",
                   "properties": {
-                    "Enabled": false
+                    "Enabled": false,
+                    "Icon": "input-keyboard-symbolic",
+                    "Tooltip": "The keyboard at the end takes the keys as they are pressed"
                   }
                 },
                 {

@@ -374,22 +374,9 @@ function quickStrip(text) {
     return text.replaceAll("_", "");
 }
 
-/* `<Control><Shift>p` as a person reads it. GTK's spelling is for GTK, and an
- * item may declare several -- the first is the one to show. */
+/* An item may declare several shortcuts, and the first is the one to show. */
 function quickShortcut(shortcut) {
     const first = Array.isArray(shortcut) ? shortcut[0] : shortcut;
     if (!first) return "";
-
-    const said = first.replaceAll("<Control>", "Ctrl+")
-                      .replaceAll("<Primary>", "Ctrl+")
-                      .replaceAll("<Shift>", "Shift+")
-                      .replaceAll("<Alt>", "Alt+");
-
-    /* The key itself is written lowercase in the spec -- `<Control>r` -- and
-     * read uppercase everywhere a person sees it. `F9` is already the way it is
-     * shown and a blanket `toUpperCase` would leave it alone anyway; what has to
-     * be found is the last segment, not the whole string. */
-    const cut = said.lastIndexOf("+");
-    return said.slice(0, cut + 1) +
-           new Regex(/^[a-z]$/).Replace(said.slice(cut + 1), (c) => c.Value.toUpperCase(), 1);
+    return ShortcutForm.said(first);
 }

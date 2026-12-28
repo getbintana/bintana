@@ -43,6 +43,10 @@ const COLUMN_PICK = ["view-table-symbolic", "view-grid-symbolic",
 const LIST_PICK = ["view-list-symbolic", "format-justify-left-symbolic",
                    "document-edit-symbolic", "bta-listbox-symbolic"];
 
+/* The button on a shortcut: what opens `ShortcutForm`. */
+const KEYS_PICK = ["input-keyboard-symbolic", "preferences-desktop-keyboard-symbolic",
+                   "document-edit-symbolic", "bta-button-symbolic"];
+
 const ICON_PICK  = ["edit-find-symbolic", "system-search-symbolic", "edit-find"];
 
 /* The button that empties a chooser row -- a colour or a font back to the
@@ -1126,14 +1130,18 @@ export class PropertyGrid {
              * typing `[{"Text":"Name","Width":200}]` is not editing. */
             box.Icon    = COLUMN_PICK.find((n) => Application.HasIcon(n)) || "";
             box.Tooltip = Locale.Text("Edit the columns");
+        } else if (key === "Shortcut" && this.declares(key, "string[]")) {
+            /* One key or a list of them, pressed rather than typed: the dialog
+             * keeps the ones there were, so a second one is added from here. */
+            box.Icon    = KEYS_PICK.find((n) => Application.HasIcon(n)) || "";
+            box.Tooltip = Locale.Text("Press the keys");
+            box.__keys  = true;
         } else if (PropertyGrid.isTextList(value) || this.declares(key, "string[]")) {
-            /* `Items`, `Tabs`, a `Shortcut` list: the JSON is the value and stays
+            /* `Items`, `Tabs`: the JSON is the value and stays
              * editable, and the button is the list one item per line -- adding
              * a size to examples/flood's combo was typing `,"Huge (22×22)"`
              * between brackets in a one-line field. **Asked of the declared
-             * type too**: a button's `Shortcut` is `""` until it is a list, and
-             * the value alone gave it no button, so a second key could not be
-             * added from here at all. */
+             * type too**, for a property that is text until it is a list. */
             box.Icon    = LIST_PICK.find((n) => Application.HasIcon(n)) || "";
             box.Tooltip = Locale.Text("Edit the list, one item per line");
             box.__list  = true;
@@ -1192,6 +1200,7 @@ export class PropertyGrid {
              * click, and `On` refuses an event it cannot raise. */
             if (key === "Icon")         editor.On("IconClick", () => this.pickIcon(key));
             else if (key === "Columns") editor.On("IconClick", () => this.editColumns(key));
+            else if (editor.__keys)     editor.On("IconClick", () => this.pressKeys(key));
             else if (editor.__list)     editor.On("IconClick", () => this.editList(key));
             else if (key === "Style")   editor.On("IconClick", () => this.pickStyle(key));
         }
@@ -1544,6 +1553,15 @@ export class PropertyGrid {
                 this.editors[key].Text = JSON.stringify(cols);
                 this.applyEditor(key);
             });
+    }
+
+    /* A shortcut, pressed: one is written as the text it is, several as the
+     * list, and entered as `editColumns` enters its answer. */
+    pressKeys(key) {
+        this.ide.shortcutPicker = ShortcutForm.press(this.propertyValue(key), (keys) => {
+            this.editors[key].Text = keys.length === 1 ? keys[0] : JSON.stringify(keys);
+            this.applyEditor(key);
+        });
     }
 
     /** whether a value is a list of strings -- what `ListForm` edits */

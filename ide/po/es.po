@@ -2208,8 +2208,29 @@ msgstr "\"{0}\" no sirve como nombre de comando."
 msgid "{0} is used by more than one command."
 msgstr "{0} lo usa más de un comando."
 
-#: forms/ActionForm.js:275
-#: forms/MenuForm.js:443
+#: forms/ShortcutForm.form: ShortcutForm.Text
+msgid "Shortcut"
+msgstr "Atajo de teclado"
+
+#: forms/ShortcutForm.form: KeyBox.AccessibleName LblKeys.Text
+#: modules/PropertyGrid.js:1137
+msgid "Press the keys"
+msgstr "Presioná las teclas"
+
+#: forms/ShortcutForm.form: LblHint.Text
+msgid "Enter accepts and Escape cancels. A combination the desktop keeps for itself does not arrive here: type it in the field."
+msgstr "Enter acepta y Escape cancela. Una combinación que el escritorio se guarda no llega hasta acá: escribila en el campo."
+
+#: forms/ShortcutForm.js:35
+msgid "Keep {0} as well"
+msgstr "Conservar también {0}"
+
+#: forms/ActionForm.form: TxtShortcut.Tooltip forms/MenuForm.form: TxtShortcut.Tooltip
+msgid "The keyboard at the end takes the keys as they are pressed"
+msgstr "El teclado del final toma las teclas a medida que las apretás"
+
+#: forms/ActionForm.js:284
+#: forms/MenuForm.js:444
 msgid "{0}: \"{1}\" is not a shortcut."
 msgstr "{0}: \"{1}\" no es un atajo de teclado."
 
