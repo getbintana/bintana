@@ -923,10 +923,9 @@ export class FormFiles {
     }
 
     /*
-     * The class and the names a `.form` puts in scope: its class and every
-     * `children`/`components` name, at any depth.  `menus` and `actions` are
-     * deliberately absent -- they bind on the form but are not bare names a
-     * method may use, and `Source.FormUses` would never report one.
+     * The class and the names a `.form` puts in scope: its controls, parts,
+     * menu items and actions, which is `Names.tableOf`'s list and the
+     * compiler's own (`form_names_each`).
      *
      * The path is the project's or a whole one: read against the IDE's own
      * directory, a tab's `forms/F.form` was never there and nobody was refused.
@@ -941,16 +940,8 @@ export class FormFiles {
         }
         if (!root || typeof root !== "object") return null;
 
-        const names = [];
-        const walk = (nodes) => {
-            for (const node of nodes || []) {
-                if (node && typeof node.name === "string") names.push(node.name);
-                if (node) walk(node.children);
-            }
-        };
-
-        walk(root.children);
-        walk(root.components);
+        const names = this.ide.names.tableOf(root).map((node) => node.name)
+                          .filter((name) => typeof name === "string");
         return {
             Class: typeof root.class === "string" ? root.class : Path.Stem(formPath),
             Names: names,

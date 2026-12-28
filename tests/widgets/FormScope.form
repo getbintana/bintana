@@ -6,6 +6,10 @@
     "Text": "Form scope",
     "Width": 440
   },
+  "menus": [
+    { "text": "File", "children": [{ "name": "MnuSave", "text": "Save" }] }
+  ],
+  "actions": [{ "name": "ActDelete", "text": "Delete" }],
   "components": [
     {
       "type": "Timer",
@@ -24,6 +28,7 @@
         "For": "Txt",
         "Height": 24,
         "Text": "start",
+        "Menu": [{ "name": "MnuCopy", "text": "Copy" }],
         "Width": 400,
         "X": 12,
         "Y": 12
@@ -73,6 +78,17 @@
           }
         }
       ]
+    },
+    {
+      "type": "TableView",
+      "name": "Tbl",
+      "properties": {
+        "HeaderMenu": [{ "name": "MnuHide", "text": "Hide" }],
+        "Height": 40,
+        "Width": 120,
+        "X": 150,
+        "Y": 88
+      }
     }
   ]
 }

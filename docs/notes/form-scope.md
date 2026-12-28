@@ -151,6 +151,13 @@ The test keeps both spellings on purpose: its self-check proves `this.Lbl` and
   wins. `JS_DebugLocals` does not list the controls: the panel shows `this`, and
   the immediate window understands `Lbl.Text`.
 
+- **Menu items and actions are names too** (2026-12-28), a control's `Menu` and a
+  table's `HeaderMenu` included. They were left out at first, and
+  `MnuSave.Enabled = false` was a `ReferenceError` beside a `BtnSave` that
+  worked, with `bintana check` silent. 203 projects were checked before: no menu
+  item or action takes a name of its program. A menu assigned in code
+  (`Tree.Menu = [...]`) is not in the `.form`, and its items stay `this.`.
+
 ## Measured
 
 - **Demand.** 113 versioned `.form` + `.js` pairs; **2,602** uses of
@@ -219,8 +226,8 @@ Each cost a run and is in the patch's comment:
 4. **A reserved name is refused at load, not shadowed in silence.** The first
    version let the control win except after `new`; the suite disproved it with
    `Config` (uptime) and `Split` (widgets): a `Config.All()` outside a `new`
-   compiled against the part. The loader now walks `children` and `components`
-   before building and fails with the name and the file that declares it.
+   compiled against the part. The loader now walks every name of the `.form`
+   (`form_names_each`, the compiler's list too) before building and fails with the name and the file that declares it.
 5. **The names check had to know about the form's file.** The project's
    `unresolved` said "write this.Label1" on a use that is now correct.
 
@@ -232,8 +239,6 @@ Each cost a run and is in the patch's comment:
 - **A module's private name is reserved too**: the scan does not tell an
   exported `const` from one the file keeps. It over-restricts a control (forcing
   `this.Name`) and breaks no code.
-- **Menu items and actions** are not collected; only `children` and
-  `components`.
 - **A subclass of a form does not inherit its base's `.form` names**: the
   `.form` is the declaration of its own class.
 - **A control added at run time** is reached with `this.`; the scope is the one

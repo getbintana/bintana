@@ -17099,6 +17099,29 @@ function* p_check(ide) {
     check("...and a control that takes a project name",
           has("Bad is also a name of the project"), JSON.stringify(said));
 
+    /* Every name the `.form` declares, by the list the compiler reads: a menu
+     * item, one in a table's heading menu and an action, as the controls. */
+    const menus = {
+        class: "Bad",
+        menus: [{ text: "File", children: [{ name: "MnuSave", text: "Save" }] }],
+        actions: [{ name: "Timer", text: "T" }],
+        properties: { Menu: [{ name: "MnuBack", text: "Back" }] },
+        children: [{ type: "TableView", name: "T1", properties: {
+            Menu: { name: "MnuRow", text: "Row" },
+            HeaderMenu: [{ name: "Label", text: "L" }, { name: "MnuHide", text: "Hide" }] } }],
+    };
+    eq("the names of a form are its menus' and actions' too",
+       ide.names.tableOf(menus).map((n) => n.name).sort().join(),
+       "Label,MnuBack,MnuHide,MnuRow,MnuSave,T1,Timer");
+    eq("...and one that takes a name of the runtime is said for what it is",
+       [...ide.names.formReserved(menus, "Bad.form")].map((r) => r.text).sort().join("|"),
+       "Label is also a name of the runtime: rename the menu item|" +
+       "Timer is also a name of the runtime: rename the action");
+    File.Save(Path.Join(TMP, "Scoped.form"), JSON.stringify(menus));
+    eq("...and they are the scope the editor compiles with",
+       ide.formFiles.formScopeOf(Path.Join(TMP, "Scoped.form")).Names.includes("MnuHide"), true);
+    File.Delete(Path.Join(TMP, "Scoped.form"));
+
     /* The form's own file now has the control names in scope in its instance
      * methods: `Label1.Text` is the feature, not a missed `this.`.  The typo
      * below is still a free name and still gets the suggestion. */

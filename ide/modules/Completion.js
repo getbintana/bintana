@@ -1054,7 +1054,8 @@ export class Completion {
         if (!form) return [];
         return this.controls()
                    .filter((c) => c.name !== word)
-                   .map((c) => ({ Text: c.name, Detail: "control" }));
+                   .map((c) => ({ Text: c.name, Detail: c.type === "MenuItem" ? "menu item"
+                                               : c.type === "Action" ? "action" : "control" }));
     }
 
     /*

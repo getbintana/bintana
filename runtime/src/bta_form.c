@@ -748,47 +748,116 @@ typedef struct {
 
 static BtaFormScopes *g_form_scopes;   /* the process's project, read-only after install */
 
-static void form_scope_collect(JSContext *ctx, JSValueConst list,
-                               GPtrArray *names, GHashTable *seen, int depth)
+/*
+ * **Every name a `.form` declares, in one walk.** The compiler's table and the
+ * loader's refusal both ask for them, and two walks of the same file is how one
+ * of them comes to know a name the other does not. `see` answers false to stop,
+ * with its exception pending.
+ */
+typedef enum { NAMES_CONTROL, NAMES_MENU, NAMES_ACTION } FormNameKind;
+
+typedef bool (*FormNameFn)(JSContext *ctx, const char *name, FormNameKind kind,
+                           void *data);
+
+static bool form_names_in(JSContext *ctx, JSValueConst node, FormNameKind kind,
+                          FormNameFn see, void *data, int depth);
+
+/* The nodes under one key of `owner`: a list of them, or one alone, which is
+ * what a control's `Menu` may be. */
+static bool form_names_under(JSContext *ctx, JSValueConst owner, const char *key,
+                             FormNameKind kind, FormNameFn see, void *data,
+                             int depth)
 {
-    if (depth > BTA_FORM_MAX_DEPTH || !JS_IsArray(list))
-        return;
+    JSValue list = JS_GetPropertyStr(ctx, owner, key);
+    bool    ok   = true;
 
-    JSValue  lenv = JS_GetPropertyStr(ctx, list, "length");
-    uint32_t n    = 0;
+    if (JS_IsArray(list)) {
+        JSValue  lenv = JS_GetPropertyStr(ctx, list, "length");
+        uint32_t n    = 0;
 
-    JS_ToUint32(ctx, &n, lenv);
-    JS_FreeValue(ctx, lenv);
+        JS_ToUint32(ctx, &n, lenv);
+        JS_FreeValue(ctx, lenv);
+        for (uint32_t i = 0; ok && i < n; i++) {
+            JSValue node = JS_GetPropertyUint32(ctx, list, i);
 
-    for (uint32_t i = 0; i < n; i++) {
-        JSValue node = JS_GetPropertyUint32(ctx, list, i);
-
-        if (JS_IsObject(node) && !JS_IsArray(node)) {
-            JSValue nm = JS_GetPropertyStr(ctx, node, "name");
-
-            if (JS_IsString(nm)) {
-                const char *s = JS_ToCString(ctx, nm);
-
-                /* The loader refuses a name that is not an identifier when the
-                 * form is built; a fixture the loader never reaches must not
-                 * put something in the table the compiler would then treat as
-                 * a name. */
-                if (s && bta_is_identifier(s) && !g_hash_table_contains(seen, s)) {
-                    g_hash_table_add(seen, g_strdup(s));
-                    g_ptr_array_add(names, g_strdup(s));
-                }
-                JS_FreeCString(ctx, s);
-            }
-            JS_FreeValue(ctx, nm);
-
-            /* A panel's children are names too, at any depth. */
-            JSValue kids = JS_GetPropertyStr(ctx, node, "children");
-
-            form_scope_collect(ctx, kids, names, seen, depth + 1);
-            JS_FreeValue(ctx, kids);
+            ok = form_names_in(ctx, node, kind, see, data, depth);
+            JS_FreeValue(ctx, node);
         }
-        JS_FreeValue(ctx, node);
+    } else {
+        ok = form_names_in(ctx, list, kind, see, data, depth);
     }
+    JS_FreeValue(ctx, list);
+    return ok;
+}
+
+/* The menus a node's properties carry: the one its secondary click shows, and
+ * the one a table's headings do. Their items bind on the form by name. */
+static bool form_names_menus(JSContext *ctx, JSValueConst node, FormNameFn see,
+                             void *data, int depth)
+{
+    JSValue props = JS_GetPropertyStr(ctx, node, "properties");
+    bool    ok    = !JS_IsObject(props) ||
+        (form_names_under(ctx, props, "Menu", NAMES_MENU, see, data, depth) &&
+         form_names_under(ctx, props, "HeaderMenu", NAMES_MENU, see, data, depth));
+
+    JS_FreeValue(ctx, props);
+    return ok;
+}
+
+static bool form_names_in(JSContext *ctx, JSValueConst node, FormNameKind kind,
+                          FormNameFn see, void *data, int depth)
+{
+    if (depth > BTA_FORM_MAX_DEPTH || !JS_IsObject(node) || JS_IsArray(node))
+        return true;
+
+    JSValue nm = JS_GetPropertyStr(ctx, node, "name");
+    bool    ok = true;
+
+    if (JS_IsString(nm)) {
+        const char *s = JS_ToCString(ctx, nm);
+
+        ok = !s || see(ctx, s, kind, data);
+        JS_FreeCString(ctx, s);
+    }
+    JS_FreeValue(ctx, nm);
+
+    /* A panel's children are names too, at any depth, and a submenu's. */
+    return ok &&
+        (kind != NAMES_CONTROL ||
+         form_names_menus(ctx, node, see, data, depth + 1)) &&
+        form_names_under(ctx, node, "children", kind, see, data, depth + 1);
+}
+
+static bool form_names_each(JSContext *ctx, JSValueConst root, FormNameFn see,
+                            void *data)
+{
+    return form_names_under(ctx, root, "children",   NAMES_CONTROL, see, data, 0) &&
+           form_names_under(ctx, root, "components", NAMES_CONTROL, see, data, 0) &&
+           form_names_under(ctx, root, "menus",      NAMES_MENU,    see, data, 0) &&
+           form_names_under(ctx, root, "actions",    NAMES_ACTION,  see, data, 0) &&
+           form_names_menus(ctx, root, see, data, 0);
+}
+
+typedef struct {
+    GPtrArray  *names;
+    GHashTable *seen;
+} FormScopeNames;
+
+static bool form_scope_collect(JSContext *ctx, const char *name,
+                               FormNameKind kind, void *data)
+{
+    FormScopeNames *to = data;
+
+    (void)ctx;
+    (void)kind;
+    /* The loader refuses a name that is not an identifier when the form is
+     * built; a fixture the loader never reaches must not put something in the
+     * table the compiler would then treat as a name. */
+    if (bta_is_identifier(name) && !g_hash_table_contains(to->seen, name)) {
+        g_hash_table_add(to->seen, g_strdup(name));
+        g_ptr_array_add(to->names, g_strdup(name));
+    }
+    return true;
 }
 
 /* A function's span, for telling a top-level declaration from a local: the
@@ -1005,13 +1074,9 @@ static void form_scope_read(JSContext *ctx, const char *path)
             GPtrArray  *names = g_ptr_array_new_with_free_func(g_free);
             GHashTable *seen  = g_hash_table_new_full(g_str_hash, g_str_equal,
                                                       g_free, NULL);
-            JSValue     kids  = JS_GetPropertyStr(ctx, root, "children");
-            JSValue     parts = JS_GetPropertyStr(ctx, root, "components");
 
-            form_scope_collect(ctx, kids, names, seen, 0);
-            form_scope_collect(ctx, parts, names, seen, 0);
-            JS_FreeValue(ctx, kids);
-            JS_FreeValue(ctx, parts);
+            form_names_each(ctx, root, form_scope_collect,
+                            &(FormScopeNames){ names, seen });
             g_hash_table_unref(seen);
 
             /*
@@ -1722,69 +1787,28 @@ void bta_record_init(JSContext *ctx, JSValueConst global, const char *dir,
  * `.form`.  The plan's precedence table says the file-level declaration wins;
  * the loud half of that rule is this refusal, before anything is built.
  *
- * The names a form declares are the controls (`children`, at any depth) and
- * the parts (`components`).  A control made in code is a property and never
+ * The names a form declares are `form_names_each`'s: controls, parts, menu
+ * items and actions.  A control made in code is a property and never
  * reaches here, which is the distinction the plan draws between a declared
  * name and a variable.
  */
-static int check_names(JSContext *ctx, JSValueConst list, const char *path,
-                       int depth)
+static bool check_name(JSContext *ctx, const char *name, FormNameKind kind,
+                       void *data)
 {
-    if (depth > BTA_FORM_MAX_DEPTH || !JS_IsArray(list))
-        return 0;
+    const char *why = bta_form_scope_reserved(ctx, name);
 
-    JSValue  lenv = JS_GetPropertyStr(ctx, list, "length");
-    uint32_t n    = 0;
-
-    JS_ToUint32(ctx, &n, lenv);
-    JS_FreeValue(ctx, lenv);
-
-    for (uint32_t i = 0; i < n; i++) {
-        JSValue node = JS_GetPropertyUint32(ctx, list, i);
-        int     rc   = 0;
-
-        if (JS_IsObject(node) && !JS_IsArray(node)) {
-            JSValue nm = JS_GetPropertyStr(ctx, node, "name");
-
-            if (JS_IsString(nm)) {
-                const char *name = JS_ToCString(ctx, nm);
-                const char *why  = bta_form_scope_reserved(ctx, name);
-
-                if (why) {
-                    JS_ThrowPlainError(ctx, "%s: '%s' is also %s: rename the "
-                                       "control", path, name, why);
-                    JS_FreeCString(ctx, name);
-                    JS_FreeValue(ctx, nm);
-                    JS_FreeValue(ctx, node);
-                    return -1;
-                }
-                JS_FreeCString(ctx, name);
-            }
-            JS_FreeValue(ctx, nm);
-
-            JSValue kids = JS_GetPropertyStr(ctx, node, "children");
-
-            rc = check_names(ctx, kids, path, depth + 1);
-            JS_FreeValue(ctx, kids);
-        }
-        JS_FreeValue(ctx, node);
-        if (rc < 0)
-            return -1;
-    }
-    return 0;
+    if (!why)
+        return true;
+    JS_ThrowPlainError(ctx, "%s: '%s' is also %s: rename the %s",
+                       (const char *)data, name, why,
+                       kind == NAMES_MENU   ? "menu item" :
+                       kind == NAMES_ACTION ? "action" : "control");
+    return false;
 }
 
 static int check_form_names(JSContext *ctx, JSValueConst root, const char *path)
 {
-    JSValue kids  = JS_GetPropertyStr(ctx, root, "children");
-    JSValue parts = JS_GetPropertyStr(ctx, root, "components");
-    int     rc    = check_names(ctx, kids, path, 0);
-
-    if (rc == 0)
-        rc = check_names(ctx, parts, path, 0);
-    JS_FreeValue(ctx, kids);
-    JS_FreeValue(ctx, parts);
-    return rc;
+    return form_names_each(ctx, root, check_name, (void *)path) ? 0 : -1;
 }
 
 /* The body, wrapped below by the profiler's span. */

@@ -3,8 +3,8 @@
  *
  * `WidgetsForm`'s `testFormScope` constructs this form and calls `SelfCheck`
  * with its `eq`; every assertion below is a line of the suite. The names that
- * come from `FormScope.form` -- `Lbl`, `Txt`, `Btn`, `Panel1`, `LblInner` and
- * the `Clock` part -- are written bare on purpose, and `this.` is used where
+ * come from `FormScope.form` -- `Lbl`, `Txt`, `Btn`, `Panel1`, `LblInner`,
+ * the `Clock` part, the menu items and the action -- are written bare on purpose, and `this.` is used where
  * the point is the form itself, a control made in code, or a name the `.form`
  * does not declare.
  */
@@ -47,6 +47,15 @@ class FormScope extends Form {
         /* A part is a name too: `Clock` is the Timer in `components`. */
         Clock.Delay = 5000;
         check("part", Clock.Delay, 5000);
+
+        /* And so are a menu item, one of a control's own menu, a table's
+         * heading item and an action. */
+        MnuSave.Enabled = false;
+        check("menu item", this.MnuSave.Enabled, false);
+        check("a control's menu item", MnuCopy === this.MnuCopy && !!MnuCopy, true);
+        check("a heading's menu item", MnuHide === this.MnuHide && !!MnuHide, true);
+        ActDelete.Enabled = false;
+        check("action", this.ActDelete.Enabled, false);
 
         /* A function declared in the method sees the form too: the binding is
          * lexical and not `this`, so a plain function is as good as an arrow. */
@@ -96,6 +105,9 @@ class FormScope extends Form {
         check("delete refused",
               refused("class FormScope extends Form { M() { delete Btn; } }",
                       "cannot delete"), true);
+        check("assignment to a menu item refused",
+              refused("class FormScope extends Form { M() { MnuSave = 1; } }",
+                      "read-only"), true);
         check("for refused",
               refused("class FormScope extends Form { M() { for (Btn of []) {} } }",
                       "read-only"), true);
