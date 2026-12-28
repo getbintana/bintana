@@ -194,6 +194,14 @@ source (`Names.declaredKeys`), since its class is not in that process; it reads
 the objects written at the assignment, and says nothing of a list built
 elsewhere or of an object with a spread.
 
+**A menu's items and a form's commands are held to theirs in `bta_menu.c`**
+(`specs_keys_ok`), the whole tree before anything is built, so the menu a
+control had survives the refusal. Their keys are lower case and the object's
+members are not: `Enabled: false` beside a `name` read like `MnuX.Enabled` and
+left the item enabled. The commands' keys are `Form.Actions`' `@options`, which
+the runtime learns under the mixin's name, `FormMembers.Actions`: asking for
+`Form.Actions` finds no list, and no list refuses nothing.
+
 `Environment` is the context a program was started in** — `Get`/`Set`,
 `Variables`, `CurrentDirectory`, `HasDisplay`, `ProcessId`, `ProcessorCount`,
 `UserName`, `HostName`, `OS`, and `Platform`. One object, because they are asked

@@ -9098,7 +9098,9 @@ static const JSCFunctionListEntry widget_props[] = {
      *   to one menu**: a second menu declaring it, or a name already taken by
      *   a control or a member of the form, is refused — one command in
      *   several menus is a form `action` with an `{ "action": … }` item in
-     *   each. Rebuilding the same menu is fine
+     *   each. Rebuilding the same menu is fine. A key an item does not have is
+     *   refused by name, and the menu it had stays
+     *   @options name, text, children, separator, action, shortcut, enabled, check, dynamic, radio
      */
     JS_CGETSET_DEF("Menu",       w_get_menu,        w_set_menu),
     /* PopupMenu(x, y)

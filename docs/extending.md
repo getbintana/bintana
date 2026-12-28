@@ -564,7 +564,7 @@ an `options` parameter and no `@options`.
 
 **A property that holds an object, or a list of them, declares its keys the
 same way** (`TableView.Columns`, `CurrentCell`, `SourceEditor.FoldRanges`,
-`DataGrid.Columns`): the setter calls `bta_options_refuse` or `__bta_refuse` on
+`DataGrid.Columns`, `Menu`, `HeaderMenu`): the setter calls `bta_options_refuse` or `__bta_refuse` on
 each object before it touches what it held, and `bintana check` reads the same
 keys in a `.form` (an error: the form does not load) and in an assignment
 written in the code (a warning).

@@ -229,6 +229,7 @@ class FormMembers {
     /**
      * the commands as the `.form` declared them — the spec, not the live
      * actions; `[]` when there are none
+     * @options name, text, icon, shortcut, enabled
      */
     get Actions() { return Array.isArray(this.__actions) ? this.__actions : []; }
 

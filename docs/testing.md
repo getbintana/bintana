@@ -1019,7 +1019,8 @@ rounded to zero has none, and that `Locale.Parse` reads what `Locale.Currency` w
 form (and in one with no `.form`), `Clock_Tik` in a `Timer`, a handler of a control
 that is gone -- and not `T_Refill`, which the program calls, by name, by a string or
 from another file. `projects/menuscope`: a menu item is a name of its form.
-`projects/objectkeys`: a key a column, a cell or a `DataGrid`'s column does not have,
+`projects/objectkeys`: a key a column, a cell, a `DataGrid`'s column, a menu item or a
+command does not have,
 in the `.form` as an error and in the code as a warning -- and nothing of an object
 with a spread, or of a list built elsewhere.
 

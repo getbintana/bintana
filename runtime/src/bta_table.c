@@ -8688,6 +8688,7 @@ static const JSCFunctionListEntry table_props[] = {
      *   array of items `Menu` takes. Built for each click, and every item's
      *   handler is told the column, last: `MnuHide_Click(column)`. Like
      *   `Menu`, refused on a table that is not in a form yet
+     *   @options name, text, children, separator, action, shortcut, enabled, check, dynamic, radio
      */
     JS_CGETSET_DEF("HeaderMenu", table_get_header_menu, table_set_header_menu),
     /* Sortable -> boolean

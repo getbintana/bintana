@@ -3913,6 +3913,13 @@
           "Signature": "",
           "Returns": "",
           "Doc": "the commands as the `.form` declared them — the spec, not the live actions; `[]` when there are none",
+          "Options": [
+            "name",
+            "text",
+            "icon",
+            "shortcut",
+            "enabled"
+          ],
           "Native": false
         },
         {
@@ -10125,6 +10132,18 @@
           "Signature": "",
           "Returns": "object[]|undefined",
           "Doc": "the menu a column heading offers on a secondary click, as the same array of items `Menu` takes. Built for each click, and every item's handler is told the column, last: `MnuHide_Click(column)`. Like `Menu`, refused on a table that is not in a form yet",
+          "Options": [
+            "name",
+            "text",
+            "children",
+            "separator",
+            "action",
+            "shortcut",
+            "enabled",
+            "check",
+            "dynamic",
+            "radio"
+          ],
           "Native": true
         },
         {
@@ -12969,7 +12988,19 @@
           "Params": -1,
           "Signature": "",
           "Returns": "object[]|undefined",
-          "Doc": "a context menu, as the same array of items a form's `menus` uses. Reassigning replaces it. The items name handlers on the form, so a control built in code is **added before** its `Menu` is assigned — before that it is refused with a sentence. **An item's name belongs to one menu**: a second menu declaring it, or a name already taken by a control or a member of the form, is refused — one command in several menus is a form `action` with an `{ \"action\": … }` item in each. Rebuilding the same menu is fine",
+          "Doc": "a context menu, as the same array of items a form's `menus` uses. Reassigning replaces it. The items name handlers on the form, so a control built in code is **added before** its `Menu` is assigned — before that it is refused with a sentence. **An item's name belongs to one menu**: a second menu declaring it, or a name already taken by a control or a member of the form, is refused — one command in several menus is a form `action` with an `{ \"action\": … }` item in each. Rebuilding the same menu is fine. A key an item does not have is refused by name, and the menu it had stays",
+          "Options": [
+            "name",
+            "text",
+            "children",
+            "separator",
+            "action",
+            "shortcut",
+            "enabled",
+            "check",
+            "dynamic",
+            "radio"
+          ],
           "Native": true
         },
         {

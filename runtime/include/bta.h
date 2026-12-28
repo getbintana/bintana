@@ -1386,6 +1386,9 @@ const char *bta_options_declared(const char *owner, const char *member);
  * its keys learned from its own source (bta_options_learn). bta_language.c. */
 bool    bta_options_refuse(JSContext *ctx, JSValueConst opts, const char *owner,
                            const char *member);
+/* The same with the sentence's own subject: which item of a menu it is. */
+bool    bta_options_refuse_as(JSContext *ctx, JSValueConst opts, const char *owner,
+                              const char *member, const char *what);
 /* The same for a who spelled `Owner.Member`, which is how the runtime names a
  * verb in its own refusals. */
 bool    bta_options_refuse_who(JSContext *ctx, JSValueConst opts, const char *who);

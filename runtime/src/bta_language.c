@@ -1186,6 +1186,16 @@ static char *options_learned(JSContext *ctx, const char *owner,
 bool bta_options_refuse(JSContext *ctx, JSValueConst opts, const char *owner,
                         const char *member)
 {
+    char *what = g_strdup_printf("%s.%s", owner, member);
+    bool  ok   = bta_options_refuse_as(ctx, opts, owner, member, what);
+
+    g_free(what);
+    return ok;
+}
+
+bool bta_options_refuse_as(JSContext *ctx, JSValueConst opts, const char *owner,
+                           const char *member, const char *what)
+{
     if (!JS_IsObject(opts) || JS_IsArray(opts) || JS_IsFunction(ctx, opts))
         return true;
     const char *native = bta_options_declared(owner, member);
@@ -1239,10 +1249,10 @@ bool bta_options_refuse(JSContext *ctx, JSValueConst opts, const char *owner,
             if (tie)
                 near = NULL;
             char *text = near
-                ? g_strdup_printf("%s.%s has no option %s: did you mean %s?",
-                                  owner, member, name, near)
-                : g_strdup_printf("%s.%s has no option %s: its options are %s",
-                                  owner, member, name, keys);
+                ? g_strdup_printf("%s has no option %s: did you mean %s?",
+                                  what, name, near)
+                : g_strdup_printf("%s has no option %s: its options are %s",
+                                  what, name, keys);
             bta_throw_text(ctx, "%s", text);
             g_free(text);
             ok = false;

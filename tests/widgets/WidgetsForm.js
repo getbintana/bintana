@@ -19000,6 +19000,27 @@ wait $child; echo "child=$?"
         eq("...leaving the cell where it was", t.CurrentCell, null);
         t.Delete();
 
+        /* A menu's item, at any depth: `Enabled` left it enabled. */
+        const b = new Button();
+        this.Fixed1.Add(b);
+        b.Menu = [{ name: "MnuKeyWas", text: "Was", enabled: false, shortcut: "<Control><Shift>F9" }];
+        const held = JSON.stringify(b.Menu);
+        eq("a menu item's key in another case is refused, naming the item",
+           why(() => { b.Menu = [{ name: "MnuKey", text: "Erase", Enabled: false }]; }),
+           "menu: MnuKey has no option Enabled: did you mean enabled?");
+        eq("...and one of a submenu",
+           why(() => { b.Menu = [{ text: "More", children: [{ name: "MnuKey", text: "x", enable: false }] }]; }),
+           "menu: MnuKey has no option enable: did you mean enabled?");
+        eq("...with the menu it had left, and its item bound",
+           [JSON.stringify(b.Menu) === held, this.MnuKeyWas.Enabled, this.MnuKey === undefined].join(), "true,false,true");
+        b.Menu = null;
+        b.Delete();
+        const h = new TableView();
+        this.Fixed1.Add(h);
+        eq("a heading's menu is held to the same", why(() => { h.HeaderMenu = [{ name: "MnuKeyH", Text: "x" }]; }),
+           "menu: MnuKeyH has no option Text: did you mean text?");
+        h.Delete();
+
         const e = new SourceEditor();
         this.Fixed1.Add(e);
         e.Text = "a\nb\nc\nd";
@@ -19312,6 +19333,11 @@ wait $child; echo "child=$?"
             ["menu children not a list",
              '{"menus": [{"name": "M", "children": 42}]}',
              '"children" is not a list'],
+            ["a menu item's key in another case",
+             '{"menus": [{"text": "File", "children": [{"name": "M", "Shortcut": "F9"}]}]}',
+             "menu: M has no option Shortcut: did you mean shortcut?"],
+            ["a command's key in another case", '{"actions": [{"name": "A", "text": "x", "Icon": "y"}]}',
+             "actions: A has no option Icon: did you mean icon?"],
             ["a null menu item", '{"menus": [null]}',
              "menu: item 0 is not an object"],
             ["a menu name with an underscore",

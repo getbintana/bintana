@@ -1068,6 +1068,49 @@ static void set_accels(const char *action, JSContext *ctx, JSValueConst spec)
  * takes none, which is also the only kind an accelerator can name.
  */
 /*
+ * A key an item or a command does not have, refused before anything is built:
+ * `Enabled: false` beside a `name` left the item enabled and said nothing. The
+ * keys are the `@options` of the property (`Widget.Menu`, `Form.Actions`),
+ * which `bintana check` reads too, and the sentence names the item. What is
+ * not an object, or not a list, is the builder's to refuse.
+ */
+static bool specs_keys_ok(JSContext *ctx, JSValueConst list, const char *owner,
+                          const char *member, const char *kind)
+{
+    JSValue  lenv = JS_GetPropertyStr(ctx, list, "length");
+    uint32_t n    = 0;
+    bool     ok   = true;
+
+    JS_ToUint32(ctx, &n, lenv);
+    JS_FreeValue(ctx, lenv);
+
+    for (uint32_t i = 0; i < n && ok; i++) {
+        JSValue spec = JS_GetPropertyUint32(ctx, list, i);
+
+        if (JS_IsObject(spec)) {
+            char *name = spec_str(ctx, spec, "name");
+            if (!name)
+                name = spec_str(ctx, spec, "text");
+            char *what = name ? g_strdup_printf("%s: %s", kind, name)
+                              : g_strdup_printf("%s: item %u", kind, i);
+
+            ok = bta_options_refuse_as(ctx, spec, owner, member, what);
+            g_free(what);
+            g_free(name);
+
+            if (ok) {
+                JSValue kids = JS_GetPropertyStr(ctx, spec, "children");
+                if (JS_IsArray(kids))
+                    ok = specs_keys_ok(ctx, kids, owner, member, kind);
+                JS_FreeValue(ctx, kids);
+            }
+        }
+        JS_FreeValue(ctx, spec);
+    }
+    return ok;
+}
+
+/*
  * The `actions` block: one command per entry, exposed on the form by name.
  *
  * Before the menus and before the children, because both may name one -- and a
@@ -1079,6 +1122,9 @@ int bta_actions_build(JSContext *ctx, JSValueConst form_obj, BtaWidget *w,
 {
     if (!JS_IsArray(actions))
         return 0;
+    /* Declared in forms.js, in the mixin that gives `Form` its members. */
+    if (!specs_keys_ok(ctx, actions, "FormMembers", "Actions", "actions"))
+        return -1;
 
     /*
      * Kept as it was read, for the same reason the menus are: a `GSimpleAction`
@@ -1644,6 +1690,8 @@ int bta_menus_build(JSContext *ctx, JSValueConst form_obj, BtaWidget *w,
 {
     if (!JS_IsArray(menus))
         return 0;
+    if (!specs_keys_ok(ctx, menus, "Widget", "Menu", "menu"))
+        return -1;
 
     /*
      * Keep the spec as it was read.  A GMenu cannot be walked back into one --
@@ -1732,6 +1780,8 @@ void bta_menu_popup_free(BtaWidget *w)
 int bta_menu_popup_build(JSContext *ctx, JSValueConst form_obj, BtaWidget *w,
                          JSValueConst menus)
 {
+    if (JS_IsArray(menus) && !specs_keys_ok(ctx, menus, "Widget", "Menu", "menu"))
+        return -1;
     bta_menu_popup_free(w);
 
     if (!JS_IsArray(menus))
@@ -1793,6 +1843,8 @@ GMenu *bta_menu_header_build(JSContext *ctx, JSValueConst form_obj,
                              BtaWidget *w, JSValueConst menus, int column)
 {
     if (!w || !w->inner || !JS_IsArray(menus))
+        return NULL;
+    if (!specs_keys_ok(ctx, menus, "Widget", "Menu", "menu"))
         return NULL;
 
     GSimpleActionGroup *group = g_simple_action_group_new();

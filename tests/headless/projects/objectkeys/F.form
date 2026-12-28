@@ -1,7 +1,11 @@
 {
   "form": "F",
   "properties": { "Title": "F" },
+  "menus": [ { "text": "File", "children": [ { "name": "MnuSave", "text": "Save", "Shortcut": "F9" }, { "separator": true } ] } ],
+  "actions": [ { "name": "ActFine", "text": "Fine", "icon": "go-up", "enabled": false }, { "name": "ActDel", "txt": "Delete" } ],
   "children": [
+    { "type": "Button", "name": "B",
+      "properties": { "Text": "Erase", "Menu": [ { "name": "MnuErase", "text": "Erase", "Enabled": false } ] } },
     { "type": "TableView", "name": "T",
       "properties": { "Columns": [ { "Text": "Name" }, { "text": "City" } ] } },
     { "type": "TableView", "name": "Fine",

@@ -4,6 +4,10 @@ class F extends Form {
         this.T.CurrentCell = { Row: 0, column: 1 };
         G.Columns = [{ Text: "Sum", Total: "sum" }, { Text: "N", total: "sum" }];
 
+        B.Menu = [{ name: "MnuA", text: "A", Enabled: false },
+                  { text: "More", children: [{ name: "MnuB", enable: false }] }];
+        T.HeaderMenu = [{ name: "MnuC", label: "C" }];
+
         const own = new TableView();
         own.Columns = [
             { Text: "Name" },
