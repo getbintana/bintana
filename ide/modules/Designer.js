@@ -901,8 +901,13 @@ export class Designer {
 
             for (const child of node.children || []) this.buildNode(built, child);
 
-            /* The pages are there now, and so is the page the form opens on --
-             * the runtime keeps a `Current` that named a page not built yet. */
+            /* What the class defers waits for the children, which `AddNode` was
+             * not given: applied here, or a `Current` and a `RowList.Index`
+             * name what is not there yet, and are lost at the next save. */
+            for (const key of Widget.DeferredProperties(spec.type))
+                if (Dictionary.Has(spec.properties || {}, key))
+                    built[key] = spec.properties[key];
+
             if (this.pages(built) && built.Count > 0) {
                 this.initialPages.set(built, built.Children[Math.max(0, built.Current)]);
                 if (shown !== undefined) this.showPage(built, shown);

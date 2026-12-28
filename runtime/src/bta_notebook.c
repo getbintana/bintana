@@ -179,8 +179,6 @@ static void build_notebook(BtaWidget *w)
                      G_CALLBACK(on_page_reordered), w);
 }
 
-static void current_pending_arrived(GtkWidget *notebook);
-
 static JSValue notebook_append(JSContext *ctx, JSValueConst this_val,
                                int argc, JSValueConst *argv)
 {
@@ -223,7 +221,6 @@ static JSValue notebook_append(JSContext *ctx, JSValueConst this_val,
     if (labelw)
         bta_widget_adopt(ctx, this_val, w, argv[1], labelw);
 
-    current_pending_arrived(w->gtk);
     bta_notebook_settle(w->gtk);
     return JS_NewInt32(ctx, index);
 }
@@ -401,38 +398,12 @@ static JSValue notebook_get_current(JSContext *ctx, JSValueConst this_val)
 }
 
 /*
- * Current is **remembered** when it names a page that is not there yet, and
- * applied when that page arrives -- `Tabs`' bargain, for the same reason.
- *
- * The `.form` loader applies a node's properties before it builds its
- * children, so a notebook declaring `Current: 1` was told so with no pages,
- * GTK dropped it, and the declaration did nothing: the application opened on
- * the first page, and a form opened in a designer and saved lost its initial
- * page, since the getter then answered the default. An assignment the pages
- * can satisfy applies at once and forgets anything pending; a negative one
- * keeps GTK's meaning, the last page.
+ * An index no page answers to moves nothing: a notebook always shows one.  It
+ * is asked of the pages there are and nothing is kept for later -- the
+ * `Current` a `.form` declares is a deferred property, applied when the node's
+ * pages are built (see the class row).  Asked here because GTK reads a negative
+ * as the last page.
  */
-#define CURRENT_PENDING_KEY "bta-notebook-current"
-
-static void current_pending_set(GtkWidget *notebook, int index)
-{
-    g_object_set_data(G_OBJECT(notebook), CURRENT_PENDING_KEY,
-                      index >= 0 ? GINT_TO_POINTER(index + 1) : NULL);
-}
-
-/* A page arrived: is it the one a `Current` was waiting for? Every road a page
- * comes in by asks -- the slot's (`bta_notebook_page_added`) and `Append`'s,
- * which reaches GTK without it. */
-static void current_pending_arrived(GtkWidget *notebook)
-{
-    int want = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(notebook),
-                                                 CURRENT_PENDING_KEY)) - 1;
-    if (want < 0 || want >= gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook)))
-        return;
-    current_pending_set(notebook, -1);
-    gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook), want);
-}
-
 static JSValue notebook_set_current(JSContext *ctx, JSValueConst this_val,
                                     JSValueConst val)
 {
@@ -443,11 +414,8 @@ static JSValue notebook_set_current(JSContext *ctx, JSValueConst this_val,
     if (!bta_to_int(ctx, val, "Current", &index))
         return JS_EXCEPTION;
 
-    if (index >= gtk_notebook_get_n_pages(GTK_NOTEBOOK(w->gtk))) {
-        current_pending_set(w->gtk, index);
+    if (index < 0 || index >= gtk_notebook_get_n_pages(GTK_NOTEBOOK(w->gtk)))
         return JS_UNDEFINED;
-    }
-    current_pending_set(w->gtk, -1);
     bta_notebook_hold(w->gtk);
     gtk_notebook_set_current_page(GTK_NOTEBOOK(w->gtk), index);
     bta_notebook_settle(w->gtk);
@@ -581,7 +549,6 @@ void bta_notebook_page_added(GtkWidget *notebook, GtkWidget *page)
         gtk_notebook_set_tab_label(nb, page, gtk_label_new(name));
 
     tab_make_movable(notebook, page);
-    current_pending_arrived(notebook);
 }
 static JSValue notebook_get_tabs(JSContext *ctx, JSValueConst this_val)
 {
@@ -778,9 +745,10 @@ static const JSCFunctionListEntry notebook_props[] = {
     JS_CGETSET_DEF("Count",   notebook_get_count,   NULL),
     /* Current -> number
      *   which page is showing, `-1` when there are none. Assigning it
-     *   switches, and **raises `Switch`** before the assignment is over. An index past the last page is **kept and
-     *   applied when that page arrives**, so a `.form` may declare the page it
-     *   opens on. Default `-1`
+     *   switches, and **raises `Switch`** before the assignment is over. An index no page answers to **moves
+     *   nothing**, and is not kept for a page that comes later; a `.form` may
+     *   declare the page it opens on, since `Current` is applied once its pages
+     *   are built. Default `-1`
      */
     JS_CGETSET_DEF("Current", notebook_get_current, notebook_set_current),
     /* Append(child, [label])
@@ -844,8 +812,9 @@ void bta_notebook_register(void)
          *   is where the page landed, which is the half a caller keeping its
          *   own list of pages needs
          */
-        BTA_CLASS_ENUM_TEXT("Notebook", "Container", build_notebook, notebook_props,
-                       false, notebook_options, "Tabs", "Switch,Reordered"),
+        BTA_CLASS_DEFERRED("Notebook", "Container", build_notebook, notebook_props,
+                       false, notebook_options, "Tabs", "Switch,Reordered",
+                       "Current"),
     };
     bta_register_classes(rows, (int)G_N_ELEMENTS(rows));
 }

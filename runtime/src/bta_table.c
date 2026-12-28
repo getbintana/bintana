@@ -8353,7 +8353,8 @@ static const JSCFunctionListEntry table_props[] = {
      */
     JS_CGETSET_DEF("Count",       table_get_count,     table_set_count),
     /* Index -> number
-     *   the selected row, `-1` for none. Assigning selects it, brings it
+     *   the selected row, `-1` for none, and for an index
+     *   no row answers to. Assigning selects it, brings it
      *   into view, and makes it the row the keyboard comes back to when Tab
      *   brings the focus in again. Default `-1`
      */

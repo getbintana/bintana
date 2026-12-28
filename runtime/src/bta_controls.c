@@ -4734,13 +4734,14 @@ static JSValue listbox_set_index(JSContext *ctx, JSValueConst this_val, JSValueC
     if (!bta_to_int(ctx, val, "Index", &i))
         return JS_EXCEPTION;
 
-    if (i < 0) {
+    /* A row that is not there is no row, as in a RowList and a TableView: the
+     * one selected before is not what was asked for. */
+    GtkListBoxRow *row = i < 0 ? NULL
+                       : gtk_list_box_get_row_at_index(GTK_LIST_BOX(w->inner), i);
+    if (row)
+        bta_list_box_select_only(GTK_LIST_BOX(w->inner), row);
+    else
         gtk_list_box_unselect_all(GTK_LIST_BOX(w->inner));
-    } else {
-        GtkListBoxRow *row = gtk_list_box_get_row_at_index(GTK_LIST_BOX(w->inner), i);
-        if (row)
-            bta_list_box_select_only(GTK_LIST_BOX(w->inner), row);
-    }
     return JS_UNDEFINED;
 }
 
@@ -5200,7 +5201,8 @@ static const JSCFunctionListEntry listbox_props[] = {
      */
     JS_CGETSET_DEF("Items", listbox_get_items, listbox_set_items),
     /* Index -> number
-     *   the selected row, `-1` for none. Assigning selects it alone — and
+     *   the selected row, `-1` for none, and for an index
+     *   no row answers to. Assigning selects it alone — and
      *   **raises `Select`**. With several selected it is the first of them, and
      *   `Select(index)` is what adds one. Default `-1`
      */
@@ -5509,7 +5511,7 @@ static JSValue combo_set_index(JSContext *ctx, JSValueConst this_val, JSValueCon
         return JS_EXCEPTION;
 
     /* -1 clears only where the combo says it may be empty; otherwise, like an
-     * index out of range, it leaves the selection alone, as a ListBox does. */
+     * index out of range, it moves nothing: a drop-down always shows a row. */
     if (i == -1 && combo_allows_empty(w))
         combo_choose(w, 0);
     else if (i >= 0 && (guint)i < combo_count(w))
@@ -5871,7 +5873,8 @@ static const JSCFunctionListEntry combobox_props[] = {
      *   which is chosen; `-1` when the list is empty or, with `AllowEmpty`,
      *   when nothing is chosen. Assigning chooses the row; **assigning `-1`
      *   moves nothing** unless `AllowEmpty` is on, because a drop-down with
-     *   items always has one chosen (the first, until told otherwise)
+     *   items always has one chosen (the first, until told otherwise),
+     *   and neither does an index no row answers to
      */
     JS_CGETSET_DEF("Index", combo_get_index, combo_set_index),
     /* Text -> string

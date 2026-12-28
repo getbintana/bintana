@@ -830,7 +830,7 @@ const TESTS = [
      * the note below. */
     "DefaultButton", "ActivatesDefault", "Direction", "TabOrder", "Completion", "EventNames", "WindowState", "Frameless", "FormMargin", "HideOnClose", "Remember", "FormKeepalive", "PointerEvents", "On", "Field", "Separator",     "TableView", "TableBatch", "TableTree", "TableTreeColumn", "TableTreeMulti", "TableReorder", "TableOnDemand", "TableFilter", "TableFilterAsks", "TableSort", "TableHeaderMenu", "TableColumnVisible", "TableGeometry", "TableEditors", "TableCell", "TableCellHow", "TableIcon", "TableProse",
     "Arrangement", "Orientation", "Boxes", "Stacking", "Splits",
-    "Expand", "Spacing", "Designing", "CurrentPending", "NotebookSwitch", "NotebookSwitchClick", "IndexPending", "PageAt", "Scrolling", "FollowFocus", "FillScroll", "FileInfo", "FileWatch", "DesktopShortcut", "Bitmap", "Picture", "Media", "MediaAttach", "MediaStoppedEarly", "SmallOnes", "PropertyGrid", "Scrollbars", "Expander", "FlowHeight", "SourceEditor", "Format", "Diagnostics", "TextEditor", "Spell", "Grammar", "EditorScroll", "CursorBounds", "EditorAlignment", "PositionAt", "EditorMarks", "Allocated", "Capture", "ClientBounds", "EditorReveal", "Search", "Tree", "TreeIcons", "TreeExpand", "TreeKeys", "TreeFill", "RowRepaints", "ListsFilled",
+    "Expand", "Spacing", "Designing", "CurrentDeclared", "IndexNotThere", "NotebookSwitch", "NotebookSwitchClick", "IndexPending", "PageAt", "Scrolling", "FollowFocus", "FillScroll", "FileInfo", "FileWatch", "DesktopShortcut", "Bitmap", "Picture", "Media", "MediaAttach", "MediaStoppedEarly", "SmallOnes", "PropertyGrid", "Scrollbars", "Expander", "FlowHeight", "SourceEditor", "Format", "Diagnostics", "TextEditor", "Spell", "Grammar", "EditorScroll", "CursorBounds", "EditorAlignment", "PositionAt", "EditorMarks", "Allocated", "Capture", "ClientBounds", "EditorReveal", "Search", "Tree", "TreeIcons", "TreeExpand", "TreeKeys", "TreeFill", "RowRepaints", "ListsFilled",
     "CloseVeto",
     "ContextMenu", "ChangeInside", "Combo", "Spin", "Focus", "Cursor", "Theme", "ThemeWindows", "ThemeForced", "LoadQuiet", "WindowEvents", "MouseCancel", "LongPress", "Gestures", "Record", "Nested", "Database", "DatabaseCursor", "DatabaseOdbc", "Action", "Groups",
     "Toggle", "Switch", "Progress", "Slider", "DecimalBox", "DecimalBoxShown", "SpinEnter", "Date", "Calendar", "Drawing", "PrintPreview", "Pdf", "Metrics", "Library", "Plugin", "ListMulti", "MenuState", "MenuVisible", "HandlerRemakes",
@@ -18871,65 +18871,72 @@ wait $child; echo "child=$?"
         });
     }
 
-    /* --- Current named before its page exists ------------------------------
+    /* --- Current declared in a `.form` -------------------------------------
      *
-     * The loader applies a node's properties before its children, so a
-     * declared `Current` used to reach a container with no pages and be lost:
-     * the form opened on the first page, and a designer that saved it wrote the
-     * default back. It is kept now and applied when the page arrives -- by
-     * every road a page comes in.
+     * The pages are the node's children, so `Current` is a deferred property,
+     * as `ListBox.Index` is: applied once they are there. The setter keeps
+     * nothing -- it is resolved against the pages there are, and a page that
+     * comes later is not switched to.
      */
-    testCurrentPending() {
+    testCurrentDeclared() {
         for (const type of ["Notebook", "Switcher"]) {
             const panel = new Panel();
             this.Fixed1.Add(panel);
 
+            eq(`${type}: Current waits for the children`,
+               Widget.DeferredProperties(type).join(), "Current");
             panel.BuildChildren({ children: [{
-                type, name: "Pend" + type,
+                type, name: "Decl" + type,
                 properties: { Current: 1, Tabs: ["A", "B", "C"] },
                 children: [{ type: "Panel" }, { type: "Panel" }, { type: "Panel" }],
             }] });
-            const built = panel.Children[0];
-            eq(`${type}: a declared Current opens on that page`, built.Current, 1);
+            eq(`${type}: a declared Current opens on that page`, panel.Children[0].Current, 1);
 
-            const byAppend = Widget.New(type);
-            panel.Add(byAppend);
-            byAppend.Current = 2;
-            eq(`${type}: with no pages there is nothing to show yet`,
-               byAppend.Current, -1);
-            byAppend.Append(new Panel());
-            byAppend.Append(new Panel());
-            eq(`${type}: not until the page it names`, byAppend.Current, 0);
-            byAppend.Append(new Panel(), type === "Notebook" ? undefined : "Named");
-            eq(`${type}: Append brings it`, byAppend.Current, 2);
-
-            const byAdd = Widget.New(type);
-            panel.Add(byAdd);
-            byAdd.Current = 1;
-            byAdd.Add(new Panel());
-            byAdd.Add(new Panel());
-            eq(`${type}: and so does Add`, byAdd.Current, 1);
-
-            if (type === "Switcher") {
-                const named = Widget.New(type);
-                panel.Add(named);
-                named.Current = 1;
-                named.Append(new Panel(), "One");
-                named.Append(new Panel(), "Two");
-                eq("Switcher: a named Append too", named.Current, 1);
-            }
-
-            const forgot = Widget.New(type);
-            panel.Add(forgot);
-            forgot.Current = 3;
-            forgot.Add(new Panel());
-            forgot.Current = 0;
-            forgot.Add(new Panel()); forgot.Add(new Panel()); forgot.Add(new Panel());
-            eq(`${type}: an assignment the pages can satisfy forgets what was waiting`,
-               forgot.Current, 0);
+            const later = Widget.New(type);
+            panel.Add(later);
+            later.Current = 1;
+            eq(`${type}: with no pages there is nothing to show`, later.Current, -1);
+            later.Append(new Panel());
+            later.Append(new Panel(), type === "Notebook" ? undefined : "Named");
+            later.Add(new Panel());
+            eq(`${type}: ...and a page that comes later is not switched to`, later.Current, 0);
 
             panel.Delete();
         }
+    }
+
+    /* --- An index that is not there -----------------------------------------
+     *
+     * Asked of what the control holds now, and of every class that has one: a
+     * list is left with nothing selected, and what always shows something is
+     * left where it was. `ListBox` kept the row before, and `Notebook` went to
+     * its last page on a negative.
+     */
+    testIndexNotThere() {
+        const panel = new Panel();
+        this.Fixed1.Add(panel);
+        const three = ["a", "b", "c"];
+        const kinds = {
+            ListBox:   ["Index",   -1, (c) => { c.Items = three; }],
+            RowList:   ["Index",   -1, (c) => { for (const t of three) c.Add(new Label()); }],
+            TableView: ["Index",   -1, (c) => { c.Columns = [{ Title: "A" }];
+                                                c.AddRows(three.map((t) => [t])); }],
+            ComboBox:  ["Index",    1, (c) => { c.Items = three; }],
+            Notebook:  ["Current",  1, (c) => { for (const t of three) c.Append(new Panel()); }],
+            Switcher:  ["Current",  1, (c) => { for (const t of three) c.Append(new Panel(), t); }],
+        };
+        for (const type of Dictionary.Keys(kinds)) {
+            const [prop, left, fill] = kinds[type];
+            const c = Widget.New(type);
+            panel.Add(c);
+            fill(c);
+            for (const index of [3, 99, -1, -5]) {
+                c[prop] = 1;
+                c[prop] = index;
+                eq(`${type}.${prop} = ${index}, with three and the second chosen`, c[prop], left);
+            }
+        }
+        panel.Delete();
     }
 
     /* --- Index named before the rows exist ---------------------------------

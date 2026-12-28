@@ -1135,7 +1135,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "number",
-          "Doc": "which is chosen; `-1` when the list is empty or, with `AllowEmpty`, when nothing is chosen. Assigning chooses the row; **assigning `-1` moves nothing** unless `AllowEmpty` is on, because a drop-down with items always has one chosen (the first, until told otherwise)",
+          "Doc": "which is chosen; `-1` when the list is empty or, with `AllowEmpty`, when nothing is chosen. Assigning chooses the row; **assigning `-1` moves nothing** unless `AllowEmpty` is on, because a drop-down with items always has one chosen (the first, until told otherwise), and neither does an index no row answers to",
           "Native": true
         },
         {
@@ -5823,7 +5823,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "number",
-          "Doc": "the selected row, `-1` for none. Assigning selects it alone — and **raises `Select`**. With several selected it is the first of them, and `Select(index)` is what adds one. Default `-1`",
+          "Doc": "the selected row, `-1` for none, and for an index no row answers to. Assigning selects it alone — and **raises `Select`**. With several selected it is the first of them, and `Select(index)` is what adds one. Default `-1`",
           "Native": true
         },
         {
@@ -6134,7 +6134,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "number",
-          "Doc": "which page is showing, `-1` when there are none. Assigning it switches, and **raises `Switch`** before the assignment is over. An index past the last page is **kept and applied when that page arrives**, so a `.form` may declare the page it opens on. Default `-1`",
+          "Doc": "which page is showing, `-1` when there are none. Assigning it switches, and **raises `Switch`** before the assignment is over. An index no page answers to **moves nothing**, and is not kept for a page that comes later; a `.form` may declare the page it opens on, since `Current` is applied once its pages are built. Default `-1`",
           "Native": true
         },
         {
@@ -7298,7 +7298,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "number",
-          "Doc": "the selected row, `-1` for none. Assigning selects it alone and **raises `Select`**. With several selected it is the first of them, and `Select(index)` is what adds one. **A hidden row is still a row**: `Filter` changes what is on screen, not what the list holds. Default `-1`",
+          "Doc": "the selected row, `-1` for none, and for an index no row answers to. Assigning selects it alone and **raises `Select`**. With several selected it is the first of them, and `Select(index)` is what adds one. **A hidden row is still a row**: `Filter` changes what is on screen, not what the list holds. Default `-1`",
           "Native": true
         },
         {
@@ -9637,7 +9637,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "number",
-          "Doc": "which page is showing. Assigning it switches, and **raises `Switch`**. An index past the last page is **kept and applied when that page arrives**, so a `.form` may declare the page it opens on. Default `-1`",
+          "Doc": "which page is showing. Assigning it switches, and **raises `Switch`**. An index no page answers to **moves nothing**, and is not kept for a page that comes later; a `.form` may declare the page it opens on, since `Current` is applied once its pages are built. Default `-1`",
           "Native": true
         },
         {
@@ -10141,7 +10141,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "number",
-          "Doc": "the selected row, `-1` for none. Assigning selects it, brings it into view, and makes it the row the keyboard comes back to when Tab brings the focus in again. Default `-1`",
+          "Doc": "the selected row, `-1` for none, and for an index no row answers to. Assigning selects it, brings it into view, and makes it the row the keyboard comes back to when Tab brings the focus in again. Default `-1`",
           "Native": true
         },
         {

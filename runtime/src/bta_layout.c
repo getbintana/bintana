@@ -1659,7 +1659,8 @@ static JSValue rowlist_reveal(JSContext *ctx, JSValueConst this_val,
 
 static const JSCFunctionListEntry rowlist_props[] = {
     /* Index -> number
-     *   the selected row, `-1` for none. Assigning selects it alone and
+     *   the selected row, `-1` for none, and for an index
+     *   no row answers to. Assigning selects it alone and
      *   **raises `Select`**. With several selected it is the first of them, and
      *   `Select(index)` is what adds one. **A hidden row is still a row**:
      *   `Filter` changes what is on screen, not what the list holds. Default `-1`

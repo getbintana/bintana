@@ -252,8 +252,8 @@ skips `On` silently.
 an ordinary JS assignment through the real setter (properties first,
 `Arrangement` first and `Action` last, then children; a class may also **defer**
 a property until after its children -- `ListBox.Index` and `ComboBox.Index` see
-the rows `Items` brought, `RowList.Index` the rows its children are -- and that
-order is declared in the class row).
+the rows `Items` brought, `RowList.Index` the rows its children are, `Notebook.Current` and
+`Switcher.Current` the pages -- and that order is declared in the class row).
 The serialiser in `rad.js` is its exact inverse: it saves every accessor with **both** a getter
 and a setter whose value differs from a fresh control's. So **a property added
 in C is designable, serialisable and editable with no other change**, and a
@@ -2281,14 +2281,19 @@ what to keep:
   other order. Both orders happen, so neither may be the one that breaks.
   **A property that cannot be applied until the children exist is declared,
   not remembered by its setter**: the class row's `deferred` list names it
-  (`ListBox.Index`, `ComboBox.Index` and `RowList.Index` are the callers -- the
-  last was missed, and a row list from a `.form` opened with nothing
-  selected), and both loaders --
+  (`ListBox.Index`, `ComboBox.Index`, `RowList.Index`, and `Current` of
+  `Notebook` and `Switcher`), and both loaders --
   `bta_form.c` and `forms.js`'s `AddNode` -- apply it after `build_children`.
   It is the same answer `Widget.DeferredProperties(type)` publishes. The first
   version of the list fix was a pending index in each setter, which would have
-  been the fourth copy of the `Current`/`For` bargain; the class row is the
-  place a class says what it is. **A class of the project has no row, so both
+  been the fourth copy of the bargain `Current` made then; the class row is the
+  place a class says what it is. **`Current` followed later: an index is resolved
+  against what the control holds when it is assigned, and nothing is kept for
+  what comes after.** A row that is not there leaves a list with none selected; a
+  page that is not there moves nothing, since something is always shown
+  (`IndexNotThere` asks the six classes). **Whoever builds a node's children
+  itself applies what the class defers after them** -- the designer's
+  `buildNode` did not, and saving a form it had opened dropped `RowList.Index`. **A class of the project has no row, so both
   loaders walk its prototypes** to the nearest row that defers something:
   `forms.js` did and `bta_form.c` asked only `bta_class_find(type)`, so
   `MyList extends ListBox` built by `AddNode` selected row 2 and the same node
@@ -11076,9 +11081,8 @@ designer was left), and letting the press through the Glass to the real strip
   `Designer` is an uncaught error in `tests/ide`'s `pages` phase.
 - **A declared `Current` was lost, and `MainForm.form` carried the proof.** The
   loader applies properties before children, so the index reached a container
-  with no pages; both classes now keep it and apply it when that page arrives,
-  from **every** road -- the slot's `*_page_added`, `Notebook.Append`, which
-  reaches GTK without it, and a *named* `Switcher.Append`, which skipped it.
+  with no pages; it is a deferred property now, applied once they are built, and
+  `Designer.buildNode`, which builds the children itself, does the same.
   The day it started working, `tests/ide`'s welcome assertion went red: the IDE
   window declared `Pages.Current: 1`, written by the designer when somebody saved
   `MainForm.form` while looking at the workspace page -- Delphi's `ActivePage`

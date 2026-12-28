@@ -3635,6 +3635,10 @@ function* p_pages(ide) {
             { type: "Switcher", name: "Steps",
               properties: { X: 330, Y: 170, Width: 200, Height: 120 },
               children: [ { type: "Panel", name: "StA" }, { type: "Panel", name: "StB" } ] },
+            /* Its rows are its children too, which the designer builds itself. */
+            { type: "RowList", name: "Rows",
+              properties: { X: 10, Y: 220, Width: 200, Height: 70, Index: 1 },
+              children: [ { type: "Label", name: "RowA" }, { type: "Label", name: "RowB" } ] },
         ],
     }, null, 2));
     File.Save(Path.Join(TMP, "Pager.js"), "class Pager extends Form {\n}\n");
@@ -3652,6 +3656,8 @@ function* p_pages(ide) {
     eq("the form opens on the page the designer was left on", book.Current, 2);
     eq("which is not the page the application opens on",
        designer.initialPage(book), 1);
+    eq("a drawn list selects the row its Index declares", byName(ide, "Rows").Index, 1);
+    eq("...and is written back with it", designer.nodeOf(byName(ide, "Rows")).properties.Index, 1);
     eq("building a drawn notebook called Tabs did not move the IDE's own tabs",
        ide.activeFile, "Pager.form");
     eq("nor did a drawn SideTabs move the IDE's side panel", ide.SideTabs.Current, sideBefore);

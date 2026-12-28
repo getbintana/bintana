@@ -273,33 +273,6 @@ static const char *tab_pending(GtkWidget *stack, int index)
     return NULL;
 }
 
-/*
- * Current is **remembered** when it names a page that is not there yet, and
- * applied when that page arrives -- `Tabs`' bargain, and Notebook.Current's:
- * the `.form` loader applies a node's properties before its children, so a
- * declared `Current` used to find no page and do nothing.
- */
-#define CURRENT_PENDING_KEY "bta-switcher-current"
-
-static void current_pending_set(GtkWidget *stack, int index)
-{
-    g_object_set_data(G_OBJECT(stack), CURRENT_PENDING_KEY,
-                      index >= 0 ? GINT_TO_POINTER(index + 1) : NULL);
-}
-
-/* A page arrived: is it the one a `Current` was waiting for?  Asked by every
- * road in -- the slot's and `Append`'s, named or not. */
-static void current_pending_arrived(GtkWidget *stack)
-{
-    int want = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(stack),
-                                                 CURRENT_PENDING_KEY)) - 1;
-    GtkWidget *page = want >= 0 ? stack_nth(stack, want) : NULL;
-    if (!page)
-        return;
-    current_pending_set(stack, -1);
-    gtk_stack_set_visible_child(GTK_STACK(stack), page);
-}
-
 /* The page's name, as the slot's road gives it. */
 static void page_take_name(GtkWidget *stack, GtkWidget *page, int index)
 {
@@ -326,7 +299,6 @@ void bta_switcher_page_added(GtkWidget *stack, GtkWidget *page)
         return;
 
     page_take_name(stack, page, index);
-    current_pending_arrived(stack);
 }
 
 static JSValue switcher_get_tabs(JSContext *ctx, JSValueConst this_val)
@@ -423,17 +395,12 @@ static JSValue switcher_set_current(JSContext *ctx, JSValueConst this_val,
     if (!bta_to_int(ctx, val, "Current", &index))
         return JS_EXCEPTION;
 
-    /* An index nothing answers to leaves the strip as it was: a switcher shown
-     * before its pages were built would otherwise blank itself.  One past the
-     * pages is remembered for the page that will answer it; a negative one is
-     * nothing and forgets what was waiting. */
+    /* An index no page answers to moves nothing, as Notebook.Current: asked of
+     * the pages there are, and nothing is kept for one that comes later. */
     GtkWidget *page = stack_nth(w->slot, index);
     if (page) {
-        current_pending_set(w->slot, -1);
         gtk_stack_set_visible_child(GTK_STACK(w->slot), page);
         bta_switcher_settle(w);
-    } else {
-        current_pending_set(w->slot, index);
     }
     return JS_UNDEFINED;
 }
@@ -545,7 +512,6 @@ static JSValue switcher_append(JSContext *ctx, JSValueConst this_val,
     if (name) {
         page_set_title(w->slot, child->gtk, name);
         JS_FreeCString(ctx, name);
-        current_pending_arrived(w->slot);
     } else {
         bta_switcher_page_added(w->slot, child->gtk);
     }
@@ -672,9 +638,10 @@ static const JSCFunctionListEntry switcher_props[] = {
     JS_CGETSET_DEF("Count",   switcher_get_count,   NULL),
     /* Current -> number
      *   which page is showing. Assigning it switches, and **raises
-     *   `Switch`**. An index past the last page is **kept and
-     *   applied when that page arrives**, so a `.form` may declare the page it
-     *   opens on. Default `-1`
+     *   `Switch`**. An index no page answers to **moves
+     *   nothing**, and is not kept for a page that comes later; a `.form` may
+     *   declare the page it opens on, since `Current` is applied once its pages
+     *   are built. Default `-1`
      */
     JS_CGETSET_DEF("Current", switcher_get_current, switcher_set_current),
     /* Append(child, [name])
@@ -713,8 +680,8 @@ void bta_switcher_register(void)
         /* Switch(index)
          *   a different page is showing
          */
-        BTA_CLASS_ENUM_TEXT("Switcher", "Container", build_switcher, switcher_props,
-                       false, switcher_options, "Tabs", "Switch"),
+        BTA_CLASS_DEFERRED("Switcher", "Container", build_switcher, switcher_props,
+                       false, switcher_options, "Tabs", "Switch", "Current"),
     };
     bta_register_classes(rows, (int)G_N_ELEMENTS(rows));
 }

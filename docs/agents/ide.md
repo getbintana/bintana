@@ -1189,9 +1189,8 @@ designer was left), and letting the press through the Glass to the real strip
   `Designer` is an uncaught error in `tests/ide`'s `pages` phase.
 - **A declared `Current` was lost, and `MainForm.form` carried the proof.** The
   loader applies properties before children, so the index reached a container
-  with no pages; both classes now keep it and apply it when that page arrives,
-  from **every** road -- the slot's `*_page_added`, `Notebook.Append`, which
-  reaches GTK without it, and a *named* `Switcher.Append`, which skipped it.
+  with no pages; it is a deferred property now, applied once they are built, and
+  `Designer.buildNode`, which builds the children itself, does the same.
   The day it started working, `tests/ide`'s welcome assertion went red: the IDE
   window declared `Pages.Current: 1`, written by the designer when somebody saved
   `MainForm.form` while looking at the workspace page -- Delphi's `ActivePage`

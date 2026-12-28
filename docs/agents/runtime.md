@@ -666,14 +666,19 @@ what to keep:
   other order. Both orders happen, so neither may be the one that breaks.
   **A property that cannot be applied until the children exist is declared,
   not remembered by its setter**: the class row's `deferred` list names it
-  (`ListBox.Index`, `ComboBox.Index` and `RowList.Index` are the callers -- the
-  last was missed, and a row list from a `.form` opened with nothing
-  selected), and both loaders --
+  (`ListBox.Index`, `ComboBox.Index`, `RowList.Index`, and `Current` of
+  `Notebook` and `Switcher`), and both loaders --
   `bta_form.c` and `forms.js`'s `AddNode` -- apply it after `build_children`.
   It is the same answer `Widget.DeferredProperties(type)` publishes. The first
   version of the list fix was a pending index in each setter, which would have
-  been the fourth copy of the `Current`/`For` bargain; the class row is the
-  place a class says what it is. **A class of the project has no row, so both
+  been the fourth copy of the bargain `Current` made then; the class row is the
+  place a class says what it is. **`Current` followed later: an index is resolved
+  against what the control holds when it is assigned, and nothing is kept for
+  what comes after.** A row that is not there leaves a list with none selected; a
+  page that is not there moves nothing, since something is always shown
+  (`IndexNotThere` asks the six classes). **Whoever builds a node's children
+  itself applies what the class defers after them** -- the designer's
+  `buildNode` did not, and saving a form it had opened dropped `RowList.Index`. **A class of the project has no row, so both
   loaders walk its prototypes** to the nearest row that defers something:
   `forms.js` did and `bta_form.c` asked only `bta_class_find(type)`, so
   `MyList extends ListBox` built by `AddNode` selected row 2 and the same node
