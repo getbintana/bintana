@@ -16499,6 +16499,13 @@ function* p_refs(ide) {
      * binding and stays where it is.
      */
     const localSrc = File.Load(Path.Join(TMP, "RefL.js"));
+    /* The name on the left of `as` is the library's in both spellings. */
+    for (const say of ["import", "import optional"]) {
+        const text = `${say} { sum as sumOf } from "x";\n`;
+        eq(`${say} { a as b }: a is the other file's name`,
+           ide.refactor.roleOf(text, text, text.indexOf("sum"), "sum"), "name");
+    }
+
     const local = ide.refactor.rename("sum", "acc", {
         file: "RefL.js", at: localSrc.indexOf("sum"),
     });

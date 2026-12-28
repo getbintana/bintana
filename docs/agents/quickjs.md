@@ -6,7 +6,7 @@ The traps and decisions of this area, each with what it cost and the rule it lef
 
 `vendor/quickjs` is a **submodule** of
 [`getbintana/quickjs`](https://github.com/getbintana/quickjs), branch `bintana`:
-upstream **v0.19.0** plus the sixteen patches below, one commit each. The fork's
+upstream **v0.19.0** plus the seventeen patches below, one commit each. The fork's
 `BINTANA.md` is the recipe; what follows is what each patch does and what
 dropping it costs.
 
@@ -30,7 +30,7 @@ until the rebase onto v0.19.0, and the steps of one feature are one patch now,
 under the lowest number: 5 holds 13; 6 holds 7, 8, 9, 10, 15 and 20; 16 holds
 18; 22 holds 23 to 27. The sections here stay one per number, since each has its
 own reason and its own test, and say which patch they are in. The next patch is
-29.
+30.
 
 **What v0.19.0 cost was a leak that nothing reported.** `c40c431` made a module
 value a counted reference to its record, beside the one the context's list
@@ -137,7 +137,7 @@ Then the suite. All are marked `Bintana patch` and their number in the source, a
 the reason `tests/widgets` asserts each of them: `Decimal` (1), `JsonFiles` (2),
 `strictChecks` (3), `testDebugger` (4), `testCuratedLanguage` (5, 6 and 28),
 `refs` (6's fields), `LongAppend` (11), `StringSearch` (12), `Modules` and
-`Imports` (6's exports, 14, 16 and 17), `ReferenceHint` (19), `NotAFunction` (21),
+`Imports` (6's exports, 14, 16, 17 and 29), `ReferenceHint` (19), `NotAFunction` (21),
 `FormScope` and `DebuggerForm` (22). What a program cannot ask is in the fork's
 `bintana-test.c`. Grep the fork for the marker after a rebase; there is no
 build-time check that they survived.
@@ -1202,6 +1202,39 @@ code are the same language.
 spellings compile. `tests/widgets`' `CuratedLanguage` asserts what `==` and `!=`
 answer across types, each refusal with its line and column, and the spellings
 that still compile; with the switch off it is red on all of them.
+
+### 29. `import optional` names a module that may not be there
+
+`import optional { GiacFlow } from "giacflow"` leaves `GiacFlow` undefined where
+the library is not installed, and is an ordinary import where it is.
+`JS_SetOptionalModuleHandler` is the embedder's answer to whether it is there,
+asked before anything is looked for (`module_there` in `bta_module.c`).
+
+**A task had no way to use an optional library.** A worker has the libraries
+its file imports and no others, and an ordinary import of a missing one stops
+the load -- of the whole program, since the task's file is in `sources`.
+`bintana-math-papper` did not start without `giacflow`, which its `uses` marks
+`giacflow?`, and nobody had seen it on a machine that has it.
+
+- **The ordinary `import` did not change.** Making an import of a `name?`
+  library answer undefined by itself was the other road, and was rejected: the
+  statement would mean two things by what another file says of it.
+- **Only absence is forgiven.** A library that is there and does not load, or
+  does not export the name, is the error it always was, which is why the word
+  is not `try`.
+- **`with { optional: "true" }` was the road with no parser change**, and was
+  rejected for how it reads.
+- **`optional` is a word only in front of a `{`**: `import optional from "x"` is
+  a default import. It is compared with the source text and not with an atom: a
+  new one would move the numbers of the atoms in the bytecode upstream ships
+  compiled.
+- **The absent module is one per importing file**, a C module with the names
+  that file asks for and nothing in them. An ordinary import of the same
+  module in the same file makes the request an ordinary one.
+
+**Dropping it fails to build**, unlike the rest: the runtime installs the
+handler. `tests/widgets`' `Imports` asserts it in the window's thread and in a
+worker, and `bintana-test.c` each spelling.
 
 ## The language: what the curation took and what it left
 

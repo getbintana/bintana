@@ -1024,7 +1024,8 @@ command does not have,
 in the `.form` as an error and in the code as a warning -- and nothing of an object
 with a spread, or of a list built elsewhere. `projects/optionalimport`: an `import` of a
 library `uses` marks optional is a warning, installed or not, and one it does not name
-an error; the run says which of the two stopped it.
+an error; the run says which of the two stopped it. An `import optional` of a marked
+library is silent, and one of a file or of a library not marked is an error.
 
 **The drawing plugin spike** is built and run in the same script: a temporary
 `drawing.so` carrying cairo draws a PDF, and the script prints its time beside

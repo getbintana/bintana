@@ -333,7 +333,7 @@ export class Refactor {
 
         /* `import { a as b }`, `export { a as b }`: names other files know. One
          * of this file that is exported was refused before this is asked. */
-        if (new Regex(/\b(import|export)\s*([\w$]+\s*,\s*)?\{[^{}]*$/).IsMatch(before))
+        if (new Regex(/\b(import|export)\s*(optional\s*|[\w$]+\s*,\s*)?\{[^{}]*$/).IsMatch(before))
             return "name";
 
         /* Only a key may be a string with a colon and another key after it. */

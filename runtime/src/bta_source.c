@@ -438,7 +438,11 @@ static void symbol_report(void *opaque, JSSymbolKind kind, const char *name,
     /* The parameter list, in the spelling a declaration uses -- `(message,
      * [options], ...rest)`.  Empty for anything that is not a member, and for a
      * method that takes none. */
-    JS_SetPropertyStr(ctx, obj, "Params", JS_NewString(ctx, params ? params : ""));
+    JS_SetPropertyStr(ctx, obj, "Params",
+                      JS_NewString(ctx, !module_kind && params ? params : ""));
+    /* Whether an import is an `import optional`, which comes in that slot. */
+    JS_SetPropertyStr(ctx, obj, "Optional",
+                      JS_NewBool(ctx, module_kind && params && *params));
     /* The last line of a `Scope`, and 0 for everything else. */
     JS_SetPropertyStr(ctx, obj, "End", JS_NewInt32(ctx, end_line));
     /* What a JSDoc (a comment opening with two stars) comment right above the declaration says: its

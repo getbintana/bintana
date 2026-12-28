@@ -1114,6 +1114,48 @@ static bool marked_optional(JSContext *ctx, const char *dir, const char *name)
     return found;
 }
 
+/* ...in the project's `uses`, or in the one of the library `base` is a file of. */
+static bool uses_optional(JSContext *ctx, ModState *st, const char *base,
+                          const char *name)
+{
+    bool may = st && st->project && marked_optional(ctx, st->project, name);
+
+    for (guint i = 0; !may && st && st->libs && i < st->libs->len; i++)
+        may = path_inside(base, st->libs->pdata[i]) &&
+              marked_optional(ctx, st->libs->pdata[i], name);
+    return may;
+}
+
+/*
+ * Whether what an `import optional` names is there (fork patch 29): 1, 0, or -1
+ * with the exception.  Only a library that `uses` marks can be missing -- a
+ * file of the project's own that is not there is a mistake, and so is the word
+ * on a library the program does not start without.
+ */
+static int module_there(JSContext *ctx, const char *base, const char *spec,
+                        void *opaque)
+{
+    (void)opaque;
+    ModState *st = state_of(ctx, false);
+
+    if (st && st->checking)
+        return 1;
+    if (uses_optional(ctx, st, base, spec))
+        return library_named(st, spec) != NULL;
+
+    char *from = g_path_get_basename(base);
+    if (spec[0] == '.' || spec[0] == '/')
+        JS_ThrowReferenceError(ctx, "%s: import optional is for a library "
+                       "that may not be installed, and '%s' is a file", from, spec);
+    else
+        JS_ThrowReferenceError(ctx, "%s: import optional of '%s', which "
+                       "project.btp's \"uses\" does not mark optional -- write "
+                       "it \"%s?\" there, or import it without the word",
+                       from, spec, spec);
+    g_free(from);
+    return -1;
+}
+
 static char *module_normalize(JSContext *ctx, const char *base,
                               const char *spec, void *opaque)
 {
@@ -1142,16 +1184,12 @@ static char *module_normalize(JSContext *ctx, const char *base,
         if (library_named(st, spec))
             return js_strdup_c(ctx, spec);
         char *from = g_path_get_basename(base);
-        bool  may  = st && st->project && marked_optional(ctx, st->project, spec);
 
-        for (guint i = 0; !may && st && st->libs && i < st->libs->len; i++)
-            may = path_inside(base, st->libs->pdata[i]) &&
-                  marked_optional(ctx, st->libs->pdata[i], spec);
-        if (may)
+        if (uses_optional(ctx, st, base, spec))
             JS_ThrowReferenceError(ctx, "%s imports '%s', which \"uses\" marks "
-                                   "optional (\"%s?\") and is not installed -- a "
-                                   "file that imports a library does not load "
-                                   "without it", from, spec, spec);
+                                   "optional (\"%s?\") and is not installed -- "
+                                   "a file that can do without it writes "
+                                   "import optional { ... }", from, spec, spec);
         else
             JS_ThrowReferenceError(ctx, "%s imports '%s', and no library of that "
                                    "name is in project.btp's \"uses\" -- add it "
@@ -1397,6 +1435,7 @@ void bta_modules_scope(JSContext *ctx, const char *project, GPtrArray *libs)
 
     JS_SetModuleLoaderFunc(JS_GetRuntime(ctx), module_normalize, module_load,
                            NULL);
+    JS_SetOptionalModuleHandler(JS_GetRuntime(ctx), module_there, NULL);
 }
 
 /* ------------------------------------------------------------ a file */

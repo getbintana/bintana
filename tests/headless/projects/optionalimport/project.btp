@@ -1,2 +1,2 @@
 { "name": "headless-optional-import", "id": "io.github.getbintana.test.OptionalImport", "main": "Main",
-  "uses": ["greeting?", "nowhere?"], "sources": ["Main.js"] }
+  "uses": ["greeting?", "nowhere?", "plain"], "sources": ["Main.js", "Without.js"] }

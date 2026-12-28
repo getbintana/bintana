@@ -84,6 +84,14 @@ it settled:
   thread's), a script named there is an error rather than a skip, and an empty
   list refuses instead of falling back. Without the key, the worker falls back
   to `sources`, which is how a one-module library like `xlsx` crosses.
+- **`import optional { X } from "lib"` is for a library `uses` marks `lib?`**
+  (fork patch 29): `module_there` answers for it, and refuses the word on a path
+  and on a library that is not marked, since only a marked one can be missing.
+  In the window's thread `typeof X` is enough, a library's names being
+  everybody's; a task's file is what needs it. An ordinary import of a marked
+  library is a warning of `bintana check` for a file that is loaded at start:
+  it works on the machine that has the library and stops the program on one
+  that does not.
 - **What an import brought in is handed out after the module that imported it
   ran**, from a pending list `load_file` fills, so it reaches later files by
   name like any module. A re-export (`export { withIva } from "./P.js"`) is the

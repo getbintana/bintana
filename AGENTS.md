@@ -28,7 +28,7 @@ says which file to open for which kind of change.
 | `ide/` | the IDE, itself a Bintana project: `ide/forms/` (a `.form` beside its `.js`) and `ide/modules/` |
 | `tests/` | the suite: Bintana projects, plus console tools driven by their `.sh` |
 | `tools/` | generators and desk tools (`apijson.sh`, `llms.sh`, `pack.sh`, …), also Bintana projects |
-| `vendor/quickjs` | submodule: quickjs-ng plus sixteen patches of ours, on the fork [`getbintana/quickjs`](https://github.com/getbintana/quickjs), branch `bintana` |
+| `vendor/quickjs` | submodule: quickjs-ng plus seventeen patches of ours, on the fork [`getbintana/quickjs`](https://github.com/getbintana/quickjs), branch `bintana` |
 | `examples/` | example applications, read in the order of `examples/tour.json` (chapters, each basic to advanced); several are run by the suite |
 | `api.json` | the public surface as data, generated — never edited by hand |
 | `docs/` | technical documentation for working on the runtime |

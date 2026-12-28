@@ -7523,6 +7523,12 @@ export class F extends Form {
                 "which is outside the project and its libraries");
         refused("unused", { "Main.js": main('import { Markdown } from "markdown";', "") },
                 "no library of that name is in project.btp's \"uses\"");
+        refused("optionalFile", { "Main.js": main('import optional { x } from "./Nope.js";', "") },
+                "Main.js: import optional is for a library that may not be installed, and './Nope.js' is a file");
+        refused("optionalUnmarked", { "Main.js": main('import optional { Markdown } from "markdown";', "") },
+                "which project.btp's \"uses\" does not mark optional", { uses: ["markdown"] });
+        refused("optionalPrivate", { "Main.js": main('import optional { slug } from "markdown";', "") },
+                "Could not find export 'slug' in module 'markdown'", { uses: ["markdown?"] });
         refused("private", { "Main.js": main('import { slug } from "markdown";', "") },
                 "Could not find export 'slug' in module 'markdown'", { uses: ["markdown"] });
         refused("ambiguous", {
@@ -7557,6 +7563,28 @@ export class F extends Form {
         });
         check("a task's imports are loaded into its worker", r.Output.includes("TASK 42 undefined"), r.Output);
 
+        /* An `import optional` in the file of a task and in the one that starts
+         * it: undefined where the library is not, the library where it is, in
+         * the window's thread and in the worker. */
+        const mayBe = {
+            "Worker.js": 'import optional { Two, Two as Again } from "two";\n' +
+                         "export class Worker extends Task {\n" +
+                         "    Run() { return Two ? Two.Of() : typeof Two + ' ' + typeof Again; }\n}\n",
+            "Main.js": 'import optional { Two } from "two";\n' +
+                       "export function Main() {\n" +
+                       "    const t = new Worker();\n" +
+                       "    t.Done = (v) => { Console.WriteLine(`MAYBE ${typeof Two} ${v}`); Application.Quit(0); };\n" +
+                       "    t.Error = (m) => { Console.WriteLine('MAYBE FAILED ' + m); Application.Quit(1); };\n" +
+                       "    t.Start(0);\n}\n",
+        };
+        r = run("optionalAbsent", { sources: ["Worker.js", "Main.js"], uses: ["two?"] }, mayBe);
+        check("an optional library that is not there is undefined, in a task too",
+              r.ExitCode === 0 && r.Output.includes("MAYBE undefined undefined undefined"), r.Output);
+        r = run("optionalThere", { sources: ["Worker.js", "Main.js"], uses: ["two?"] },
+                { ...mayBe, "lib/two/Two.js": "export class Two { static Of() { return 'two'; } }\n" });
+        check("...and one that is there is imported",
+              r.ExitCode === 0 && r.Output.includes("MAYBE function two"), r.Output);
+
         /* The editor's questions read an import without reading the disk. */
         eq("Source.Check compiles an import of a file that is not there",
            Source.Check('import { Q } from "./Nowhere.js";\nexport const z = 1;'), null);
@@ -7587,6 +7615,11 @@ export class F extends Form {
            "Import 1 Parser<Parser<./Csv.js | Import 1 y<x<./Csv.js | Import 2 d<default<two | " +
            "Import 2 ns<*<two | Export 3 A<A< | Export 5 q<p< | Export 6 default<< | " +
            "Export 7 s<r<./R.js | Export 8 *<*<./All.js");
+        eq("...and which import is optional (fork patch 29)", Source.Symbols(
+               'import optional { A, b as c } from "x";\nimport optional from "y";\n' +
+               'import { D } from "z";\nexport { A };\n')
+               .map((x) => `${x.Kind} ${x.Name} ${x.Optional}${x.Params}`).join(" | "),
+           "Import A true | Import c true | Import optional false | Import D false | Export A false");
         eq("...and a script has neither", Source.Symbols("class A {}\n")
            .filter((x) => x.Kind === "Export" || x.Kind === "Import").length, 0);
         eq("...and a class's base is still Super, not From",

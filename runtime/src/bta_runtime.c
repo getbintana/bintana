@@ -1331,9 +1331,9 @@ static bool install_globals(BtaApp *app)
      * pattern, and the answer belongs to the compiler and not to one
      * application.
      */
-    /* Symbols(text) -> { Name, Kind, Line, Parent, Super, From, Params, End, Doc, Returns, Options }[]
+    /* Symbols(text) -> { Name, Kind, Line, Parent, Super, From, Optional, Params, End, Doc, Returns, Options }[]
      *   what the text declares — `[{ Name, Kind, Line, Parent, Super, From,
-     *   Params, End, Doc, Returns, Options }]`, out of the parser and with nothing run.
+     *   Optional, Params, End, Doc, Returns, Options }]`, out of the parser and with nothing run.
      *   **`Kind` is `"Class"`, `"Function"`, `"Method"`, `"Static"`,
      *   `"Getter"`, `"Setter"`, `"StaticGetter"`, `"StaticSetter"` or
      *   `"Field"`** (a public instance field of a class, `total = 0;`, with
@@ -1352,7 +1352,8 @@ static bool install_globals(BtaApp *app)
      *   `*`, `Parent` the local name it stands for) and **`"Import"`** (one
      *   per binding, at its `import`: `Name` the local name, `Parent` the name
      *   imported, `default` or `*`), each with **`From`**, the specifier, `""`
-     *   for an export of the file's own — the member kinds are what separates `Value: T`
+     *   for an export of the file's own, and **`Optional`** true for an
+     *   `import optional` — the member kinds are what separates `Value: T`
      *   from `Value(): T`, and a property of the class from one of the
      *   instance. **`Params` is the parameter list in the spelling a
      *   declaration uses** — `(message, [options], ...rest)`, `()` for a

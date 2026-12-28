@@ -667,7 +667,7 @@ fi
 # usual.  `Runtime.Uses` answers the run's libraries, so the missing one is not
 # there; `check` sees the same list.
 optional_ok=1
-if [[ $("$BINTANA_CORE" tests/headless/projects/optional 2>&1) != $'hello, optional\nlibraries: 1' ]]; then
+if [[ $("$BINTANA_CORE" tests/headless/projects/optional 2>&1) != $'hello, optional\nlibraries: 1, nowhere: undefined' ]]; then
     echo "an optional library was not loaded or its missing one was not skipped:" >&2
     "$BINTANA_CORE" tests/headless/projects/optional >&2
     optional_ok=0
