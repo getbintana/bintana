@@ -830,7 +830,7 @@ const TESTS = [
      * the note below. */
     "DefaultButton", "ActivatesDefault", "Direction", "TabOrder", "Completion", "EventNames", "WindowState", "Frameless", "FormMargin", "HideOnClose", "Remember", "FormKeepalive", "PointerEvents", "On", "Field", "Separator",     "TableView", "TableBatch", "TableTree", "TableTreeColumn", "TableTreeMulti", "TableReorder", "TableOnDemand", "TableFilter", "TableFilterAsks", "TableSort", "TableHeaderMenu", "TableColumnVisible", "TableGeometry", "TableEditors", "TableCell", "TableCellHow", "TableIcon", "TableProse",
     "Arrangement", "Orientation", "Boxes", "Stacking", "Splits",
-    "Expand", "Spacing", "Designing", "CurrentDeclared", "TabsNamesWhatIsThere", "IndexNotThere", "SelectWhenEmptied", "IconKept", "NotebookSwitch", "NotebookSwitchClick", "IndexPending", "PageAt", "Scrolling", "FollowFocus", "FillScroll", "FileInfo", "FileWatch", "DesktopShortcut", "Bitmap", "Picture", "Media", "MediaAttach", "MediaStoppedEarly", "SmallOnes", "PropertyGrid", "Scrollbars", "Expander", "FlowHeight", "SourceEditor", "Format", "Diagnostics", "TextEditor", "Spell", "Grammar", "EditorScroll", "CursorBounds", "EditorAlignment", "PositionAt", "EditorMarks", "Allocated", "Capture", "ClientBounds", "EditorReveal", "Search", "Tree", "TreeIcons", "TreeExpand", "TreeKeys", "TreeFill", "RowRepaints", "ListsFilled",
+    "Expand", "Spacing", "Designing", "CurrentDeclared", "TabsNamesWhatIsThere", "IndexNotThere", "SelectWhenEmptied", "ObjectKeys", "IconKept", "NotebookSwitch", "NotebookSwitchClick", "IndexPending", "PageAt", "Scrolling", "FollowFocus", "FillScroll", "FileInfo", "FileWatch", "DesktopShortcut", "Bitmap", "Picture", "Media", "MediaAttach", "MediaStoppedEarly", "SmallOnes", "PropertyGrid", "Scrollbars", "Expander", "FlowHeight", "SourceEditor", "Format", "Diagnostics", "TextEditor", "Spell", "Grammar", "EditorScroll", "CursorBounds", "EditorAlignment", "PositionAt", "EditorMarks", "Allocated", "Capture", "ClientBounds", "EditorReveal", "Search", "Tree", "TreeIcons", "TreeExpand", "TreeKeys", "TreeFill", "RowRepaints", "ListsFilled",
     "CloseVeto",
     "ContextMenu", "ChangeInside", "Combo", "Spin", "Focus", "Cursor", "Theme", "ThemeWindows", "ThemeForced", "LoadQuiet", "WindowEvents", "MouseCancel", "LongPress", "Gestures", "Record", "Nested", "Database", "DatabaseCursor", "DatabaseOdbc", "Action", "Groups",
     "Toggle", "Switch", "Progress", "Slider", "DecimalBox", "DecimalBoxShown", "SpinEnter", "Date", "Calendar", "Drawing", "PrintPreview", "Pdf", "Metrics", "Library", "Plugin", "ListMulti", "MenuState", "MenuVisible", "HandlerRemakes",
@@ -8608,7 +8608,7 @@ export class F extends Form {
         const g = new DataGrid();
         g.Name = "RangeGrid";
         this.Fixed1.Add(g);
-        g.Columns = [{ Title: "Client" }, { Title: "City" }];
+        g.Columns = [{ Text: "Client" }, { Text: "City" }];
         let only = "";
         g.On("Filter", (row) => !only || g.Cell(row, 1) === only);
         g.AddRows([["ana", "Rosario"], ["beto", "Salta"], ["caro", "Rosario"], ["dani", "Salta"]]);
@@ -11158,7 +11158,7 @@ function Main() {
                   "        Console.WriteLine('form field: ' + this.own);\n" +
                   "        this.Lbl.Text = 'written';          /* the setter still works */\n" +
                   "        Console.WriteLine('text: ' + this.Lbl.Text);\n" +
-                  "        this.Tbl.Columns = [{ title: 'A' }]; /* late, and used to be a note */\n" +
+                  "        this.Tbl.Columns = [{ Text: 'A' }]; /* late, and used to be a note */\n" +
                   "        this.Art.Save(PNG, 40, 40);          /* the painter, likewise */\n" +
                   "        Console.WriteLine('columns: ' + this.Tbl.Columns.length);\n" +
                   "        Console.WriteLine('painted: ' + (this.Art.Dump().length > 0));\n" +
@@ -16310,7 +16310,7 @@ class Form1 extends Form {
             },
             TableView: () => {
                 const c = new TableView();
-                c.Columns = [{ Title: "A" }];
+                c.Columns = [{ Text: "A" }];
                 for (const k of ["a", "b", "c", "d"]) c.Add([k]);
                 return c;
             },
@@ -17219,7 +17219,7 @@ class Form1 extends Form {
             ListBox:      ["Select", () => rows(new ListBox()), set("Index", 1, 2)],
             RowList:      ["Select", () => { const c = new RowList(); for (let i = 0; i < 3; i++) c.Add(new Label()); return c; }, set("Index", 1, 2)],
             TreeView:     ["Select", () => rows(new TreeView()), set("Key", "b", "a")],
-            TableView:    ["Select", () => { const c = new TableView(); c.Columns = [{ Title: "a" }]; for (const t of ["a", "b", "c"]) c.Add([t]); return c; }, set("Index", 1, 2)],
+            TableView:    ["Select", () => { const c = new TableView(); c.Columns = [{ Text: "a" }]; for (const t of ["a", "b", "c"]) c.Add([t]); return c; }, set("Index", 1, 2)],
             Switcher:     ["Switch", () => pages(new Switcher()), set("Current", 1, 2)],
             Notebook:     ["Switch", () => pages(new Notebook()), set("Current", 1, 2)],
             Expander:     ["Toggle", plain("Expander"), set("Expanded", true, false)],
@@ -18959,6 +18959,55 @@ wait $child; echo "child=$?"
         }
     }
 
+    /* --- The keys of an object a property takes ------------------------------
+     *
+     * A key it does not have was taken and did nothing: `{ text: "Name" }` is a
+     * column with no heading. Refused as a verb's options are, with what the
+     * property held left as it was.
+     */
+    testObjectKeys() {
+        const why = (f) => { try { f(); return "taken"; } catch (e) { return `${e.message}`; } };
+        const all = "Text, Width, Alignment, Editable, Editor, Link, Visible, Tree";
+        for (const type of ["TableView", "DataGrid"]) {
+            const t = Widget.New(type);
+            this.Fixed1.Add(t);
+            t.Columns = [{ Text: "Was" }];
+            eq(`${type}.Columns: a key in another case is refused, saying which it is`,
+               why(() => { t.Columns = [{ Text: "A" }, { text: "B" }]; }),
+               `${type}.Columns has no option text: did you mean Text?`);
+            eq("...one near nothing says the ones there are",
+               why(() => { t.Columns = [{ Text: "A", Align: "Right" }]; }),
+               `${type}.Columns has no option Align: its options are ${all}` +
+               (type === "DataGrid" ? ", Total, Decimals" : ""));
+            eq("...and the columns are the ones it had", JSON.stringify(t.Columns), '[{"Text":"Was"}]');
+            eq("every key it has is taken", why(() => {
+                t.Columns = [{ Text: "A", Width: 50, Alignment: "Right", Editor: "Text", Visible: true, Tree: true },
+                             { Text: "B", Editable: true }, { Text: "C", Link: true }];
+            }), "taken");
+            t.Delete();
+        }
+        eq("the keys are published for whoever asks",
+           Widget.Members("TableView").find((m) => m.Name === "Columns").Options.join(", "), all);
+        const t = new TableView();
+        this.Fixed1.Add(t);
+        check("a list is not a column", why(() => { t.Columns = [["Name", 120]]; }).includes("Columns[0] is not a { Text"));
+        t.Columns = [{ Text: "A" }, { Text: "B" }];
+        t.Add(["1", "2"]);
+        eq("a cell with no Column says so", why(() => { t.CurrentCell = { Row: 0 }; }),
+           "CurrentCell: { Row, Column }, or null");
+        eq("...and one misspelt", why(() => { t.CurrentCell = { Row: 0, column: 1 }; }),
+           "TableView.CurrentCell has no option column: did you mean Column?");
+        eq("...leaving the cell where it was", t.CurrentCell, null);
+        t.Delete();
+
+        const e = new SourceEditor();
+        this.Fixed1.Add(e);
+        e.Text = "a\nb\nc\nd";
+        eq("a fold's too", why(() => { e.FoldRanges = [{ Start: 1, End: 3, tail: "}" }]; }),
+           "SourceEditor.FoldRanges has no option tail: did you mean Tail?");
+        e.Delete();
+    }
+
     /* --- An icon this desktop does not have --------------------------------
      *
      * Not drawn, and still what the form says: a `.form` opened and saved on a
@@ -19090,7 +19139,7 @@ wait $child; echo "child=$?"
         const kinds = {
             ListBox:   ["Index",   -1, (c) => { c.Items = three; }],
             RowList:   ["Index",   -1, (c) => { for (const t of three) c.Add(new Label()); }],
-            TableView: ["Index",   -1, (c) => { c.Columns = [{ Title: "A" }];
+            TableView: ["Index",   -1, (c) => { c.Columns = [{ Text: "A" }];
                                                 c.AddRows(three.map((t) => [t])); }],
             ComboBox:  ["Index",    1, (c) => { c.Items = three; }],
             Notebook:  ["Current",  1, (c) => { for (const t of three) c.Append(new Panel()); }],
@@ -29211,7 +29260,7 @@ function Main() {
          */
         for (const kind of ["TreeView", "TableView"]) {
             const t = Widget.New(kind);
-            if (kind === "TableView") t.Columns = [{ title: "Name" }];
+            if (kind === "TableView") t.Columns = [{ Text: "Name" }];
 
             const put = (key, parent) => (kind === "TableView"
                 ? t.Add([key], parent ? { Key: key, Parent: parent } : { Key: key })
@@ -29228,7 +29277,7 @@ function Main() {
             eq(`${kind}: and a new child opens it again`, t.Expanded("p"), true);
 
             const shut = Widget.New(kind);
-            if (kind === "TableView") shut.Columns = [{ title: "Name" }];
+            if (kind === "TableView") shut.Columns = [{ Text: "Name" }];
             shut.AutoExpand = false;
             shut.Add(...(kind === "TableView" ? [["p"], { Key: "p" }] : ["p", "P"]));
             shut.Add(...(kind === "TableView"

@@ -5821,9 +5821,13 @@ static bool table_build_columns(JSContext *ctx, BtaWidget *w, JSValueConst list)
         char    where[48];
         g_snprintf(where, sizeof where, "Columns[%u]", i);
 
-        if (!JS_IsObject(col)) {
+        if (!JS_IsObject(col) || JS_IsArray(col)) {
             JS_FreeValue(ctx, col);
             JS_ThrowTypeError(ctx, "%s is not a { Text, ... }", where);
+            goto refuse;
+        }
+        if (!bta_options_refuse(ctx, col, "TableView", "Columns")) {
+            JS_FreeValue(ctx, col);
             goto refuse;
         }
 
@@ -8054,11 +8058,15 @@ static JSValue table_set_current(JSContext *ctx, JSValueConst this_val,
     }
     if (!JS_IsObject(val))
         return JS_ThrowTypeError(ctx, "CurrentCell: { Row, Column }, or null");
+    if (!bta_options_refuse(ctx, val, "TableView", "CurrentCell"))
+        return JS_EXCEPTION;
 
     JSValue cv  = JS_GetPropertyStr(ctx, val, "Column");
     int32_t col = 0;
 
-    if (JS_IsUndefined(cv) || !bta_to_int(ctx, cv, "CurrentCell.Column", &col)) {
+    if (JS_IsUndefined(cv))
+        return JS_ThrowTypeError(ctx, "CurrentCell: { Row, Column }, or null");
+    if (!bta_to_int(ctx, cv, "CurrentCell.Column", &col)) {
         JS_FreeValue(ctx, cv);
         return JS_EXCEPTION;
     }
@@ -8382,8 +8390,9 @@ static const JSCFunctionListEntry table_props[] = {
      *   **`Tree: false` on every column draws no outline at all**: the rows
      *   still nest and fold, with no arrow and no indent -- a tree beside
      *   another table that draws it for both.
-     *   **A column is edited or a link, never both**, and a misspelt option is
-     *   refused by name
+     *   **A column is edited or a link, never both**, and a key it does not
+     *   have is refused by name
+     *   @options Text, Width, Alignment, Editable, Editor, Link, Visible, Tree
      */
     JS_CGETSET_DEF("Columns",     table_get_columns,   table_set_columns),
     /* Count -> number
@@ -8506,6 +8515,7 @@ static const JSCFunctionListEntry table_props[] = {
      *   of a `MultiSelect` table leaves the other rows chosen; `null` clears
      *   it. A press on any cell makes it current, editable or not: a cell that
      *   is not editable is a cell all the same, and F2 is what opens it
+     *   @options Row, Column
      */
     JS_CGETSET_DEF("CurrentCell", table_get_current, table_set_current),
     /* AutoExpand -> boolean

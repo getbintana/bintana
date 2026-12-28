@@ -1,0 +1,12 @@
+{
+  "form": "F",
+  "properties": { "Title": "F" },
+  "children": [
+    { "type": "TableView", "name": "T",
+      "properties": { "Columns": [ { "Text": "Name" }, { "text": "City" } ] } },
+    { "type": "TableView", "name": "Fine",
+      "properties": { "Columns": [ { "Text": "Name", "Width": 120, "Editor": { "Kind": "Number", "Decimals": 2 } } ] } },
+    { "type": "DataGrid", "name": "G",
+      "properties": { "Columns": [ { "Text": "Sum", "Total": "sum", "Decimals": 2 }, { "Text": "N", "Totl": "sum" } ] } }
+  ]
+}

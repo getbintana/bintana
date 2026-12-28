@@ -147,11 +147,14 @@ function main() {
     const answers = Owners.answers(program);
     const libraryOwners = Owners.of(fromLibraries);
 
+    const keys    = Names.declaredKeys(program.map((s) => s.text));
+
     const names   = new Names({
         owners: () => owners,
         answers: () => answers,
         libraryOwners: () => libraryOwners,
         componentEvents,
+        componentKeys: (type, property) => keys.get(`${type}.${property}`) || null,
     });
 
     const host = {

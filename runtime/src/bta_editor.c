@@ -2882,6 +2882,13 @@ static JSValue ed_set_fold_ranges(JSContext *ctx, JSValueConst this_val, JSValue
 
     for (uint32_t i = 0; i < n; i++) {
         JSValue row = JS_GetPropertyUint32(ctx, val, i);
+
+        if (!bta_options_refuse(ctx, row, "SourceEditor", "FoldRanges")) {
+            JS_FreeValue(ctx, row);
+            ranges_forget(rows);
+            g_array_free(rows, TRUE);
+            return JS_EXCEPTION;
+        }
         JSValue s   = JS_IsObject(row) ? JS_GetPropertyStr(ctx, row, "Start") : JS_UNDEFINED;
         JSValue e   = JS_IsObject(row) ? JS_GetPropertyStr(ctx, row, "End")   : JS_UNDEFINED;
         JSValue tl  = JS_IsObject(row) ? JS_GetPropertyStr(ctx, row, "Tail")  : JS_UNDEFINED;
@@ -3104,6 +3111,7 @@ static const JSCFunctionListEntry source_props[] = {
      *   editor draws a marker beside each `Start` (`▼` open, `▶` folded) that a
      *   click toggles. Assigning is all or nothing, and a row that is not
      *   `1 <= Start < End` is a `RangeError`. Keep it in step with the text
+     *   @options Start, End, Tail
      */
     JS_CGETSET_DEF("FoldRanges", ed_get_fold_ranges, ed_set_fold_ranges),
     /* Fold(line, [endLine])

@@ -12112,7 +12112,7 @@ function* p_strings(ide) {
 
     const tbl = ide.designer.selected;
     tbl.Name    = "TblSample";
-    tbl.Columns = [["Nombre", 120], ["Ciudad", 120]];
+    tbl.Columns = [{ Text: "Nombre", Width: 120 }, { Text: "Ciudad", Width: 120 }];
     yield* settled(ide);
 
     ide.PropDesign.Active = true;
@@ -13998,6 +13998,15 @@ function* p_columns(ide) {
        JSON.stringify(tab.Columns),
        '[{"Text":"Renamed","Editor":{"Kind":"Number","Max":100,"Decimals":1}},'
        + '{"Text":"Url","Editor":{"Kind":"Combo","Items":["Low","High","Urgent"]}}]');
+
+    /* A `DataGrid`'s column has keys a table does not, and the scratch table
+     * the dialog asks must not refuse them. */
+    let kept = null;
+    const grid = ColumnForm.edit([{ Text: "Sum", Total: "sum", Decimals: 2 }], (cols) => { kept = cols; });
+    yield;
+    grid.BtnColOk_Click();
+    eq("a grid's own keys go through the dialog as they were",
+       JSON.stringify(kept), '[{"Text":"Sum","Total":"sum","Decimals":2}]');
 
     tab.Delete();
     yield* settled(ide);

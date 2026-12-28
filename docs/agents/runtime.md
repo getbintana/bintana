@@ -181,6 +181,19 @@ it), and `Runtime.Globals` leaves every `__bta_` name out: it is the runtime's
 door, not a language name. A worker has its own, and the preludes' rows are
 parsed once for the process and copied in.
 
+**A property that holds objects is held to its list the same way** (2026-12-28).
+`TableView.Columns` read the keys it knew and never looked at the rest, so
+`{ text: "Name" }` was a column with no heading and `Align: "Right"` one on the
+left, without a word -- and seven of our own tests had `Title` for `Text`,
+passing over tables whose headings were blank. The setter asks
+`bta_options_refuse` of each object before anything is torn down. What a
+setter hands on is asked too: `DataGrid` takes its own `Total` and `Decimals`
+off before a column reaches a table, and the IDE's column dialog does the same
+before it asks its scratch table. `check` knows a component's keys from its
+source (`Names.declaredKeys`), since its class is not in that process; it reads
+the objects written at the assignment, and says nothing of a list built
+elsewhere or of an object with a spread.
+
 `Environment` is the context a program was started in** — `Get`/`Set`,
 `Variables`, `CurrentDirectory`, `HasDisplay`, `ProcessId`, `ProcessorCount`,
 `UserName`, `HostName`, `OS`, and `Platform`. One object, because they are asked

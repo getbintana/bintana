@@ -1190,9 +1190,11 @@ done
 # compiler's error in the check too, and a heading's item has a handler.
 # `dead`: a handler of a form, a part or a menu item for an event it does not
 # raise, and none of the methods the program calls.
+# `objectkeys`: a key the object a property takes does not have, in the `.form`
+# and in the code, of a control and of a library's component.
 said_ok=1
 for host in "$BINTANA_CORE" "$BINTANA"; do
-    for project in menuscope dead; do
+    for project in menuscope dead objectkeys; do
         "$host" check "tests/headless/projects/$project" >"$tmp/said.out" 2>&1
         diff -u "tests/headless/projects/$project/expected.txt" "$tmp/said.out" >"$tmp/said.diff" &&
             continue

@@ -1,0 +1,7 @@
+F.form:0: error: DataGrid.Columns has no option Totl: did you mean Total? (G)
+F.form:0: error: TableView.Columns has no option text: did you mean Text? (T)
+F.js:3: warning: TableView.Columns has no option Align: its options are Text, Width, Alignment, Editable, Editor, Link, Visible, Tree
+F.js:3: warning: TableView.Columns has no option width: did you mean Width?
+F.js:4: warning: TableView.CurrentCell has no option column: did you mean Column?
+F.js:5: warning: DataGrid.Columns has no option total: did you mean Total?
+F.js:10: warning: TableView.Columns has no option title: its options are Text, Width, Alignment, Editable, Editor, Link, Visible, Tree

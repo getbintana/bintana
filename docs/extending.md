@@ -562,6 +562,13 @@ happens to mention: a key kept in a table only to be refused (`Http`'s
 `Cancellable`) is not one. `tests/api.sh` fails on a member whose signature has
 an `options` parameter and no `@options`.
 
+**A property that holds an object, or a list of them, declares its keys the
+same way** (`TableView.Columns`, `CurrentCell`, `SourceEditor.FoldRanges`,
+`DataGrid.Columns`): the setter calls `bta_options_refuse` or `__bta_refuse` on
+each object before it touches what it held, and `bintana check` reads the same
+keys in a `.form` (an error: the form does not load) and in an assignment
+written in the code (a warning).
+
 **The same list is what the call is held to at run time.** A native verb calls
 `bta_options_refuse(ctx, options, "Owner", "Member")` before reading them; a
 verb written in JavaScript calls `__bta_refuse(options, "Owner", "Member")`,

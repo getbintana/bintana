@@ -1,0 +1,2 @@
+{ "name": "objectkeys", "id": "io.github.getbintana.test.ObjectKeys", "startup": "F",
+  "uses": ["datagrid"], "sources": ["F.js"] }

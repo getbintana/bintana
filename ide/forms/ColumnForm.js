@@ -307,10 +307,17 @@ export class ColumnForm extends Form {
          * given the columns, and its `Columns` setter is the one check of an
          * `Editor` there is -- a Min above the Max, a word where a number goes,
          * a Check whose two texts are the same. Asking it beats a second copy
-         * of its rules in the IDE, which would be the copy that drifts.
+         * of its rules in the IDE, which would be the copy that drifts. **Only
+         * the keys a table has go to it**: a `DataGrid`'s column carries its
+         * own (`Total`, `Decimals`), which this window keeps and does not edit.
          */
         try {
-            new TableView().Columns = this.cols;
+            const has = Widget.Members("TableView").find((m) => m.Name === "Columns").Options;
+            new TableView().Columns = this.cols.map((c) => {
+                const out = {};
+                for (const k of Dictionary.Keys(c)) if (has.includes(k)) out[k] = c[k];
+                return out;
+            });
         } catch (e) {
             Message.Error("{0}", e.message);
             const at = new Regex(/Columns\[(\d+)\]/).Match(e.message);

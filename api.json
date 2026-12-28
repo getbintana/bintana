@@ -8392,6 +8392,11 @@
           "Signature": "",
           "Returns": "object[]",
           "Doc": "the blocks that can be folded, as `[{ Start, End, [Tail] }]` lines, 1-based: what a fold of one would hide is `Start + 1` to `End`, **whole**. A closed fold shows `…` after the line it hangs from, and `Tail` -- text, `}` or `} else {` -- after the dots, so a block reads `function f() { … }`; a click on the dots opens it. **The program says** -- only whoever knows the language knows where a block ends -- and the editor draws a marker beside each `Start` (`▼` open, `▶` folded) that a click toggles. Assigning is all or nothing, and a row that is not `1 <= Start < End` is a `RangeError`. Keep it in step with the text",
+          "Options": [
+            "Start",
+            "End",
+            "Tail"
+          ],
           "Native": true
         },
         {
@@ -9997,7 +10002,17 @@
           "Params": -1,
           "Signature": "",
           "Returns": "object[]",
-          "Doc": "an array of `{ Text, Width, Alignment, Editor, Link, Visible, Tree }`. `Text` is **translated**; `Width: 0` sizes itself and the last column takes the slack. **`Visible: false` hides the column** -- and it keeps its place in the list, so the numbers the program uses (`Cell`, `SetCell`, `SortColumn`, `HeaderClick`) are the ones it declared, and a column that comes back does not shift the ones after it. **`Editor` makes the cells fields**, and is a kind's name or `{ Kind, ... }`: `\"Text\"`; `{ Kind: \"Number\", Min, Max, Step, Decimals }`, answering with a point and rounding a half away from zero; `\"Date\"`, a field with a calendar whose day is `YYYY-MM-DD` (the arrows move the day, Enter or Space picks it); `{ Kind: \"Check\", ActiveText, InactiveText }`, a tick holding one of the two (`\"true\"`/`\"false\"`); `{ Kind: \"Combo\", Items }`; and `\"Custom\"`, which opens nothing and raises `CellEditor`. The kinds are `Widget.PropertyOptions(\"TableView\", \"Columns.Editor\")`. A click or F2 opens a cell, Enter or the focus leaving commits, Escape gives up, and `CellEdit` decides. **A cell is still text** -- every kind reads it and writes it back. `Editable: true` is `Editor: \"Text\"`. `Link: true` makes each cell a link -- underlined, a pointer over it, a focus stop, Enter -- whose address is the cell's text unless `SetUri` or `Data` says another, and a cell with no text is plain. **`Tree: true` puts a tree's expander** -- the arrow and the indent -- in that column instead of the first; only where it is drawn moves, every index stays the declared one. One column at most says it, a flat table keeps it for when it becomes a tree, and a marked column that is `Visible: false` hands the expander to the first column shown. **`Tree: false` on every column draws no outline at all**: the rows still nest and fold, with no arrow and no indent -- a tree beside another table that draws it for both. **A column is edited or a link, never both**, and a misspelt option is refused by name",
+          "Doc": "an array of `{ Text, Width, Alignment, Editor, Link, Visible, Tree }`. `Text` is **translated**; `Width: 0` sizes itself and the last column takes the slack. **`Visible: false` hides the column** -- and it keeps its place in the list, so the numbers the program uses (`Cell`, `SetCell`, `SortColumn`, `HeaderClick`) are the ones it declared, and a column that comes back does not shift the ones after it. **`Editor` makes the cells fields**, and is a kind's name or `{ Kind, ... }`: `\"Text\"`; `{ Kind: \"Number\", Min, Max, Step, Decimals }`, answering with a point and rounding a half away from zero; `\"Date\"`, a field with a calendar whose day is `YYYY-MM-DD` (the arrows move the day, Enter or Space picks it); `{ Kind: \"Check\", ActiveText, InactiveText }`, a tick holding one of the two (`\"true\"`/`\"false\"`); `{ Kind: \"Combo\", Items }`; and `\"Custom\"`, which opens nothing and raises `CellEditor`. The kinds are `Widget.PropertyOptions(\"TableView\", \"Columns.Editor\")`. A click or F2 opens a cell, Enter or the focus leaving commits, Escape gives up, and `CellEdit` decides. **A cell is still text** -- every kind reads it and writes it back. `Editable: true` is `Editor: \"Text\"`. `Link: true` makes each cell a link -- underlined, a pointer over it, a focus stop, Enter -- whose address is the cell's text unless `SetUri` or `Data` says another, and a cell with no text is plain. **`Tree: true` puts a tree's expander** -- the arrow and the indent -- in that column instead of the first; only where it is drawn moves, every index stays the declared one. One column at most says it, a flat table keeps it for when it becomes a tree, and a marked column that is `Visible: false` hands the expander to the first column shown. **`Tree: false` on every column draws no outline at all**: the rows still nest and fold, with no arrow and no indent -- a tree beside another table that draws it for both. **A column is edited or a link, never both**, and a key it does not have is refused by name",
+          "Options": [
+            "Text",
+            "Width",
+            "Alignment",
+            "Editable",
+            "Editor",
+            "Link",
+            "Visible",
+            "Tree"
+          ],
           "Native": true
         },
         {
@@ -10016,6 +10031,10 @@
           "Signature": "",
           "Returns": "object|null",
           "Doc": "the cell the reader is on, as `{ Row, Column }` — the row is a key in a tree and an index in a flat table, the column is an index — or `null` for none. **Assigning moves it and selects the row**, opening the way to it and bringing the cell into view -- **a row already selected keeps the selection as it is**, so a cell moved along a row of a `MultiSelect` table leaves the other rows chosen; `null` clears it. A press on any cell makes it current, editable or not: a cell that is not editable is a cell all the same, and F2 is what opens it",
+          "Options": [
+            "Row",
+            "Column"
+          ],
           "Native": true
         },
         {
@@ -26897,6 +26916,18 @@
               "Signature": "",
               "Returns": "",
               "Doc": "the columns, as `TableView`'s `{ Text, Width, Alignment, Editor, Link, Visible }` with `Total` (`\"sum\"`, `\"count\"`, `\"avg\"`, `\"min\"`, `\"max\"`) and `Decimals` for the row of totals. A column is always its declared index, in whichever half it is drawn",
+              "Options": [
+                "Text",
+                "Width",
+                "Alignment",
+                "Editable",
+                "Editor",
+                "Link",
+                "Visible",
+                "Tree",
+                "Total",
+                "Decimals"
+              ],
               "Native": false
             },
             {
