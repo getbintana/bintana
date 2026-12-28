@@ -10971,7 +10971,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "string",
-          "Doc": "an icon **inside** the field, at the end. Clicking it raises `IconClick`",
+          "Doc": "an icon **inside** the field, at the end. Clicking it raises `IconClick`. A name the theme lacks is not drawn and is kept",
           "Native": true
         },
         {

@@ -830,7 +830,7 @@ const TESTS = [
      * the note below. */
     "DefaultButton", "ActivatesDefault", "Direction", "TabOrder", "Completion", "EventNames", "WindowState", "Frameless", "FormMargin", "HideOnClose", "Remember", "FormKeepalive", "PointerEvents", "On", "Field", "Separator",     "TableView", "TableBatch", "TableTree", "TableTreeColumn", "TableTreeMulti", "TableReorder", "TableOnDemand", "TableFilter", "TableFilterAsks", "TableSort", "TableHeaderMenu", "TableColumnVisible", "TableGeometry", "TableEditors", "TableCell", "TableCellHow", "TableIcon", "TableProse",
     "Arrangement", "Orientation", "Boxes", "Stacking", "Splits",
-    "Expand", "Spacing", "Designing", "CurrentDeclared", "TabsNamesWhatIsThere", "IndexNotThere", "SelectWhenEmptied", "NotebookSwitch", "NotebookSwitchClick", "IndexPending", "PageAt", "Scrolling", "FollowFocus", "FillScroll", "FileInfo", "FileWatch", "DesktopShortcut", "Bitmap", "Picture", "Media", "MediaAttach", "MediaStoppedEarly", "SmallOnes", "PropertyGrid", "Scrollbars", "Expander", "FlowHeight", "SourceEditor", "Format", "Diagnostics", "TextEditor", "Spell", "Grammar", "EditorScroll", "CursorBounds", "EditorAlignment", "PositionAt", "EditorMarks", "Allocated", "Capture", "ClientBounds", "EditorReveal", "Search", "Tree", "TreeIcons", "TreeExpand", "TreeKeys", "TreeFill", "RowRepaints", "ListsFilled",
+    "Expand", "Spacing", "Designing", "CurrentDeclared", "TabsNamesWhatIsThere", "IndexNotThere", "SelectWhenEmptied", "IconKept", "NotebookSwitch", "NotebookSwitchClick", "IndexPending", "PageAt", "Scrolling", "FollowFocus", "FillScroll", "FileInfo", "FileWatch", "DesktopShortcut", "Bitmap", "Picture", "Media", "MediaAttach", "MediaStoppedEarly", "SmallOnes", "PropertyGrid", "Scrollbars", "Expander", "FlowHeight", "SourceEditor", "Format", "Diagnostics", "TextEditor", "Spell", "Grammar", "EditorScroll", "CursorBounds", "EditorAlignment", "PositionAt", "EditorMarks", "Allocated", "Capture", "ClientBounds", "EditorReveal", "Search", "Tree", "TreeIcons", "TreeExpand", "TreeKeys", "TreeFill", "RowRepaints", "ListsFilled",
     "CloseVeto",
     "ContextMenu", "ChangeInside", "Combo", "Spin", "Focus", "Cursor", "Theme", "ThemeWindows", "ThemeForced", "LoadQuiet", "WindowEvents", "MouseCancel", "LongPress", "Gestures", "Record", "Nested", "Database", "DatabaseCursor", "DatabaseOdbc", "Action", "Groups",
     "Toggle", "Switch", "Progress", "Slider", "DecimalBox", "DecimalBoxShown", "SpinEnter", "Date", "Calendar", "Drawing", "PrintPreview", "Pdf", "Metrics", "Library", "Plugin", "ListMulti", "MenuState", "MenuVisible", "HandlerRemakes",
@@ -18944,6 +18944,31 @@ wait $child; echo "child=$?"
                names(panel.Children[panel.Children.length - 1]), `A|${none(2)}`);
             panel.Delete();
         }
+    }
+
+    /* --- An icon this desktop does not have --------------------------------
+     *
+     * Not drawn, and still what the form says: a `.form` opened and saved on a
+     * machine with another theme must not lose it. Every class with an `Icon`.
+     */
+    testIconKept() {
+        const asked = [];
+        for (const type of Widget.Types()) {
+            if (type === "Form" || !Widget.PropertyNames(type).includes("Icon")) continue;
+            const c = Widget.New(type);
+            this.Fixed1.Add(c);
+            asked.push(type);
+            eq(`${type}.Icon is empty to begin with`, c.Icon, "");
+            c.Icon = "no-such-icon-anywhere";
+            eq(`${type}.Icon keeps a name the theme does not have`, c.Icon, "no-such-icon-anywhere");
+            eq("...and it is saved", c.Serialize().properties.Icon, "no-such-icon-anywhere");
+            c.Icon = "list-add-symbolic";
+            eq("...one it has reads the same", c.Icon, "list-add-symbolic");
+            c.Icon = "";
+            eq("...and none is none", `${c.Icon} ${c.Serialize().properties.Icon}`, " undefined");
+            c.Delete();
+        }
+        check("the classes with an icon were asked", asked.includes("TextBox") && asked.length >= 4, asked.join());
     }
 
     /* --- `Select` when the selection goes empty ------------------------------

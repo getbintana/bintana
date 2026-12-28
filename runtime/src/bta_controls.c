@@ -3237,14 +3237,15 @@ static void build_textbox(BtaWidget *w)
     g_signal_connect(w->gtk, "icon-press", G_CALLBACK(on_entry_icon),   w);
 }
 
+#define ENTRY_ICON_KEY "bta-entry-icon"
+
 static JSValue textbox_get_icon(JSContext *ctx, JSValueConst this_val)
 {
     BtaWidget *w = bta_this(ctx, this_val);
     if (!w)
         return JS_EXCEPTION;
 
-    const char *name = gtk_entry_get_icon_name(GTK_ENTRY(w->gtk),
-                                               GTK_ENTRY_ICON_SECONDARY);
+    const char *name = g_object_get_data(G_OBJECT(w->gtk), ENTRY_ICON_KEY);
     return JS_NewString(ctx, name ? name : "");
 }
 
@@ -3259,8 +3260,10 @@ static JSValue textbox_set_icon(JSContext *ctx, JSValueConst this_val,
     if (!name)
         return JS_EXCEPTION;
 
-    /* An icon the theme does not have is dropped, the same as in Button: better
-     * a field with no icon than the broken-image glyph. */
+    /* An icon the theme does not have is not drawn, the same as in Button: better
+     * a field with no icon than the broken-image glyph. **The name is kept**, or
+     * a form saved on this desktop would lose it for every other. */
+    g_object_set_data_full(G_OBJECT(w->gtk), ENTRY_ICON_KEY, g_strdup(name), g_free);
     bool show = bta_icon_available(w->gtk, name);
     gtk_entry_set_icon_from_icon_name(GTK_ENTRY(w->gtk), GTK_ENTRY_ICON_SECONDARY,
                                       show ? name : NULL);
@@ -3859,7 +3862,7 @@ static const JSCFunctionListEntry textbox_props[] = {
     JS_CGETSET_DEF("Completion", textbox_get_completion, textbox_set_completion),
     /* Icon -> string
      *   an icon **inside** the field, at the end. Clicking it raises
-     *   `IconClick`
+     *   `IconClick`. A name the theme lacks is not drawn and is kept
      */
     JS_CGETSET_DEF("Icon", textbox_get_icon, textbox_set_icon),
     /* ReadOnly -> boolean
