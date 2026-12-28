@@ -1,0 +1,1 @@
+{ "name": "dead", "id": "io.github.getbintana.test.Dead", "startup": "F", "sources": ["F.js", "Base.js", "Other.js"] }

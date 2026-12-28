@@ -20212,6 +20212,11 @@ that is two things says nothing.
 nl_NL, en_HK and ar_EG, those the machine has: where the minus goes, that a value
 rounded to zero has none, and that `Locale.Parse` reads what `Locale.Currency` wrote.
 
+**A method nobody calls is said, and only that.** `projects/dead`: `Form_Load` in a
+form (and in one with no `.form`), `Clock_Tik` in a `Timer`, a handler of a control
+that is gone -- and not `T_Refill`, which the program calls, by name, by a string or
+from another file. `projects/menuscope`: a menu item is a name of its form.
+
 **The drawing plugin spike** is built and run in the same script: a temporary
 `drawing.so` carrying cairo draws a PDF, and the script prints its time beside
 the same loop through the linked `Drawing`. It is a measurement, not an

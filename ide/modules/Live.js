@@ -131,6 +131,7 @@ export class Live {
                        ...ide.names.unresolved(text, name, at, controls,
                                                form !== null),
                        ...ide.names.globalUses(text, name, at),
+                       ...ide.names.ownHandlers(text, name, at),
                        ...ide.names.shadowing(text, name, at),
                        ...ide.names.twice(text, name, at),
                        ...ide.names.libraryClash(text, name, at)];

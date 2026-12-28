@@ -1,0 +1,7 @@
+Base.js:3: warning: a Form does not raise Closing: this method will never be called
+F.js:16: warning: a Form does not raise Load: this method will never be called
+F.js:17: warning: TableView does not raise Clik: this method will never be called
+F.js:18: warning: Timer does not raise Tik: this method will never be called
+F.js:19: warning: no control is named Gone: Gone_Tick will never be called
+F.js:20: warning: MenuItem does not raise Clik: this method will never be called
+F.js:22: warning: Action does not raise Click: this method will never be called

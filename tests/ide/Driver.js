@@ -16051,6 +16051,28 @@ function* p_names(ide) {
     ide.live.pass();
     eq("a method that is not about a control is left alone", mine().length, 0);
 
+    /* A form's own, and a control's the program calls by itself. */
+    editor.Text = `class Main extends Form {\n` +
+                  `    Form_Load() { }\n` +
+                  `    Form_Open() { this.${one.name}_Refill(); }\n` +
+                  `    ${one.name}_Refill() { }\n` +
+                  `}\n`;
+    editor.GotoLine(5);
+    ide.live.pass();
+    eq("a handler of the form for an event it does not raise is reported, and a " +
+       "method the program calls is not", mine().map((r) => r.line).join(), "2");
+
+    /* A component's events are what its class declares: the host's answer. */
+    const card = "class Card extends Component {\n    Form_Picked() { }\n    Form_Open() { }\n}\n";
+    const asks = ide.names.host;
+    ide.names.host = { componentEvents: () => ["Picked", "MouseDown"] };
+    eq("...and a component's, by the events it declares",
+       [...ide.names.ownHandlers(card, "Card.js", -1)].map((r) => r.line).join(), "3");
+    ide.names.host = {};
+    eq("...saying nothing when nobody can tell what they are",
+       [...ide.names.ownHandlers(card, "Card.js", -1)].length, 0);
+    ide.names.host = asks;
+
     /* --- and it cleans up after itself --------------------------------------- */
 
     editor.Text = kept;

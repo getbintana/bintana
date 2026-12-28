@@ -1188,9 +1188,11 @@ done
 #
 # `menuscope`: a menu item is a name of its form, so assigning over one is the
 # compiler's error in the check too, and a heading's item has a handler.
+# `dead`: a handler of a form, a part or a menu item for an event it does not
+# raise, and none of the methods the program calls.
 said_ok=1
 for host in "$BINTANA_CORE" "$BINTANA"; do
-    for project in menuscope; do
+    for project in menuscope dead; do
         "$host" check "tests/headless/projects/$project" >"$tmp/said.out" 2>&1
         diff -u "tests/headless/projects/$project/expected.txt" "$tmp/said.out" >"$tmp/said.diff" &&
             continue
