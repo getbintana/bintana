@@ -2208,6 +2208,11 @@ msgstr "\"{0}\" no sirve como nombre de comando."
 msgid "{0} is used by more than one command."
 msgstr "{0} lo usa más de un comando."
 
+#: forms/ActionForm.js:275
+#: forms/MenuForm.js:443
+msgid "{0}: \"{1}\" is not a shortcut."
+msgstr "{0}: \"{1}\" no es un atajo de teclado."
+
 #: forms/ActionForm.js:272
 msgid "{0} is already the name of something else on the form."
 msgstr "{0} ya es el nombre de otra cosa del formulario."

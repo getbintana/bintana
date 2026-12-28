@@ -19011,6 +19011,13 @@ wait $child; echo "child=$?"
         eq("...and one of a submenu",
            why(() => { b.Menu = [{ text: "More", children: [{ name: "MnuKey", text: "x", enable: false }] }]; }),
            "menu: MnuKey has no option enable: did you mean enabled?");
+        eq("a shortcut that is not one is refused",
+           why(() => { b.Menu = [{ name: "MnuKey", text: "x", shortcut: "Ctrl+S" }]; }),
+           "menu: MnuKey: shortcut: 'Ctrl+S' is not an accelerator -- \"7\", \"KP_7\" and \"<Control>s\" are");
+        check("...one of a list too",
+              why(() => { b.Menu = [{ name: "MnuKey", text: "x", shortcut: ["F9", "F99"] }]; }).includes("'F99' is not"));
+        eq("...and what is no text", why(() => { b.Menu = [{ name: "MnuKey", text: "x", shortcut: 5 }]; }),
+           "menu: MnuKey: shortcut takes an accelerator or a list of them");
         eq("...with the menu it had left, and its item bound",
            [JSON.stringify(b.Menu) === held, this.MnuKeyWas.Enabled, this.MnuKey === undefined].join(), "true,false,true");
         b.Menu = null;
@@ -19338,6 +19345,8 @@ wait $child; echo "child=$?"
              "menu: M has no option Shortcut: did you mean shortcut?"],
             ["a command's key in another case", '{"actions": [{"name": "A", "text": "x", "Icon": "y"}]}',
              "actions: A has no option Icon: did you mean icon?"],
+            ["a command's shortcut that is not one", '{"actions": [{"name": "A", "text": "x", "shortcut": "Ctrl+S"}]}',
+             "actions: A: shortcut: 'Ctrl+S' is not an accelerator"],
             ["a null menu item", '{"menus": [null]}',
              "menu: item 0 is not an object"],
             ["a menu name with an underscore",

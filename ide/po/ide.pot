@@ -2211,6 +2211,11 @@ msgstr ""
 msgid "{0} is used by more than one command."
 msgstr ""
 
+#: forms/ActionForm.js:275
+#: forms/MenuForm.js:443
+msgid "{0}: \"{1}\" is not a shortcut."
+msgstr ""
+
 #: forms/ActionForm.js:272
 msgid "{0} is already the name of something else on the form."
 msgstr ""

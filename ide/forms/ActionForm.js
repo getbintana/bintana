@@ -271,6 +271,8 @@ export class ActionForm extends Form {
             } else if (this.taken.includes(name)) {
                 bad.push(Locale.Text("{0} is already the name of something else on the form.", name));
             }
+            for (const key of MenuForm.badShortcuts(act.shortcut))
+                bad.push(Locale.Text("{0}: \"{1}\" is not a shortcut.", name, key));
             seen.push(name);
         }
         return bad;

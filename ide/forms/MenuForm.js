@@ -403,6 +403,15 @@ export class MenuForm extends Form {
 
     /* --- accepting ---------------------------------------------------------- */
 
+    /* Which of an item's or a command's shortcuts are not one. A scratch button
+     * is asked, whose `Shortcut` is read by the same reader as the loader's. */
+    static badShortcuts(shortcut) {
+        const probe = new Button();
+        return (Array.isArray(shortcut) ? shortcut : [shortcut || ""]).filter((key) => {
+            try { probe.Shortcut = key; return false; } catch (e) { return true; }
+        });
+    }
+
     /*
      * What the loader would refuse, refused here instead: an item that is
      * neither a submenu nor named has no action to raise, and a name used twice
@@ -430,6 +439,9 @@ export class MenuForm extends Form {
                     }
                     seen.push(node.name);
                 }
+                for (const key of MenuForm.badShortcuts(node.shortcut))
+                    bad.push(Locale.Text("{0}: \"{1}\" is not a shortcut.",
+                                         node.name || node.text || "", key));
                 if (submenu) walk(node.children);
             }
         };

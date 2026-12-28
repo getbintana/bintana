@@ -11325,6 +11325,14 @@ function* p_menus(ide) {
     menuDlg.BtnUp_Click();
     check("moving up reorders it", menuDlg.Tree.Key !== addedPath, menuDlg.Tree.Key);
 
+    /* A key GTK cannot read would be a form that does not load. */
+    const good = kind.shortcut;
+    kind.shortcut = ["F7", "Ctrl+S"];
+    eq("a shortcut that is not one keeps the dialog from being accepted",
+       menuDlg.problems().join(), Locale.Text("{0}: \"{1}\" is not a shortcut.", "MnuC", "Ctrl+S"));
+    kind.shortcut = good;
+    eq("...and the ones it had are fine", menuDlg.problems().join(), "");
+
     menuDlg.BtnOk_Click();
     const edited = ide.designer.menus();
 

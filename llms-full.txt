@@ -1812,12 +1812,17 @@ the objects written at the assignment, and says nothing of a list built
 elsewhere or of an object with a spread.
 
 **A menu's items and a form's commands are held to theirs in `bta_menu.c`**
-(`specs_keys_ok`), the whole tree before anything is built, so the menu a
+(`specs_ok`), the whole tree before anything is built, so the menu a
 control had survives the refusal. Their keys are lower case and the object's
 members are not: `Enabled: false` beside a `name` read like `MnuX.Enabled` and
 left the item enabled. The commands' keys are `Form.Actions`' `@options`, which
 the runtime learns under the mixin's name, `FormMembers.Actions`: asking for
-`Form.Actions` finds no list, and no list refuses nothing.
+`Form.Actions` finds no list, and no list refuses nothing. The same walk parses
+each `shortcut`, with the reader a control's `Shortcut` has (`bta_accels_read`):
+`gtk_application_set_accels_for_action` ignores one it cannot parse, so `Ctrl+S`
+was a line on stderr and a key that did nothing. `bintana check` cannot say it --
+the parser is GDK's, and the core has none -- so the IDE's two dialogs ask a
+scratch `Button`.
 
 `Environment` is the context a program was started in** — `Get`/`Set`,
 `Variables`, `CurrentDirectory`, `HasDisplay`, `ProcessId`, `ProcessorCount`,

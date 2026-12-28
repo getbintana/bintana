@@ -1067,6 +1067,24 @@ static void set_accels(const char *action, JSContext *ctx, JSValueConst spec)
  * dynamic item's action takes the entry index as its parameter; a plain one
  * takes none, which is also the only kind an accelerator can name.
  */
+/* Whether the spec's `shortcut` is one GTK can hear, asked before the action is
+ * there: `gtk_application_set_accels_for_action` ignores one it cannot parse,
+ * with a line on stderr and no key. */
+static bool spec_shortcut_ok(JSContext *ctx, JSValueConst spec, const char *what)
+{
+    JSValue    value = JS_GetPropertyStr(ctx, spec, "shortcut");
+    GPtrArray *want  = g_ptr_array_new_with_free_func(g_free);
+    GPtrArray *keys  = g_ptr_array_new();
+    char      *who   = g_strdup_printf("%s: shortcut", what);
+    bool       ok    = bta_accels_read(ctx, value, who, want, keys);
+
+    g_free(who);
+    g_ptr_array_unref(keys);
+    g_ptr_array_unref(want);
+    JS_FreeValue(ctx, value);
+    return ok;
+}
+
 /*
  * A key an item or a command does not have, refused before anything is built:
  * `Enabled: false` beside a `name` left the item enabled and said nothing. The
@@ -1074,7 +1092,7 @@ static void set_accels(const char *action, JSContext *ctx, JSValueConst spec)
  * which `bintana check` reads too, and the sentence names the item. What is
  * not an object, or not a list, is the builder's to refuse.
  */
-static bool specs_keys_ok(JSContext *ctx, JSValueConst list, const char *owner,
+static bool specs_ok(JSContext *ctx, JSValueConst list, const char *owner,
                           const char *member, const char *kind)
 {
     JSValue  lenv = JS_GetPropertyStr(ctx, list, "length");
@@ -1094,14 +1112,15 @@ static bool specs_keys_ok(JSContext *ctx, JSValueConst list, const char *owner,
             char *what = name ? g_strdup_printf("%s: %s", kind, name)
                               : g_strdup_printf("%s: item %u", kind, i);
 
-            ok = bta_options_refuse_as(ctx, spec, owner, member, what);
+            ok = bta_options_refuse_as(ctx, spec, owner, member, what) &&
+                 spec_shortcut_ok(ctx, spec, what);
             g_free(what);
             g_free(name);
 
             if (ok) {
                 JSValue kids = JS_GetPropertyStr(ctx, spec, "children");
                 if (JS_IsArray(kids))
-                    ok = specs_keys_ok(ctx, kids, owner, member, kind);
+                    ok = specs_ok(ctx, kids, owner, member, kind);
                 JS_FreeValue(ctx, kids);
             }
         }
@@ -1123,7 +1142,7 @@ int bta_actions_build(JSContext *ctx, JSValueConst form_obj, BtaWidget *w,
     if (!JS_IsArray(actions))
         return 0;
     /* Declared in forms.js, in the mixin that gives `Form` its members. */
-    if (!specs_keys_ok(ctx, actions, "FormMembers", "Actions", "actions"))
+    if (!specs_ok(ctx, actions, "FormMembers", "Actions", "actions"))
         return -1;
 
     /*
@@ -1690,7 +1709,7 @@ int bta_menus_build(JSContext *ctx, JSValueConst form_obj, BtaWidget *w,
 {
     if (!JS_IsArray(menus))
         return 0;
-    if (!specs_keys_ok(ctx, menus, "Widget", "Menu", "menu"))
+    if (!specs_ok(ctx, menus, "Widget", "Menu", "menu"))
         return -1;
 
     /*
@@ -1780,7 +1799,7 @@ void bta_menu_popup_free(BtaWidget *w)
 int bta_menu_popup_build(JSContext *ctx, JSValueConst form_obj, BtaWidget *w,
                          JSValueConst menus)
 {
-    if (JS_IsArray(menus) && !specs_keys_ok(ctx, menus, "Widget", "Menu", "menu"))
+    if (JS_IsArray(menus) && !specs_ok(ctx, menus, "Widget", "Menu", "menu"))
         return -1;
     bta_menu_popup_free(w);
 
@@ -1844,7 +1863,7 @@ GMenu *bta_menu_header_build(JSContext *ctx, JSValueConst form_obj,
 {
     if (!w || !w->inner || !JS_IsArray(menus))
         return NULL;
-    if (!specs_keys_ok(ctx, menus, "Widget", "Menu", "menu"))
+    if (!specs_ok(ctx, menus, "Widget", "Menu", "menu"))
         return NULL;
 
     GSimpleActionGroup *group = g_simple_action_group_new();

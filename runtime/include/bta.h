@@ -2148,6 +2148,11 @@ GSimpleActionGroup *bta_form_actions(BtaWidget *form);
  * form by name. Called **before** the menus and the children, both of which may
  * name one.
  */
+/* One accelerator or a list of them, read and parsed: the texts into `want`
+ * (which frees them) and each keyval and its modifiers into `keys`. False with
+ * a sentence that begins with `who` when one is not an accelerator. */
+bool bta_accels_read(JSContext *ctx, JSValueConst val, const char *who,
+                     GPtrArray *want, GPtrArray *keys);
 int bta_actions_build(JSContext *ctx, JSValueConst form_obj, BtaWidget *w,
                       JSValueConst actions);
 

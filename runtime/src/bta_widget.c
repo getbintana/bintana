@@ -1511,15 +1511,9 @@ static JSValue w_get_shortcut(JSContext *ctx, JSValueConst this_val)
     return out;
 }
 
-static JSValue w_set_shortcut(JSContext *ctx, JSValueConst this_val,
-                              JSValueConst val)
+bool bta_accels_read(JSContext *ctx, JSValueConst val, const char *who,
+                     GPtrArray *want, GPtrArray *keys)
 {
-    BtaWidget *w = bta_this(ctx, this_val);
-    if (!w)
-        return JS_EXCEPTION;
-
-    GPtrArray *want = g_ptr_array_new_with_free_func(g_free);
-
     if (JS_IsString(val)) {
         const char *s = JS_ToCString(ctx, val);
         if (s && *s)
@@ -1534,35 +1528,52 @@ static JSValue w_set_shortcut(JSContext *ctx, JSValueConst this_val,
         for (uint32_t i = 0; i < n; i++) {
             JSValue     e = JS_GetPropertyUint32(ctx, val, i);
             const char *s = JS_ToCString(ctx, e);
-            if (s && *s)
+
+            JS_FreeValue(ctx, e);
+            if (!s)
+                return false;
+            if (*s)
                 g_ptr_array_add(want, g_strdup(s));
             JS_FreeCString(ctx, s);
-            JS_FreeValue(ctx, e);
         }
     } else if (!JS_IsNull(val) && !JS_IsUndefined(val)) {
-        g_ptr_array_unref(want);
-        return JS_ThrowTypeError(ctx,
-            "Shortcut takes an accelerator or a list of them");
+        JS_ThrowTypeError(ctx, "%s takes an accelerator or a list of them", who);
+        return false;
     }
 
-    /* Parsed before anything is torn down, so a bad one leaves the control with
-     * the keys it had rather than with none -- the same bargain every setter
-     * here makes about refusing before acting. */
-    GPtrArray *keys = g_ptr_array_new();
     for (guint i = 0; i < want->len; i++) {
         guint           keyval = 0;
         GdkModifierType mods   = 0;
 
         if (!gtk_accelerator_parse(want->pdata[i], &keyval, &mods) || keyval == 0) {
-            JSValue e = JS_ThrowRangeError(ctx,
-                "Shortcut: '%s' is not an accelerator -- \"7\", \"KP_7\" and "
-                "\"<Control>s\" are", (char *)want->pdata[i]);
-            g_ptr_array_unref(keys);
-            g_ptr_array_unref(want);
-            return e;
+            JS_ThrowRangeError(ctx,
+                "%s: '%s' is not an accelerator -- \"7\", \"KP_7\" and "
+                "\"<Control>s\" are", who, (char *)want->pdata[i]);
+            return false;
         }
         g_ptr_array_add(keys, GUINT_TO_POINTER(keyval));
         g_ptr_array_add(keys, GUINT_TO_POINTER((guint)mods));
+    }
+    return true;
+}
+
+static JSValue w_set_shortcut(JSContext *ctx, JSValueConst this_val,
+                              JSValueConst val)
+{
+    BtaWidget *w = bta_this(ctx, this_val);
+    if (!w)
+        return JS_EXCEPTION;
+
+    /* Parsed before anything is torn down, so a bad one leaves the control with
+     * the keys it had rather than with none -- the same bargain every setter
+     * here makes about refusing before acting. */
+    GPtrArray *want = g_ptr_array_new_with_free_func(g_free);
+    GPtrArray *keys = g_ptr_array_new();
+
+    if (!bta_accels_read(ctx, val, "Shortcut", want, keys)) {
+        g_ptr_array_unref(keys);
+        g_ptr_array_unref(want);
+        return JS_EXCEPTION;
     }
 
     widget_clear_shortcuts(w);
