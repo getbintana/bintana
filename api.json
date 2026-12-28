@@ -16788,7 +16788,7 @@
           "Params": 2,
           "Signature": "(value, [options])",
           "Returns": "string",
-          "Doc": "money, with the symbol where this desktop puts it — which is before the number in some places and after it in others",
+          "Doc": "money, with the symbol where this desktop puts it — which is before the number in some places and after it in others — and the minus where this desktop puts that: `-$ 5,00` in Argentina, `€ -5,00` in the Netherlands, `($5.00)` in Hong Kong",
           "Options": [
             "Decimals",
             "Group",
@@ -16845,7 +16845,7 @@
           "Params": 2,
           "Signature": "(value, [options])",
           "Returns": "string",
-          "Doc": "grouped, with this desktop's separators. As many decimals as the value has, unless told",
+          "Doc": "grouped, with this desktop's separators. As many decimals as the value has, unless told. What rounds to zero has no sign",
           "Options": [
             "Decimals",
             "Group",

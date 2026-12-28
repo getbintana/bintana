@@ -1625,6 +1625,20 @@ static const char *number_symbol(const BtaNumberFmt *f, bool *before, bool *spac
     return NULL;
 }
 
+/*
+ * Where this desktop writes the minus of an amount of money, in POSIX's own
+ * numbers: 0 parentheses around it all, 1 before the symbol and the amount, 2
+ * after them, 3 just before the symbol, 4 just after it.  Argentina and the
+ * United States are 1 (`-$ 5,00`, `-$5.00`), the Netherlands 4 (`€ -5,00`),
+ * Hong Kong 0.  A locale that does not say is 1.
+ */
+static int money_sign_place(void)
+{
+    int at = localeconv()->n_sign_posn;
+
+    return at >= 0 && at <= 4 ? at : 1;
+}
+
 char *bta_locale_format_number(JSContext *ctx, JSValueConst v, const BtaNumberFmt *f)
 {
     struct lconv *lc    = localeconv();
@@ -1659,14 +1673,12 @@ char *bta_locale_format_number(JSContext *ctx, JSValueConst v, const BtaNumberFm
             return NULL;
 
         int decimals = want >= 0 ? want : locale_decimals_for(value);
+
+        /* The magnitude alone, and the sign is put in below: UCRT's `%f`
+         * spelled a negative number `5-`, and money has a place of its own. */
+        negative = value < 0;
+        value    = fabs(value);
 #ifdef G_OS_WIN32
-        /* UCRT's `%f` spelled a negative number `5-` on this machine: the
-         * locale's negative sign is appended instead of prefixed.  Format the
-         * magnitude and put the sign where every reader expects it. */
-        if (value < 0) {
-            negative = true;
-            value    = -value;
-        }
         amount = f->group ? locale_group_double(value, decimals)
                           : g_strdup_printf("%.*f", decimals, value);
 #else
@@ -1678,22 +1690,47 @@ char *bta_locale_format_number(JSContext *ctx, JSValueConst v, const BtaNumberFm
     bool        before = false, space = false;
     const char *symbol = number_symbol(f, &before, &space);
     GString    *out    = g_string_new(NULL);
+    const char *digits = amount;
 
-    if (negative)
-        g_string_append_c(out, '-');
+    if (*digits == '-') {
+        negative = true;
+        digits++;
+    }
+    /* `-0.004` at two places is zero, and zero has no sign. */
+    if (!strpbrk(digits, "123456789"))
+        negative = false;
+
+    /* With no symbol the sign is the number's, against its digits. */
+    int  at      = !negative ? -1 : symbol ? money_sign_place() : 4;
+    bool leading = !symbol || before;
+
     if (f->prefix)
         g_string_append(out, f->prefix);
+    if (at == 0)
+        g_string_append_c(out, '(');
+    else if (at == 1 || (at == 3 && leading))
+        g_string_append_c(out, '-');
     if (symbol && before) {
         g_string_append(out, symbol);
         if (space)
             g_string_append_c(out, ' ');
     }
-    g_string_append(out, amount);
+    if (at == 4 && leading)
+        g_string_append_c(out, '-');
+    g_string_append(out, digits);
     if (symbol && !before) {
         if (space)
             g_string_append_c(out, ' ');
+        if (at == 3)
+            g_string_append_c(out, '-');
         g_string_append(out, symbol);
+        if (at == 4)
+            g_string_append_c(out, '-');
     }
+    if (at == 0)
+        g_string_append_c(out, ')');
+    else if (at == 2)
+        g_string_append_c(out, '-');
     if (f->suffix)
         g_string_append(out, f->suffix);
 
@@ -1784,6 +1821,18 @@ static void strip_sign(const char **start, size_t *len, int *seen, bool *minus)
     }
 }
 
+/* The same at the other end, where an amount of money may carry it: `$ 5-`. */
+static void strip_back_sign(const char *start, size_t *len, int *seen, bool *minus)
+{
+    if (*len > 0 && start[*len - 1] == '-') {
+        *minus = true;
+        (*len)--;
+        (*seen)++;
+        while (*len > 0 && g_ascii_isspace(start[*len - 1]))
+            (*len)--;
+    }
+}
+
 bool bta_locale_parse_number(const char *text, const BtaNumberFmt *f,
                              int64_t *units, int *scale)
 {
@@ -1805,15 +1854,28 @@ bool bta_locale_parse_number(const char *text, const BtaNumberFmt *f,
     bool        minus  = false, before = false, space = false;
     const char *symbol = number_symbol(f, &before, &space);
 
+    strip_back(start, &len, f->suffix);
     bool prefixed = strip_front(&start, &len, f->prefix);
+
+    /* Money is read with its minus in any of the places a desktop writes one. */
+    if (symbol && len > 1 && *start == '(' && start[len - 1] == ')') {
+        start++;
+        len -= 2;
+        minus = true;
+        signs++;
+    }
     strip_sign(&start, &len, &signs, &minus);
     if (!prefixed && strip_front(&start, &len, f->prefix))
         strip_sign(&start, &len, &signs, &minus);
     if (before && strip_front(&start, &len, symbol))
         strip_sign(&start, &len, &signs, &minus);
-    strip_back(start, &len, f->suffix);
-    if (!before)
+    if (symbol)
+        strip_back_sign(start, &len, &signs, &minus);
+    if (!before) {
         strip_back(start, &len, symbol);
+        if (symbol)
+            strip_back_sign(start, &len, &signs, &minus);
+    }
 
     /* A digit or a decimal point from here on, whatever was taken off. */
     if (signs > 1 || len == 0 || *start == '-' || *start == '+')
@@ -2447,7 +2509,8 @@ static JSValue js_locale_date(JSContext *ctx, JSValueConst this_val,
  * the symbol, how many places the currency uses, **which side the symbol goes
  * on**, and whether a space separates it.  Argentina writes `$ 1.234,56`,
  * Germany `1.234,56 EUR`, the United States `$1,234.56`; a program that
- * concatenated a symbol would be wrong in two of the three.
+ * concatenated a symbol would be wrong in two of the three.  And the minus has
+ * a place of its own (`money_sign_place`): `-$ 1.234,56`, not `$ -1.234,56`.
  *
  * The places default to the currency's own -- two nearly everywhere, zero for
  * yen, three for the dinar -- which is `frac_digits`, and is the number an
@@ -2828,7 +2891,7 @@ static const JSCFunctionListEntry locale_props[] = {
     JS_CFUNC_DEF("Write",   2, js_locale_write),
     /* Number(value, [options]) -> string
      *   grouped, with this desktop's separators. As many decimals as the
-     *   value has, unless told
+     *   value has, unless told. What rounds to zero has no sign
      *   @options Decimals, Group, Currency, Prefix, Suffix, Symbol, Before, Space
      */
     JS_CFUNC_DEF("Number",  2, js_locale_number),
@@ -2840,7 +2903,9 @@ static const JSCFunctionListEntry locale_props[] = {
     JS_CFUNC_DEF("Date",    2, js_locale_date),
     /* Currency(value, [options]) -> string
      *   money, with the symbol where this desktop puts it — which is before
-     *   the number in some places and after it in others
+     *   the number in some places and after it in others — and the minus where
+     *   this desktop puts that: `-$ 5,00` in Argentina, `€ -5,00` in the
+     *   Netherlands, `($5.00)` in Hong Kong
      *   @options Decimals, Group, Prefix, Suffix, Symbol, Before, Space
      */
     JS_CFUNC_DEF("Currency", 2, js_locale_currency),

@@ -1011,6 +1011,10 @@ there, a `startup` nothing declares, a library in `uses` that is not installed, 
 an `On` of an event the control does not raise -- while a parameter or a variable
 that is two things says nothing.
 
+**Money below zero** is asked of the same `projects/locale` under es_AR, en_US, de_DE,
+nl_NL, en_HK and ar_EG, those the machine has: where the minus goes, that a value
+rounded to zero has none, and that `Locale.Parse` reads what `Locale.Currency` wrote.
+
 **The drawing plugin spike** is built and run in the same script: a temporary
 `drawing.so` carrying cairo draws a PDF, and the script prints its time beside
 the same loop through the linked `Drawing`. It is a measurement, not an

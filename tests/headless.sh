@@ -722,6 +722,31 @@ else
     echo "a main reads the desktop's locale in both hosts"
 fi
 
+# Money below zero: the minus where each locale puts it, none on a zero, and
+# what is written is read back. A locale this machine lacks is not asked.
+money_says() {      # locale, then the lines expected
+    local where=$1 line; shift
+    locale -a 2>/dev/null | grep -qi "^$where\.utf-\?8\$" || return 0
+    LC_ALL="$where.UTF-8" "$BINTANA_CORE" tests/headless/projects/locale \
+        >"$tmp/money.out" 2>&1
+    for line in "$@"; do
+        grep -qxF -- "$line" "$tmp/money.out" && continue
+        echo "$where does not say: $line" >&2
+        grep -E "^(Money|Own|Read)" "$tmp/money.out" >&2
+        fail=1
+        return 0
+    done
+    echo "$where writes money below zero its own way, and reads it"
+}
+money_says es_AR 'Money: -$ 1.234,50 | -1.234,50' 'Money: $ 0,00 | 0,00' \
+    'Own: -$ 1.234,50 = -1234.50' 'Read: $ -1.234,50 = -1234.50' \
+    'Read: $ 1.234,50- = -1234.50' 'Read: $ -1- = null'
+money_says en_US 'Own: -$1,234.50 = -1234.50'
+money_says de_DE 'Own: -1.234,50 € = -1234.50'
+money_says nl_NL 'Own: € -1.234,50 = -1234.50'
+money_says en_HK 'Own: (HK$1,234.50) = -1234.50'
+money_says ar_EG 'Own: ج.م. 1,234.500- = -1234.500'
+
 # `Application.OnError` takes an uncaught error over in both hosts: the same
 # two strings reach the handler, the replacement hint with them, and the run
 # still exits 1. The core used to accept the assignment and never call it.

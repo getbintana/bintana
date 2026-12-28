@@ -13021,6 +13021,14 @@ Measured on 2026-11-11 with unixODBC 2.3.14, sqliteodbc 0.99991 and psqlODBC
   suffix are optional: a `DecimalBox` of money put the old value back when a person
   typed the amount without the `$`.
 
+- **The minus of an amount of money has a place of its own** (`n_sign_posn`, five of
+  them; `money_sign_place`), and it is not the number's: `printf` put it against the
+  digits, `$ -1.234,50` where Argentina writes `-$ 1.234,50`. `Locale.Parse` reads the
+  minus in every place some locale writes it, or a `DecimalBox` of money below zero
+  could not read its own text (Hong Kong's parentheses, Egypt's trailing minus).
+- **A double that rounds to zero keeps its sign in `printf`**: `0.3 - 0.1 - 0.2` was
+  `-0,00`, and the same amount as a `Decimal` was `0,00`.
+
 ## `Form.Bind`: the write-back is not an `On`
 
 - **`On` holds one function, so the runtime cannot use it for itself.** `Bind`
@@ -20190,6 +20198,10 @@ and `nolib`, from both hosts and with exit 1: an `import` of a file that is not
 there, a `startup` nothing declares, a library in `uses` that is not installed, and
 an `On` of an event the control does not raise -- while a parameter or a variable
 that is two things says nothing.
+
+**Money below zero** is asked of the same `projects/locale` under es_AR, en_US, de_DE,
+nl_NL, en_HK and ar_EG, those the machine has: where the minus goes, that a value
+rounded to zero has none, and that `Locale.Parse` reads what `Locale.Currency` wrote.
 
 **The drawing plugin spike** is built and run in the same script: a temporary
 `drawing.so` carrying cairo draws a PDF, and the script prints its time beside
