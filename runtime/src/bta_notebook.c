@@ -519,37 +519,15 @@ static JSValue notebook_set_tab_label(JSContext *ctx, JSValueConst this_val,
  * Reading answers what the labels say, whatever they are made of; writing
  * replaces them with plain labels, which is the only thing a string can mean.
  *
- * The list is also *remembered*, because the .form loader applies properties
- * before it builds children: a notebook is told its tab names while it still has
- * no pages.  Each page then takes its name as it arrives, which is what makes
- * the file order-independent.
+ * It names the pages there are and keeps nothing: in a `.form` it is a deferred
+ * property, applied once the node's pages are built (see the class row).  A kept
+ * list named a later page after one that had been deleted.
  */
-#define TABS_PENDING_KEY "bta-notebook-tabs"
-
-/* The name page `index` was promised, if any. */
-static const char *tab_pending(GtkWidget *notebook, int index)
-{
-    char **names = g_object_get_data(G_OBJECT(notebook), TABS_PENDING_KEY);
-    if (!names)
-        return NULL;
-
-    for (int i = 0; names[i]; i++)
-        if (i == index)
-            return names[i];
-    return NULL;
-}
-
 void bta_notebook_page_added(GtkWidget *notebook, GtkWidget *page)
 {
-    GtkNotebook *nb    = GTK_NOTEBOOK(notebook);
-    gint         index = gtk_notebook_page_num(nb, page);
-    const char  *name  = index >= 0 ? tab_pending(notebook, index) : NULL;
-
-    if (name)
-        gtk_notebook_set_tab_label(nb, page, gtk_label_new(name));
-
     tab_make_movable(notebook, page);
 }
+
 static JSValue notebook_get_tabs(JSContext *ctx, JSValueConst this_val)
 {
     BtaWidget *w = bta_this(ctx, this_val);
@@ -591,7 +569,7 @@ static JSValue notebook_set_tabs(JSContext *ctx, JSValueConst this_val,
     int          pages = gtk_notebook_get_n_pages(nb);
 
     /*
-     * Converted once, kept for the pages that do not exist yet -- and a value
+     * Converted before anything is touched, and a value
      * that cannot become text is a refusal, not an empty label: swallowing the
      * failure left the conversion's exception pending and the property looking
      * like it had worked.
@@ -613,9 +591,6 @@ static JSValue notebook_set_tabs(JSContext *ctx, JSValueConst this_val,
     g_ptr_array_add(keep, NULL);
     char **labels = (char **)g_ptr_array_free(keep, FALSE);
 
-    g_object_set_data_full(G_OBJECT(w->gtk), TABS_PENDING_KEY, labels,
-                           (GDestroyNotify)g_strfreev);
-
     for (uint32_t i = 0; i < n && (int)i < pages; i++) {
         GtkWidget *page = gtk_notebook_get_nth_page(nb, (int)i);
         GtkWidget *old  = gtk_notebook_get_tab_label(nb, page);
@@ -628,6 +603,7 @@ static JSValue notebook_set_tabs(JSContext *ctx, JSValueConst this_val,
         if (prev)
             bta_widget_release(ctx, this_val, prev->self);
     }
+    g_strfreev(labels);
     return JS_UNDEFINED;
 }
 
@@ -735,7 +711,8 @@ static const JSCFunctionListEntry notebook_props[] = {
      */
     JS_CGETSET_DEF("Strip", notebook_get_strip, notebook_set_strip),
     /* Tabs -> string[]
-     *   the labels, as an array of strings. **Translated**
+     *   the labels, as an array of strings. **Translated**. Assigning names the
+     *   pages there are; one added later has no name until it is given one
      */
     JS_CGETSET_DEF("Tabs",    notebook_get_tabs,    notebook_set_tabs),
     /* Count
@@ -814,7 +791,7 @@ void bta_notebook_register(void)
          */
         BTA_CLASS_DEFERRED("Notebook", "Container", build_notebook, notebook_props,
                        false, notebook_options, "Tabs", "Switch,Reordered",
-                       "Current"),
+                       "Tabs,Current"),
     };
     bta_register_classes(rows, (int)G_N_ELEMENTS(rows));
 }

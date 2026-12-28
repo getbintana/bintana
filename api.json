@@ -6206,7 +6206,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "string[]",
-          "Doc": "the labels, as an array of strings. **Translated**",
+          "Doc": "the labels, as an array of strings. **Translated**. Assigning names the pages there are; one added later has no name until it is given one",
           "Native": true
         }
       ],
@@ -9673,7 +9673,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "string[]",
-          "Doc": "the labels, as strings. **Translated**. A segmented control has nowhere to put a widget, so this is the whole of it",
+          "Doc": "the labels, as strings. **Translated**. A segmented control has nowhere to put a widget, so this is the whole of it. Assigning names the pages there are; one added later, or given `\"\"`, reads `Page N`",
           "Native": true
         }
       ],

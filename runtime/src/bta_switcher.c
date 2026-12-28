@@ -252,33 +252,17 @@ static JSValue switcher_set_strip(JSContext *ctx, JSValueConst this_val,
 /* ------------------------------------------------------------------ Tabs */
 
 /*
- * Tabs: the strip as an array of strings, and remembered.
- *
- * The .form loader applies properties before it builds children, so a switcher
- * is told its page names while it still has no pages.  The list is kept and
- * each page takes its name as it arrives, which is what makes the order of the
- * file not matter -- the same bargain Notebook.Tabs makes, for the same reason.
+ * Tabs: the strip as an array of strings.  It names the pages there are and
+ * keeps nothing, as Notebook.Tabs: in a `.form` it is a deferred property,
+ * applied once the node's pages are built (see the class row).
  */
-#define TABS_PENDING_KEY "bta-switcher-tabs"
 
-static const char *tab_pending(GtkWidget *stack, int index)
+/* The page's name: the one given, or its number when that is none. */
+static void page_take_name(GtkWidget *stack, GtkWidget *page, int index,
+                           const char *name)
 {
-    char **names = g_object_get_data(G_OBJECT(stack), TABS_PENDING_KEY);
-    if (!names || index < 0)
-        return NULL;
-
-    for (int i = 0; names[i]; i++)
-        if (i == index)
-            return names[i];
-    return NULL;
-}
-
-/* The page's name, as the slot's road gives it. */
-static void page_take_name(GtkWidget *stack, GtkWidget *page, int index)
-{
-    const char *promised = tab_pending(stack, index);
-    if (promised && *promised) {
-        page_set_title(stack, page, promised);
+    if (name && *name) {
+        page_set_title(stack, page, name);
         return;
     }
 
@@ -298,7 +282,7 @@ void bta_switcher_page_added(GtkWidget *stack, GtkWidget *page)
     if (index < 0)
         return;
 
-    page_take_name(stack, page, index);
+    page_take_name(stack, page, index, NULL);
 }
 
 static JSValue switcher_get_tabs(JSContext *ctx, JSValueConst this_val)
@@ -352,15 +336,14 @@ static JSValue switcher_set_tabs(JSContext *ctx, JSValueConst this_val,
     g_ptr_array_add(keep, NULL);
 
     char **names = (char **)g_ptr_array_free(keep, FALSE);
-    g_object_set_data_full(G_OBJECT(w->slot), TABS_PENDING_KEY,
-                           names, (GDestroyNotify)g_strfreev);
 
     for (uint32_t i = 0; i < n; i++) {
         GtkWidget *page = stack_nth(w->slot, (int)i);
         if (!page)
             break;
-        page_set_title(w->slot, page, names[i]);
+        page_take_name(w->slot, page, (int)i, names[i]);
     }
+    g_strfreev(names);
     return JS_UNDEFINED;
 }
 
@@ -629,7 +612,8 @@ static const JSCFunctionListEntry switcher_props[] = {
     JS_CGETSET_DEF("Strip",   switcher_get_strip,   switcher_set_strip),
     /* Tabs -> string[]
      *   the labels, as strings. **Translated**. A segmented control has
-     *   nowhere to put a widget, so this is the whole of it
+     *   nowhere to put a widget, so this is the whole of it. Assigning names the
+     *   pages there are; one added later, or given `""`, reads `Page N`
      */
     JS_CGETSET_DEF("Tabs",    switcher_get_tabs,    switcher_set_tabs),
     /* Count
@@ -681,7 +665,8 @@ void bta_switcher_register(void)
          *   a different page is showing
          */
         BTA_CLASS_DEFERRED("Switcher", "Container", build_switcher, switcher_props,
-                       false, switcher_options, "Tabs", "Switch", "Current"),
+                       false, switcher_options, "Tabs", "Switch",
+                       "Tabs,Current"),
     };
     bta_register_classes(rows, (int)G_N_ELEMENTS(rows));
 }

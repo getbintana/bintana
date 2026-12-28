@@ -1645,8 +1645,8 @@ export class Designer {
      * A Switcher gets there first -- a button with nothing written on it is not
      * something anybody can aim at, so the runtime names a page as it arrives --
      * and that default is exactly what this would have written.  Replaced too,
-     * then: the control's own name says more than its number does.  A name the
-     * .form promised through `Tabs` is left alone, which is the whole point of
+     * then: the control's own name says more than its number does.  A name
+     * somebody gave it is left alone, which is the whole point of
      * the test being on the value rather than on how the page got here.
      */
     nameTab(book, page) {

@@ -830,7 +830,7 @@ const TESTS = [
      * the note below. */
     "DefaultButton", "ActivatesDefault", "Direction", "TabOrder", "Completion", "EventNames", "WindowState", "Frameless", "FormMargin", "HideOnClose", "Remember", "FormKeepalive", "PointerEvents", "On", "Field", "Separator",     "TableView", "TableBatch", "TableTree", "TableTreeColumn", "TableTreeMulti", "TableReorder", "TableOnDemand", "TableFilter", "TableFilterAsks", "TableSort", "TableHeaderMenu", "TableColumnVisible", "TableGeometry", "TableEditors", "TableCell", "TableCellHow", "TableIcon", "TableProse",
     "Arrangement", "Orientation", "Boxes", "Stacking", "Splits",
-    "Expand", "Spacing", "Designing", "CurrentDeclared", "IndexNotThere", "NotebookSwitch", "NotebookSwitchClick", "IndexPending", "PageAt", "Scrolling", "FollowFocus", "FillScroll", "FileInfo", "FileWatch", "DesktopShortcut", "Bitmap", "Picture", "Media", "MediaAttach", "MediaStoppedEarly", "SmallOnes", "PropertyGrid", "Scrollbars", "Expander", "FlowHeight", "SourceEditor", "Format", "Diagnostics", "TextEditor", "Spell", "Grammar", "EditorScroll", "CursorBounds", "EditorAlignment", "PositionAt", "EditorMarks", "Allocated", "Capture", "ClientBounds", "EditorReveal", "Search", "Tree", "TreeIcons", "TreeExpand", "TreeKeys", "TreeFill", "RowRepaints", "ListsFilled",
+    "Expand", "Spacing", "Designing", "CurrentDeclared", "TabsNamesWhatIsThere", "IndexNotThere", "NotebookSwitch", "NotebookSwitchClick", "IndexPending", "PageAt", "Scrolling", "FollowFocus", "FillScroll", "FileInfo", "FileWatch", "DesktopShortcut", "Bitmap", "Picture", "Media", "MediaAttach", "MediaStoppedEarly", "SmallOnes", "PropertyGrid", "Scrollbars", "Expander", "FlowHeight", "SourceEditor", "Format", "Diagnostics", "TextEditor", "Spell", "Grammar", "EditorScroll", "CursorBounds", "EditorAlignment", "PositionAt", "EditorMarks", "Allocated", "Capture", "ClientBounds", "EditorReveal", "Search", "Tree", "TreeIcons", "TreeExpand", "TreeKeys", "TreeFill", "RowRepaints", "ListsFilled",
     "CloseVeto",
     "ContextMenu", "ChangeInside", "Combo", "Spin", "Focus", "Cursor", "Theme", "ThemeWindows", "ThemeForced", "LoadQuiet", "WindowEvents", "MouseCancel", "LongPress", "Gestures", "Record", "Nested", "Database", "DatabaseCursor", "DatabaseOdbc", "Action", "Groups",
     "Toggle", "Switch", "Progress", "Slider", "DecimalBox", "DecimalBoxShown", "SpinEnter", "Date", "Calendar", "Drawing", "PrintPreview", "Pdf", "Metrics", "Library", "Plugin", "ListMulti", "MenuState", "MenuVisible", "HandlerRemakes",
@@ -18470,16 +18470,10 @@ class Form1 extends Form {
         eq("and rebuilding the stack is not a switch",
            JSON.stringify(this.switched), "[]");
 
-        /* Names outlive the pages not existing yet: the .form loader applies
-         * properties before it builds children. */
         const late = new Switcher();
         this.Add(late);
-        late.Tabs = ["a", "b"];
-        eq("a switcher with no pages takes no names", JSON.stringify(late.Tabs), "[]");
         late.Add(new Panel());
         late.Add(new Panel());
-        eq("and the pages take them as they arrive", JSON.stringify(late.Tabs),
-           JSON.stringify(["a", "b"]));
 
         /* Lifetimes: a page only GTK holds is collected while GTK still shows
          * it, so the container holds a reference and lets go on removal. */
@@ -18802,8 +18796,8 @@ wait $child; echo "child=$?"
         this.Fixed1.Add(book);
         book.Move(10, 10);
         book.Resize(360, 160);
-        book.Tabs = ["One", "Two", "Three"];
         for (let i = 0; i < 3; i++) book.Add(new Panel());
+        book.Tabs = ["One", "Two", "Three"];
         const action = new Button();
         action.Text = "+";
         book.SetAction(action, "End");
@@ -18883,8 +18877,8 @@ wait $child; echo "child=$?"
             const panel = new Panel();
             this.Fixed1.Add(panel);
 
-            eq(`${type}: Current waits for the children`,
-               Widget.DeferredProperties(type).join(), "Current");
+            eq(`${type}: Tabs and Current wait for the children`,
+               Widget.DeferredProperties(type).join(), "Tabs,Current");
             panel.BuildChildren({ children: [{
                 type, name: "Decl" + type,
                 properties: { Current: 1, Tabs: ["A", "B", "C"] },
@@ -18901,6 +18895,40 @@ wait $child; echo "child=$?"
             later.Add(new Panel());
             eq(`${type}: ...and a page that comes later is not switched to`, later.Current, 0);
 
+            panel.Delete();
+        }
+    }
+
+    /* `Tabs` names the pages there are, and a page that comes later is a page
+     * with no name: it took the one a page deleted before it had, and there were
+     * two of them. In a `.form` it is applied once the pages are built. */
+    testTabsNamesWhatIsThere() {
+        for (const type of ["Notebook", "Switcher"]) {
+            const none  = (n) => type === "Switcher" ? `Page ${n}` : "";
+            const names = (c) => c.Tabs.join("|");
+            const panel = new Panel();
+            this.Fixed1.Add(panel);
+
+            const c = Widget.New(type);
+            panel.Add(c);
+            c.Tabs = ["a", "b"];
+            c.Add(new Panel());
+            c.Append(new Panel());
+            eq(`${type}: names given before the pages are nobody's`, names(c), `${none(1)}|${none(2)}`);
+            c.Add(new Panel());
+            c.Tabs = ["Data", "Notes", "Pay", "one too many"];
+            eq(`${type}: ...and the pages there are take theirs`, names(c), "Data|Notes|Pay");
+            c.Children[0].Delete();
+            c.Add(new Panel());
+            eq(`${type}: a new page is not given the name of another`, names(c),
+               `Notes|Pay|${none(3)}`);
+
+            panel.BuildChildren({ children: [{
+                type, name: "Named" + type, properties: { Tabs: ["A", ""] },
+                children: [{ type: "Panel" }, { type: "Panel" }],
+            }] });
+            eq(`${type}: a .form names its pages, and an empty name is none`,
+               names(panel.Children[panel.Children.length - 1]), `A|${none(2)}`);
             panel.Delete();
         }
     }
@@ -19481,17 +19509,6 @@ wait $child; echo "child=$?"
         eq("and its tab goes with it", JSON.stringify(book.Tabs),
            JSON.stringify(["second", "first"]));
 
-        /* Tab names outlive the pages not existing yet: the .form loader sets
-         * properties before it builds children. */
-        const late = new Notebook();
-        this.Add(late);
-        late.Tabs = ["one", "two"];
-        eq("a notebook with no pages takes none", JSON.stringify(late.Tabs), "[]");
-        late.Add(new Panel());
-        late.Add(new Panel());
-        eq("and the pages take the names when they arrive",
-           JSON.stringify(late.Tabs), JSON.stringify(["one", "two"]));
-
         /* A split has two halves, and ordering says which child is which. */
         const paned = new Split();
         this.Add(paned);
@@ -19527,7 +19544,6 @@ wait $child; echo "child=$?"
         eq("and back", paned.Children.map((c) => c.Name).join(""), "r");
 
         book.Delete();
-        late.Delete();
         paned.Delete();
 
         /*
