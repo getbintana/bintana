@@ -19374,6 +19374,58 @@ function* p_git(ide) {
        File.Load(Path.Join(repo, "data[1].json")), "uno\n");
     eq("and not the file its name would match as a pattern",
        File.Load(Path.Join(repo, "data1.json")), "cambiado\n");
+
+    /* Git used from a terminal since the IDE last looked: Discard asks git what
+     * each file is, at the question and again at the answer. */
+    {
+        const at   = (n) => Path.Join(repo, n);
+        const real = Message.Error, said = [];
+        Message.Error = (...args) => { said.push(Locale.Text(...args)); };
+        try {
+            File.Save(at("fuera.txt"), "v1\n");
+            ide.refreshGit();
+            eq("the IDE saw it new", git.stateOf("fuera.txt"), "?");
+            run("add", "fuera.txt");
+            run("commit", "-qm", "desde la terminal");
+            File.Save(at("fuera.txt"), "v2\n");
+            git.askDiscard(["fuera.txt"], () => {}).BtnYes.Click();
+            eq("a file committed since is restored and not deleted",
+               File.Exists(at("fuera.txt")) ? File.Load(at("fuera.txt")) : "gone", "v1\n");
+
+            File.Save(at("fuera.txt"), "v2\n");
+            ide.refreshGit();
+            File.Save(at("recien.txt"), "x\n");
+            let q = git.askDiscard(["fuera.txt", "recien.txt"], () => {});
+            check("one made since is counted among the new",
+                  q.LblMessage.Text === Locale.Plural(
+                      "Throw away {0} file, and delete it if it is new?",
+                      "Throw away {0} files, deleting the new ones?", 2), q.LblMessage.Text);
+            q.BtnYes.Click();
+            eq("...and both go", `${File.Load(at("fuera.txt")).trim()} ${File.Exists(at("recien.txt"))}`,
+               "v1 false");
+            eq("...with nothing to say", said.length, 0);
+
+            File.Save(at("recien.txt"), "x\n");
+            q = git.askDiscard(["recien.txt"], () => {});
+            run("add", "recien.txt");
+            run("commit", "-qm", "en el medio");
+            File.Save(at("recien.txt"), "y\n");
+            q.BtnYes.Click();
+            eq("one that changed under the question is left alone",
+               File.Load(at("recien.txt")), "y\n");
+            check("...and named", said.length === 1 && said[0].includes("recien.txt"),
+                  JSON.stringify(said));
+
+            const lock = at(".git/index.lock");
+            File.Save(lock, "");
+            git.askDiscard(["recien.txt"], () => {}).BtnYes.Click();
+            File.Delete(lock);
+            check("what git refuses is said in a window", said.length === 2 && said[1] !== "",
+                  JSON.stringify(said));
+            git.discard(["recien.txt"]);
+            eq("...and goes once it can", File.Load(at("recien.txt")), "x\n");
+        } finally { Message.Error = real; }
+    }
     git.stage(["data[1].json"]);
     eq("staging takes the name literally too",
        run("diff", "--cached", "--name-only").Output.trim(), "");

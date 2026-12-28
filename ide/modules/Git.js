@@ -637,8 +637,12 @@ export class Git {
      * nothing to restore it from, so the two halves are two different
      * operations, and the caller's question ("are you sure?") is two different
      * sentences. Asking is the caller's job -- a module does not open windows --
-     * and telling them apart is `untracked` below, which is what the caller asks
-     * to word it.
+     * and telling them apart is `worktree` below, which is what it words it by.
+     * Git is asked here and not `stateOf`: a file committed from a terminal
+     * since the last refresh was still `?` there, and was deleted.
+     *
+     * `asked` is what `worktree` said when the question was put: a file that is
+     * no longer that is left alone. Answers what went wrong, a line each.
      *
      * **An untracked folder is one row**: the porcelain says `?? d/` about a
      * directory git has never seen any file of, so `File.Delete` -- which
@@ -649,11 +653,18 @@ export class Git {
      * fallback where there is no trash. A failure is logged and the rest go
      * on; the caller refreshes either way.
      */
-    discard(paths) {
-        const known = paths.filter((f) => this.stateOf(f) !== UNTRACKED);
-        const fresh = paths.filter((f) => this.stateOf(f) === UNTRACKED);
+    discard(paths, asked) {
+        const now   = this.worktree(paths);
+        const same  = [...now.keys()].filter((f) => !asked || asked.get(f) === now.get(f));
+        const known = same.filter((f) => !now.get(f));
+        const fresh = same.filter((f) => now.get(f));
+        const wrong = [];
 
-        if (known.length) this.act(["restore", "--"], known);
+        if (asked && same.length < asked.size)
+            wrong.push(Locale.Text("Changed while the question was open, and left as it is: {0}",
+                [...asked.keys()].filter((f) => !same.includes(f)).join(", ")));
+        const r = this.act(["restore", "--"], known);
+        if (!r.ok) wrong.push(r.said);
         for (const f of fresh) {
             const path = Path.Join(this.ide.project, new Regex(/\/$/).Replace(f, "", 1));
             if (!File.Exists(path)) continue;
@@ -665,9 +676,12 @@ export class Git {
                     else File.Delete(path);
                 }
             } catch (e) {
-                this.ide.log(Locale.Text("git: cannot delete {0}: {1}\n", f, e.message));
+                const said = Locale.Text("git: cannot delete {0}: {1}\n", f, e.message);
+                this.ide.log(said);
+                wrong.push(said.trim());
             }
         }
+        return wrong;
     }
 
     /*
@@ -675,13 +689,17 @@ export class Git {
      * has never been told about, or one whose worktree differs from the index.
      * A change that is only staged has nothing to discard -- `git restore`
      * leaves it as it is -- so it is not counted in the question either.
+     * A map, path to whether git has never been told about it: *deleted* and
+     * not *restored*.
      */
-    discardable(paths) {
+    worktree(paths) {
         const live = new Map(this.changes().map((c) => [c.path, c]));
-        return paths.filter((p) => {
+        const out  = new Map();
+        for (const p of paths) {
             const c = live.get(p);
-            return !!c && (c.untracked || c.tree !== " ");
-        });
+            if (c && (c.untracked || c.tree !== " ")) out.set(p, c.untracked);
+        }
+        return out;
     }
 
     /*
@@ -696,10 +714,11 @@ export class Git {
      * question it put, or null when nothing chosen had anything to discard.
      */
     askDiscard(paths, after) {
-        const files = this.discardable(paths);
+        const asked = this.worktree(paths);
+        const files = [...asked.keys()];
         if (!files.length) return null;
 
-        const fresh = this.untracked(files);
+        const fresh = files.filter((f) => asked.get(f));
         return ConfirmForm.ask(
             Locale.Text("Discard changes"),
             fresh.length
@@ -712,7 +731,8 @@ export class Git {
             Locale.Text("Discard"),
             () => {
                 try {
-                    this.discard(files);
+                    const wrong = this.discard(files, asked);
+                    if (wrong.length) Message.Error("{0}", wrong.join("\n"));
                 } finally {
                     /* The files changed underneath whatever is open: each tab
                      * is watching its own, and the reload bar is what that
@@ -720,12 +740,6 @@ export class Git {
                     if (after) after();
                 }
             });
-    }
-
-    /* Which of these git has never been told about, so a caller can say
-     * *deleted* rather than *restored* about them. */
-    untracked(paths) {
-        return paths.filter((f) => this.stateOf(f) === UNTRACKED);
     }
 
     /*

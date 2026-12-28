@@ -4076,6 +4076,10 @@ msgid ""
 "git: cannot delete {0}: {1}\n"
 msgstr ""
 
+#: modules/Git.js:662
+msgid "Changed while the question was open, and left as it is: {0}"
+msgstr ""
+
 #: modules/Git.js:698
 msgid "Discard changes"
 msgstr ""

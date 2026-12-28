@@ -4164,6 +4164,10 @@ msgstr "La rama {0} todavía no sigue a ninguna. ¿A qué remoto la subo? ({1})"
 msgid "git: cannot delete {0}: {1}\n"
 msgstr "git: no se puede borrar {0}: {1}\n"
 
+#: modules/Git.js:662
+msgid "Changed while the question was open, and left as it is: {0}"
+msgstr "Cambió mientras la pregunta estaba abierta, y quedó como está: {0}"
+
 #: modules/Git.js:698
 msgid "Discard changes"
 msgstr "Descartar los cambios"
