@@ -16256,6 +16256,47 @@ function* p_refs(ide) {
      * outlive the phase and neither may the tab. */
     ide.tabs.closeByName("RefC.js", true);
 
+    /* --- what the project starts at ------------------------------------------
+     *
+     * `main` and `startup` are uses of a name with no code around them: left
+     * behind, the rename was said to be done and the program did not start. */
+    const manifest = Path.Join(TMP, "project.btp");
+    const asItWas  = File.Load(manifest);
+    const starts = (entry, source, from, to, where) => {
+        const config = File.LoadJson(manifest);
+        delete config.startup;
+        delete config.main;
+        config.sources = [...config.sources.filter((f) => !f.startsWith("Entry")), "EntryA.js"];
+        File.SaveJson(manifest, { ...config, ...entry });
+        File.Save(Path.Join(TMP, "EntryA.js"), source);
+        ide.listFiles();
+        const moved = ide.refactor.rename(from, to, where && { file: "EntryA.js", at: source.indexOf(from) });
+        const said  = File.LoadJson(manifest);
+        const files = moved.Refused || moved.Files.includes("project.btp");
+        for (const f of ["EntryA.js", "EntryB.js"]) {
+            ide.tabs.closeByName(f, true);
+            if (File.Exists(Path.Join(TMP, f))) File.Delete(Path.Join(TMP, f));
+        }
+        return `${said.main} ${said.startup} ${files}`;
+    };
+    eq("main follows the function it names", starts({ main: "entryGo" },
+       "function entryGo() { return 0; }\n", "entryGo", "entryRun"), "entryRun undefined true");
+    eq("...an exported one", starts({ main: "entryGo" },
+       "export function entryGo() { return 0; }\n", "entryGo", "entryRun"), "entryRun undefined true");
+    eq("...and one that is a constant, renamed from the caret", starts({ main: "entryGo" },
+       "const entryGo = () => 0;\n", "entryGo", "entryRun", true), "entryRun undefined true");
+    eq("startup follows a form with no .form, whose file moves with it",
+       starts({ startup: "EntryA" }, "class EntryA extends Form {}\n", "EntryA", "EntryB"),
+       "undefined EntryB true");
+    eq("a local of the same name is not what main names", starts({ main: "entryGo" },
+       "function other() { const entryGo = 1; return entryGo; }\n", "entryGo", "entryRun", true),
+       "entryGo undefined false");
+    eq("...nor is another function's rename its business", starts({ main: "entryGo" },
+       "function entryGo() { return 0; }\nfunction entryAid() {}\n", "entryAid", "entryHelp"),
+       "entryGo undefined false");
+    File.Save(manifest, asItWas);
+    ide.listFiles();
+
     /* --- what it refuses ----------------------------------------------------- */
 
     const refused = (word, to) => ide.refactor.rename(word, to).Refused || "";

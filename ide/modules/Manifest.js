@@ -114,11 +114,18 @@ export class Manifest {
         });
     }
 
-    renameStartup(oldClass, newClass) {
+    /* What the project starts at, renamed: `startup` names a class and `main` a
+     * function, and either is a use of the name with no code around it. Answers
+     * whether the manifest named it. */
+    renameEntry(oldName, newName) {
+        let moved = false;
         this.update((config) => {
-            if (config.Startup !== oldClass) return false;
-            config.Startup = newClass;
+            if (config.Startup === oldName)   config.Startup = newName;
+            else if (config.Main === oldName) config.Main    = newName;
+            else return false;
+            moved = true;
         });
+        return moved;
     }
 
     /* Deleting the startup form leaves the project unable to run. */

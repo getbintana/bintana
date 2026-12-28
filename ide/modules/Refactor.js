@@ -302,7 +302,11 @@ export class Refactor {
          * that is another text, where these offsets mean nothing: see
          * `replaceRows`. */
         this.ide.tabs.rewriteSource(file, (now) => (now === source ? text : now));
-        return { Moved: mine.length, Files: [file] };
+
+        /* `const main = () => ...` at the top of a file: a module keeps it to
+         * itself, and what `main` names is the program's. */
+        const entry = !binding.scope && !module && this.ide.renameEntry(word, to);
+        return { Moved: mine.length, Files: entry ? [file, "project.btp"] : [file] };
     }
 
     /*
@@ -918,6 +922,11 @@ export class Refactor {
             for (const file of this.ide.formFiles.retypeForms(oldFull, newFull, ""))
                 if (!files.includes(file)) files.push(file);
         }
+
+        /* And where the project starts: `main` and `startup` name what the
+         * program declares, and the rename that left them behind left a
+         * program that did not start. */
+        if (!isMethod && this.ide.renameEntry(word, to)) files.push("project.btp");
 
         return { Moved: moved, Files: files };
     }

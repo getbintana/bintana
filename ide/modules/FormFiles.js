@@ -529,7 +529,7 @@ export class FormFiles {
             this.ide.renameSource(oldJsFile, newJsFile);
         }
 
-        this.ide.renameStartup(oldFull, newFull);
+        this.ide.renameEntry(oldFull, newFull);
         this.warnDanglingReferences(oldName, newName);
 
         /* Every .form that places this class names it by its old name.  They are

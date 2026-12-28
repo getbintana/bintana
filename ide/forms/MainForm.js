@@ -1137,7 +1137,7 @@ export class MainForm extends Form {
     registerSource(f)   { this.manifest.registerSource(f); }
     renameSource(a, b)  { this.manifest.renameSource(a, b); }
     dropSource(f)       { this.manifest.dropSource(f); }
-    renameStartup(a, b) { this.manifest.renameStartup(a, b); }
+    renameEntry(a, b)   { return this.manifest.renameEntry(a, b); }
     warnMissingStartup() { this.manifest.warnMissingStartup(); }
     reportProject()     { this.manifest.report(); }
     editProject()       { this.manifest.editSettings(); }
