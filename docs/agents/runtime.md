@@ -1499,6 +1499,13 @@ default; the failures surfaced in `report` and `widgets`, far from the change.
 `tests/api.sh` now counts the prelude's top-level names and refuses one
 declared twice. Name a helper for what it compares, not for comparing.
 
+**Ask who answers an event with `bta_has_handler`, never by spelling the name.** An
+event has two roads, the control's `On` and `<name>_<event>` on its form. The
+editor's completion looked on the form alone before asking, so
+`On("Complete")` was accepted and never called. `tests/api.sh` refuses a C file
+that spells one, and `OnEveryEvent` in `tests/widgets` holds every event of every
+class to its `On`.
+
 **forms.js is one block now** (2026-11-13), so its helpers are its own: a
 `function` in a strict block is the block's, and thirty-one names --
 `mixIn`, `applyNode`, `showError` and the rest -- stopped being globals a

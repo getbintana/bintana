@@ -897,16 +897,20 @@ GLOBAL.FormPart = class FormPart {
     PropertyOptions(name) { return null; }
 
     /**
-     * assign `handler` to `event`; assigning again replaces it, the way a
-     * control's `On` does
+     * assign `handler` to `event`; assigning again replaces it and `null`
+     * removes it, the way a control's `On` does
      */
     On(event, handler) {
         if (!this.EventNames().includes(event))
             throw new TypeError(`${this.constructor.name}.On: no event '${event}'`);
+        let bag = partHandlers.get(this);
+        if (handler === null || handler === undefined) {
+            if (bag) delete bag[event];
+            return this;
+        }
         if (typeof handler !== "function")
             throw new TypeError(`${this.constructor.name}.On: '${event}' needs a function`);
 
-        let bag = partHandlers.get(this);
         if (!bag) partHandlers.set(this, bag = {});
         bag[event] = handler;
         return this;

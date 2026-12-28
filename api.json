@@ -16055,7 +16055,7 @@
           "Params": 2,
           "Signature": "(event, handler)",
           "Returns": "",
-          "Doc": "assign `handler` to `event`; assigning again replaces it, the way a control's `On` does",
+          "Doc": "assign `handler` to `event`; assigning again replaces it and `null` removes it, the way a control's `On` does",
           "Native": false
         },
         {
@@ -19832,7 +19832,7 @@
           "Params": 2,
           "Signature": "(event, handler)",
           "Returns": "",
-          "Doc": "assign `handler` to `event`; assigning again replaces it, the way a control's `On` does",
+          "Doc": "assign `handler` to `event`; assigning again replaces it and `null` removes it, the way a control's `On` does",
           "Native": false
         },
         {
@@ -23799,7 +23799,7 @@
           "Params": 2,
           "Signature": "(event, handler)",
           "Returns": "",
-          "Doc": "assign `handler` to `event`; assigning again replaces it, the way a control's `On` does",
+          "Doc": "assign `handler` to `event`; assigning again replaces it and `null` removes it, the way a control's `On` does",
           "Native": false
         },
         {
@@ -24074,7 +24074,7 @@
           "Params": 2,
           "Signature": "(event, handler)",
           "Returns": "",
-          "Doc": "assign `handler` to `event`; assigning again replaces it, the way a control's `On` does",
+          "Doc": "assign `handler` to `event`; assigning again replaces it and `null` removes it, the way a control's `On` does",
           "Native": false
         },
         {
@@ -24330,7 +24330,7 @@
           "Params": 2,
           "Signature": "(event, handler)",
           "Returns": "",
-          "Doc": "assign `handler` to `event`; assigning again replaces it, the way a control's `On` does",
+          "Doc": "assign `handler` to `event`; assigning again replaces it and `null` removes it, the way a control's `On` does",
           "Native": false
         },
         {
@@ -24604,7 +24604,7 @@
           "Params": 2,
           "Signature": "(event, handler)",
           "Returns": "",
-          "Doc": "assign `handler` to `event`; assigning again replaces it, the way a control's `On` does",
+          "Doc": "assign `handler` to `event`; assigning again replaces it and `null` removes it, the way a control's `On` does",
           "Native": false
         },
         {
@@ -24856,7 +24856,7 @@
           "Params": 2,
           "Signature": "(event, handler)",
           "Returns": "",
-          "Doc": "assign `handler` to `event`; assigning again replaces it, the way a control's `On` does",
+          "Doc": "assign `handler` to `event`; assigning again replaces it and `null` removes it, the way a control's `On` does",
           "Native": false
         },
         {
@@ -25069,7 +25069,7 @@
           "Params": 2,
           "Signature": "(event, handler)",
           "Returns": "",
-          "Doc": "assign `handler` to `event`; assigning again replaces it, the way a control's `On` does",
+          "Doc": "assign `handler` to `event`; assigning again replaces it and `null` removes it, the way a control's `On` does",
           "Native": false
         },
         {
@@ -25345,7 +25345,7 @@
           "Params": 2,
           "Signature": "(event, handler)",
           "Returns": "",
-          "Doc": "assign `handler` to `event`; assigning again replaces it, the way a control's `On` does",
+          "Doc": "assign `handler` to `event`; assigning again replaces it and `null` removes it, the way a control's `On` does",
           "Native": false
         },
         {
@@ -25593,7 +25593,7 @@
           "Params": 2,
           "Signature": "(event, handler)",
           "Returns": "",
-          "Doc": "assign `handler` to `event`; assigning again replaces it, the way a control's `On` does",
+          "Doc": "assign `handler` to `event`; assigning again replaces it and `null` removes it, the way a control's `On` does",
           "Native": false
         },
         {
@@ -25807,7 +25807,7 @@
           "Params": 2,
           "Signature": "(event, handler)",
           "Returns": "",
-          "Doc": "assign `handler` to `event`; assigning again replaces it, the way a control's `On` does",
+          "Doc": "assign `handler` to `event`; assigning again replaces it and `null` removes it, the way a control's `On` does",
           "Native": false
         },
         {
@@ -25994,7 +25994,7 @@
           "Params": 2,
           "Signature": "(event, handler)",
           "Returns": "",
-          "Doc": "assign `handler` to `event`; assigning again replaces it, the way a control's `On` does",
+          "Doc": "assign `handler` to `event`; assigning again replaces it and `null` removes it, the way a control's `On` does",
           "Native": false
         },
         {

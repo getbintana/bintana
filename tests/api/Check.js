@@ -830,6 +830,29 @@ function checkDocs(root, problems) {
     return written.size;
 }
 
+/*
+ * **Who answers an event is one question, asked in one place.** A control is
+ * answered by its own `On` or by `<name>_<event>` on its form, and
+ * `bta_emit`/`bta_has_handler` (`bta_widget.c`) know both. A file that spells
+ * the name and looks on the form by itself forgets the `On`: the editor's
+ * completion did, and an `On("Complete")` was taken and never asked. A menu
+ * item is not a control and has no `On`, so `bta_menu.c` may spell one.
+ */
+const LOOKUP = new Regex(/g_strdup_printf\(\s*"%s_(?:%s|[A-Z][A-Za-z]*)"/g);
+
+function checkHandlerLookups(root, problems) {
+    let files = 0;
+    for (const src of sources(root)) {
+        files++;
+        const name = Path.Name(src);
+        if (name === "bta_widget.c" || name === "bta_menu.c") continue;
+        for (const m of LOOKUP.Matches(File.Load(src)))
+            problems.push(`${name} looks a handler up by name (${m.Value}): ask ` +
+                          `bta_has_handler, which knows the control's On too`);
+    }
+    return files;
+}
+
 /* ------------------------------------------------------------------- links
  *
  * **Does every relative link in the documentation still land on a file?**
@@ -987,6 +1010,7 @@ function Main() {
     const options = api.ok ? checkOptionsDeclared(api.catalog, problems) : 0;
     const links   = checkLinks(root, problems);
     const tour    = checkTour(root, problems);
+    const lookups = checkHandlerLookups(root, problems);
 
     for (const p of problems) Console.WriteLine(`  ${p}`);
     Console.WriteLine(problems.length
@@ -1003,7 +1027,7 @@ function Main() {
           `declared twice, ${unbuilt} names a build without a library keeps ` +
           `as the real tables declare them, and all ${named} globals the runtime ` +
           `installs accounted for, ${tour.examples} examples in the ${tour.chapters} ` +
-          `chapters of the tour -- and ${links.links} link${links.links === 1 ? "" : "s"} ` +
+          `chapters of the tour,  C files with no handler looked up beside the dispatch -- and ${links.links} link${links.links === 1 ? "" : "s"} ` +
           `over the ${links.pages} pages of docs/ that stayed land somewhere`);
     Application.Quit(problems.length ? 1 : 0);
 }

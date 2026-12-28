@@ -872,7 +872,9 @@ struct _BtaProvider {
 };
 
 /*
- * Whether this editor's form has a handler for the event at all.
+ * Whether anybody answers `Complete` for this editor: its own `On`, or its form
+ * by name. The dispatch's own question (`bta_has_handler`) and not a lookup of
+ * this file's -- one that read the form alone never asked an `On`.
  *
  * Asked rather than remembered, because a handler can be assigned at any time --
  * `this.Ed_Complete = ...` after `Form_Open` is as ordinary as declaring it --
@@ -880,17 +882,7 @@ struct _BtaProvider {
  */
 static bool provider_has_handler(BtaProvider *self)
 {
-    if (!self->w || !self->w->name || JS_IsUndefined(self->w->form))
-        return false;
-
-    JSContext *ctx = self->w->ctx;
-    char      *key = g_strdup_printf("%s_Complete", self->w->name);
-    JSValue    fn  = JS_GetPropertyStr(ctx, self->w->form, key);
-    bool       has = JS_IsFunction(ctx, fn);
-
-    g_free(key);
-    JS_FreeValue(ctx, fn);
-    return has;
+    return bta_has_handler(self->w, "Complete");
 }
 
 /* The line up to the cursor: what a lookup reads, and cheap enough to hand over

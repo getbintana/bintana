@@ -838,7 +838,7 @@ const TESTS = [
     "Removal", "AddMoves", "NumericSetters", "MissingArgs", "StrictArgs",
     "Caption", "LabelWrap", "LabelEllipsize", "LabelAlignment", "EnumCase", "PropertyTypes", "ChildRefs", "DragDrop", "Errors", "Component", "Namespace", "FormScope",
     "CuratedLanguage", "RenamedProperties", "OptionsDeclared", "OptionsRefused", "ReferenceHint", "NotAFunction", "LongAppend", "StringSearch", "StyleSameValue", "StyleIsLocal", "StyleNoAccumulation", "Dictionary", "Csv", "Regex", "Bytes", "Hash", "Cipher", "Random", "Gzip", "Zlib", "Zip", "ZipWrite", "ZipOptionsRunCode", "Screen", "JsonFiles", "XmlFiles", "XmlWrite", "XmlNamespaces", "XmlRecord", "XmlOrder", "XmlSchema", "Keyring", "Log", "Privilege", "Apply", "TimerShorthand", "Terminal", "Console",
-    "Settings", "Parts", "ModelReopens", "PartSurface", "Timer", "ArgumentRefusals", "Icons", "Font", "Style", "Radius", "Padding", "Shadow", "StyleRule",
+    "Settings", "Parts", "OnEveryEvent", "ModelReopens", "PartSurface", "Timer", "ArgumentRefusals", "Icons", "Font", "Style", "Radius", "Padding", "Shadow", "StyleRule",
     "Toast",
     "ColorButton",
     "ColorDialog", "FontDialog", "FileDialog", "Dialog", "IconList", "FormIcon", "ButtonClick",
@@ -24209,6 +24209,33 @@ function Main() {
         f.StopParts();
     }
 
+    /* `On` is one door for every event of every class: what a class publishes,
+     * its `On` hears, once, and stops hearing when it is taken away. */
+    testOnEveryEvent() {
+        const deaf = [];
+        let asked = 0;
+        const ask = (type, it) => {
+            for (const event of it.EventNames()) {
+                let heard = 0;
+                asked++;
+                it.On(event, () => { heard++; });
+                it.Emit(event, 1, 1, 1, 1, 1);
+                const on = heard;
+                it.On(event, null);
+                it.Emit(event, 1, 1, 1, 1, 1);
+                if (on !== 1 || heard !== 1) deaf.push(`${type}.${event}: ${on}, then ${heard - on}`);
+            }
+        };
+        for (const type of Widget.Types()) {
+            let w;
+            try { w = Widget.New(type); } catch (e) { continue; }   /* an abstract one */
+            ask(type, w);
+        }
+        for (const type of FormPart.Types()) ask(type, FormPart.New(type));
+        eq("every event a class publishes reaches its On, and leaves with null", deaf.join(), "");
+        check("...over every class", asked > 900, `${asked}`);
+    }
+
     testParts() {
         check("the .form made a Timer", this.Clock instanceof Timer);
         check("which is a FormPart", this.Clock instanceof FormPart);
@@ -28617,7 +28644,18 @@ function Main() {
 
             const step = (i) => {
                 if (i === CASES.length) {
-                    ed.Delete();
+                    /* And the control's own `On`, which nobody asked: the
+                     * editor looked for the handler by name alone. */
+                    const heard = [];
+                    ed.Name = "CompOwn";
+                    ed.On("Complete", (word) => { heard.push(word); return ["Uno"]; });
+                    ed.Text = "    Ow";
+                    ed.Select(1, 7);
+                    ed.ShowCompletion();
+                    until("an On is asked as a named handler is", () => heard.length > 0, () => {
+                        eq("...the word being typed", heard[0], "Ow");
+                        ed.Delete();
+                    });
                     return;
                 }
                 const c = CASES[i];
