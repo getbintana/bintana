@@ -43,6 +43,10 @@ const { defineProperty, prototypeOf, ownNames, ownDescriptor, objectProto,
         hasOwn, defaultsFor, sameValue, savableValue,
         namespaces } = globalThis.__prelude__;
 
+/* The runtime's own listener on a control, which `Form.Bind` writes back
+ * through: apart from `On`, so a program's handler and it never meet. */
+const listenBound = bindControl;
+
 /*
  * A control's own bookkeeping, kept **off** the control.
  *
@@ -1240,7 +1244,8 @@ class DataMembers {
     }
 
     /**
-     * the sentence of the last refusal on this control, or `""`.  **Read-only**:
+     * the sentence of the last refusal on this control, or `""`. It stays while
+     * the control shows the value its field refused.  **Read-only**:
      * the binding sets it and the program reads it -- what a person is told
      * about it is the program's to decide -- and a setter would put a row for
      * it in every property grid
@@ -1257,7 +1262,6 @@ const formRecords = new WeakMap();
 const formSources = new WeakMap();
 const formRows    = new WeakMap();
 const boundState  = new WeakMap();
-const listened    = new WeakMap();
 
 class BoundMembers {
     /*
@@ -1439,7 +1443,8 @@ function complaintIs(complaint, field) {
 /**
  * shows a record on this form: every control that names a field is filled with
  * it, and from then on the control gives its value back when the person is
- * done with it
+ * done with it. The value is in the record before the program's own handler
+ * for that event runs, whether it is an `On` or one named on the form
  */
 Form.prototype.Bind = function (record) {
     if (!record || typeof record !== "object")
@@ -1451,7 +1456,7 @@ Form.prototype.Bind = function (record) {
                             `${record.constructor.name}`);
 
     const bound = boundControls(this);
-    const state = { record, showing: true, bound };
+    const state = { record, showing: true, bound, refused: new WeakMap() };
     boundState.set(this, state);
 
     try {
@@ -1636,15 +1641,13 @@ Form.prototype.Reload = function () {
 };
 
 /*
- * The write-back, on the two moments the plan names.  The handler is on the
- * control itself, so it runs **before** the form's own `Activate` or
- * `LostFocus` handler -- which is what lets the program read the error the
- * binding marked in the handler it wrote for itself.
+ * The write-back, on the two moments the plan names.  It is the runtime's own
+ * listener and not an `On`, which holds one function: it runs **before** the
+ * program's `Activate` or `LostFocus` handler, however that one is written --
+ * which is what lets the program read the value, or the error the binding
+ * marked, in the handler it wrote for itself.
  */
 function listenTo(form, control) {
-    if (listened.has(control)) return;
-    listened.set(control, true);
-
     const write = () => {
         const state = boundState.get(form);
         if (!state || state.showing) return;
@@ -1659,7 +1662,8 @@ function listenTo(form, control) {
         const info = record.PropertyInfo ? record.PropertyInfo(field) : undefined;
         if (!info) return;
 
-        const value = asField(info.Kind, control[member]);
+        const shown = control[member];
+        const value = asField(info.Kind, shown);
         if (value === undefined) return;
 
         try {
@@ -1667,10 +1671,11 @@ function listenTo(form, control) {
         } catch (e) {
             /* The sentence names the field, and the field is the control's:
              * the mark goes where the person is looking. */
+            state.refused.set(control, { message: e.message, shown: asText(shown) });
             fieldErrors.set(control, e.message);
             return;
         }
-        fieldErrors.delete(control);
+        state.refused.delete(control);
 
         /* And the rest of the record: a field that is empty is a complaint
          * about the control that shows it.  `Validate()` and never
@@ -1687,15 +1692,19 @@ function listenTo(form, control) {
         throw new RangeError(`Bind: ${control.Name || "a control"} does not ` +
                              `raise ${done}, which is where its value is done`);
     if (done)
-        control.On(done, write);
-    control.On("LostFocus", write);
-};
+        listenBound(control, done, write);
+    listenBound(control, "LostFocus", write);
+}
 
 /*
  * The complaints of the record, marked on the controls that show the fields
  * they are about.  `Validate()` is the state -- recomputed every time --
  * where `Problems` is what a load said and never clears, so validating with
  * it marks a field the person has already fixed.
+ *
+ * **A value a field refused is not in the record**, so the record has nothing
+ * to say about it: that mark is the control's, and it stays while the control
+ * still shows the value that was refused.
  */
 function markErrors(form) {
     const state = boundState.get(form);
@@ -1709,6 +1718,11 @@ function markErrors(form) {
     }
 
     for (const { control, field } of state.bound) {
+        const no = state.refused.get(control);
+        if (no && asText(control[controlValue(control).member]) === no.shown) {
+            fieldErrors.set(control, no.message);
+            continue;
+        }
         const about = complaints.find((c) => complaintIs(c, field));
         if (about) fieldErrors.set(control, about);
         else fieldErrors.delete(control);

@@ -821,7 +821,7 @@ const TESTS = [
     /* Children too: a project's own class named like a runtime global. */
     "ClassNamedLikeAGlobal",
     /* Children too: a file with `export` is a module. */
-    "Modules", "FreeNames", "Imports", "Records", "DataBinding", "SettableCache",
+    "Modules", "FreeNames", "Imports", "Records", "DataBinding", "BindListens", "SettableCache",
     "Time", "Zone",
     "Stopwatch", "UndoStack", "TestEq", "Network", "Sockets", "SerialPort", "Udp", "WebSocket", "Inhibit",
     "Shortcut", "ButtonEllipsize", "ListItemsKeepIndex", "IconFolders", "Decimal", "DecimalWritten", "BigFloat", "FieldDecimal",
@@ -7658,6 +7658,82 @@ export class F extends Form {
               JSON.stringify(c.PropertyNames()));
         check("and the prelude's helpers are not names a program can call",
               typeof mixIn === "undefined" && typeof showError === "undefined");
+    }
+
+    /* The write-back is the runtime's listener, and a program's own handler
+     * for the same event is neither lost nor in its way; and a value a field
+     * refused stays marked while it is the one on the screen. */
+    testBindListens() {
+        const bound = (before = () => {}) => {
+            const f = new Form();
+            const name = new TextBox(), balance = new TextBox();
+            name.Name = "BlName";       name.DataField = "Name";
+            balance.Name = "BlBalance"; balance.DataField = "Balance";
+            f.Add(name);
+            f.Add(balance);
+            const cust = new Customer({ Name: "Acme", Balance: 12, Active: true });
+            before(f, name, cust);
+            f.Bind(cust);
+            return { f, name, balance, cust };
+        };
+        const type = (box, text, event = "LostFocus") => { box.Text = text; box.Emit(event); };
+
+        for (const event of ["LostFocus", "Activate"]) {
+            let heard = [];
+            const first = bound((f, name, cust) =>
+                name.On(event, () => heard.push(cust.Name)));
+            type(first.name, "Globex", event);
+            eq(`${event}: an On written before Bind hears it, the value already in the record`,
+               heard.join(), "Globex");
+            eq(`${event}: ...and the record has it`, first.cust.Name, "Globex");
+
+            heard = [];
+            const after = bound();
+            after.name.On(event, () => heard.push(after.cust.Name));
+            type(after.name, "Globex", event);
+            eq(`${event}: an On written after Bind does not take the write-back`,
+               after.cust.Name, "Globex");
+            eq(`${event}: ...and hears it too`, heard.join(), "Globex");
+            after.name.On(event, null);
+            type(after.name, "Initech", event);
+            eq(`${event}: nor does taking it away`, after.cust.Name, "Initech");
+
+            heard = [];
+            const named = bound((f, name, cust) => {
+                f[`BlName_${event}`] = () => heard.push(cust.Name);
+            });
+            type(named.name, "Globex", event);
+            eq(`${event}: a handler named on the form is not refused, and hears it`,
+               heard.join(), "Globex");
+        }
+
+        const again = bound();
+        const other = new Customer({ Name: "Other", Balance: 1, Active: true });
+        again.f.Bind(other);
+        type(again.name, "Hooli");
+        eq("bound again, the value goes to the second record", other.Name, "Hooli");
+        eq("...and not to the first", again.cust.Name, "Acme");
+
+        const gone = bound((f, name) => name.On("LostFocus", () => name.Delete()));
+        type(gone.name, "Globex");
+        eq("a handler may take the control away", gone.cust.Name, "Globex");
+
+        const m = bound();
+        type(m.name, "");
+        check("a refused value is marked", m.name.Error.includes("required"), m.name.Error);
+        type(m.balance, "7");
+        eq("another field is taken", m.cust.Balance, 7);
+        check("...and the mark of the first stays", m.name.Error.includes("required"),
+              m.name.Error);
+        type(m.name, "Ok");
+        eq("until that field is right", m.name.Error, "");
+        type(m.name, "");
+        m.name.Text = "Set";
+        type(m.balance, "8");
+        eq("or the program writes another value over it", m.name.Error, "");
+        type(m.name, "");
+        m.f.Bind(m.cust);
+        eq("or the record is shown again", m.name.Error, "");
     }
 
     testDataBinding() {

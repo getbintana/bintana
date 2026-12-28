@@ -1610,6 +1610,8 @@ static bool install_globals(BtaApp *app)
     JS_SetPropertyStr(ctx, global, "formsHooks",
                       JS_NewCFunction(ctx, js_forms_hooks, "formsHooks", 1));
 
+    bta_bind_hook_install(ctx, global);
+
     r = bta_prelude_run(ctx, BTA_PRELUDE_FORMS);
     if (JS_IsException(r))
         bta_dump_error(ctx);

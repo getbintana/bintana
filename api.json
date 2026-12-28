@@ -3930,7 +3930,7 @@
           "Params": 1,
           "Signature": "(record)",
           "Returns": "",
-          "Doc": "shows a record on this form: every control that names a field is filled with it, and from then on the control gives its value back when the person is done with it",
+          "Doc": "shows a record on this form: every control that names a field is filled with it, and from then on the control gives its value back when the person is done with it. The value is in the record before the program's own handler for that event runs, whether it is an `On` or one named on the form",
           "Native": false
         },
         {
@@ -12713,7 +12713,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "",
-          "Doc": "the sentence of the last refusal on this control, or `\"\"`.  **Read-only**: the binding sets it and the program reads it -- what a person is told about it is the program's to decide -- and a setter would put a row for it in every property grid",
+          "Doc": "the sentence of the last refusal on this control, or `\"\"`. It stays while the control shows the value its field refused.  **Read-only**: the binding sets it and the program reads it -- what a person is told about it is the program's to decide -- and a setter would put a row for it in every property grid",
           "Native": false
         },
         {

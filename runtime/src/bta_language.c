@@ -841,6 +841,7 @@ void bta_close_hatches(JSContext *ctx)
     delete_named(ctx, global, "classOfName");
     delete_named(ctx, global, "strictSeal");
     delete_named(ctx, global, "formsHooks");
+    delete_named(ctx, global, "bindControl");   /* Form.Bind's, the same terms */
     /* rad.js's door to C, and what it hands forms.js: both are read by the
      * time the hatches close, and neither is a name a program should see. */
     delete_named(ctx, global, "preludeHooks");

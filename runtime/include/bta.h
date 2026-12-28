@@ -474,6 +474,9 @@ struct BtaWidget {
      * ordinary cycle that collects **because** `gc_mark` below reports it.
      */
     JSValue    handlers;
+    /* What `Form.Bind` listens to on this control, by event. Run before the
+     * program's own handler and never instead of it: see `emit_bound`. */
+    JSValue    bound;
     /* decimal boxes: the exact value.  The eighth note, and the one that is a
      * strong reference to *the value the control shows* -- see bta_decimal.c's
      * `bta_decimal_new` and the control's own note in bta_controls.c. */
@@ -1850,6 +1853,10 @@ void bta_strict_seal(JSContext *ctx, JSValueConst obj);
 /* The hook `rad.js` seals a Record with -- same mode, same silence. Not a
  * language name: it is captured by the prelude and deleted with the hatches. */
 void bta_strict_init(JSContext *ctx, JSValueConst global);
+
+/* Installs `bindControl(control, event, fn)`, the hatch `Form.Bind` captures
+ * and `bta_close_hatches` deletes. */
+void bta_bind_hook_install(JSContext *ctx, JSValueConst global);
 void bta_debug_start(JSContext *ctx);
 void bta_debug_stopping(JSContext *ctx, int code);
 /* A Task worker's context gets the debugger's hook; its stops name `name`. */

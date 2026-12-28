@@ -60,7 +60,8 @@ static const char meta_prelude_shim[] =
     "    savableValue()     { return true; },\n"
     "};\n"
     "class FormPart {}\n"
-    "function formsHooks() {}\n";
+    "function formsHooks() {}\n"
+    "function bindControl() {}\n";
 
 /* ------------------------------------------------------ what the rows reach */
 

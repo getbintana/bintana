@@ -864,6 +864,19 @@ Measured on 2026-11-11 with unixODBC 2.3.14, sqliteodbc 0.99991 and psqlODBC
   suffix are optional: a `DecimalBox` of money put the old value back when a person
   typed the amount without the `$`.
 
+## `Form.Bind`: the write-back is not an `On`
+
+- **`On` holds one function, so the runtime cannot use it for itself.** `Bind`
+  installed its write-back with `On`: a program's `On("LostFocus")` after it lost what
+  the person typed, one before it never ran, and a `<name>_LostFocus` on the form made
+  `Bind` throw. It has a slot of its own now (`BtaWidget.bound`, set through the
+  `bindControl` hatch) that the dispatch runs first (`emit_bound`). Something else
+  the runtime must hear on a control goes there, not in `On`.
+- **A refused value is not in the record, so `Validate()` cannot speak of it**: the
+  next field's write recomputed every mark from the record and cleared the one of a
+  `500` still on the screen. `state.refused` keeps it while the control shows that
+  same value; `Bind` starts with none.
+
 ## Settings: one bad value stopped every write
 
 - **The map is written whole, so a value it could not write stayed and took the rest

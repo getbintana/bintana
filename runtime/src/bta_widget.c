@@ -849,6 +849,55 @@ JSValue bta_emit_on(JSContext *ctx, JSValueConst form, const char *name,
  * frame, and a frame whose handler died halfway is a file of whatever had been
  * drawn by then, reported as a success. That was true here until this existed.
  */
+/*
+ * **What `Form.Bind` does with an event, before the program hears it.**
+ *
+ * The write-back used to be installed with `On`, and `On` replaces: a program
+ * with an `On("LostFocus")` of its own either lost what the person typed or
+ * never ran, by which of the two came last, and one with a `<name>_LostFocus`
+ * on the form had its `Bind` refused. The runtime's own listener is not one of
+ * the program's handlers, so it has a slot of its own and there is no pair.
+ *
+ * It answers nothing: the program's handler is the one an event that asks a
+ * question reads. A record's setter is the program's code and may take the
+ * control away, so **the caller holds the wrapper across this**.
+ */
+static void emit_bound(JSContext *ctx, BtaWidget *w, const char *event)
+{
+    JSValue fn = JS_GetPropertyStr(ctx, w->bound, event);
+
+    if (JS_IsFunction(ctx, fn)) {
+        BtaWidget *was   = current_form;
+        BtaWidget *owner = emit_form_of(w);
+
+        if (owner)
+            current_form = owner;
+        JSValue r = JS_Call(ctx, fn, JS_UNDEFINED, 0, NULL);
+        current_form = was;
+
+        if (JS_IsException(r))
+            bta_dump_error(ctx);
+        JS_FreeValue(ctx, r);
+        bta_drain_jobs(JS_GetRuntime(ctx));
+    }
+    JS_FreeValue(ctx, fn);
+}
+
+/* A control's event: the binding's half when it has one, then the program's. */
+static JSValue emit_widget(JSContext *ctx, BtaWidget *w, const char *event,
+                           int argc, JSValueConst *argv, bool *threw)
+{
+    if (!JS_IsObject(w->bound))
+        return emit_on(ctx, w, w->form, w->name, event, argc, argv, threw);
+
+    JSValue self = JS_DupValue(ctx, w->self);
+
+    emit_bound(ctx, w, event);
+    JSValue r = emit_on(ctx, w, w->form, w->name, event, argc, argv, threw);
+    JS_FreeValue(ctx, self);
+    return r;
+}
+
 bool bta_emit_ok(BtaWidget *w, const char *event, int argc, JSValueConst *argv)
 {
     if (!w)
@@ -862,7 +911,7 @@ bool bta_emit_ok(BtaWidget *w, const char *event, int argc, JSValueConst *argv)
     bool       threw = false;
 
     JS_FreeValue(ctx,
-                 emit_on(ctx, w, w->form, w->name, event, argc, argv, &threw));
+                 emit_widget(ctx, w, event, argc, argv, &threw));
     return !threw;
 }
 
@@ -891,7 +940,7 @@ JSValue bta_emit_answer(BtaWidget *w, const char *event, int argc,
     /* The same copy as `bta_emit_ok`: the handler may free `w`. */
     JSContext *ctx = w->ctx;
 
-    return emit_on(ctx, w, w->form, w->name, event, argc, argv, threw);
+    return emit_widget(ctx, w, event, argc, argv, threw);
 }
 
 /*
@@ -8723,6 +8772,35 @@ void bta_strict_init(JSContext *ctx, JSValueConst global)
                       JS_NewCFunction(ctx, js_strict_seal, "strictSeal", 1));
 }
 
+/* `Form.Bind`'s listener for one event of one control; again replaces. */
+static JSValue js_bind_control(JSContext *ctx, JSValueConst this_val,
+                               int argc, JSValueConst *argv)
+{
+    (void)this_val;
+    BtaWidget *w = argc > 0 ? bta_this(ctx, argv[0]) : NULL;
+
+    if (!w)
+        return JS_EXCEPTION;
+    if (argc < 3 || !JS_IsFunction(ctx, argv[2]))
+        return JS_ThrowTypeError(ctx, "bindControl(control, event, fn)");
+
+    const char *event = JS_ToCString(ctx, argv[1]);
+    if (!event)
+        return JS_EXCEPTION;
+    if (!JS_IsObject(w->bound))
+        w->bound = JS_NewObjectProto(ctx, JS_NULL);
+    int ok = JS_SetPropertyStr(ctx, w->bound, event, JS_DupValue(ctx, argv[2]));
+
+    JS_FreeCString(ctx, event);
+    return ok < 0 ? JS_EXCEPTION : JS_UNDEFINED;
+}
+
+void bta_bind_hook_install(JSContext *ctx, JSValueConst global)
+{
+    JS_SetPropertyStr(ctx, global, "bindControl",
+                      JS_NewCFunction(ctx, js_bind_control, "bindControl", 3));
+}
+
 static const JSCFunctionListEntry widget_props[] = {
     /* Name -> string
      *   how the form reaches it — `BtnSave` in the form's instance methods,
@@ -10827,6 +10905,7 @@ static void widget_finalizer(JSRuntime *rt, JSValue val)
     JS_FreeValueRT(rt, w->columns);
     JS_FreeValueRT(rt, w->painter);
     JS_FreeValueRT(rt, w->handlers);
+    JS_FreeValueRT(rt, w->bound);
     JS_FreeValueRT(rt, w->decimal);
 
     /* The window owns the stage that owns this; our reference is only what
@@ -10889,6 +10968,7 @@ static void widget_gc_mark(JSRuntime *rt, JSValueConst val, JS_MarkFunc *mark_fu
         JS_MarkValue(rt, w->painter, mark_func);
         JS_MarkValue(rt, w->decimal, mark_func);
         JS_MarkValue(rt, w->handlers, mark_func);
+        JS_MarkValue(rt, w->bound, mark_func);
     }
 }
 
@@ -11036,6 +11116,7 @@ static JSValue bta_ctor(JSContext *ctx, JSValueConst new_target,
     w->columns  = JS_UNDEFINED;
     w->painter  = JS_UNDEFINED;
     w->handlers = JS_UNDEFINED;
+    w->bound    = JS_UNDEFINED;
     JS_SetOpaque(obj, w);
 
     cls->build(w);
