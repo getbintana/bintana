@@ -26905,7 +26905,7 @@
               "Params": 0,
               "Signature": "()",
               "Returns": "",
-              "Doc": "the selected rows as tab-separated text, every column in declared order -- what a spreadsheet pastes -- put on the clipboard and answered. With a rectangle marked, that rectangle instead",
+              "Doc": "the selected rows as tab-separated text, every column in declared order -- what a spreadsheet pastes -- put on the clipboard and answered. With a rectangle marked, that rectangle instead, with the rows on screen alone",
               "Native": false
             },
             {
@@ -27022,7 +27022,7 @@
               "Params": -1,
               "Signature": "",
               "Returns": "",
-              "Doc": "every selected row, as an array of indices in order -- or, with a cell rectangle marked, the rows it covers",
+              "Doc": "every selected row, as an array of indices in order -- or, with a cell rectangle marked, the rows it covers on screen, in the order shown: one that `Filter` hides or that is in another group is not among them",
               "Native": false
             },
             {

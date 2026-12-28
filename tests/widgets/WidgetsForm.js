@@ -899,7 +899,7 @@ const TESTS = [
     /* Async: lib/datagrid, laid out and scrolled. */
     "DataGrid",
     /* Async: lib/datagrid grouped -- two trees folded alike. */
-    "DataGridGroups",
+    "DataGridGroups", "DataGridRange",
     /* Async: examples/sales' self-test, a child with no pointer. */
     "ExampleSales",
     /* Async: `bintana check` on a project whose classes hide a control's members. */
@@ -8599,6 +8599,44 @@ export class F extends Form {
 
         g.GroupBy = -1;
         eq("GroupBy -1 is a flat grid again", `${F.Cell(0, 0)} ${M.Count}`, `${g.Cell(0, 0)} 6`);
+        g.Delete();
+    }
+
+    /* A rectangle is of rows on screen: the ones the filter hides, or that
+     * belong to another group, are between its ends in the data and not in it. */
+    testDataGridRange() {
+        const g = new DataGrid();
+        g.Name = "RangeGrid";
+        this.Fixed1.Add(g);
+        g.Columns = [{ Title: "Client" }, { Title: "City" }];
+        let only = "";
+        g.On("Filter", (row) => !only || g.Cell(row, 1) === only);
+        g.AddRows([["ana", "Rosario"], ["beto", "Salta"], ["caro", "Rosario"], ["dani", "Salta"]]);
+        const said = () => `${g.Selection.join()} ${g.Copy().split("\n").join()}`;
+
+        g.SelectRange(0, 0, 2, 0);
+        eq("with every row shown the rectangle has them all", said(), "0,1,2 ana,beto,caro");
+
+        only = "Rosario";
+        g.Refilter();
+        eq("filtered, the row hidden inside it is not in it", said(), "0,2 ana,caro");
+        g.SelectRange(2, 0, 0, 0);
+        eq("...nor marked upwards", said(), "0,2 ana,caro");
+        only = "Salta";
+        g.Refilter();
+        eq("a filter that hides an end lets it go", g.Range, null);
+        only = "";
+        g.Refilter();
+
+        g.GroupBy = 1;
+        g.SelectRange(0, 0, 2, 0);
+        eq("grouped, the row of another group is not in it", said(), "0,2 ana,caro");
+        g.SelectRange(0, 0, 1, 0);
+        eq("across two groups, the rows in the order shown", said(), "0,2,1 ana,caro,beto");
+        const key = g.groups.find((x) => x.value === "Salta").key;
+        g.MainView.CollapseNode(key);
+        g.MainView.Emit("NodeToggle", key, false);      /* what a click on the arrow raises */
+        eq("a group folded over an end lets it go", g.Range, null);
         g.Delete();
     }
 
