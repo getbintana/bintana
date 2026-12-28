@@ -297,7 +297,7 @@ static JSValue expander_set_text(JSContext *ctx, JSValueConst this_val,
     if (!w)
         return JS_EXCEPTION;
 
-    const char *s = JS_ToCString(ctx, val);
+    const char *s = bta_to_text(ctx, val, "Text");
     if (!s)
         return JS_EXCEPTION;
 
@@ -375,7 +375,7 @@ static JSValue frame_set_text(JSContext *ctx, JSValueConst this_val, JSValueCons
     if (!w)
         return JS_EXCEPTION;
 
-    const char *s = JS_ToCString(ctx, val);
+    const char *s = bta_to_text(ctx, val, "Text");
     if (!s)
         return JS_EXCEPTION;
     gtk_frame_set_label(GTK_FRAME(w->gtk), *s ? s : NULL);

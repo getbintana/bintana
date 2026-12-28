@@ -477,7 +477,7 @@ static bool tree_text(JSContext *ctx, int argc, JSValueConst *argv, int i,
     *out = NULL;
     if (i >= argc || JS_IsUndefined(argv[i]) || JS_IsNull(argv[i]))
         return true;
-    *out = JS_ToCString(ctx, argv[i]);
+    *out = bta_to_text(ctx, argv[i], "Add");
     return *out != NULL;
 }
 
@@ -515,8 +515,13 @@ static JSValue tree_add(JSContext *ctx, JSValueConst this_val,
         return e;
     }
 
-    const char *icon   = argc > 3 && JS_IsString(argv[3])
-                             ? JS_ToCString(ctx, argv[3]) : NULL;
+    const char *icon = NULL;
+    if (!tree_text(ctx, argc, argv, 3, &icon)) {
+        JS_FreeCString(ctx, key);
+        JS_FreeCString(ctx, text);
+        JS_FreeCString(ctx, parent);
+        return JS_EXCEPTION;
+    }
 
     GListStore *into = tree_roots(w);
     if (parent && *parent) {
@@ -684,7 +689,7 @@ static JSValue tree_set_one(JSContext *ctx, JSValueConst this_val,
     }
     JS_FreeCString(ctx, key);
 
-    const char *value = JS_ToCString(ctx, argv[1]);
+    const char *value = bta_to_text(ctx, argv[1], who);
     if (!value)
         return JS_EXCEPTION;
 
@@ -747,7 +752,7 @@ static JSValue tree_set_key(JSContext *ctx, JSValueConst this_val, JSValueConst 
     if (!w)
         return JS_EXCEPTION;
 
-    const char *key = JS_ToCString(ctx, val);
+    const char *key = bta_to_text(ctx, val, "Key");
     if (!key)
         return JS_EXCEPTION;
 

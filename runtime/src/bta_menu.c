@@ -664,7 +664,7 @@ static JSValue menuitem_set_items(JSContext *ctx, JSValueConst this_val,
     char **labels = g_new0(char *, n + 1);
     for (uint32_t i = 0; i < n; i++) {
         JSValue     e = JS_GetPropertyUint32(ctx, val, i);
-        const char *s = JS_ToCString(ctx, e);
+        const char *s = bta_to_text(ctx, e, "Items");
 
         if (!s) {
             JS_FreeValue(ctx, e);

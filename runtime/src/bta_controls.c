@@ -571,7 +571,7 @@ static JSValue form_set_icon(JSContext *ctx, JSValueConst this_val, JSValueConst
     if (!w)
         return JS_EXCEPTION;
 
-    const char *s = JS_ToCString(ctx, val);
+    const char *s = bta_to_text(ctx, val, "Icon");
     if (!s)
         return JS_EXCEPTION;
 
@@ -598,7 +598,7 @@ static JSValue form_set_text(JSContext *ctx, JSValueConst this_val, JSValueConst
     if (!w)
         return JS_EXCEPTION;
 
-    const char *s = JS_ToCString(ctx, val);
+    const char *s = bta_to_text(ctx, val, "Text");
     if (!s)
         return JS_EXCEPTION;
     gtk_window_set_title(GTK_WINDOW(w->gtk), s);
@@ -2128,7 +2128,7 @@ static JSValue label_set_text(JSContext *ctx, JSValueConst this_val, JSValueCons
     if (!w)
         return JS_EXCEPTION;
 
-    const char *s = JS_ToCString(ctx, val);
+    const char *s = bta_to_text(ctx, val, "Text");
     if (!s)
         return JS_EXCEPTION;
 
@@ -2923,13 +2923,13 @@ static JSValue button_set_ellipsize(JSContext *ctx, JSValueConst this_val, JSVal
 }
 
 static JSValue button_store(JSContext *ctx, JSValueConst this_val,
-                            JSValueConst val, const char *key)
+                            JSValueConst val, const char *key, const char *name)
 {
     BtaWidget *w = bta_this(ctx, this_val);
     if (!w)
         return JS_EXCEPTION;
 
-    const char *s = JS_ToCString(ctx, val);
+    const char *s = bta_to_text(ctx, val, name);
     if (!s)
         return JS_EXCEPTION;
 
@@ -2942,7 +2942,7 @@ static JSValue button_store(JSContext *ctx, JSValueConst this_val,
 
 static JSValue button_set_text(JSContext *ctx, JSValueConst this_val, JSValueConst val)
 {
-    return button_store(ctx, this_val, val, BTN_TEXT_KEY);
+    return button_store(ctx, this_val, val, BTN_TEXT_KEY, "Text");
 }
 
 static JSValue button_get_icon(JSContext *ctx, JSValueConst this_val)
@@ -2955,7 +2955,7 @@ static JSValue button_get_icon(JSContext *ctx, JSValueConst this_val)
 
 static JSValue button_set_icon(JSContext *ctx, JSValueConst this_val, JSValueConst val)
 {
-    return button_store(ctx, this_val, val, BTN_ICON_KEY);
+    return button_store(ctx, this_val, val, BTN_ICON_KEY, "Icon");
 }
 
 /* Presses the button from code: same signal, same handler, same as a user
@@ -3256,7 +3256,7 @@ static JSValue textbox_set_icon(JSContext *ctx, JSValueConst this_val,
     if (!w)
         return JS_EXCEPTION;
 
-    const char *name = JS_ToCString(ctx, val);
+    const char *name = bta_to_text(ctx, val, "Icon");
     if (!name)
         return JS_EXCEPTION;
 
@@ -3287,7 +3287,7 @@ static JSValue textbox_set_text(JSContext *ctx, JSValueConst this_val, JSValueCo
     if (!w)
         return JS_EXCEPTION;
 
-    const char *s = JS_ToCString(ctx, val);
+    const char *s = bta_to_text(ctx, val, "Text");
     if (!s)
         return JS_EXCEPTION;
 
@@ -3329,7 +3329,7 @@ static JSValue textbox_set_mask(JSContext *ctx, JSValueConst this_val, JSValueCo
     if (!w)
         return JS_EXCEPTION;
 
-    const char *mask = JS_ToCString(ctx, val);
+    const char *mask = bta_to_text(ctx, val, "Mask");
     if (!mask)
         return JS_EXCEPTION;
 
@@ -3385,7 +3385,7 @@ static JSValue textbox_set_placeholder(JSContext *ctx, JSValueConst this_val,
     if (!w)
         return JS_EXCEPTION;
 
-    const char *s = JS_ToCString(ctx, val);
+    const char *s = bta_to_text(ctx, val, "Placeholder");
     if (!s)
         return JS_EXCEPTION;
 
@@ -3776,7 +3776,7 @@ static JSValue textbox_insert(JSContext *ctx, JSValueConst this_val,
     if (argc < 1 || JS_IsUndefined(argv[0]) || JS_IsNull(argv[0]))
         return JS_ThrowTypeError(ctx, "Insert(text) needs the text");
 
-    const char *s = JS_ToCString(ctx, argv[0]);
+    const char *s = bta_to_text(ctx, argv[0], "Insert");
     if (!s)
         return JS_EXCEPTION;
 
@@ -4080,7 +4080,7 @@ static JSValue radio_set_group(JSContext *ctx, JSValueConst this_val,
     if (!w)
         return JS_EXCEPTION;
 
-    const char *group = JS_ToCString(ctx, val);
+    const char *group = bta_to_text(ctx, val, "Group");
     if (!group)
         return JS_EXCEPTION;
 
@@ -4133,7 +4133,7 @@ static JSValue check_set_text(JSContext *ctx, JSValueConst this_val, JSValueCons
     if (!w)
         return JS_EXCEPTION;
 
-    const char *s = JS_ToCString(ctx, val);
+    const char *s = bta_to_text(ctx, val, "Text");
     if (!s)
         return JS_EXCEPTION;
     gtk_check_button_set_label(GTK_CHECK_BUTTON(w->gtk), s);
@@ -4604,7 +4604,7 @@ static JSValue listbox_set_items(JSContext *ctx, JSValueConst this_val, JSValueC
     GPtrArray *keep = g_ptr_array_new();
     for (uint32_t i = 0; i < n; i++) {
         JSValue     e = JS_GetPropertyUint32(ctx, val, i);
-        const char *s = JS_ToCString(ctx, e);
+        const char *s = bta_to_text(ctx, e, "Items");
 
         if (!s) {
             JS_FreeValue(ctx, e);
@@ -4861,13 +4861,13 @@ static JSValue listbox_add(JSContext *ctx, JSValueConst this_val,
     if (argc < 1 || JS_IsUndefined(argv[0]) || JS_IsNull(argv[0]))
         return JS_ThrowTypeError(ctx, "Add(text, [key]) needs the text");
 
-    const char *s = JS_ToCString(ctx, argv[0]);
+    const char *s = bta_to_text(ctx, argv[0], "Add");
     if (!s)
         return JS_EXCEPTION;
 
     const char *key = NULL;
     if (argc > 1 && !JS_IsUndefined(argv[1]) && !JS_IsNull(argv[1])) {
-        key = JS_ToCString(ctx, argv[1]);
+        key = bta_to_text(ctx, argv[1], "Add");
         if (!key) {
             JS_FreeCString(ctx, s);
             return JS_EXCEPTION;
@@ -4918,7 +4918,7 @@ static JSValue listbox_set_key(JSContext *ctx, JSValueConst this_val,
     if (!w)
         return JS_EXCEPTION;
 
-    const char *key = JS_ToCString(ctx, val);
+    const char *key = bta_to_text(ctx, val, "Key");
     if (!key)
         return JS_EXCEPTION;
 
@@ -5021,7 +5021,7 @@ static JSValue listbox_set_text(JSContext *ctx, JSValueConst this_val,
 
     if (JS_IsUndefined(argv[1]) || JS_IsNull(argv[1]))
         return JS_ThrowTypeError(ctx, "SetText(index, text) needs the text");
-    const char *s = JS_ToCString(ctx, argv[1]);
+    const char *s = bta_to_text(ctx, argv[1], "SetText");
     if (!s)
         return JS_EXCEPTION;
 
@@ -5439,7 +5439,7 @@ static JSValue combo_set_items(JSContext *ctx, JSValueConst this_val, JSValueCon
         strv[0] = g_strdup("");
     for (uint32_t i = 0; i < n; i++) {
         JSValue     e = JS_GetPropertyUint32(ctx, val, i);
-        const char *s = JS_ToCString(ctx, e);
+        const char *s = bta_to_text(ctx, e, "Items");
 
         if (!s) {
             JS_FreeValue(ctx, e);
@@ -5525,7 +5525,7 @@ static JSValue combo_set_text(JSContext *ctx, JSValueConst this_val, JSValueCons
     if (!w)
         return JS_EXCEPTION;
 
-    const char *s = JS_ToCString(ctx, val);
+    const char *s = bta_to_text(ctx, val, "Text");
     if (!s)
         return JS_EXCEPTION;
 
@@ -5597,13 +5597,13 @@ static JSValue combo_add(JSContext *ctx, JSValueConst this_val,
     if (argc < 1 || JS_IsUndefined(argv[0]) || JS_IsNull(argv[0]))
         return JS_ThrowTypeError(ctx, "Add(text, [key]) needs the text");
 
-    const char *s = JS_ToCString(ctx, argv[0]);
+    const char *s = bta_to_text(ctx, argv[0], "Add");
     if (!s)
         return JS_EXCEPTION;
 
     const char *key = NULL;
     if (argc > 1 && !JS_IsUndefined(argv[1]) && !JS_IsNull(argv[1])) {
-        key = JS_ToCString(ctx, argv[1]);
+        key = bta_to_text(ctx, argv[1], "Add");
         if (!key) {
             JS_FreeCString(ctx, s);
             return JS_EXCEPTION;
@@ -5645,7 +5645,7 @@ static JSValue combo_set_key(JSContext *ctx, JSValueConst this_val,
     if (!w)
         return JS_EXCEPTION;
 
-    const char *key = JS_ToCString(ctx, val);
+    const char *key = bta_to_text(ctx, val, "Key");
     if (!key)
         return JS_EXCEPTION;
 
@@ -5748,7 +5748,7 @@ static JSValue combo_set_row_text(JSContext *ctx, JSValueConst this_val,
 
     if (JS_IsUndefined(argv[1]) || JS_IsNull(argv[1]))
         return JS_ThrowTypeError(ctx, "SetText(index, text) needs the text");
-    const char *s = JS_ToCString(ctx, argv[1]);
+    const char *s = bta_to_text(ctx, argv[1], "SetText");
     if (!s)
         return JS_EXCEPTION;
 
@@ -7674,7 +7674,7 @@ static JSValue link_set(JSContext *ctx, JSValueConst this_val,
     if (!w)
         return JS_EXCEPTION;
 
-    const char *s = JS_ToCString(ctx, val);
+    const char *s = bta_to_text(ctx, val, magic == LINK_TEXT ? "Text" : "Uri");
     if (!s)
         return JS_EXCEPTION;
 
@@ -8093,7 +8093,7 @@ static JSValue prog_set_text(JSContext *ctx, JSValueConst this_val,
     if (!w)
         return JS_EXCEPTION;
 
-    const char *t = JS_ToCString(ctx, val);
+    const char *t = bta_to_text(ctx, val, "Text");
     if (!t)
         return JS_EXCEPTION;
 
@@ -8405,7 +8405,7 @@ static JSValue slider_mark(JSContext *ctx, JSValueConst this_val,
 
     const char *text = NULL;
     if (argc > 1 && !JS_IsUndefined(argv[1]) && !JS_IsNull(argv[1])) {
-        text = JS_ToCString(ctx, argv[1]);
+        text = bta_to_text(ctx, argv[1], "Mark");
         if (!text)
             return JS_EXCEPTION;
     }
@@ -8794,7 +8794,7 @@ static JSValue date_set_value(JSContext *ctx, JSValueConst this_val,
     if (!w)
         return JS_EXCEPTION;
 
-    const char *s = JS_ToCString(ctx, val);
+    const char *s = bta_to_text(ctx, val, "Value");
     if (!s)
         return JS_EXCEPTION;
 
@@ -8884,7 +8884,7 @@ static JSValue date_set_format(JSContext *ctx, JSValueConst this_val,
     if (!w)
         return JS_EXCEPTION;
 
-    const char *f = JS_ToCString(ctx, val);
+    const char *f = bta_to_text(ctx, val, "Format");
     if (!f)
         return JS_EXCEPTION;
 
@@ -8910,7 +8910,7 @@ static JSValue date_set_placeholder(JSContext *ctx, JSValueConst this_val,
     if (!w)
         return JS_EXCEPTION;
 
-    const char *t = JS_ToCString(ctx, val);
+    const char *t = bta_to_text(ctx, val, "Placeholder");
     if (!t)
         return JS_EXCEPTION;
 
@@ -9455,7 +9455,7 @@ static JSValue fontbtn_set_value(JSContext *ctx, JSValueConst this_val,
     if (!w)
         return JS_EXCEPTION;
 
-    const char *s = JS_ToCString(ctx, val);
+    const char *s = bta_to_text(ctx, val, "Value");
     if (!s)
         return JS_EXCEPTION;
 

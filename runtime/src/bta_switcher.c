@@ -322,7 +322,7 @@ static JSValue switcher_set_tabs(JSContext *ctx, JSValueConst this_val,
     GPtrArray *keep = g_ptr_array_new();
     for (uint32_t i = 0; i < n; i++) {
         JSValue     e = JS_GetPropertyUint32(ctx, val, i);
-        const char *s = JS_ToCString(ctx, e);
+        const char *s = bta_to_text(ctx, e, "Tabs");
 
         if (!s) {
             JS_FreeValue(ctx, e);
@@ -475,7 +475,7 @@ static JSValue switcher_append(JSContext *ctx, JSValueConst this_val,
      * side owns -- which is the shape of a wrapper collected under GTK's feet. */
     const char *name = NULL;
     if (argc >= 2 && !JS_IsUndefined(argv[1]) && !JS_IsNull(argv[1])) {
-        name = JS_ToCString(ctx, argv[1]);
+        name = bta_to_text(ctx, argv[1], "Append");
         if (!name)
             return JS_EXCEPTION;
     }

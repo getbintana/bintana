@@ -830,7 +830,7 @@ const TESTS = [
      * the note below. */
     "DefaultButton", "ActivatesDefault", "Direction", "TabOrder", "Completion", "EventNames", "WindowState", "Frameless", "FormMargin", "HideOnClose", "Remember", "FormKeepalive", "PointerEvents", "On", "Field", "Separator",     "TableView", "TableBatch", "TableTree", "TableTreeColumn", "TableTreeMulti", "TableReorder", "TableOnDemand", "TableFilter", "TableFilterAsks", "TableSort", "TableHeaderMenu", "TableColumnVisible", "TableGeometry", "TableEditors", "TableCell", "TableCellHow", "TableIcon", "TableProse",
     "Arrangement", "Orientation", "Boxes", "Stacking", "Splits",
-    "Expand", "Spacing", "Designing", "CurrentDeclared", "TabsNamesWhatIsThere", "IndexNotThere", "SelectWhenEmptied", "ObjectKeys", "IconKept", "NotebookSwitch", "NotebookSwitchClick", "IndexPending", "PageAt", "Scrolling", "FollowFocus", "FillScroll", "FileInfo", "FileWatch", "DesktopShortcut", "Bitmap", "Picture", "Media", "MediaAttach", "MediaStoppedEarly", "SmallOnes", "PropertyGrid", "Scrollbars", "Expander", "FlowHeight", "SourceEditor", "Format", "Diagnostics", "TextEditor", "Spell", "Grammar", "EditorScroll", "CursorBounds", "EditorAlignment", "PositionAt", "EditorMarks", "Allocated", "Capture", "ClientBounds", "EditorReveal", "Search", "Tree", "TreeIcons", "TreeExpand", "TreeKeys", "TreeFill", "RowRepaints", "ListsFilled",
+    "Expand", "Spacing", "Designing", "CurrentDeclared", "TabsNamesWhatIsThere", "IndexNotThere", "SelectWhenEmptied", "ObjectKeys", "TextValues", "IconKept", "NotebookSwitch", "NotebookSwitchClick", "IndexPending", "PageAt", "Scrolling", "FollowFocus", "FillScroll", "FileInfo", "FileWatch", "DesktopShortcut", "Bitmap", "Picture", "Media", "MediaAttach", "MediaStoppedEarly", "SmallOnes", "PropertyGrid", "Scrollbars", "Expander", "FlowHeight", "SourceEditor", "Format", "Diagnostics", "TextEditor", "Spell", "Grammar", "EditorScroll", "CursorBounds", "EditorAlignment", "PositionAt", "EditorMarks", "Allocated", "Capture", "ClientBounds", "EditorReveal", "Search", "Tree", "TreeIcons", "TreeExpand", "TreeKeys", "TreeFill", "RowRepaints", "ListsFilled",
     "CloseVeto",
     "ContextMenu", "ChangeInside", "Combo", "Spin", "Focus", "Cursor", "Theme", "ThemeWindows", "ThemeForced", "LoadQuiet", "WindowEvents", "MouseCancel", "LongPress", "Gestures", "Record", "Nested", "Database", "DatabaseCursor", "DatabaseOdbc", "Action", "Groups",
     "Toggle", "Switch", "Progress", "Slider", "DecimalBox", "DecimalBoxShown", "SpinEnter", "Date", "Calendar", "Drawing", "PrintPreview", "Pdf", "Metrics", "Library", "Plugin", "ListMulti", "MenuState", "MenuVisible", "HandlerRemakes",
@@ -18990,6 +18990,92 @@ wait $child; echo "child=$?"
                names(panel.Children[panel.Children.length - 1]), `A|${none(2)}`);
             panel.Delete();
         }
+    }
+
+    /* --- What is a text ------------------------------------------------------
+     *
+     * `Label.Text = row.phone` with a NULL in the database showed the word "null",
+     * and a TextBox handed it back to be saved. Every property that holds a text,
+     * asked of the class so that a new one is here without being written down:
+     * null is "", and undefined, a list, a function and a plain object are
+     * refused with what was there left as it was.
+     */
+    testTextValues() {
+        const words = ["undefined", "null", "[object Object]", "1,2", "() => 1"];
+        const wrong = [undefined, {}, [1, 2], () => 1];
+        let   asked = 0;
+
+        for (const type of ["Label", "TextBox", "TextEditor", "SourceEditor", "Button", "ToggleButton",
+                            "LinkButton", "CheckButton", "ListBox", "ComboBox", "DecimalBox", "ProgressBar",
+                            "DatePicker", "ColorButton", "FontButton", "Picture", "Frame", "Expander",
+                            "TreeView", "TableView"]) {
+            const fresh = Widget.New(type);
+            for (const p of Widget.PropertyNames(type)) {
+                if (typeof fresh[p] !== "string") continue;
+                asked++;
+                const bad = [];
+                for (const v of [null, ...wrong]) {
+                    const w = Widget.New(type);
+                    const was = w[p];
+                    let refused = false;
+                    try { w[p] = v; } catch (e) { refused = true; }
+                    if (words.includes(w[p])) bad.push(w[p]);
+                    if (refused && w[p] !== was) bad.push(`changed to ${w[p]}`);
+                }
+                eq(`${type}.${p} holds no word for a value that is not a text`, bad.join(), "");
+            }
+        }
+        check("every text property was asked", asked > 150, String(asked));
+
+        const lbl = new Label();
+        lbl.Text = "was";
+        lbl.Text = null;
+        eq("null is no text", lbl.Text, "");
+        lbl.Text = 5;
+        eq("a number is its digits", lbl.Text, "5");
+        lbl.Text = new Decimal("1.50");
+        eq("a Decimal is its text", lbl.Text, "1.50");
+        lbl.Text = new Error("why");
+        eq("...and so is any object with one of its own", lbl.Text, "Error: why");
+        class Money { toString() { return "$ 3"; } }
+        lbl.Text = new Money();
+        eq("...a program's class too", lbl.Text, "$ 3");
+        for (const [v, said] of [[undefined, "undefined"], [{}, "an object"], [[1], "a list"], [() => 1, "a function"]]) {
+            let why = "";
+            try { lbl.Text = v; } catch (e) { why = `${e.name}: ${e.message}`; }
+            eq(`${said} is refused by name`, why, `TypeError: Text: ${said} is not a text`);
+        }
+        eq("...and the text stays", lbl.Text, "$ 3");
+
+        /* The rows and the cells, which hold the same values. */
+        const list = new ListBox(), combo = new ComboBox(), table = new TableView(), tree = new TreeView();
+        for (const w of [list, combo]) {
+            w.Items = ["a", null];
+            eq("a null row is an empty one", w.Items.join("|"), "a|");
+            throws("...an undefined one is refused", () => { w.Items = ["b", undefined]; });
+            eq("...with the list as it was", w.Items.join("|"), "a|");
+        }
+        table.Columns = [{ Text: "Name" }, { Text: "Phone" }];
+        table.Add(["Ana", null]);
+        eq("a NULL is an empty cell", table.Row(0).join("|"), "Ana|");
+        throws("an undefined cell is refused", () => table.Add(["Bea", undefined]));
+        throws("...in a batch too", () => table.AddRows([["Bea", undefined]]));
+        eq("...and adds no row", table.Count, 1);
+        table.SetCell(0, 1, "555");
+        throws("SetCell refuses it", () => table.SetCell(0, 1, undefined));
+        eq("...leaving the cell", table.Row(0).join("|"), "Ana|555");
+        table.SetCell(0, 1, null);
+        eq("...and null empties it", table.Row(0).join("|"), "Ana|");
+        tree.Add("k", "Text");
+        throws("a node's text", () => tree.SetText("k", undefined));
+        throws("...and its icon, which was ignored", () => tree.Add("j", "J", null, {}));
+        tree.Add("j", "J");
+        check("...with no node left behind", true);
+
+        const doc = Xml.Parse("<a>x</a>").Root;
+        doc.Text = null;
+        eq("an element emptied with null", doc.Text, "");
+        throws("...and not with undefined", () => { doc.Text = undefined; });
     }
 
     /* --- The keys of an object a property takes ------------------------------

@@ -155,6 +155,51 @@ int bta_chars_at_position(const char *s, int line, int column)
     }
 }
 
+/* Whether an object has a text of its own: a `toString` that is not the one every
+ * object is born with, whose "[object Object]" is nobody's text. */
+static bool has_text(JSContext *ctx, JSValueConst val)
+{
+    JSValue plain = JS_NewObject(ctx);
+    JSValue its   = JS_GetPropertyStr(ctx, val, "toString");
+    JSValue born  = JS_GetPropertyStr(ctx, plain, "toString");
+    bool    own   = JS_IsFunction(ctx, its) && !JS_IsStrictEqual(ctx, its, born);
+
+    if (JS_IsException(its))
+        JS_FreeValue(ctx, JS_GetException(ctx));
+    JS_FreeValue(ctx, its);
+    JS_FreeValue(ctx, born);
+    JS_FreeValue(ctx, plain);
+    return own;
+}
+
+const char *bta_to_text_len(JSContext *ctx, size_t *len, JSValueConst val,
+                            const char *name)
+{
+    if (JS_IsNull(val)) {
+        JSValue     none = JS_NewString(ctx, "");
+        const char *s    = JS_ToCStringLen(ctx, len, none);
+
+        JS_FreeValue(ctx, none);
+        return s;
+    }
+
+    const char *what = JS_IsUndefined(val)        ? "undefined"
+                     : !JS_IsObject(val)          ? NULL
+                     : JS_IsArray(val)            ? "a list"
+                     : JS_IsFunction(ctx, val)    ? "a function"
+                     : !has_text(ctx, val)        ? "an object" : NULL;
+    if (what) {
+        JS_ThrowTypeError(ctx, "%s: %s is not a text", name, what);
+        return NULL;
+    }
+    return JS_ToCStringLen(ctx, len, val);
+}
+
+const char *bta_to_text(JSContext *ctx, JSValueConst val, const char *name)
+{
+    return bta_to_text_len(ctx, NULL, val, name);
+}
+
 bool bta_to_number(JSContext *ctx, JSValueConst val, const char *name, double *out)
 {
     double n;

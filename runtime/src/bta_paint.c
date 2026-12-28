@@ -474,7 +474,7 @@ static JSValue painter_set_color(JSContext *ctx, JSValueConst this_val,
     if (!p)
         return JS_EXCEPTION;
 
-    const char *s = JS_ToCString(ctx, val);
+    const char *s = bta_to_text(ctx, val, "Color");
     if (!s)
         return JS_EXCEPTION;
 
@@ -967,7 +967,7 @@ static JSValue painter_set_font(JSContext *ctx, JSValueConst this_val,
     if (!p)
         return JS_EXCEPTION;
 
-    const char *s = JS_ToCString(ctx, val);
+    const char *s = bta_to_text(ctx, val, "Font");
     if (!s)
         return JS_EXCEPTION;
 

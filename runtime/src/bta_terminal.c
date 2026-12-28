@@ -364,7 +364,7 @@ static JSValue term_set_link_pattern(JSContext *ctx, JSValueConst this_val,
     if (!w)
         return JS_EXCEPTION;
 
-    const char *pattern = JS_ToCString(ctx, val);
+    const char *pattern = bta_to_text(ctx, val, "LinkPattern");
     if (!pattern)
         return JS_EXCEPTION;
 

@@ -3640,7 +3640,7 @@ static void cell_of(BtaWidget *w, BtaTableRow *row, guint col,
         bool        no_i = JS_IsUndefined(iv) || JS_IsNull(iv);
         bool        no_u = JS_IsUndefined(uv) || JS_IsNull(uv);
         bool        no_s = JS_IsUndefined(sv) || JS_IsNull(sv);
-        const char *ts = no_t ? NULL : JS_ToCString(ctx, tv);
+        const char *ts = no_t ? NULL : bta_to_text(ctx, tv, "Data");
         const char *is = no_i ? NULL : JS_ToCString(ctx, iv);
         const char *us = no_u ? NULL : JS_ToCString(ctx, uv);
         const char *ss = no_s ? NULL : JS_ToCString(ctx, sv);
@@ -4209,7 +4209,7 @@ static JSValue table_set_icon(JSContext *ctx, JSValueConst this_val,
     }
     /* Converted before anything is touched: a value whose conversion throws
      * leaves the row as it was and the exception reported, not pending. */
-    const char *s = JS_ToCString(ctx, argv[2]);
+    const char *s = bta_to_text(ctx, argv[2], "SetIcon");
     if (!s) {
         g_object_unref(row);
         return JS_EXCEPTION;
@@ -6199,7 +6199,7 @@ static bool table_fill_cells(JSContext *ctx, BtaTableRow *row, JSValueConst valu
 
         for (uint32_t i = 0; i < n; i++) {
             JSValue     v = JS_GetPropertyUint32(ctx, values, i);
-            const char *s = JS_ToCString(ctx, v);
+            const char *s = bta_to_text(ctx, v, "Add");
 
             if (!s) {
                 JS_FreeValue(ctx, v);
@@ -6212,7 +6212,7 @@ static bool table_fill_cells(JSContext *ctx, BtaTableRow *row, JSValueConst valu
         return true;
     }
 
-    const char *s = JS_ToCString(ctx, values);
+    const char *s = bta_to_text(ctx, values, "Add");
     if (!s)
         return false;
     g_ptr_array_add(row->cells, g_strdup(s));
@@ -7407,7 +7407,7 @@ static JSValue table_set_cell(JSContext *ctx, JSValueConst this_val,
     }
     /* Converted before anything is touched: a value whose conversion throws
      * leaves the row as it was and the exception reported, not pending. */
-    const char *s = JS_ToCString(ctx, argv[2]);
+    const char *s = bta_to_text(ctx, argv[2], "SetCell");
     if (!s) {
         g_object_unref(row);
         return JS_EXCEPTION;
@@ -7886,7 +7886,7 @@ static JSValue table_set_key(JSContext *ctx, JSValueConst this_val,
     if (!table_state(w)->tree)
         return table_not_a_tree(ctx, "Key");
 
-    const char *key = JS_ToCString(ctx, val);
+    const char *key = bta_to_text(ctx, val, "Key");
     if (!key)
         return JS_EXCEPTION;
 

@@ -314,6 +314,8 @@ Each of these was paid for; the evidence is in the linked file.
 
 **Arguments, numbers and refusals** ([`runtime.md`](docs/agents/runtime.md)):
 
+- A text a program assigns goes through `bta_to_text`, never `JS_ToCString`
+  (which writes the words "undefined", "null" and "[object Object]").
 - Numbers from JS go through `bta_to_number`/`bta_to_int`, never a bare
   `JS_ToInt32` (which turns anything into 0); paths through `bta_file_path`,
   never `JS_ToCString` (which turns `undefined` into `./undefined`).

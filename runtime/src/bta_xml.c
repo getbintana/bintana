@@ -920,7 +920,7 @@ static JSValue xml_node_set_text(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
 
     size_t      len = 0;
-    const char *s   = JS_ToCStringLen(ctx, &len, val);
+    const char *s   = bta_to_text_len(ctx, &len, val, "Text");
     if (!s)
         return JS_EXCEPTION;
     if (!xml_text_ok(ctx, s, len, "Text")) {

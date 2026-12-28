@@ -955,6 +955,18 @@ caller.
   starts with and what `Resize(w)` carries for the height). The range check is
   in the setters rather than the layout because a clamp there would make a
   property read back something the program did not write.
+- **Every setter that holds a text goes through `bta_to_text`, and must.**
+  `JS_ToCString` converts anything: `TxtPhone.Text = row.phone` with a NULL in the
+  database showed the word `null`, read back as four letters and was saved as
+  them, and a misspelt field showed `undefined` with no error. Sixty places did
+  it: captions, tooltips, icons, names, fonts, media addresses, a list's `Items`,
+  a tab strip's `Tabs`, a table's cells, a node's text, an XML element's `Text`.
+  `null` is `""`; `undefined`, a list, a function and an object with no
+  `toString` of its own are refused (an `Error`, a `Decimal` and a program's class
+  that writes one are their text). A setter that takes `undefined` to mean "none"
+  and says so (`SpellLanguage`, `Picture.File`, `DataField`, `BaseUrl`) still
+  does. `tests/widgets`' `TextValues` asks the classes for their text
+  properties, so a new one is held to it without being listed.
 - **Every numeric setter goes through `bta_to_number` / `bta_to_int`, and must.**
   `JS_ToInt32` cannot fail: ToNumber of a string that is not a number is NaN and
   ToInt32(NaN) is 0, so a setter that converts its own value silently accepts

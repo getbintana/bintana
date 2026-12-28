@@ -1009,7 +1009,7 @@ static JSValue w_set_name(JSContext *ctx, JSValueConst this_val, JSValueConst va
     if (!w)
         return JS_EXCEPTION;
 
-    const char *s = JS_ToCString(ctx, val);
+    const char *s = bta_to_text(ctx, val, "Name");
     if (!s)
         return JS_EXCEPTION;
 
@@ -1922,7 +1922,7 @@ static JSValue w_set_style(JSContext *ctx, JSValueConst this_val, JSValueConst v
     if (!w)
         return JS_EXCEPTION;
 
-    const char *s = JS_ToCString(ctx, val);
+    const char *s = bta_to_text(ctx, val, "Style");
     if (!s)
         return JS_EXCEPTION;
 
@@ -2236,7 +2236,7 @@ static JSValue w_set_font(JSContext *ctx, JSValueConst this_val, JSValueConst va
     if (!w)
         return JS_EXCEPTION;
 
-    const char *s = JS_ToCString(ctx, val);
+    const char *s = bta_to_text(ctx, val, "Font");
     if (!s)
         return JS_EXCEPTION;
 
@@ -2442,7 +2442,7 @@ static JSValue w_set_shadow(JSContext *ctx, JSValueConst this_val, JSValueConst 
     if (!w)
         return JS_EXCEPTION;
 
-    const char *s = JS_ToCString(ctx, val);
+    const char *s = bta_to_text(ctx, val, "Shadow");
     if (!s)
         return JS_EXCEPTION;
 
@@ -2531,7 +2531,7 @@ static JSValue w_set_color(JSContext *ctx, JSValueConst this_val,
     if (!w)
         return JS_EXCEPTION;
 
-    const char *s = JS_ToCString(ctx, val);
+    const char *s = bta_to_text(ctx, val, magic == COLOR_BG ? "Background" : "Foreground");
     if (!s)
         return JS_EXCEPTION;
 
@@ -6900,7 +6900,7 @@ static JSValue w_set_tooltip(JSContext *ctx, JSValueConst this_val, JSValueConst
     if (!w)
         return JS_EXCEPTION;
 
-    const char *text = JS_ToCString(ctx, val);
+    const char *text = bta_to_text(ctx, val, "Tooltip");
     if (!text)
         return JS_EXCEPTION;
 
@@ -7178,7 +7178,8 @@ static JSValue w_set_a11y(JSContext *ctx, JSValueConst this_val, JSValueConst va
     if (!w)
         return JS_EXCEPTION;
 
-    const char *text = JS_ToCString(ctx, val);
+    const char *text = bta_to_text(ctx, val, magic == A11Y_NAME
+                                   ? "AccessibleName" : "AccessibleDescription");
     if (!text)
         return JS_EXCEPTION;
 
@@ -7595,7 +7596,7 @@ static JSValue w_set_drag_data(JSContext *ctx, JSValueConst this_val, JSValueCon
     if (!w)
         return JS_EXCEPTION;
 
-    const char *data = JS_ToCString(ctx, val);
+    const char *data = bta_to_text(ctx, val, "DragData");
     if (!data)
         return JS_EXCEPTION;
 
@@ -8361,7 +8362,7 @@ static JSValue w_set_border(JSContext *ctx, JSValueConst this_val, JSValueConst 
     if (!w)
         return JS_EXCEPTION;
 
-    const char *s = JS_ToCString(ctx, val);
+    const char *s = bta_to_text(ctx, val, "Border");
     if (!s)
         return JS_EXCEPTION;
 

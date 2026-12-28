@@ -577,7 +577,7 @@ static JSValue notebook_set_tabs(JSContext *ctx, JSValueConst this_val,
     GPtrArray *keep = g_ptr_array_new();
     for (uint32_t i = 0; i < n; i++) {
         JSValue     e = JS_GetPropertyUint32(ctx, val, i);
-        const char *s = JS_ToCString(ctx, e);
+        const char *s = bta_to_text(ctx, e, "Tabs");
 
         if (!s) {
             JS_FreeValue(ctx, e);

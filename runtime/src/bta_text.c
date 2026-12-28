@@ -201,7 +201,7 @@ static JSValue ed_set_text(JSContext *ctx, JSValueConst this_val, JSValueConst v
     if (!w)
         return JS_EXCEPTION;
 
-    const char *s = JS_ToCString(ctx, val);
+    const char *s = bta_to_text(ctx, val, "Text");
     if (!s)
         return JS_EXCEPTION;
 
@@ -1666,7 +1666,7 @@ static JSValue ed_set_spell_language(JSContext *ctx, JSValueConst this_val,
         bta_spell_editor_set_language(w, "");
         return JS_UNDEFINED;
     }
-    language = JS_ToCString(ctx, value);
+    language = bta_to_text(ctx, value, "SpellLanguage");
     if (language == NULL)
         return JS_EXCEPTION;
     bta_spell_editor_set_language(w, language);

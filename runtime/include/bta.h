@@ -1425,6 +1425,17 @@ const char *bta_file_path(JSContext *ctx, JSValueConst v, const char *who);
  * paths, URIs, lists -- (bta_util.c, which every target links). */
 JSValue     bta_throw_text(JSContext *ctx, const char *fmt, ...) G_GNUC_PRINTF(2, 3);
 
+/* What a program assigns to something that shows or keeps a text, or NULL with a
+ * TypeError naming it. A string, a number, a Decimal -- or any object with a text
+ * of its own -- is that text; `null` is none, `""`, which is what an empty field
+ * of a database arrives as; `undefined`, a list, a function and any other object
+ * are refused. Every one of them goes through this and none through a bare
+ * JS_ToCString, which wrote the words "undefined", "null" and "[object Object]"
+ * where the text was to be. Freed with JS_FreeCString. */
+const char *bta_to_text(JSContext *ctx, JSValueConst val, const char *name);
+const char *bta_to_text_len(JSContext *ctx, size_t *len, JSValueConst val,
+                            const char *name);
+
 /* A number from a property setter, or false with a TypeError naming the value.
  * Every numeric setter goes through these: JS_ToInt32 turns a string that is not
  * a number into 0 without failing, which is how `Margin = "0 0 0 12"` was a

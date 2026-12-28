@@ -1004,7 +1004,7 @@ static JSValue media_set_uri(JSContext *ctx, JSValueConst this_val, JSValueConst
 
     if (!m)
         return JS_EXCEPTION;
-    s = JS_ToCString(ctx, val);
+    s = bta_to_text(ctx, val, "Uri");
     if (!s)
         return JS_EXCEPTION;
     if (*s && !(eff = media_effective_uri(ctx, s))) {
@@ -1046,7 +1046,7 @@ static JSValue media_set_user(JSContext *ctx, JSValueConst this_val, JSValueCons
 
     if (!m)
         return JS_EXCEPTION;
-    s = JS_ToCString(ctx, val);
+    s = bta_to_text(ctx, val, "User");
     if (!s)
         return JS_EXCEPTION;
     g_mutex_lock(&m->creds);
@@ -1077,7 +1077,7 @@ static JSValue media_set_password(JSContext *ctx, JSValueConst this_val, JSValue
 
     if (!m)
         return JS_EXCEPTION;
-    s = JS_ToCString(ctx, val);
+    s = bta_to_text(ctx, val, "Password");
     if (!s)
         return JS_EXCEPTION;
     g_mutex_lock(&m->creds);

@@ -426,7 +426,7 @@ static JSValue ed_set_completion_title(JSContext *ctx, JSValueConst this_val,
     if (!w)
         return JS_EXCEPTION;
 
-    const char *s = JS_ToCString(ctx, val);
+    const char *s = bta_to_text(ctx, val, "CompletionTitle");
     if (!s)
         return JS_EXCEPTION;
 
