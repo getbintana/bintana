@@ -1605,6 +1605,7 @@ class ModelPart extends FormPart {
         this._tableName  = "";
         this._recordClass = null;
         this._table       = null;
+        this._tableDb     = null;   /* the handle it was made over */
     }
 
     /** the name of the `Connection` part this model uses */
@@ -1664,13 +1665,19 @@ class ModelPart extends FormPart {
 
     /**
      * the `Table` for the record, creating its table from the shape on first
-     * use; one connection serves every model
+     * use; one connection serves every model. Asked again once the connection
+     * was closed or changed, so read it here and do not keep it
      */
     get Table() {
         if (!this._record)
             throw new Error("Model: no Record is selected");
+        /* The connection opens again after a `Close` or another `Path`, and a
+         * table made over the handle before that one is over a closed file. */
+        if (this._table && this._tableDb !== this.Db)
+            this._table = null;
         if (!this._table) {
             this.Ensure();
+            this._tableDb = this.Db;
             this._table = this.Db.Table(this._tableName || this._record,
                                         this.RecordClass);
         }
@@ -1765,7 +1772,7 @@ class ModelPart extends FormPart {
     Update(record)              { return this.Table.Update(record); }
 
     /** the form's close drops the table handle, not the shared connection */
-    Stop() { this._table = null; return this; }
+    Stop() { this._table = this._tableDb = null; return this; }
 }
 
 formPartTypes.Model = ModelPart;

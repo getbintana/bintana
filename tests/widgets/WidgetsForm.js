@@ -838,7 +838,7 @@ const TESTS = [
     "Removal", "AddMoves", "NumericSetters", "MissingArgs", "StrictArgs",
     "Caption", "LabelWrap", "LabelEllipsize", "LabelAlignment", "EnumCase", "PropertyTypes", "ChildRefs", "DragDrop", "Errors", "Component", "Namespace", "FormScope",
     "CuratedLanguage", "RenamedProperties", "OptionsDeclared", "OptionsRefused", "ReferenceHint", "NotAFunction", "LongAppend", "StringSearch", "StyleSameValue", "StyleIsLocal", "StyleNoAccumulation", "Dictionary", "Csv", "Regex", "Bytes", "Hash", "Cipher", "Random", "Gzip", "Zlib", "Zip", "ZipWrite", "ZipOptionsRunCode", "Screen", "JsonFiles", "XmlFiles", "XmlWrite", "XmlNamespaces", "XmlRecord", "XmlOrder", "XmlSchema", "Keyring", "Log", "Privilege", "Apply", "TimerShorthand", "Terminal", "Console",
-    "Settings", "Parts", "PartSurface", "Timer", "ArgumentRefusals", "Icons", "Font", "Style", "Radius", "Padding", "Shadow", "StyleRule",
+    "Settings", "Parts", "ModelReopens", "PartSurface", "Timer", "ArgumentRefusals", "Icons", "Font", "Style", "Radius", "Padding", "Shadow", "StyleRule",
     "Toast",
     "ColorButton",
     "ColorDialog", "FontDialog", "FileDialog", "Dialog", "IconList", "FormIcon", "ButtonClick",
@@ -24173,6 +24173,42 @@ function Main() {
      * the `.form` carries it in `components`.  The loader binds it by name and
      * the form's method is its event, exactly as a control's handler is.
      */
+    /* A Connection opens again on the next use after a `Close` or a change of
+     * `Path`, and its models with it: they kept the table of the closed one. */
+    testModelReopens() {
+        Directory.Make(SCRATCH);
+        const at = (name) => Path.Join(SCRATCH, `model-${name}.db`);
+        for (const name of ["one", "two"]) if (File.Exists(at(name))) File.Delete(at(name));
+
+        const f = new Form();
+        const db = FormPart.New("Connection");
+        db.Name = "Db";
+        db.Path = at("one");
+        f.AddPart(db);
+        const model = FormPart.New("Model");
+        model.Name = "Codes";
+        model.Connection = "Db";
+        model.Record = "Coded";
+        model.TableName = "codes";
+        f.AddPart(model);
+        const codes = () => {
+            try { return model.Table.All().map((c) => c.Code).join(); }
+            catch (e) { return e.message; }
+        };
+
+        model.Table.Insert(new Coded({ Code: "a", What: "first" }));
+        const kept = model.Table;
+        check("the table is one while the connection is", model.Table === kept);
+        db.Close();
+        eq("closed, the model opens it again", codes(), "a");
+        db.Path = at("two");
+        eq("another file, the model is on that one, its table made", codes(), "");
+        model.Table.Insert(new Coded({ Code: "b", What: "second" }));
+        db.Path = at("one");
+        eq("and back, with each file's own rows", codes(), "a");
+        f.StopParts();
+    }
+
     testParts() {
         check("the .form made a Timer", this.Clock instanceof Timer);
         check("which is a FormPart", this.Clock instanceof FormPart);

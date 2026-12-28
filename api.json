@@ -24411,7 +24411,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "",
-          "Doc": "the `Table` for the record, creating its table from the shape on first use; one connection serves every model",
+          "Doc": "the `Table` for the record, creating its table from the shape on first use; one connection serves every model. Asked again once the connection was closed or changed, so read it here and do not keep it",
           "Native": false
         },
         {

@@ -871,6 +871,10 @@ Measured on 2026-11-11 with unixODBC 2.3.14, sqliteodbc 0.99991 and psqlODBC
   could not read its own text (Hong Kong's parentheses, Egypt's trailing minus).
 - **A double that rounds to zero keeps its sign in `printf`**: `0.3 - 0.1 - 0.2` was
   `-0,00`, and the same amount as a `Decimal` was `0,00`.
+- **What is made over a handle that opens again has to ask whose it is.** A `Model`
+  kept its `Table` over the `Connection` part's handle, and after `Close()` or another
+  `Path` the part opened a new one while every model answered *this connection is
+  closed* until the program was started again.
 
 ## `Form.Bind`: the write-back is not an `On`
 
