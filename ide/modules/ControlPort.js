@@ -1152,6 +1152,11 @@ export class ControlPort {
 
     save() {
         if (!this.ide.activeFile) throw new Error("no tab is open to save");
+        /* Ctrl+S writes over it with the notice in view; nobody here sees one. */
+        if (this.ide.tabs.wouldSaveOver())
+            throw new Error(`${this.ide.activeFile} changed on disk since it was opened, ` +
+                "and was not saved over. Ask the person at the IDE: the bar over the " +
+                "tab reloads the file or keeps what is open, and then ide_save works");
         if (!this.ide.save())
             throw new Error(`could not save ${this.ide.activeFile}; the IDE's log says why`);
         return { Saved: this.ide.activeFile };

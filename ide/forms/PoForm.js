@@ -92,12 +92,17 @@ export class PoForm extends Form {
         return [...openCatalogues.values()].filter((d) => d.dirty).map((d) => d.file);
     }
 
-    /* Saves every one of them; false when any refused, which has said why. */
-    static saveUnsaved() {
-        let ok = true;
-        for (const dlg of [...openCatalogues.values()])
-            if (dlg.dirty && !dlg.save()) ok = false;
-        return ok;
+    /*
+     * Saves every one of them, then `then`. One the disk has a newer version of
+     * asks first, and the rest wait for the answer: a no there, or a file that
+     * cannot be written -- which has said why -- and `then` does not run.
+     * Answers the question standing, or null.
+     */
+    static saveUnsaved(then) {
+        const dlg = [...openCatalogues.values()].find((d) => d.dirty);
+        if (dlg) return dlg.save(() => PoForm.saveUnsaved(then));
+        then();
+        return null;
     }
 
     Form_Open() {
@@ -111,6 +116,7 @@ export class PoForm extends Form {
         this.retitle();
 
         try {
+            this.onDisk  = File.Load(this.path);
             const read   = this.ide.catalogues.read(this.path);
             this.entries = read.entries;
             this.nplurals = Math.max(1, read.nplurals);
@@ -381,9 +387,37 @@ export class PoForm extends Form {
 
     BtnSave_Click() { this.save(); }
 
-    save() {
+    /*
+     * Saves, and then `then` if it went. **A file somebody else wrote since it
+     * was read is not saved over without asking**: this window has no notice of
+     * its own, and a `git pull` or Poedit under it was undone by the next Save.
+     * No keeps both -- their file on the disk and the work in the window.
+     * Answers the question it put, or null.
+     */
+    save(then) {
+        this.asked = null;
+        if (this.changedOnDisk())
+            return this.asked = ConfirmForm.ask(
+                Locale.Text("Save"),
+                Locale.Text("{0} changed on disk. Save over it and lose what was written there?",
+                            this.file),
+                Locale.Text("Save over it"),
+                () => { if (this.write() && then) then(); });
+        if (this.write() && then) then();
+        return null;
+    }
+
+    /* A file that is gone has nothing to lose; one that cannot be read may. */
+    changedOnDisk() {
+        if (!File.Exists(this.path)) return false;
+        try { return File.Load(this.path) !== this.onDisk; }
+        catch (e) { return true; }
+    }
+
+    write() {
         try {
             Locale.Write(this.path, this.entries);
+            this.onDisk = File.Load(this.path);
         } catch (e) {
             Message.Error("Cannot save {0}: {1}", this.file, e.message);
             return false;
@@ -422,7 +456,7 @@ export class PoForm extends Form {
                 Locale.Text("Close without saving"),
                 () => { this.closing = true; this.Close(); },
                 { Text: Locale.Text("Save and close"),
-                  Run:  () => { if (this.save()) { this.closing = true; this.Close(); } } });
+                  Run:  () => this.save(() => { this.closing = true; this.Close(); }) });
         }
         openCatalogues.delete(this.path);
     }

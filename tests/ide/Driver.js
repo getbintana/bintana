@@ -12707,7 +12707,7 @@ function* p_strings(ide) {
         check("without touching the file yet",
               !File.Load(Path.Join(TMP, "po", "es.po")).includes("otro rótulo"));
 
-        check("saving writes it", po.save());
+        eq("saving writes it, asking nothing", `${po.save()} ${po.dirty}`, "null false");
         check("and the file has it now",
               File.Load(Path.Join(TMP, "po", "es.po")).includes("otro rótulo"));
         check("and the window is clean again", !po.dirty);
@@ -12730,6 +12730,47 @@ function* p_strings(ide) {
         po.ChkFuzzy.Active = false;
         po.ChkFuzzy_Click();
         po.save();
+
+        /* Somebody else wrote the file under the window -- a pull, Poedit:
+         * saving asks, and keeping theirs keeps the window's work too. */
+        {
+            const p    = Path.Join(TMP, "po", "es.po");
+            const mine = File.Load(p);
+            const theirs = mine + "\n#~ msgid \"from outside\"\n#~ msgstr \"de afuera\"\n";
+
+            eq("a catalogue as it was is saved with no question", po.save(), null);
+            File.Save(p, theirs);
+            po.dirty = true;
+            let q = po.save();
+            check("a catalogue changed on disk asks before it is saved over",
+                  !!q && q.LblMessage.Text.includes("es.po"), q && q.LblMessage.Text);
+            eq("...and nothing is written meanwhile", File.Load(p), theirs);
+            if (q) q.BtnNo.Click();
+            eq("...nor by a no", File.Load(p), theirs);
+            check("...which leaves the window's work unsaved", po.dirty);
+
+            let went = 0;
+            q = PoForm.saveUnsaved(() => { went++; });
+            eq("saving them all asks the same, and waits", `${!!q} ${went}`, "true 0");
+            if (q) q.BtnNo.Click();
+            eq("...and a no stops there", `${went} ${File.Load(p) === theirs}`, "0 true");
+
+            q = PoForm.saveUnsaved(() => { went++; });
+            if (q) q.BtnYes.Click();
+            eq("...while a yes saves over it and goes on", `${went} ${po.dirty}`, "1 false");
+            check("......theirs gone, as it said", !File.Load(p).includes("from outside"));
+            eq("...and the next save has nothing to ask", po.save(), null);
+
+            File.Save(p, theirs);
+            po.dirty = true;
+            const close = po.Form_Close();
+            close.BtnOther.Click();
+            check("Save and close waits for the answer too",
+                  PoForm.openFiles.includes("po/es.po") && File.Load(p) === theirs);
+            po.asked.BtnNo.Click();
+            File.Save(p, mine);
+            po.dirty = false;
+        }
 
         /* The filter narrows to what is left to do, and must not lose the
          * selection out from under whoever is typing. */
@@ -21873,6 +21914,31 @@ function* p_controledit(ide) {
         r = yield* tool("ide_save", {});
         check("ide_save writes the .js", !r.error && File.Load(jsPath).includes("this.Close();"),
               r.text);
+
+        /* A file somebody else wrote is the person's to decide: the bar is in
+         * their window, and a tool that saved over it told nobody. The disk is
+         * asked, since the watch may not have said so yet. */
+        {
+            const was = File.Load(jsPath);
+            r = yield* tool("ide_set_method",
+                            { method: "BtnAgente_Click", body: "this.Close(); // mine" });
+            File.Save(jsPath, was + "\n// theirs\n");
+            r = yield* tool("ide_save", {});
+            check("ide_save refuses a file changed on disk",
+                  r.error && r.text.includes("changed on disk"), r.text);
+            check("...writes nothing", File.Load(jsPath) === was + "\n// theirs\n");
+            check("...and the notice is up for the person", ide.ReloadBar.Visible);
+            r = yield* tool("ide_save", {});
+            check("...the same the second time", r.error, r.text);
+            ide.BtnReloadHide_Click();
+            r = yield* tool("ide_save", {});
+            check("...and saves once they keep what is open",
+                  !r.error && File.Load(jsPath).includes("// mine"), r.text);
+            r = yield* tool("ide_set_method",
+                            { method: "BtnAgente_Click", body: "this.Close();" });
+            r = yield* tool("ide_save", {});
+            check("...and after its own save it asks nobody", !r.error, r.text);
+        }
 
         /* `Name` is a rename, the grid's: from the `.js` tab, where the last
          * tool left the IDE, the designer comes back and the handler moves

@@ -3065,6 +3065,14 @@ msgstr "¿Cerrar {0} sin guardar los cambios?"
 msgid "Close without saving"
 msgstr "Cerrar sin guardar"
 
+#: forms/PoForm.js:399
+msgid "{0} changed on disk. Save over it and lose what was written there?"
+msgstr "{0} cambió en el disco. ¿Guardar encima y perder lo que se escribió ahí?"
+
+#: forms/PoForm.js:401
+msgid "Save over it"
+msgstr "Guardar encima"
+
 #: forms/PoForm.js:413 modules/TabSet.js:862
 msgid "Save and close"
 msgstr "Guardar y cerrar"

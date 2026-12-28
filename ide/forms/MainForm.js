@@ -996,7 +996,7 @@ export class MainForm extends Form {
                 { Text: Locale.Text("Save all and continue"),
                   Run:  () => {
                       const tabs = this.saveAllDirty();
-                      if (PoForm.saveUnsaved() && tabs) go();
+                      PoForm.saveUnsaved(() => { if (tabs) go(); });
                   } });
         }
         return this.tabs.whenSettled([...this.tabOrder],
@@ -1338,8 +1338,7 @@ export class MainForm extends Form {
                   /* Both halves are tried before deciding, so a tab that
                    * refused does not leave a catalogue unsaved as well. */
                   const tabs = this.saveAllDirty();
-                  const cats = PoForm.saveUnsaved();
-                  if (tabs && cats) this.quit();
+                  PoForm.saveUnsaved(() => { if (tabs) this.quit(); });
               } });
     }
 
@@ -3098,6 +3097,9 @@ export class MainForm extends Form {
         if (state) {
             state.changedOnDisk = false;
             state.goneFromDisk  = false;
+            /* What is there now is what was kept over: only a later change is
+             * news again. */
+            this.tabs.wrote(state.name);
         }
         ReloadBar.Visible = false;
     }

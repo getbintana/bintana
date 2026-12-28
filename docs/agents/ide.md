@@ -822,6 +822,10 @@ install are too short to be worth an interruption.
   is, names them in a warning and answers `false` -- so *Save all and quit*
   does not quit. Saving that tab from its own tab, or hiding the bar, is the
   answer; `save()` on the active tab still writes, since its bar is in view.
+  **What has no bar in view asks the disk itself**: `ide_save` refuses
+  (`TabSet.wouldSaveOver`; the watch may not have spoken yet) and `PoForm` puts
+  a question, so its `save` and `saveUnsaved` take what to do next (2026-12-28).
+  Hiding the bar notes what is on disk as seen, or the next look finds it again.
 - **Quitting asks about windows that are not tabs.** `Application.Quit` asks
   no window, so the catalogue editor's unsaved work went with Ctrl+Q while
   `confirmQuit` counted tabs only. It counts `PoForm.unsavedFiles` too, and

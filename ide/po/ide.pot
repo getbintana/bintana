@@ -3018,6 +3018,14 @@ msgstr ""
 msgid "Close without saving"
 msgstr ""
 
+#: forms/PoForm.js:399
+msgid "{0} changed on disk. Save over it and lose what was written there?"
+msgstr ""
+
+#: forms/PoForm.js:401
+msgid "Save over it"
+msgstr ""
+
 #: forms/PoForm.js:413
 #: modules/TabSet.js:862
 msgid "Save and close"

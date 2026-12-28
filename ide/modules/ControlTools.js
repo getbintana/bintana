@@ -285,7 +285,8 @@ function Definitions() {
             options: { Title: "Save", Destructive: false, Idempotent: true },
             description: "Saves the active tab, design or code, through the " +
                 "same path the Save button takes. This is the only tool that " +
-                "writes what the designer holds to the .form.",
+                "writes what the designer holds to the .form. Refused when the " +
+                "file changed on disk meanwhile: the person decides, in the IDE.",
             inputSchema: Schema({})
         },
         {

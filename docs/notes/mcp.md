@@ -220,7 +220,7 @@ each does is `ControlPort.js`.
 | `ide_edit_source` | the editor's `Search` + `FindNext` + `Replace` on the one place `old_text` occurs: one step of the editor's own undo |
 | `ide_set_method` | `FormFiles.setMethodBody` + the editor's `Text` -- the body of one method, signature kept |
 | `ide_set_source` | the editor's `Text`, the whole file |
-| `ide_save` | `TabSet.save`, the Save button's road |
+| `ide_save` | `TabSet.save`, the Save button's road -- refused when the file changed on disk, which the person settles at the bar over the tab |
 | `ide_check` | `bintana check` on the project as it is on disk, through `Exec.Run` with the call held: the window keeps working while it runs |
 | `ide_problems` | `Check.run` (the project pass, in process, cached) and every source of the Problems panel: the code's live checks and the last run's errors |
 | `ide_capture` | `Capture` of the designer's surface, answered with `McpServer.Image` |

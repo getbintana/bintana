@@ -1322,6 +1322,27 @@ export class TabSet {
     }
 
     /*
+     * Whether the active tab has unsaved work over a file somebody else has
+     * written, with the notice put up if it does. The disk is asked and not
+     * only the flag: the watch speaks a moment later, and `ide_save` can come
+     * in between.
+     */
+    wouldSaveOver() {
+        const state = this.activeState();
+        if (!state || state.synthetic || !this.liveDirty(state)) return false;
+
+        if (!state.changedOnDisk) {
+            try {
+                if (File.Load(Path.Join(this.ide.project, state.name)) === state.onDisk)
+                    return false;
+            } catch (e) { return false; }   /* gone: there is nothing to lose */
+            state.changedOnDisk = true;
+        }
+        this.ide.showReloadBar();
+        return true;
+    }
+
+    /*
      * Taking the file as it is now: the tab is rebuilt from disk, which is what
      * `reloadFromDisk` already did for the file the IDE itself rewrote.
      */
