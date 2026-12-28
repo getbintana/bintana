@@ -56,9 +56,25 @@ typedef struct {
     PangoFontDescription *base;  /* the font it started with, under every `Font` */
     GString     *dump;      /* what this frame was asked to do */
     char        *color;     /* what Color was last set to: cairo has no getter */
-    GPtrArray   *pushed;    /* ...and at each `Push` still open, NULL for the ink */
+    GPtrArray   *pushed;    /* a `Pushed` for each `Push` still open */
     int          width, height;
 } BtaPainter;
+
+/* What cairo does not keep for us between a `Push` and its `Pop`. */
+typedef struct {
+    char                 *color;    /* NULL for the ink */
+    PangoFontDescription *font;     /* NULL for the one the frame started with */
+} Pushed;
+
+static void pushed_free(gpointer data)
+{
+    Pushed *s = data;
+
+    g_free(s->color);
+    if (s->font)
+        pango_font_description_free(s->font);
+    g_free(s);
+}
 
 static void painter_finalizer(JSRuntime *rt, JSValue val)
 {
@@ -2530,21 +2546,31 @@ static JSValue painter_state(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
 
     if (!p->pushed)
-        p->pushed = g_ptr_array_new_with_free_func(g_free);
+        p->pushed = g_ptr_array_new_with_free_func(pushed_free);
 
     if (magic == STATE_PUSH) {
+        const PangoFontDescription *fd =
+            p->layout ? pango_layout_get_font_description(p->layout) : NULL;
+        Pushed *s = g_new0(Pushed, 1);
+
+        s->color = g_strdup(p->color);
+        s->font  = fd ? pango_font_description_copy(fd) : NULL;
         cairo_save(p->cr);
-        g_ptr_array_add(p->pushed, g_strdup(p->color));
+        g_ptr_array_add(p->pushed, s);
         note(p, "Push");
         return JS_UNDEFINED;
     }
     if (!p->pushed->len)
         return JS_ThrowPlainError(ctx, "Pop: there is no Push to go back to");
 
+    Pushed *s = p->pushed->pdata[p->pushed->len - 1];
+
     cairo_restore(p->cr);
     g_free(p->color);
-    p->color = p->pushed->pdata[p->pushed->len - 1];
-    p->pushed->pdata[p->pushed->len - 1] = NULL;
+    p->color = g_steal_pointer(&s->color);
+    /* No layout, no `Font` said and nothing measured: it is made at the start's. */
+    if (p->layout)
+        pango_layout_set_font_description(p->layout, s->font ? s->font : p->base);
     g_ptr_array_set_size(p->pushed, p->pushed->len - 1);
     note(p, "Pop");
     return JS_UNDEFINED;
@@ -2850,12 +2876,12 @@ static const JSCFunctionListEntry painter_props[] = {
      */
     JS_CFUNC_MAGIC_DEF("TextHeight", 2, painter_measure_js, MEASURE_HEIGHT),
     /* Push()
-     *   remember the colour, the pen, the transform and the clip
+     *   remember the colour, the font, the pen, the transform and the clip
      */
     JS_CFUNC_MAGIC_DEF("Push", 0, painter_state, STATE_PUSH),
     /* Pop()
-     *   back to the last `Push`, and `Color` reads what it was then. Throws with
-     *   none to go back to
+     *   back to the last `Push`: `Color` and `Font` read what they were then.
+     *   Throws with none to go back to
      */
     JS_CFUNC_MAGIC_DEF("Pop",  0, painter_state, STATE_POP),
     /* Translate(x, y)

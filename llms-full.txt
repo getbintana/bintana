@@ -13256,15 +13256,16 @@ The traps and decisions of this area, each with what it cost and the rule it lef
 - **A chart assertion sets every property it depends on.** The *stacked Line
   turned Bar* check passed against the bug in a copy with the section before it
   removed, because `Type` was still the default `Bar` it inherited.
-- **`Push`/`Pop` does not save the font.** It saves the colour, the pen, the
-  transform and the clip -- cairo's own state -- and the font lives on the
-  `PangoLayout` beside it. `lib/report` wrapped every element in a `Push`/`Pop`
+- **`Push`/`Pop` saves the font too, since 2026-12-28.** Cairo's own state is the
+  pen, the transform and the clip; the colour and the font are ours to keep, in a
+  `Pushed` beside each `cairo_save`, and the font was left out: it lives on the
+  `PangoLayout`. What that cost: `lib/report` wrapped every element in a `Push`/`Pop`
   and set `p.Font` only when the element named one, with a comment claiming that
   a font "can never leak into the next": the whole statement of account came out
   in the `Bold 18` its title declared, and the date under the heading was drawn
-  at 18 points. The rule for anything that draws text it did not write: **read
-  the font once at the top of the `Draw` and assign it for every run**, either
-  the element's or that one. Asserted in `tests/report` off two `Text` calls and
+  at 18 points. **What a painter remembers and cairo does not has to be added to
+  `Pushed`.** The report still assigns a font to every element, because the one it
+  was measured in is not the surface's. Asserted in `tests/report` off two `Text` calls and
   the `Font` lines between them.
 - **Reading the font "once at the top of the `Draw`" is not enough, because
   there is one painter per control and it outlives the frame.** `paint_frame`

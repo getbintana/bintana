@@ -42143,6 +42143,24 @@ function Main() {
             p.Color = "red"; p.Pop(); read.push(p.Color);
         });
         eq("Color reads what Pop put back", JSON.stringify(read), '[true,"blue","blue"]');
+
+        /* The font too: the one state cairo does not keep, so the one that
+         * leaked out of a drawing that puts everything back. */
+        const fonts = [];
+        png((p) => {
+            const own = p.Font;
+            p.Push(); p.Font = "Sans Bold 30"; p.Pop();
+            fonts.push(p.Font === own);
+            p.Font = "Sans 10"; p.Push(); p.Font = "Sans 20"; p.Push(); p.Font = "Sans 30";
+            const wide = p.TextWidth("detail");
+            p.Pop(); fonts.push(p.Font); p.Pop(); fonts.push(p.Font, p.TextWidth("detail") < wide / 2);
+            p.Font = "Bold 12"; fonts.push(p.Font === own);
+        });
+        eq("Pop puts the font back, the surface's own when none was said",
+           fonts.join(), "true,Sans 20,Sans 10,true,false");
+        const word = (inside) => png((p) => { p.Font = "Sans 9"; p.Push(); inside(p); p.Pop(); p.Text("Ag", 4, 4); });
+        eq("...and what is drawn after it is what it was without the Push",
+           word((p) => { p.Font = "Sans 25"; }) === word(() => {}), true);
         eq("a Push left open ends with the drawing", png((p) => { p.Push(); p.Scale(0); }) === blank && png(mark) === good, true);
     }
     testSwitcherHeir() {
