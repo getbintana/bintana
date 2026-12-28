@@ -9119,7 +9119,10 @@ against an older or a later GTK, not a measured fix.
 - **`SpinBox` and `Slider` take the other limit along.** GTK refuses an inverted
   range with a critical and keeps the old one, so `Min = 2000000` under the
   factory `Max` was not heard. Not a refusal: the two are assigned one at a
-  time, and `Max` comes first in a `.form`.
+  time, and `Max` comes first in a `.form`. **Only the spin brings its value inside
+  a new range**: a `GtkAdjustment` leaves it where it was, so `Slider` clamps by
+  hand. GTK also keeps the old limit for an infinite one, and takes a step of zero
+  or less; both are refused by `range_number_ok` (`RangeLimits`, 2026-12-28).
 - **A `Slider` rounds to `Decimals` or to what `Step` needs, whichever is more.**
   With `Decimals` alone, 0 to 1 by 0.05 read 0 where the `.form` said 0.25. GTK
   resets the range's `round-digits` when `digits` or `draw-value` change, so

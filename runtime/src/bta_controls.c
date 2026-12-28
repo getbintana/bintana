@@ -6004,6 +6004,29 @@ static void build_spinbox(BtaWidget *w)
     wire_enter(w);
 }
 
+/*
+ * Whether a limit or a step is one a `SpinBox` or a `Slider` can have; throws
+ * otherwise. GTK keeps the old one for an infinite number, with a critical and
+ * nothing said to the program, and takes a step of zero or less, which leaves
+ * the arrows dead or backwards. Ten steps are what Page moves, so they have to
+ * be a number too.
+ */
+static bool range_number_ok(JSContext *ctx, const char *name, double v, bool step)
+{
+    char n[G_ASCII_DTOSTR_BUF_SIZE];
+
+    if (step && v <= 0)
+        JS_ThrowRangeError(ctx, "%s: %s is not above zero", name,
+                           g_ascii_dtostr(n, sizeof n, v));
+    else if (!isfinite(step ? v * 10 : v))
+        JS_ThrowRangeError(ctx, "%s: %s is not a finite number", name,
+                           isfinite(v) ? g_ascii_dtostr(n, sizeof n, v)
+                                       : v > 0 ? "Infinity" : "-Infinity");
+    else
+        return true;
+    return false;
+}
+
 enum { SPIN_VALUE, SPIN_MIN, SPIN_MAX, SPIN_STEP, SPIN_DECIMALS };
 
 static JSValue spin_get(JSContext *ctx, JSValueConst this_val, int magic)
@@ -6047,6 +6070,9 @@ static JSValue spin_set(JSContext *ctx, JSValueConst this_val,
     if (!bta_to_number(ctx, val,
                        magic >= 0 && magic < (int)G_N_ELEMENTS(NAMES)
                            ? NAMES[magic] : "SpinBox", &v))
+        return JS_EXCEPTION;
+    if ((magic == SPIN_MIN || magic == SPIN_MAX || magic == SPIN_STEP) &&
+        !range_number_ok(ctx, NAMES[magic], v, magic == SPIN_STEP))
         return JS_EXCEPTION;
 
     GtkSpinButton *sb = GTK_SPIN_BUTTON(w->gtk);
@@ -6151,8 +6177,8 @@ static const JSCFunctionListEntry spinbox_props[] = {
      */
     JS_CGETSET_MAGIC_DEF("Max",      spin_get, spin_set, SPIN_MAX),
     /* Step -> number
-     *   what one press of an arrow, or one notch of the wheel, moves. Default
-     *   `1`
+     *   what one press of an arrow, or one notch of the wheel, moves: above
+     *   zero, refused otherwise. Default `1`
      */
     JS_CGETSET_MAGIC_DEF("Step",     spin_get, spin_set, SPIN_STEP),
     /* Decimals -> number
@@ -6494,7 +6520,7 @@ static void on_decimal_changed(GtkSpinButton *spin, gpointer user_data)
  * write `"1.234,56"` from code.
  */
 static JSValue decimal_parts_js(JSContext *ctx, JSValueConst val,
-                                int64_t *units, int *scale)
+                                const char *name, int64_t *units, int *scale)
 {
     if (JS_IsString(val) || JS_IsNumber(val)) {
         const char *s = JS_ToCString(ctx, val);
@@ -6511,7 +6537,7 @@ static JSValue decimal_parts_js(JSContext *ctx, JSValueConst val,
             ok      = bta_locale_parse_number(s, &f, units, scale);
         }
         if (!ok)
-            JS_ThrowTypeError(ctx, "Value: '%s' is not a number", s);
+            JS_ThrowTypeError(ctx, "%s: '%s' is not a number", name, s);
         JS_FreeCString(ctx, s);
         return ok ? JS_UNDEFINED : JS_EXCEPTION;
     }
@@ -6521,8 +6547,8 @@ static JSValue decimal_parts_js(JSContext *ctx, JSValueConst val,
     if (held < 0)
         return JS_EXCEPTION;
     if (held == 0)
-        return JS_ThrowTypeError(ctx, "Value expects a Decimal, a number or "
-                                      "numeric text");
+        return JS_ThrowTypeError(ctx, "%s expects a Decimal, a number or "
+                                      "numeric text", name);
     return JS_UNDEFINED;
 }
 
@@ -6572,7 +6598,7 @@ static JSValue decimalbox_set_value(JSContext *ctx, JSValueConst this_val,
     int64_t units;
     int     scale;
 
-    if (JS_IsException(decimal_parts_js(ctx, val, &units, &scale)))
+    if (JS_IsException(decimal_parts_js(ctx, val, "Value", &units, &scale)))
         return JS_EXCEPTION;
 
     decimal_put(w, units, scale);
@@ -6612,11 +6638,19 @@ static JSValue decimalbox_set_limit(JSContext *ctx, JSValueConst this_val,
     if (!w)
         return JS_EXCEPTION;
 
+    static const char *const NAMES[] = { "Min", "Max", "Step" };
     int64_t units;
     int     scale;
 
-    if (JS_IsException(decimal_parts_js(ctx, val, &units, &scale)))
+    if (JS_IsException(decimal_parts_js(ctx, val, NAMES[magic], &units, &scale)))
         return JS_EXCEPTION;
+    if (magic == DBX_STEP && units <= 0) {
+        char *had = bta_decimal_to_text(units, scale);
+
+        JS_ThrowRangeError(ctx, "Step: %s is not above zero", had);
+        g_free(had);
+        return JS_EXCEPTION;
+    }
 
     DecimalBoxState *st = decimal_state(w);
 
@@ -6874,7 +6908,8 @@ static const JSCFunctionListEntry decimalbox_props[] = {
      */
     JS_CGETSET_MAGIC_DEF("Max",   decimalbox_get_limit, decimalbox_set_limit, DBX_MAX),
     /* Step -> Decimal
-     *   what one press of an arrow moves, a `Decimal`. Default `1`
+     *   what one press of an arrow moves, a `Decimal` above zero, refused
+     *   otherwise. Default `1`
      */
     JS_CGETSET_MAGIC_DEF("Step",  decimalbox_get_limit, decimalbox_set_limit, DBX_STEP),
     /* Decimals -> number
@@ -8194,6 +8229,9 @@ static JSValue slider_set(JSContext *ctx, JSValueConst this_val,
                        magic >= 0 && magic < (int)G_N_ELEMENTS(NAMES)
                            ? NAMES[magic] : "Slider", &v))
         return JS_EXCEPTION;
+    if (magic != SLIDE_VALUE &&
+        !range_number_ok(ctx, NAMES[magic], v, magic == SLIDE_STEP))
+        return JS_EXCEPTION;
 
     GtkRange      *r = GTK_RANGE(w->gtk);
     GtkAdjustment *a = gtk_range_get_adjustment(r);
@@ -8220,6 +8258,12 @@ static JSValue slider_set(JSContext *ctx, JSValueConst this_val,
         gtk_adjustment_set_upper(a, v);
         break;
     }
+    /* A spin button brings its value inside a new range; an adjustment leaves
+     * it out there, and `Value` answered 50 under a `Max` of 10. */
+    if (magic == SLIDE_MIN || magic == SLIDE_MAX)
+        gtk_range_set_value(r, CLAMP(gtk_range_get_value(r),
+                                     gtk_adjustment_get_lower(a),
+                                     gtk_adjustment_get_upper(a)));
     bta_change_settle(w, "Change", bta_change_double(gtk_range_get_value(r)));
     return JS_UNDEFINED;
 }
@@ -8384,16 +8428,19 @@ static const JSCFunctionListEntry slider_props[] = {
      */
     JS_CGETSET_MAGIC_DEF("Value",     slider_get, slider_set, SLIDE_VALUE),
     /* Min -> number
-     *   the floor. **Declare it before `Value`**, as in a `SpinBox`
+     *   the floor. **Declare it before `Value`**, as in a `SpinBox`: a value
+     *   under it is brought up to it, with a `Change`. Above `Max` it takes
+     *   `Max` along. Default `0`
      */
     JS_CGETSET_MAGIC_DEF("Min",       slider_get, slider_set, SLIDE_MIN),
     /* Max -> number
-     *   the ceiling. Default `100`, which is what a percentage wants
+     *   the ceiling, likewise: a value over it is brought down. Default
+     *   `100`, which is what a percentage wants
      */
     JS_CGETSET_MAGIC_DEF("Max",       slider_get, slider_set, SLIDE_MAX),
     /* Step -> number
-     *   what an arrow key moves; Page moves ten of them. `Value` has at least
-     *   the decimals this needs. Default `1`
+     *   what an arrow key moves; Page moves ten of them. Above zero, refused
+     *   otherwise. `Value` has at least the decimals this needs. Default `1`
      */
     JS_CGETSET_MAGIC_DEF("Step",      slider_get, slider_set, SLIDE_STEP),
     /* ShowValue -> boolean

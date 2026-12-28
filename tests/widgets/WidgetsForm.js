@@ -38809,6 +38809,39 @@ function Main() {
             s.Delete();
         }
 
+        /* The value follows the limits, and says so once. */
+        for (const box of [new SpinBox(), new Slider(), new DecimalBox()]) {
+            const what = box.constructor.name;
+            this.Fixed1.Add(box);
+            box.Min   = 0;
+            box.Max   = 100;
+            box.Value = 50;
+            const heard = [];
+            box.On("Change", () => heard.push(Number(box.Value)));
+            box.Max = 10;
+            eq(`${what}: a Max below the value brings it down`, Number(box.Value), 10);
+            box.Max = 100;
+            box.Min = 40;
+            eq(`${what}: a Min above it brings it up`, Number(box.Value), 40);
+            box.Min = 20;
+            box.Max = 60;
+            eq(`${what}: with one Change each, and none where it fitted`, heard.join(), "10,40");
+
+            const no = (prop, value) => {
+                const was = `${box[prop]}`;
+                let said = "nothing";
+                try { box[prop] = value; } catch (e) { said = `${e.name}: ${e.message}`; }
+                check(`${what}.${prop} = ${value} is refused by its name`,
+                      said.includes("Error: " + prop), said);
+                eq("...and stays as it was", `${box[prop]}`, was);
+            };
+            box.Step = 2;
+            for (const v of [0, -1, Infinity, NaN]) no("Step", v);
+            for (const v of [Infinity, -Infinity, NaN]) { no("Min", v); no("Max", v); }
+            eq(`${what}: a refusal says no Change`, heard.length, 2);
+            box.Delete();
+        }
+
         const s = new Slider();
         this.Fixed1.Add(s);
         s.Max   = 1;

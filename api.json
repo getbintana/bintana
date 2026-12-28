@@ -2332,7 +2332,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "Decimal",
-          "Doc": "what one press of an arrow moves, a `Decimal`. Default `1`",
+          "Doc": "what one press of an arrow moves, a `Decimal` above zero, refused otherwise. Default `1`",
           "Native": true
         },
         {
@@ -8049,7 +8049,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "number",
-          "Doc": "the ceiling. Default `100`, which is what a percentage wants",
+          "Doc": "the ceiling, likewise: a value over it is brought down. Default `100`, which is what a percentage wants",
           "Native": true
         },
         {
@@ -8058,7 +8058,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "number",
-          "Doc": "the floor. **Declare it before `Value`**, as in a `SpinBox`",
+          "Doc": "the floor. **Declare it before `Value`**, as in a `SpinBox`: a value under it is brought up to it, with a `Change`. Above `Max` it takes `Max` along. Default `0`",
           "Native": true
         },
         {
@@ -8085,7 +8085,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "number",
-          "Doc": "what an arrow key moves; Page moves ten of them. `Value` has at least the decimals this needs. Default `1`",
+          "Doc": "what an arrow key moves; Page moves ten of them. Above zero, refused otherwise. `Value` has at least the decimals this needs. Default `1`",
           "Native": true
         },
         {
@@ -8812,7 +8812,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "number",
-          "Doc": "what one press of an arrow, or one notch of the wheel, moves. Default `1`",
+          "Doc": "what one press of an arrow, or one notch of the wheel, moves: above zero, refused otherwise. Default `1`",
           "Native": true
         },
         {
