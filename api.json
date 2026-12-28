@@ -2305,7 +2305,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "Decimal",
-          "Doc": "the ceiling, a `Decimal`. Default `1000000000000000`",
+          "Doc": "the ceiling, a `Decimal`. Below `Min` it takes `Min` along. Default `1000000000000000`",
           "Native": true
         },
         {
@@ -2314,7 +2314,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "Decimal",
-          "Doc": "the floor, as a `Decimal`. Default `-1000000000000000`",
+          "Doc": "the floor, as a `Decimal`. Above `Max` it takes `Max` along. Default `-1000000000000000`",
           "Native": true
         },
         {
@@ -5317,7 +5317,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "number",
-          "Doc": "the top. **Default `1`**, which is GTK's own convention for this control: a fraction, where `0.75` is three quarters. Give it `100` if a percentage reads better in your arithmetic",
+          "Doc": "the top. **Default `1`**, which is GTK's own convention for this control: a fraction, where `0.75` is three quarters. Give it `100` if a percentage reads better in your arithmetic. Above `Min`, refused otherwise",
           "Native": true
         },
         {
@@ -5326,7 +5326,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "number",
-          "Doc": "the bottom of the scale",
+          "Doc": "the bottom of the scale: zero or more, and below `Max` -- refused otherwise, since a level needs two ends to sit between. To move both up, assign `Max` first",
           "Native": true
         },
         {

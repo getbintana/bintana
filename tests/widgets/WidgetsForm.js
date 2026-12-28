@@ -17689,8 +17689,12 @@ class Form1 extends Form {
         b.Max = new Decimal("10");
         b.Value = new Decimal("50");
         eq("Max clamps", b.Value.toString(), "10.00");
-        throws("Min above Max is refused", () => { b.Min = new Decimal("20"); });
-        eq("with the limit it had", b.Min.toString(), "-10");
+        b.Min = new Decimal("20.25");
+        eq("Min above Max takes it along, to the last place",
+           `${b.Min} ${b.Max} ${b.Value}`, "20.25 20.25 20.25");
+        b.Min = new Decimal("-10");
+        b.Max = new Decimal("10");
+        b.Value = new Decimal("10");
         eq("and Step is a Decimal", b.Step.toString(), "1");
 
         /* The `.form` round trip, which a Decimal-valued property needed:
@@ -39006,19 +39010,40 @@ function Main() {
     /* A limit past the other one, which GTK refuses with a critical and the
      * setter said nothing about; and a slider by fractions. */
     testRangeLimits() {
-        for (const s of [new SpinBox(), new Slider()]) {
+        for (const s of [new SpinBox(), new Slider(), new DecimalBox()]) {
             const what = s.constructor.name;
             this.Fixed1.Add(s);
+            s.Max = 10;
             s.Min = 2000000;
-            eq(`${what}.Min above Max is heard`, s.Min, 2000000);
-            eq("...taking Max along", s.Max, 2000000);
+            eq(`${what}.Min above Max is heard`, Number(s.Min), 2000000);
+            eq("...taking Max along", Number(s.Max), 2000000);
             s.Max = 3000000;
             s.Value = 2500000;
-            eq("...and the range is the one asked for", s.Value, 2500000);
+            eq("...and the range is the one asked for", Number(s.Value), 2500000);
             s.Max = -5;
             eq(`${what}.Max below Min is heard`, `${s.Min} ${s.Max}`, "-5 -5");
             s.Delete();
         }
+
+        /* A level has no use for one that is empty: refused, and as it was. */
+        const level = new LevelBar();
+        this.Fixed1.Add(level);
+        level.Max = 10;
+        level.Min = 2;
+        level.Value = 5;
+        for (const [prop, value, why] of [["Min", 20, "is not below Max, which is 10"],
+                                          ["Min", 10, "is not below Max"],
+                                          ["Max", 1.5, "is not above Min, which is 2"],
+                                          ["Max", 2, "is not above Min"],
+                                          ["Max", -5, "is below zero"],
+                                          ["Min", -1, "is below zero"]]) {
+            let said = "nothing";
+            try { level[prop] = value; } catch (e) { said = `${e.name}: ${e.message}`; }
+            check(`LevelBar.${prop} = ${value} is refused, saying why`,
+                  said.startsWith(`RangeError: ${prop}: ${value} ${why}`), said);
+            eq("...and stays as it was", `${level.Min} ${level.Max} ${level.Value}`, "2 10 5");
+        }
+        level.Delete();
 
         /* The value follows the limits, and says so once. */
         for (const box of [new SpinBox(), new Slider(), new DecimalBox()]) {

@@ -6657,22 +6657,20 @@ static JSValue decimalbox_set_limit(JSContext *ctx, JSValueConst this_val,
 
     DecimalBoxState *st = decimal_state(w);
 
-    /*
-     * Validated **before** anything is written: a refused assignment leaves the
-     * box as it was, which is the rule every setter here follows.
-     */
+    /* A limit set past the other takes it along, as in a SpinBox and a Slider:
+     * a refusal here made moving a whole range depend on which end went first. */
     if (magic != DBX_STEP) {
-        int64_t lo_u = units, hi_u = units;
-        int     lo_s = scale, hi_s = scale;
+        char  **other = magic == DBX_MIN ? &st->max : &st->min;
+        int64_t o_u;
+        int     o_s;
 
-        if (magic == DBX_MIN) {
-            if (st->max && bta_decimal_from_text(st->max, &hi_u, &hi_s) &&
-                decimal_cmp(lo_u, lo_s, hi_u, hi_s) > 0)
-                return JS_ThrowRangeError(ctx, "Min is above Max");
-        } else {
-            if (st->min && bta_decimal_from_text(st->min, &lo_u, &lo_s) &&
-                decimal_cmp(lo_u, lo_s, hi_u, hi_s) > 0)
-                return JS_ThrowRangeError(ctx, "Min is above Max");
+        if (*other && bta_decimal_from_text(*other, &o_u, &o_s)) {
+            int cmp = decimal_cmp(units, scale, o_u, o_s);
+
+            if (magic == DBX_MIN ? cmp > 0 : cmp < 0) {
+                g_free(*other);
+                *other = bta_decimal_to_text(units, scale);
+            }
         }
     }
 
@@ -6903,11 +6901,11 @@ static const JSCFunctionListEntry decimalbox_props[] = {
      */
     JS_CGETSET_DEF("Text",  decimalbox_get_text,  NULL),
     /* Min -> Decimal
-     *   the floor, as a `Decimal`. Default `-1000000000000000`
+     *   the floor, as a `Decimal`. Above `Max` it takes `Max` along. Default `-1000000000000000`
      */
     JS_CGETSET_MAGIC_DEF("Min",   decimalbox_get_limit, decimalbox_set_limit, DBX_MIN),
     /* Max -> Decimal
-     *   the ceiling, a `Decimal`. Default `1000000000000000`
+     *   the ceiling, a `Decimal`. Below `Min` it takes `Min` along. Default `1000000000000000`
      */
     JS_CGETSET_MAGIC_DEF("Max",   decimalbox_get_limit, decimalbox_set_limit, DBX_MAX),
     /* Step -> Decimal
@@ -7770,6 +7768,33 @@ static JSValue level_set(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
 
     GtkLevelBar *bar = GTK_LEVEL_BAR(w->gtk);
+
+    /*
+     * A level says where a reading sits between two ends, so the ends are two
+     * and in order.  An end past the other is refused rather than taking it
+     * along, as a SpinBox's does: `20..20` is a range a number can be typed in
+     * and one no reading has a place in.  GTK takes no end below zero, and said
+     * so on the console only.
+     */
+    if (magic != LEVEL_VALUE) {
+        double lo = magic == LEVEL_MIN ? v : gtk_level_bar_get_min_value(bar);
+        double hi = magic == LEVEL_MAX ? v : gtk_level_bar_get_max_value(bar);
+        char   a[G_ASCII_DTOSTR_BUF_SIZE], b[G_ASCII_DTOSTR_BUF_SIZE];
+
+        g_ascii_formatd(a, sizeof a, "%.15g", v);
+        if (v < 0)
+            return JS_ThrowRangeError(ctx,
+                "%s: %s is below zero, where a LevelBar has no scale",
+                NAMES[magic], a);
+        if (lo >= hi) {
+            g_ascii_formatd(b, sizeof b, "%.15g", magic == LEVEL_MIN ? hi : lo);
+            return JS_ThrowRangeError(ctx, magic == LEVEL_MIN
+                ? "Min: %s is not below Max, which is %s -- to move both up, set Max first"
+                : "Max: %s is not above Min, which is %s -- to move both down, set Min first",
+                a, b);
+        }
+    }
+
     switch (magic) {
     case LEVEL_VALUE:
         /* Clamped rather than refused, the way a ProgressBar's is: a reading
@@ -7827,13 +7852,16 @@ static const JSCFunctionListEntry levelbar_props[] = {
      */
     JS_CGETSET_MAGIC_DEF("Value", level_get, level_set, LEVEL_VALUE),
     /* Min -> number
-     *   the bottom of the scale
+     *   the bottom of the scale: zero or more, and below `Max` -- refused
+     *   otherwise, since a level needs two ends to sit between. To move both
+     *   up, assign `Max` first
      */
     JS_CGETSET_MAGIC_DEF("Min",   level_get, level_set, LEVEL_MIN),
     /* Max -> number
      *   the top. **Default `1`**, which is GTK's own convention for this
      *   control: a fraction, where `0.75` is three quarters. Give it `100` if
-     *   a percentage reads better in your arithmetic
+     *   a percentage reads better in your arithmetic. Above `Min`, refused
+     *   otherwise
      */
     JS_CGETSET_MAGIC_DEF("Max",   level_get, level_set, LEVEL_MAX),
     /* Mode -> string
