@@ -20172,6 +20172,12 @@ variable`. Both cost an afternoon before either was a rule. `tests/ide`'s
 setter and a static beside a method are not reported, a field beside a
 method says the field wins, and a module's top level is not asked.
 
+**And what stops a program before its first line.** `tests/headless/projects/gone`
+and `nolib`, from both hosts and with exit 1: an `import` of a file that is not
+there, a `startup` nothing declares, a library in `uses` that is not installed, and
+an `On` of an event the control does not raise -- while a parameter or a variable
+that is two things says nothing.
+
 **The drawing plugin spike** is built and run in the same script: a temporary
 `drawing.so` carrying cairo draws a PDF, and the script prints its time beside
 the same loop through the linked `Drawing`. It is a measurement, not an

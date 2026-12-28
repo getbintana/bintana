@@ -1,0 +1,7 @@
+{
+  "id": "io.github.getbintana.test.gone",
+  "name": "gone",
+  "version": "1.0",
+  "startup": "Gone",
+  "sources": ["Main.js", "Kept.js"]
+}

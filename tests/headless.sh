@@ -1015,6 +1015,28 @@ for host in "$BINTANA_CORE" "$BINTANA"; do
 done
 [[ $clash_ok == 1 ]] && echo "check names a member declared twice, and a script's name a library exports"
 
+# --- What stops a program before its first line, named by check ---------------
+#
+# An `import` of a file that is not there, a `startup` nothing declares and a
+# library in `uses` that is not installed: check answered 0 for the three, which
+# is all a person with no IDE asks. And an event the control does not raise. The
+# same lines from both hosts, and exit 1.
+gone_ok=1
+for host in "$BINTANA_CORE" "$BINTANA"; do
+    for project in gone nolib; do
+        "$host" check "tests/headless/projects/$project" >"$tmp/gone.out" 2>&1
+        rc=$?
+        if [[ $rc -ne 1 ]] ||
+           ! diff -u "tests/headless/projects/$project/expected.txt" "$tmp/gone.out" >"$tmp/gone.diff"; then
+            echo "check under $host does not name what $project is missing (exit $rc):" >&2
+            cat "$tmp/gone.diff" >&2
+            gone_ok=0
+            fail=1
+        fi
+    done
+done
+[[ $gone_ok == 1 ]] && echo "check names a missing import, startup or library, and an event nothing raises"
+
 # --- A method read as if it were a property, named by check -------------------
 #
 # `Printer.Names.length`, `Screen.Monitors[0]`, `for (… of Runtime.Globals)`:

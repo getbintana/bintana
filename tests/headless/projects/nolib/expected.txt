@@ -1,0 +1,1 @@
+project.btp:0: error: uses names there-is-no-such-library, and no library of that name is installed or in the project's lib/

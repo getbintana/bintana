@@ -1,0 +1,8 @@
+{
+  "id": "io.github.getbintana.test.nolib",
+  "name": "nolib",
+  "version": "1.0",
+  "startup": "Main",
+  "uses": ["there-is-no-such-library", "nor-this-one?"],
+  "sources": ["Main.js"]
+}

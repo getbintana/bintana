@@ -1,0 +1,5 @@
+Main.js:5: error: import of "./Missing.js", and there is no such file
+Main.js:6: error: import of "./Kept", and there is no such file -- did you mean "./Kept.js"?
+Main.js:7: error: import of "./Aside.js", and there is no such file
+project.btp:0: error: startup is Gone, and no file of the project declares it
+Main.js:29: warning: box is a TextBox, which has no event Activated: this line fails when it runs -- did you mean Activate?
