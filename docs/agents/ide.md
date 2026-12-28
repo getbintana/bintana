@@ -837,6 +837,9 @@ install are too short to be worth an interruption.
   change was only staged, where `git restore` does nothing. It asks git, at the
   question and at the answer, and not `stateOf`: a file committed from a terminal
   was still new there, and was deleted (2026-12-28).
+- **`ide_set_method` finds the body after the parameters close**, over
+  `Lex.blank`: the first brace was the default's in `Open(opts = {})`. A body
+  that would break a file that compiles is refused (`setMethodBody`, 2026-12-28).
 - **The IDE does not chase editing from two sides at once.** A project is edited
   in the IDE, by an agent through its tools, or wholly outside it. The reload bar,
   the catalogue editor's question and Discard are where that line is.

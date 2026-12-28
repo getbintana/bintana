@@ -21967,6 +21967,40 @@ function* p_controledit(ide) {
         check("ide_save writes the .js", !r.error && File.Load(jsPath).includes("this.Close();"),
               r.text);
 
+        /* The body is the one after the parameters, whatever they hold and
+         * however many lines they take; and a brace that is text is text. */
+        for (const [what, head, was] of [
+            ["a default",          "Abrir(opts = {}) {",              "uno();"],
+            ["a destructured one", "Abrir({ X, Y } = {}) {",          "uno();"],
+            ["several lines",      "Abrir(a,\n          b = \")\") {", "uno();"],
+            ["an emoji before",    "Abrir(a = \"😀\") {",             "uno();"],
+            ["a template",         "Abrir(a) {",                      "return `${a ? `}` : \"\"}`;"],
+            ["a regular expression", "Abrir(a) {",                    "return new Regex(/['{]/).IsMatch(a);"],
+            ["a call to it above", "Antes() { this.Abrir(); }\n    Abrir(a) {", "uno();"],
+        ]) {
+            const text = (body) => `/* class F { Abrir() {} */\nclass F extends Form {\n    ${head}\n` +
+                                   `        ${body}\n    }\n    Otro() { dos("}"); }\n}\n`;
+            eq(`a body replaced under ${what}`,
+               setMethodBody(text(was), "Abrir", "nuevo();"), text("nuevo();"));
+        }
+        const two = (a, b) => `class Linea {\n    Abrir() {\n        ${a}\n    }\n}\n` +
+                              `class F extends Form {\n    Abrir() {\n        ${b}\n    }\n}\n`;
+        eq("with two classes, the owner's is the one meant",
+           setMethodBody(two("uno();", "dos();"), "Abrir", "nuevo();", "F"),
+           two("uno();", "nuevo();"));
+
+        r = yield* tool("ide_get_source", {});
+        const whole = r.text;
+        r = yield* tool("ide_set_method", { method: "BtnAgente_Click", body: "if (" });
+        check("ide_set_method refuses a body that would break the file, saying where",
+              r.error && r.text.includes("would not compile") && r.text.includes("line "), r.text);
+        r = yield* tool("ide_set_method",
+                        { method: "BtnAgente_Click", body: "BtnAgente = 1;" });
+        check("...nor one that assigns a control of its form",
+              r.error && r.text.includes("would not compile"), r.text);
+        r = yield* tool("ide_get_source", {});
+        eq("...and leaves the file as it was", r.text, whole);
+
         /* A file somebody else wrote is the person's to decide: the bar is in
          * their window, and a tool that saved over it told nobody. The disk is
          * asked, since the watch may not have said so yet. */

@@ -1130,18 +1130,31 @@ export class ControlPort {
 
     /*
      * The targeted one: `body` is what goes **inside** the braces of
-     * `<method>()`, without the signature and without the outer braces. The
-     * brace reader is `FormFiles.setMethodBody`, which shares `endOfBlock` with
-     * `insertMethod`; a second counter would drift on a brace inside a string.
+     * `<method>()`, without the signature and without the outer braces.
+     * `FormFiles.setMethodBody` finds them. **A body that would stop the file
+     * compiling is refused and nothing is written**: the answer said it had gone
+     * well over a file that no longer loaded. One already broken takes it, since
+     * this may be what mends it.
      */
     setMethod(args) {
         const method = typeof args.method === "string" ? args.method.trim() : "";
         if (!method) throw new Error("method is required, such as btnSaludar_Click");
         const live = this.sourceState();
-        const next = setMethodBody(live.editor.Text, method,
-            typeof args.body === "string" ? args.body : "");
+        const text = live.editor.Text;
+        const next = setMethodBody(text, method,
+            typeof args.body === "string" ? args.body : "",
+            Path.Stem(live.state.name));
         if (next === null)
             throw new Error(`no method called ${method} in ${live.state.name}`);
+
+        const form  = this.ide.formOf(live.state.name);
+        const scope = form ? this.ide.formFiles.formScopeOf(form) : null;
+        const check = (source) => scope ? Source.Check(source, scope.Class, scope.Names)
+                                        : Source.Check(source);
+        const bad   = check(next);
+        if (bad && !check(text))
+            throw new Error(`${live.state.name} would not compile with that body, and ` +
+                            `was left as it was: line ${bad.Line}: ${bad.Message}`);
         const answer = this.replaceSource(live.state, live.editor, next,
                                           `method ${method}`);
         const written = Source.Symbols(next).find((s) =>

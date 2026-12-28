@@ -262,7 +262,8 @@ function Definitions() {
                 "tab, keeping its signature and the file's indentation. " +
                 "`body` is the code inside the braces, without " +
                 "`name() {` and without the closing brace. The editor shows " +
-                "it at once, the tab becomes dirty, and ide_save writes it.",
+                "it at once, the tab becomes dirty, and ide_save writes it. " +
+                "Refused, with nothing changed, when the file would not compile.",
             inputSchema: Schema({
                 method: Text("The method's name, such as btnSaludar_Click."),
                 body: Text("The code that goes inside the method's braces.")

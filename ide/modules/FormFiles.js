@@ -21,44 +21,18 @@
  */
 "use strict";
 
-/* Index of the closing quote of the string that starts at `start`. */
-function endOfString(source, start) {
-    const quote = source[start];
-    for (let i = start + 1; i < source.length; i++) {
-        if (source[i] === "\\") { i++; continue; }
-        if (source[i] === quote) return i;
-        if (source[i] === "\n" && quote !== "`") return i;   // unterminated
-    }
-    return source.length;
-}
-
 /*
- * Index of the brace that closes the body opening at `open`, counting braces
- * but skipping strings and comments: a brace inside a string would throw the
- * count off and the method would end up inserted anywhere at all.  Returns -1
- * if it does not close (or if something confuses it, e.g. a regular expression
- * with braces, which is not recognised).
+ * Index of the bracket that closes the one at `open`, or -1. `code` is what
+ * `Lex.blank` leaves: a brace in a string, a comment, a template or a regular
+ * expression is a space by now, and an index in it is one in the source.
  */
-function endOfBlock(source, open) {
+function closing(code, open) {
+    const opens = code[open], closes = opens === "(" ? ")" : "}";
     let depth = 0;
 
-    for (let i = open; i < source.length; i++) {
-        const c = source[i], next = source[i + 1];
-
-        if (c === "/" && next === "/") {
-            i = source.indexOf("\n", i);
-            if (i < 0) break;
-        } else if (c === "/" && next === "*") {
-            i = source.indexOf("*/", i + 2);
-            if (i < 0) break;
-            i++;
-        } else if (c === '"' || c === "'" || c === "`") {
-            i = endOfString(source, i);
-        } else if (c === "{") {
-            depth++;
-        } else if (c === "}") {
-            if (--depth === 0) return i;
-        }
+    for (let i = open; i < code.length; i++) {
+        if (code[i] === opens) depth++;
+        else if (code[i] === closes && --depth === 0) return i;
     }
     return -1;
 }
@@ -68,15 +42,16 @@ function endOfBlock(source, open) {
  * indentation around it; answers the new source, or `null` when the text has
  * no method by that name.
  *
- * The brace that closes the body is `endOfBlock`'s, the same reader
- * `insertMethod` trusts -- a second brace counter would drift, and a brace in a
- * string is exactly the case that finds out. The body is re-indented relative
- * to its own least-indented line, so a pasted block keeps its shape inside the
- * method.
+ * **The body opens after the parameters close**, which is not the first brace
+ * nor always on the first line: `Open(opts = {})` had its default replaced and
+ * the file left broken. With two classes in the file, `owner`'s method is the
+ * one meant. The body is re-indented relative to its own least-indented line, so
+ * a pasted block keeps its shape inside the method.
  */
-export function setMethodBody(source, method, body) {
-    const found = Source.Symbols(source).find((s) =>
+export function setMethodBody(source, method, body, owner = "") {
+    const named = Source.Symbols(source).filter((s) =>
         s.Kind === "Method" && s.Name === method);
+    const found = named.find((s) => s.Parent === owner) || named[0];
     if (!found) return null;
 
     let at = 0;
@@ -93,10 +68,16 @@ export function setMethodBody(source, method, body) {
         lead++;
     const leading = source.slice(at, at + lead);
 
-    /* The signature on one line, which is what the Events page writes. */
-    const open = source.indexOf("{", at);
-    if (open < 0 || open > end) return null;
-    const close = endOfBlock(source, open);
+    const code = Lex.blank(source);
+    const name = new Regex(`(?<![\\w$.#])${Regex.Escape(method)}\\s*\\(`)
+                     .Match(code.slice(at));
+    if (!name) return null;
+    const params = closing(code, at + name.Index + name.Length - 1);
+    if (params < 0) return null;
+    let open = params + 1;
+    while (open < code.length && !code[open].trim()) open++;
+    if (code[open] !== "{") return null;
+    const close = closing(code, open);
     if (close < 0) return null;
 
     const lines = new Regex("\\r\\n")
@@ -127,11 +108,12 @@ export function setMethodBody(source, method, body) {
  */
 function insertMethod(source, className, method) {
     const declaration = new Regex(`class\\s+${Regex.Escape(className)}\\b[^{]*\\{`);
-    const found       = declaration.Match(source);
+    const code        = Lex.blank(source);
+    const found       = declaration.Match(code);
     if (!found) return null;
 
     const open  = found.Index + found.Length - 1;
-    const close = endOfBlock(source, open);
+    const close = closing(code, open);
     const at    = close >= 0 ? close : open + 1;
 
     /* One blank line before the method, whatever the class ended with: a body
@@ -945,11 +927,15 @@ export class FormFiles {
      * `children`/`components` name, at any depth.  `menus` and `actions` are
      * deliberately absent -- they bind on the form but are not bare names a
      * method may use, and `Source.FormUses` would never report one.
+     *
+     * The path is the project's or a whole one: read against the IDE's own
+     * directory, a tab's `forms/F.form` was never there and nobody was refused.
      */
     formScopeOf(formPath) {
         let root;
         try {
-            root = File.LoadJson(Path.Absolute(formPath));
+            root = File.LoadJson(Path.IsAbsolute(formPath)
+                ? formPath : Path.Join(this.ide.project, formPath));
         } catch (e) {
             return null;
         }
