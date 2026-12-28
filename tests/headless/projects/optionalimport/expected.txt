@@ -1,0 +1,4 @@
+Main.js:3: error: imports unnamed, and no library of that name is in uses: add it there, or write a file as a path ("./unnamed.js")
+Main.js:1: warning: imports greeting, which uses marks optional: where it is not installed this file does not load, and neither does the program
+Main.js:2: warning: imports nowhere, which uses marks optional: where it is not installed this file does not load, and neither does the program
+Unlisted.js:0: warning: sources does not list this file, so it is never loaded

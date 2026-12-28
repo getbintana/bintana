@@ -20284,7 +20284,9 @@ from another file. `projects/menuscope`: a menu item is a name of its form.
 `projects/objectkeys`: a key a column, a cell, a `DataGrid`'s column, a menu item or a
 command does not have,
 in the `.form` as an error and in the code as a warning -- and nothing of an object
-with a spread, or of a list built elsewhere.
+with a spread, or of a list built elsewhere. `projects/optionalimport`: an `import` of a
+library `uses` marks optional is a warning, installed or not, and one it does not name
+an error; the run says which of the two stopped it.
 
 **The drawing plugin spike** is built and run in the same script: a temporary
 `drawing.so` carrying cairo draws a PDF, and the script prints its time beside

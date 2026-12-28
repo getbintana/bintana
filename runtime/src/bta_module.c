@@ -1074,6 +1074,46 @@ static const char *library_named(ModState *st, const char *name)
     return NULL;
 }
 
+/* Whether the manifest in `dir` marks the library optional (`"name?"`): asked
+ * only of an import that found none, to say which of the two it is. */
+static bool marked_optional(JSContext *ctx, const char *dir, const char *name)
+{
+    char *manifest = bta_project_manifest(dir);
+    char *text     = g_file_test(manifest, G_FILE_TEST_IS_REGULAR)
+                   ? bta_read_file(manifest, NULL) : NULL;
+    char *marked   = g_strdup_printf("%s?", name);
+    bool  found    = false;
+
+    g_free(manifest);
+    if (text) {
+        JSValue  cfg  = JS_ParseJSON(ctx, text, strlen(text), "uses");
+        JSValue  arr  = JS_IsException(cfg) ? JS_UNDEFINED
+                                            : JS_GetPropertyStr(ctx, cfg, "uses");
+        uint32_t n    = 0;
+
+        if (JS_IsException(cfg))
+            JS_FreeValue(ctx, JS_GetException(ctx));
+        if (JS_IsArray(arr)) {
+            JSValue lenv = JS_GetPropertyStr(ctx, arr, "length");
+            JS_ToUint32(ctx, &n, lenv);
+            JS_FreeValue(ctx, lenv);
+        }
+        for (uint32_t i = 0; i < n && !found; i++) {
+            JSValue     e = JS_GetPropertyUint32(ctx, arr, i);
+            const char *s = JS_IsString(e) ? JS_ToCString(ctx, e) : NULL;
+
+            found = s && !strcmp(s, marked);
+            JS_FreeCString(ctx, s);
+            JS_FreeValue(ctx, e);
+        }
+        JS_FreeValue(ctx, arr);
+        JS_FreeValue(ctx, cfg);
+        g_free(text);
+    }
+    g_free(marked);
+    return found;
+}
+
 static char *module_normalize(JSContext *ctx, const char *base,
                               const char *spec, void *opaque)
 {
@@ -1102,10 +1142,21 @@ static char *module_normalize(JSContext *ctx, const char *base,
         if (library_named(st, spec))
             return js_strdup_c(ctx, spec);
         char *from = g_path_get_basename(base);
-        JS_ThrowReferenceError(ctx, "%s imports '%s', and no library of that "
-                               "name is in project.btp's \"uses\" -- add it "
-                               "there, or write a file as a path (\"./%s.js\")",
-                               from, spec, spec);
+        bool  may  = st && st->project && marked_optional(ctx, st->project, spec);
+
+        for (guint i = 0; !may && st && st->libs && i < st->libs->len; i++)
+            may = path_inside(base, st->libs->pdata[i]) &&
+                  marked_optional(ctx, st->libs->pdata[i], spec);
+        if (may)
+            JS_ThrowReferenceError(ctx, "%s imports '%s', which \"uses\" marks "
+                                   "optional (\"%s?\") and is not installed -- a "
+                                   "file that imports a library does not load "
+                                   "without it", from, spec, spec);
+        else
+            JS_ThrowReferenceError(ctx, "%s imports '%s', and no library of that "
+                                   "name is in project.btp's \"uses\" -- add it "
+                                   "there, or write a file as a path (\"./%s.js\")",
+                                   from, spec, spec);
         g_free(from);
         return NULL;
     }

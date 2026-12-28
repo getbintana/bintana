@@ -680,6 +680,17 @@ if ! out=$("$BINTANA_CORE" check tests/headless/projects/optional 2>&1) ||
     optional_ok=0
     fail=1
 fi
+# An `import` of one is another matter: the file does not load without it, and
+# the run says that and not that `uses` has no such name.
+for host in "$BINTANA_CORE" "$BINTANA"; do
+    out=$("$host" tests/headless/projects/optionalimport 2>&1)
+    if [[ $? != 1 || $out != *"Main.js imports 'nowhere', which \"uses\" marks optional (\"nowhere?\") and is not installed"* ]]; then
+        echo "$host does not say an imported library is optional and missing:" >&2
+        echo "$out" >&2
+        optional_ok=0
+        fail=1
+    fi
+done
 [[ $optional_ok == 1 ]] && echo "an optional library is loaded or skipped, and check agrees"
 
 # `Painter.Color`'s syntax is the runtime's, the same in both hosts and on any# `Painter.Color`'s syntax is the runtime's, the same in both hosts and on any
@@ -1192,9 +1203,11 @@ done
 # raise, and none of the methods the program calls.
 # `objectkeys`: a key the object a property takes does not have, in the `.form`
 # and in the code, of a control and of a library's component.
+# `optionalimport`: an import of a library `uses` marks optional, installed or
+# not, and of one it does not name.
 said_ok=1
 for host in "$BINTANA_CORE" "$BINTANA"; do
-    for project in menuscope dead objectkeys; do
+    for project in menuscope dead objectkeys optionalimport; do
         "$host" check "tests/headless/projects/$project" >"$tmp/said.out" 2>&1
         diff -u "tests/headless/projects/$project/expected.txt" "$tmp/said.out" >"$tmp/said.diff" &&
             continue
