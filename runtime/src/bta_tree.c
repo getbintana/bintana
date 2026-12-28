@@ -378,10 +378,22 @@ static void on_unbind_row(GtkSignalListItemFactory *f, GtkListItem *item, gpoint
     g_object_set_data(G_OBJECT(item), WATCH_MODEL_KEY, NULL);
 }
 
+static guint tree_selected_count(BtaWidget *w)
+{
+    return gtk_single_selection_get_selected(tree_selection(w)) != GTK_INVALID_LIST_POSITION;
+}
+
 static void on_tree_selection(GtkSelectionModel *model, guint pos, guint n,
                               gpointer user_data)
 {
-    bta_emit((BtaWidget *)user_data, "Select", 0, NULL);
+    bta_select_signal(user_data, tree_selected_count);
+}
+
+static void on_tree_items(GListModel *model, guint pos, guint removed,
+                          guint added, gpointer user_data)
+{
+    if (removed)
+        bta_select_left(user_data, tree_selected_count);
 }
 
 static void on_tree_activate(GtkListView *view, guint position, gpointer user_data)
@@ -434,6 +446,7 @@ static void build_tree(BtaWidget *w)
 
     /* The selection model is not the widget: the finaliser has to be told, or
      * this handler outlives us and fires into freed memory. */
+    g_signal_connect(selection, "items-changed", G_CALLBACK(on_tree_items), w);
     g_signal_connect(selection, "selection-changed",
                      G_CALLBACK(on_tree_selection), w);
     bta_widget_watch(w, selection);
@@ -619,6 +632,7 @@ static JSValue tree_remove(JSContext *ctx, JSValueConst this_val,
      * it first would finalise the node while its own subtree is being walked. */
     g_object_ref(node);
 
+    bta_select_hold(w, tree_selected_count);
     GListStore *store = node->parent ? node->parent->children : tree_roots(w);
     guint       at    = 0;
     GtkWidget  *focus = bta_list_view_focus_lend(w->inner);
@@ -628,6 +642,7 @@ static JSValue tree_remove(JSContext *ctx, JSValueConst this_val,
         g_list_store_remove(store, at);
     bta_list_view_focus_back(w->inner, focus);
     g_object_unref(node);
+    bta_select_settle(w, tree_selected_count);
     return JS_UNDEFINED;
 }
 
@@ -706,11 +721,13 @@ static JSValue tree_clear(JSContext *ctx, JSValueConst this_val,
      * branch by branch, each was a change of its own to everything on screen.
      * The index first, which borrows the nodes. */
     tree_land(w);
+    bta_select_hold(w, tree_selected_count);
     GtkWidget *focus = bta_list_view_focus_lend(w->inner);
 
     g_hash_table_remove_all(tree_index(w));
     g_list_store_remove_all(tree_roots(w));
     bta_list_view_focus_back(w->inner, focus);
+    bta_select_settle(w, tree_selected_count);
     return JS_UNDEFINED;
 }
 
@@ -832,6 +849,7 @@ static JSValue tree_expand(JSContext *ctx, JSValueConst this_val,
     }
     JS_FreeCString(ctx, key);
 
+    bta_select_hold(w, tree_selected_count);
     if (magic)
         tree_reveal(w, node, true);
     else {
@@ -840,6 +858,7 @@ static JSValue tree_expand(JSContext *ctx, JSValueConst this_val,
         tree_set_expanded(w, node, false);
         bta_list_view_focus_back(w->inner, focus);
     }
+    bta_select_settle(w, tree_selected_count);
     return JS_UNDEFINED;
 }
 
@@ -886,6 +905,7 @@ static JSValue tree_expand_all(JSContext *ctx, JSValueConst this_val,
         return JS_UNDEFINED;
     }
 
+    bta_select_hold(w, tree_selected_count);
     GListModel *model = G_LIST_MODEL(tree_model(w));
     GtkWidget  *focus = bta_list_view_focus_lend(w->inner);
 
@@ -897,6 +917,7 @@ static JSValue tree_expand_all(JSContext *ctx, JSValueConst this_val,
         g_clear_object(&row);
     }
     bta_list_view_focus_back(w->inner, focus);
+    bta_select_settle(w, tree_selected_count);
     return JS_UNDEFINED;
 }
 
@@ -1134,7 +1155,7 @@ void bta_tree_register(void)
     const BtaClass rows[] = {
         /* Select()
          *   the selection moved — by the user, by an assignment, or because
-         *   what was selected is no longer visible. Ask `Key` or `Text` for
+         *   what was selected is no longer visible or no longer there. Ask `Key` or `Text` for
          *   what it is now
          */
         /* Activate()

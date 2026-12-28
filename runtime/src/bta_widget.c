@@ -10011,6 +10011,127 @@ gint64 bta_change_double(double v)
     return bits;
 }
 
+/* See bta.h. On the GTK widget, as ChangeState is. */
+typedef struct {
+    int   held;         /* verbs of ours running now */
+    guint last;         /* how many were selected when it was last asked */
+    guint idle;         /* an answer owed to `_left` */
+} SelectState;
+
+static void select_state_free(gpointer p)
+{
+    SelectState *st = p;
+
+    if (st->idle)
+        g_source_remove(st->idle);
+    g_free(st);
+}
+
+static SelectState *select_state(BtaWidget *w)
+{
+    SelectState *st = g_object_get_data(G_OBJECT(w->gtk), "bta-select");
+
+    if (!st) {
+        st = g_new0(SelectState, 1);
+        g_object_set_data_full(G_OBJECT(w->gtk), "bta-select", st, select_state_free);
+    }
+    return st;
+}
+
+static void select_raise(BtaWidget *w)
+{
+    JSContext *ctx  = w->ctx;
+    JSValue    self = JS_DupValue(ctx, w->self);
+
+    bta_emit(w, "Select", 0, NULL);
+    JS_FreeValue(ctx, self);
+}
+
+void bta_select_hold(BtaWidget *w, BtaSelectCount count)
+{
+    SelectState *st = select_state(w);
+
+    if (!st->held++)
+        st->last = count(w);
+}
+
+void bta_select_settle(BtaWidget *w, BtaSelectCount count)
+{
+    SelectState *st = select_state(w);
+
+    if (--st->held)
+        return;
+
+    guint now = count(w);
+    bool  moved = now != st->last;
+
+    st->last = now;
+    if (moved)
+        select_raise(w);
+}
+
+void bta_select_quiet(BtaWidget *w, BtaSelectCount count)
+{
+    select_state(w)->last = count(w);
+}
+
+void bta_select_signal(BtaWidget *w, BtaSelectCount count)
+{
+    SelectState *st = select_state(w);
+
+    if (st->held)
+        return;
+    st->last = count(w);
+    select_raise(w);
+}
+
+typedef struct {
+    GtkWidget     *gtk;         /* borrowed: the source goes with its state */
+    BtaSelectCount count;
+} SelectLeft;
+
+static gboolean select_left_cb(gpointer p)
+{
+    SelectLeft  *l  = p;
+    BtaWidget   *w  = g_object_get_data(G_OBJECT(l->gtk), BTA_WIDGET_QUARK);
+    SelectState *st = g_object_get_data(G_OBJECT(l->gtk), "bta-select");
+
+    st->idle = 0;
+    if (w && !st->held) {
+        guint now   = l->count(w);
+        bool  moved = now != st->last;
+
+        st->last = now;
+        if (moved)
+            select_raise(w);
+    }
+    return G_SOURCE_REMOVE;
+}
+
+void bta_select_left(BtaWidget *w, BtaSelectCount count)
+{
+    SelectState *st = select_state(w);
+
+    if (st->held || st->idle || !st->last)
+        return;
+
+    SelectLeft *l = g_new0(SelectLeft, 1);
+
+    l->gtk   = w->gtk;
+    l->count = count;
+    st->idle = g_idle_add_full(G_PRIORITY_DEFAULT, select_left_cb, l, g_free);
+}
+
+/* A ListBox's and a RowList's: the same GtkListBox in both. */
+guint bta_list_box_selected(BtaWidget *w)
+{
+    GList *rows = gtk_list_box_get_selected_rows(GTK_LIST_BOX(w->inner));
+    guint  n    = g_list_length(rows);
+
+    g_list_free(rows);
+    return n;
+}
+
 bool bta_container_attach(JSContext *ctx, BtaWidget *parent, BtaWidget *child)
 {
     GtkWidget *slot = parent->slot;
@@ -10175,6 +10296,7 @@ bool bta_container_detach(JSContext *ctx, BtaWidget *child)
     }
 
     GtkWidget *heir = NULL;     /* the switcher page that takes over */
+    BtaWidget *list = NULL;     /* the RowList whose selection may change */
 
     /* Is it a notebook page?  Asked before anything else, because a page's GTK
      * parent is an internal stack and none of the branches below would match it.
@@ -10190,6 +10312,10 @@ bool bta_container_detach(JSContext *ctx, BtaWidget *child)
     if (GTK_IS_LIST_BOX_ROW(slot)) {
         GtkWidget *row = slot;
         slot = gtk_widget_get_parent(row);
+        list = GTK_IS_LIST_BOX(slot)
+             ? g_object_get_data(G_OBJECT(slot), BTA_WIDGET_QUARK) : NULL;
+        if (list)
+            bta_select_hold(list, bta_list_box_selected);
 
         gtk_list_box_row_set_child(GTK_LIST_BOX_ROW(row), NULL);
         if (GTK_IS_LIST_BOX(slot))
@@ -10305,7 +10431,9 @@ bool bta_container_detach(JSContext *ctx, BtaWidget *child)
     BtaWidget *parent = g_object_get_data(G_OBJECT(slot), BTA_WIDGET_QUARK);
     if (parent)
         bta_widget_release(ctx, parent->self, child->self);
-    if (page_of && page_index >= 0)
+    if (list)
+        bta_select_settle(list, bta_list_box_selected);
+    else if (page_of && page_index >= 0)
         bta_notebook_settle(page_of);
     else if (parent && GTK_IS_STACK(slot) && parent->slot == slot) {
         /* Shown last, with the page already gone and let go of: `Switch` is the

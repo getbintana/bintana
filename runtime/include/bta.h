@@ -803,6 +803,30 @@ void bta_change_raise(BtaWidget *w, const char *event, gint64 now);
 void bta_change_signal_arg(BtaWidget *w, const char *event, gint64 now, int arg);
 void bta_change_settle_arg(BtaWidget *w, const char *event, gint64 now, int arg);
 gint64 bta_change_double(double v);
+
+/*
+ * `Select` for a control that holds many rows: it is raised when what is
+ * selected changes, **a selection that went empty included**. GTK says a row
+ * chosen; a row that left with its selection it says or not by the class and
+ * the mode, and from inside the removal, where no JavaScript may run.
+ *
+ *   `_hold`    before a verb that may take rows away, with how many are
+ *              selected; GTK's own word is not heard while one is up;
+ *   `_settle`  after it, with how many are now: the outermost one raises one
+ *              `Select` when the number moved. **The handler may have let go of
+ *              the control**: nothing is asked of it after;
+ *   `_signal`  in GTK's handler;
+ *   `_left`    in a model's `items-changed`: rows gone by a road no verb of ours
+ *              is around (a node folded by the person). Asked again from an idle.
+ *   `_quiet`   the end of an assignment that raises nothing.
+ */
+typedef guint (*BtaSelectCount)(BtaWidget *w);
+void bta_select_hold(BtaWidget *w, BtaSelectCount count);
+void bta_select_settle(BtaWidget *w, BtaSelectCount count);
+void bta_select_quiet(BtaWidget *w, BtaSelectCount count);
+void bta_select_signal(BtaWidget *w, BtaSelectCount count);
+void bta_select_left(BtaWidget *w, BtaSelectCount count);
+guint bta_list_box_selected(BtaWidget *w);
 void bta_switcher_settle(BtaWidget *w);
 GtkWidget *bta_switcher_heir(GtkWidget *stack, GtkWidget *page);
 

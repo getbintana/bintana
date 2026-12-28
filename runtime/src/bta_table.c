@@ -915,6 +915,7 @@ static void table_select_node(BtaWidget *w, BtaTableRow *node)
 
 static void on_selection_changed(GtkSelectionModel *model, guint pos, guint n,
                                  gpointer user_data);
+static guint table_selected_count(BtaWidget *w);
 
 /*
  * Selects exactly these nodes of a tree -- the rest go -- opening the way to
@@ -960,8 +961,10 @@ static void table_select_nodes(BtaWidget *w, GPtrArray *nodes, bool quiet)
         gtk_selection_model_select_item(sel, gtk_bitset_get_minimum(want), TRUE);
     }
 
-    if (quiet)
+    if (quiet) {
         g_signal_handlers_unblock_by_func(sel, on_selection_changed, w);
+        bta_select_quiet(w, table_selected_count);
+    }
     gtk_bitset_unref(want);
 }
 
@@ -5522,10 +5525,35 @@ static JSValue table_move_column_js(JSContext *ctx, JSValueConst this_val,
 
 /* ------------------------------------------------------------- selection */
 
+/* How many rows are selected, for `bta_select_hold` and the rest. */
+static guint table_selected_count(BtaWidget *w)
+{
+    GtkBitset *set = gtk_selection_model_get_selection(table_model(w));
+    guint      n   = (guint)gtk_bitset_get_size(set);
+
+    gtk_bitset_unref(set);
+    return n;
+}
+
 static void on_selection_changed(GtkSelectionModel *model, guint pos, guint n,
                                  gpointer user_data)
 {
-    bta_emit((BtaWidget *)user_data, "Select", 0, NULL);
+    bta_select_signal(user_data, table_selected_count);
+}
+
+static void on_selection_items(GListModel *model, guint pos, guint removed,
+                               guint added, gpointer user_data)
+{
+    if (removed)
+        bta_select_left(user_data, table_selected_count);
+}
+
+/* Every selection model a table is given, the first and the ones after. */
+static void table_watch_selection(BtaWidget *w, gpointer sel)
+{
+    g_signal_connect(sel, "items-changed", G_CALLBACK(on_selection_items), w);
+    g_signal_connect(sel, "selection-changed", G_CALLBACK(on_selection_changed), w);
+    bta_widget_watch(w, sel);
 }
 
 /*
@@ -5629,9 +5657,7 @@ static void build_table(BtaWidget *w)
 
     /* The model is not the widget, so the finaliser's sweep cannot find this
      * on its own -- bta_widget_watch is how it is told. */
-    g_signal_connect(sel, "selection-changed",
-                     G_CALLBACK(on_selection_changed), w);
-    bta_widget_watch(w, sel);
+    table_watch_selection(w, sel);
     g_signal_connect(w->inner, "activate", G_CALLBACK(on_row_activated), w);
 
     /*
@@ -6719,6 +6745,7 @@ static JSValue table_clear(JSContext *ctx, JSValueConst this_val,
 
     TableState *st = table_state(w);
 
+    bta_select_hold(w, table_selected_count);
     st->epoch++;
 
     /* **The current cell goes with the rows**, and the frame comes off while
@@ -6756,9 +6783,12 @@ static JSValue table_clear(JSContext *ctx, JSValueConst this_val,
         bool    ok   = !JS_IsArray(held) || table_build_columns(ctx, w, held);
 
         JS_FreeValue(ctx, held);
-        if (!ok)
+        if (!ok) {
+            bta_select_settle(w, table_selected_count);
             return JS_EXCEPTION;
+        }
     }
+    bta_select_settle(w, table_selected_count);
     return JS_UNDEFINED;
 }
 
@@ -6802,6 +6832,7 @@ static JSValue table_remove_node(JSContext *ctx, JSValueConst this_val,
     GListStore *store = table_store_of(w, node);
     int         at    = table_index_in(store, node);
 
+    bta_select_hold(w, table_selected_count);
     GtkWidget *focus = table_focus_lend(w);
 
     table_forget(w, node);
@@ -6814,6 +6845,7 @@ static JSValue table_remove_node(JSContext *ctx, JSValueConst this_val,
      * current one. */
     if (st->cell && table_still_holds(w, st->cell) < 0)
         table_current_clear(w);
+    bta_select_settle(w, table_selected_count);
     return JS_UNDEFINED;
 }
 
@@ -6850,12 +6882,14 @@ static JSValue table_remove_row(JSContext *ctx, JSValueConst this_val,
     }
     st->answered = true;
 
+    bta_select_hold(w, table_selected_count);
     GtkWidget *focus = table_focus_lend(w);
     g_list_store_remove(rows, (guint)i);
     table_focus_back(w, focus);
 
     if (st->cell && table_still_holds(w, st->cell) < 0)
         table_current_clear(w);
+    bta_select_settle(w, table_selected_count);
     return JS_UNDEFINED;
 }
 
@@ -7205,6 +7239,7 @@ static JSValue table_set_count(JSContext *ctx, JSValueConst this_val,
                                       "the on-demand mode is a flat list, so "
                                       "Clear() this table first");
 
+    bta_select_hold(w, table_selected_count);
     GtkWidget *focus = table_focus_lend(w);
 
     /* Assigned at all is remade: a program sets `Count` to say the data is
@@ -7226,6 +7261,7 @@ static JSValue table_set_count(JSContext *ctx, JSValueConst this_val,
     if (st->cell && !st->cell->cells &&
         st->cell->index >= g_list_model_get_n_items(G_LIST_MODEL(st->virt)))
         table_current_clear(w);
+    bta_select_settle(w, table_selected_count);
     return JS_UNDEFINED;
 }
 
@@ -7567,9 +7603,7 @@ static void table_use_model(BtaWidget *w, GListModel *model)
             gtk_multi_selection_set_model(GTK_MULTI_SELECTION(old), NULL);
         g_idle_add_full(G_PRIORITY_DEFAULT, table_model_let_go, old, g_object_unref);
     }
-    g_signal_connect(sel, "selection-changed",
-                     G_CALLBACK(on_selection_changed), w);
-    bta_widget_watch(w, sel);
+    table_watch_selection(w, sel);
     g_object_unref(sel);
 }
 
@@ -7626,6 +7660,7 @@ static JSValue table_set_multi(JSContext *ctx, JSValueConst this_val,
     else if (!st->multi && one >= 0)
         gtk_selection_model_select_item(sel, (guint)one, TRUE);
     g_signal_handlers_unblock_by_func(sel, on_selection_changed, w);
+    bta_select_quiet(w, table_selected_count);
     gtk_bitset_unref(had);
     return JS_UNDEFINED;
 }
@@ -7722,6 +7757,7 @@ static JSValue table_expand_node(JSContext *ctx, JSValueConst this_val,
     if (!node)
         return JS_EXCEPTION;
 
+    bta_select_hold(w, table_selected_count);
     /* Opening a node means opening the way to it: a row only exists once its
      * ancestors are open, so setting the flag on an unreachable one does
      * nothing at all. Closing needs no such walk. */
@@ -7733,6 +7769,7 @@ static JSValue table_expand_node(JSContext *ctx, JSValueConst this_val,
         table_set_expanded(w, node, false);
         table_focus_back(w, focus);
     }
+    bta_select_settle(w, table_selected_count);
     return JS_UNDEFINED;
 }
 
@@ -7764,9 +7801,11 @@ static JSValue table_expand_every(JSContext *ctx, JSValueConst this_val,
         return table_not_a_tree(ctx, magic == NODE_EXPAND ? "ExpandAll"
                                                           : "CollapseAll");
 
+    bta_select_hold(w, table_selected_count);
     GtkWidget *focus = table_focus_lend(w);
     table_expand_all(w, G_LIST_MODEL(table_state(w)->rows), magic == NODE_EXPAND);
     table_focus_back(w, focus);
+    bta_select_settle(w, table_selected_count);
     return JS_UNDEFINED;
 }
 
@@ -8302,11 +8341,13 @@ static JSValue table_refilter(JSContext *ctx, JSValueConst this_val,
                                  "rows to filter -- the Count it is given is the "
                                  "rows there are");
 
+    bta_select_hold(w, table_selected_count);
     if (st->hidden)
         g_hash_table_remove_all(st->hidden);
     table_ask_filter(w, 0, g_list_model_get_n_items(G_LIST_MODEL(st->rows)));
     gtk_filter_changed(gtk_filter_list_model_get_filter(st->filtered),
                        GTK_FILTER_CHANGE_DIFFERENT);
+    bta_select_settle(w, table_selected_count);
     return JS_UNDEFINED;
 }
 
@@ -8712,8 +8753,10 @@ void bta_table_register(void)
          * would be the permissive mistake this declaration exists to prevent.
          */
         /* Select()
-         *   the selection moved — by the user or by an assignment to `Index`
-         *   or `Key` (not `SelectedKeys` or `MultiSelect`). Ask `Index` for
+         *   the selection moved — by the user, by an assignment to `Index`
+         *   or `Key` (not `SelectedKeys` or `MultiSelect`), **or because the
+         *   rows selected went**: cleared, removed, filtered out or under a
+         *   node that closed, and `Index` is `-1`. Ask `Index` for
          *   where it is and `Cell`/`Row` for what is there; `Key` when the
          *   table is a tree, and `Selection`/`SelectedKeys` for every row of a
          *   `MultiSelect` one

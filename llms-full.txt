@@ -8487,12 +8487,23 @@ control; a program drawing for paper pins its ink, as `lib/report` does and
 - **GTK raises `row-selected` *and* `selected-rows-changed` for a row chosen, in
   both modes.** The notes here said the first was for one row and the second for
   several, and only the second handler looked at the mode, so with `MultiSelect`
-  every choice raised `Select` twice (2026-12-27). Each handler answers in one
-  mode.
+  every choice raised `Select` twice (2026-12-27). Only the second is heard now.
+- **`Select` is said when the selection goes empty too, and by one mechanism.**
+  Measured (2026-12-28): of `Index = -1`, `Clear`, a row removed, a filter and a
+  branch closed, `ListBox` said none, `RowList` some with `MultiSelect` only,
+  `TableView` and `TreeView` the assignment alone, `ComboBox` all: a button enabled
+  from `Select` stayed enabled on nothing. GTK says those from inside the removal
+  or not at all, so a verb that may take rows away stands between
+  `bta_select_hold` and `bta_select_settle` (`bta.h`), and the outermost settle
+  raises one `Select` when the number selected moved. A branch the person closes
+  has no verb around it: `bta_select_left`, from the model's `items-changed`, asks
+  again from an idle. **A table has two places that make its selection model**, and
+  `table_watch_selection` is what both call. A new verb that takes rows away needs
+  the pair; `SelectWhenEmptied` asks every class, verb and mode.
 - **`gtk_list_box_select_row` adds a row where several are allowed**, and
   `Index = n` and `Key` used it: the assignment left the others chosen and read
   back the first of them. An assignment goes through `bta_list_box_select_only`,
-  which clears the others with the two signals blocked, so the one `Select` sees
+  which clears the others with that signal blocked, so the one `Select` sees
   the selection made; `Select(index)` is the verb that adds. The first list to
   have this right was `TableView`.
 - **Enter activates the row under the toolkit's cursor, which Ctrl and the arrows

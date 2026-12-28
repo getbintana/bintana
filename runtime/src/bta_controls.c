@@ -1732,6 +1732,8 @@ JSValue bta_container_clear(JSContext *ctx, JSValueConst this_val)
 
     JSValue ret = JS_UNDEFINED;
 
+    if (GTK_IS_LIST_BOX(p->slot))
+        bta_select_hold(p, bta_list_box_selected);
     for (guint i = 0; i < ours->len; i++) {
         GtkWidget *c  = ours->pdata[i];
         BtaWidget *cw = bta_slot_child(c);
@@ -1745,6 +1747,8 @@ JSValue bta_container_clear(JSContext *ctx, JSValueConst this_val)
             gtk_list_box_remove(GTK_LIST_BOX(p->slot), c);   /* a text row */
         }
     }
+    if (GTK_IS_LIST_BOX(p->slot))
+        bta_select_settle(p, bta_list_box_selected);
 
     g_ptr_array_free(ours, TRUE);
     return ret;
@@ -4233,36 +4237,13 @@ static const JSCFunctionListEntry switch_props[] = {
 /* --------------------------------------------------------------- ListBox */
 
 /*
- * **Quiet while several are allowed**: GtkListBox raises `row-selected` *and*
- * `selected-rows-changed` for a row chosen in either mode, so the two handlers
- * divide the modes between them, or every choice arrives twice.
- */
-static void on_row_selected(GtkListBox *lb, GtkListBoxRow *row, gpointer user_data)
-{
-    if (row && gtk_list_box_get_selection_mode(lb) != GTK_SELECTION_MULTIPLE)
-        bta_emit((BtaWidget *)user_data, "Select", 0, NULL);
-}
-
-/*
- * Where several are allowed this is the one that speaks: it is the signal that
- * comes once per change with the selection already made, whether a row was
- * added, taken out or chosen alone. It comes in single mode too, where
- * `on_row_selected` has already said it.
- *
- * Emitted only when something is selected, which is what `Select` has always
- * meant here: a list that just went empty did not select anything.
+ * GtkListBox raises `row-selected` *and* `selected-rows-changed` for a row chosen
+ * in either mode: the second is the one heard, which comes with the selection
+ * already made -- a row added, taken out, chosen alone, or none left.
  */
 static void on_rows_changed(GtkListBox *lb, gpointer user_data)
 {
-    BtaWidget *w = user_data;
-
-    if (gtk_list_box_get_selection_mode(lb) != GTK_SELECTION_MULTIPLE)
-        return;
-
-    GList *rows = gtk_list_box_get_selected_rows(lb);
-    if (rows)
-        bta_emit(w, "Select", 0, NULL);
-    g_list_free(rows);
+    bta_select_signal(user_data, bta_list_box_selected);
 }
 
 /*
@@ -4296,7 +4277,6 @@ static void build_listbox(BtaWidget *w)
                                    GTK_POLICY_AUTOMATIC, GTK_POLICY_AUTOMATIC);
     gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(w->gtk), w->inner);
 
-    g_signal_connect(w->inner, "row-selected", G_CALLBACK(on_row_selected), w);
     g_signal_connect(w->inner, "selected-rows-changed",
                      G_CALLBACK(on_rows_changed), w);
     g_signal_connect(w->inner, "row-activated", G_CALLBACK(on_row_activated), w);
@@ -4636,11 +4616,12 @@ static JSValue listbox_set_items(JSContext *ctx, JSValueConst this_val, JSValueC
     /* **The row that was chosen stays chosen, while there still is one.** A
      * `ComboBox` keeps its `Index` through new `Items` and a `ListBox` dropped
      * it to -1, so a list's rows edited in the designer (the property grid's
-     * list editor) lost the `Index` the form declared. Put back quietly: the
-     * setter raises nothing, and the chosen row is where it was. */
+     * list editor) lost the `Index` the form declared. `Select` is raised when
+     * there is not: the row chosen is gone. */
     GtkListBoxRow *had = listbox_first_selected(w);
     int            was = had ? gtk_list_box_row_get_index(had) : -1;
 
+    bta_select_hold(w, bta_list_box_selected);
     listbox_clear(w);
     for (guint i = 0; i < keep->len; i++)
         listbox_append(w, g_ptr_array_index(keep, i), NULL);
@@ -4649,17 +4630,14 @@ static JSValue listbox_set_items(JSContext *ctx, JSValueConst this_val, JSValueC
     GtkListBoxRow *again = was >= 0
         ? gtk_list_box_get_row_at_index(GTK_LIST_BOX(w->inner), was) : NULL;
     if (again) {
-        g_signal_handlers_block_by_func(w->inner, on_row_selected, w);
-        g_signal_handlers_block_by_func(w->inner, on_rows_changed, w);
         gtk_list_box_select_row(GTK_LIST_BOX(w->inner), again);
-        g_signal_handlers_unblock_by_func(w->inner, on_rows_changed, w);
-        g_signal_handlers_unblock_by_func(w->inner, on_row_selected, w);
 
         /* And the reader's place with it, when the focus was in the list. */
         GtkRoot *root = gtk_widget_get_root(w->inner);
         if (root && gtk_root_get_focus(root) == w->inner)
             gtk_widget_grab_focus(GTK_WIDGET(again));
     }
+    bta_select_settle(w, bta_list_box_selected);
     return JS_UNDEFINED;
 }
 
@@ -4698,17 +4676,12 @@ void bta_list_box_select_only(GtkListBox *box, GtkListBoxRow *row)
         if (alone)
             return;
 
-        guint one  = g_signal_lookup("row-selected", GTK_TYPE_LIST_BOX);
         guint many = g_signal_lookup("selected-rows-changed", GTK_TYPE_LIST_BOX);
 
-        g_signal_handlers_block_matched(box, G_SIGNAL_MATCH_ID, one, 0,
-                                        NULL, NULL, NULL);
         g_signal_handlers_block_matched(box, G_SIGNAL_MATCH_ID, many, 0,
                                         NULL, NULL, NULL);
         gtk_list_box_unselect_all(box);
         g_signal_handlers_unblock_matched(box, G_SIGNAL_MATCH_ID, many, 0,
-                                          NULL, NULL, NULL);
-        g_signal_handlers_unblock_matched(box, G_SIGNAL_MATCH_ID, one, 0,
                                           NULL, NULL, NULL);
     }
     gtk_list_box_select_row(box, row);
@@ -4993,7 +4966,9 @@ static JSValue listbox_clear_js(JSContext *ctx, JSValueConst this_val,
     BtaWidget *w = bta_this(ctx, this_val);
     if (!w)
         return JS_EXCEPTION;
+    bta_select_hold(w, bta_list_box_selected);
     listbox_clear(w);
+    bta_select_settle(w, bta_list_box_selected);
     return JS_UNDEFINED;
 }
 
@@ -5014,8 +4989,10 @@ static JSValue listbox_remove(JSContext *ctx, JSValueConst this_val,
     if (!row)
         return JS_ThrowRangeError(ctx, "RemoveRow: there is no row %d", i);
 
+    bta_select_hold(w, bta_list_box_selected);
     bta_list_box_row_leaving(GTK_LIST_BOX(w->inner), GTK_WIDGET(row));
     gtk_list_box_remove(GTK_LIST_BOX(w->inner), GTK_WIDGET(row));
+    bta_select_settle(w, bta_list_box_selected);
     return JS_UNDEFINED;
 }
 
@@ -9965,7 +9942,10 @@ void bta_core_register(void)
          * through the catalogue.  ListBox.Text is read-only (it reports the
          * selection) and so is not one of these. */
         /* Select()
-         *   the selection moved. Ask `Index` or `Text` for what it is now
+         *   the selection moved, **or went**: a row cleared, taken out or
+         *   deselected leaves none, and `Index` is `-1`. Ask `Index` or `Text`
+         *   for what it is now. A handler that empties its own list is called
+         *   again, with nothing selected
          */
         /* Activate()
          *   a double click on a row, or Enter on it: the gesture for *use

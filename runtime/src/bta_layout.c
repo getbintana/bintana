@@ -755,17 +755,10 @@ static const JSCFunctionListEntry flow_props[] = {
  * child's GTK parent is that row rather than the slot -- bta_slot_child() and
  * bta_container_detach() look through it.
  */
-/* Quiet while several are allowed, as `ListBox`'s is: GTK raises both signals. */
-static void on_rowlist_selected(GtkListBox *lb, GtkListBoxRow *row, gpointer user_data)
-{
-    if (row && gtk_list_box_get_selection_mode(lb) != GTK_SELECTION_MULTIPLE)
-        bta_emit((BtaWidget *)user_data, "Select", 0, NULL);
-}
-
+/* The one signal heard, as a `ListBox`'s: see `on_rows_changed` there. */
 static void on_rowlist_rows_changed(GtkListBox *lb, gpointer user_data)
 {
-    if (gtk_list_box_get_selection_mode(lb) == GTK_SELECTION_MULTIPLE)
-        bta_emit((BtaWidget *)user_data, "Select", 0, NULL);
+    bta_select_signal(user_data, bta_list_box_selected);
 }
 
 static void on_rowlist_activated(GtkListBox *lb, GtkListBoxRow *row,
@@ -1057,9 +1050,6 @@ static void build_rowlist(BtaWidget *w)
                                    GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
     gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(w->gtk), w->inner);
 
-    g_signal_connect(w->inner, "row-selected", G_CALLBACK(on_rowlist_selected), w);
-    /* GTK raises both in either mode; each handler answers in one of them, so
-     * `Select` comes once. `ListBox` connects both for the same reason. */
     g_signal_connect(w->inner, "selected-rows-changed",
                      G_CALLBACK(on_rowlist_rows_changed), w);
     g_signal_connect(w->inner, "row-activated",
@@ -2018,7 +2008,9 @@ void bta_layout_register(void)
          * children, and the serialiser writes `Index` among the properties,
          * which are applied before them -- it selected nothing. */
         /* Select()
-         *   the selection moved. Ask `Index` or `Selection` for which rows;
+         *   the selection moved, **or went**: a row cleared, taken out or
+         *   deselected leaves none, and `Index` is `-1`. Ask `Index` or
+         *   `Selection` for which rows;
          *   what is *in* them is the widgets you put there
          */
         /* Activate()

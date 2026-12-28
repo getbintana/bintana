@@ -830,7 +830,7 @@ const TESTS = [
      * the note below. */
     "DefaultButton", "ActivatesDefault", "Direction", "TabOrder", "Completion", "EventNames", "WindowState", "Frameless", "FormMargin", "HideOnClose", "Remember", "FormKeepalive", "PointerEvents", "On", "Field", "Separator",     "TableView", "TableBatch", "TableTree", "TableTreeColumn", "TableTreeMulti", "TableReorder", "TableOnDemand", "TableFilter", "TableFilterAsks", "TableSort", "TableHeaderMenu", "TableColumnVisible", "TableGeometry", "TableEditors", "TableCell", "TableCellHow", "TableIcon", "TableProse",
     "Arrangement", "Orientation", "Boxes", "Stacking", "Splits",
-    "Expand", "Spacing", "Designing", "CurrentDeclared", "TabsNamesWhatIsThere", "IndexNotThere", "NotebookSwitch", "NotebookSwitchClick", "IndexPending", "PageAt", "Scrolling", "FollowFocus", "FillScroll", "FileInfo", "FileWatch", "DesktopShortcut", "Bitmap", "Picture", "Media", "MediaAttach", "MediaStoppedEarly", "SmallOnes", "PropertyGrid", "Scrollbars", "Expander", "FlowHeight", "SourceEditor", "Format", "Diagnostics", "TextEditor", "Spell", "Grammar", "EditorScroll", "CursorBounds", "EditorAlignment", "PositionAt", "EditorMarks", "Allocated", "Capture", "ClientBounds", "EditorReveal", "Search", "Tree", "TreeIcons", "TreeExpand", "TreeKeys", "TreeFill", "RowRepaints", "ListsFilled",
+    "Expand", "Spacing", "Designing", "CurrentDeclared", "TabsNamesWhatIsThere", "IndexNotThere", "SelectWhenEmptied", "NotebookSwitch", "NotebookSwitchClick", "IndexPending", "PageAt", "Scrolling", "FollowFocus", "FillScroll", "FileInfo", "FileWatch", "DesktopShortcut", "Bitmap", "Picture", "Media", "MediaAttach", "MediaStoppedEarly", "SmallOnes", "PropertyGrid", "Scrollbars", "Expander", "FlowHeight", "SourceEditor", "Format", "Diagnostics", "TextEditor", "Spell", "Grammar", "EditorScroll", "CursorBounds", "EditorAlignment", "PositionAt", "EditorMarks", "Allocated", "Capture", "ClientBounds", "EditorReveal", "Search", "Tree", "TreeIcons", "TreeExpand", "TreeKeys", "TreeFill", "RowRepaints", "ListsFilled",
     "CloseVeto",
     "ContextMenu", "ChangeInside", "Combo", "Spin", "Focus", "Cursor", "Theme", "ThemeWindows", "ThemeForced", "LoadQuiet", "WindowEvents", "MouseCancel", "LongPress", "Gestures", "Record", "Nested", "Database", "DatabaseCursor", "DatabaseOdbc", "Action", "Groups",
     "Toggle", "Switch", "Progress", "Slider", "DecimalBox", "DecimalBoxShown", "SpinEnter", "Date", "Calendar", "Drawing", "PrintPreview", "Pdf", "Metrics", "Library", "Plugin", "ListMulti", "MenuState", "MenuVisible", "HandlerRemakes",
@@ -13767,10 +13767,13 @@ class Form1 extends Form {
                       { id: "io.github.getbintana.test.TableNodeToggle", name: "tablenodetoggle", startup: "Form1", sources: ["Form1.js"] });
         File.SaveJson(Path.Join(proj, "Form1.form"),
                       { format: "bintana-form/1", class: "Form1",
-                        properties: { Width: 400, Height: 300 } });
+                        properties: { Width: 640, Height: 300 } });
         File.Save(Path.Join(proj, "Form1.js"), `
 class Form1 extends Form {
     Form_Open() {
+        const v = this.v = new TreeView(); v.Name = "V"; v.Move(330, 10); v.Resize(300, 260);
+        this.Add(v);
+        this.lost = []; v.Add("p", "p"); v.Add("k", "k", "p"); v.Key = "k";
         const t = new TableView(); t.Name = "T"; t.Move(10, 10); t.Resize(300, 260);
         t.Columns = [{ Text: "Name", Width: 150 }, { Text: "N", Width: 60 }];
         t.Add(["a", "1"], { Key: "a" });
@@ -13784,23 +13787,26 @@ class Form1 extends Form {
         this.wait();
     }
     T_NodeToggle(key, open) { this.log.push(key + ":" + open); }
-    T_Select() { if (this.keys) this.log.push("@" + this.t.Key); }
+    T_Select() { if (this.keys) this.log.push("@" + this.t.Key); else this.lost.push("T:" + this.t.Key); }
+    V_Select() { this.lost.push("V:" + this.v.Key); }
     wait() {
         const t = this.t;
         if (!(t.RowHeight > 0)) { Timer.After(50, () => this.wait()); return; }
         t.CollapseNode("a"); t.ExpandNode("a"); t.CollapseAll(); t.ExpandAll();
         Timer.After(200, () => {
             this.verbs = this.log.slice();
-            const b = t.Bounds();
+            t.Key = "a1"; this.lost = [];
+            const b = t.Bounds(), vb = this.v.Bounds();
             File.Save(this.dir + "/geom", [b.X + 12, Math.round(b.Y + t.HeaderHeight + t.RowHeight / 2),
-                                           b.X + 100, Math.round(b.Y + t.HeaderHeight + t.RowHeight * 1.5)].join(" "));
+                                           b.X + 100, Math.round(b.Y + t.HeaderHeight + t.RowHeight * 1.5),
+                                           vb.X + 12, vb.Y + 14].join(" "));
             this.poll();
         });
     }
     poll() {
         if (File.Exists(this.dir + "/keys") && !this.keys) { this.keys = true; this.clicks = this.log.slice(); this.log = []; }
         if (!File.Exists(this.dir + "/done")) { Timer.After(30, () => this.poll()); return; }
-        File.SaveJson(this.dir + "/out.json", { verbs: this.verbs, log: this.clicks, keyed: this.log,
+        File.SaveJson(this.dir + "/out.json", { verbs: this.verbs, lost: this.lost, log: this.clicks, keyed: this.log,
                                                 open: this.t.Expanded("a") });
         Application.Quit(0);
     }
@@ -13816,8 +13822,9 @@ class Form1 extends Form {
                   "\"$bin\" \"$dir\" &\n" +
                   "child=$!\n" +
                   "i=0; while [ ! -f \"$dir/geom\" ] && [ $i -lt 100 ]; do sleep 0.1; i=$((i+1)); done\n" +
-                  "read x y bx by < \"$dir/geom\"\n" +
+                  "read x y bx by vx vy < \"$dir/geom\"\n" +
                   "sleep 0.3\n" +
+                  "xdotool mousemove $vx $vy click 1; sleep 0.5\n" +
                   "xdotool mousemove $x $y click 1; sleep 0.5\n" +
                   "xdotool mousemove $x $y click 1; sleep 0.5\n" +
                   "xdotool mousemove $x $y click 1; sleep 0.5\n" +
@@ -13838,6 +13845,8 @@ class Form1 extends Form {
            + "and not for the children a closing parent hides",
            out.log.join(), "a:false,a:true,a:false");
         eq("...the state it reports is the table's", out.open, false);
+        eq("the node selected going with a parent the person closes is a Select, in both trees",
+           out.lost.slice(0, 2).join(), "V:,T:");
         eq("the keyboard folds too, and says so: - and + close and open, Right goes to the "
            + "first child of an open node, Left to the parent of a leaf, closes an open node "
            + "and then goes up, * opens what is under",
@@ -16116,14 +16125,14 @@ class Form1 extends Form {
         for (const type of ["ListBox", "RowList", "TableView", "TreeView"]) {
             const is = (what, was, want) => eq(`${type}: ${was}`, got[`${type} ${what}`], want);
             is("refill", "emptied and filled, nothing is chosen, and Down enters it",
-               "1 -1,-1,-1 [] -1,0,-1");
+               "1 -1,-1,-1 [[1,-1]] -1,0,-1");
             is("other", "a row that is not the reader's goes and nothing moves",
                "1 -1,1,-1 [] -1,2,-1");
             check(`${type}: the reader's row goes, nothing is chosen, and Down goes on in it`,
-                  new Regex(/^1 -1,-1,-1 \[\] -1,[0-2],-1$/).IsMatch(got[`${type} gone`] ?? ""),
+                  new Regex(/^1 -1,-1,-1 \[\[1,-1\]\] -1,[0-2],-1$/).IsMatch(got[`${type} gone`] ?? ""),
                   got[`${type} gone`]);
             check(`${type}: the rest go with it, and the lists beside hear nothing`,
-                  new Regex(/^1 -1,-1,-1 \[\] -1,-?[01],-1$/).IsMatch(got[`${type} last`] ?? ""),
+                  new Regex(/^1 -1,-1,-1 \[\[1,-1\]\] -1,-?[01],-1$/).IsMatch(got[`${type} last`] ?? ""),
                   got[`${type} last`]);
         }
         check("RowList: Tab arrives in the first field, and Down goes on from its row",
@@ -16141,7 +16150,7 @@ class Form1 extends Form {
                    (got[`${type} ${how}`] ?? "").split(" ").filter((x, i) => i !== 2).join(" "),
                    "1 -1,2,-1 -1,3,-1");
         for (const it of ["TableView node", "TableView fewer", "TreeView node"])
-            check(`${it}: the same`, (got[it] ?? "").includes(" -1,-1,-1 [] -1,"), got[it]);
+            check(`${it}: the same`, (got[it] ?? "").includes(" -1,-1,-1 [[1,-1]] -1,"), got[it]);
         for (const it of ["TableView shut", "TreeView shut"])
             check(`${it}: a branch closed over the reader keeps the focus`,
                   new Regex(/^1 -1,-?[01],-1 .* -1,-?[0-2],-1$/).IsMatch(got[it] ?? ""), got[it]);
@@ -18935,6 +18944,98 @@ wait $child; echo "child=$?"
                names(panel.Children[panel.Children.length - 1]), `A|${none(2)}`);
             panel.Delete();
         }
+    }
+
+    /* --- `Select` when the selection goes empty ------------------------------
+     *
+     * What enables a button from `Select` has to hear that there is nothing
+     * selected any more, whatever took it: one `Select` each time, in every
+     * class that has a selection and in both modes, raised with the row gone.
+     * It was one class in five, and `MultiSelect` changed the answer.
+     */
+    testSelectWhenEmptied() {
+        const panel = new Panel();
+        this.Fixed1.Add(panel);
+        const three = ["a", "b", "c"];
+        const items = (c) => { c.Items = three; c.Index = 1; };
+        const node  = (c, key, parent) => c instanceof TreeView ? c.Add(key, key, parent || "")
+            : c.Add([key], parent ? { Key: key, Parent: parent } : { Key: key });
+        const nodes = (c) => {
+            if (c instanceof TableView) c.Columns = [{ Text: "A" }];
+            node(c, "p"); node(c, "k", "p"); node(c, "z");
+            c.Key = "k";
+        };
+        const now = (c) => c instanceof TreeView ? c.Key : String(c.Index);
+        const kinds = {
+            ListBox: [items, {
+                "Index = -1": (c) => { c.Index = -1; }, "an Index not there": (c) => { c.Index = 9; },
+                "Deselect": (c) => c.Deselect(1), "RemoveRow": (c) => c.RemoveRow(1),
+                "Clear": (c) => c.Clear(), "fewer Items": (c) => { c.Items = ["a"]; } }],
+            RowList: [(c) => { for (const t of three) c.Add(new Label()); c.Index = 1; }, {
+                "Index = -1": (c) => { c.Index = -1; }, "Deselect": (c) => c.Deselect(1),
+                "the row deleted": (c) => c.Children[1].Delete(),
+                "the row moved elsewhere": (c) => panel.Add(c.Children[1]),
+                "Clear": (c) => c.Clear() }],
+            TableView: [(c) => { c.Columns = [{ Text: "A" }]; c.AddRows(three.map((t) => [t])); c.Index = 1; }, {
+                "Index = -1": (c) => { c.Index = -1; }, "RemoveRow": (c) => c.RemoveRow(1),
+                "Clear": (c) => c.Clear(), "Count": (c) => { c.Count = 0; },
+                "Refilter": (c) => { c.On("Filter", (row) => row !== 1); c.Refilter(); } }],
+            "TableView, a tree": [nodes, {
+                "Key empty": (c) => { c.Key = ""; }, "RemoveNode": (c) => c.RemoveNode("k"),
+                "RemoveNode of its parent": (c) => c.RemoveNode("p"), "Clear": (c) => c.Clear(),
+                "CollapseNode": (c) => c.CollapseNode("p"), "CollapseAll": (c) => c.CollapseAll() }],
+            TreeView: [nodes, {
+                "Key empty": (c) => { c.Key = ""; }, "RemoveNode": (c) => c.RemoveNode("k"),
+                "RemoveNode of its parent": (c) => c.RemoveNode("p"), "Clear": (c) => c.Clear(),
+                "CollapseNode": (c) => c.CollapseNode("p"), "CollapseAll": (c) => c.CollapseAll() }],
+            ComboBox: [(c) => { c.AllowEmpty = true; items(c); }, {
+                "Index = -1": (c) => { c.Index = -1; }, "RemoveRow": (c) => c.RemoveRow(1),
+                "Clear": (c) => c.Clear() }],
+        };
+        for (const kind of Dictionary.Keys(kinds)) {
+            const type = kind.split(",")[0];
+            const [fill, acts] = kinds[kind];
+            for (const multi of [false, true]) for (const what of Dictionary.Keys(acts)) {
+                const c = Widget.New(type);
+                if (multi) {
+                    if (!("MultiSelect" in c)) continue;
+                    c.MultiSelect = true;
+                }
+                panel.Add(c);
+                fill(c);
+                const none = c instanceof TreeView ? "" : "-1";
+                const heard = [];
+                c.On("Select", () => heard.push(now(c)));
+                acts[what](c);
+                eq(`${kind}${multi ? ", MultiSelect" : ""}: ${what} says there is nothing selected`,
+                   heard.join("|") + ` x${heard.length}`, `${none} x1`);
+                acts[what === "the row moved elsewhere" || what === "the row deleted" ||
+                     what.startsWith("Remove") ? "Clear" : what](c);
+                eq("...and nothing again when there was nothing", heard.length, 1);
+                c.Delete();
+            }
+        }
+
+        /* What took no selection away says nothing. */
+        const list = new ListBox();
+        panel.Add(list);
+        items(list);
+        let said = 0;
+        list.On("Select", () => said++);
+        list.RemoveRow(0);
+        list.Items = ["x", "y"];
+        list.RemoveRow(1);
+        eq("another row removed, and Items that keep the row, are no change", said, 0);
+
+        /* The handler may fill the list again, or delete it. */
+        list.On("Select", () => { said++; if (list.Index < 0) { list.Items = three; list.Index = 2; } });
+        list.Clear();
+        eq("a handler that fills the list again is heard for what it chose",
+           `${said} ${list.Index} ${list.Count}`, "2 2 3");
+        list.On("Select", () => { said++; list.Delete(); });
+        list.Clear();
+        eq("...and one that deletes it is the last", `${said} ${panel.Children.includes(list)}`, "3 false");
+        panel.Delete();
     }
 
     /* --- An index that is not there -----------------------------------------
@@ -39277,7 +39378,8 @@ function Main() {
     /*
      * A `Select` handler that empties the table is a drill-down. For a tree and
      * an on-demand table that swaps the model GTK is still selecting in, which
-     * was freed under it: one click ended the program.
+     * was freed under it: one click ended the program. **Emptying it is a `Select`
+     * too**, with nothing selected, so the handler asks before it goes down.
      */
     testTableSelectClears() {
         for (const multi of [false, true]) {
@@ -39292,12 +39394,12 @@ function Main() {
                 for (let i = 0; i < 20; i++) t.Add([`${level}.${i}`], { Key: `${level}.${i}` });
             };
             fill();
-            this.Drill_Select = () => { level++; t.Clear(); fill(); };
+            this.Drill_Select = () => { if (t.Index < 0) return; level++; t.Clear(); fill(); };
             for (let i = 0; i < 40; i++) t.Index = 3;
             check(`a tree refilled from its own Select, MultiSelect ${multi}`,
                   level >= 40 && t.Count === 20, `${level} ${t.Count}`);
 
-            this.Drill_Select = () => { level++; t.Clear(); t.Add(["flat"]); };
+            this.Drill_Select = () => { if (t.Index < 0) return; level++; t.Clear(); t.Add(["flat"]); };
             this.Drill_Data   = (row) => String(row);
             for (let i = 0; i < 40; i++) { t.Clear(); t.Count = 50; t.Index = 3; }
             eq("...and an on-demand one emptied from it", t.Count, 1);

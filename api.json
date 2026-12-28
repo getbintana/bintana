@@ -5930,7 +5930,7 @@
         {
           "Name": "Select",
           "Signature": "()",
-          "Doc": "the selection moved. Ask `Index` or `Text` for what it is now"
+          "Doc": "the selection moved, **or went**: a row cleared, taken out or deselected leaves none, and `Index` is `-1`. Ask `Index` or `Text` for what it is now. A handler that empties its own list is called again, with nothing selected"
         },
         {
           "Name": "Activate",
@@ -7369,7 +7369,7 @@
         {
           "Name": "Select",
           "Signature": "()",
-          "Doc": "the selection moved. Ask `Index` or `Selection` for which rows; what is *in* them is the widgets you put there"
+          "Doc": "the selection moved, **or went**: a row cleared, taken out or deselected leaves none, and `Index` is `-1`. Ask `Index` or `Selection` for which rows; what is *in* them is the widgets you put there"
         },
         {
           "Name": "Activate",
@@ -10401,7 +10401,7 @@
         {
           "Name": "Select",
           "Signature": "()",
-          "Doc": "the selection moved — by the user or by an assignment to `Index` or `Key` (not `SelectedKeys` or `MultiSelect`). Ask `Index` for where it is and `Cell`/`Row` for what is there; `Key` when the table is a tree, and `Selection`/`SelectedKeys` for every row of a `MultiSelect` one"
+          "Doc": "the selection moved — by the user, by an assignment to `Index` or `Key` (not `SelectedKeys` or `MultiSelect`), **or because the rows selected went**: cleared, removed, filtered out or under a node that closed, and `Index` is `-1`. Ask `Index` for where it is and `Cell`/`Row` for what is there; `Key` when the table is a tree, and `Selection`/`SelectedKeys` for every row of a `MultiSelect` one"
         },
         {
           "Name": "Activate",
@@ -11897,7 +11897,7 @@
         {
           "Name": "Select",
           "Signature": "()",
-          "Doc": "the selection moved — by the user, by an assignment, or because what was selected is no longer visible. Ask `Key` or `Text` for what it is now"
+          "Doc": "the selection moved — by the user, by an assignment, or because what was selected is no longer visible or no longer there. Ask `Key` or `Text` for what it is now"
         },
         {
           "Name": "Activate",
