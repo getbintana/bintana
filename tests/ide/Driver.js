@@ -22686,6 +22686,18 @@ function* p_report(ide) {
     fresh.BtnCancel_Click();
     eq("cancelling hands nothing back", emptyAccepted, null);
 
+    /* A colour the file spells wrong is put right here, so its row has to be. */
+    const odd = ReportForm.edit({ Detail: { Height: 30, Elements: [
+        { Kind: "Text", Text: "x", X: 0, Y: 0, Color: "rojo" } ] } }, {}, () => {});
+    odd.bandName = "Detail";
+    odd.elIndex  = 0;
+    odd.fillProps();
+    eq("an element's colour that is not one opens on none", odd.rows.Color.Value, "");
+    check("...saying why, and is left as it was",
+          odd.rows.Color.Tooltip.includes("rojo") &&
+          odd.sections.Detail.Elements[0].Color === "rojo", odd.rows.Color.Tooltip);
+    odd.BtnCancel_Click();
+
     const props = rep.__node.properties;
     check("the designed shape is in the node",
           props.Sections && props.Sections.Detail &&

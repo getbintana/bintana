@@ -911,7 +911,7 @@
           "Params": -1,
           "Signature": "",
           "Returns": "string",
-          "Doc": "what was chosen, as an `rgb(…)` or `rgba(…)` string — **what `Background`, `Foreground` and `Painter.Color` take**, so a colour goes from this control to whatever is drawn with it and nothing has to parse anything. `\"\"` is no colour, and the button shows the cleared state. What comes back is what `Background` takes",
+          "Doc": "what was chosen, as an `rgb(…)` or `rgba(…)` string — **what `Background`, `Foreground` and `Painter.Color` take**, so a colour goes from this control to whatever is drawn with it and nothing has to parse anything. `\"\"` is no colour, and the button shows the cleared state; what is not a colour is a `RangeError`. What comes back is what `Background` takes",
           "Native": true
         }
       ],

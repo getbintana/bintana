@@ -9272,7 +9272,15 @@ static JSValue colorbtn_set_value(JSContext *ctx, JSValueConst this_val,
         return JS_EXCEPTION;
 
     GdkRGBA rgba = { 0, 0, 0, 0 };
-    bool    some = *s && gdk_rgba_parse(&rgba, s);
+    bool    some = *s != '\0';
+
+    /* Refused as `Background` refuses it, before anything moves: `""` is
+     * somebody's choice of none, and a word nobody can read is not. */
+    if (some && !gdk_rgba_parse(&rgba, s)) {
+        JSValue e = JS_ThrowRangeError(ctx, "Value: '%s' is not a colour", s);
+        JS_FreeCString(ctx, s);
+        return e;
+    }
 
     bool same = !strcmp(colorbtn_stored(w), some ? s : "");
 
@@ -9295,7 +9303,8 @@ static const JSCFunctionListEntry colorbutton_props[] = {
      *   `Background`, `Foreground` and `Painter.Color` take**, so a colour
      *   goes from this control to whatever is drawn with it and nothing has
      *   to parse anything. `""` is no colour, and the button shows the
-     *   cleared state. What comes back is what `Background` takes
+     *   cleared state; what is not a colour is a `RangeError`. What comes
+     *   back is what `Background` takes
      */
     JS_CGETSET_DEF("Value", colorbtn_get_value, colorbtn_set_value),
 };

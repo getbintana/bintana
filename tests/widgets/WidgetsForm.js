@@ -8816,6 +8816,19 @@ export class F extends Form {
         g.Editor("Paper").Text = "Letter";
         eq("and so does text", printer.Paper, "Letter");
 
+        /* A colour nobody can read does not keep the object from being shown, and
+         * is not written over by showing it. */
+        const odd = { Color: "rojo", Name: "x" };
+        const inspector = new PropertyGrid();
+        this.Fixed1.Add(inspector);
+        inspector.Target = odd;
+        eq("a colour that is not one shows as none", inspector.Editor("Color").Value, "");
+        check("...saying why", inspector.Editor("Color").Tooltip.includes("rojo"),
+              inspector.Editor("Color").Tooltip);
+        eq("...with the rows after it, and the value as it was",
+           `${inspector.Rows.Children.length} ${odd.Color}`, "2 rojo");
+        inspector.Delete();
+
         /* A Record says the kinds its fields declare. */
         const settings = new GridSettings();
         g.Target = settings;
@@ -25074,8 +25087,20 @@ function Main() {
 
         c.Value = "";
         eq("and it can be cleared back to none", c.Value, "");
-        c.Value = "not-a-colour";
-        eq("something unreadable is none, not a crash", c.Value, "");
+
+        /* What is not a colour is refused, as `Background` and `Painter.Color`
+         * refuse it: it read as none, which is a choice somebody makes, and
+         * said `Change` -- a program that saves wrote the loss down. */
+        c.Value = "blue";
+        const heard = this.colorSaid;
+        for (const bad of ["not-a-colour", "#zz", undefined, null]) {
+            let why = "";
+            try { c.Value = bad; } catch (e) { why = `${e.constructor.name} ${e.message}`; }
+            eq(`${bad} is refused by name`, why, `RangeError Value: '${bad}' is not a colour`);
+        }
+        eq("...the one it had stays, and nothing changed",
+           `${c.Value} ${this.colorSaid - heard}`, "blue 0");
+        c.Value = "";
 
         /* Assigning goes out to GTK and comes back as a real Change -- the same
          * round trip a TextBox's Text makes, which is what the tests here are

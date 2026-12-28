@@ -573,7 +573,10 @@ export class ReportForm extends Form {
             editor.On("Click", () => this.setValue(key, editor.Active));
         } else if (kind === "color") {
             editor = new ColorButton();
-            editor.Value = typeof value === "string" ? value : "";
+            /* A report's file may say a colour that is not one: the row is
+             * where it gets put right, so it opens on none and says why. */
+            try { editor.Value = typeof value === "string" ? value : ""; }
+            catch (e) { editor.Tooltip = e.message; }
             editor.Width = 180;
             editor.On("Change", () => this.setValue(key, editor.Value));
         } else if (kind === "font") {
