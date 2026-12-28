@@ -741,7 +741,7 @@ const TESTS = [
     /* Blocking too: a child shows a Message, and a real Escape closes it. */
     "MessageWindow",
     /* Blocking too: a child with a real pointer and keyboard on a tree. */
-    "TableMultiKeys", "ActivateByHand", "ListKeepsFocus",
+    "TableMultiKeys", "ActivateByHand", "ListKeepsFocus", "ListTab",
     /* And again: the expander clicked in the column that carries it. */
     "TableTreeColumnClick",
     /* And a heading dragged to another place. */
@@ -15743,6 +15743,90 @@ class Form1 extends Form {
     }
 
     /*
+     * Tab through a ListBox and a RowList: the row chosen stays, and nothing says
+     * `Select`. A list of words is one stop; one whose rows hold controls is one
+     * stop per control, and none for the row. `FocusNext`/`FocusPrevious` make the
+     * walk the key makes, so this needs no key.
+     */
+    testListTab() {
+        const pane = new Panel();
+        pane.Arrangement = "Horizontal";
+        this.Fixed1.Add(pane);
+        pane.Resize(900, 200);
+        const cases = [];
+        for (const box of ["Fixed", "Vertical"])
+            for (const kind of ["words", "labels", "controls", "shut", "empty"]) {
+                const host = new Panel(), before = new Button(), after = new Button();
+                const names = new Map([[before, "before"], [after, "after"]]);
+                const list = kind === "words" ? new ListBox() : new RowList();
+                host.Arrangement = box;
+                host.Resize(140, 200);
+                pane.Add(host);
+                host.Add(before); host.Add(list); host.Add(after);
+                list.Resize(120, 120);
+                if (kind === "words") list.Items = ["a", "b", "c", "d"];
+                if (kind === "labels") for (let i = 0; i < 4; i++) list.Add(new Label());
+                if (kind === "controls") {
+                    /* A button, a panel with two, nothing to stop at, a field. */
+                    const p = new Panel(), one = new Button(), two = new Button(),
+                          b = new Button(), t = new TextBox();
+                    p.Arrangement = "Horizontal";
+                    p.Add(one); p.Add(two);
+                    list.Add(b); list.Add(p); list.Add(new Label()); list.Add(t);
+                    names.set(b, "0"); names.set(one, "1a"); names.set(two, "1b"); names.set(t, "3");
+                }
+                if (kind === "shut")
+                    /* One hidden and two disabled, the one chosen among them. */
+                    for (let i = 0; i < 4; i++) {
+                        const l = new Label();
+                        list.Add(l);
+                        if (i === 0) l.Visible = false;
+                        if (i === 1 || i === 2) l.Enabled = false;
+                    }
+                cases.push({ box, kind, host, list, before, after, names });
+            }
+
+        const stops = {
+            words:    ["list after", "list before"],
+            labels:   ["list after", "list before"],
+            controls: ["0 1a 1b 3 after", "3 1b 1a 0 before"],
+            shut:     ["list after", "list before"],
+            empty:    ["list after", "list before"],
+        };
+        /* GTK walks into no row that has not been laid out. */
+        until("the lists are laid out",
+              () => cases.every((c) => c.list.Bounds().Height > 0 && c.after.Bounds().Height > 0), () => {
+            for (const { box, kind, host, list, before, after, names } of cases) {
+                let said = 0;
+                list.On("Select", () => { said++; });
+                const at = () => {
+                    for (const [c, name] of names) if (c.Focused) return name;
+                    return list.Focused ? "list" : "?";
+                };
+                const walk = (from, step, end) => {
+                    const seen = [];
+                    from.SetFocus();
+                    for (let i = 0; i < 9 && seen[seen.length - 1] !== end; i++) {
+                        host[step]();
+                        seen.push(at());
+                    }
+                    return seen.join(" ");
+                };
+                for (const index of kind === "empty" ? [-1] : [2, -1]) {
+                    list.Index = index;
+                    said = 0;
+                    const what = `${kind} in a ${box} panel, row ${index}`;
+                    eq(`${what}: Tab stops`, walk(before, "FocusNext", "after"), stops[kind][0]);
+                    eq(`${what}: Shift+Tab stops`, walk(after, "FocusPrevious", "before"), stops[kind][1]);
+                    eq(`${what}: the row chosen stays`, list.Index, index);
+                    eq(`${what}: and nothing was said`, said, 0);
+                }
+            }
+            pane.Delete();
+        });
+    }
+
+    /*
      * A list emptied, refilled or left without the row the focus was in keeps
      * the focus: GTK moved it on to the next control at the next frame, and a
      * list there -- or the same one -- chose its row and raised `Select`. A
@@ -15816,13 +15900,14 @@ const DOES = {
     node:   (c) => c.RemoveNode("p"),
     fewer:  (c) => { c.Count = 1; },
     shut:   (c) => c.CollapseNode("p"),
+    inside: (c, beside, ends) => { ends[0].SetFocus(); choose(c); },
     enter:  (c, beside) => { beside.SetFocus(); choose(c); c.SetFocus(); },
     tab:    (c, beside, ends) => { ends[0].SetFocus(); choose(c); },
     back:   (c, beside, ends) => { ends[1].SetFocus(); choose(c); },
 };
 const TODO = [
     ["ListBox", "refill"], ["ListBox", "gone"], ["ListBox", "other"], ["ListBox", "last"],
-    ["ListBox", "items"], ["ListBox", "enter"], ["RowList", "enter"],
+    ["ListBox", "items"], ["ListBox", "enter"], ["RowList", "enter"], ["RowList", "inside"],
     ["RowList", "refill"], ["RowList", "gone"], ["RowList", "other"], ["RowList", "last"],
     ["TableView", "refill"], ["TableView", "gone"], ["TableView", "other"],
     ["TableView", "last"], ["TableView", "node"], ["TableView", "fewer"],
@@ -15868,6 +15953,8 @@ class Form1 extends Form {
         } else if (what === "fewer") {
             c.On("Data", (row, col) => "v" + row);
             c.Count = 5;
+        } else if (what === "inside") {
+            for (let i = 0; i < 5; i++) c.Add(new TextBox());
         } else {
             fill(c, ["a", "b", "c", "d", "e"]);
         }
@@ -15886,6 +15973,7 @@ class Form1 extends Form {
                     const then = [lists[0].Index, where(c), lists[2].Index];
                     const events = JSON.stringify(said);
                     this.sh(({ tab: "xdotool key Tab; sleep 0.1; ",
+                              inside: "xdotool key Tab; sleep 0.1; ",
                               back: "xdotool key shift+Tab; sleep 0.1; " }[what] ?? "") +
                             "xdotool key Down", () => {
                         this.got[type + " " + what] =
@@ -15924,6 +16012,9 @@ class Form1 extends Form {
                   new Regex(/^1 -1,-1,-1 \[\] -1,-?[01],-1$/).IsMatch(got[`${type} last`] ?? ""),
                   got[`${type} last`]);
         }
+        check("RowList: Tab arrives in the first field, and Down goes on from its row",
+              new Regex(/ -1,2,-1 .* -1,1,-1$/).IsMatch(got["RowList inside"] ?? ""),
+              got["RowList inside"]);
         eq("ListBox: new Items keep the row and the reader on it",
            got["ListBox items"], "1 -1,1,-1 [] -1,2,-1");
         for (const type of ["ListBox", "RowList", "TableView", "TreeView"])

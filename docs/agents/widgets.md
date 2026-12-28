@@ -1214,6 +1214,14 @@ control; a program drawing for paper pins its ink, as `lib/report` does and
   (`bta_list_view_focus_init`). `TreeView` had GTK's default tab behaviour, a stop
   per row and the last one with Shift+Tab; it is `GTK_LIST_TAB_ITEM` now, as
   `TableView`.
+- **Tab through a `GtkListBox` selects**: GTK stops at every row and chooses the
+  one it stops at, so crossing a `RowList` left the last row chosen. The class's
+  `focus` is wrapped for our lists (`on_list_box_focus`): the controls the rows
+  hold are the stops, and a list with none is one. No row has the focus then, and
+  **GTK's arrows start from the last row that had it** -- from nowhere, if none
+  did -- so `on_list_move_cursor` gives it to the row the control is in first.
+  GTK enters no row before the list has been laid out: a test of this waits for
+  that (`ListTab`, 2026-12-28).
 - **There are two editors now, and which one a name means matters.**
   `SourceEditor` is GtkSourceView (`bta_editor.c`) and `TextEditor` is a plain
   GtkTextView (`bta_text.c`); the shared half -- `Text`, `Line`, `Column`,

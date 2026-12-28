@@ -1441,7 +1441,8 @@ void       bta_list_view_focus_back(GtkWidget *list, GtkWidget *at);
 void bta_list_view_focus_selected(GtkWidget *view);
 /* And the same when the keyboard walks into it, with Tab or an arrow. */
 void bta_list_view_focus_init(GtkWidget *view);
-/* The arrows enter a list that has the focus on itself and not on a row. */
+/* The keyboard in a list: the arrows enter one that has the focus on itself and
+ * not on a row, and Tab goes through it without choosing a row. */
 void bta_list_box_enter_init(GtkListBox *box);
 /* Calls form.<Name>_<event>() if the form defines it. */
 void       bta_emit(BtaWidget *w, const char *event, int argc, JSValueConst *argv);

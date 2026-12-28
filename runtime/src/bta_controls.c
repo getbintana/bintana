@@ -4450,14 +4450,26 @@ void bta_list_box_row_leaving(GtkListBox *box, GtkWidget *row)
  * `SetFocus`, and there GTK's arrows do nothing: they move from a row. With a row
  * selected they go on from that one; with none they go to the first row -- the
  * last, for End -- and select it, as they do anywhere else in the list.
+ *
+ * **And from a control inside a row they move from that row.** GTK moves from the
+ * last row that had the focus itself, and Tab goes to what a row holds without
+ * passing through it.
  */
 static void on_list_move_cursor(GtkListBox *box, GtkMovementStep step, int count,
                                 gboolean extend, gboolean modify, gpointer data)
 {
     GtkRoot *root = gtk_widget_get_root(GTK_WIDGET(box));
 
-    if (!root || gtk_root_get_focus(root) != GTK_WIDGET(box))
+    GtkWidget *focus = root ? gtk_root_get_focus(root) : NULL;
+
+    if (focus != GTK_WIDGET(box)) {
+        GtkWidget *in = gtk_widget_get_focus_child(GTK_WIDGET(box));
+
+        if (in && focus && in != focus && GTK_IS_LIST_BOX_ROW(in) &&
+            gtk_widget_is_ancestor(focus, in))
+            gtk_widget_grab_focus(in);
         return;
+    }
 
     for (GtkWidget *at = gtk_widget_get_first_child(GTK_WIDGET(box)); at;
          at = gtk_widget_get_next_sibling(at))
@@ -4478,9 +4490,91 @@ static void on_list_move_cursor(GtkListBox *box, GtkMovementStep step, int count
         bta_list_box_select_only(box, GTK_LIST_BOX_ROW(row));
 }
 
+/*
+ * **Tab goes through a list and chooses nothing.** GTK's own walk stops at every
+ * row and *selects* the one it stops at, so a reader on the way to the button
+ * below left another row chosen -- and coming in said `Select` for the row
+ * already chosen. Here:
+ *
+ *   - a list whose rows hold something to stop at has those stops, row by row,
+ *     and none for the row itself: the arrows are what walk the rows;
+ *   - any other is one stop, on the row selected or on the first.
+ *
+ * `focus` is where a widget says what Tab does in it (see `bta_fixed_focus`), and
+ * a GtkListBox cannot be derived from: the class's is wrapped, for the lists
+ * marked here and no other of the process.
+ */
+#define LIST_TAB_MARK "bta-list-tab"
+
+static gboolean (*list_box_focus)(GtkWidget *, GtkDirectionType);
+
+/* The focus onto something inside this row, further on than where it is. */
+static bool list_row_enter(GtkRoot *root, GtkWidget *row, GtkDirectionType way)
+{
+    GtkWidget *in  = gtk_list_box_row_get_child(GTK_LIST_BOX_ROW(row));
+    GtkWidget *was = gtk_root_get_focus(root);
+
+    if (!in)
+        return false;
+    /* A control that has the focus takes it again and answers true: only a
+     * container has somewhere further on. */
+    if (was && (was == in || gtk_widget_is_ancestor(was, in))) {
+        BtaWidget *w = g_object_get_data(G_OBJECT(in), BTA_WIDGET_QUARK);
+        if (!w || !w->slot)
+            return false;
+    }
+    return gtk_widget_child_focus(in, way) && gtk_root_get_focus(root) != was;
+}
+
+static gboolean on_list_box_focus(GtkWidget *box, GtkDirectionType way)
+{
+    GtkRoot *root = gtk_widget_get_root(box);
+
+    if (!root || !g_object_get_data(G_OBJECT(box), LIST_TAB_MARK) ||
+        (way != GTK_DIR_TAB_FORWARD && way != GTK_DIR_TAB_BACKWARD))
+        return list_box_focus(box, way);
+
+    bool       back = way == GTK_DIR_TAB_BACKWARD;
+    GtkWidget *was  = gtk_root_get_focus(root);
+    bool       here = was && (was == box || gtk_widget_is_ancestor(was, box));
+    GtkWidget *row  = here ? gtk_widget_get_focus_child(box) : NULL;
+
+    /* From the row itself, backwards is the row before: what it holds is after. */
+    if (row && row == was && back)
+        row = gtk_widget_get_prev_sibling(row);
+    else if (!row)
+        row = back ? gtk_widget_get_last_child(box) : gtk_widget_get_first_child(box);
+
+    for (; row; row = back ? gtk_widget_get_prev_sibling(row)
+                           : gtk_widget_get_next_sibling(row))
+        if (GTK_IS_LIST_BOX_ROW(row) && gtk_widget_get_child_visible(row) &&
+            list_row_enter(root, row, way))
+            return TRUE;
+    if (here)
+        return FALSE;                       /* on to what is beside the list */
+
+    /* The row selected, and failing that the first that takes the focus: a row
+     * hidden, filtered out or disabled does not. */
+    for (int any = 0; any < 2; any++)
+        for (row = gtk_widget_get_first_child(box); row; row = gtk_widget_get_next_sibling(row))
+            if (GTK_IS_LIST_BOX_ROW(row) && gtk_widget_get_visible(row) &&
+                gtk_widget_get_child_visible(row) &&
+                (any || gtk_list_box_row_is_selected(GTK_LIST_BOX_ROW(row))) &&
+                gtk_widget_grab_focus(row))
+                return TRUE;
+    return FALSE;
+}
+
 void bta_list_box_enter_init(GtkListBox *box)
 {
+    GtkWidgetClass *klass = GTK_WIDGET_GET_CLASS(box);
+
     g_signal_connect(box, "move-cursor", G_CALLBACK(on_list_move_cursor), NULL);
+    g_object_set_data(G_OBJECT(box), LIST_TAB_MARK, GINT_TO_POINTER(1));
+    if (!list_box_focus) {
+        list_box_focus = klass->focus;
+        klass->focus   = on_list_box_focus;
+    }
 }
 
 static void listbox_clear(BtaWidget *w)
