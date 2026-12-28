@@ -1,0 +1,1 @@
+F.js:4: error: SyntaxError: the form's 'MnuDel' is read-only: write this.MnuDel = ... to replace it

@@ -1,0 +1,1 @@
+{ "name": "menuscope", "id": "io.github.getbintana.test.MenuScope", "startup": "F", "sources": ["F.js"] }

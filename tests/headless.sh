@@ -1184,6 +1184,24 @@ for host in "$BINTANA_CORE" "$BINTANA"; do
 done
 [[ $ren_ok == 1 ]] && echo "a renamed member is named at run time in both hosts, and an unknown one is not"
 
+# --- Fixtures whose whole answer is written down ------------------------------
+#
+# `menuscope`: a menu item is a name of its form, so assigning over one is the
+# compiler's error in the check too, and a heading's item has a handler.
+said_ok=1
+for host in "$BINTANA_CORE" "$BINTANA"; do
+    for project in menuscope; do
+        "$host" check "tests/headless/projects/$project" >"$tmp/said.out" 2>&1
+        diff -u "tests/headless/projects/$project/expected.txt" "$tmp/said.out" >"$tmp/said.diff" &&
+            continue
+        echo "check under $host does not say of $project what it should:" >&2
+        cat "$tmp/said.diff" >&2
+        said_ok=0
+        fail=1
+    done
+done
+[[ $said_ok == 1 ]] && echo "check says what it should of the fixtures written down"
+
 # --- Console through pipes ----------------------------------------------------
 #
 # The same program in both hosts, its stdin piped in and its two streams kept
