@@ -584,6 +584,8 @@ export class Designer {
             properties: (this.root && this.root.properties) || {},
             menus: (this.root && this.root.menus) || [],
             actions: (this.root && this.root.actions) || [],
+            /* ...and its design values, which a control carries itself. */
+            design: (this.root && this.root.design) || {},
             components: this.parts.map((part) => part.Serialize()),
             /* `nodeOf` and not `Serialize`, or an undo turns every stand-in
              * into the plain `Component` it is drawn with.  And told what the
@@ -682,6 +684,8 @@ export class Designer {
             else                                 delete this.root.menus;
             if (snap.actions && snap.actions.length) this.root.actions = snap.actions;
             else                                     delete this.root.actions;
+            if (snap.design && Dictionary.Keys(snap.design).length) this.root.design = snap.design;
+            else                                                    delete this.root.design;
         }
         /* The page each container shows is a view and not part of what was
          * undone: kept, where the container is still there with that page. */

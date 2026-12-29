@@ -2430,6 +2430,23 @@ function* p_undomemory(ide) {
     d.undoStack = undone;
     d.redoStack = redone;
     d.undoMerge = merge;
+
+    /* The form's own design values live in the root node and not on a control,
+     * and an undo left them there with the tab saying it was saved. */
+    const was = d.history(), chosen = d.selection.slice();
+    const design = () => JSON.stringify(d.root.design || {});
+    d.setSelection([]);
+    d.dirty = false;
+    d.grid.applyDesign("Text", "Sample");
+    eq("a design value on the form is an edit", `${design()} ${d.dirty}`, '{"Text":"Sample"} true');
+    d.undo();
+    eq("...undone, it is gone and the form is as saved", `${design()} ${d.dirty}`, "{} false");
+    check("...with no empty block left to write", !("design" in d.root));
+    d.redo();
+    eq("...and a redo brings it back", `${design()} ${d.dirty}`, '{"Text":"Sample"} true');
+    d.undo();
+    d.rewind(was);
+    d.setSelection(d.allControls().filter((c) => chosen.some((o) => o.Name === c.Name)));
 }
 
 function* p_subclass(ide) {
