@@ -37885,7 +37885,16 @@ function Main() {
     run("a stopped Http.Server", (ok) => { const s = Http.Server({ Port: 0 });
         s.Request = (r) => r.Answer(200, s.Url); s.Start(); stopped = s.Url; s.Stop(); });
 
-    Timer.After(500, () => {
+    /* Both connections first: a write skipped because the peer was not there yet
+     * read as an object lost, on a Windows runner that took over half a second. */
+    let wait = 100;
+    const start = () => {
+        if (!(peer && push) && wait-- > 0) { Timer.After(100, start); return; }
+        if (!peer || !push) {
+            Console.WriteLine("never connected: " + (peer ? "WebSocket" : "Socket"));
+            Application.Quit(1);
+            return;
+        }
         litter();
         Http.Get(web, () => {}, () => {});
         Http.Get(stopped, () => {}, () => { seen["a stopped Http.Server"] = true; });
@@ -37894,10 +37903,12 @@ function Main() {
         keep.b = new UdpSocket({ Host: "local", Port: 0 });
         keep.b.Bind();
         keep.b.Send("x", "127.0.0.1", udp);
-        if (peer) peer.Write("x");
-        if (push) push.Send("x");
+        peer.Write("x");
+        push.Send("x");
         File.Save(file, "2");
-    });
+        Timer.After(100, look);
+    };
+    Timer.After(500, start);
     let left = 100;
     const look = () => {
         const lost = Dictionary.Keys(seen).filter((name) => !seen[name]);
@@ -37905,7 +37916,6 @@ function Main() {
         Console.WriteLine(lost.length ? "lost: " + lost.join(", ") : "all of them");
         Application.Quit(0);
     };
-    Timer.After(100, look);
 }
 `);
         try { Http.Server({ Port: 0 }); } catch (e) { return; }   /* no libsoup */
