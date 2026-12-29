@@ -38639,7 +38639,7 @@ function Main() {
         good.OnError = (e) => { got.refused = e.Message; };
         good.Connect();
         until("a client that speaks TLS gets in", () => got.peer || got.refused, () => {
-            const mute = new Socket({ Host: "127.0.0.1", Port: srv.Port });
+            const mute = new Socket({ Host: "127.0.0.1", Port: srv.Port, Timeout: LOOPBACK });
             mute.OnData = () => {};             /* a socket nobody reads sees no end */
             mute.OnClosed = () => { got.closed = true; };
             mute.Connect();
@@ -39031,7 +39031,7 @@ function Main() {
         /* What a raw request is answered with, up to the end of its headers. */
         const KEY = "Authorization: Basic dTpw\r\n";
         const ask = (name, to, lines, then) => {
-            const s = new Socket({ Host: "127.0.0.1", Port: to.Port });
+            const s = new Socket({ Host: "127.0.0.1", Port: to.Port, Timeout: LOOPBACK });
             let   text = "", failed = "";
             s.OnConnected = () => s.Write(`${lines}\r\n`);
             s.OnData      = (b) => { text += b.ToText(); };
@@ -39186,7 +39186,7 @@ function Main() {
         const tcp = new ServerSocket({ Host: "local", Port: 0 });
         tcp.OnConnection = (c) => { got.client = c; c.Write("one\n"); };
         tcp.Listen();
-        const me = new Socket({ Host: "127.0.0.1", Port: tcp.Port, Line: true });
+        const me = new Socket({ Host: "127.0.0.1", Port: tcp.Port, Line: true, Timeout: LOOPBACK });
         me.OnLine = (l) => got.tcp.push(l);
         me.Connect();
 
@@ -39197,7 +39197,7 @@ function Main() {
                                     c.OnClosed = () => { got.logLeft = true; }; };
         log.Listen();
         const report = () => {
-            const s = new Socket({ Host: "127.0.0.1", Port: log.Port });
+            const s = new Socket({ Host: "127.0.0.1", Port: log.Port, Timeout: LOOPBACK });
             s.OnConnected = () => s.Write("started\n");
             s.Connect();
         };
@@ -39518,12 +39518,12 @@ function Main() {
         srv.Listen();
 
         let body = "";
-        const c = new Socket({ Host: "127.0.0.1", Port: srv.Port, Line: true });
+        const c = new Socket({ Host: "127.0.0.1", Port: srv.Port, Line: true, Timeout: LOOPBACK });
         c.OnLine = () => { c.OnData = (b) => { body += b.ToText(); }; c.Line = false; };
         c.Connect();
 
         const got = { errors: 0 };
-        const r = new Socket({ Host: "127.0.0.1", Port: 1 });
+        const r = new Socket({ Host: "127.0.0.1", Port: 1, Timeout: LOOPBACK });
         r.OnError = () => {
             if (got.errors++) return;
             r.Close();
@@ -39931,7 +39931,7 @@ function Main() {
             });
         };
         const watchdog = Timer.After(30000 * SLOW, () => done("the Unix socket test timed out"));
-        const client = new Socket({ Path: sock });
+        const client = new Socket({ Path: sock, Timeout: LOOPBACK });
         let got = "";
 
         client.OnConnected = () => client.Write(
