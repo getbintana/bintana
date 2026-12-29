@@ -960,6 +960,12 @@ and exit 1: a word the setter refuses (`HAlign: "Middle"`), a number
 (`"center"`, `"horizontal"`) with the spelling to write -- and nothing for a right value. With the rule
 taken out of `Check.form`, both hosts fail it.
 
+**A file that is not UTF-8 is named, with its line**, by `tests/headless.sh`,
+which writes the files itself and runs each one: an error for the byte in a
+string, a template, a `.form` and the manifest, where the program does not load,
+and a warning in a comment and for a UTF-16 file, where it does. A `U+FFFD`
+written on purpose is not reported.
+
 **What a form cannot be made of is an error** in `bintana check
 tests/headless/projects/formclasses`, both hosts the same lines and exit 1: a
 type nothing declares, a part among the controls and a control among the parts,

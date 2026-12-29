@@ -613,11 +613,13 @@ class TestForm extends Form {
                 '{ "type": "Label", "name": "Lbl1", "properties": { "Text": "Name", "X": 1, "Y": 1 } }, ' +
                 '{ "type": "TextBox", "name": "Txt1", "properties": { "X": 1, "Y": 25 } } ] }';
             const latin = Path.Join(dir, "Main.form");
+            const good  = File.Load(latin);
             File.SaveBytes(latin, new Bytes([...old].map((c) => c.charCodeAt(0))));
             const sum  = File.Hash(latin);
             const left = run("--fix", dir);
             check("--fix leaves a form that is not UTF-8 alone, and says so",
                   File.Hash(latin) === sum && left.Output.includes("not UTF-8"), left.Output);
+            File.Save(latin, good);
 
             /* `singleInstance` is a key the runtime reads, so it is not one
              * "nothing reads" -- which is what the pass said of it while

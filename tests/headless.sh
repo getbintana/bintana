@@ -1173,6 +1173,53 @@ if ! BINTANA_LIB_PATH="$tmp/fcnative/lib" "$BINTANA_CORE" check "$tmp/fcnative" 
 fi
 [[ $fc_ok == 1 ]] && echo "check names a type, a part and a property a form cannot make, and guesses at none"
 
+# --- A file that is not UTF-8, named by check -----------------------------------
+#
+# The run stops at the byte and names no file, and check read the text, where the
+# byte is already U+FFFD, and said nothing. An error where the program does not
+# load -- each case is run to hold that true -- and a warning where it does: in a
+# comment, and a file in UTF-16 with its mark. U+FFFD written on purpose is a
+# character. The files are made here, so that no editor "repairs" a fixture.
+u8_ok=1
+u8() {   # what, exit of check, exit of the run (0 or 1), the line check must say
+    local what=$1 want=$2 runs=$3 say=$4 rc=0
+    "$BINTANA_CORE" "$tmp/u8" >"$tmp/u8.run" 2>&1 || rc=1
+    [[ $rc == "$runs" ]] || { echo "u8, $what: the run answered $rc" >&2; cat "$tmp/u8.run" >&2; u8_ok=0; fail=1; }
+    for host in "$BINTANA_CORE" "$BINTANA"; do
+        rc=0
+        "$host" check "$tmp/u8" >"$tmp/u8.out" 2>&1 || rc=$?
+        if [[ $rc != "$want" ]] || { [[ -n $say ]] && ! grep -qF "$say" "$tmp/u8.out"; } ||
+           { [[ -z $say ]] && [[ -s $tmp/u8.out ]]; }; then
+            echo "check under $host, $what (exit $rc):" >&2
+            cat "$tmp/u8.out" >&2
+            u8_ok=0
+            fail=1
+        fi
+    done
+}
+u8_project() {
+    mkdir -p "$tmp/u8"
+    printf '{ "id": "io.github.getbintana.test.U8", "name": "%b",\n  "main": "main", "sources": ["U.js"] }\n' "$1" >"$tmp/u8/project.btp"
+    printf 'function main() { Console.WriteLine("ran"); }\n%b\n' "$2" >"$tmp/u8/U.js"
+}
+u8_project u8 '// \xc3\xb1 \xef\xbf\xbd';         u8 "UTF-8" 0 0 ""
+u8_project u8 '// \xc3\xb1\n/* a\xf1o */';        u8 "a comment" 0 0 "U.js:3: warning: the byte 0xF1 is not UTF-8, in a comment"
+u8_project u8 'const s = "// a\xf1o";';           u8 "a string" 1 1 "U.js:2: error: the byte 0xF1 is not UTF-8: the program will not load"
+u8_project u8 '/* \xf1 */ const s = `a\xf1o`;';   u8 "a template after a comment" 1 1 "U.js:2: error: the byte 0xF1"
+u8_project 'a\xf1o' '';                           u8 "the manifest" 1 1 "project.btp:1: error: the byte 0xF1"
+u8_project u8 ''
+printf '\xff\xfe' >"$tmp/u8/U.js"
+printf 'function main() { }' | sed 's/./&\n/g' | tr '\n' '\0' >>"$tmp/u8/U.js"
+u8 "UTF-16" 0 0 "U.js:0: warning: the file has a UTF-16 or UTF-32 mark"
+u8_project u8 ''
+printf '{ "class": "F",\n  "properties": { "Text": "a\xf1o" } }\n' >"$tmp/u8/F.form"
+echo 'export class F extends Form { }' >"$tmp/u8/F.js"
+sed -i 's/"U.js"/"U.js", "F.js"/' "$tmp/u8/project.btp"
+"$BINTANA_CORE" check "$tmp/u8" >"$tmp/u8.out" 2>&1
+grep -qF "F.form:2: error: the byte 0xF1" "$tmp/u8.out" || {
+    echo "check does not name a .form that is not UTF-8:" >&2; cat "$tmp/u8.out" >&2; u8_ok=0; fail=1; }
+[[ $u8_ok == 1 ]] && echo "check names a file that is not UTF-8, an error where the program does not load"
+
 # --- A control with no name, named by check ------------------------------------
 #
 # The runtime builds a nameless control, and nothing can reach it: no handler,
