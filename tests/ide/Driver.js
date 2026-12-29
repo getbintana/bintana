@@ -5842,6 +5842,61 @@ function* p_foreign(ide) {
           fstate && fstate.mode === "edit" && fstate.foreign && ide.Editor.ReadOnly);
     eq("and is not written either", File.Hash(fpath), fhash);
 
+    /* A rename that would have to write one writes nothing: it moved the other
+     * files and left this one calling a name that was gone, and a form came back
+     * from its JSON with the accents lost. */
+    {
+        const bytes = (text) => new Bytes([...text].map((c) => c.charCodeAt(0)));
+        const put   = (name, text, latin1) => latin1
+            ? File.SaveBytes(Path.Join(TMP, name), bytes(text)) : File.Save(Path.Join(TMP, name), text);
+        put("FgnTool.js", "export function fgnHelp() { return 1; }\nexport class FgnCard extends Component { }\n");
+        put("FgnUse.js", "export function fgnA() { return fgnHelp(); }\n");
+        put("FgnOld.js", "// a\xF1o\nexport const fgnB = fgnHelp();\n", true);
+        put("FgnView.form", '{ "class": "FgnView", "properties": { "Text": "a\xF1o" }, "children": [ ' +
+                            '{ "type": "FgnCard", "name": "Crd" }, { "type": "FgnPart", "name": "Prt" } ] }', true);
+        put("FgnPart.form", '{ "class": "FgnPart", "children": [] }');
+        put("FgnPart.js", "export class FgnPart extends Component { }\n");
+        ide.listFiles();
+        const all  = ["FgnTool.js", "FgnUse.js", "FgnOld.js", "FgnView.form", "FgnPart.form", "FgnPart.js"];
+        const sums = () => all.map((n) => File.Exists(Path.Join(TMP, n)) ? File.Hash(Path.Join(TMP, n)) : "gone").join();
+        const was  = sums();
+
+        let done = ide.refactor.rename("fgnHelp", "fgnAid");
+        check("a rename that cannot write every file is refused, naming it",
+              (done.Refused || "").includes("FgnOld.js"), JSON.stringify(done));
+        eq("...with nothing written", sums(), was);
+        done = ide.refactor.rename("FgnCard", "FgnBox");
+        check("...a class a form places too", (done.Refused || "").includes("FgnView.form"), JSON.stringify(done));
+        eq("...with nothing written", sums(), was);
+        eq("F2 on a form another one places is refused", ide.renameForm("FgnPart", "FgnPiece"), false);
+        yield* settled(ide);
+        eq("...with nothing written", sums(), was);
+        eq("a file that does not say the name does not stop it",
+           ide.refactor.rename("fgnA", "fgnC").Refused, undefined);
+
+        /* A handler and a control's name, whose other half is that file. */
+        put("FgnPart.form", '{ "class": "FgnPart", "type": "Component", "children": [ { "type": "Button", "name": "Btn" } ] }');
+        put("FgnPart.js", "// a\xF1o\nexport class FgnPart extends Component {\n    Btn_Click() { }\n}\n", true);
+        const code = File.Hash(Path.Join(TMP, "FgnPart.js")), form = File.Hash(Path.Join(TMP, "FgnPart.form"));
+        ide.listFiles();
+        ide.openInTab("FgnPart.form");
+        yield* until(() => ide.designing && ide.designer.allControls().length === 1);
+        ide.designer.setSelection([ide.designer.allControls()[0]]);
+        eq("a control its code names is not renamed", ide.designer.renameControl("BtnOk"), false);
+        eq("...nor a handler written into it", ide.openHandler("Btn", "MouseMove"), false);
+        yield* settled(ide);
+        eq("...the code as it was", File.Hash(Path.Join(TMP, "FgnPart.js")), code);
+        eq("...and the form", File.Hash(Path.Join(TMP, "FgnPart.form")), form);
+
+        put("Fgn.po", 'msgid ""\nmsgstr "Content-Type: text/plain; charset=ISO-8859-1\\n"\n\nmsgid "Year"\nmsgstr "A\xF1o"\n', true);
+        all.push("Fgn.po");
+        eq("a catalogue in another charset is not opened to be written back", PoForm.edit(ide, "Fgn.po"), null);
+
+        for (const n of all) { ide.closeTabByName(n, true); File.Delete(Path.Join(TMP, n)); }
+        ide.listFiles();
+        yield* settled(ide);
+    }
+
     /* And U+FFFD in a file that *is* UTF-8 is a character, not a verdict. */
     File.Save(Path.Join(TMP, "Replacement.js"), "// \uFFFD\n");
     ide.listFiles();

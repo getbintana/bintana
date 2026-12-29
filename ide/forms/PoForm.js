@@ -59,6 +59,7 @@ export class PoForm extends Form {
             already.Show();
             return already;
         }
+        if (TabSet.refuseForeign(ide.project, [file])) return null;
 
         const dlg = new PoForm();
         dlg.ide  = ide;

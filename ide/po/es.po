@@ -4702,6 +4702,10 @@ msgstr "No se pueden distinguir los usos de {1} en {0}, así que no se puede ren
 msgid "{0} still says {1} in a string or a comment, at line {2}\n"
 msgstr "{0} todavía dice {1} en un texto o un comentario, en la línea {2}\n"
 
+#: modules/TabSet.js:524
+msgid "{0} is not UTF-8, and writing it would lose its accents, so nothing was changed. Convert the file first."
+msgstr "{0} no es UTF-8 y escribirlo perdería sus acentos, así que no se cambió nada. Convertí antes el archivo."
+
 #: modules/FormFiles.js:507
 msgid ""
 "{0} is not UTF-8, so its class cannot be renamed. Convert the file first."

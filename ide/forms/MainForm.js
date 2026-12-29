@@ -2220,6 +2220,7 @@ export class MainForm extends Form {
      * touching anything, so nothing is ever rewritten blind.
      */
     editRecord(file) {
+        if (TabSet.refuseForeign(this.project, [file])) return;
         const path = Path.Join(this.project, file);
         let doc;
 
@@ -2251,6 +2252,7 @@ export class MainForm extends Form {
      * touching anything.
      */
     editConnection(file) {
+        if (TabSet.refuseForeign(this.project, [file])) return;
         const path = Path.Join(this.project, file);
         let doc;
 

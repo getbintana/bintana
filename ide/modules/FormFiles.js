@@ -505,6 +505,11 @@ export class FormFiles {
             return false;
         }
 
+        if (TabSet.refuseForeign(this.ide.project,
+                [oldFormFile, "project.btp",
+                 ...(newFull !== oldFull ? this.formsPlacing(oldFull) : [])]))
+            return false;
+
         const oldForm = Path.Join(this.ide.project, oldFormFile);
         const newForm = Path.Join(this.ide.project, newFormFile);
 
@@ -623,6 +628,31 @@ export class FormFiles {
             }
         }
         return touched;
+    }
+
+    /* The forms that place a class, which `retypeForms` will write. */
+    formsPlacing(full) {
+        const places = (nodes) => (nodes || []).some((node) =>
+            node.type === full || places(node.children));
+
+        return this.ide.files.filter((file) => {
+            if (!Path.IsExtension(file, "form")) return false;
+            try {
+                return places(File.LoadJson(Path.Join(this.ide.project, file)).children);
+            } catch (e) {
+                return false;      /* not ours to repair */
+            }
+        });
+    }
+
+    /* The `.js` beside a form when it says one of these names and the IDE cannot
+     * write it, or `""`: a control renamed there would leave its handlers. */
+    foreignCode(formPath, names) {
+        const js = Path.Relative(Path.Join(Path.Parent(formPath), `${Path.Stem(formPath)}.js`),
+                                 this.ide.project);
+        const text = this.ide.refactor.sourceOf(js);
+        if (text === null || !names.some((name) => text.includes(name))) return "";
+        return TabSet.foreignAmong(this.ide.project, [js]);
     }
 
     /* References from other files are left alone: warning is better than
@@ -1119,6 +1149,8 @@ export class FormFiles {
         if (found) {
             line = found.Line;
         } else {
+            if (TabSet.refuseForeign(this.ide.project, [jsName])) return false;
+
             const written = insertMethod(source, base, method);
             if (!written) {
                 Message.Error("Class {0} not found in {1}.", base, jsName);

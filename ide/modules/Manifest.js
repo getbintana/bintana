@@ -74,6 +74,7 @@ export class Manifest {
             return config;
         }
 
+        if (TabSet.refuseForeign(this.ide.project, [Path.Name(this.path)])) return config;
         File.SaveJson(this.path, config);
         return config;
     }

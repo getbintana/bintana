@@ -206,6 +206,8 @@ export class ClassForm extends Form {
             return;
         }
 
+        if (TabSet.refuseForeign(Path.Parent(this.path), [Path.Name(this.path)])) return;
+
         const had  = File.Exists(this.path) ? File.Load(this.path) : SHEET_HEADER;
         const text = Sheet.put(had, name, body);
 

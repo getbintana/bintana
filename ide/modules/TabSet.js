@@ -495,6 +495,30 @@ export class TabSet {
         }
     }
 
+    /*
+     * The first of these files of a project that is not UTF-8, or `""`. **Every
+     * road that reads a file, changes it and writes it back asks first**, and
+     * asks about all of the files it will write before it writes one:
+     * `File.Load` and `File.LoadJson` answer U+FFFD for each byte they cannot
+     * read, so writing the text back is the file with its accents gone, and
+     * finding out half way is a rename that moved half the project.
+     */
+    static foreignAmong(project, names) {
+        return [...new Set(names)].find((name) => {
+            const path = Path.Join(project, name);
+            return File.Exists(path) && TabSet.notUtf8(path);
+        }) || "";
+    }
+
+    /* The same, said: whether the caller has to stop. */
+    static refuseForeign(project, names) {
+        const name = TabSet.foreignAmong(project, names);
+        if (!name) return false;
+        Message.Error("{0} is not UTF-8, and writing it would lose its accents, so nothing was changed. Convert the file first.",
+                      name);
+        return true;
+    }
+
     /* Whether an open tab is one of those, for the status bar. */
     isForeign(name) {
         const state = name ? this.openTabs.get(name) : null;

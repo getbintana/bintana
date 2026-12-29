@@ -775,6 +775,9 @@ export class ControlPort {
                    "since it is the prefix of the control's handlers";
         if (refused.why === "taken")
             return `${design.root.class} already has a control called ${name}`;
+        if (refused.why === "foreign")
+            return `${refused.file} names it and is not UTF-8, so its handlers cannot ` +
+                   "follow: convert the file first";
         return `the code already has ${refused.handlers.join(", ")}; rename or ` +
                "delete them first, or the renamed control's handlers would collide";
     }

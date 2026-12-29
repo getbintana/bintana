@@ -771,6 +771,10 @@ export class Git {
         }
 
         if (text.split("\n").includes(entry)) return true;
+        if (TabSet.foreignAmong(this.ide.project, [".gitignore"])) {
+            this.ide.log(Locale.Text("git: cannot write .gitignore: {0}\n", "it is not UTF-8"));
+            return false;
+        }
 
         /* A file whose last line has no newline would otherwise swallow the
          * entry into it. */

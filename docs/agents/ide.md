@@ -786,7 +786,13 @@ install are too short to be worth an interruption.
   `Bytes.ToText()` throwing, not a search for U+FFFD (a file may hold one). A tab
   with `state.foreign` is read-only and every writing road refuses it -- save,
   save all, `rewriteSource`, recovery -- so a new road that writes a tab asks
-  `state.foreign` first.
+  `state.foreign` first. **And one that writes a file nobody opened asks
+  `TabSet.refuseForeign(project, names)`, about every file it will write and
+  before the first**: a rename moved the other files and skipped that one, and
+  F2, a class placed by a form, a handler written from the designer,
+  `project.btp`, a `.record`, a `.conn`, `app.css` and a `.po` went through
+  `File.Load`/`LoadJson`/`Locale.Read` and came back with `U+FFFD` for each
+  accent. `Check.applyFix` (`bintana check --fix`) asks the bytes itself.
 - **A handler is `<name>_<one event>`, never `<name>_\w+`.** `\w` takes `_`,
   so renaming `Btn` moved `Btn_Ok`'s `Btn_Ok_Click`, and `Btn` read as taken
   because of it; renaming also clears undo, so it could not be taken back.

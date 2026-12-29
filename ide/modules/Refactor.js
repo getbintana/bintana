@@ -298,6 +298,9 @@ export class Refactor {
         if (binding.scope && !this.keepsTop(source, text, word))
             return { Refused: `${word} is a name of the whole file and not of one function.` };
 
+        const foreign = this.foreign([file]);
+        if (foreign) return foreign;
+
         /* `rewriteSource` offers the file on disk as well, and with unsaved edits
          * that is another text, where these offsets mean nothing: see
          * `replaceRows`. */
@@ -592,6 +595,9 @@ export class Refactor {
         if (!selected.some((r) => r.Decl))
             return { Refused: `Nothing in ${decl.Parent} declares ${word}.` };
 
+        const foreign = this.foreign([decl.File]);
+        if (foreign) return foreign;
+
         /* Only the text the offsets are of: see `replaceRows`. */
         const text = this.replaceRows(source, word, selected.map((row) => ({ ...row, To: to })));
         this.ide.tabs.rewriteSource(decl.File, (now) => (now === source ? text : now));
@@ -735,6 +741,13 @@ export class Refactor {
                                         .map((at) => Text.LineOf(source, at));
         return { Text: this.replaceRows(source, word, rows.map((row) => ({ ...row, To: to }))),
                  Left: Array.from(new Set(left)) };
+    }
+
+    /* The refusal for a file among these the IDE cannot write, or `null`. */
+    foreign(names) {
+        const name = TabSet.foreignAmong(this.ide.project, names);
+        return name ? { Refused: `${name} is not UTF-8, so the IDE cannot write it and nothing was renamed. Convert the file first.` }
+                    : null;
     }
 
     /*
@@ -888,6 +901,12 @@ export class Refactor {
         const movedTo   = folder === "." ? `${to}.js` : Path.Join(folder, `${to}.js`);
         if (movesFile && File.Exists(Path.Join(this.ide.project, movedTo)))
             return { Refused: `${movedTo} already exists.` };
+
+        /* Every file this writes, the forms that place the class and the
+         * manifest included: one that cannot be is found out now. */
+        const foreign = this.foreign([...rows.map((r) => r.File),
+                                      ...(isMethod ? [] : ["project.btp"])]);
+        if (foreign) return foreign;
 
         /* Nothing refused, so every row is written. `rewriteSource` is the one
          * road to a file, so the open tab and the disk move together. */

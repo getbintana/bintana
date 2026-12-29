@@ -3999,7 +3999,8 @@ export class Designer {
                 return true;
             }
         }
-        return false;
+        const file = this.ide.formFiles.foreignCode(this.path, renames.map(([from]) => from));
+        return !!file && TabSet.refuseForeign(this.ide.project, [file]);
     }
 
     /* The handlers after their names, and the form saved with them. */
@@ -4146,6 +4147,8 @@ export class Designer {
                 Message.Error("\"{0}\" is not usable as a control name.", newName);
             else if (refused.why === "taken")
                 Message.Error("There is already a control named {0}.", newName);
+            else if (refused.why === "foreign")
+                TabSet.refuseForeign(this.ide.project, [refused.file]);
             else
                 Message.Error("The code already has handlers for {0}: {1}.\nRename or delete them first.",
                               newName, refused.handlers.join(", "));
@@ -4160,8 +4163,9 @@ export class Designer {
      * Why `control` may not be called `newName`, or `null` when it may: the
      * questions the grid's rename asks, answered as data so a caller with no
      * dialog -- the control port -- can say them in its own words. `why` is
-     * `"invalid"`, `"taken"` or `"answered"` (with `handlers`, the methods
-     * already named for it).
+     * `"invalid"`, `"taken"`, `"answered"` (with `handlers`, the methods
+     * already named for it) or `"foreign"` (with `file`, the code that says the
+     * old name and is not UTF-8).
      */
     renameRefusal(control, newName) {
         /* `CLASS_NAME` is `Classes.js`'s, and this is the same question: a
@@ -4182,6 +4186,9 @@ export class Designer {
                                               newName, this.eventsOf(control));
         if (answered.length)
             return { why: "answered", handlers: answered.map((e) => `${newName}_${e}`) };
+
+        const file = this.ide.formFiles.foreignCode(this.path, [control.Name]);
+        if (file) return { why: "foreign", file };
         return null;
     }
 
