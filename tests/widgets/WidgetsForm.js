@@ -37828,12 +37828,19 @@ function Main() {
                r.Body.ToText(), "a");
             check("...the queued one was on the wire and nobody answered it",
                   waitSaid.includes("timeout"), waitSaid);
-            /* The disconnect is an idle's, and a busy suite is late to it. */
+            /* The disconnect is an idle's, and a busy suite is late to it. A
+             * connection made as the listener goes is cut, not refused: that is
+             * an `Error`, on Windows' runner, and the next one is `Refused`. */
             let left = 100;
-            const look = () => Http.Get(url, { Timeout: LOOPBACK }, () => {
+            const again = (last) => {
                 if (left-- > 0) Timer.After(50 * SLOW, look);
-                else done("a server stopped and dropped is still listening");
-            }, (e) => { eq("...and it stops listening", e.Kind, "Refused"); done(); });
+                else done(`a server stopped and dropped is still listening: ${last}`);
+            };
+            const look = () => Http.Get(url, { Timeout: LOOPBACK }, () => again("it answered"), (e) => {
+                if (e.Kind !== "Refused") { again(`${e.Kind}: ${e.Message}`); return; }
+                check("...and it stops listening", true);
+                done();
+            });
             look();
         }, (e) => done(`a server stopped with a request queued cut the answer: ${e.Message}`));
     }
