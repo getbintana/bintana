@@ -820,7 +820,8 @@ class TestForm extends Form {
                 "class Main extends Form {\n" +
                 "    Thing_Click() {}\n" +
                 "    Other_Clik() {}\n" +
-                "}\n");
+                "}\n" +
+                "class Stepper extends Component {}\n");
             write("Main.form", JSON.stringify({
                 format: "bintana-form/1", class: "Main",
                 children: [
@@ -836,8 +837,10 @@ class TestForm extends Form {
             ]) {
                 File.Save(comps, JSON.stringify(map));
                 const res = run("--components", comps, dir);
-                eq(`with ${what}, a type named like Object's own is no error`,
-                   res.ExitCode, 0);
+                eq(`with ${what}, a type named like Object's own is one error, and the pass goes on`,
+                   res.ExitCode, 1);
+                check("...which is that nothing makes one",
+                      res.Output.includes("constructor is not a control"), res.Output);
                 check("...and the file's real finding is still said",
                       res.Output.includes("Stepper does not raise Clik"), res.Output);
             }

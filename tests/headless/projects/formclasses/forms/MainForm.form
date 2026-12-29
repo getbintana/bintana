@@ -1,0 +1,25 @@
+{
+  "class": "MainForm", "type": "Form",
+  "properties": { "Text": "Classes", "Txet": "Classes" },
+  "children": [
+    { "type": "Labl",  "name": "LblTypo", "properties": { "Text": "a" } },
+    { "type": "Timer", "name": "TmrChild" },
+    { "type": "File",  "name": "FilChild" },
+    { "type": "Kept",  "name": "KptChild" },
+    { "type": "Card",  "name": "CrdRight",
+      "properties": { "Title": "a", "Note": "b", "Padding": 4, "HAlign": "Fill" } },
+    { "type": "WideCard", "name": "CrdWrong",
+      "properties": { "Title": "a", "Titel": "a", "HAlign": "Middle", "Width": "wide" } }
+  ],
+  "components": [
+    { "type": "Timer", "name": "TmrRight", "properties": { "Delay": 250, "Enabled": true } },
+    { "type": "Timer", "name": "TmrWrong",
+      "properties": { "Delya": 250, "Delay": "soon", "Enabled": "false" } },
+    { "type": "Timmer", "name": "TmrTypo" },
+    { "type": "Card", "name": "CrdPart" },
+    { "type": "Connection", "name": "CnnWrong", "properties": { "Driver": "Mysql" } },
+    { "type": "Timer", "name": "Opacity" },
+    { "type": "Timer", "name": "TmrTwice" },
+    { "type": "Timer", "name": "TmrTwice" }
+  ]
+}

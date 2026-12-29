@@ -20277,6 +20277,16 @@ and exit 1: a word the setter refuses (`HAlign: "Middle"`), a number
 (`"center"`, `"horizontal"`) with the spelling to write -- and nothing for a right value. With the rule
 taken out of `Check.form`, both hosts fail it.
 
+**What a form cannot be made of is an error** in `bintana check
+tests/headless/projects/formclasses`, both hosts the same lines and exit 1: a
+type nothing declares, a part among the controls and a control among the parts,
+a class its module keeps, and a part's name, shape, property or value the loader
+refuses. A property the form or a component has not got is a warning, one a
+component inherits is held to the runtime's values, and one it declares or only
+reads is not reported. A copy with a library that has a native half says nothing
+of a type. With the previous `lib/check` the pass answered two lines out of the
+twenty-one.
+
 **A `.form` value of the wrong type is an error** in `bintana check
 tests/headless/projects/formtypes`, both hosts the same lines and exit 1: a
 word and the text of a number for a number, `true` for a width, `"false"` and

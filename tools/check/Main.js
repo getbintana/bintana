@@ -149,10 +149,30 @@ function main() {
 
     const keys    = Names.declaredKeys(program.map((s) => s.text));
 
+    /* Whether that is every class the program has: not when a library it names
+     * is missing, nor when one has a native half, which publishes names no
+     * source here shows. */
+    const native  = (dir) => ["so", "dll", "dylib"].some((ext) =>
+        File.Exists(Path.Join(dir, `${Path.Name(dir)}.${ext}`)));
+    const missing = (dir) => {
+        let uses;
+        try { uses = File.LoadJson(Path.Join(dir, "project.btp")).uses; } catch (e) { return false; }
+        return Array.isArray(uses) && uses.some((lib) => {
+            if (typeof lib !== "string") return true;
+            const name = lib.endsWith("?") ? lib.slice(0, -1) : lib;
+            return !Runtime.LibraryPath(name, root);
+        });
+    };
+    const complete = !libraries.some(native) && ![root, ...libraries].some(missing);
+    let   classes  = null;
+
     const names   = new Names({
         owners: () => owners,
         answers: () => answers,
         libraryOwners: () => libraryOwners,
+        complete: () => complete,
+        declaredClasses: () => classes ||
+            (classes = Names.declaredClasses(program.map((s) => s.text))),
         componentEvents,
         componentKeys: (type, property) => keys.get(`${type}.${property}`) || null,
     });

@@ -1,0 +1,11 @@
+{
+  "class": "PartForm", "type": "Form",
+  "properties": { "Text": "Parts" },
+  "components": [
+    { "type": "Timer" },
+    { "name": "NoType" },
+    { "type": "Timer", "name": "a b" },
+    { "type": "Timer", "name": "TmrList", "properties": [250] },
+    5
+  ]
+}

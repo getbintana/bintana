@@ -1,0 +1,2 @@
+{ "name": "formclasses", "id": "io.github.getbintana.test.FormClasses", "startup": "MainForm",
+  "sources": ["forms/Card.js", "forms/MainForm.js", "forms/PartForm.js", "Kept.js"] }

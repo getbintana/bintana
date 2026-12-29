@@ -1136,6 +1136,43 @@ for host in "$BINTANA_CORE" "$BINTANA"; do
 done
 [[ $ft_ok == 1 ]] && echo "check names a .form value of the wrong type for its property, as an error"
 
+# --- A class the form cannot make, named by check ------------------------------
+#
+# A type nothing declares, a part among the controls and a control among the
+# parts, a class its module keeps, a part's property, value, name or shape the
+# loader refuses -- each an error, since the form does not load, and check said
+# nothing of any. A property a component or the form has not got is a warning,
+# as a control's is, and one it inherits is held to the runtime's values. A
+# property a component declares, or only reads, is not reported. And a library
+# with a native half may bring any class, so nothing is said of a type then.
+# The same lines from both hosts.
+fc_ok=1
+for host in "$BINTANA_CORE" "$BINTANA"; do
+    "$host" check tests/headless/projects/formclasses >"$tmp/fc.out" 2>&1
+    rc=$?
+    if [[ $rc != 1 ]] ||
+       ! diff -u tests/headless/projects/formclasses/expected.txt "$tmp/fc.out" >"$tmp/fc.diff"; then
+        echo "check under $host does not name what a form cannot make (exit $rc):" >&2
+        cat "$tmp/fc.diff" >&2
+        fc_ok=0
+        fail=1
+    fi
+done
+rm -rf "$tmp/fcnative"
+cp -r tests/headless/projects/formclasses "$tmp/fcnative"
+mkdir -p "$tmp/fcnative/lib/half"
+: > "$tmp/fcnative/lib/half/half.so"
+echo '{ "name": "half" }' > "$tmp/fcnative/lib/half/project.btp"
+sed -i 's/"startup"/"uses": ["half"], "startup"/' "$tmp/fcnative/project.btp"
+if ! BINTANA_LIB_PATH="$tmp/fcnative/lib" "$BINTANA_CORE" check "$tmp/fcnative" >"$tmp/fcn.out" 2>&1 &&
+   grep -q "TmrTypo" "$tmp/fcn.out" && ! grep -qE "Labl|library in uses" "$tmp/fcn.out"; then :; else
+    echo "check guesses at a type a native half may bring:" >&2
+    cat "$tmp/fcn.out" >&2
+    fc_ok=0
+    fail=1
+fi
+[[ $fc_ok == 1 ]] && echo "check names a type, a part and a property a form cannot make, and guesses at none"
+
 # --- A control with no name, named by check ------------------------------------
 #
 # The runtime builds a nameless control, and nothing can reach it: no handler,

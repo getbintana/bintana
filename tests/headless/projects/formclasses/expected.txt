@@ -1,0 +1,21 @@
+forms/MainForm.form:0: error: Card is not a component a form can hold (Connection, HttpClient, Model, SerialPort, ServerSocket, SmtpClient, Socket, Timer, UdpSocket, WebSocket): the form will not load (CrdPart)
+forms/MainForm.form:0: error: Component.HAlign is "Middle", which is not one of its values: "Auto", "Start", "End", "Center", "Fill" (CrdWrong)
+forms/MainForm.form:0: error: Component.Width is "wide", which is not a number (CrdWrong)
+forms/MainForm.form:0: error: Connection.Driver: Sqlite or Odbc: the form will not load (CnnWrong)
+forms/MainForm.form:0: error: File is not a control of the runtime, of a library in uses or of the project, and the form will not load (FilChild)
+forms/MainForm.form:0: error: Kept is declared in Kept.js and not exported: the form will not load (KptChild)
+forms/MainForm.form:0: error: Labl is not a control of the runtime, of a library in uses or of the project, and the form will not load: did you mean Label? (LblTypo)
+forms/MainForm.form:0: error: Opacity is also a member of Form: the form will not load
+forms/MainForm.form:0: error: Timer has no Delya: the form will not load (TmrWrong)
+forms/MainForm.form:0: error: Timer is not a control, and the form will not load: it goes in "components" (TmrChild)
+forms/MainForm.form:0: error: Timer.Delay: expected milliseconds, 0 or more -- not soon: the form will not load (TmrWrong)
+forms/MainForm.form:0: error: Timer.Enabled is "false", not true or false: the run takes any other value by its truth, and this one would be true (TmrWrong)
+forms/MainForm.form:0: error: Timmer is not a component a form can hold (Connection, HttpClient, Model, SerialPort, ServerSocket, SmtpClient, Socket, Timer, UdpSocket, WebSocket): the form will not load (TmrTypo)
+forms/MainForm.form:0: error: two controls are called TmrTwice: the form will not load
+forms/PartForm.form:0: error: components[0], a Timer, has no name: the form will not load
+forms/PartForm.form:0: error: components[1] has no "type"
+forms/PartForm.form:0: error: components[2] is called "a b", which is not a name
+forms/PartForm.form:0: error: components[3]: "properties" is not an object
+forms/PartForm.form:0: error: components[4] is not a component
+forms/MainForm.form:0: warning: MainForm has no Txet: the value is read and does nothing (the form)
+forms/MainForm.form:0: warning: WideCard has no Titel: the value is read and does nothing (CrdWrong)
