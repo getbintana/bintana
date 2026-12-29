@@ -14717,7 +14717,7 @@
           "Params": 1,
           "Signature": "(rows, [options])",
           "Returns": "string",
-          "Doc": "rows (arrays of values) as CSV text -- the inverse of `Parse`, named the way `JSON.stringify` and `Xml.Stringify` are. A value is quoted when it holds the separator, the quote, a line break or space at either end; `null` and `undefined` are empty, and a number is written as the language writes it, never in the desktop's format. `options`: `Separator` (default `,`), `Quote`, `LineEnd` (default LF)",
+          "Doc": "rows (arrays of values) as CSV text -- the inverse of `Parse`, named the way `JSON.stringify` and `Xml.Stringify` are. A value is quoted when it holds the separator, the quote, a line break, a space at either end or any of the separators `Parse` looks for, so `Parse` with no options reads back what was written; `null` and `undefined` are empty, and a number is written as the language writes it, never in the desktop's format. `options`: `Separator` (default `,`), `Quote`, `LineEnd` (default LF)",
           "Options": [
             "Separator",
             "Quote",

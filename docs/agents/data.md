@@ -270,7 +270,10 @@ Two decisions a caller relies on:
   Reports' `FileConnector` infers a column's kind from all of its values).
 - **The separator is detected** from the first record, outside quotes, among
   `,` `;` tab `|`. A spreadsheet in a decimal-comma locale writes `;`, and
-  assuming `,` reads one column per line with no error.
+  assuming `,` reads one column per line with no error. **So `Stringify` quotes
+  a value holding any of the four, not only the one it writes**: `Ana;Luis;Eva`
+  went out bare in a file of commas, `Parse` counted more `;` than `,`, and the
+  columns came back somewhere else -- 784 of 2401 small tables of common values.
 
 ## Xml and Record
 

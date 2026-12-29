@@ -23634,6 +23634,24 @@ wait $child; echo "child=$?"
         try { Csv.Parse('a,"open'); } catch (e) { threw = e.message; }
         check("an unclosed quote is refused", threw.indexOf("not closed") >= 0, threw);
 
+        /* What `Stringify` writes, `Parse` reads with no options, whatever a
+         * value holds: `Ana;Luis;Eva` went out bare and came back as columns. */
+        const cells = ["a", "x;y;z", "p\tq", "1,5", "k|m", "", "say \"b\""];
+        const lost  = [];
+        for (const a of cells) for (const b of cells) for (const c of cells) {
+            const rows = [[a, b], [c, "end"]];
+            for (const options of [undefined, { Separator: ";" }, { Separator: "\t" }]) {
+                const back = JSON.stringify(Csv.Parse(Csv.Stringify(rows, options)));
+                if (back !== JSON.stringify(rows)) lost.push(back);
+            }
+        }
+        eq("every row written is the row read back", lost.length, 0);
+        eq("...a single column too", JSON.stringify(Csv.Parse(Csv.Stringify([["x;y"], ["z"]]))),
+           '[["x;y"],["z"]]');
+        eq("...and a mark a text file drops from its start",
+           Csv.Parse(Csv.Stringify([["\uFEFFa"]]))[0][0], "\uFEFFa");
+        eq("a value with none of them is bare", Csv.Stringify([["a b", 1.5, "x.y"]]), "a b,1.5,x.y\n");
+
         const text = Csv.Stringify([["n", "nota"], [1.5, 'a, "b"'], [null, " lead"]]);
         eq("Stringify quotes what needs it", text, 'n,nota\n1.5,"a, ""b"""\n," lead"\n');
         check("and Parse reads it back", sameJson(Csv.Parse(text), [["n", "nota"], ["1.5", 'a, "b"'], ["", " lead"]]),

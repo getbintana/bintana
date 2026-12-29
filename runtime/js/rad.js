@@ -325,6 +325,11 @@ File.SaveXml = function (path, node) {
  * ---------------------------------------------------------------------- */
 
 const CSV_SEPARATORS = [",", ";", "\t", "|"];
+/* What a value is quoted for whatever the separator written: a line break, any
+ * separator `csvDetect` could take for the file's, a space at either end, and
+ * the byte order mark `Parse` drops from the start. Made when first asked:
+ * there is no `Regex` yet while this file loads. */
+let csvQuoted = null;
 
 function csvOptions(options, verb) {
     const o = options || {};
@@ -403,7 +408,9 @@ GLOBAL.Csv = {
     /**
      * rows (arrays of values) as CSV text -- the inverse of `Parse`, named the
      * way `JSON.stringify` and `Xml.Stringify` are. A value is quoted when it
-     * holds the separator, the quote, a line break or space at either end;
+     * holds the separator, the quote, a line break, a space at either end or any
+     * of the separators `Parse` looks for, so `Parse` with no options reads back
+     * what was written;
      * `null` and `undefined` are empty, and a number is written as the
      * language writes it, never in the desktop's format. `options`:
      * `Separator` (default `,`), `Quote`, `LineEnd` (default LF)
@@ -415,10 +422,10 @@ GLOBAL.Csv = {
         const o = csvOptions(options, "Stringify");
         if (!Array.isArray(rows)) throw new TypeError(`Csv.Stringify: rows are an array, got ${typeof rows}`);
         const sep = o.Separator || ",", q = o.Quote;
+        if (!csvQuoted) csvQuoted = new Regex(/[\r\n,;\t|]|^[ \uFEFF]| $/);
         const one = (v) => {
             const s = v === null || v === undefined ? "" : String(v);
-            const needs = s.indexOf(sep) >= 0 || s.indexOf(q) >= 0 || new Regex(/[\r\n]/).IsMatch(s) ||
-                          (s.length && (s[0] === " " || s[s.length - 1] === " "));
+            const needs = s.indexOf(sep) >= 0 || s.indexOf(q) >= 0 || csvQuoted.IsMatch(s);
             return needs ? q + s.split(q).join(q + q) + q : s;
         };
         return rows.map((r, i) => {
