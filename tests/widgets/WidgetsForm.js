@@ -8221,7 +8221,7 @@ export class F extends Form {
         owe("modulesDebugger");
         const job = Exec.Run([Application.Executable, "--debug", proj],
             {
-                Timeout: 20000,
+                Timeout: 20000 * SLOW,
                 Control: (line) => {
                     const msg  = JSON.parse(line);
                     const kind = msg.event || msg.reply;
@@ -43735,7 +43735,7 @@ function Main() {
 
         const job = Exec.Run([Application.Executable, "--debug", proj],
             {
-                Timeout: 20000,
+                Timeout: 20000 * SLOW,
                 Control: (line) => {
                     const msg  = JSON.parse(line);
                     const kind = msg.event || msg.reply;
@@ -43833,7 +43833,7 @@ function Main() {
         owe("DebuggerTree");
         const job = Exec.Run([Application.Executable, "--debug", proj],
             {
-                Timeout: 20000,
+                Timeout: 20000 * SLOW,
                 Control: (line) => {
                     const msg  = JSON.parse(line);
                     const kind = msg.event || msg.reply;
@@ -43935,7 +43935,7 @@ function Main() {
             owe("DebuggerWatch");
             const job = Exec.Run([Application.Executable, "--debug", proj],
                 {
-                    Timeout: 20000,
+                    Timeout: 20000 * SLOW,
                     Control: (line) => {
                         const msg  = JSON.parse(line);
                         const kind = msg.event || msg.reply;
@@ -44041,7 +44041,7 @@ function Main() {
         owe("DebuggerBraces");
         const job = Exec.Run([Application.Executable, "--debug", proj],
             {
-                Timeout: 20000,
+                Timeout: 20000 * SLOW,
                 Control: (line) => {
                     const msg  = JSON.parse(line);
                     const kind = msg.event || msg.reply;
@@ -44111,15 +44111,21 @@ function Main() {
         const stoppedAt  = [];
         /* Past the 8 KB buffer that split an order in two. */
         const longExpr = "1" + " + 0".repeat(3000);
+        /* What was heard and written, and when: a child ended by its deadline
+         * looks the same whether it hung or the machine was slow. */
+        const t0    = Date.now();
+        const trace = [];
+        const note  = (what) => trace.push(`${Date.now() - t0} ${what}`);
 
         owe("DebuggerOrders");
         const job = Exec.Run([Application.Executable, "--debug", proj],
             {
-                Timeout: 20000,
+                Timeout: 20000 * SLOW,
                 Control: (line) => {
                     const msg  = JSON.parse(line);
                     const kind = msg.event || msg.reply;
 
+                    note(msg.reason ? `${kind}:${msg.reason}` : kind);
                     if (kind === "ready") {
                         /* A tail that does not start at a separator is another
                          * file: `ain.js` is not `Main.js`, and used to stop in it. */
@@ -44141,9 +44147,11 @@ function Main() {
                             if (!sent) {
                                 sent = true;
                                 /* Both in one write, while it runs. */
-                                Timer.After(300, () => job.Write(
-                                    JSON.stringify({ do: "clear", id: 7 }) + "\n" +
-                                    JSON.stringify({ do: "pause" })));
+                                Timer.After(300, () => {
+                                    note("pause written");
+                                    job.Write(JSON.stringify({ do: "clear", id: 7 }) + "\n" +
+                                              JSON.stringify({ do: "pause" }));
+                                });
                             }
                         } else {
                             job.Write(JSON.stringify({ do: "continue" }));
@@ -44156,7 +44164,8 @@ function Main() {
                 eq("a set on a frame with no locals leaves a program that exits cleanly",
                    code, 0);
                 check("two orders in one write are both obeyed: the pause arrived",
-                      reasons.includes("pause"), JSON.stringify(reasons));
+                      reasons.includes("pause"),
+                      `${trace.join(", ")}, ${Date.now() - t0} exit ${code}`);
                 eq("an order longer than 8 KB is answered whole", longAnswer, "1");
                 eq("a breakpoint on a bare tail of the name stops nowhere: only Main.js:2",
                    JSON.stringify(stoppedAt), "[2]");
@@ -44735,7 +44744,7 @@ class Redrag extends Form {
 
         const job = Exec.Run([Application.Executable, "--debug", proj],
             {
-                Timeout: 20000,
+                Timeout: 20000 * SLOW,
                 Control: (line) => {
                     const msg  = JSON.parse(line);
                     const kind = msg.event || msg.reply;
@@ -44844,7 +44853,7 @@ class Redrag extends Form {
 
         const job = Exec.Run([Application.Executable, "--debug", proj],
             {
-                Timeout: 20000,
+                Timeout: 20000 * SLOW,
                 Control: (line) => {
                     const msg  = JSON.parse(line);
                     const kind = msg.event || msg.reply;
@@ -44924,7 +44933,7 @@ class Redrag extends Form {
 
         const job = Exec.Run([Application.Executable, "--debug", proj],
             {
-                Timeout: 20000,
+                Timeout: 20000 * SLOW,
                 Control: (line) => {
                     const msg  = JSON.parse(line);
                     const kind = msg.event || msg.reply;
@@ -45012,7 +45021,7 @@ class Redrag extends Form {
         owe("DebuggerHits");
         const job = Exec.Run([Application.Executable, "--debug", proj],
             {
-                Timeout: 20000,
+                Timeout: 20000 * SLOW,
                 Control: (line) => {
                     const msg  = JSON.parse(line);
                     const kind = msg.event || msg.reply;
@@ -45091,7 +45100,7 @@ class Redrag extends Form {
         owe("DebuggerThis");
         const job = Exec.Run([Application.Executable, "--debug", proj],
             {
-                Timeout: 20000,
+                Timeout: 20000 * SLOW,
                 Control: (line) => {
                     const msg  = JSON.parse(line);
                     const kind = msg.event || msg.reply;
@@ -45155,7 +45164,7 @@ class Redrag extends Form {
         owe("DebuggerThisEval");
         const job = Exec.Run([Application.Executable, "--debug", proj],
             {
-                Timeout: 20000,
+                Timeout: 20000 * SLOW,
                 Control: (line) => {
                     const msg  = JSON.parse(line);
                     const kind = msg.event || msg.reply;
@@ -45219,7 +45228,7 @@ class Redrag extends Form {
         owe("DebuggerForm");
         const job = Exec.Run([Application.Executable, "--debug", proj],
             {
-                Timeout: 30000,
+                Timeout: 30000 * SLOW,
                 Control: (line) => {
                     const msg  = JSON.parse(line);
                     const kind = msg.event || msg.reply;
@@ -45301,7 +45310,7 @@ class Redrag extends Form {
         owe("DebuggerTask");
         const job = Exec.Run([Application.Executable, "--debug", proj],
             {
-                Timeout: 20000,
+                Timeout: 20000 * SLOW,
                 Control: (line) => {
                     const msg  = JSON.parse(line);
                     const kind = msg.event || msg.reply;
@@ -45391,7 +45400,7 @@ class Redrag extends Form {
         owe("DebuggerTaskPause");
         const job = Exec.Run([Application.Executable, "--debug", proj],
             {
-                Timeout: 20000,
+                Timeout: 20000 * SLOW,
                 Control: (line) => {
                     const msg  = JSON.parse(line);
                     const kind = msg.event || msg.reply;
@@ -45455,7 +45464,7 @@ class Redrag extends Form {
         owe("DebuggerTaskWatch");
         const job = Exec.Run([Application.Executable, "--debug", proj],
             {
-                Timeout: 20000,
+                Timeout: 20000 * SLOW,
                 Control: (line) => {
                     const msg  = JSON.parse(line);
                     const kind = msg.event || msg.reply;
@@ -45529,7 +45538,7 @@ class Redrag extends Form {
         owe("DebuggerTaskUnwatch");
         const job = Exec.Run([Application.Executable, "--debug", proj],
             {
-                Timeout: 30000,
+                Timeout: 30000 * SLOW,
                 Control: (line) => {
                     const msg  = JSON.parse(line);
                     const kind = msg.event || msg.reply;
@@ -45636,7 +45645,7 @@ class Redrag extends Form {
         owe("DebuggerReplace");
         const job = Exec.Run([Application.Executable, "--debug", proj],
             {
-                Timeout: 20000,
+                Timeout: 20000 * SLOW,
                 Control: (line) => {
                     const msg  = JSON.parse(line);
                     const kind = msg.event || msg.reply;

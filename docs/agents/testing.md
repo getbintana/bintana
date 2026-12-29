@@ -252,6 +252,12 @@ of 20 004. **Never two `widgets` at once, nor one after another that was
 killed**: its HTTP servers sit on fixed ports (8471 to 8475), and a child left
 behind by a killed run holds them, which reads as a hang.
 
+**A child's own `Timeout` is written `* SLOW`, and a test of one says how far it
+got.** A child ended by its deadline exits 1 on Windows, which reads as a program
+that failed; `DebuggerOrders` did there on 2026-12-29 with nothing in the line to
+tell a hang from a slow runner. It prints what it heard and when now, and the
+eighteen tests that start `--debug` scale their deadline.
+
 `tests/ide`'s `recovery` phase had one more: the IDE's own thirty-second
 snapshot tick, which could land between answering the recovery offer and
 asserting the snapshot was gone -- with the tab deliberately left dirty, so the
