@@ -19072,6 +19072,7 @@ wait $child; echo "child=$?"
         tree.Add("j", "J");
         check("...with no node left behind", true);
 
+        if (!Xml.Available) return;      /* `testXmlFiles` holds the refusals */
         const doc = Xml.Parse("<a>x</a>").Root;
         doc.Text = null;
         eq("an element emptied with null", doc.Text, "");
