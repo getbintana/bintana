@@ -98,6 +98,9 @@ export class Debugger {
         /* How often each breakpoint has been reached in this run, by its key:
          * the stop says it, and `hits` answers all of them at once. */
         this.hitCounts = new Map();
+        /* The marks of each open file as they were last read, in order, each
+         * with its settings: file -> [{ line, notes }]. See `follow`. */
+        this.tracked = new Map();
         /* The child while it is being debugged, and what it last said. */
         this.job     = null;
         this.stopped = null;      /* the frames, innermost first */
@@ -236,6 +239,7 @@ export class Debugger {
      */
     remember(file, editor) {
         const ed = editor || this.ide.Editor;
+        this.follow(file, ed);
         if (!ed || !file) return;
         this.marks.set(file, this.linesOf(ed));
         this.offMarks.set(file, this.offLinesOf(ed));
@@ -260,10 +264,69 @@ export class Debugger {
             }
     }
 
+    /* What is kept by a breakpoint's address: what it was told to do, and what
+     * the run knows it by. */
+    notes() { return [this.whens, this.logs, this.hitSpecs, this.ids, this.hitCounts]; }
+
+    /*
+     * **The settings follow the mark.** GTK moves a mark with the text it is on
+     * and says nothing, while a condition is kept by `file:line`: a line typed
+     * above left the condition behind, the breakpoint stopped every time, and one
+     * put later on the old line got a condition nobody wrote for it.
+     *
+     * Marks never pass one another, so the first now is the first there was: the
+     * same number of them, somewhere else, is an edit, and each takes its
+     * settings along. A different number is one put down or taken away, which
+     * moves nothing. Two an edit joined on one line share an address: the last
+     * one's settings are in force, and the other's are kept here for when the
+     * line is split again. Answers whether any moved.
+     */
+    follow(file, ed) {
+        if (!file || !ed) return false;
+
+        const now = ed.Marks().filter((m) => m.Kind === BREAK_MARK || m.Kind === OFF_MARK)
+                              .map((m) => m.Line);
+        const was  = this.tracked.get(file);
+        const read = (line) => this.notes().map((map) => map.get(breakKey(file, line)));
+
+        if (!was || was.length !== now.length) {
+            this.tracked.set(file, now.map((line) => ({ line, notes: read(line) })));
+            return false;
+        }
+        if (now.every((line, i) => line === was[i].line)) return false;
+
+        was.forEach((mark, i) => {
+            const next = was[i + 1];
+            if (!next || next.line !== mark.line) mark.notes = read(mark.line);
+        });
+        for (const mark of was)
+            for (const map of this.notes()) map.delete(breakKey(file, mark.line));
+        was.forEach((mark, i) => {
+            mark.line = now[i];
+            this.notes().forEach((map, k) => {
+                if (mark.notes[k] === undefined) map.delete(breakKey(file, mark.line));
+                else                             map.set(breakKey(file, mark.line), mark.notes[k]);
+            });
+        });
+        return true;
+    }
+
+    /* Every open file at once, for whoever is about to read them all: a tab that
+     * is not in front is edited too, by a rename across the project. */
+    followAll() {
+        for (const [file, state] of this.ide.openTabs)
+            if (state.editor) this.follow(file, state.editor);
+    }
+
+    /* The text on screen changed. */
+    edited() {
+        if (this.follow(this.ide.activeFile, this.ide.Editor)) this.changed();
+    }
+
     /* One setting moving from one address to another: a breakpoint the runtime
-     * resolved to a different line, or a file that was renamed. */
+     * resolved to a different line in a file that is not open. */
     moveNotes(fromKey, toKey) {
-        for (const map of [this.whens, this.logs, this.hitSpecs]) {
+        for (const map of this.notes()) {
             if (!map.has(fromKey)) continue;
 
             map.set(toKey, map.get(fromKey));
@@ -279,12 +342,14 @@ export class Debugger {
      * numbers, and wanted them in three places before this said so once.
      */
     linesOf(editor) {
-        return editor.Marks(BREAK_MARK).map((m) => m.Line);
+        return [...new Set(editor.Marks(BREAK_MARK).map((m) => m.Line))];
     }
 
-    /* ...and the ones switched off. */
+    /* ...and the ones switched off. A line an edit gave one of each is on. */
     offLinesOf(editor) {
-        return editor.Marks(OFF_MARK).map((m) => m.Line);
+        const on = this.linesOf(editor);
+        return [...new Set(editor.Marks(OFF_MARK).map((m) => m.Line))]
+            .filter((line) => !on.includes(line));
     }
 
     /* Put the marks back on a tab that has just opened. */
@@ -293,6 +358,8 @@ export class Debugger {
             editor.Mark(line, BREAK_MARK, this.markText(file, line));
         for (const line of this.offMarks.get(file) || [])
             editor.Mark(line, OFF_MARK, this.markText(file, line, false));
+        this.tracked.delete(file);
+        this.follow(file, editor);
     }
 
     /*
@@ -301,6 +368,7 @@ export class Debugger {
      * live, as `all()` does and for the same reason.
      */
     list() {
+        this.followAll();
         const out = [];
         const add = (file, line, on) => out.push({ file, line, on });
 
@@ -344,7 +412,7 @@ export class Debugger {
      */
     reset() {
         for (const map of [this.marks, this.offMarks, this.ids, this.whens, this.logs,
-                           this.hitSpecs, this.hitCounts, this.answers])
+                           this.hitSpecs, this.hitCounts, this.answers, this.tracked])
             map.clear();
         this.watches = [];
         this.changed();
@@ -391,6 +459,7 @@ export class Debugger {
      * remembered, and a file edited since had moved them.
      */
     all() {
+        this.followAll();
         const out = [];
 
         for (const [file, state] of this.ide.openTabs) {
@@ -916,13 +985,16 @@ export class Debugger {
         const from = lines.filter((l) => l <= msg.line).pop();
         if (from === undefined || from === msg.line) return;
 
-        this.marks.set(name, lines.map((l) => (l === from ? msg.line : l)));
-        this.moveNotes(breakKey(name, from), breakKey(name, msg.line));
-
         const state = this.ide.openTabs.get(name);
         if (state && state.editor) {
+            /* A mark that moved, as an edit moves one: its settings follow. */
             state.editor.Unmark(from, BREAK_MARK);
-            state.editor.Mark(msg.line, BREAK_MARK, this.markText(name, msg.line));
+            state.editor.Mark(msg.line, BREAK_MARK, "");
+            this.remember(name, state.editor);
+            this.refreshMark(name, msg.line);
+        } else {
+            this.marks.set(name, lines.map((l) => (l === from ? msg.line : l)));
+            this.moveNotes(breakKey(name, from), breakKey(name, msg.line));
         }
         /* The newline is the log's business and not the translator's. */
         this.ide.log(`${Locale.Text("{0}:{1} cannot stop; the breakpoint moved to line {2}.",

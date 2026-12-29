@@ -20086,6 +20086,51 @@ function* p_debug(ide) {
     eq("...and disables Watch again", ide.BtnWatch.Enabled, false);
     dbg.unwatch("total * 2");
 
+    /* What a breakpoint was told moves with it: a line typed above left the
+     * condition on the old line, and the breakpoint stopped every time. */
+    {
+        const from = at.line, ed = ide.Editor;
+        const kept = () => dbg.snapshot().breakpoints.map((b) => `${b.line} ${b.when || "-"} ${b.log || "-"} ${b.hits || "-"}`).join("; ");
+        dbg.setCondition(js, from, "n > 1");
+        dbg.setMessage(js, from, "n");
+        dbg.setHits(js, from, ">= 5");
+        dbg.ids.set(`${js}:${from}`, 77);
+        dbg.changed();
+        eq("(a breakpoint with its three settings)", kept(), `${from} n > 1 n >= 5`);
+
+        ed.GotoLine(1);
+        ed.Insert("// one\n");
+        yield* until(() => ide.BreakView.Cell(0, 1) === `${js}:${from + 1}`);
+        eq("a line typed above moves the breakpoint in the page", ide.BreakView.Cell(0, 1), `${js}:${from + 1}`);
+        eq("...with its condition, its message and its hit count", kept(), `${from + 1} n > 1 n >= 5`);
+        eq("...and the program running still knows which one it is", dbg.idOf(js, from + 1), 77);
+
+        ed.GotoLine(from);
+        dbg.toggle();
+        eq("one put on the old line starts with none", kept(), `${from} - - -; ${from + 1} n > 1 n >= 5`);
+        dbg.toggle();
+        ed.Undo();
+        eq("a line deleted above moves it back, whole", kept(), `${from} n > 1 n >= 5`);
+
+        /* Two on one line once the line between is gone: a mark stays at the
+         * start of a line typed where it stands, so the second goes below. */
+        ed.GotoLine(from);
+        ed.Insert("// mid\n");
+        ed.GotoLine(from + 1);
+        dbg.toggle();
+        dbg.setCondition(js, from + 1, "other");
+        eq("(two, one under the other)", kept(), `${from} n > 1 n >= 5; ${from + 1} other - -`);
+        ed.Undo();
+        eq("a line deleted leaves one breakpoint, the one of the line that stayed",
+           kept(), `${from} other - -`);
+        eq("...and a run arms one", dbg.all().length, 1);
+
+        for (const b of dbg.list()) dbg.forget(b.file, b.line);
+        ed.GotoLine(from);
+        dbg.toggle();
+        eq("(and back where it was)", kept(), `${from} - - -`);
+    }
+
     /* The session: what it keeps, and what loading another forgets. */
     dbg.setCondition(js, at.line, "n > 1");
     dbg.setEnabled(js, at.line, false);

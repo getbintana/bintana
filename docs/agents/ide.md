@@ -2188,6 +2188,19 @@ them live from every open editor and from `marks`/`offMarks` for closed files
 -- so the Breakpoints page, `snapshot()` and `all()` (what a run arms: the on
 ones only) cannot disagree with the gutter.
 
+- **The settings follow the mark, and only because `follow` moves them.** GTK
+  moves a mark with its text and says nothing, and a condition is kept by
+  `file:line`: a line typed above left it behind, so the breakpoint stopped every
+  time and the next one put on the old line got it. `Editor_Change` calls
+  `Debugger.edited`, and `list()` and `all()` ask for every open tab, since a
+  rename edits the ones behind. Marks keep their order, so the same number of them
+  elsewhere is an edit, and the first is still the first. A mark that is moved on
+  purpose (`armed`) is unmarked and marked and then followed, never both followed
+  and moved by hand. What the run knows it by (`ids`, `hitCounts`) moves too, or
+  F9 on a line that moved during a run clears nothing.
+- **A deleted line does not take its breakpoint**: GTK leaves the mark on the line
+  below, which is what brings it back on Undo, and its settings stay with it. Two
+  that end on one line are one breakpoint, the settings the lower one's.
 - **Switching projects never cleared the debugger.** `marks` is keyed by the
   project-relative path, so a project opened after another armed the other's
   `Main.js:12` in its own `Main.js`. `openProject` now calls

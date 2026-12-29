@@ -2414,6 +2414,7 @@ export class MainForm extends Form {
         if (!this.activeFile) return;
         const state = this.openTabs.get(this.activeFile);
         if (!state || state.mode === "design") return;
+        this.debugger_.edited();
         if (state.dirty !== this.Editor.Modified) {
             state.dirty = this.Editor.Modified;
             this.renderTabs();
