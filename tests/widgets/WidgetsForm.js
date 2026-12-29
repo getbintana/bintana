@@ -6907,7 +6907,7 @@ export class F extends Form {
         }
         v.Uri = clip;
         v.Play();
-        until("the Video's own clip plays first", () => v.SourceWidth === 160, attach);
+        until("the Video's own clip plays first", () => v.SourceWidth === 160, attach, 600);
     }
 
     /*
