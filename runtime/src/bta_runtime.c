@@ -2272,6 +2272,8 @@ static void apply_look(BtaApp *app)
         gtk_widget_set_default_direction(GTK_TEXT_DIR_RTL);
 }
 
+static void app_second_ready(BtaApp *app);
+
 static void on_activate(GtkApplication *gapp, gpointer user_data)
 {
     BtaApp    *app = user_data;
@@ -2391,6 +2393,8 @@ static void on_activate(GtkApplication *gapp, gpointer user_data)
      * project's own `Form_Open` has run: everything before the first frame
      * that can be blamed on opening the program. */
     bta_profile_startup_done(app->name);
+
+    app_second_ready(app);
 }
 
 /*
@@ -2405,12 +2409,9 @@ static void on_activate(GtkApplication *gapp, gpointer user_data)
  * which is the one thing every application wants and the one thing a handler
  * could not do before the window was asked for.
  */
-static void app_second_instance(BtaApp *app, const char *cwd, char **args)
+static void app_second_tell(BtaApp *app, const char *cwd, char **args)
 {
     JSContext *ctx = app->ctx;
-
-    if (app->gapp && !app->activated)
-        return;     /* the first window is not up: nothing to hand it to */
 
     JSValue global = JS_GetGlobalObject(ctx);
     JSValue jsapp  = JS_GetPropertyStr(ctx, global, "Application");
@@ -2441,6 +2442,51 @@ static void app_second_instance(BtaApp *app, const char *cwd, char **args)
     }
 }
 
+/* One that came before the program could hear it, with `Form_Open` still to run
+ * or still running: kept, and told in its turn once the form is up. */
+typedef struct {
+    char  *cwd;
+    char **args;
+} SecondRun;
+
+static GQueue second_waiting = G_QUEUE_INIT;
+static bool   second_ready;
+
+static void second_run_free(gpointer data)
+{
+    SecondRun *run = data;
+
+    g_free(run->cwd);
+    g_strfreev(run->args);
+    g_free(run);
+}
+
+/* On the program's thread, from the bus or from Windows' pipe. */
+static void app_second_instance(BtaApp *app, const char *cwd, char **args)
+{
+    if (second_ready) {
+        app_second_tell(app, cwd, args);
+        return;
+    }
+
+    SecondRun *run = g_new0(SecondRun, 1);
+
+    run->cwd  = g_strdup(cwd ? cwd : "");
+    run->args = args ? g_strdupv(args) : g_new0(char *, 1);
+    g_queue_push_tail(&second_waiting, run);
+}
+
+static void app_second_ready(BtaApp *app)
+{
+    SecondRun *run;
+
+    second_ready = true;
+    while ((run = g_queue_pop_head(&second_waiting))) {
+        app_second_tell(app, run->cwd, run->args);
+        second_run_free(run);
+    }
+}
+
 #ifndef G_OS_WIN32
 static void on_second_instance(GSimpleAction *action, GVariant *param, gpointer data)
 {
@@ -2468,25 +2514,36 @@ static void on_second_instance(GSimpleAction *action, GVariant *param, gpointer 
  * The first process owns the mutex for its lifetime and serves the pipe on a
  * thread.  A second process sees `ERROR_ALREADY_EXISTS`, sends one
  * length-prefixed `GVariant` `(sas)` -- the same shape the D-Bus action takes
- * -- and exits.  The server marshals it to the main loop, where
- * `Application.OnSecondInstance` runs exactly as it does on Linux.
+ * -- waits for a byte that says it was taken, and exits.  The server hands it
+ * to the main loop, where `Application.OnSecondInstance` runs exactly as it
+ * does on Linux.
+ *
+ * **The thread never touches the program.** It fills `waiting` and wakes the
+ * main loop; delivered with `g_main_context_invoke`, a run that came before the
+ * loop was running was handled on the thread itself, and lost.
+ *
+ * **Without the byte the second run starts over**, from the mutex: a first that
+ * was leaving is gone by then, and the second becomes the first. One that was
+ * told `0` with nobody listening was how a file opened twice in a row was lost.
  */
 #define WIN_SINGLE_MAX (4u * 1024u * 1024u)
+#define WIN_SINGLE_TALK_MS  2000    /* what a client may take to say its piece */
+#define WIN_SINGLE_TAKE_MS  2000    /* ...and a busy program to take it, before the byte goes anyway */
+#define WIN_SINGLE_ACK_MS   8000    /* what a second run waits for the byte: past the two */
+#define WIN_SINGLE_REACH_MS 12000   /* how long a second run keeps trying */
+#define WIN_SINGLE_TAKEN    0x06    /* the byte: ASCII's ACK */
 
 typedef struct {
     BtaApp  *app;          /* borrowed: the application owns the process */
     HANDLE   mutex;
     HANDLE   thread;
+    HANDLE   stop;         /* manual reset: the program is leaving */
+    HANDLE   taken;        /* auto reset: the main loop emptied `waiting` */
     wchar_t *mutex_name;
     wchar_t *pipe_name;
-    volatile LONG stop;
+    GMutex   lock;
+    GQueue   waiting;      /* `SecondRun`, from the thread to the main loop */
 } WinSingle;
-
-typedef struct {
-    BtaApp *app;
-    char   *cwd;
-    char  **args;
-} WinSingleMsg;
 
 static WinSingle *win_single;
 
@@ -2509,160 +2566,251 @@ static char *win_single_key(const char *id)
     return key;
 }
 
-static bool win_read_exact(HANDLE pipe, void *buffer, DWORD length)
+/* Waits for an overlapped operation that answered `started`, until `until`
+ * (`GetTickCount64`; 0 is for ever) or `stop`, and says how many bytes. What did
+ * not end is cancelled and seen out: the kernel writes in `io` until it is. */
+static bool win_pipe_wait(HANDLE pipe, OVERLAPPED *io, BOOL started, HANDLE stop,
+                          ULONGLONG until, DWORD *done)
 {
-    guint8 *at = buffer;
-    DWORD   got = 0;
+    *done = 0;
+    if (!started && GetLastError() != ERROR_IO_PENDING)
+        return false;
 
-    while (got < length) {
-        DWORD now = 0;
+    HANDLE    on[2] = { io->hEvent, stop };
+    ULONGLONG now   = GetTickCount64();
+    DWORD     ms    = !until ? INFINITE : until > now ? (DWORD)(until - now) : 0;
+    DWORD     which = WaitForMultipleObjects(stop ? 2 : 1, on, FALSE, ms);
 
-        if (!ReadFile(pipe, at + got, length - got, &now, NULL) || now == 0)
+    if (which != WAIT_OBJECT_0)
+        CancelIoEx(pipe, io);
+    return GetOverlappedResult(pipe, io, done, TRUE) != 0;
+}
+
+/* All of `length`, one way or the other. */
+static bool win_pipe_move(HANDLE pipe, HANDLE event, HANDLE stop, ULONGLONG until,
+                          bool writing, void *buffer, DWORD length)
+{
+    guint8 *at   = buffer;
+    DWORD   done = 0;
+
+    while (done < length) {
+        OVERLAPPED io  = { .hEvent = event };
+        DWORD      now = 0;
+        BOOL       ok  = writing ? WriteFile(pipe, at + done, length - done, NULL, &io)
+                                 : ReadFile(pipe, at + done, length - done, NULL, &io);
+
+        if (!win_pipe_wait(pipe, &io, ok, stop, until, &now) || now == 0)
             return false;
-        got += now;
+        done += now;
     }
     return true;
 }
 
-static bool win_write_exact(HANDLE pipe, const void *buffer, DWORD length)
-{
-    const guint8 *at = buffer;
-    DWORD         put = 0;
-
-    while (put < length) {
-        DWORD now = 0;
-
-        if (!WriteFile(pipe, at + put, length - put, &now, NULL) || now == 0)
-            return false;
-        put += now;
-    }
-    return true;
-}
-
+/* The main loop's end: takes what the thread left. */
 static gboolean win_single_deliver(gpointer data)
 {
-    WinSingleMsg *msg = data;
+    WinSingle *single = win_single;
+    SecondRun *run;
 
-    app_second_instance(msg->app, msg->cwd, msg->args);
-    g_free(msg->cwd);
-    g_strfreev(msg->args);
-    g_free(msg);
+    (void)data;
+    if (!single)
+        return G_SOURCE_REMOVE;          /* the program is leaving */
+
+    g_mutex_lock(&single->lock);
+    run = g_queue_pop_head(&single->waiting);
+    g_mutex_unlock(&single->lock);
+    if (!run)
+        return G_SOURCE_REMOVE;          /* taken back: nobody told it was heard */
+    SetEvent(single->taken);
+
+    app_second_instance(single->app, run->cwd, run->args);
+    second_run_free(run);
     return G_SOURCE_REMOVE;
+}
+
+/* One client's words, or NULL. */
+static SecondRun *win_single_listen(WinSingle *single, HANDLE pipe, HANDLE event)
+{
+    ULONGLONG until  = GetTickCount64() + WIN_SINGLE_TALK_MS;
+    guint32   length = 0;
+
+    if (!win_pipe_move(pipe, event, single->stop, until, false, &length, sizeof length))
+        return NULL;
+    length = GUINT32_FROM_LE(length);
+    if (length == 0 || length > WIN_SINGLE_MAX)
+        return NULL;
+
+    char *bytes = g_malloc(length);
+
+    if (!win_pipe_move(pipe, event, single->stop, until, false, bytes, length)) {
+        g_free(bytes);
+        return NULL;
+    }
+
+    GVariant  *msg = g_variant_ref_sink(g_variant_new_from_data(
+                         G_VARIANT_TYPE("(sas)"), bytes, length, FALSE, g_free, bytes));
+    SecondRun *run = NULL;
+
+    if (g_variant_is_normal_form(msg)) {
+        run = g_new0(SecondRun, 1);
+        g_variant_get(msg, "(s^as)", &run->cwd, &run->args);
+    }
+    g_variant_unref(msg);
+    return run;
+}
+
+/* Gives `run` to the main loop, and answers whether its client may be told so.
+ * A loop that is busy is not waited for past `WIN_SINGLE_TAKE_MS`: the run stays
+ * in line. One that ended has nobody to hear it, and the run is taken back. */
+static bool win_single_give(WinSingle *single, SecondRun *run)
+{
+    GSource *source = g_idle_source_new();
+    HANDLE   on[2]  = { single->stop, single->taken };
+    bool     kept;
+
+    ResetEvent(single->taken);
+    g_mutex_lock(&single->lock);
+    g_queue_push_tail(&single->waiting, run);
+    g_mutex_unlock(&single->lock);
+
+    g_source_set_priority(source, G_PRIORITY_DEFAULT);
+    g_source_set_callback(source, win_single_deliver, NULL, NULL);
+    g_source_attach(source, NULL);
+    g_source_unref(source);
+
+    if (WaitForMultipleObjects(2, on, FALSE, WIN_SINGLE_TAKE_MS) != WAIT_OBJECT_0)
+        return true;
+
+    g_mutex_lock(&single->lock);
+    kept = !g_queue_remove(&single->waiting, run);
+    g_mutex_unlock(&single->lock);
+    if (!kept)
+        second_run_free(run);
+    return kept;
 }
 
 static DWORD WINAPI win_single_thread(LPVOID data)
 {
     WinSingle *single = data;
+    HANDLE     event  = CreateEventW(NULL, TRUE, FALSE, NULL);
+    bool       said   = false;
 
-    while (InterlockedCompareExchange(&single->stop, 0, 0) == 0) {
+    while (event && WaitForSingleObject(single->stop, 0) != WAIT_OBJECT_0) {
         HANDLE pipe = CreateNamedPipeW(
             single->pipe_name,
-            PIPE_ACCESS_INBOUND,
+            PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED,
             PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT |
                 PIPE_REJECT_REMOTE_CLIENTS,
-            1, 0, 65536, 0, NULL);
+            1, 64, 65536, 0, NULL);
 
-        if (pipe == INVALID_HANDLE_VALUE)
-            break;
+        /* The one before may still be open at its client's end. The thread
+         * ended here in silence, and no second run was heard again. */
+        if (pipe == INVALID_HANDLE_VALUE) {
+            if (!said)
+                fprintf(stderr, "bintana: cannot listen for a second instance, "
+                                "trying again: Windows error %lu\n",
+                        (unsigned long)GetLastError());
+            said = true;
+            WaitForSingleObject(single->stop, 100);
+            continue;
+        }
+        said = false;
 
-        BOOL connected = ConnectNamedPipe(pipe, NULL);
+        OVERLAPPED io   = { .hEvent = event };
+        DWORD      none = 0;
+        BOOL       here = ConnectNamedPipe(pipe, &io);
 
-        if (connected || GetLastError() == ERROR_PIPE_CONNECTED) {
-            guint32 net_length = 0;
+        if (here || GetLastError() == ERROR_PIPE_CONNECTED ||
+            win_pipe_wait(pipe, &io, FALSE, single->stop, 0, &none)) {
+            SecondRun *run = win_single_listen(single, pipe, event);
 
-            if (win_read_exact(pipe, &net_length, sizeof net_length)) {
-                guint32 length = GUINT32_FROM_LE(net_length);
+            if (run && win_single_give(single, run)) {
+                guint8    byte  = WIN_SINGLE_TAKEN;
+                ULONGLONG until = GetTickCount64() + WIN_SINGLE_TALK_MS;
 
-                if (length <= WIN_SINGLE_MAX) {
-                    char *bytes = g_malloc((gsize)length + 1);
-
-                    if (win_read_exact(pipe, bytes, length)) {
-                        bytes[length] = '\0';
-
-                        GVariant *msg = g_variant_new_from_data(
-                            G_VARIANT_TYPE("(sas)"), bytes, length, TRUE,
-                            g_free, bytes);
-
-                        if (!msg) {
-                            g_free(bytes);
-                        } else {
-                            if (g_variant_is_normal_form(msg) &&
-                                g_variant_is_of_type(msg, G_VARIANT_TYPE("(sas)"))) {
-                                const char  *cwd  = NULL;
-                                const char **args = NULL;
-
-                                g_variant_get(msg, "(&s^a&s)", &cwd, &args);
-
-                                WinSingleMsg *job = g_new0(WinSingleMsg, 1);
-
-                                job->app  = single->app;
-                                job->cwd  = g_strdup(cwd ? cwd : "");
-                                job->args = args ? g_strdupv((char **)args)
-                                                 : g_new0(char *, 1);
-                                g_free(args);
-                                g_main_context_invoke(NULL, win_single_deliver, job);
-                            }
-                            g_variant_unref(msg);
-                        }
-                    } else {
-                        g_free(bytes);
-                    }
-                }
+                /* Then its end of file: closed before it read the byte, a pipe
+                 * takes the byte with it. */
+                if (win_pipe_move(pipe, event, NULL, until, true, &byte, 1))
+                    win_pipe_move(pipe, event, NULL, until, false, &byte, 1);
             }
         }
-
-        FlushFileBuffers(pipe);
         DisconnectNamedPipe(pipe);
         CloseHandle(pipe);
     }
+    if (event)
+        CloseHandle(event);
     return 0;
 }
 
+/* Hands this run to the one listening. False is nobody there, or one that did
+ * not say it took it. */
 static bool win_single_send(BtaApp *app, LPCWSTR pipe_name)
 {
-    HANDLE pipe = INVALID_HANDLE_VALUE;
+    HANDLE pipe = CreateFileW(pipe_name, GENERIC_READ | GENERIC_WRITE, 0, NULL,
+                              OPEN_EXISTING, FILE_FLAG_OVERLAPPED, NULL);
 
-    for (int i = 0; i < 50; i++) {
-        pipe = CreateFileW(pipe_name, GENERIC_WRITE, 0, NULL, OPEN_EXISTING,
-                           0, NULL);
-        if (pipe != INVALID_HANDLE_VALUE)
-            break;
-
-        DWORD error = GetLastError();
-
-        if (error != ERROR_PIPE_BUSY && error != ERROR_FILE_NOT_FOUND)
-            break;
-        if (!WaitNamedPipeW(pipe_name, 200))
-            Sleep(50);
-    }
-
-    if (pipe == INVALID_HANDLE_VALUE) {
-        fprintf(stderr, "bintana: cannot reach the running instance: "
-                        "Windows error %lu\n", (unsigned long)GetLastError());
+    if (pipe == INVALID_HANDLE_VALUE)
         return false;
-    }
 
-    char  *cwd = g_get_current_dir();
-    const char *empty[] = { NULL };
+    HANDLE       event   = CreateEventW(NULL, TRUE, FALSE, NULL);
+    ULONGLONG    until   = GetTickCount64() + WIN_SINGLE_ACK_MS;
+    char        *cwd     = g_get_current_dir();
+    const char  *empty[] = { NULL };
     const char *const *args = app->args ? (const char *const *)app->args : empty;
-    GVariant *msg = g_variant_new("(s^as)", cwd ? cwd : "", args);
-    gsize     size = g_variant_get_size(msg);
-    bool      ok = false;
+    GVariant    *msg     = g_variant_ref_sink(g_variant_new("(s^as)", cwd ? cwd : "", args));
+    gsize        size    = g_variant_get_size(msg);
+    bool         ok      = false;
+    guint8       byte    = 0;
 
-    if (size <= WIN_SINGLE_MAX) {
-        guint32 net_length = GUINT32_TO_LE((guint32)size);
-        gconstpointer bytes = g_variant_get_data(msg);
+    if (event && size <= WIN_SINGLE_MAX) {
+        guint32 length = GUINT32_TO_LE((guint32)size);
 
-        ok = win_write_exact(pipe, &net_length, sizeof net_length) &&
-             win_write_exact(pipe, bytes, (DWORD)size);
+        ok = win_pipe_move(pipe, event, NULL, until, true, &length, sizeof length) &&
+             win_pipe_move(pipe, event, NULL, until, true,
+                           (void *)g_variant_get_data(msg), (DWORD)size) &&
+             win_pipe_move(pipe, event, NULL, until, false, &byte, 1) &&
+             byte == WIN_SINGLE_TAKEN;
     }
 
     g_variant_unref(msg);
     g_free(cwd);
+    if (event)
+        CloseHandle(event);
     CloseHandle(pipe);
     return ok;
 }
 
+/* The mutex goes last: a second run that was not taken finds it gone, and is the
+ * first. */
+static void win_single_stop(void)
+{
+    WinSingle *single = win_single;
+
+    if (!single)
+        return;
+    win_single = NULL;
+
+    if (single->thread) {
+        SetEvent(single->stop);
+        if (WaitForSingleObject(single->thread, 5000) != WAIT_OBJECT_0) {
+            CloseHandle(single->mutex);
+            return;                      /* still in use: the process is ending */
+        }
+        CloseHandle(single->thread);
+    }
+    if (single->stop)
+        CloseHandle(single->stop);
+    if (single->taken)
+        CloseHandle(single->taken);
+    CloseHandle(single->mutex);
+    g_queue_clear_full(&single->waiting, second_run_free);
+    g_mutex_clear(&single->lock);
+    g_free(single->mutex_name);
+    g_free(single->pipe_name);
+    g_free(single);
+}
+
+/* 0 is the first instance, 1 a second whose arguments were taken, -1 neither. */
 static int win_single_join(BtaApp *app)
 {
     if (win_single)
@@ -2686,25 +2834,37 @@ static int win_single_join(BtaApp *app)
         return -1;
     }
 
-    SetLastError(ERROR_SUCCESS);
-    HANDLE handle = CreateMutexW(NULL, TRUE, (LPCWSTR)mutex_name);
+    HANDLE    handle;
+    ULONGLONG until = GetTickCount64() + WIN_SINGLE_REACH_MS;
 
+    for (;;) {
+        SetLastError(ERROR_SUCCESS);
+        handle = CreateMutexW(NULL, TRUE, (LPCWSTR)mutex_name);
+        if (!handle) {
+            fprintf(stderr, "bintana: cannot create the single-instance mutex: "
+                            "Windows error %lu\n", (unsigned long)GetLastError());
+            break;
+        }
+        if (GetLastError() != ERROR_ALREADY_EXISTS)
+            break;                       /* nobody else: this is the first */
+
+        CloseHandle(handle);
+        handle = NULL;
+        if (win_single_send(app, (LPCWSTR)pipe_name)) {
+            g_free(mutex_name);
+            g_free(pipe_name);
+            return 1;
+        }
+        if (GetTickCount64() >= until) {
+            fprintf(stderr, "bintana: the running instance does not answer\n");
+            break;
+        }
+        Sleep(50);
+    }
     if (!handle) {
-        fprintf(stderr, "bintana: cannot create the single-instance mutex: "
-                        "Windows error %lu\n", (unsigned long)GetLastError());
         g_free(mutex_name);
         g_free(pipe_name);
         return -1;
-    }
-
-    if (GetLastError() == ERROR_ALREADY_EXISTS) {
-        CloseHandle(handle);
-
-        bool sent = win_single_send(app, (LPCWSTR)pipe_name);
-
-        g_free(mutex_name);
-        g_free(pipe_name);
-        return sent ? 1 : -1;
     }
 
     WinSingle *single = g_new0(WinSingle, 1);
@@ -2713,51 +2873,21 @@ static int win_single_join(BtaApp *app)
     single->mutex      = handle;
     single->mutex_name = mutex_name;
     single->pipe_name  = pipe_name;
+    single->stop       = CreateEventW(NULL, TRUE, FALSE, NULL);
+    single->taken      = CreateEventW(NULL, FALSE, FALSE, NULL);
+    g_mutex_init(&single->lock);
+    g_queue_init(&single->waiting);
     win_single         = single;
 
-    single->thread = CreateThread(NULL, 0, win_single_thread, single, 0, NULL);
+    if (single->stop && single->taken)
+        single->thread = CreateThread(NULL, 0, win_single_thread, single, 0, NULL);
     if (!single->thread) {
         fprintf(stderr, "bintana: cannot start the single-instance pipe: "
                         "Windows error %lu\n", (unsigned long)GetLastError());
-        win_single = NULL;
-        CloseHandle(single->mutex);
-        g_free(single->mutex_name);
-        g_free(single->pipe_name);
-        g_free(single);
+        win_single_stop();
         return -1;
     }
     return 0;
-}
-
-static void win_single_stop(void)
-{
-    WinSingle *single = win_single;
-
-    if (!single)
-        return;
-    win_single = NULL;
-    InterlockedExchange(&single->stop, 1);
-
-    /* Wake a thread blocked in ConnectNamedPipe: the client it accepts reads
-     * end of file, sees the flag, and leaves. */
-    if (single->pipe_name) {
-        HANDLE dummy = CreateFileW(single->pipe_name, GENERIC_WRITE, 0, NULL,
-                                   OPEN_EXISTING, 0, NULL);
-
-        if (dummy != INVALID_HANDLE_VALUE)
-            CloseHandle(dummy);
-    }
-
-    if (single->thread) {
-        CancelSynchronousIo(single->thread);
-        WaitForSingleObject(single->thread, 5000);
-        CloseHandle(single->thread);
-    }
-    if (single->mutex)
-        CloseHandle(single->mutex);
-    g_free(single->mutex_name);
-    g_free(single->pipe_name);
-    g_free(single);
 }
 
 static void win_set_app_id(const char *id)
@@ -2926,6 +3056,8 @@ int bta_app_run(BtaApp *app, int argc, char **argv)
 #ifdef G_OS_WIN32
     win_single_stop();
 #endif
+    second_ready = false;
+    g_queue_clear_full(&second_waiting, second_run_free);
 
     if (!JS_IsUndefined(app->startup_form)) {
         JS_FreeValue(app->ctx, app->startup_form);

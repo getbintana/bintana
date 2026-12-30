@@ -13,6 +13,11 @@ one-page answer to *what is new since the release I have*.
 - **An answer that arrived while the program was busy is not a `Timeout`**, even if
   the program was busy several times in a row: `Http`, `Network.Reach`, `Socket` and
   `ServerSocket`.
+- **A second run of a `singleInstance` project is not lost on Windows.** Two files
+  opened together started two copies, and one's arguments were dropped about half the
+  time, with that copy leaving `0`. `OnSecondInstance` hears it once `Form_Open` is
+  over; a copy started while the first is closing opens by itself; and another program
+  sitting on the pipe no longer keeps it out.
 - **A download with `SaveTo` is not lost, nor the window stopped, when another program
   holds its file on Windows.** An antivirus opens a file as it is closed, and one that
   took more than a second ended a complete download with *permission denied* and left

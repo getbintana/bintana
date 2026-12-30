@@ -763,6 +763,7 @@ const TESTS = [
     /* And a node folded with its arrow. */
     "TableNodeToggle",
     "SingleInstance",
+    "SingleInstanceMoments",
     /* Blocking too: a window child on Windows, which must start no session bus. */
     "NoSessionBus",
     /* Blocking too: a console child under `--profile`, whose capture the
@@ -33779,6 +33780,165 @@ export class FileChild extends Form {
            File.Exists(Path.Join(proj, "second"))
                ? File.Load(Path.Join(proj, "second")) : "(nothing)",
            '[["hello","wor ld"],"/usr"]');
+    }
+
+    /*
+     * **A second run is heard whenever it comes**: while the first is still
+     * loading, with another program sitting on Windows' pipe and saying nothing,
+     * and while the first is on its way out -- where the second is the only one
+     * left, and opens. The first of those was lost half the time on Windows, with
+     * the second leaving 0 (2026-12-30).
+     *
+     * The first instance holds each moment open: a busy wait before its form is
+     * built, and another after it asked to quit.
+     */
+    testSingleInstanceMoments() {
+        const windows = Environment.OS === "Windows";
+        if (!windows && !Application.HasCommand("dbus-run-session")) return;
+
+        /* And two started together, whichever comes out first: the moment that
+         * lost them was between the mutex and the main loop, shorter than any
+         * file can point at, so several pairs at once. */
+        const pairs = [];
+        for (let i = 0; i < 4; i++) {
+            const at = Path.Join(SCRATCH, `single-pair-${i}`);
+            Directory.Make(at);
+            File.SaveJson(Path.Join(at, "project.btp"),
+                          { name: "pair", id: `org.bintana.SinglePair${i}Test`,
+                            singleInstance: true, startup: "Form1", sources: ["Form1.js"] });
+            File.SaveJson(Path.Join(at, "Form1.form"),
+                          { format: "bintana-form/1", class: "Form1",
+                            properties: { Width: 200, Height: 100 } });
+            File.Save(Path.Join(at, "Form1.js"), `
+export class Form1 extends Form {
+    Form_Open() {
+        Application.OnSecondInstance = (args) => {
+            File.Save(Path.Join(Application.Directory, "met"), args[0]);
+            Application.Quit(0);
+        };
+    }
+}
+`);
+            const pair = { At: at, Codes: [], Said: [] };
+            pairs.push(pair);
+            const lines = (line) => { pair.Said.push(line); };
+            const ends  = (code) => { pair.Codes.push(code); };
+            if (windows) {
+                for (const who of ["a", "b"])
+                    Exec.Run([Application.Executable, at, who], { Timeout: 20000 }, lines, ends);
+            } else {
+                Exec.Run(["dbus-run-session", "--", "/bin/sh", "-c",
+                          "export GTK_A11Y=none; \"$0\" \"$1\" a & x=$!; " +
+                          "\"$0\" \"$1\" b; r=$?; wait $x; [ $r$? = 00 ]",
+                          Application.Executable, at], { Timeout: 20000 }, lines, ends);
+            }
+        }
+        until("the pairs started together have left",
+              () => pairs.every((x) => x.Codes.length === (windows ? 2 : 1)), () => {
+            for (const x of pairs)
+                check("of two started together, one hears the other and both exit 0",
+                      File.Exists(Path.Join(x.At, "met")) && x.Codes.every((c) => c === 0),
+                      `${x.Codes} ${x.Said.join(" | ")}`);
+        }, 3000);
+
+        const proj = Path.Join(SCRATCH, "single-moments");
+        Directory.Make(proj);
+        File.SaveJson(Path.Join(proj, "project.btp"),
+                      { name: "moments", id: "org.bintana.SingleMomentsTest",
+                        singleInstance: true, startup: "Form1", sources: ["Form1.js"] });
+        File.SaveJson(Path.Join(proj, "Form1.form"),
+                      { format: "bintana-form/1", class: "Form1",
+                        properties: { Width: 200, Height: 100 } });
+        File.Save(Path.Join(proj, "Form1.js"), `
+const who  = Application.Arguments[0];
+const at   = (name) => Path.Join(Application.Directory, name);
+const mark = (name) => File.Save(at(name), "1");
+const busy = (ms) => { const end = Date.now() + ms; while (Date.now() < end) { /* held */ } };
+
+if (who === "one") { mark("loading"); busy(1200); }
+
+export class Form1 extends Form {
+    Form_Open() {
+        if (who !== "one") { mark("opened-" + who); Application.Quit(0); return; }
+        Application.OnSecondInstance = (args) => mark("heard-" + args[0]);
+        Timer.Every(20, () => {
+            if (!File.Exists(at("close"))) return;
+            File.Delete(at("close"));
+            Application.Quit(0);
+            mark("closing");
+            busy(1200);
+        });
+    }
+}
+`);
+        const there = (name) => File.Exists(Path.Join(proj, name));
+
+        if (!windows) {
+            const script = Path.Join(proj, "run.sh");
+            File.Save(script,
+                      "bin=$1; dir=$2\n" +
+                      "export GTK_A11Y=none\n" +
+                      "seen() { i=0; while [ ! -f \"$dir/$1\" ] && [ $i -lt 200 ]; do sleep 0.05; i=$((i+1)); done; }\n" +
+                      "\"$bin\" \"$dir\" one & first=$!\n" +
+                      "seen loading; \"$bin\" \"$dir\" early; echo \"early=$?\"; seen heard-early\n" +
+                      "echo 1 > \"$dir/close\"; seen closing\n" +
+                      "timeout 20 \"$bin\" \"$dir\" late; echo \"late=$?\"\n" +
+                      "wait $first; echo \"first=$?\"\n");
+            const ran = Exec.Wait(["dbus-run-session", "--", "/bin/sh", script,
+                                   Application.Executable, proj], { Timeout: 60000 });
+            check("a run that comes while the first is loading is heard",
+                  there("heard-early") && !there("opened-early"), ran.Output);
+            check("...and exits 0", ran.Output.includes("early=0"), ran.Output);
+            check("a run that comes while the first is leaving opens, or is heard",
+                  there("heard-late") || there("opened-late"), ran.Output);
+            check("...and both exit 0",
+                  ran.Output.includes("late=0") && ran.Output.includes("first=0"), ran.Output);
+            return;
+        }
+
+        const codes = {}, said = [];
+        const run = (who) => Exec.Run([Application.Executable, proj, who], { Timeout: 40000 },
+                                      (line) => { said.push(`${who}: ${line}`); },
+                                      (code) => { codes[who] = code; });
+        const ended = (who) => typeof codes[who] === "number";
+        const told  = () => `${JSON.stringify(codes)} ${said.join(" | ")}`;
+
+        run("one");
+        until("the first of the moments is loading", () => there("loading"), () => {
+            run("early");
+            until("the early run ends", () => ended("early"), () => {
+                eq("a run that comes while the first is loading exits 0", codes.early, 0, told());
+                until("...having been heard", () => there("heard-early"), () => {
+                    /* Longer than a second run waits for its turn. */
+                    const mute = "$p = New-Object IO.Pipes.NamedPipeClientStream('.', " +
+                                 "'bintana-single-org.bintana.SingleMomentsTest', 'InOut'); " +
+                                 "$p.Connect(5000); 'connected'; Start-Sleep -Seconds 20";
+                    let connected = false;
+                    const silent = Exec.Run(["powershell", "-NoProfile", "-Command", mute],
+                                            { Timeout: 40000 },
+                                            (line) => { connected = connected || line.trim() === "connected"; },
+                                            () => {});
+                    until("a program that says nothing has the pipe", () => connected, () => {
+                        run("behind");
+                        until("the run behind it ends", () => ended("behind"), () => {
+                            silent.Stop();
+                            eq("a silent program does not keep a second run out", codes.behind, 0, told());
+                            check("...and it was heard", there("heard-behind"), told());
+
+                            File.Save(Path.Join(proj, "close"), "1");
+                            until("the first is leaving", () => there("closing"), () => {
+                                run("late");
+                                until("both have left", () => ended("late") && ended("one"), () => {
+                                    check("a run that comes while the first is leaving opens, or is heard",
+                                          there("heard-late") || there("opened-late"), told());
+                                    eq("...and both exit 0", `${codes.one} ${codes.late}`, "0 0", told());
+                                }, 3000);
+                            }, 3000);
+                        }, 3000);
+                    }, 3000);
+                }, 1000);
+            }, 3000);
+        }, 3000);
     }
 
     /* --- Application.Id ---------------------------------------------------

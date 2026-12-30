@@ -3122,8 +3122,9 @@ guarded by `app->activated`.
 **Windows has no session bus, so there it is a local mutex and a named pipe.**
 The first run creates `Local\BintanaSingle-<id>` and serves
 `\\.\pipe\bintana-single-<id>` on a thread; a second run sees
-`ERROR_ALREADY_EXISTS`, writes one length-prefixed `GVariant` `(sas)` and exits
-`0`. The server marshals it to the main loop and calls the same
+`ERROR_ALREADY_EXISTS`, writes one length-prefixed `GVariant` `(sas)`, waits for
+the byte that says it was taken and exits `0`. The server hands it to the main
+loop, which calls the same
 `Application.OnSecondInstance`, so the program sees one API. It is a form
 application's property, as it is on Linux: a `main` project has no window to
 raise and keeps every run separate. `tests/widgets`' `SingleInstance` runs two
@@ -3131,6 +3132,19 @@ real processes under `dbus-run-session` on Linux and a real first/second pair
 on Windows; it is skipped only where neither exists. The window is raised
 **after** `Application.OnSecondInstance` returns, always: a handler that opens
 a file wants the window, and the one that does not is not hurt by it.
+Three moments lost a second run there, or shut it out (2026-12-30), and
+`SingleInstanceMoments` holds each open:
+*(1)* **the first still starting.** The pipe's thread delivered with
+`g_main_context_invoke`, which runs the callback *on the calling thread* while
+nobody owns the main context -- before `g_application_run` -- so the program was
+reached from another thread, with no form to hear it, and the second left `0`: 8
+of 16 pairs started within 375 ms of each other under Wine, none since. The
+thread only queues a source now, and a run that comes before `Form_Open` is over
+waits for it, on both platforms. *(2)* **A client that connects and says
+nothing** held the only pipe for ever: it has two seconds. *(3)* **The first
+leaving.** With no byte the second starts again from the mutex, finds it gone and
+is the first; it left `0` with nobody listening. A program too busy to take it
+for two seconds is answered for: the run stays in line.
 **`Path.Join(dir, "/abs")` is `dir/abs`**, not `/abs`, which is what the
 documentation's example first got wrong.
 
