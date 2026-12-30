@@ -80,6 +80,15 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   deadline said GLib's *the operation was cancelled* where the callback
   spelling said *timeout*; it says *timeout* now (`testHttpWait`, with a
   python server that sends its headers and ten bytes and then sleeps).
+- **The grace of an expired deadline is counted in loop that was free**
+  (`bta_deadline_waits`, `bta_util.c`; since 2026-12-30 one for `Http`,
+  `Network.Reach`, `Socket` and `ServerSocket`, which had three). It was a clock,
+  and a program busy in stretches with a turn of the loop between them spent it:
+  with a `Timeout` of 100 ms and three stretches of 250, five answers of five
+  already made were a `Timeout` in `Http` and in `Reach`; with eight of 150, in
+  `Socket` too. Slices of 50 ms, one that is 25 late does not count, and forty late
+  ones end it. **What it does not cover**: stretches about as long as a slice pass
+  for free time -- twenty of 60 ms still lost 3 of 5 in `Http`.
 - **A guard that expires is confirmed before it cancels** (`on_http_guard`).
   The guard and the reads it measures are sources of one main loop: a loop the
   program holds past the `Timeout` comes back to an expired guard *and* a block
@@ -716,13 +725,12 @@ each rule below; read it before changing a level.
   speak TLS*.
 - **Every deadline of a socket is confirmed before it acts**, as
   `on_http_guard`'s is: `Socket.Timeout`, `ServerSocket.Timeout`
-  (`deadline_waits`) and `Network.Reach`. A loop held past the deadline finds it
+  and `Network.Reach` (`bta_deadline_waits`). A loop held past the deadline finds it
   and the finished connection due in one turn, and the deadline went first. On
   the server the socket was shut and then handed over as connected, 27 of 61
   with the loop held for 150 ms; on the client thirty connections of thirty,
   already made, were a `Timeout`. CI's sanitizer found both, the machine being
-  slow enough. A confirmation that is itself 50 ms late found the loop held
-  again and is repeated, ten times at most. **The first fix was a lower priority
+  slow enough. **The first fix was a lower priority
   and it was wrong** (`ff9a6f50`, for a day): with a `Timer` of 0 ms in the
   program a mute client was never let go, which is what the note above already
   said about the idle. What it does not cover is a TLS client whose connection

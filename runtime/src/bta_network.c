@@ -329,7 +329,7 @@ typedef struct {
     GCancellable *cancel;
     guint         timer;
     bool          timed_out;
-    bool          confirming;
+    BtaDeadline   deadline;
 } ReachJob;
 
 static GList *reach_jobs;
@@ -395,11 +395,9 @@ static gboolean on_reach_timeout(gpointer data)
 {
     ReachJob *job = data;
 
-    /* An answer that came while the program held the loop is read first:
-     * `on_http_guard`'s grace, and its reason. */
-    if (!job->confirming) {
-        job->confirming = true;
-        job->timer = g_timeout_add(100, on_reach_timeout, job);
+    /* An answer that came while the program held the loop is read first. */
+    if (bta_deadline_waits(&job->deadline, 100)) {
+        job->timer = g_timeout_add(BTA_DEADLINE_SLICE_MS, on_reach_timeout, job);
         return G_SOURCE_REMOVE;
     }
     job->timer     = 0;

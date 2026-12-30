@@ -248,8 +248,7 @@ typedef struct {
     bool          after_cr;
     goffset       max_size;  /* `MaxSize`: what `Body` may hold; 0 is no ceiling */
     guint         guard;
-    /* `guard` is the confirmation timeout, not the guard (`on_http_guard`). */
-    bool          guard_confirming;
+    BtaDeadline   deadline;  /* the grace of an expired `guard` */
     int           id;
     bool          timed_out;
     /* Answered already: the callbacks run before the job is freed (so a
@@ -2351,7 +2350,7 @@ static void http_job_rearm(HttpJob *job)
         return;
     if (job->guard)
         g_source_remove(job->guard);     /* the timer, or its confirmation */
-    job->guard_confirming = false;
+    job->deadline = (BtaDeadline){ 0 };
     job->guard = g_timeout_add((guint)job->guard_ms, on_http_guard, job);
 }
 
@@ -2475,7 +2474,8 @@ static void on_http_save_headers(GObject *src, GAsyncResult *res, gpointer data)
  * alone. Traced: the guard dispatched 70 ms after its own deadline, the loop
  * having been held, with the stream's next block already sent.
  *
- * So the first expiry only queues a confirmation 500 ms later: anything already
+ * So the first expiry only starts a grace, 500 ms of a loop that is free
+ * (`bta_deadline_waits`): anything already
  * waiting is read first, and a block that arrives rearms the guard, which
  * removes the confirmation. Only a guard still expired once that grace is over
  * times the flight out. A whole-flight Timeout is treated alike: an answer that
@@ -2497,12 +2497,10 @@ static gboolean on_http_guard(gpointer data)
 {
     HttpJob *job = data;
 
-    if (!job->guard_confirming) {
-        job->guard_confirming = true;
-        job->guard = g_timeout_add(HTTP_GUARD_CONFIRM_MS, on_http_guard, job);
+    if (bta_deadline_waits(&job->deadline, HTTP_GUARD_CONFIRM_MS)) {
+        job->guard = g_timeout_add(BTA_DEADLINE_SLICE_MS, on_http_guard, job);
         return G_SOURCE_REMOVE;
     }
-    job->guard_confirming = false;
     job->guard = 0;
     job->timed_out = true;
     if (JS_IsObject(job->handle))

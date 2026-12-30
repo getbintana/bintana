@@ -847,3 +847,22 @@ JSValue bta_papers_new(JSContext *ctx)
     }
     return out;
 }
+
+/* `bta.h` says what for. */
+#define DEADLINE_LATE_MAX 40
+
+bool bta_deadline_waits(BtaDeadline *d, int ms)
+{
+    gint64 now = g_get_monotonic_time();
+
+    if (d->due) {
+        if (now - d->due < BTA_DEADLINE_SLICE_MS * 1000 / 2)
+            d->in_time++;
+        else
+            d->late++;
+    }
+    if (d->in_time * BTA_DEADLINE_SLICE_MS >= ms || d->late >= DEADLINE_LATE_MAX)
+        return false;
+    d->due = now + BTA_DEADLINE_SLICE_MS * 1000;
+    return true;
+}

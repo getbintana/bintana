@@ -1442,6 +1442,27 @@ const char *bta_to_text_len(JSContext *ctx, size_t *len, JSValueConst val,
  * silent zero. */
 bool       bta_to_number(JSContext *ctx, JSValueConst val, const char *name,
                          double *out);
+/*
+ * **What a deadline that expired waits for, before it acts**: `ms` of a loop that
+ * was free. A loop the program held comes back to the deadline and to the answer
+ * it was for, both due, and the deadline went first; and a grace counted by the
+ * clock was spent by a program busy in stretches. So it is counted in slices, and
+ * one that comes late does not count -- up to a number of them, or a program that
+ * never lets go would have no deadlines.
+ *
+ * **A delay and not a lower priority**, which was tried: a program with a `Timer`
+ * of 0 ms never gets that far down.
+ *
+ * A deadline's callback asks this first, and while it answers true it arms itself
+ * again in `BTA_DEADLINE_SLICE_MS`. Zeroed when the deadline is armed.
+ */
+#define BTA_DEADLINE_SLICE_MS 50
+typedef struct {
+    int    in_time, late;
+    gint64 due;       /* when the slice under way was to end; 0 before the first */
+} BtaDeadline;
+bool       bta_deadline_waits(BtaDeadline *d, int ms);
+
 /* The same two for an argument somebody computed -- days to add, places to round
  * to -- where `null` and an empty text are a value that never arrived and not a
  * zero, and `true` is not a one.  `bta_to_whole` refuses a fraction too. */

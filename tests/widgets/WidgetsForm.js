@@ -38826,6 +38826,38 @@ function Main() {
         };
         here.Request = answer;
         other.Request = answer;
+        /* And held in stretches, a turn of the loop between them: the grace was
+         * a clock too, and the stretches spent it. */
+        const late = { said: [] };
+        const ear  = new ServerSocket({ Host: "local", Port: 0 });
+        ear.OnConnection = () => {};
+        ear.OnError = () => {};
+        ear.Listen();
+        const web = Http.Server({ Port: 0 });
+        web.Request = (r) => r.Answer(200, "ok");
+        web.Start();
+        const line = new Socket({ Host: "127.0.0.1", Port: ear.Port, Timeout: 100 });
+        line.OnConnected = () => { late.said.push("Socket"); };
+        line.OnError = (e) => { late.said.push(`Socket ${e.Kind}`); };
+        line.Connect();
+        Network.Reach("127.0.0.1", ear.Port, { Timeout: 100 },
+                      (ok, why) => { late.said.push(`Reach${why && " " + why}`); });
+        Http.Get(web.Url, { Timeout: 100 }, () => { late.said.push("Http"); },
+                 (e) => { late.said.push(`Http ${e.Kind}`); });
+        let stretches = 6;
+        const hold = () => {
+            const from = Date.now();
+            while (Date.now() - from < 150) { /* the program, busy */ }
+            if (--stretches) Timer.After(0, hold);
+        };
+        hold();
+        until("three answers to a program busy in stretches", () => late.said.length === 3, () => {
+            eq("...none of them timed out", late.said.sort(Locale.Compare).join(), "Http,Reach,Socket");
+            line.Close();
+            ear.Stop();
+            web.Stop();
+        }, 600);
+
         here.Start();
         other.Start();
         const tls = this.ownCertificate(Path.Join(SCRATCH, "redirect"));
