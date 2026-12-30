@@ -112,6 +112,36 @@ static gboolean on_key_preview(GtkEventControllerKey *c, guint keyval,
     return handled;
 }
 
+/*
+ * **GTK does not always tell the adjustment how much of the text is in view.**
+ * With every line measured before the view's first allocation, the allocation
+ * finds nothing to update: the page size stays 0 and `changed` is never raised
+ * (GTK 4.22, one `TextEditor` in ten, more with two made in one turn). The view
+ * scrolls a whole page past its last line, and `reveal_on_size` waits for ever.
+ * So the first frame with a size says it, if GTK has not.
+ *
+ * From `map` and not from the start: a tab never shown keeps no clock running.
+ */
+static gboolean page_tick(GtkWidget *view, GdkFrameClock *clock, gpointer data)
+{
+    int            height = gtk_widget_get_height(view);
+    GtkAdjustment *adj    = gtk_scrollable_get_vadjustment(GTK_SCROLLABLE(view));
+
+    if (adj && height <= 0)
+        return G_SOURCE_CONTINUE;
+    if (adj && gtk_adjustment_get_page_size(adj) <= 0.0)
+        gtk_adjustment_configure(adj, gtk_adjustment_get_value(adj),
+                                 gtk_adjustment_get_lower(adj),
+                                 MAX(gtk_adjustment_get_upper(adj), height),
+                                 height * 0.1, height * 0.9, height);
+    return G_SOURCE_REMOVE;
+}
+
+static void on_view_map(GtkWidget *view, gpointer data)
+{
+    gtk_widget_add_tick_callback(view, page_tick, NULL, NULL);
+}
+
 void bta_text_view_setup(BtaWidget *w, GtkWidget *view)
 {
     w->inner = view;
@@ -132,6 +162,7 @@ void bta_text_view_setup(BtaWidget *w, GtkWidget *view)
      * had, under the four names `Scroller` already uses.
      */
     bta_scroll_watch(w);
+    g_signal_connect(view, "map", G_CALLBACK(on_view_map), NULL);
 
     /* Before the view acts on a key: see `on_key_preview`. */
     GtkEventController *preview = gtk_event_controller_key_new();
@@ -528,8 +559,8 @@ static JSValue ed_position_at(JSContext *ctx, JSValueConst this_val,
 /*
  * ------------------------------------------------------------ revealing
  *
- * **A reveal asked of a view GTK has not sized yet is said again once it has
- * one.** `scroll_to_mark` is documented to keep the request until the view is
+ * **A reveal asked of a view GTK has not sized yet is made once it has one, and
+ * not before.** `scroll_to_mark` is documented to keep the request until the view is
  * laid out, and on a view created in the same turn it does not: measured on
  * GTK 4.22, a `SourceEditor` built, filled and put on a new notebook page,
  * then `GotoLine(65)` -- `ScrollY` stayed 0 for good, while the same call made
@@ -543,16 +574,45 @@ static JSValue ed_position_at(JSContext *ctx, JSValueConst this_val,
  * scroll itself is made from an idle that holds the view: from inside the
  * allocation it would set an adjustment GTK is in the middle of configuring.
  * The latest request wins, as GTK's own pending scroll does.
+ *
+ * It used to be asked at once *as well*, which started an animation to nowhere
+ * on the adjustment and made the lost page size of `page_tick` the rule: a
+ * `TextEditor` left at the top 36 times in 40.
  */
 #define REVEAL_KEY "bta-reveal"
+
+typedef enum {
+    REVEAL_CURSOR,
+    REVEAL_BOUND,         /* the selection's far end */
+    REVEAL_END,           /* of the text */
+} BtaRevealAt;
 
 typedef struct {
     gulong   changed;     /* on the adjustment, while waiting */
     guint    idle;        /* the scroll, once there is a size */
-    gboolean bound;       /* the selection's far end, not the cursor */
+    BtaRevealAt at;
     gboolean use_align;
     double   yalign;
 } BtaReveal;
+
+static void reveal_scroll(GtkTextView *view, BtaRevealAt at, gboolean use_align, double yalign)
+{
+    GtkTextBuffer *buf = gtk_text_view_get_buffer(view);
+
+    if (at != REVEAL_END) {
+        gtk_text_view_scroll_to_mark(view, at == REVEAL_BOUND
+                                         ? gtk_text_buffer_get_selection_bound(buf)
+                                         : gtk_text_buffer_get_insert(buf),
+                                     0.0, use_align, 0.0, yalign);
+        return;
+    }
+
+    GtkTextIter end;
+    gtk_text_buffer_get_end_iter(buf, &end);
+    GtkTextMark *mark = gtk_text_buffer_create_mark(buf, NULL, &end, FALSE);
+    gtk_text_view_scroll_to_mark(view, mark, 0.0, use_align, 0.0, yalign);
+    gtk_text_buffer_delete_mark(buf, mark);
+}
 
 static void reveal_free(gpointer data)
 {
@@ -570,15 +630,12 @@ static gboolean reveal_now(gpointer data)
         return G_SOURCE_REMOVE;
 
     r->idle = 0;
-    GtkTextBuffer *buf  = gtk_text_view_get_buffer(GTK_TEXT_VIEW(view));
-    GtkTextMark   *mark = r->bound ? gtk_text_buffer_get_selection_bound(buf)
-                                   : gtk_text_buffer_get_insert(buf);
-    gboolean use_align = r->use_align;
-    double   yalign    = r->yalign;
+    BtaRevealAt at        = r->at;
+    gboolean    use_align = r->use_align;
+    double      yalign    = r->yalign;
 
     g_object_set_data(G_OBJECT(view), REVEAL_KEY, NULL);     /* frees r */
-    gtk_text_view_scroll_to_mark(GTK_TEXT_VIEW(view), mark, 0.0,
-                                 use_align, 0.0, yalign);
+    reveal_scroll(GTK_TEXT_VIEW(view), at, use_align, yalign);
     return G_SOURCE_REMOVE;
 }
 
@@ -596,22 +653,16 @@ static void reveal_on_size(GtkAdjustment *adj, gpointer data)
                                   g_object_ref(view), g_object_unref);
 }
 
-/* Scroll the cursor (or the selection's far end) into view now, and again on
- * the view's first size if it has none yet. */
-static void reveal_mark(BtaWidget *w, gboolean bound, gboolean use_align, double yalign)
+/* Scroll there now, or on the view's first size if it has none yet. */
+static void reveal_mark(BtaWidget *w, BtaRevealAt at, gboolean use_align, double yalign)
 {
     GtkTextView   *view = GTK_TEXT_VIEW(w->inner);
-    GtkTextBuffer *buf  = gtk_text_view_get_buffer(view);
-    GtkTextMark   *mark = bound ? gtk_text_buffer_get_selection_bound(buf)
-                                : gtk_text_buffer_get_insert(buf);
-
-    gtk_text_view_scroll_to_mark(view, mark, 0.0, use_align, 0.0, yalign);
-
     GtkAdjustment *adj = gtk_scrollable_get_vadjustment(GTK_SCROLLABLE(view));
     BtaReveal     *r   = g_object_get_data(G_OBJECT(view), REVEAL_KEY);
 
     if (!adj || gtk_adjustment_get_page_size(adj) > 0.0) {
-        /* Sized: GTK carries it, and a reveal still waiting is superseded. */
+        /* Sized, and a reveal still waiting is superseded. */
+        reveal_scroll(view, at, use_align, yalign);
         if (r) {
             if (r->changed && adj)
                 g_signal_handler_disconnect(adj, r->changed);
@@ -629,7 +680,7 @@ static void reveal_mark(BtaWidget *w, gboolean bound, gboolean use_align, double
                                              G_CALLBACK(reveal_on_size), view, 0);
         g_object_set_data_full(G_OBJECT(view), REVEAL_KEY, r, reveal_free);
     }
-    r->bound     = bound;
+    r->at        = at;
     r->use_align = use_align;
     r->yalign    = yalign;
 }
@@ -671,7 +722,7 @@ static JSValue ed_goto_line(JSContext *ctx, JSValueConst this_val,
      * pushed the first line 30% down the view, and that looked like an empty
      * block between the tabs and the editor when the file was short.
      */
-    reveal_mark(w, FALSE, TRUE, 0.0);
+    reveal_mark(w, REVEAL_CURSOR, TRUE, 0.0);
     return JS_UNDEFINED;
 }
 
@@ -710,11 +761,7 @@ static JSValue ed_append(JSContext *ctx, JSValueConst this_val,
     gtk_text_buffer_get_end_iter(buf, &end);
     gtk_text_buffer_insert(buf, &end, s, -1);
     JS_FreeCString(ctx, s);
-
-    gtk_text_buffer_get_end_iter(buf, &end);
-    GtkTextMark *mark = gtk_text_buffer_create_mark(buf, NULL, &end, FALSE);
-    gtk_text_view_scroll_to_mark(GTK_TEXT_VIEW(w->inner), mark, 0.0, TRUE, 0.0, 1.0);
-    gtk_text_buffer_delete_mark(buf, mark);
+    reveal_mark(w, REVEAL_END, TRUE, 1.0);
     return JS_UNDEFINED;
 }
 
@@ -845,11 +892,10 @@ static JSValue ed_select(JSContext *ctx, JSValueConst this_val,
      * between working and looking broken: a tab that was just opened has no
      * allocation yet, and `scroll_to_iter` on a view with none does nothing at
      * all -- silently, so the selection is right and the view is somewhere else.
-     * `scroll_to_mark` keeps the request and carries it out on the frame there
-     * is one.  The mark is the selection's own far end from the cursor, so what
+     * `reveal_mark` keeps the request until it has one.  The mark is the selection's own far end from the cursor, so what
      * gets revealed is the start of the match rather than its tail.
      */
-    reveal_mark(w, TRUE, FALSE, 0.0);
+    reveal_mark(w, REVEAL_BOUND, FALSE, 0.0);
     return JS_UNDEFINED;
 }
 

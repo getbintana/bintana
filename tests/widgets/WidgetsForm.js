@@ -3931,6 +3931,35 @@ class Form1 extends Form {
             eq("on the line it named", src.Line, 110);
             until("and so is Select", () => inView(plain), () => {
                 eq("on the line it named", plain.Line, 100);
+        /* Several in a row: with the lines measured before the first size, GTK
+         * announced no size at all, and nine views in ten stayed at the top. */
+        const views = [];
+        const fill = (name, make) => {
+            const ed = make();
+            ed.Name = name;
+            ed.Resize(240, 120);
+            this.Fixed1.Add(ed);
+            views.push(ed);
+            return ed;
+        };
+        const rows = [];
+        for (let i = 1; i <= 120; i++) rows.push(`line ${i}\n`);
+        const turn = (left) => {
+            if (!left) return;
+            const go  = fill("RevealGo", () => new TextEditor());
+            go.Text = rows.join("");
+            go.GotoLine(100);
+            const log = fill("RevealLog", () => new TextEditor());
+            for (const row of rows) log.Append(row);
+            until("a line asked of a new view, and the end of a log filled in one, are in view",
+                  () => go.ScrollY > 1000 && log.ScrollY > 1000, () => {
+                go.Delete();
+                log.Delete();
+                turn(left - 1);
+            });
+        };
+        turn(6);
+
                 src.Delete();
                 plain.Delete();
             });

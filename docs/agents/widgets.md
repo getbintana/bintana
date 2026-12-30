@@ -1414,7 +1414,14 @@ control; a program drawing for paper pins its ink, as `lib/report` does and
   the first allocation, and no cost for a tab never shown, where a tick
   callback would keep the frame clock running -- from an idle that holds the
   view. `tests/widgets`' `EditorReveal` and `tests/ide`'s `handlers` are red
-  without it.
+  without it. **It asks once, when there is a size, and not at once as well**
+  (2026-12-30): the early request left an animation on the adjustment, and a
+  `TextEditor` stayed at the top 33 to 36 times in 40. `Append` had a scroll of its
+  own that no size ever followed -- a log filled before it was shown opened at the
+  top, 30 of 30 -- and goes through `reveal_mark` now. And **GTK does not always
+  say the page size**: with the lines measured before the first allocation the
+  adjustment keeps 0 and raises no `changed`; `page_tick` says it
+  ([the issue](../issues/UPSTREAM-gtk-textview-page-size.md)).
 - **`CanUndo` inside `Change` is the state before the edit.** A typed key is a
   GTK user action, `changed` fires inside it, and the undo history answers
   `can-undo` false while an action is open; it closes the step in
