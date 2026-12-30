@@ -19,6 +19,8 @@ one-page answer to *what is new since the release I have*.
 - **`Session.Ask` and `ReadLine` keep to their `Timeout` on Windows**, and a raised
   token or a task's `Stop` ends them at once: they waited for the program to end by
   itself.
+- **The `.sha256` beside the Windows zip is that zip's.** In 0.4.2 and 0.5.0 it was
+  of an earlier archive, and `sha256sum -c` refused a good download.
 - **A clip played just after stopping another starts on a machine with one
   processor.** `Video` and `AudioPlayer` could stay with `Playing` true, no picture and
   `Position` 0.

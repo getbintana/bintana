@@ -1205,9 +1205,8 @@ jobs:
           test -d "stage/$name/share/poppler"
           (cd "stage/$name" && cmake -E tar cf "$GITHUB_WORKSPACE/$name.zip" \
                                               --format=zip -- .)
-          sha256sum "$name.zip" > "$name.zip.sha256"
           echo "$name.zip" > zip-name.txt
-          ls -l "$name.zip" "$name.zip.sha256"
+          ls -l "$name.zip"
 
       # The compiler the IDE builds Windows installers with: the subset of the
       # official NSIS distribution `makensis` needs beside itself, staged
@@ -1258,9 +1257,14 @@ jobs:
             echo "NSIS download failed -- the zip ships without its compiler" >&2
           fi
           rm -rf "$work"
-          # Whatever made it in, the artifact is the tree as it stands.
+          # Whatever made it in, the artifact is the tree as it stands -- **and
+          # its sum is taken here**, of the archive that is published: taken
+          # when the first one was made, it was another file's in 0.4.2 and
+          # 0.5.0, and `sha256sum -c` refused a good download.
           (cd "stage/$name" && cmake -E tar cf "$GITHUB_WORKSPACE/$name.zip" \
                                       --format=zip -- .)
+          sha256sum "$name.zip" > "$name.zip.sha256"
+          ls -l "$name.zip" "$name.zip.sha256"
 
       # The installer itself: the IDE project as a setup executable, built by
       # the staged tree out of its own metainfo (`tools/pack.sh --nsis`). The
