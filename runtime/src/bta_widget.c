@@ -8596,6 +8596,76 @@ GtkWidget *bta_style_root(GtkWidget *at)
     return wins ? GTK_WIDGET(wins->data) : at;
 }
 
+/* The class `ink_undimmed` puts on a node of its own, and a colour no rule but its
+ * writes. */
+#define INHERITED_CLASS "bta-inherited-ink"
+
+static void inherited_ink_rule(void)
+{
+    static bool there;
+    GdkDisplay *display = gdk_display_get_default();
+
+    if (there || !display)
+        return;
+    there = true;
+
+    GtkCssProvider *provider = gtk_css_provider_new();
+    const char     *css      = "." INHERITED_CLASS " { color: #ff00ff; }";
+#if GTK_CHECK_VERSION(4, 12, 0)
+    gtk_css_provider_load_from_string(provider, css);
+#else
+    gtk_css_provider_load_from_data(provider, css, -1);
+#endif
+    /* The lowest there is: any rule that gives the control an ink wins. */
+    gtk_style_context_add_provider_for_display(display, GTK_STYLE_PROVIDER(provider), 1);
+    g_object_unref(provider);
+}
+
+/*
+ * **The ink `at` would have enabled and in the active window.**  The theme writes
+ * a disabled control, and one in a window that is not the active one, in a grey
+ * halfway between ink and ground -- 0.57 for a button under the default theme,
+ * light or dark -- so the state read as a ground: a disabled button was dark on a
+ * light desktop, and so was every button of a window Windows had hidden, which
+ * makes it inactive.  The other states stay, since a selected row is drawn on a
+ * ground of its own.
+ *
+ * `save` gives the context a node of its own to change; the widget's is not
+ * touched and nothing is raised.  GTK 4 deprecates it and has no other way to
+ * ask.  **That node inherits from the widget's**, dimmed as it is, so an ink no
+ * rule gives (a `Label`'s) has to be told from one the control has (a `.osd`
+ * panel's): the class's rule loses to every other and shows only in the first
+ * case, where the answer is the container's.
+ */
+static void ink_undimmed(GtkWidget *at, GdkRGBA *ink)
+{
+    const GtkStateFlags dimmed = GTK_STATE_FLAG_INSENSITIVE | GTK_STATE_FLAG_BACKDROP;
+
+    inherited_ink_rule();
+    for (; at; at = gtk_widget_get_parent(at)) {
+        GtkStateFlags state = gtk_widget_get_state_flags(at);
+
+        gtk_widget_get_color(at, ink);
+        if (!(state & dimmed))
+            return;
+
+        GdkRGBA clean;
+        G_GNUC_BEGIN_IGNORE_DEPRECATIONS
+        GtkStyleContext *style = gtk_widget_get_style_context(at);
+        gtk_style_context_save(style);
+        gtk_style_context_add_class(style, INHERITED_CLASS);
+        gtk_style_context_set_state(style, state & ~dimmed);
+        gtk_style_context_get_color(style, &clean);
+        gtk_style_context_restore(style);
+        G_GNUC_END_IGNORE_DEPRECATIONS
+
+        if (clean.red != 1 || clean.green != 0 || clean.blue != 1) {
+            *ink = clean;
+            return;
+        }
+    }
+}
+
 bool bta_widget_dark(GtkWidget *at)
 {
     at = bta_style_root(at);
@@ -8603,7 +8673,7 @@ bool bta_widget_dark(GtkWidget *at)
         return false;
 
     GdkRGBA ink = { 0, 0, 0, 1 };
-    gtk_widget_get_color(at, &ink);
+    ink_undimmed(at, &ink);
 
     /* Rec. 601 luma, which is what everything else uses for this question. */
     return 0.299 * ink.red + 0.587 * ink.green + 0.114 * ink.blue > 0.5;

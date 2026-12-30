@@ -9194,8 +9194,8 @@ class F extends Form {
 
         eq("a form answers whether it is drawn dark", typeof this.Dark, "boolean");
         eq("and so does every control", typeof b.Dark, "boolean");
-        /* CI's Windows answered two different ones once (2026-12-30), and the
-         * values did not say whether it was the button, the form or a moment. */
+        /* CI's Windows answered two different ones once: its window was not
+         * the active one, which is the case the disabled controls below ask. */
         const seen = () => [["form", this], ["its panel", this.Fixed1], ["button", b]]
             .map(([what, w]) => `${what} ${w.Dark}`).join(", ") +
             `, Theme "${Application.Theme}", shown ${Application.CurrentForm() !== null}`;
@@ -9220,6 +9220,26 @@ class F extends Form {
         eq("a control that is in no window yet answers anyway",
            loose.Dark, this.Dark);
         loose.Delete();
+
+        /* **The state a control is in is not the ground it is on.** The theme
+         * writes a disabled one, and one in a window that is not the active one,
+         * in a mid grey, and that read as light ink: a disabled button answered
+         * dark on a light desktop. Asked at once and once it has been drawn. */
+        const off = ["Button", "ToggleButton", "Label", "TextBox"].map((type) => {
+            const w = Widget.New(type);
+            this.Fixed1.Add(w);
+            w.Enabled = false;
+            return w;
+        });
+        const grounds = () => off.map((w) => w.Dark).join();
+        const asOne   = off.map(() => this.Dark).join();
+        eq("a disabled control answers the ground it is on", grounds(), asOne);
+        owe("a disabled control, drawn");
+        Timer.After(300, () => {
+            eq("...and so once it has been drawn", grounds(), off.map(() => this.Dark).join());
+            for (const w of off) w.Delete();
+            paid("a disabled control, drawn");
+        });
 
         check("it is read-only, so no .form ever carries it",
               !("Dark" in this.Serialize().properties),

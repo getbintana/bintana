@@ -13,6 +13,9 @@ one-page answer to *what is new since the release I have*.
 - **An answer that arrived while the program was busy is not a `Timeout`**, even if
   the program was busy several times in a row: `Http`, `Network.Reach`, `Socket` and
   `ServerSocket`.
+- **`Dark` answers the ground, not the state of the control.** A disabled `Button`,
+  `Label` or `TextBox`, and one in a window that is not the active one, answered
+  `true` on a light desktop. `Painter.Dark` is the same answer.
 - **`Session.Ask` and `ReadLine` keep to their `Timeout` on Windows**, and a raised
   token or a task's `Stop` ends them at once: they waited for the program to end by
   itself.

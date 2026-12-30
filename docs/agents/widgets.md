@@ -937,6 +937,14 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   settings moved. And from 4.20 **`gtk-interface-color-scheme` is what
   decides** and what a desktop moves through the portal; the form listened to
   `prefer-dark` and the theme name only, and heard nothing.
+  **The state of a control is not its ground** (`ink_undimmed`): the theme
+  writes a disabled control and one in an inactive window in a mid grey (0.57
+  of a threshold of 0.5), so a disabled `Button` answered dark on a light
+  desktop, and on Windows every button of a hidden window did, since hiding
+  makes it inactive (`BACKDROP`). The ink is asked of a saved style context
+  with those two states off. That node inherits from the widget's own, dimmed
+  as it is, so an ink no rule gives is found with a rule of the lowest
+  priority and asked of the container.
   **The fallback is `bta_style_root()` and every reader of the ink goes through
   it**, which is the whole of what it is for: `Widget.Dark` had it and
   `Painter.Foreground` did not, so a `Chart` built for a document and saved with
