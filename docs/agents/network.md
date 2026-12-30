@@ -113,8 +113,12 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   silence. On 2026-12-26 Windows still lost `HttpSave`'s 800 ms held-loop step
   at Timeout 300: the 100 ms confirmation was not enough for Windows' loaded
   I/O completion after the loop returned, so the confirmation grace is 500 ms.
-  The `starved.bin` stall still ends at 300 + 500 ms, well before its 3 s
-  server stall, and the held-loop step is the assertion that keeps it honest.
+  The `starved.bin` stall still ends at 300 + 500 ms, and the held-loop step is
+  the assertion that keeps it honest. **The server's stall has no clock since
+  2026-12-29**: it was three seconds, a sanitized run held the loop past them,
+  and the client came back to the rest of the file already there and rightly
+  finished it. `/stall` is silent until the client hangs up; holding the loop
+  for 4 s after the request fails the old one every time.
 - **The client had no ceiling at all, on any road.** `send_and_read` filled
   a `GBytes` with whatever came, an error page was spliced whole into memory,
   and `GDataInputStream` grew a line with no newline until the process died --
