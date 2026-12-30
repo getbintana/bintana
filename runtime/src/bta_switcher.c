@@ -75,13 +75,23 @@ static const char *page_title(GtkWidget *stack, GtkWidget *child)
     return t ? t : "";
 }
 
-static void on_visible_child(GObject *stack, GParamSpec *spec, gpointer user_data)
+/*
+ * The page changed. **Heard from the pages' own `selection-changed` and not from
+ * the stack's `notify::visible-child`**: GTK works out the positions, notifies,
+ * and tells the pages last, so a handler run from the notify that took a page
+ * out left it announcing positions that were gone -- a Gtk-CRITICAL. This is the
+ * last thing the change does, and connected after so that the strip has heard it
+ * first. Still at once, inside `Current = i`: only the moment moves.
+ */
+static void on_page_selected(GtkSelectionModel *pages, guint position, guint n,
+                             gpointer user_data)
 {
-    (void)spec;
-    GtkWidget *shown = gtk_stack_get_visible_child(GTK_STACK(stack));
+    (void)pages; (void)position; (void)n;
+    BtaWidget *w     = user_data;
+    GtkWidget *shown = gtk_stack_get_visible_child(GTK_STACK(w->slot));
 
-    bta_change_signal_arg(user_data, "Switch", (gint64)(gintptr)shown,
-                          shown ? stack_index(GTK_WIDGET(stack), shown) : -1);
+    bta_change_signal_arg(w, "Switch", (gint64)(gintptr)shown,
+                          shown ? stack_index(w->slot, shown) : -1);
 }
 
 /* The end of every verb that may have changed the page showing. The page and
@@ -150,8 +160,12 @@ static void build_switcher(BtaWidget *w)
     gtk_widget_set_hexpand(w->gtk, FALSE);
     gtk_widget_set_vexpand(w->gtk, FALSE);
 
-    g_signal_connect(w->inner, "notify::visible-child",
-                     G_CALLBACK(on_visible_child), w);
+    GtkSelectionModel *pages = gtk_stack_get_pages(GTK_STACK(w->inner));
+
+    g_signal_connect_after(pages, "selection-changed",
+                           G_CALLBACK(on_page_selected), w);
+    bta_widget_watch(w, pages);
+    g_object_unref(pages);
 }
 
 /* ----------------------------------------------------------------- Strip */
@@ -581,7 +595,9 @@ bool bta_switcher_reorder(BtaWidget *w, GtkWidget *child, int index)
      * putting the same one back on screen, and a form that listens would see a
      * fistful of Switch events for something the user did not do.
      */
-    g_signal_handlers_block_matched(w->slot, G_SIGNAL_MATCH_DATA,
+    GtkSelectionModel *pages = gtk_stack_get_pages(st);
+
+    g_signal_handlers_block_matched(pages, G_SIGNAL_MATCH_DATA,
                                     0, 0, NULL, NULL, w);
 
     for (guint i = 0; i < kids->len; i++)
@@ -593,8 +609,9 @@ bool bta_switcher_reorder(BtaWidget *w, GtkWidget *child, int index)
     if (shown)
         gtk_stack_set_visible_child(st, shown);
 
-    g_signal_handlers_unblock_matched(w->slot, G_SIGNAL_MATCH_DATA,
+    g_signal_handlers_unblock_matched(pages, G_SIGNAL_MATCH_DATA,
                                       0, 0, NULL, NULL, w);
+    g_object_unref(pages);
 
     for (guint i = 0; i < kids->len; i++)
         g_object_unref(kids->pdata[i]);

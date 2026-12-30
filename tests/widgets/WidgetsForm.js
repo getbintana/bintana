@@ -817,6 +817,8 @@ const TESTS = [
     "VideoDroppedInHandler",
     /* A child too: a form opened shorter than it was drawn. */
     "DesignHeightShort",
+    /* A child too, whose output is read for what GTK says of it. */
+    "PagesGoneInside",
     "DesignPadding",
     /* Children too: a project's own class named like a runtime global. */
     "ClassNamedLikeAGlobal",
@@ -6908,6 +6910,54 @@ export class F extends Form {
         v.Uri = clip;
         v.Play();
         until("the Video's own clip plays first", () => v.SourceWidth === 160, attach, 600);
+    }
+
+    /*
+     * **A `Switch` that takes pages out leaves GTK nothing stale to say.** It was
+     * raised half way through GtkStack's change, which then announced positions
+     * that were gone: a Gtk-CRITICAL in every run, and every assertion passing.
+     * A child, because the suite does not read what GTK prints.
+     */
+    testPagesGoneInside() {
+        const dir = Path.Join(SCRATCH, "pagesgone");
+        Directory.Make(dir);
+        File.SaveJson(Path.Join(dir, "project.btp"),
+                      { id: "io.github.getbintana.test.PagesGone",
+                        name: "pagesgone", startup: "F", sources: ["F.js"] });
+        File.SaveJson(Path.Join(dir, "F.form"),
+                      { format: "bintana-form/1", class: "F", children: [] });
+        File.Save(Path.Join(dir, "F.js"), `
+class F extends Form {
+    Form_Open() {
+        const tab = (t) => { const l = new Label(); l.Text = t; return l; };
+        const put = (c, t) => { const l = new Label(); c.Append(l, c instanceof Notebook ? tab(t) : t); return l; };
+        const inside = {
+            clear:  (c) => c.Clear(),
+            refill: (c) => { c.Clear(); put(c, "x"); put(c, "y"); c.Current = 1; },
+            chosen: (c) => c.PageDelete(2),
+            first:  (c) => c.PageDelete(0),
+        };
+        for (const type of ["Switcher", "Notebook"])
+            for (const what of ["clear", "refill", "chosen", "first"]) {
+                const c = Widget.New(type);
+                c.PageDelete = (i) => pages[i].Delete();
+                const pages = ["a", "b", "c"].map((t) => put(c, t));
+                this.Add(c);
+                let busy = false;
+                c.On("Switch", () => { if (busy) return; busy = true; inside[what](c); busy = false; });
+                c.Current = 2;
+                Console.WriteLine("AT " + type + " " + what + " " + c.Current + "/" + c.Children.length);
+            }
+        Application.Quit(0);
+    }
+}
+`);
+        const ran = Exec.Wait([Application.Executable, dir], { Timeout: 30000 * SLOW });
+        const at  = ran.Output.split("\n").filter((l) => l.startsWith("AT ")).map((l) => l.trim().slice(3));
+        eq("pages taken out by their own Switch, and the one left showing", at.join(", "),
+           ["Switcher", "Notebook"].flatMap((t) =>
+               [`${t} clear -1/0`, `${t} refill 1/2`, `${t} chosen 1/2`, `${t} first 1/2`]).join(", "));
+        check("...and GTK has nothing to say about it", !ran.Output.includes("CRITICAL"), ran.Output);
     }
 
     /*

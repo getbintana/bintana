@@ -617,6 +617,14 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   it due, `bta_notebook_hold`/`settle` around our verbs raise it on the way out,
   and an idle raises what a click did. **A new path that adds, removes or shows a
   page needs the pair**, or its `Switch` comes from the idle: late, not lost.
+- **`notify::visible-child` is half way too, in a `GtkStack`.** It works out the
+  positions, notifies, and tells its pages' model last; a `Switch` raised from the
+  notify that took a page out left it announcing positions that were gone, a
+  `gtk_selection_model_selection_changed` CRITICAL in every run of the suite with
+  every assertion passing. `Switcher` hears the model's `selection-changed`, the
+  last thing the change does, connected after so the strip goes first. It is
+  weaker than the notebook's idle -- a click's handler still runs inside GTK --
+  and keeps `Current = i` raising before it returns with no hold and settle.
 
 ## Drag and drop
 
