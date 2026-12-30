@@ -239,6 +239,8 @@ let waiting = 0;
  */
 const owing = new Map();
 const STALLED = 180000 * SLOW;
+/* How many waits may be under way when the next test starts. */
+const MOST_WAITING = 8;
 let lastMove = 0;
 
 function owe(name) {
@@ -1095,6 +1097,9 @@ class WidgetsForm extends Form {
     Form_Open() {
         this.edChanges = 0;
         this.b1Clicks  = 0;
+        /* Before any test: GTK moves the divider for a first pane whose content
+         * no longer fits, and by its turn `Splits` finds that done. */
+        this.splitAtOpen = this.Split1.Position;
 
         /* Without this, an unexpected throw would abort Form_Open before the
          * Quit and the run would hang until the timeout instead of failing. */
@@ -1110,7 +1115,31 @@ class WidgetsForm extends Form {
                 Timer.After(10000, watch);
             }
 
-            for (const name of chosen) {
+            this.queue   = [...chosen];
+            this.endsRun = chosen.includes("Exec");
+            if (!listed) this.Form_NextTest();
+        } catch (e) {
+            failures.push(`uncaught: ${e.message}\n${e.stack || ""}`);
+            this.finish();
+        }
+    }
+
+    /*
+     * **A test starts when few are still waiting, and not when the one before it
+     * returned.** Started all in one `Form_Open`, some four hundred of them held
+     * the loop for as long as they took to start and then waited together, each
+     * spending the others' deadlines: a slow machine failed a different one every
+     * run. An event of the form's own and not a bare timer, so that a test runs
+     * inside a handler of the form, as it did.
+     */
+    Form_NextTest() {
+        try {
+            while (this.queue.length) {
+                if (waiting > MOST_WAITING && Date.now() - lastMove < STALLED) {
+                    Timer.After(5, () => this.Emit("NextTest"));
+                    return;
+                }
+                const name = this.queue.shift();
                 if (Environment.Get("BTA_TEST_TRACE") === "1")
                     Console.WriteLine(`== ${name}`);
                 ran.push(name);
@@ -1120,9 +1149,10 @@ class WidgetsForm extends Form {
             /* `Exec` ends the run from its own callback.  With it filtered out
              * nothing else would: a run that reported nothing and waited for the
              * timeout reads exactly like a test that froze. */
-            if (!chosen.includes("Exec") && !listed) this.finish();
+            if (!this.endsRun) this.finish();
         } catch (e) {
             failures.push(`uncaught: ${e.message}\n${e.stack || ""}`);
+            this.queue = [];
             this.finish();
         }
     }
@@ -1868,7 +1898,7 @@ class WidgetsForm extends Form {
     }
 
     testSplits() {
-        eq("Position from .form", this.Split1.Position, 200);
+        eq("Position from .form", this.splitAtOpen, 200);
         const moved = [];
         this.Split1.On("Moved", (position) => moved.push(position));
         this.Split1.Position = 150;
@@ -3901,6 +3931,35 @@ class Form1 extends Form {
      * Both editors, because both kinds share the two verbs.
      */
     testEditorReveal() {
+        /* Several in a row: with the lines measured before the first size, GTK
+         * announced no size at all, and nine views in ten stayed at the top. */
+        const views = [];
+        const fill = (name, make) => {
+            const ed = make();
+            ed.Name = name;
+            ed.Resize(240, 120);
+            this.Fixed1.Add(ed);
+            views.push(ed);
+            return ed;
+        };
+        const rows = [];
+        for (let i = 1; i <= 120; i++) rows.push(`line ${i}\n`);
+        const turn = (left) => {
+            if (!left) return;
+            const go  = fill("RevealGo", () => new TextEditor());
+            go.Text = rows.join("");
+            go.GotoLine(100);
+            const log = fill("RevealLog", () => new TextEditor());
+            for (const row of rows) log.Append(row);
+            until("a line asked of a new view, and the end of a log filled in one, are in view",
+                  () => go.ScrollY > 1000 && log.ScrollY > 1000, () => {
+                go.Delete();
+                log.Delete();
+                turn(left - 1);
+            });
+        };
+        turn(6);
+
         let text = "";
         for (let i = 1; i <= 120; i++) text += `line ${i}\n`;
 
@@ -3931,35 +3990,6 @@ class Form1 extends Form {
             eq("on the line it named", src.Line, 110);
             until("and so is Select", () => inView(plain), () => {
                 eq("on the line it named", plain.Line, 100);
-        /* Several in a row: with the lines measured before the first size, GTK
-         * announced no size at all, and nine views in ten stayed at the top. */
-        const views = [];
-        const fill = (name, make) => {
-            const ed = make();
-            ed.Name = name;
-            ed.Resize(240, 120);
-            this.Fixed1.Add(ed);
-            views.push(ed);
-            return ed;
-        };
-        const rows = [];
-        for (let i = 1; i <= 120; i++) rows.push(`line ${i}\n`);
-        const turn = (left) => {
-            if (!left) return;
-            const go  = fill("RevealGo", () => new TextEditor());
-            go.Text = rows.join("");
-            go.GotoLine(100);
-            const log = fill("RevealLog", () => new TextEditor());
-            for (const row of rows) log.Append(row);
-            until("a line asked of a new view, and the end of a log filled in one, are in view",
-                  () => go.ScrollY > 1000 && log.ScrollY > 1000, () => {
-                go.Delete();
-                log.Delete();
-                turn(left - 1);
-            });
-        };
-        turn(6);
-
                 src.Delete();
                 plain.Delete();
             });
@@ -6806,10 +6836,18 @@ export class F extends Form {
         const waits = [-80, 4, 8, 12, 16, 20, 25, 30, -20, 12];
         const turn = () => {
             if (!waits.length) {
+                /* Asked again while it does not come up: on one processor
+                 * playbin3 can start a clip and stay there, waiting for its
+                 * streams (docs/issues/UPSTREAM-gst-playbin3-stuck-start.md). */
                 v.Play();
                 const from = Date.now();
+                let   last = from;
                 const seen = Timer.Every(20, () => {
-                    if (v.SourceWidth !== 160 && Date.now() - from < 8000) return;
+                    const now = Date.now();
+                    if (v.SourceWidth !== 160 && now - from < 24000) {
+                        if (now - last > 1500) { last = now; v.Stop(); v.Play(); }
+                        return;
+                    }
                     seen.Stop();
                     Console.WriteLine("PLAYS " + v.SourceWidth);
                     Application.Quit(0);
@@ -35488,7 +35526,7 @@ class F extends Form {
               JSON.stringify(late));
         eq("...with the status its platform gives a killed child", late.ExitCode,
            Environment.OS === "Windows" ? 1 : -1);
-        check("...and it took the deadline, not thirty seconds", took < 3000, took);
+        check("...and it took the deadline, not thirty seconds", took < 15000, took);
 
         if (Environment.OS === "Windows") {
             /* The direct child exits at once and a background one holds the
@@ -35513,7 +35551,7 @@ class F extends Form {
         const tree = Exec.Wait(["sh", "-c", "sleep 30 & sleep 30"], { Timeout: 150 });
         took = Date.now() - started;
         check("the guard reaches a grandchild rather than hanging",
-              tree.TimedOut === true && took < 3000, took);
+              tree.TimedOut === true && took < 15000, took);
 
         /* A child that refuses to end politely. `KillAfter: 0` is both signals
          * at once, for a caller with no use for a graceful ending.  The two
@@ -35525,7 +35563,7 @@ class F extends Form {
                                    { Timeout: 150, KillAfter: 0 });
             took = Date.now() - started;
             check("one that ignores TERM ends anyway with KillAfter 0",
-                  hard.TimedOut === true && took < 3000, took);
+                  hard.TimedOut === true && took < 15000, took);
 
             /* ...and with a grace period, the second signal comes after it. */
             started = Date.now();
@@ -35533,7 +35571,7 @@ class F extends Form {
                                      { Timeout: 150, KillAfter: 200 });
             took = Date.now() - started;
             check("with a grace it waits, and then makes it end",
-                  graced.TimedOut === true && took >= 300 && took < 3000, took);
+                  graced.TimedOut === true && took >= 300 && took < 15000, took);
         } else {
             Console.WriteLine("  (skipping the SIGTERM grace: Windows ends the job at once)");
         }
@@ -35909,7 +35947,7 @@ class F extends Form {
         }
         check("a guarded Wait throws", complaint.includes("cannot reach"), complaint);
         check("...on the deadline, not after thirty seconds",
-              Date.now() - started < 3000, Date.now() - started);
+              Date.now() - started < 15000, Date.now() - started);
 
         /* **A server that answered is not one that cannot be reached.** It
          * sent its status and then stopped, and the sentence said "cannot
@@ -38788,6 +38826,38 @@ function Main() {
      * `testHttpServerUnix`, whose 10 seconds the rest of the suite had spent.
      */
     testLateDeadline() {
+        /* And held in stretches, a turn of the loop between them: the grace was
+         * a clock too, and the stretches spent it. */
+        const late = { said: [] };
+        const ear  = new ServerSocket({ Host: "local", Port: 0 });
+        ear.OnConnection = () => {};
+        ear.OnError = () => {};
+        ear.Listen();
+        const web = Http.Server({ Port: 0 });
+        web.Request = (r) => r.Answer(200, "ok");
+        web.Start();
+        const line = new Socket({ Host: "127.0.0.1", Port: ear.Port, Timeout: 100 });
+        line.OnConnected = () => { late.said.push("Socket"); };
+        line.OnError = (e) => { late.said.push(`Socket ${e.Kind}`); };
+        line.Connect();
+        Network.Reach("127.0.0.1", ear.Port, { Timeout: 100 },
+                      (ok, why) => { late.said.push(`Reach${why && " " + why}`); });
+        Http.Get(web.Url, { Timeout: 100 }, () => { late.said.push("Http"); },
+                 (e) => { late.said.push(`Http ${e.Kind}`); });
+        let stretches = 6;
+        const hold = () => {
+            const from = Date.now();
+            while (Date.now() - from < 150) { /* the program, busy */ }
+            if (--stretches) Timer.After(0, hold);
+        };
+        hold();
+        until("three answers to a program busy in stretches", () => late.said.length === 3, () => {
+            eq("...none of them timed out", late.said.sort(Locale.Compare).join(), "Http,Reach,Socket");
+            line.Close();
+            ear.Stop();
+            web.Stop();
+        }, 600);
+
         const got = { errors: [] };
         const srv = new ServerSocket({ Host: "local", Port: 0 });
         srv.OnConnection = () => {};
@@ -38826,38 +38896,6 @@ function Main() {
         };
         here.Request = answer;
         other.Request = answer;
-        /* And held in stretches, a turn of the loop between them: the grace was
-         * a clock too, and the stretches spent it. */
-        const late = { said: [] };
-        const ear  = new ServerSocket({ Host: "local", Port: 0 });
-        ear.OnConnection = () => {};
-        ear.OnError = () => {};
-        ear.Listen();
-        const web = Http.Server({ Port: 0 });
-        web.Request = (r) => r.Answer(200, "ok");
-        web.Start();
-        const line = new Socket({ Host: "127.0.0.1", Port: ear.Port, Timeout: 100 });
-        line.OnConnected = () => { late.said.push("Socket"); };
-        line.OnError = (e) => { late.said.push(`Socket ${e.Kind}`); };
-        line.Connect();
-        Network.Reach("127.0.0.1", ear.Port, { Timeout: 100 },
-                      (ok, why) => { late.said.push(`Reach${why && " " + why}`); });
-        Http.Get(web.Url, { Timeout: 100 }, () => { late.said.push("Http"); },
-                 (e) => { late.said.push(`Http ${e.Kind}`); });
-        let stretches = 6;
-        const hold = () => {
-            const from = Date.now();
-            while (Date.now() - from < 150) { /* the program, busy */ }
-            if (--stretches) Timer.After(0, hold);
-        };
-        hold();
-        until("three answers to a program busy in stretches", () => late.said.length === 3, () => {
-            eq("...none of them timed out", late.said.sort(Locale.Compare).join(), "Http,Reach,Socket");
-            line.Close();
-            ear.Stop();
-            web.Stop();
-        }, 600);
-
         here.Start();
         other.Start();
         const tls = this.ownCertificate(Path.Join(SCRATCH, "redirect"));
@@ -39642,6 +39680,9 @@ function Main() {
         srv.OnConnection = (c) => { c.OnData = () => {}; c.Write("LENGTH 11\nhello ");
                                     Timer.After(60, () => { if (c.Connected) c.Write("world"); }); };
         srv.Listen();
+        /* Two halves on one server, and `Stop` cuts whoever is still on it. */
+        let halves = 2;
+        const over = () => { if (--halves === 0) srv.Stop(); };
 
         let body = "";
         const c = new Socket({ Host: "127.0.0.1", Port: srv.Port, Line: true, Timeout: LOOPBACK });
@@ -39662,6 +39703,7 @@ function Main() {
         until("a header in lines and a raw body", () => body.length >= 11, () => {
             eq("...the body whole, from its first byte", body, "hello world");
             c.Close();
+            over();
         }, 400);
         until("a reconnection from OnError connects", () => got.connected, () => {
             Timer.After(50, () => { got.settled = true; });
@@ -39669,7 +39711,7 @@ function Main() {
                 eq("...and is left alone", r.Connected, true);
                 eq("...after one error", got.errors, 1);
                 r.Close();
-                srv.Stop();
+                over();
             });
         }, 400);
     }
@@ -39772,11 +39814,11 @@ function Main() {
     testExecOutlived() {
         if (Environment.OS === "Windows" || !Application.HasCommand("setsid")) return;
         const from = Date.now();
-        const r = Exec.Wait(["sh", "-c", "setsid sleep 6 & sleep 100"],
+        const r = Exec.Wait(["sh", "-c", "setsid sleep 20 & sleep 100"],
                             { Timeout: 200, KillAfter: 200 });
         eq("a wait past its Timeout says so", `${r.TimedOut} ${r.ExitCode}`, "true -1");
         check("...without waiting for a grandchild that left",
-              Date.now() - from < 3500, Date.now() - from);
+              Date.now() - from < 10000, Date.now() - from);
 
         const s = Exec.Open(["sh", "-c", "exec 1>&-; sleep 2"], { KillAfter: 100, Timeout: 500 });
         throws("a program that closes its output has no answer", () => s.ReadLine());
@@ -41283,17 +41325,17 @@ function Main() {
            "Exec.Wait has no option Cancellable: its options are Directory, Environment, " +
            "Timeout, KillAfter, Stderr, Input");
 
-        const sh = ["/bin/sh", "-c", "sleep 5"];
+        const sh = ["/bin/sh", "-c", "sleep 60"];
         for (const [how, fn] of [
             ["in place of the options", () => Exec.Wait(sh, token)],
-            ["after the options",       () => Exec.Wait(sh, { Timeout: 9000 }, token)],
+            ["after the options",       () => Exec.Wait(sh, { Timeout: 90000 }, token)],
         ]) {
             let waited = "";
             const from = Date.now();
             try { fn(); waited = "ran to the end"; } catch (e) { waited = e.message; }
             check(`Exec.Wait takes a raised Cancellable last, ${how}`,
                   waited.includes("cancelled"), waited);
-            check("...without waiting for the child", Date.now() - from < 2500,
+            check("...without waiting for the child", Date.now() - from < 30000,
                   String(Date.now() - from));
         }
 
@@ -41908,7 +41950,7 @@ function Main() {
                 check("a Timeout ends a call handed no token",
                       String(m).includes("timed out"), String(m));
                 check("...at the deadline, not when the call ends",
-                      Date.now() - from < 6000, String(Date.now() - from));
+                      Date.now() - from < 60000, String(Date.now() - from));
                 next();
             };
             t.Start({ mode: "block-plain" }, { Timeout: 1000 });
@@ -41923,7 +41965,7 @@ function Main() {
                 check("KillAfter ends a call handed no token",
                       String(m).includes("cancelled"), String(m));
                 check("...at KillAfter, not when the call ends",
-                      Date.now() - from < 6000, String(Date.now() - from));
+                      Date.now() - from < 60000, String(Date.now() - from));
                 next();
             };
             t.Start({ mode: "block-plain" });
@@ -41939,7 +41981,7 @@ function Main() {
                 check("a stopped task cancels Exec.Wait",
                       String(m).includes("cancelled"), String(m));
                 check("...without waiting for the child",
-                      Date.now() - from < 6000, String(Date.now() - from));
+                      Date.now() - from < 60000, String(Date.now() - from));
                 next();
             };
             t.Start({ mode: "block" });
@@ -44225,10 +44267,11 @@ function Main() {
                   '}\n' +
                   'function Main() {\n' +
                   '    quiet();\n' +
-                  '    let i = 0;\n' +
-                  '    const t0 = Date.now();\n' +
-                  '    while (Date.now() - t0 < 3000) i++;\n' +
-                  '    Console.WriteLine("ran out");\n' +
+                  '    let i = 0, on = true;\n' +
+                  '    while (on) {\n' +
+                  '        i++;\n' +
+                  '    }\n' +
+                  '    Console.WriteLine("let go");\n' +
                   '    Application.Quit(0);\n' +
                   '}\n');
 
@@ -44281,6 +44324,10 @@ function Main() {
                                 });
                             }
                         } else {
+                            /* It spins until it is told: with a loop of three
+                             * seconds, a pause written late found it gone. */
+                            job.Write(JSON.stringify({ do: "set", frame: 0, name: "on",
+                                                       text: "false" }));
                             job.Write(JSON.stringify({ do: "continue" }));
                         }
                     }
@@ -45626,12 +45673,17 @@ class Redrag extends Form {
      * window and unwatches a field of the worker's. The window's thread cannot
      * touch the worker's runtime, so it marks the watch dead -- its setter
      * stops nothing from then on -- and the worker puts it back as it ends.
-     * The change the worker makes afterwards is the assertion: no stop.
+     * The change the worker makes afterwards is the assertion: no stop. It waits
+     * for the window to say it is past the order -- four million turns of a loop
+     * was how long it had, and a loaded machine took longer.
      */
     testDebuggerTaskUnwatch() {
         const proj = Path.Join(SCRATCH, "dbgtaskunwatch");
+        const ask  = Path.Join(proj, "ask");        /* the watch is armed */
+        const go   = Path.Join(proj, "go");         /* the window let it go */
 
         Directory.Make(proj);
+        for (const old of [ask, go]) if (File.Exists(old)) File.Delete(old);
         File.Save(Path.Join(proj, "project.btp"),
                   JSON.stringify({ id: "io.github.getbintana.test.DbgTaskUnwatch", name: "dbgtaskunwatch", main: "Main", sources: ["Spin.js", "Main.js"] }));
         File.Save(Path.Join(proj, "Spin.js"),
@@ -45639,23 +45691,25 @@ class Redrag extends Form {
                   'class Spin extends Task {\n' +                                  /* 2 */
                   '    Run(msg) {\n' +                                             /* 3 */
                   '        const box = { total: 0 };\n' +                          /* 4 */
-                  '        for (let i = 0; i < msg.n; i++) {\n' +                  /* 5 */
-                  '            box.total += i === msg.n - 1 ? 1 : 0;\n' +          /* 6 */
-                  '        }\n' +                                                  /* 7 */
+                  '        for (let last = false; !last; ) {\n' +                  /* 5 */
+                  '            last = File.Exists(msg.go);\n' +                    /* 6 */
+                  '            box.total += last ? 1 : 0;\n' +
+                  '        }\n' +
                   '        return box.total;\n' +                                  /* 8 */
                   '    }\n' +                                                      /* 9 */
                   '}\n');
         File.Save(Path.Join(proj, "Main.js"),
                   '"use strict";\n' +                                              /* 1 */
                   'function tick() {\n' +                                          /* 2 */
-                  '    return 1;\n' +                                              /* 3 */
-                  '}\n' +                                                          /* 4 */
-                  'function Main() {\n' +                                          /* 5 */
-                  '    const timer = Timer.Every(20, () => tick());\n' +           /* 6 */
+                  `    if (!File.Exists(${JSON.stringify(ask)})) return;\n` +      /* 3 */
+                  `    File.Save(${JSON.stringify(go)}, "");\n` +                  /* 4 */
+                  '}\n' +
+                  'function Main() {\n' +
+                  '    const timer = Timer.Every(20, () => tick());\n' +
                   '    const t = new Spin();\n' +
                   '    t.Done = (r) => { timer.Stop(); Console.WriteLine(`total ${r}`); Application.Quit(0); };\n' +
                   '    t.Error = (m) => { Console.WriteLine(`error ${m}`); Application.Quit(1); };\n' +
-                  '    t.Start({ n: 4000000 });\n' +
+                  `    t.Start({ go: ${JSON.stringify(go)} });\n` +
                   '}\n');
 
         const stops = [];
@@ -45679,7 +45733,7 @@ class Redrag extends Form {
                              * window's own breakpoint for its next tick. */
                             send({ do: "clear", id: 1 });
                             send({ do: "watch", id: 7, frame: 0, owner: "box", name: "total" });
-                            send({ do: "break", file: "Main.js", line: 3, id: 2, hits: "== 1" });
+                            send({ do: "break", file: "Main.js", line: 4, id: 2, hits: "== 1" });
                         } else if (msg.reason === "breakpoint") {
                             /* In the window, the worker spinning: unwatch its
                              * field from here, then let the window go. */
@@ -45689,6 +45743,7 @@ class Redrag extends Form {
                             send({ do: "continue" });
                         }
                     } else if (kind === "watch") {
+                        File.Save(ask, "");
                         send({ do: "continue" });
                     }
                 },

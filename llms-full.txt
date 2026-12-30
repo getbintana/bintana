@@ -5671,8 +5671,8 @@ one it waits on.**
 **A test with a clock of its own goes at the end of `TESTS`, in the group that
 says so.** Thirteen assertions of five tests went red in CI's sanitizer job on
 2026-12-23 with no sanitizer report: a two-second child, an `Exec` with a
-`Timeout` of 20 s, a watchdog of 30. All the tests are started in one
-`Form_Open`, so a clock started there runs against every test after it, and
+`Timeout` of 20 s, a watchdog of 30. All the tests were started in one
+`Form_Open`, so a clock started there ran against every test after it, and
 `BTA_TEST_SLOW` does not reach a number written in the test. Measured: 10 to 17 s
 of loop held after them here, 41 s sanitized, and more on the runner. It is
 worse than a late start, too: **printing to a file runs a loop of its own inside
@@ -5684,6 +5684,28 @@ To see it here, hold the loop for 45 s after `ExecCloseInput` with
 of 20 004. **Never two `widgets` at once, nor one after another that was
 killed**: its HTTP servers sit on fixed ports (8471 to 8475), and a child left
 behind by a killed run holds them, which reads as a hang.
+
+**`tests/widgets` starts a test when eight waits or fewer are under way**, since
+2026-12-30 (`MOST_WAITING`, `Form_NextTest`). Started all at once, some four
+hundred waited together and spent each other's deadlines: six pushes in a day
+went red, each on a test the one before had passed. Measured under the sanitizer
+on four cores (`taskset -c 0-3`): twelve red before, none of those after, in
+about the same time. Three things follow. **A test runs inside a handler of the form, and
+the window may be up already** -- `Application.CurrentForm()` answers, and what
+the `.form` said before any layout is read in `Form_Open` (`splitAtOpen`).
+**Tests still overlap**, so one that holds the loop still belongs in the
+blocking group. And **a wait nobody counts is not waited for**: use `until` or
+`owe`/`paid`, or the next test starts on top of it.
+
+**Two halves of a test on one server do not stop it from one of them.**
+`SocketHandlerChanges` did, 50 to 70 ms in, while the other half's last bytes
+were due at 60: about half its runs, alone, failed.
+
+**That something does not wait is asked with a wait nobody could mistake.** A
+`sleep 10` cut short and "under 6 s" is a clock against the machine: two sanitized
+runs took 6 and 7. It is two minutes and one now (`TaskWork.LongSleep`): the test
+takes no longer, since nobody waits for it. The same for a program that spins
+until something reaches it: until it is told, never so many turns.
 
 **A child's own `Timeout` is written `* SLOW`, and a test of one says how far it
 got.** A child ended by its deadline exits 1 on Windows, which reads as a program
@@ -8814,7 +8836,14 @@ control; a program drawing for paper pins its ink, as `lib/report` does and
   the first allocation, and no cost for a tab never shown, where a tick
   callback would keep the frame clock running -- from an idle that holds the
   view. `tests/widgets`' `EditorReveal` and `tests/ide`'s `handlers` are red
-  without it.
+  without it. **It asks once, when there is a size, and not at once as well**
+  (2026-12-30): the early request left an animation on the adjustment, and a
+  `TextEditor` stayed at the top 33 to 36 times in 40. `Append` had a scroll of its
+  own that no size ever followed -- a log filled before it was shown opened at the
+  top, 30 of 30 -- and goes through `reveal_mark` now. And **GTK does not always
+  say the page size**: with the lines measured before the first allocation the
+  adjustment keeps 0 and raises no `changed`; `page_tick` says it
+  ([the issue](../issues/UPSTREAM-gtk-textview-page-size.md)).
 - **`CanUndo` inside `Change` is the state before the edit.** A typed key is a
   GTK user action, `changed` fires inside it, and the undo history answers
   `can-undo` false while an action is open; it closes the step in
@@ -14514,6 +14543,15 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   deadline said GLib's *the operation was cancelled* where the callback
   spelling said *timeout*; it says *timeout* now (`testHttpWait`, with a
   python server that sends its headers and ten bytes and then sleeps).
+- **The grace of an expired deadline is counted in loop that was free**
+  (`bta_deadline_waits`, `bta_util.c`; since 2026-12-30 one for `Http`,
+  `Network.Reach`, `Socket` and `ServerSocket`, which had three). It was a clock,
+  and a program busy in stretches with a turn of the loop between them spent it:
+  with a `Timeout` of 100 ms and three stretches of 250, five answers of five
+  already made were a `Timeout` in `Http` and in `Reach`; with eight of 150, in
+  `Socket` too. Slices of 50 ms, one that is 25 late does not count, and forty late
+  ones end it. **What it does not cover**: stretches about as long as a slice pass
+  for free time -- twenty of 60 ms still lost 3 of 5 in `Http`.
 - **A guard that expires is confirmed before it cancels** (`on_http_guard`).
   The guard and the reads it measures are sources of one main loop: a loop the
   program holds past the `Timeout` comes back to an expired guard *and* a block
@@ -15150,13 +15188,12 @@ each rule below; read it before changing a level.
   speak TLS*.
 - **Every deadline of a socket is confirmed before it acts**, as
   `on_http_guard`'s is: `Socket.Timeout`, `ServerSocket.Timeout`
-  (`deadline_waits`) and `Network.Reach`. A loop held past the deadline finds it
+  and `Network.Reach` (`bta_deadline_waits`). A loop held past the deadline finds it
   and the finished connection due in one turn, and the deadline went first. On
   the server the socket was shut and then handed over as connected, 27 of 61
   with the loop held for 150 ms; on the client thirty connections of thirty,
   already made, were a `Timeout`. CI's sanitizer found both, the machine being
-  slow enough. A confirmation that is itself 50 ms late found the loop held
-  again and is repeated, ten times at most. **The first fix was a lower priority
+  slow enough. **The first fix was a lower priority
   and it was wrong** (`ff9a6f50`, for a day): with a `Timer` of 0 ms in the
   program a mute client was never let go, which is what the note above already
   said about the idle. What it does not cover is a TLS client whose connection
@@ -19642,9 +19679,9 @@ own says so with `reportsItself`.
 
 ### tests/widgets selects
 
-`tests/widgets` is 388 tests listed in `TESTS`, and a filter there **selects** rather
+`tests/widgets` is 417 tests listed in `TESTS`, and a filter there **selects** rather
 than running a prefix — `./tests/run.sh widgets record` is 201 assertions in a
-few seconds, against 8086 for the whole project. It can select because these tests are
+few seconds, against 9665 for the whole project. It can select because these tests are
 independent: each builds the controls it needs and deletes them again. The two that
 are not say so in the file:
 
@@ -21555,6 +21592,8 @@ a runtime gap, check here and name the project and version.
 | On Windows a program's first HTTP request waited 2.4-3 s, to `127.0.0.1` too -- GIO's proxy resolver (glib-networking 2.90.1) discovers on its own what Windows already knows; the runtime asks Windows through WinHTTP and sends the machine's own addresses direct | [UPSTREAM-windows-proxy-wpad](../issues/UPSTREAM-windows-proxy-wpad.md) |
 | With no session bus, opening an address crashes inside GTK -- GTK 4.14.5's `GtkUriLauncher` looks for the OpenURI portal anyway; `Desktop.OpenUri` goes to GIO directly when there is no bus | [UPSTREAM-gtk-uri-launcher-no-bus](../issues/UPSTREAM-gtk-uri-launcher-no-bus.md) |
 | `Stop` while a clip is still starting froze the program, and a `Play` after it aborted -- GStreamer 1.28.8's playsink; the runtime readies the video sink first and builds the pipeline again. With no sound server it can still hang | [UPSTREAM-gst-playsink-stopped-early](../issues/UPSTREAM-gst-playsink-stopped-early.md) |
+| On a machine with one processor, a clip played right after stopping another that was still starting can stay with no picture, `Playing` true and `Position` 0 -- GStreamer 1.28.8's playbin3; `Stop` and `Play` again | [UPSTREAM-gst-playbin3-stuck-start](../issues/UPSTREAM-gst-playbin3-stuck-start.md) |
+| A text view measured before it has a size scrolls a page past its end -- GTK 4.22.5; the runtime says the size itself | [UPSTREAM-gtk-textview-page-size](../issues/UPSTREAM-gtk-textview-page-size.md) |
 
 ## One more thing
 

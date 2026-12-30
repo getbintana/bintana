@@ -12,12 +12,14 @@
 class TaskWork extends Task {
 
     /* The two children the modes block on and read, in each platform's words:
-     * `ping` is Windows' `sleep 10` (eleven echoes, a second apart), and the
+     * `ping` is Windows' `sleep 120` (an echo a second), and the
      * child's job object is what Stop, Timeout and a token reach. `echo` ends
-     * its line with CRLF there, which the assertions trim. */
-    static get Sleep10() {
-        return Environment.OS === "Windows" ? ["ping", "-n", "11", "127.0.0.1"]
-                                            : ["/bin/sh", "-c", "sleep 10"];
+     * its line with CRLF there, which the assertions trim. **Far longer than any
+     * run is late**: that nobody waits for it is asked with half of it, so a slow
+     * machine and a call that waits cannot be confused. */
+    static get LongSleep() {
+        return Environment.OS === "Windows" ? ["ping", "-n", "121", "127.0.0.1"]
+                                            : ["/bin/sh", "-c", "sleep 120"];
     }
     static say(word) {
         return Environment.OS === "Windows" ? ["cmd", "/c", `echo ${word}`]
@@ -401,7 +403,7 @@ class TaskWork extends Task {
             let   said = "";
 
             c.Cancel();
-            try { Exec.Wait(TaskWork.Sleep10, c); }
+            try { Exec.Wait(TaskWork.LongSleep, c); }
             catch (e) { said = e.message; }
             return { said: said };
         }
@@ -419,13 +421,13 @@ class TaskWork extends Task {
          * a Timeout, KillAfter -- can reach it, and it must. */
         if (msg.mode === "block-plain") {
             this.Report({ ready: true });
-            Exec.Wait(TaskWork.Sleep10, { Timeout: 0 });
+            Exec.Wait(TaskWork.LongSleep, { Timeout: 0 });
             return { done: true };
         }
 
         /* A child that would outlive the task unless Stop cancels it. */
         if (msg.mode === "block") {
-            Exec.Wait(TaskWork.Sleep10, this.Cancellable);
+            Exec.Wait(TaskWork.LongSleep, this.Cancellable);
             return { done: true };
         }
 
@@ -473,8 +475,8 @@ class TaskWork extends Task {
 
             /* Silent: `ping` alone prints a line, which is an answer. */
             const slow = Exec.Open(Environment.OS === "Windows"
-                                   ? ["cmd", "/c", "ping -n 11 127.0.0.1 >nul"]
-                                   : TaskWork.Sleep10);
+                                   ? ["cmd", "/c", "ping -n 121 127.0.0.1 >nul"]
+                                   : TaskWork.LongSleep);
             try { slow.Ask("q", { Timeout: 300 }); }
             catch (e) { stopped = e.message; }
             return { said: said, code: code, stopped: stopped, running: slow.Running };

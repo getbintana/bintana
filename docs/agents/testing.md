@@ -238,8 +238,8 @@ one it waits on.**
 **A test with a clock of its own goes at the end of `TESTS`, in the group that
 says so.** Thirteen assertions of five tests went red in CI's sanitizer job on
 2026-12-23 with no sanitizer report: a two-second child, an `Exec` with a
-`Timeout` of 20 s, a watchdog of 30. All the tests are started in one
-`Form_Open`, so a clock started there runs against every test after it, and
+`Timeout` of 20 s, a watchdog of 30. All the tests were started in one
+`Form_Open`, so a clock started there ran against every test after it, and
 `BTA_TEST_SLOW` does not reach a number written in the test. Measured: 10 to 17 s
 of loop held after them here, 41 s sanitized, and more on the runner. It is
 worse than a late start, too: **printing to a file runs a loop of its own inside
@@ -251,6 +251,28 @@ To see it here, hold the loop for 45 s after `ExecCloseInput` with
 of 20 004. **Never two `widgets` at once, nor one after another that was
 killed**: its HTTP servers sit on fixed ports (8471 to 8475), and a child left
 behind by a killed run holds them, which reads as a hang.
+
+**`tests/widgets` starts a test when eight waits or fewer are under way**, since
+2026-12-30 (`MOST_WAITING`, `Form_NextTest`). Started all at once, some four
+hundred waited together and spent each other's deadlines: six pushes in a day
+went red, each on a test the one before had passed. Measured under the sanitizer
+on four cores (`taskset -c 0-3`): twelve red before, none of those after, in
+about the same time. Three things follow. **A test runs inside a handler of the form, and
+the window may be up already** -- `Application.CurrentForm()` answers, and what
+the `.form` said before any layout is read in `Form_Open` (`splitAtOpen`).
+**Tests still overlap**, so one that holds the loop still belongs in the
+blocking group. And **a wait nobody counts is not waited for**: use `until` or
+`owe`/`paid`, or the next test starts on top of it.
+
+**Two halves of a test on one server do not stop it from one of them.**
+`SocketHandlerChanges` did, 50 to 70 ms in, while the other half's last bytes
+were due at 60: about half its runs, alone, failed.
+
+**That something does not wait is asked with a wait nobody could mistake.** A
+`sleep 10` cut short and "under 6 s" is a clock against the machine: two sanitized
+runs took 6 and 7. It is two minutes and one now (`TaskWork.LongSleep`): the test
+takes no longer, since nobody waits for it. The same for a program that spins
+until something reaches it: until it is told, never so many turns.
 
 **A child's own `Timeout` is written `* SLOW`, and a test of one says how far it
 got.** A child ended by its deadline exits 1 on Windows, which reads as a program
