@@ -841,7 +841,7 @@ const TESTS = [
     "Expand", "Spacing", "Designing", "CurrentDeclared", "TabsNamesWhatIsThere", "IndexNotThere", "SelectWhenEmptied", "ObjectKeys", "TextValues", "IconKept", "NotebookSwitch", "NotebookSwitchClick", "IndexPending", "PageAt", "Scrolling", "FollowFocus", "FillScroll", "FileInfo", "FileWatch", "DesktopShortcut", "Bitmap", "Picture", "Media", "MediaAttach", "MediaStoppedEarly", "SmallOnes", "PropertyGrid", "Scrollbars", "Expander", "FlowHeight", "SourceEditor", "Format", "Diagnostics", "TextEditor", "Spell", "Grammar", "EditorScroll", "CursorBounds", "EditorAlignment", "PositionAt", "EditorMarks", "Allocated", "Capture", "ClientBounds", "EditorReveal", "Search", "Tree", "TreeIcons", "TreeExpand", "TreeKeys", "TreeFill", "RowRepaints", "ListsFilled",
     "CloseVeto",
     "ContextMenu", "ChangeInside", "Combo", "Spin", "Focus", "Cursor", "Theme", "ThemeWindows", "ThemeForced", "LoadQuiet", "WindowEvents", "MouseCancel", "LongPress", "Gestures", "Record", "Nested", "Database", "DatabaseCursor", "DatabaseOdbc", "Action", "Groups",
-    "Toggle", "Switch", "Progress", "Slider", "DecimalBox", "DecimalBoxShown", "SpinEnter", "Date", "Calendar", "Drawing", "PrintPreview", "Pdf", "Metrics", "Library", "Plugin", "ListMulti", "MenuState", "MenuVisible", "HandlerRemakes",
+    "Toggle", "Switch", "Progress", "Slider", "DecimalBox", "DecimalBoxShown", "SpinEnter", "Date", "Calendar", "Drawing", "PrintPreview", "Pdf", "Metrics", "Library", "Plugin", "ListMulti", "MenuState", "MenuVisible", "MenuWhole", "HandlerRemakes",
     "RowList", "RowFilter", "ListOnly", "ListFurniture", "Reveal", "PropertyOptions", "CssNode", "TabAction", "Popover", "Image", "Switcher", "SwitcherHeir", "PainterStaysAlive", "Reorder", "Aspect",
     "Removal", "AddMoves", "NumericSetters", "MissingArgs", "StrictArgs",
     "Caption", "LabelWrap", "LabelEllipsize", "LabelAlignment", "EnumCase", "PropertyTypes", "ChildRefs", "DragDrop", "Errors", "Component", "Namespace", "FormScope",
@@ -16945,6 +16945,123 @@ class Form1 extends Form {
         if (!got) return;
         eq("the hidden item's shortcut went nowhere, and came back with it",
            got.join(), "show,one:true");
+    }
+
+    /* --- a context menu is as tall as its items, whatever it is set on ----
+     *
+     * A menu assigned in the `MouseDown` that opens it was 13 pixels short on
+     * every control whose GTK widget has no layout manager, and its last item
+     * was cut. A popover's size is not answerable from JavaScript, so a child
+     * is asked through the X server: the same menu on a Panel, which was always
+     * whole, and on the others, has one height and opens at the same place
+     * beside the pointer. The last item is then clicked where it is drawn, which
+     * is what says the actions are still found from where the popover hangs --
+     * on the form, and inside a `Popover.Show`, which has to stay open under it.
+     */
+    testMenuWhole() {
+        if (!Application.HasCommand("xdotool")) {
+            Console.WriteLine("  (skipping the menu's height: it needs xdotool)");
+            return;
+        }
+
+        const proj = Path.Join(SCRATCH, "menu-whole");
+        Directory.Make(proj);
+        File.SaveJson(Path.Join(proj, "project.btp"),
+                      { id: "io.github.getbintana.test.MenuWhole", name: "menuwhole", startup: "Form1", sources: ["Form1.js"] });
+        File.SaveJson(Path.Join(proj, "Form1.form"),
+                      { format: "bintana-form/1", class: "Form1",
+                        properties: { Width: 600, Height: 500 },
+                        menus: [{ name: "MnuFile", text: "_File", children: [
+                            { name: "MnuQuit", text: "Quit" }] }] });
+        File.Save(Path.Join(proj, "Form1.js"),
+                  "class Form1 extends Form {\n" +
+                  "    place(c, into, x, y, name) {\n" +
+                  "        c.Name = name; into.Add(c);\n" +
+                  "        this[name + 'Last_Click'] = () => {\n" +
+                  "            this.heard.push(name + ':' + Popover.IsOpen(this.box));\n" +
+                  "            File.SaveJson(Application.Directory + '/out.json', this.heard);\n" +
+                  "            if (name === 'Inner') Timer.After(100, () => Application.Quit(0));\n" +
+                  "        };\n" +
+                  "        c.X = x; c.Y = y; c.Width = 150; c.Height = 100;\n" +
+                  "        c.On('MouseDown', (px, py, button) => {\n" +
+                  "            if (button !== 3) return;\n" +
+                  "            c.Menu = [{ name: name + '1', text: 'One' }, { name: name + '2', text: 'Two' },\n" +
+                  "                      { separator: true },\n" +
+                  "                      { name: name + '3', text: 'Three' }, { name: name + 'Last', text: 'Delete' }];\n" +
+                  "        });\n" +
+                  "    }\n" +
+                  "    Form_Open() {\n" +
+                  "        this.heard = [];\n" +
+                  "        this.place(new Panel(), this, 0, 0, 'Pan');\n" +
+                  "        this.place(new DrawingArea(), this, 200, 0, 'Area');\n" +
+                  "        this.lab = new Label(); this.place(this.lab, this, 400, 0, 'Lab');\n" +
+                  "        this.place(new Image(), this, 0, 150, 'Pic');\n" +
+                  "        this.box = new Panel(); this.box.Width = 200; this.box.Height = 150;\n" +
+                  "        this.place(new DrawingArea(), this.box, 0, 0, 'Inner');\n" +
+                  "        Timer.After(800, () => File.Save(Application.Directory + '/ready', '1'));\n" +
+                  "    }\n" +
+                  "    Form_KeyPress(key) {\n" +
+                  "        if (key === 'F5') { Popover.Show(this.box, this.lab, { Arrow: false }); return true; }\n" +
+                  "        return false;\n" +
+                  "    }\n" +
+                  "}\n");
+        for (const gone of ["ready", "out.json"])
+            if (File.Exists(Path.Join(proj, gone))) File.Delete(Path.Join(proj, gone));
+
+        /* `fresh` waits for a window that was not in `$before` (GTK keeps a 1x1
+         * one of its own); `menu` prints its height and where it is from the
+         * pointer, then takes its last item. */
+        const script = Path.Join(proj, "run.sh");
+        File.Save(script,
+                  "bin=$1; dir=$2\n" +
+                  "export GTK_A11Y=none\n" +
+                  "seen() { xdotool search --onlyvisible --name '.*' 2>/dev/null; xdotool search --onlyvisible --class '.*' 2>/dev/null; }\n" +
+                  "fresh() {\n" +
+                  "    i=0; new=\n" +
+                  "    while [ -z \"$new\" ] && [ $i -lt 30 ]; do\n" +
+                  "        sleep 0.1; i=$((i+1))\n" +
+                  "        for w in $(seen); do case \" $before \" in *\" $w \"*) ;; *) h=$(xdotool getwindowgeometry --shell $w 2>/dev/null | sed -n s/HEIGHT=//p); [ ${h:-0} -gt 1 ] && new=$w ;; esac; done\n" +
+                  "    done\n" +
+                  "}\n" +
+                  "menu() {\n" +
+                  "    before=$(seen | tr '\\n' ' ')\n" +
+                  "    xdotool mousemove $2 $3 click 3; fresh\n" +
+                  "    if [ -z \"$new\" ]; then echo \"menu $1 none\"; return; fi\n" +
+                  "    sleep 0.5; eval $(xdotool getwindowgeometry --shell $new)\n" +
+                  "    echo \"menu $1 $HEIGHT $((X-$2)) $((Y-$3))\"\n" +
+                  "    xdotool mousemove $((X+40)) $((Y+HEIGHT-22)); sleep 0.1; xdotool click 1; sleep 0.4\n" +
+                  "}\n" +
+                  "\"$bin\" \"$dir\" &\n" +
+                  "child=$!\n" +
+                  "i=0; while [ ! -f \"$dir/ready\" ] && [ $i -lt 100 ]; do sleep 0.1; i=$((i+1)); done\n" +
+                  "menu Pan 50 90\n" +
+                  "menu Area 250 90\n" +
+                  "menu Lab 450 90\n" +
+                  "menu Pic 50 240\n" +
+                  "before=$(seen | tr '\\n' ' '); xdotool key F5; fresh; sleep 0.4\n" +
+                  "eval $(xdotool getwindowgeometry --shell $new)\n" +
+                  "menu Inner $((X+60)) $((Y+60))\n" +
+                  "i=0; while kill -0 $child 2>/dev/null && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done\n" +
+                  "kill $child 2>/dev/null; wait $child; echo \"child=$?\"\n");
+
+        const ran = Exec.Wait(["/bin/sh", script, Application.Executable, proj],
+                              { Timeout: 60000 });
+        check("the menu child ended by itself", ran.Output.includes("child=0"), ran.Output);
+
+        const said = {};
+        for (const line of ran.Output.split("\n"))
+            if (line.startsWith("menu ")) {
+                const [, who, ...rest] = line.split(" ");
+                said[who] = rest.join(" ");
+            }
+        check("a Panel's menu opened", said.Pan !== undefined && said.Pan !== "none", ran.Output);
+        for (const who of ["Area", "Lab", "Pic", "Inner"])
+            eq(`a menu set in MouseDown is whole and at the pointer: ${who}`, said[who], said.Pan);
+
+        const got = File.Exists(Path.Join(proj, "out.json"))
+            ? File.LoadJson(Path.Join(proj, "out.json")) : [];
+        eq("and its last item is heard, with the popover under it still open",
+           got.join(), "Pan:false,Area:false,Lab:false,Pic:false,Inner:true");
     }
 
     Ex1_Toggle() { this.expanderSaid++; }

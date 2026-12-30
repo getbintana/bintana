@@ -11103,8 +11103,8 @@ static void widget_finalizer(JSRuntime *rt, JSValue val)
     if (w->watched)
         g_ptr_array_unref(w->watched);
 
-    /* The popover is a child of w->gtk that nothing else will unparent, and
-     * GTK complains loudly about finalising a widget that still has one. */
+    /* The popover hangs from the window's content, not from w->gtk, so nothing
+     * takes it away with the control but this. */
     bta_menu_popup_free(w);
     JS_FreeValueRT(rt, w->menu);
     JS_FreeValueRT(rt, w->header_menu);

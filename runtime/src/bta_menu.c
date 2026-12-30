@@ -1783,17 +1783,32 @@ int bta_menus_build(JSContext *ctx, JSValueConst form_obj, BtaWidget *w,
  * other -- so a context menu is written exactly as a menu bar is, and a
  * handler cannot tell which one it was chosen from.
  *
- * The popover is parented to the widget, which in GTK4 makes it a child that
- * nobody else will unparent: it is ours to drop, and bta_menu_popup_free is
- * what the widget finaliser calls to do it.
+ * **The popover is parented to the window's content and not to the control.**
+ * GTK presents an open popover again when its size changes, and it does that
+ * from its parent's *layout manager*; a parent with none has to call
+ * `gtk_popover_present` in its own `size_allocate`. `GtkDrawingArea`,
+ * `GtkLabel`, `GtkImage`, the editors and the lists have none, so a menu built
+ * in the press that opens it kept the height it was first measured with, 13
+ * pixels short, and its last item was cut. The window's content always has one,
+ * which is where `Popover.Show` puts its popover too (`bta_popover.c`); see
+ * popup_host for a control that is inside a popover.
+ *
+ * It is parented when it is shown, since a `Menu` may be assigned to a control
+ * that is in no window yet, and `w->popup` holds a reference of its own from
+ * the moment it is built: the window it hangs from may go first.
+ * bta_menu_popup_free is what the widget finaliser calls to drop both.
  */
 void bta_menu_popup_free(BtaWidget *w)
 {
     if (!w || !w->popup)
         return;
 
-    gtk_widget_unparent(w->popup);
+    GtkWidget *popup = w->popup;
+
     w->popup = NULL;
+    if (gtk_widget_get_parent(popup))
+        gtk_widget_unparent(popup);
+    g_object_unref(popup);
 }
 
 int bta_menu_popup_build(JSContext *ctx, JSValueConst form_obj, BtaWidget *w,
@@ -1817,17 +1832,55 @@ int bta_menu_popup_build(JSContext *ctx, JSValueConst form_obj, BtaWidget *w,
     }
 
     gtk_widget_insert_action_group(w->gtk, POPUP_GROUP, G_ACTION_GROUP(group));
-    g_object_unref(group);
 
-    w->popup = gtk_popover_menu_new_from_model(G_MENU_MODEL(model));
+    w->popup = g_object_ref_sink(gtk_popover_menu_new_from_model(G_MENU_MODEL(model)));
+
+    /* On the popover as well: its items look for `popup.` upwards from
+     * themselves, and the control is not above them. */
+    gtk_widget_insert_action_group(w->popup, POPUP_GROUP, G_ACTION_GROUP(group));
+    g_object_unref(group);
     g_object_unref(model);
 
     /* A menu that came from the pointer belongs at the pointer, with no tail
      * pointing back at a widget the size of a window. */
     gtk_popover_set_has_arrow(GTK_POPOVER(w->popup), FALSE);
     gtk_widget_set_halign(w->popup, GTK_ALIGN_START);
-    gtk_widget_set_parent(w->popup, w->gtk);
+
+    /* A control that leaves the screen -- deleted, moved, its page or its
+     * window closed -- takes its menu with it. */
+    g_signal_connect_object(w->gtk, "unmap", G_CALLBACK(gtk_popover_popdown),
+                            w->popup, G_CONNECT_SWAPPED);
     return 0;
+}
+
+/*
+ * What a control's menu is parented to: the content of the surface the control
+ * is on. That is the window's, except inside a `Popover.Show`, where it is that
+ * popover's: opened from the window's surface, the menu would be a sibling of
+ * the popover and not its child, and GTK closes an autohide popover when one
+ * that is not its child opens. A popover's content with no layout manager is a
+ * lone control, and the menu then hangs from the control itself.
+ */
+static GtkWidget *popup_host(GtkWidget *gtk)
+{
+    GtkNative *native = gtk_widget_get_native(gtk);
+
+    if (GTK_IS_WINDOW(native))
+        return gtk_window_get_child(GTK_WINDOW(native));
+    if (!GTK_IS_POPOVER(native))
+        return NULL;
+
+    GtkWidget *content = gtk_popover_get_child(GTK_POPOVER(native));
+
+    return content && gtk_widget_get_layout_manager(content) ? content : gtk;
+}
+
+/* Not every container takes out a child it did not add, and a host that is
+ * finalised with the menu still in it leaves the menu a parent that is gone. */
+static void on_popup_host_destroy(GtkWidget *host, gpointer popup)
+{
+    if (gtk_widget_get_parent(popup) == host)
+        gtk_widget_unparent(popup);
 }
 
 void bta_menu_popup_show(BtaWidget *w, double x, double y)
@@ -1835,9 +1888,26 @@ void bta_menu_popup_show(BtaWidget *w, double x, double y)
     if (!w || !w->popup)
         return;
 
-    /* A zero-sized rectangle at the point: the popover is placed against it,
+    GtkWidget *host = popup_host(w->gtk);
+    graphene_point_t p;
+
+    if (!host ||
+        !gtk_widget_compute_point(w->gtk, host,
+                                  &GRAPHENE_POINT_INIT((float)x, (float)y), &p))
+        return;                        /* in no window: nowhere to open it */
+
+    /* The control may have changed window since it was last shown. */
+    if (gtk_widget_get_parent(w->popup) != host) {
+        if (gtk_widget_get_parent(w->popup))
+            gtk_widget_unparent(w->popup);
+        gtk_widget_set_parent(w->popup, host);
+        g_signal_connect_object(host, "destroy", G_CALLBACK(on_popup_host_destroy),
+                                w->popup, 0);
+    }
+
+    /* A one-pixel rectangle at the point: the popover is placed against it,
      * so the menu opens where the click was and not where the widget is. */
-    GdkRectangle at = { (int)x, (int)y, 1, 1 };
+    GdkRectangle at = { (int)p.x, (int)p.y, 1, 1 };
     gtk_popover_set_pointing_to(GTK_POPOVER(w->popup), &at);
     gtk_popover_popup(GTK_POPOVER(w->popup));
 }

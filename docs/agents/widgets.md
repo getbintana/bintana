@@ -247,6 +247,22 @@ The traps and decisions of this area, each with what it cost and the rule it lef
     `GTK_IS_POPOVER`: ours are children of the surface now, and a closed one
     that GTK names as the `focus_child` made the walk start after it and find
     nothing left.
+- **A popover whose parent has no layout manager keeps the height it was first
+  shown with** (2026-12-30). GTK presents an open popover again, when its size
+  changes, from `gtk_layout_manager_allocate`; a parent without one has to call
+  `gtk_popover_present` in its own `size_allocate`, and `GtkDrawingArea`,
+  `GtkLabel`, `GtkImage`, the text views and the lists do not do it for a child
+  they did not make. `Widget.Menu` hung its popover from the control, so a menu
+  assigned in the `MouseDown` that opens it was 228 pixels tall where 241 were
+  needed, and its last item was cut; on a `Button` or a `Panel`, which have one,
+  it was whole. It was first written up as GTK's, because a C program did the
+  same -- **the C program had the same mistake in it**: parented to a `GtkBox`,
+  or with the call added, it is whole. The menu hangs from the content of the
+  surface the control is on now (`popup_host` in `bta_menu.c`): the window's, or
+  the popover's inside a `Popover.Show`, since an autohide popover closes when
+  one that is not its child opens. It is held by the control's wrapper, carries
+  the `popup` action group itself, and closes when the control is unmapped.
+  `tests/widgets` `MenuWhole` measures it through the X server.
 - **A context menu has to walk outwards to be reachable.** A widget that handles
   its own press keeps the event -- a `Button` does -- so a container's `Menu`
   would open everywhere except over its contents. `popup_nearest` walks from the

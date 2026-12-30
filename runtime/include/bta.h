@@ -411,10 +411,10 @@ struct BtaWidget {
      * Allocated lazily; see bta_widget_watch. */
     GPtrArray *watched;
 
-    /* Context menu: the popover, parented to `gtk` and so ours to unparent,
-     * and the spec it was built from -- kept because a GMenu cannot be walked
-     * back into one, exactly as a form keeps __menus. Duplicated, reported via
-     * gc_mark. JS_UNDEFINED when the widget has no menu. */
+    /* Context menu: the popover, held here and parented to the window's content
+     * while it has been shown (bta_menu_popup_show), and the spec it was
+     * built from -- kept because a GMenu cannot be walked back into one,
+     * exactly as a form keeps __menus. Duplicated, reported via gc_mark. JS_UNDEFINED when the widget has no menu. */
     GtkWidget *popup;
     JSValue    menu;
 
