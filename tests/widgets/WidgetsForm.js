@@ -33896,10 +33896,20 @@ export class Form1 extends Form {
             return;
         }
 
-        const codes = {}, said = [];
-        const run = (who) => Exec.Run([Application.Executable, proj, who], { Timeout: 40000 },
-                                      (line) => { said.push(`${who}: ${line}`); },
-                                      (code) => { codes[who] = code; });
+        /* With when each thing happened: a silent 1 is what `Exec` leaves of a
+         * child it ended, and whether that was a slow machine or a first
+         * instance that never left is in the times (CI, 2026-12-30). */
+        const codes = {}, said = [], from = Date.now();
+        const note = (what) => said.push(`${what} at ${Date.now() - from} ms`);
+        const run  = (who) => {
+            note(`${who} started`);
+            const child = Exec.Run([Application.Executable, proj, who], { Timeout: 40000 },
+                                   (line) => { said.push(`${who}: ${line}`); },
+                                   (code) => {
+                                       codes[who] = code;
+                                       note(`${who} ended ${code}${child.TimedOut ? ", timed out" : ""}`);
+                                   });
+        };
         const ended = (who) => typeof codes[who] === "number";
         const told  = () => `${JSON.stringify(codes)} ${said.join(" | ")}`;
 
@@ -33927,6 +33937,7 @@ export class Form1 extends Form {
 
                             File.Save(Path.Join(proj, "close"), "1");
                             until("the first is leaving", () => there("closing"), () => {
+                                note("closing seen");
                                 run("late");
                                 until("both have left", () => ended("late") && ended("one"), () => {
                                     check("a run that comes while the first is leaving opens, or is heard",
