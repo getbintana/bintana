@@ -7391,10 +7391,16 @@ class F extends Form {
                 big += `export function f${i}(a, b) { const c = a * b + ${i}; return [c, a, b].join("-"); }\n`;
             Source.Check(big);
             Source.Symbols(big);
-            const before = rss();
-            for (let i = 0; i < 40; i++) { Source.Check(big); Source.Symbols(big); }
-            const grew = rss() - before;
-            check("checking a module's text forty times keeps nothing", grew < 4096, `${grew} KB`);
+            /* Three rounds, and the one that grew least: the number is the
+             * process', and a worker another test has under way takes megabytes
+             * in the middle of one. What is kept is kept in all three. */
+            const grew = [1, 2, 3].map(() => {
+                const before = rss();
+                for (let i = 0; i < 40; i++) { Source.Check(big); Source.Symbols(big); }
+                return rss() - before;
+            });
+            check("checking a module's text forty times keeps nothing",
+                  grew.some((kb) => kb < 4096), `${grew.join(", ")} KB`);
         }
 
         /* Fork patch 13's other half, which needed a module to be asked:
