@@ -39791,7 +39791,9 @@ function Main() {
         flood.Progress = () => { got.seen++; work(); };
         flood.Done     = () => { got.end = "done"; };
         flood.Error    = () => { got.end = flood.TimedOut ? "timed out" : "error"; };
-        flood.Start({ mode: "flood" }, { Timeout: 400 });
+        /* Once the loop is free: the tests started beside this one held it for
+         * 360 of the 400 ms, and a timer that kept its pace had run four times. */
+        Timer.After(0, () => flood.Start({ mode: "flood" }, { Timeout: 400 }));
 
         until("a task that floods is ended by its Timeout", () => got.end, () => {
             tick.Stop();
