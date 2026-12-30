@@ -39646,7 +39646,7 @@ function Main() {
             from = Date.now();
             token.Cancel();
             eq("a cancelled task can still be stopped", cancelled.Stop({ KillAfter: 0 }), true);
-            twice.Stop();
+            twice.Stop({ KillAfter: 60000 });
             twice.Stop({ KillAfter: 0 });
             later.Stop({ KillAfter: 200 });
             later.Stop({ KillAfter: 60000 });
@@ -39656,8 +39656,10 @@ function Main() {
             eq("Stop after a Cancel ends it", got.cancelled, "true false");
             eq("a second Stop brings the end closer", got.twice, "true false");
             eq("...and does not put it off", got.later, "true false");
-            check("...none of them waiting for the default KillAfter",
-                  Date.now() - from < 4000 * SLOW, Date.now() - from);
+            /* Half of what they were first given: with the default's five seconds
+             * a slow machine (4332 ms on CI) and one that waited were near. */
+            check("...none of them waiting for the first KillAfter",
+                  Date.now() - from < 30000, Date.now() - from);
             for (const t of [cancelled, twice, later]) t.Stop({ KillAfter: 0 });
         }, 400);
     }
@@ -45910,8 +45912,11 @@ class Redrag extends Form {
                             /* In the worker: watch its field, and arm the
                              * window's own breakpoint for its next tick. */
                             send({ do: "clear", id: 1 });
-                            send({ do: "watch", id: 7, frame: 0, owner: "box", name: "total" });
+                            /* The breakpoint first: the watch's answer is what
+                             * lets the window reach that line, and it could pass
+                             * it before the order after the watch was read. */
                             send({ do: "break", file: "Main.js", line: 4, id: 2, hits: "== 1" });
+                            send({ do: "watch", id: 7, frame: 0, owner: "box", name: "total" });
                         } else if (msg.reason === "breakpoint") {
                             /* In the window, the worker spinning: unwatch its
                              * field from here, then let the window go. */
