@@ -66,7 +66,12 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   `engine_prime` first**, and whatever takes it back goes through `engine_park`
   or `engine_teardown`. Measured with `ALSA_CONFIG_PATH` naming a file that says
   `pcm.!default { type null }`: with no sound server the third hang there, which
-  is `libpipewire`'s, is mixed in with the other two.
+  is `libpipewire`'s, is mixed in with the other two. Since 2026-12-30
+  `engine_prime` also takes the decodebin3 to PAUSED before the pipeline starts:
+  playbin3 starts its source first, and on one processor data arrived before
+  there was a decoder and the clip never began
+  ([the issue](../issues/UPSTREAM-gst-playbin3-stuck-start.md), which also says why
+  the older `playbin` is not the answer).
 - **GStreamer is a runtime part, and neither host links it** (2026-11-29).
   `bta_media.c` builds three ways: `bintana-gui-media` (the engine with
   `Video`), `bintana-media` (the engine with `BTA_HEADLESS`: `Media`,

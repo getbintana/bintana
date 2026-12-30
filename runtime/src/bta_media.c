@@ -2634,6 +2634,34 @@ static void engine_mute_branch(BtaMedia *m)
 }
 
 /*
+ * **The decoder is running before the source is.** uridecodebin3 takes its
+ * source to PAUSED and its decodebin3 after it. Data that arrives in between
+ * meets pads that are not active yet, which reads as a pipeline being stopped,
+ * and the source never sends again: `Playing` true, no picture, no error. A
+ * machine with one processor hits it (88 starts of 150, each after a clip
+ * stopped while it began); the pipeline is taken to READY first so that no
+ * parent is behind its child. The older `playbin` has no such element, and
+ * nothing is done.
+ */
+static void engine_prime_decoder(BtaMedia *m)
+{
+    GstIterator *it;
+    GValue       v = G_VALUE_INIT;
+
+    if (!m->playbin || GST_STATE(m->playbin) >= GST_STATE_PAUSED)
+        return;
+    gst_element_set_state(m->playbin, GST_STATE_READY);
+    it = gst_bin_iterate_all_by_element_factory_name(GST_BIN(m->playbin),
+                                                     "decodebin3");
+    while (gst_iterator_next(it, &v) == GST_ITERATOR_OK) {
+        gst_element_set_state(g_value_get_object(&v), GST_STATE_PAUSED);
+        g_value_reset(&v);
+    }
+    g_value_unset(&v);
+    gst_iterator_free(it);
+}
+
+/*
  * **The video sink gets ready here, on the main thread, before a pipeline
  * starts.** On its way out of NULL a gtk4paintablesink asks the main thread for
  * its GL context and waits. Left to the playbin that happens on a streaming
@@ -2647,11 +2675,12 @@ static void engine_prime(BtaMedia *m)
 {
     GstState now = GST_STATE_NULL;
 
-    if (!m->sink)
-        return;
-    gst_element_get_state(m->sink, &now, NULL, 0);
-    if (now < GST_STATE_READY)
-        gst_element_set_state(m->sink, GST_STATE_READY);
+    if (m->sink) {
+        gst_element_get_state(m->sink, &now, NULL, 0);
+        if (now < GST_STATE_READY)
+            gst_element_set_state(m->sink, GST_STATE_READY);
+    }
+    engine_prime_decoder(m);
 }
 
 static void media_on_error(BtaMedia *m, GstMessage *msg)

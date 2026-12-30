@@ -13832,7 +13832,12 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   `engine_prime` first**, and whatever takes it back goes through `engine_park`
   or `engine_teardown`. Measured with `ALSA_CONFIG_PATH` naming a file that says
   `pcm.!default { type null }`: with no sound server the third hang there, which
-  is `libpipewire`'s, is mixed in with the other two.
+  is `libpipewire`'s, is mixed in with the other two. Since 2026-12-30
+  `engine_prime` also takes the decodebin3 to PAUSED before the pipeline starts:
+  playbin3 starts its source first, and on one processor data arrived before
+  there was a decoder and the clip never began
+  ([the issue](../issues/UPSTREAM-gst-playbin3-stuck-start.md), which also says why
+  the older `playbin` is not the answer).
 - **GStreamer is a runtime part, and neither host links it** (2026-11-29).
   `bta_media.c` builds three ways: `bintana-gui-media` (the engine with
   `Video`), `bintana-media` (the engine with `BTA_HEADLESS`: `Media`,
@@ -21592,7 +21597,7 @@ a runtime gap, check here and name the project and version.
 | On Windows a program's first HTTP request waited 2.4-3 s, to `127.0.0.1` too -- GIO's proxy resolver (glib-networking 2.90.1) discovers on its own what Windows already knows; the runtime asks Windows through WinHTTP and sends the machine's own addresses direct | [UPSTREAM-windows-proxy-wpad](../issues/UPSTREAM-windows-proxy-wpad.md) |
 | With no session bus, opening an address crashes inside GTK -- GTK 4.14.5's `GtkUriLauncher` looks for the OpenURI portal anyway; `Desktop.OpenUri` goes to GIO directly when there is no bus | [UPSTREAM-gtk-uri-launcher-no-bus](../issues/UPSTREAM-gtk-uri-launcher-no-bus.md) |
 | `Stop` while a clip is still starting froze the program, and a `Play` after it aborted -- GStreamer 1.28.8's playsink; the runtime readies the video sink first and builds the pipeline again. With no sound server it can still hang | [UPSTREAM-gst-playsink-stopped-early](../issues/UPSTREAM-gst-playsink-stopped-early.md) |
-| On a machine with one processor, a clip played right after stopping another that was still starting can stay with no picture, `Playing` true and `Position` 0 -- GStreamer 1.28.8's playbin3; `Stop` and `Play` again | [UPSTREAM-gst-playbin3-stuck-start](../issues/UPSTREAM-gst-playbin3-stuck-start.md) |
+| On a machine with one processor, a clip played right after stopping another that was still starting stayed with no picture, `Playing` true and `Position` 0 -- GStreamer 1.28.8's playbin3 starts its source before its decoder; the runtime starts the decoder first | [UPSTREAM-gst-playbin3-stuck-start](../issues/UPSTREAM-gst-playbin3-stuck-start.md) |
 | A text view measured before it has a size scrolls a page past its end -- GTK 4.22.5; the runtime says the size itself | [UPSTREAM-gtk-textview-page-size](../issues/UPSTREAM-gtk-textview-page-size.md) |
 
 ## One more thing

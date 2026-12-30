@@ -13,6 +13,9 @@ one-page answer to *what is new since the release I have*.
 - **An answer that arrived while the program was busy is not a `Timeout`**, even if
   the program was busy several times in a row: `Http`, `Network.Reach`, `Socket` and
   `ServerSocket`.
+- **A clip played just after stopping another starts on a machine with one
+  processor.** `Video` and `AudioPlayer` could stay with `Playing` true, no picture and
+  `Position` 0.
 - **`examples/editor` chooses its spelling language and turns grammar checking
   on and off.** View › Spell language lists `Spell.Languages()` and sets
   `Spell.Language`; View › Grammar check drives `GrammarCheck` (disabled for a

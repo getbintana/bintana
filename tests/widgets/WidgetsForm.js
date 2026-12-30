@@ -6836,18 +6836,14 @@ export class F extends Form {
         const waits = [-80, 4, 8, 12, 16, 20, 25, 30, -20, 12];
         const turn = () => {
             if (!waits.length) {
-                /* Asked again while it does not come up: on one processor
-                 * playbin3 can start a clip and stay there, waiting for its
-                 * streams (docs/issues/UPSTREAM-gst-playbin3-stuck-start.md). */
+                /* Asked once: on one processor playbin3 could start a clip and
+                 * stay there with no decoder, and this is what says it does not
+                 * (docs/issues/UPSTREAM-gst-playbin3-stuck-start.md). */
                 v.Play();
                 const from = Date.now();
-                let   last = from;
                 const seen = Timer.Every(20, () => {
                     const now = Date.now();
-                    if (v.SourceWidth !== 160 && now - from < 24000) {
-                        if (now - last > 1500) { last = now; v.Stop(); v.Play(); }
-                        return;
-                    }
+                    if (v.SourceWidth !== 160 && now - from < 15000) return;
                     seen.Stop();
                     Console.WriteLine("PLAYS " + v.SourceWidth);
                     Application.Quit(0);

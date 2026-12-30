@@ -31,21 +31,33 @@ in a new one:
 **In an application the first need not be cut short**: an `AudioPlayer` whose cue
 had played to its end, and another made after it, stuck the same way once in four
 on one processor. The C program does not show that one (0 of 40). It is what
-`testMedia` ("a cue answers") and `testMediaAttach` fail with there, now and then;
-with four processors neither has.
+`testMedia` ("a cue answers") and `testMediaAttach` failed with there, now and then;
+with four processors neither had.
 
-The older `playbin` does not do it: 0 of 30 stopped at 4 ms and 0 of 30 at 12, in
-the same program on one processor. The runtime asks for `playbin3` first and
-falls back to it; turning that round has not been weighed.
+The older `playbin` does not do it: 0 of 150.
+
+**The cause is an order.** uridecodebin3 on its way to PAUSED takes its
+urisourcebin there and *then* its decodebin3. Between the two the source's threads
+may already be pushing: the pads of a decodebin3 in READY are not active, the push
+answers `FLUSHING`, and the demuxer and its queues pause for good, as they would
+for a pipeline that is being stopped. The log of a stuck start has the demuxer's
+task pausing some 15 us before decodebin3 begins its own change. With one processor
+the thread just made takes the turn of the one that made it.
 
 ## What the runtime does
 
-Nothing. Another `Stop` and `Play` gets it going about half the time, which is
-the person's own next click; doing it for them would need a clock that tells a
-stuck clip from a slow network. `testMediaStoppedEarly` asks again every second
-and a half, since what it is about is the freeze and the abort of
-[the other defect](UPSTREAM-gst-playsink-stopped-early.md).
+`engine_prime_decoder` in `runtime/src/bta_media.c`: before a pipeline starts it
+takes it to READY and its decodebin3 to PAUSED. The same C program with those two
+steps, on one processor, over a Theora, an H.264 and a WebM clip stopped at 4 and
+12 ms: 88 of 150 stuck without, 0 of 150 with. Twenty-nine sources (files, HTTP,
+redirects, HLS, DASH, subtitles, errors) answer the same with it and without.
+
+**Rejected: the older `playbin`.** It gets no new features, and it loses two things
+playbin3 has: HLS and DASH need the demuxers of gst-plugins-bad (with only the
+`good` ones it does not open them), and a camera one of whose tracks sends nothing
+does not start at all, where playbin3 plays the other.
 
 ## When it goes
 
-When the table above is all zeros.
+When the table above is all zeros without it. `testMediaStoppedEarly` on one
+processor (`taskset -c 0`) goes red about one run in four without the function.
