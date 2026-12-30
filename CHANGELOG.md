@@ -13,6 +13,10 @@ one-page answer to *what is new since the release I have*.
 - **An answer that arrived while the program was busy is not a `Timeout`**, even if
   the program was busy several times in a row: `Http`, `Network.Reach`, `Socket` and
   `ServerSocket`.
+- **`Socket` and `Network.Reach` connect at once on Windows, and to this machine
+  directly.** The first connection of a program waited 2 to 3 s for a search of a
+  proxy, so a short `Timeout` failed; and with a proxy in the environment
+  (`ALL_PROXY`), one to `127.0.0.1` went through it, on every platform.
 - **An `import` takes this platform's file, as `sources` does.** `import { X } from
   "./Foo.js"` loads `Foo.windows.js` on Windows when it is there; it loaded the plain
   file. Importing another platform's file by its name is an error, and so is a

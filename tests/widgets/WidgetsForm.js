@@ -953,7 +953,7 @@ const TESTS = [
      * a few seconds that starts counting inside `Form_Open`, whose remaining
      * tests hold the loop -- 41 s of it in a sanitized run. A new test with a
      * clock of its own goes in this group. */
-    "HttpProxy", "HttpServerHold", "OpenHoldsItself", "ExecNotUtf8", "SocketHandlerChanges",
+    "HttpProxy", "SocketProxy", "HttpServerHold", "OpenHoldsItself", "ExecNotUtf8", "SocketHandlerChanges",
     /* A line that arrives after its child ended. */
     "ExecControlLate",
     /* A client that never speaks TLS, and what a redirect carries. */
@@ -37981,6 +37981,47 @@ function Main() {
             }
             Directory.DeleteTree(dir);
             done();
+        });
+    }
+
+    /* **A `Socket` and `Network.Reach` ask the same resolver as `Http`.** They
+     * asked GIO's, which sent a connection to this machine through the proxy the
+     * environment names -- here one nobody listens on -- and on Windows took its
+     * 2.4-3 s over the first connection of every process: CI's lost two with a
+     * deadline of 100 ms, and one with none was made at 2879. */
+    testSocketProxy() {
+        const ear = new ServerSocket({ Host: "local", Port: 0 });
+        ear.OnConnection = () => {};
+        ear.OnError = () => {};
+        ear.Listen();
+        const dir = Path.Join(SCRATCH, "socket-proxy-child");
+        Directory.Make(dir);
+        File.SaveJson(Path.Join(dir, "project.btp"), {
+            name: "SocketProxy", id: "io.github.getbintana.test.SocketProxy", main: "Main" });
+        File.Save(Path.Join(dir, "Main.js"), `
+function Main() {
+    const port = Number(Application.Arguments[0]), said = [];
+    const say  = (t) => { said.push(t); if (said.length === 2) { Console.WriteLine(said.sort(Locale.Compare).join()); Application.Quit(0); } };
+    const s = new Socket({ Host: "127.0.0.1", Port: port, Timeout: ${LOOPBACK * SLOW} });
+    s.OnConnected = () => say("socket");
+    s.OnError = (e) => say("socket " + e.Kind);
+    s.Connect();
+    Network.Reach("127.0.0.1", port, { Timeout: ${LOOPBACK * SLOW} }, (ok, why) => say(ok ? "reach" : "reach " + why));
+}
+`);
+        const nobody = "http://127.0.0.1:1";
+        const out = [];
+        owe("SocketProxy");
+        Exec.Run([Application.Executable, dir, String(ear.Port)], {
+            Timeout: 2 * LOOPBACK * SLOW,
+            Environment: { ALL_PROXY: nobody, all_proxy: nobody, HTTP_PROXY: nobody, http_proxy: nobody,
+                           NO_PROXY: "", no_proxy: "" },
+        }, (line) => out.push(line), () => {
+            check("a socket to this machine goes direct, whatever ALL_PROXY says",
+                  out.includes("reach,socket"), out.join(" | "));
+            ear.Stop();
+            Directory.DeleteTree(dir);
+            paid("SocketProxy");
         });
     }
 

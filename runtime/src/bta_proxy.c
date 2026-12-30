@@ -216,7 +216,10 @@ static char *bta_proxy_pick(const char *list, const char *scheme)
     if (!list || !*list)
         return NULL;
 
-    const char *want = (!g_ascii_strcasecmp(scheme, "wss") ||
+    /* `none` is a connection with no scheme, a `Socket`'s: an entry for `http`
+     * alone is not for it. */
+    const char *want = !g_ascii_strcasecmp(scheme, "none") ? "none" :
+                       (!g_ascii_strcasecmp(scheme, "wss") ||
                         !g_ascii_strcasecmp(scheme, "https")) ? "https" : "http";
     char **parts = g_strsplit_set(list, "; \t", -1);
     char  *plain = NULL, *mine = NULL, *socks = NULL;
@@ -522,4 +525,21 @@ GProxyResolver *bta_system_proxy_resolver(void)
         g_once_init_leave(&once, 1);
     }
     return g_object_ref(shared);
+}
+
+/*
+ * A `GSocketClient` that asks this resolver, for a `Socket` and
+ * `Network.Reach`.  One made with `g_socket_client_new` asks GIO's default,
+ * which is the 2.4-3 s of the first connection on Windows -- longer than most
+ * deadlines, and to `127.0.0.1` too -- and sent a connection to the machine
+ * itself through whatever proxy the environment named, on every platform.
+ */
+GSocketClient *bta_socket_client_new(void)
+{
+    GSocketClient  *client   = g_socket_client_new();
+    GProxyResolver *resolver = bta_system_proxy_resolver();
+
+    g_socket_client_set_proxy_resolver(client, resolver);
+    g_object_unref(resolver);
+    return client;
 }

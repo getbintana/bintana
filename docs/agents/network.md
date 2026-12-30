@@ -284,7 +284,11 @@ The traps and decisions of this area, each with what it cost and the rule it lef
 
 Every session that asks the system gets `bta_system_proxy_resolver()`
 (`bta_proxy.c`): the shorthands' two sessions, a `Task`'s, a `WebSocket`'s, and
-an `Http.Client` whose `Proxy` is `"default"`. Measured 2026-11-24, Windows 11,
+an `Http.Client` whose `Proxy` is `"default"`. **A `Socket` and `Network.Reach`
+ask it too** (`bta_socket_client_new`; no other call makes a `GSocketClient`):
+they were left on GIO's until 2026-12-30, so the first connection of a process on
+Windows cost it the seconds below, longer than its deadline, and on every platform
+one to `127.0.0.1` went through `ALL_PROXY` (`testSocketProxy`). Measured 2026-11-24, Windows 11,
 MSYS2 UCRT64 (glib-networking 2.90.1, libproxy 0.5.12, libsoup3 3.8.1):
 
 - **GIO's resolver cost every process's first request 2.4-3 s on Windows**,

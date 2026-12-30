@@ -11,7 +11,8 @@ on *Consultando...* for three seconds against a server in the same machine.
 ## What I wrote instead
 
 `bta_proxy.c`: a `GProxyResolver` of the runtime's own, given to every
-session that asks the system.
+session that asks the system, and to every `GSocketClient`
+(`bta_socket_client_new`).
 
 - The machine's own addresses (`localhost`, `*.localhost`, loopback) are
   direct, on every platform.

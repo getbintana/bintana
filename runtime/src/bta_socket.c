@@ -2277,7 +2277,7 @@ static JSValue socket_connect(JSContext *ctx, JSValueConst this_val,
     s->deadline       = (BtaDeadline){ 0 };
     s->state          = SOCKET_CONNECTING;
     s->cancel         = g_cancellable_new();
-    s->client         = g_socket_client_new();
+    s->client         = bta_socket_client_new();
     socket_live_add(s);
 
     if (s->timeout > 0)

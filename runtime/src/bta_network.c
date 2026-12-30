@@ -513,7 +513,7 @@ static JSValue net_reach(JSContext *ctx, JSValueConst this_val, int argc, JSValu
         g_network_monitor_can_reach_async(net_monitor, addr, job->cancel, on_reach_portal, job);
         g_object_unref(addr);
     } else {
-        GSocketClient *client = g_socket_client_new();
+        GSocketClient *client = bta_socket_client_new();
         g_socket_client_set_timeout(client, (guint)((timeout + 999) / 1000));
         g_socket_client_connect_to_host_async(client, host, (guint16)port, job->cancel,
                                               on_reach_connected, job);
