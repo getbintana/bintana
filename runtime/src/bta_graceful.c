@@ -40,7 +40,8 @@
  * one call.
  *
  * **Only a refusal for access that a neighbour can end is waited out**, for a
- * second at most, 5 ms doubling. Anything else -- the file is not there, the
+ * second at most, 5 ms doubling -- longer where the caller has a thread of its
+ * own (`_for`), as `Http`'s `SaveTo` does. Anything else -- the file is not there, the
  * folder is not writable, or (on Windows) the file is read-only -- is the
  * answer at once: a read-only file is refused there, not held, and waiting
  * does not change it. On POSIX the folder's permission decides, as `unlink`
@@ -51,6 +52,8 @@
 
 #include <errno.h>
 #include <glib/gstdio.h>
+
+#define HELD_MS 1000        /* what a caller on the program's own thread waits */
 
 #ifdef G_OS_WIN32
 #include <windows.h>
@@ -86,16 +89,17 @@ static bool path_is_read_only(const char *path)
            (attrs & FILE_ATTRIBUTE_READONLY);
 }
 
-/* The next pause, or 0 once a second has been spent. */
-static gulong held_wait(gulong *wait, gulong *spent)
+/* The next pause, in microseconds, or 0 once `ms` have been spent: 5 ms and
+ * doubling, up to a tenth of a second. */
+static gulong held_wait(gulong *wait, gulong *spent, guint ms)
 {
-    const gulong budget = 1000000;      /* microseconds */
+    const gulong budget = (gulong)ms * 1000;
 
     if (*spent >= budget)
         return 0;
     gulong now = MIN(*wait, budget - *spent);
     *spent += now;
-    *wait  *= 2;
+    *wait   = MIN(*wait * 2, 100000);
     return now;
 }
 
@@ -122,6 +126,23 @@ static bool nap_cancellable(gulong usec, GCancellable *cancel)
 int bta_graceful_fs_rename(const char *from, const char *to)
 {
 #ifdef G_OS_WIN32
+    return bta_graceful_fs_rename_for(from, to, HELD_MS, NULL);
+#else
+    return g_rename(from, to);
+#endif
+}
+
+/* The same for `ms`, for a caller on a thread of its own: a second is what the
+ * program's can be kept, not how long a scanner takes. A raised `cancel` stops
+ * the wait and answers ECANCELED. */
+int bta_graceful_fs_rename_for(const char *from, const char *to, guint ms,
+                               GCancellable *cancel)
+{
+    if (cancel && g_cancellable_is_cancelled(cancel)) {
+        errno = ECANCELED;
+        return -1;
+    }
+#ifdef G_OS_WIN32
     gulong wait = 5000, spent = 0;
 
     for (;;) {
@@ -129,15 +150,19 @@ int bta_graceful_fs_rename(const char *from, const char *to)
             return 0;
 
         int    e     = errno;
-        gulong pause = held_by_another(e) ? held_wait(&wait, &spent) : 0;
+        gulong pause = held_by_another(e) ? held_wait(&wait, &spent, ms) : 0;
 
         if (!pause) {
             errno = e;
             return -1;
         }
-        g_usleep(pause);
+        if (!nap_cancellable(pause, cancel)) {
+            errno = ECANCELED;
+            return -1;
+        }
     }
 #else
+    (void)ms;
     return g_rename(from, to);
 #endif
 }
@@ -158,9 +183,12 @@ int bta_graceful_fs_rename(const char *from, const char *to)
  * `g_unlink`, which asks only the file and keeps the EACCES the retry needs.
  * An empty directory still goes through `g_remove`.
  */
-int bta_graceful_fs_remove_cancellable(const char *path, bool missing_ok,
-                                       GCancellable *cancel)
+int bta_graceful_fs_remove_for(const char *path, bool missing_ok, guint ms,
+                               GCancellable *cancel)
 {
+#ifndef G_OS_WIN32
+    (void)ms;
+#endif
 #ifdef G_OS_WIN32
     if (cancel && g_cancellable_is_cancelled(cancel)) {
         errno = ECANCELED;
@@ -201,7 +229,7 @@ int bta_graceful_fs_remove_cancellable(const char *path, bool missing_ok,
             return -1;
         }
 
-        gulong pause = held_by_another(e) ? held_wait(&wait, &spent) : 0;
+        gulong pause = held_by_another(e) ? held_wait(&wait, &spent, ms) : 0;
         if (!pause) {
             errno = e;
             return -1;
@@ -222,6 +250,12 @@ int bta_graceful_fs_remove_cancellable(const char *path, bool missing_ok,
         return 0;
     return -1;
 #endif
+}
+
+int bta_graceful_fs_remove_cancellable(const char *path, bool missing_ok,
+                                       GCancellable *cancel)
+{
+    return bta_graceful_fs_remove_for(path, missing_ok, HELD_MS, cancel);
 }
 
 int bta_graceful_fs_remove(const char *path, bool missing_ok)
@@ -259,7 +293,7 @@ bool bta_graceful_fs_write(const char *path, const char *data, gssize len,
             path_is_read_only(path))
             break;
 
-        gulong pause = held_wait(&wait, &spent);
+        gulong pause = held_wait(&wait, &spent, HELD_MS);
         if (!pause)
             break;
         g_usleep(pause);

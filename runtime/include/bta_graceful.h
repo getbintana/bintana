@@ -40,6 +40,13 @@ int bta_graceful_fs_remove(const char *path, bool missing_ok);
 int bta_graceful_fs_remove_cancellable(const char *path, bool missing_ok,
                                        GCancellable *cancel);
 
+/* The same two for up to `ms`, for a caller on a thread of its own: `Http`'s
+ * `SaveTo`, whose file was held for more than two seconds on CI. */
+int bta_graceful_fs_rename_for(const char *from, const char *to, guint ms,
+                               GCancellable *cancel);
+int bta_graceful_fs_remove_for(const char *path, bool missing_ok, guint ms,
+                               GCancellable *cancel);
+
 /*
  * Graceful `g_file_set_contents`: a read-only target on Windows is refused at
  * once, and a write another program holds a moment is tried again for up to a

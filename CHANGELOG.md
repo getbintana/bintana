@@ -13,6 +13,11 @@ one-page answer to *what is new since the release I have*.
 - **An answer that arrived while the program was busy is not a `Timeout`**, even if
   the program was busy several times in a row: `Http`, `Network.Reach`, `Socket` and
   `ServerSocket`.
+- **A download with `SaveTo` is not lost, nor the window stopped, when another program
+  holds its file on Windows.** An antivirus opens a file as it is closed, and one that
+  took more than a second ended a complete download with *permission denied* and left
+  a `.part` behind; meanwhile the window did not answer. It waits up to ten seconds
+  now, with the program running, and `Stop` ends the wait.
 - **`Socket` and `Network.Reach` connect at once on Windows, and to this machine
   directly.** The first connection of a program waited 2 to 3 s for a search of a
   proxy, so a short `Timeout` failed; and with a proxy in the environment

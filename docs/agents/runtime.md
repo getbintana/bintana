@@ -868,6 +868,15 @@ caller.
   The next two whole runs had none. `testRenameHeld`, `testRemoveHeld`,
   `testSaveHeld` and `testDeleteTreeHeld` hold a file from a PowerShell child
   for 400 ms; all failed at once before, and pass now.
+- **A download waits on a thread of its own, and for longer** (`http_save_finish`):
+  closing the file, renaming it and, on a failure, deleting its `.part` are one
+  step off the program's thread, ten seconds for the rename and a minute more, with
+  nobody waiting, for a `.part` that is still held. The second ran on the program's
+  thread before: measured under Wine with a program holding the `.part`, the
+  window stopped 640 ms for a hold of half a second past the end and 2 s for one
+  of four, and past a second the whole download was lost (CI, 2026-12-30). Since,
+  58 ms at most and the file saved. `Timeout` is disarmed there: it is the line's
+  silence, and the download is all in. `Http.GetWait` and the other verbs that answer in place keep a second.
 - **What was ruled out first**: handle inheritance into a child spawned while
   a temporary was open (an `Exec` between `Zip.Create` and `Finish` did not
   reproduce it -- GLib 2.90 limits what its children inherit), and a

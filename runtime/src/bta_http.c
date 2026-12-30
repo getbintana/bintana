@@ -223,6 +223,8 @@ struct HttpSave {
     gint64         reported;  /* monotonic time of the last report */
     goffset        said;      /* `received` as of the last report: the end says the rest */
     bool           orphan;
+    guint          place_ms;  /* how long the rename may wait for the file to be let go */
+    bool           over;      /* nothing more comes from the line: a tick disarms the guard */
     HttpSaveTick   tick;      /* when a block arrives and after it is written, `report` at most ten a second; may be NULL */
     HttpSaveEnd    end;       /* once: NULL error is the file in place */
     gpointer       data;
@@ -1643,6 +1645,11 @@ static goffset http_save_total(SoupMessage *msg)
     return soup_message_headers_get_content_length(h);
 }
 
+/* How long the rename waits for another program to let the file go: `Stop` cuts
+ * the first short, and the second is a caller standing still (`GetWait`). */
+#define HTTP_SAVE_PLACE_MS       10000
+#define HTTP_SAVE_PLACE_WAIT_MS  1000
+
 /* `path` NULL reads the answer into memory instead, up to `max` (0: no
  * ceiling) -- the buffered verbs' road, and an error page's on the others. */
 static HttpSave *http_save_new(GInputStream *in, const char *path, goffset max,
@@ -1658,6 +1665,7 @@ static HttpSave *http_save_new(GInputStream *in, const char *path, goffset max,
     s->cancel   = g_object_ref(cancel);
     s->total    = total;
     s->reported = g_get_monotonic_time();
+    s->place_ms = HTTP_SAVE_PLACE_MS;
     s->tick     = tick;
     s->end      = end;
     s->data     = data;
@@ -1676,73 +1684,139 @@ static void http_save_free(HttpSave *s)
     g_free(s);
 }
 
-/* Whatever was written goes: a download that did not finish leaves nothing
- * behind under any name, the promise `File.SaveBytes` makes. */
-static void http_save_discard(HttpSave *s)
+/*
+ * **A download ends in one step, and off the program's thread as the rest is**:
+ * the file closed, renamed into place, and on any failure its `.part` removed;
+ * then the program is told, once.
+ *
+ * On Windows another program -- the antivirus is the usual one -- holds a file
+ * just closed, and it can be neither renamed nor deleted until it lets go. The
+ * wait for that ran on the program's thread, with the window stopped for up to
+ * two seconds, and gave up after them: a download that had arrived whole was
+ * lost and its `.part` stayed (CI, 2026-12-30). Here it can be as long as it
+ * needs. The body itself is read on the program's thread, where soup lives.
+ */
+#define HTTP_SAVE_CLEAN_MS  1000        /* the delete, before the error is told */
+#define HTTP_SAVE_LATER_MS  60000       /* ...and after, with nobody waiting */
+
+typedef struct {
+    HttpSave      *s;
+    GOutputStream *out;
+    char          *part;
+    char          *dest;
+    GError        *err;       /* why the file is not in place, or NULL */
+    bool           local;     /* ...and whether the disk said so */
+} HttpSaveFinish;
+
+static gpointer http_save_clean_later(gpointer data)
 {
-    if (s->out) {
-        g_output_stream_close(s->out, NULL, NULL);
-        g_clear_object(&s->out);
-    }
-    if (s->part) {
-        /* `bta_graceful_fs_remove` and not `g_file_delete`: on Windows a file just closed
-         * may be held a moment by the antivirus, and the delete refused then
-         * left the `.part` this function promises is gone. */
-        char *path = g_file_get_path(s->part);
-        if (path)
-            bta_graceful_fs_remove(path, true);
-        g_free(path);
-        g_clear_object(&s->part);
-    }
+    char *path = data;
+
+    bta_graceful_fs_remove_for(path, true, HTTP_SAVE_LATER_MS, NULL);
+    g_free(path);
+    return NULL;
 }
 
-/* The end of the chain on a failure: `local` is the disk's (the reason is
- * ours to say), anything else the flight's (cancelled, timed out, the network). */
-static void http_save_fail(HttpSave *s, GError *err, bool local)
+/* The `.part` goes: within `ms`, or as soon as whoever holds it lets go. */
+static void http_save_clean(const char *part, guint ms)
 {
-    http_save_discard(s);
+    if (bta_graceful_fs_remove_for(part, true, ms, NULL) != 0)
+        g_thread_unref(g_thread_new("http-part", http_save_clean_later, g_strdup(part)));
+}
+
+static void http_save_finish_thread(GTask *task, gpointer source, gpointer data,
+                                    GCancellable *cancel)
+{
+    HttpSaveFinish *f = data;
+
+    (void)source;
+    if (f->out) {
+        GError *why = NULL;
+
+        if (!g_output_stream_close(f->out, NULL, &why) && !f->err) {
+            f->err   = g_steal_pointer(&why);
+            f->local = true;
+        }
+        g_clear_error(&why);
+        g_clear_object(&f->out);     /* no handle of ours on what is renamed */
+    }
+    if (!f->err &&
+        bta_graceful_fs_rename_for(f->part, f->dest, f->s->place_ms, cancel) != 0) {
+        int why = errno;
+
+        f->err   = g_error_new_literal(G_IO_ERROR, g_io_error_from_errno(why),
+                                       g_strerror(why));
+        f->local = why != ECANCELED;
+    }
+    if (f->err)
+        http_save_clean(f->part, HTTP_SAVE_CLEAN_MS);
+    g_task_return_boolean(task, TRUE);
+}
+
+static void on_http_save_finished(GObject *src, GAsyncResult *res, gpointer data)
+{
+    HttpSaveFinish *f = data;
+    HttpSave       *s = f->s;
+
+    (void)src;
+    (void)res;                       /* the answer is `f` */
     if (!s->orphan)
-        s->end(s, err, local, s->data);
+        s->end(s, f->err, f->local, s->data);
     http_save_free(s);
+    g_clear_error(&f->err);
+    g_free(f->part);
+    g_free(f->dest);
+    g_free(f);
+}
+
+/*
+ * The end of the chain. `err` NULL is a body that arrived whole. A failure
+ * leaves nothing behind under any name, the promise `File.SaveBytes` makes;
+ * `local` is the disk's (the reason is ours to say), anything else the flight's
+ * (cancelled, timed out, the network).
+ */
+static void http_save_finish(HttpSave *s, const GError *err, bool local)
+{
+    char *part = s->part ? g_file_get_path(s->part) : NULL;
+
+    if (!part || s->orphan) {
+        if (s->out)
+            g_output_stream_close(s->out, NULL, NULL);
+        g_clear_object(&s->out);
+        if (part)                    /* nobody waits, and the program may be going */
+            http_save_clean(part, 0);
+        g_free(part);
+        if (!s->orphan)
+            s->end(s, (GError *)err, local, s->data);
+        http_save_free(s);
+        return;
+    }
+
+    /* `Timeout` is the line's silence, and nothing more comes from it. */
+    s->over = true;
+    if (s->tick)
+        s->tick(s, false, s->data);
+
+    HttpSaveFinish *f = g_new0(HttpSaveFinish, 1);
+    f->s     = s;
+    f->out   = g_steal_pointer(&s->out);
+    f->part  = part;
+    f->dest  = g_file_get_path(s->dest);
+    f->err   = err ? g_error_copy(err) : NULL;
+    f->local = local;
+    g_clear_object(&s->part);
+
+    GTask *task = g_task_new(NULL, s->cancel, on_http_save_finished, f);
+
+    /* What the thread did is what is told: a `Stop` that comes after the rename
+     * finds the file there. */
+    g_task_set_check_cancellable(task, FALSE);
+    g_task_set_task_data(task, f, NULL);
+    g_task_run_in_thread(task, http_save_finish_thread);
+    g_object_unref(task);
 }
 
 static void http_save_read(HttpSave *s);
-
-static void on_http_save_closed(GObject *src, GAsyncResult *res, gpointer data)
-{
-    HttpSave *s   = data;
-    GError   *err = NULL;
-    bool      ok  = g_output_stream_close_finish(G_OUTPUT_STREAM(src), res, &err);
-
-    g_clear_object(&s->out);
-    if (!ok || s->orphan) {
-        http_save_fail(s, err, !g_error_matches(err, G_IO_ERROR, G_IO_ERROR_CANCELLED));
-        g_clear_error(&err);
-        return;
-    }
-    /* Beside its destination, so this is a rename: the file appears whole
-     * under its name or not at all. `bta_graceful_fs_rename`, which replaces what is there
-     * as `G_FILE_COPY_OVERWRITE` did, and on Windows waits out a scanner
-     * holding the file it was just handed -- `g_file_move` failed there with
-     * *permission denied* now and then under load. */
-    char *from = g_file_get_path(s->part);
-    char *to   = g_file_get_path(s->dest);
-    int   rc   = (from && to) ? bta_graceful_fs_rename(from, to) : -1;
-    int   why  = errno;
-
-    g_free(from);
-    g_free(to);
-    if (rc != 0) {
-        err = g_error_new_literal(G_IO_ERROR, g_io_error_from_errno(why),
-                                  g_strerror(why));
-        http_save_fail(s, err, true);
-        g_clear_error(&err);
-        return;
-    }
-    g_clear_object(&s->part);
-    s->end(s, NULL, false, s->data);
-    http_save_free(s);
-}
 
 static void on_http_save_written(GObject *src, GAsyncResult *res, gpointer data)
 {
@@ -1752,12 +1826,12 @@ static void on_http_save_written(GObject *src, GAsyncResult *res, gpointer data)
 
     g_clear_pointer(&s->chunk, g_bytes_unref);
     if (!g_output_stream_write_all_finish(G_OUTPUT_STREAM(src), res, &n, &err)) {
-        http_save_fail(s, err, !g_error_matches(err, G_IO_ERROR, G_IO_ERROR_CANCELLED));
+        http_save_finish(s, err, !g_error_matches(err, G_IO_ERROR, G_IO_ERROR_CANCELLED));
         g_clear_error(&err);
         return;
     }
     if (s->orphan) {
-        http_save_fail(s, NULL, false);
+        http_save_finish(s, NULL, false);
         return;
     }
     s->received += (goffset)n;
@@ -1774,7 +1848,7 @@ static void on_http_save_written(GObject *src, GAsyncResult *res, gpointer data)
     /* The tick runs the program's `Progress`, which may have stopped the
      * download or let go of everything; the cancel shows on the next read. */
     if (s->orphan) {
-        http_save_fail(s, NULL, false);
+        http_save_finish(s, NULL, false);
         return;
     }
     http_save_read(s);
@@ -1787,13 +1861,13 @@ static void on_http_save_read(GObject *src, GAsyncResult *res, gpointer data)
     GBytes   *b   = g_input_stream_read_bytes_finish(G_INPUT_STREAM(src), res, &err);
 
     if (!b) {
-        http_save_fail(s, err, false);
+        http_save_finish(s, err, false);
         g_clear_error(&err);
         return;
     }
     if (s->orphan) {
         g_bytes_unref(b);
-        http_save_fail(s, NULL, false);
+        http_save_finish(s, NULL, false);
         return;
     }
     if (g_bytes_get_size(b) == 0) {
@@ -1805,10 +1879,11 @@ static void on_http_save_read(GObject *src, GAsyncResult *res, gpointer data)
          * `send_and_read` did it before its callback, and a `Log: "body"`
          * that arrived after `onDone` would be a log of the past. */
         g_input_stream_close(s->in, NULL, NULL);
+        s->over = true;               /* the guard first: `Progress` may take its time */
         if (s->tick)
             s->tick(s, true, s->data);
         if (s->orphan) {
-            http_save_fail(s, NULL, false);
+            http_save_finish(s, NULL, false);
             return;
         }
         if (s->mem) {                     /* the answer is all in memory */
@@ -1816,8 +1891,7 @@ static void on_http_save_read(GObject *src, GAsyncResult *res, gpointer data)
             http_save_free(s);
             return;
         }
-        g_output_stream_close_async(s->out, G_PRIORITY_DEFAULT, s->cancel,
-                                    on_http_save_closed, s);
+        http_save_finish(s, NULL, false);
         return;
     }
 
@@ -1831,7 +1905,7 @@ static void on_http_save_read(GObject *src, GAsyncResult *res, gpointer data)
             GError *big = g_error_new_literal(http_too_large_quark(), 0, "too large");
 
             g_bytes_unref(b);
-            http_save_fail(s, big, false);
+            http_save_finish(s, big, false);
             g_error_free(big);
             return;
         }
@@ -1841,7 +1915,7 @@ static void on_http_save_read(GObject *src, GAsyncResult *res, gpointer data)
         if (s->tick)
             s->tick(s, false, s->data);
         if (s->orphan) {
-            http_save_fail(s, NULL, false);
+            http_save_finish(s, NULL, false);
             return;
         }
         http_save_read(s);
@@ -1910,7 +1984,7 @@ static void http_save_start(HttpSave *s)
          * is what the end reads as the file in place. */
         if (!err)
             err = g_error_new_literal(G_IO_ERROR, G_IO_ERROR_EXISTS, "exists");
-        http_save_fail(s, err, !g_error_matches(err, G_IO_ERROR, G_IO_ERROR_CANCELLED));
+        http_save_finish(s, err, !g_error_matches(err, G_IO_ERROR, G_IO_ERROR_CANCELLED));
         g_clear_error(&err);
         return;
     }
@@ -2358,7 +2432,14 @@ static void on_http_save_tick(HttpSave *s, bool report, gpointer data)
 {
     HttpJob *job = data;
 
-    http_job_rearm(job);
+    /* `Timeout` is the line's silence, and a download that is all here has no
+     * more to hear: putting it in place is not timed. */
+    if (!s->over) {
+        http_job_rearm(job);
+    } else if (job->guard) {
+        g_source_remove(job->guard);
+        job->guard = 0;
+    }
     if (!report || !JS_IsFunction(job->ctx, job->on_progress))
         return;
 
@@ -3900,13 +3981,18 @@ static gboolean on_http_wait_late(gpointer data)
     return G_SOURCE_REMOVE;
 }
 
-static void http_wait_arm(HttpWaitState *w)
+static void http_wait_disarm(HttpWaitState *w)
 {
     if (w->guard) {
         g_source_destroy(w->guard);
         g_source_unref(w->guard);
         w->guard = NULL;
     }
+}
+
+static void http_wait_arm(HttpWaitState *w)
+{
+    http_wait_disarm(w);
     if (w->timeout <= 0)
         return;
     w->guard = g_timeout_source_new((guint)w->timeout);
@@ -3921,7 +4007,9 @@ static void on_http_wait_save_tick(HttpSave *s, bool report, gpointer data)
 {
     HttpWaitState *w = data;
 
-    if (w->saving)
+    if (s->over)
+        http_wait_disarm(w);
+    else if (w->saving)
         http_wait_arm(w);
     if (!report || !JS_IsFunction(w->ctx, w->progress))
         return;
@@ -4094,9 +4182,13 @@ static JSValue http_wait(JSContext *ctx, HttpClientData *c, SoupSession *sess,
         if (to_file) {
             w.saving = true;
             http_wait_arm(&w);
-            http_save_start(http_save_new(in, save_path, 0, canc, declared,
-                                          on_http_wait_save_tick,
-                                          on_http_wait_save_end, &w));
+
+            HttpSave *save = http_save_new(in, save_path, 0, canc, declared,
+                                           on_http_wait_save_tick,
+                                           on_http_wait_save_end, &w);
+
+            save->place_ms = HTTP_SAVE_PLACE_WAIT_MS;
+            http_save_start(save);
         } else if (max_size > 0 && declared > max_size) {
             g_object_unref(in);
             w.err       = g_error_new_literal(http_too_large_quark(), 0, "too large");

@@ -37165,16 +37165,45 @@ class F extends Form {
                     steps[4]();
                 });
             },
+            /* A `.part` another program keeps past the end, as an antivirus does
+             * (Windows; elsewhere an open file is renamed): the download is whole,
+             * the window is not held, and no Timeout of the line's silence cuts it. */
+            () => {
+                if (Environment.OS !== "Windows") { steps[5](); return; }
+                const hold = `while (-not ($p = Get-ChildItem '${dir}' -Filter 'held.bin.*.part')) ` +
+                             `{ Start-Sleep -Milliseconds 20 }; ` +
+                             `$f = [IO.File]::Open($p.FullName, 'Open', 'Read', 'ReadWrite'); ` +
+                             `'held'; Start-Sleep -Milliseconds 7500; $f.Close()`;
+                let held = false, last = Date.now(), gap = 0, whole = 0;
+                const beat = Timer.Every(20, () => {
+                    if (whole) gap = Math.max(gap, Date.now() - last);
+                    last = Date.now();
+                });
+                const over = () => { beat.Stop(); steps[5](); };
+                Exec.Run(["powershell", "-NoProfile", "-Command", hold], { Timeout: 30000 },
+                         (line) => { held = held || String(line).trim() === "held"; }, () => {});
+                api.Get("/slow", { SaveTo: at("held.bin"), Timeout: 2000,
+                                   Progress: (n) => { if (n === 40000) whole = whole || Date.now(); } }, (r) => {
+                    eq("a download another program holds is saved when it lets go", r.Length, 40000);
+                    check("...having waited for it", held && Date.now() - whole > 1000,
+                          `${held} ${Date.now() - whole}`);
+                    check("...with the program running meanwhile", gap < 900, gap);
+                    over();
+                }, (e) => {
+                    failures.push(`the held download errored after ${Date.now() - whole} ms: ${e.Message}`);
+                    over();
+                });
+            },
             /* ...and a stall is what it ends. */
             () => {
                 api.Get("/stall", { SaveTo: at("stall.bin"), Timeout: 500 }, () => {
                     failures.push("a stalled download finished");
-                    steps[5]();
+                    steps[6]();
                 }, (e) => {
                     eq("a download that stops arriving times out", e.Kind, "Timeout");
                     check("...and leaves no file", !File.Exists(at("stall.bin")));
                     eq("...and no .part", parts().length, 0);
-                    steps[5]();
+                    steps[6]();
                 });
             },
             /* Stopped from its own Progress. */
@@ -37183,12 +37212,12 @@ class F extends Form {
                 h = api.Get("/blob", { SaveTo: at("stopped.bin"),
                                        Progress: () => { h.Stop(); } }, () => {
                     failures.push("a stopped download finished");
-                    steps[6]();
+                    steps[7]();
                 }, (e) => {
                     eq("a download stopped from its Progress is cancelled", e.Kind, "Cancelled");
                     check("...and leaves no file", !File.Exists(at("stopped.bin")));
                     eq("...and no .part", parts().length, 0);
-                    steps[6]();
+                    steps[7]();
                 });
             },
             /* The blocking spelling: what a Task worker calls. */
@@ -37224,7 +37253,7 @@ class F extends Form {
                 eq("a blocking 404 is answered", gone.Status, 404);
                 check("...with no file made", !File.Exists(at("wait-missing.bin")));
                 eq("nothing anywhere left a .part", parts().length, 0);
-                steps[7]();
+                steps[8]();
             },
             /*
              * **What an answer may hold in memory** (`MaxSize`, 256 MiB unless
@@ -37246,24 +37275,24 @@ class F extends Form {
 
                 api.Get("/blob", { MaxSize: 100000 }, () => {
                     failures.push("an answer past MaxSize was delivered");
-                    steps[8]();
+                    steps[9]();
                 }, (e) => {
                     eq("an answer that declares more than MaxSize is TooLarge", e.Kind, "TooLarge");
                     eq("...with the status the server answered", e.Status, 200);
                     check("...and says what to do about it",
                           e.Message.includes("MaxSize (100000 bytes)") &&
                           e.Message.includes("SaveTo"), e.Message);
-                    steps[8]();
+                    steps[9]();
                 });
             },
             () => {
                 api.Get("/gzip", { MaxSize: 100000 }, () => {
                     failures.push("an inflating answer past MaxSize was delivered");
-                    steps[9]();
+                    steps[10]();
                 }, (e) => {
                     eq("a small gzip that inflates past MaxSize is caught as it is decoded",
                        e.Kind, "TooLarge");
-                    steps[9]();
+                    steps[10]();
                 });
             },
             () => {
@@ -37280,7 +37309,7 @@ class F extends Form {
                 eq("a download to a file is not counted",
                    Http.GetWait("http://127.0.0.1:8475/blob",
                                 { SaveTo: at("roomy.bin"), MaxSize: 1000 }).Length, 300000);
-                steps[10]();
+                steps[11]();
             },
             /* A stream's line ends, and its ceiling. */
             () => {
@@ -37288,21 +37317,21 @@ class F extends Form {
                 api.Stream("GET", "/ends", (line) => got.push(line), () => {
                     eq("\\r, \\r\\n and \\n each end a line -- a \\r\\n split across two blocks once",
                        JSON.stringify(got), '["a","b","c","x","y","last"]');
-                    steps[11]();
+                    steps[12]();
                 }, (e) => {
                     failures.push(`the line ends errored: ${e.Message}`);
-                    steps[11]();
+                    steps[12]();
                 });
             },
             () => {
                 let lines = 0;
                 api.Stream("GET", "/longline", () => lines++, () => {
                     failures.push("a line with no end was read to the end");
-                    steps[12]();
+                    steps[13]();
                 }, (e) => {
                     eq("a line longer than 1 MiB ends the stream as TooLarge", e.Kind, "TooLarge");
                     eq("...with no line handed over", lines, 0);
-                    steps[12]();
+                    steps[13]();
                 });
             },
             /*
@@ -37327,11 +37356,11 @@ class F extends Form {
                     check("the loop was held", held);
                     eq("a loop held past the Timeout does not time out a download that kept arriving",
                        r.Length, 40000);
-                    steps[13]();
+                    steps[14]();
                 }, (e) => {
                     failures.push("a download timed out while its program held the loop: " +
                                   `${e.Kind} ${e.Message}`);
-                    steps[13]();
+                    steps[14]();
                 });
             },
             /*
@@ -37350,13 +37379,13 @@ class F extends Form {
                 api.Get("/stall", { SaveTo: at("starved.bin"), Timeout: 300 }, () => {
                     spin.Stop();
                     failures.push("a stalled download finished with a loop that never idles");
-                    steps[14]();
+                    steps[15]();
                 }, (e) => {
                     spin.Stop();
                     eq("a loop that never idles does not hide a stall", e.Kind, "Timeout");
                     check("...with the timer really spinning", ticks > 0, String(ticks));
                     check("...and leaves no file", !File.Exists(at("starved.bin")));
-                    steps[14]();
+                    steps[15]();
                 });
             },
             () => {
