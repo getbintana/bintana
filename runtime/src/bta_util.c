@@ -848,21 +848,69 @@ JSValue bta_papers_new(JSContext *ctx)
     return out;
 }
 
-/* `bta.h` says what for. */
-#define DEADLINE_LATE_MAX 40
+/*
+ * How long the main loop has been free, in microseconds: the time it slept, in
+ * full, and of the work of each turn TURN_COUNTS_US at most -- so a program that
+ * is always busy reaches the end of a deadline too, by turns. A source that is
+ * never ready, ahead of every other so that no ready one keeps GLib from asking
+ * it.
+ */
+#define TURN_COUNTS_US 10000
 
+static struct {
+    gint64 free;
+    gint64 asked;     /* when the loop was about to sleep */
+    gint64 woke;      /* when it woke; 0 once that turn is counted */
+} loop_free;
+
+static gboolean loop_free_prepare(GSource *source, gint *timeout)
+{
+    (void)source;
+    *timeout = -1;
+    loop_free.asked = g_get_monotonic_time();
+    if (loop_free.woke)
+        loop_free.free += MIN(loop_free.asked - loop_free.woke, TURN_COUNTS_US);
+    loop_free.woke = 0;
+    return FALSE;
+}
+
+static gboolean loop_free_check(GSource *source)
+{
+    (void)source;
+    loop_free.woke = g_get_monotonic_time();
+    loop_free.free += loop_free.woke - loop_free.asked;
+    return FALSE;
+}
+
+static gboolean loop_free_dispatch(GSource *source, GSourceFunc fn, gpointer data)
+{
+    (void)source;
+    (void)fn;
+    (void)data;
+    return G_SOURCE_CONTINUE;
+}
+
+static GSourceFuncs loop_free_funcs = {
+    .prepare  = loop_free_prepare,
+    .check    = loop_free_check,
+    .dispatch = loop_free_dispatch,
+};
+
+/* `bta.h` says what for. */
 bool bta_deadline_waits(BtaDeadline *d, int ms)
 {
-    gint64 now = g_get_monotonic_time();
+    static GSource *watch;
 
-    if (d->due) {
-        if (now - d->due < BTA_DEADLINE_SLICE_MS * 1000 / 2)
-            d->in_time++;
-        else
-            d->late++;
+    if (!watch) {
+        watch = g_source_new(&loop_free_funcs, sizeof(GSource));
+        g_source_set_static_name(watch, "bintana: how free the loop is");
+        g_source_set_priority(watch, G_MININT);
+        g_source_attach(watch, NULL);
     }
-    if (d->in_time * BTA_DEADLINE_SLICE_MS >= ms || d->late >= DEADLINE_LATE_MAX)
-        return false;
-    d->due = now + BTA_DEADLINE_SLICE_MS * 1000;
-    return true;
+    if (!d->waiting) {
+        d->waiting = true;
+        d->from    = loop_free.free;
+        return true;
+    }
+    return loop_free.free - d->from < (gint64)ms * 1000;
 }

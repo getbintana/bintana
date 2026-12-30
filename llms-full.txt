@@ -14554,9 +14554,13 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   and a program busy in stretches with a turn of the loop between them spent it:
   with a `Timeout` of 100 ms and three stretches of 250, five answers of five
   already made were a `Timeout` in `Http` and in `Reach`; with eight of 150, in
-  `Socket` too. Slices of 50 ms, one that is 25 late does not count, and forty late
-  ones end it. **What it does not cover**: stretches about as long as a slice pass
-  for free time -- twenty of 60 ms still lost 3 of 5 in `Http`.
+  `Socket` too. **What is counted is the time the loop slept**, which a source that
+  is never ready reads between its `prepare` and its `check`, plus 10 ms at most of
+  each turn's work. The first version looked every 50 ms and took a look that was
+  on time for a loop that had been free: stretches of 60 ms passed for it, and 3 of
+  5 were lost in `Http` (and, most likely, three checks of CI's Windows the same day).
+  The price is a mute server and a busy program: a `Timeout` of 100 ms in `Http`,
+  0.6 s with the loop free, takes 3.4 s in turns of 60 ms and 8.3 in turns of 150.
 - **A guard that expires is confirmed before it cancels** (`on_http_guard`).
   The guard and the reads it measures are sources of one main loop: a loop the
   program holds past the `Timeout` comes back to an expired guard *and* a block
@@ -19686,7 +19690,7 @@ own says so with `reportsItself`.
 
 `tests/widgets` is 417 tests listed in `TESTS`, and a filter there **selects** rather
 than running a prefix — `./tests/run.sh widgets record` is 201 assertions in a
-few seconds, against 9665 for the whole project. It can select because these tests are
+few seconds, against 9666 for the whole project. It can select because these tests are
 independent: each builds the controls it needs and deletes them again. The two that
 are not say so in the file:
 
