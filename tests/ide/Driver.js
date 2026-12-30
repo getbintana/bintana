@@ -16934,6 +16934,10 @@ function* p_modules(ide) {
         "ModUse.js":    'import { ModParser } from "./ModCsv.js";\n' +      /* 1 */
                         "function modUse() { return new ModParser().Kind + modWithIva(1); }\n",
         "ModBare.js":   "function modBare() { return new ModParser(); }\n",
+        /* One name, this platform's file: `./ModSys.js` is that one. */
+        "ModSys.js":    "\n\nexport class ModSys {}\n",
+        [`ModSys.${Environment.Platform}.js`]: "\nexport class ModSys {}\n",
+        "ModSysUse.js": 'import { ModSys } from "./ModSys.js";\nfunction modSys() { return ModSys; }\n',
         /* A re-export hands on ModCsv's binding: not a third owner. */
         "ModRe.js":     'export { ModParser } from "./ModCsv.js";\n',
         /* Two files of one name, told apart by their folders. */
@@ -16995,6 +16999,12 @@ function* p_modules(ide) {
     check("...and an import is a name in scope where it is written",
           completionScopeNames(Source.Symbols(ide.Editor.Text), 2)
               .some((e) => e.Text === "ModParser" && e.Detail === "import"));
+
+    ide.openInTab("ModSysUse.js");
+    yield* settled(ide);
+    const here = ide.navigator.find("ModSys");
+    eq("...and to this platform's file when there is one, which is what the import loads",
+       here && `${here.file}:${here.line}`, `ModSys.${Environment.Platform}.js:2`);
 
     /* --- a name two modules export, used without an import ------------------- */
 

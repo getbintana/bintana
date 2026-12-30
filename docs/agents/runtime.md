@@ -223,7 +223,11 @@ alternatives for `Foo.js`, chosen in `bta_project.c` when a project or library
 loads and never read if they are for another platform. A plain file is the
 fallback and is skipped when its host variant exists beside it; a `sources` or
 `worker` list may name the logical file or the variants and resolves to the
-host's file once. `bintana check` and the IDE (`ProjectFiles.isActive` and
+host's file once. **An `import` of a path takes the same file**
+(`bta_host_source`): it took the one written, so `./Foo.js` was the common file
+to whoever imported it and the host's to `sources`, two copies of one class in a
+program, and a task had the wrong one. Another platform's file, and a variant
+importing the plain file it stands for, are refused by name. `bintana check` and the IDE (`ProjectFiles.isActive` and
 `Classes.isActiveSource`) read only the host's variant, so an inactive one may
 name globals that do not exist here — which is also why a whole-project check
 across platforms is not something this check can do.

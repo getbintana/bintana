@@ -1296,6 +1296,11 @@ void bta_collect_js(GPtrArray *out, const char *dir, bool root);
 /* The basename without a source's platform tag: `Foo.windows.js` answers
  * `Foo.js`, and anything else its own basename. Free it. */
 char *bta_logical_js_name(const char *path);
+/* The platform a `.js` path names (`Foo.windows.js`), or NULL. */
+const char *bta_js_platform(const char *path);
+/* The file a `.js` path means on this platform (`Foo.<host>.js` when it is beside
+ * it), or NULL for another platform's. Free it. */
+char *bta_host_source(const char *path);
 /* Where a library may be, most specific first; the array owns its paths. */
 void bta_library_candidates(const char *project, GPtrArray *out);
 /* The directory of the first place `name` is, or NULL with `tried` naming the

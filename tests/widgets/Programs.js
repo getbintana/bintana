@@ -5,7 +5,7 @@
  */
 "use strict";
 
-class Programs {
+export class Programs {
 
     /* Two minutes, saying nothing. **Far longer than any run is late**: that
      * nobody waits for it is asked with half of it, so a slow machine and a call

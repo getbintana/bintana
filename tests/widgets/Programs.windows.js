@@ -1,7 +1,7 @@
 /* `Programs.js`, in Windows' words. */
 "use strict";
 
-class Programs {
+export class Programs {
 
     /* `ping` is the `sleep` a machine always has, an echo a second. Behind `cmd`
      * it is silent, and a grandchild that holds the pipe: a job object is what

@@ -13,6 +13,11 @@ one-page answer to *what is new since the release I have*.
 - **An answer that arrived while the program was busy is not a `Timeout`**, even if
   the program was busy several times in a row: `Http`, `Network.Reach`, `Socket` and
   `ServerSocket`.
+- **An `import` takes this platform's file, as `sources` does.** `import { X } from
+  "./Foo.js"` loads `Foo.windows.js` on Windows when it is there; it loaded the plain
+  file. Importing another platform's file by its name is an error, and so is a
+  platform's file that imports the plain one it stands for. `bintana check` says all
+  three.
 - **`Dark` answers the ground, not the state of the control.** A disabled `Button`,
   `Label` or `TextBox`, and one in a window that is not the active one, answered
   `true` on a light desktop. `Painter.Dark` is the same answer.

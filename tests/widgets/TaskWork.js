@@ -7,12 +7,14 @@
  * it, the two refusals, a throw, and a loop that never ends on its own (for
  * Timeout and for Stop).
  *
- * The programs a mode starts arrive in the message (`child`, `slow`): a task
- * loads its own file alone, and `Programs.js` is the window's to choose.
+ * The programs a mode starts are `Programs.js`', imported: a task sees its own
+ * file and what that names, and the import takes this platform's.
  */
 "use strict";
 
-class TaskWork extends Task {
+import { Programs } from "./Programs.js";
+
+export class TaskWork extends Task {
 
     Run(msg) {
         if (msg.mode === "echo")
@@ -391,7 +393,7 @@ class TaskWork extends Task {
             let   said = "";
 
             c.Cancel();
-            try { Exec.Wait(msg.child, c); }
+            try { Exec.Wait(Programs.Long, c); }
             catch (e) { said = e.message; }
             return { said: said };
         }
@@ -409,13 +411,13 @@ class TaskWork extends Task {
          * a Timeout, KillAfter -- can reach it, and it must. */
         if (msg.mode === "block-plain") {
             this.Report({ ready: true });
-            Exec.Wait(msg.child, { Timeout: 0 });
+            Exec.Wait(Programs.Long, { Timeout: 0 });
             return { done: true };
         }
 
         /* A child that would outlive the task unless Stop cancels it. */
         if (msg.mode === "block") {
-            Exec.Wait(msg.child, this.Cancellable);
+            Exec.Wait(Programs.Long, this.Cancellable);
             return { done: true };
         }
 
@@ -432,7 +434,7 @@ class TaskWork extends Task {
                 Load:  () => File.Load(Path.Join(msg.dir, "note")),
                 Info:  () => File.Info(Path.Join(msg.dir, "note")).Size,
                 List:  () => Directory.List(msg.dir).join(","),
-                Exec:  () => Exec.Wait(msg.child).Output.trimEnd(),
+                Exec:  () => Exec.Wait(Programs.Say("wound")).Output.trimEnd(),
                 Given: () => File.Load(Path.Join(msg.dir, "note"), this.Cancellable),
             };
             for (const name of ["Load", "Info", "List", "Exec", "Given"]) {
@@ -445,7 +447,7 @@ class TaskWork extends Task {
 
         /* A question under way when the task is told to stop. */
         if (msg.mode === "open-stop") {
-            const s = Exec.Open(msg.child);
+            const s = Exec.Open(Programs.Long);
             this.Report({ ready: true });
             s.Ask("q", { Timeout: 0 }, this.Cancellable);
             return { done: true };
@@ -458,7 +460,7 @@ class TaskWork extends Task {
         /* A program kept and asked in place, which a task has no other way
          * to do: `Run` answers through the main loop. */
         if (msg.mode === "open") {
-            const s = Exec.Open(msg.child);
+            const s = Exec.Open(Programs.Reader);
             const said = [];
 
             if (Environment.OS !== "Windows")
@@ -467,7 +469,7 @@ class TaskWork extends Task {
             const code = s.Close();
             let stopped = "";
 
-            const slow = Exec.Open(msg.slow);
+            const slow = Exec.Open(Programs.Long);
             try { slow.Ask("q", { Timeout: 300 }); }
             catch (e) { stopped = e.message; }
             return { said: said, code: code, stopped: stopped, running: slow.Running };
@@ -475,7 +477,7 @@ class TaskWork extends Task {
 
         /* The blocking child only: callbacks belong to the main loop. */
         if (msg.mode === "exec") {
-            const r = Exec.Wait(msg.child);
+            const r = Exec.Wait(Programs.Say("hi"));
             let   async = "";
 
             try { Exec.Run(["/bin/true"]); }

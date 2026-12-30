@@ -7486,6 +7486,49 @@ class F extends Form {
         check("...and a file only imported hands its exports to every file",
               r.Output.includes("ONCE 1 deep deep"), r.Output);
 
+        /* A path names a file the way `sources` does: this platform's when there
+         * is one beside it.  Two answers to one name were two copies of a class
+         * in one program, and a task, which sees only what it imports, had the
+         * other platform's. */
+        const host    = Environment.Platform;
+        const foreign = host === "windows" ? "linux" : "windows";
+        const says    = (word) => `Console.WriteLine('READ ${word}');\nexport class P { static get Who() { return '${word}'; } }\n`;
+        const asks    = (path) => main(`import { P as Q } from "${path}";`, "    Console.WriteLine('WHO ' + Q.Who);");
+        const held    = (name) => Exec.Wait([Application.Executable, "check", Path.Join(SCRATCH, "import-" + name)],
+                                            { Timeout: 30000 });
+        r = run("variant", { sources: ["Main.js", "P.js"] }, {
+            "P.js": says("plain"), [`P.${host}.js`]: says("host"), [`P.${foreign}.js`]: "not even JavaScript\n",
+            "Main.js": asks("./P.js"),
+        });
+        check("an import takes this platform's file, as sources does",
+              r.Output.includes("WHO host") && !r.Output.includes("READ plain"), r.Output);
+        eq("...and it is the one sources loads, read once", r.Output.split("READ").length - 1, 1);
+        r = run("variantOnly", { sources: ["Main.js"] }, {
+            [`P.${host}.js`]: says("host"), [`P.${foreign}.js`]: says("foreign"), "Main.js": asks("./P.js"),
+        });
+        check("...with no plain file too", r.Output.includes("WHO host"), r.Output);
+        let c = held("variantOnly");
+        check("...which bintana check does not call a missing file, nor one never loaded",
+              c.ExitCode === 0 && !c.Output.includes("P."), c.Output);
+        r = run("variantForeign", { sources: ["Main.js"] }, {
+            "P.js": says("plain"), [`P.${foreign}.js`]: says("foreign"), "Main.js": asks(`./P.${foreign}.js`),
+        });
+        check("another platform's file is refused by name",
+              r.ExitCode !== 0 && !r.Output.includes("WHO") &&
+              r.Output.includes(`P.${foreign}.js', which is ${foreign}'s file`), r.Output);
+        c = held("variantForeign");
+        check("...and bintana check says it too",
+              c.ExitCode === 1 && c.Output.includes(`P.${foreign}.js", which is ${foreign}'s file`), c.Output);
+        r = run("variantSelf", { sources: ["Main.js"] }, {
+            "P.js": says("plain"), "Main.js": asks("./P.js"),
+            [`P.${host}.js`]: 'import { P as Common } from "./P.js";\nexport class P extends Common {}\n',
+        });
+        check("a platform's file that imports the plain one is told it names itself",
+              r.ExitCode !== 0 && r.Output.includes(`P.${host}.js imports './P.js', which is itself`), r.Output);
+        c = held("variantSelf");
+        check("...and bintana check says that too",
+              c.ExitCode === 1 && c.Output.includes(`import of "./P.js", which is this file`), c.Output);
+
         /* A re-export is the same binding, not a second owner. */
         r = run("reexport", { sources: ["P.js", "R.js", "Main.js"] }, {
             "P.js": "export function withIva(n) { return n * 1.21; }\n",
@@ -41829,7 +41872,7 @@ function Main() {
                       String(r.said).includes("cancel"), r.said);
                 next();
             };
-            t.Start({ mode: "own-token", child: Programs.Long });
+            t.Start({ mode: "own-token" });
         });
 
         steps.push(() => {
@@ -41844,7 +41887,7 @@ function Main() {
                       String(r.async).includes("callbacks"), r.async);
                 next();
             };
-            t.Start({ mode: "exec", child: Programs.Say("hi") });
+            t.Start({ mode: "exec" });
         });
 
         steps.push(() => {
@@ -41860,7 +41903,7 @@ function Main() {
                       r.stopped);
                 next();
             };
-            t.Start({ mode: "open", child: Programs.Reader, slow: Programs.Long });
+            t.Start({ mode: "open" });
         });
 
         /* A `Stop` reaches a question nobody answers: the token it raises ends
@@ -41877,7 +41920,7 @@ function Main() {
                       `${m} after ${watch.Elapsed} ms`);
                 next();
             };
-            t.Start({ mode: "open-stop", child: Programs.Long });
+            t.Start({ mode: "open-stop" });
         });
 
         steps.push(() => {
@@ -41980,7 +42023,7 @@ function Main() {
                 Directory.DeleteTree(Path.Join(SCRATCH, "wind-down"));
                 next();
             };
-            t.Start({ mode: "wind-down", child: Programs.Say("wound"), dir: Path.Join(SCRATCH, "wind-down") });
+            t.Start({ mode: "wind-down", dir: Path.Join(SCRATCH, "wind-down") });
         });
 
         /* **A stop reaches a streaming verb part-way**, between two 64 KB
@@ -42047,7 +42090,7 @@ function Main() {
                       Date.now() - from < 60000, String(Date.now() - from));
                 next();
             };
-            t.Start({ mode: "block-plain", child: Programs.Long }, { Timeout: 1000 });
+            t.Start({ mode: "block-plain" }, { Timeout: 1000 });
         });
         steps.push(() => {
             const t = new TaskWork();
@@ -42062,7 +42105,7 @@ function Main() {
                       Date.now() - from < 60000, String(Date.now() - from));
                 next();
             };
-            t.Start({ mode: "block-plain", child: Programs.Long });
+            t.Start({ mode: "block-plain" });
         });
 
         /* Cancellable is what reaches a native wait: the flag alone cannot. */
@@ -42078,7 +42121,7 @@ function Main() {
                       Date.now() - from < 60000, String(Date.now() - from));
                 next();
             };
-            t.Start({ mode: "block", child: Programs.Long });
+            t.Start({ mode: "block" });
             Timer.After(250, () => t.Stop({ KillAfter: 2000 }));
         });
 

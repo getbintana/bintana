@@ -143,7 +143,8 @@ export class Navigator {
                 parts.push(part);
             }
         }
-        const target = parts.join("/");
+        /* This platform's file when there is one, which is what runs. */
+        const target = ProjectFiles.hostFile(parts.join("/"), this.ide.project);
         if (!File.Exists(Path.Join(this.ide.project, target))) return null;
 
         const syms   = Source.Symbols(this.sourceOf(target));

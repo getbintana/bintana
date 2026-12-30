@@ -347,7 +347,8 @@ int bta_project_has_display(const char *dir)
  * `Foo.<host>.js` exists beside it, the specific file wins and the plain one is
  * not loaded. A `sources` or `worker` list may name either spelling: a variant
  * for another platform is dropped, a logical name resolves to the host's
- * variant when there is one, and a list naming both loads the variant once.
+ * variant when there is one, and a list naming both loads the variant once.  An
+ * `import` of a path is resolved the same way, and refuses another platform's.
  *
  * The tag is the one `Environment.Platform` answers, decided by the build and
  * not by `uname`; a plain file always loads when the system has no tag.
@@ -395,6 +396,12 @@ static const char *platform_js_tag(const char *path, char **logical)
     g_free(stem);
     g_free(base);
     return tag;
+}
+
+/* The platform a `.js` path names, or NULL. */
+const char *bta_js_platform(const char *path)
+{
+    return platform_js_tag(path, NULL);
 }
 
 /* The basename without a platform tag: `Foo.windows.js` answers `Foo.js`,
@@ -457,36 +464,42 @@ static void filter_collected_sources(GPtrArray *out)
     }
 }
 
+/*
+ * The file a written path means on this host: `Foo.<host>.js` for `Foo.js` when
+ * it is there, and the path itself otherwise.  NULL is another platform's.  One
+ * rule for a `sources` list, a `worker` list and an `import`, so one name cannot
+ * be two files in one program.  Free it.
+ */
+char *bta_host_source(const char *path)
+{
+    const char *host      = bta_platform();
+    bool        have_host = host && *host;
+    const char *tag       = platform_js_tag(path, NULL);
+
+    if (tag)
+        return have_host && !strcmp(tag, host) ? g_strdup(path) : NULL;
+
+    char *variant = have_host ? platform_variant_path(path, host) : NULL;
+
+    if (variant && g_file_test(variant, G_FILE_TEST_IS_REGULAR))
+        return variant;
+    g_free(variant);
+    return g_strdup(path);
+}
+
 /* What a `sources` or `worker` list names, resolved for the host and in the
  * same order, duplicates of one resolved path dropped. */
 static void resolve_manifest_sources(GPtrArray *out)
 {
-    const char *host      = bta_platform();
-    bool        have_host = host && *host;
     GPtrArray  *resolved  = g_ptr_array_new_with_free_func(g_free);
     GHashTable *seen      = g_hash_table_new_full(g_str_hash, g_str_equal,
                                                   g_free, NULL);
 
     for (guint i = 0; i < out->len; i++) {
-        const char *path = g_ptr_array_index(out, i);
-        const char *tag  = platform_js_tag(path, NULL);
-        char       *chosen = NULL;
+        char *chosen = bta_host_source(g_ptr_array_index(out, i));
 
-        if (tag) {
-            if (!have_host || strcmp(tag, host))
-                continue;
-            chosen = g_strdup(path);
-        } else {
-            char *variant = have_host ? platform_variant_path(path, host) : NULL;
-
-            if (variant && g_file_test(variant, G_FILE_TEST_IS_REGULAR)) {
-                chosen = variant;
-            } else {
-                g_free(variant);
-                chosen = g_strdup(path);
-            }
-        }
-
+        if (!chosen)
+            continue;
         if (!g_hash_table_contains(seen, chosen)) {
             g_hash_table_add(seen, g_strdup(chosen));
             g_ptr_array_add(resolved, chosen);

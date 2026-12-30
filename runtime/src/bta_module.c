@@ -1236,6 +1236,32 @@ static char *module_normalize(JSContext *ctx, const char *base,
         return NULL;
     }
 
+    /* The file `sources` would load for that name (bta_project.c). */
+    char *chosen = bta_host_source(full);
+    bool  itself = chosen && strcmp(chosen, full) && !strcmp(chosen, base);
+
+    if (!chosen || itself) {
+        char *from = g_path_get_basename(base);
+        char *name = g_path_get_basename(full);
+        if (itself)
+            JS_ThrowReferenceError(ctx, "%s imports '%s', which is itself: that "
+                                   "name is this platform's file, and %s is not "
+                                   "loaded beside it -- what they share goes in "
+                                   "a file of another name", from, spec, name);
+        else
+            JS_ThrowReferenceError(ctx, "%s imports '%s', which is %s's file and "
+                                   "not this platform's -- import the name with "
+                                   "no platform in it", from, spec,
+                                   bta_js_platform(full));
+        g_free(name);
+        g_free(from);
+        g_free(chosen);
+        g_free(full);
+        return NULL;
+    }
+    g_free(full);
+    full = chosen;
+
     if (!g_file_test(full, G_FILE_TEST_IS_REGULAR)) {
         char *from = g_path_get_basename(base);
         JS_ThrowReferenceError(ctx, "%s imports '%s', and there is no such "
