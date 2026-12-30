@@ -33898,12 +33898,16 @@ export class Form1 extends Form {
 
         /* With when each thing happened: a silent 1 is what `Exec` leaves of a
          * child it ended, and whether that was a slow machine or a first
-         * instance that never left is in the times (CI, 2026-12-30). */
+         * instance that never left is in the times (CI, 2026-12-30).
+         *
+         * The Timeout is a net and measures nothing: the tests that start
+         * meanwhile hold this loop, `NoSessionBus` for two PowerShells, and with
+         * 40 s the first was ended before it had been asked to leave. */
         const codes = {}, said = [], from = Date.now();
         const note = (what) => said.push(`${what} at ${Date.now() - from} ms`);
         const run  = (who) => {
             note(`${who} started`);
-            const child = Exec.Run([Application.Executable, proj, who], { Timeout: 40000 },
+            const child = Exec.Run([Application.Executable, proj, who], { Timeout: 180000 },
                                    (line) => { said.push(`${who}: ${line}`); },
                                    (code) => {
                                        codes[who] = code;
@@ -33939,11 +33943,12 @@ export class Form1 extends Form {
                             until("the first is leaving", () => there("closing"), () => {
                                 note("closing seen");
                                 run("late");
-                                until("both have left", () => ended("late") && ended("one"), () => {
+                                waitsFor(() => ended("late") && ended("one"), (left) => {
+                                    check("a first that was asked to leave does", left, told());
                                     check("a run that comes while the first is leaving opens, or is heard",
                                           there("heard-late") || there("opened-late"), told());
                                     eq("...and both exit 0", `${codes.one} ${codes.late}`, "0 0", told());
-                                }, 3000);
+                                }, 1500);
                             }, 3000);
                         }, 3000);
                     }, 3000);
