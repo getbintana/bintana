@@ -13,6 +13,9 @@ one-page answer to *what is new since the release I have*.
 - **An answer that arrived while the program was busy is not a `Timeout`**, even if
   the program was busy several times in a row: `Http`, `Network.Reach`, `Socket` and
   `ServerSocket`.
+- **`Session.Ask` and `ReadLine` keep to their `Timeout` on Windows**, and a raised
+  token or a task's `Stop` ends them at once: they waited for the program to end by
+  itself.
 - **A clip played just after stopping another starts on a machine with one
   processor.** `Video` and `AudioPlayer` could stay with `Playing` true, no picture and
   `Position` 0.

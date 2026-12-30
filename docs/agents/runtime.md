@@ -238,7 +238,11 @@ async reads to the thread-default context when they start -- and `Ask`
 iterates it with `exec_wait_until` until its line, its deadline or its
 token. **A call that fails to finish kills the child** rather than leaving the
 session usable: the protocol is a line asked and a line answered, and a late
-answer would be read as the next question's. stderr is
+answer would be read as the next question's. **It kills before it waits for
+the operation** (`session_await`): on Windows a read under way on a pipe cannot
+be cancelled, so cancelling, waiting and then killing waited for the child --
+an `Ask` with a `Timeout` of 300 ms took the child's 30 s, and a `Stop` the
+same (measured under Wine with 0.5.0; 306 ms since). stderr is
 `G_SUBPROCESS_FLAGS_STDERR_SILENCE`, set on the launcher `exec_launcher` made
 (which pipes or merges it): a stream nobody reads fills and blocks the
 child. The session is a class (`Session`, `exec_session_class_id`, its

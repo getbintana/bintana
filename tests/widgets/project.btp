@@ -10,6 +10,7 @@
     "Gadgets/Stepper.js",
     "FormScope.js",
     "Translated.js",
+    "Programs.js",
     "TaskWork.js",
     "LibraryTask.js",
     "LoadingTask.js",

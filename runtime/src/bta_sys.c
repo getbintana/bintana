@@ -4721,6 +4721,37 @@ static unsigned session_left(gint64 deadline)
 }
 
 /*
+ * Waits for the operation `done` belongs to, up to `deadline` or until `mine` is
+ * raised.  **What did not end is ended by its child's end, and that comes first**:
+ * a read under way on a Windows pipe cannot be cancelled, so waiting for the
+ * cancelled read and killing afterwards waited for the child, thirty seconds for a
+ * `Timeout` of 300 ms.  The operation has finished when this returns, since what it
+ * writes to is the caller's frame.  Answers false when it was cut short, with
+ * `late` saying whether by the deadline or by the token.
+ */
+static bool session_await(ExecSession *s, bool *done, gint64 deadline,
+                          GCancellable *mine, bool *late)
+{
+#ifdef G_OS_WIN32
+    while (!*done && !g_cancellable_is_cancelled(mine) &&
+           (!deadline || g_get_monotonic_time() < deadline)) {
+        g_main_context_iteration(s->priv, FALSE);
+        g_usleep(1000);
+    }
+#else
+    /* The token ends the operation itself here, and wakes the context. */
+    exec_wait_until(s->priv, done, session_left(deadline));
+#endif
+    if (*done)
+        return true;
+    *late = !g_cancellable_is_cancelled(mine);
+    session_kill(s);
+    g_cancellable_cancel(mine);
+    exec_wait_until(s->priv, done, 0);
+    return false;
+}
+
+/*
  * One exchange: `text` written (when not NULL; a newline added when it has
  * none), then a line read (when `read`), within `timeout` ms in all (0 for no
  * deadline) and until `cancel` is raised.  Answers the line as a string, or
@@ -4745,6 +4776,7 @@ static JSValue session_exchange(JSContext *ctx, ExecSession *s, const char *who,
     gulong        link = cancel ? bta_cancellable_link(cancel, mine) : 0;
     gint64        deadline = timeout ? g_get_monotonic_time() + (gint64)timeout * 1000 : 0;
     bool          late = false;
+    bool          whole = true;      /* not cut short */
     GError       *err  = NULL;
     char         *line = NULL;
     char         *sent = NULL;
@@ -4757,28 +4789,21 @@ static JSValue session_exchange(JSContext *ctx, ExecSession *s, const char *who,
 
         g_output_stream_write_all_async(s->in, sent, strlen(sent), G_PRIORITY_DEFAULT,
                                         mine, on_session_written, &w);
-        if (!exec_wait_until(s->priv, &w.done, session_left(deadline))) {
-            late = true;
-            g_cancellable_cancel(mine);
-            exec_wait_until(s->priv, &w.done, 0);
-        }
-        err = w.err;
+        whole = session_await(s, &w.done, deadline, mine, &late);
+        err   = w.err;
     }
-    if (read && !late && !err) {
+    if (read && whole && !err) {
         SessionRead r = { false, NULL, NULL };
 
         g_data_input_stream_read_line_async(s->out, G_PRIORITY_DEFAULT, mine,
                                             on_session_line, &r);
-        if (!exec_wait_until(s->priv, &r.done, session_left(deadline))) {
-            late = true;
-            g_cancellable_cancel(mine);
-            exec_wait_until(s->priv, &r.done, 0);
-        }
-        line = r.line;
-        err  = r.err;
+        whole = session_await(s, &r.done, deadline, mine, &late);
+        line  = r.line;
+        err   = r.err;
     }
-    bool cancelled = !late && err && g_error_matches(err, G_IO_ERROR, G_IO_ERROR_CANCELLED);
-    bool ended_out = read && !late && !err && !line;
+    bool cancelled = !late && (!whole ||
+                               (err && g_error_matches(err, G_IO_ERROR, G_IO_ERROR_CANCELLED)));
+    bool ended_out = read && !late && !cancelled && !err && !line;
 
     if (late || cancelled) {
         s->timed_out = late;

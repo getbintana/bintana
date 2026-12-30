@@ -270,7 +270,7 @@ were due at 60: about half its runs, alone, failed.
 
 **That something does not wait is asked with a wait nobody could mistake.** A
 `sleep 10` cut short and "under 6 s" is a clock against the machine: two sanitized
-runs took 6 and 7. It is two minutes and one now (`TaskWork.LongSleep`): the test
+runs took 6 and 7. It is two minutes and one now (`Programs.Long`): the test
 takes no longer, since nobody waits for it. The same for a program that spins
 until something reaches it: until it is told, never so many turns.
 

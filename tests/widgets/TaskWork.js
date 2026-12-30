@@ -6,25 +6,13 @@
  * testTask -- a round trip, the real `Decimal`, the prelude that came with
  * it, the two refusals, a throw, and a loop that never ends on its own (for
  * Timeout and for Stop).
+ *
+ * The programs a mode starts arrive in the message (`child`, `slow`): a task
+ * loads its own file alone, and `Programs.js` is the window's to choose.
  */
 "use strict";
 
 class TaskWork extends Task {
-
-    /* The two children the modes block on and read, in each platform's words:
-     * `ping` is Windows' `sleep 120` (an echo a second), and the
-     * child's job object is what Stop, Timeout and a token reach. `echo` ends
-     * its line with CRLF there, which the assertions trim. **Far longer than any
-     * run is late**: that nobody waits for it is asked with half of it, so a slow
-     * machine and a call that waits cannot be confused. */
-    static get LongSleep() {
-        return Environment.OS === "Windows" ? ["ping", "-n", "121", "127.0.0.1"]
-                                            : ["/bin/sh", "-c", "sleep 120"];
-    }
-    static say(word) {
-        return Environment.OS === "Windows" ? ["cmd", "/c", `echo ${word}`]
-                                            : ["/bin/sh", "-c", `printf ${word}`];
-    }
 
     Run(msg) {
         if (msg.mode === "echo")
@@ -403,7 +391,7 @@ class TaskWork extends Task {
             let   said = "";
 
             c.Cancel();
-            try { Exec.Wait(TaskWork.LongSleep, c); }
+            try { Exec.Wait(msg.child, c); }
             catch (e) { said = e.message; }
             return { said: said };
         }
@@ -421,13 +409,13 @@ class TaskWork extends Task {
          * a Timeout, KillAfter -- can reach it, and it must. */
         if (msg.mode === "block-plain") {
             this.Report({ ready: true });
-            Exec.Wait(TaskWork.LongSleep, { Timeout: 0 });
+            Exec.Wait(msg.child, { Timeout: 0 });
             return { done: true };
         }
 
         /* A child that would outlive the task unless Stop cancels it. */
         if (msg.mode === "block") {
-            Exec.Wait(TaskWork.LongSleep, this.Cancellable);
+            Exec.Wait(msg.child, this.Cancellable);
             return { done: true };
         }
 
@@ -444,7 +432,7 @@ class TaskWork extends Task {
                 Load:  () => File.Load(Path.Join(msg.dir, "note")),
                 Info:  () => File.Info(Path.Join(msg.dir, "note")).Size,
                 List:  () => Directory.List(msg.dir).join(","),
-                Exec:  () => Exec.Wait(TaskWork.say("wound")).Output.trimEnd(),
+                Exec:  () => Exec.Wait(msg.child).Output.trimEnd(),
                 Given: () => File.Load(Path.Join(msg.dir, "note"), this.Cancellable),
             };
             for (const name of ["Load", "Info", "List", "Exec", "Given"]) {
@@ -455,7 +443,14 @@ class TaskWork extends Task {
             return { done: true };
         }
 
-        /* The blocking child only: callbacks belong to the main loop. */
+        /* A question under way when the task is told to stop. */
+        if (msg.mode === "open-stop") {
+            const s = Exec.Open(msg.child);
+            this.Report({ ready: true });
+            s.Ask("q", { Timeout: 0 }, this.Cancellable);
+            return { done: true };
+        }
+
         /* A worker cannot ask the OS for consent, and says so. */
         if (msg.mode === "privilege")
             return { can: Privilege.CanElevate, type: typeof Privilege.CanElevate };
@@ -463,8 +458,7 @@ class TaskWork extends Task {
         /* A program kept and asked in place, which a task has no other way
          * to do: `Run` answers through the main loop. */
         if (msg.mode === "open") {
-            const s = Exec.Open(Environment.OS === "Windows"
-                                ? ["cmd", "/q", "/k", "prompt $S"] : ["cat"]);
+            const s = Exec.Open(msg.child);
             const said = [];
 
             if (Environment.OS !== "Windows")
@@ -473,17 +467,15 @@ class TaskWork extends Task {
             const code = s.Close();
             let stopped = "";
 
-            /* Silent: `ping` alone prints a line, which is an answer. */
-            const slow = Exec.Open(Environment.OS === "Windows"
-                                   ? ["cmd", "/c", "ping -n 121 127.0.0.1 >nul"]
-                                   : TaskWork.LongSleep);
+            const slow = Exec.Open(msg.slow);
             try { slow.Ask("q", { Timeout: 300 }); }
             catch (e) { stopped = e.message; }
             return { said: said, code: code, stopped: stopped, running: slow.Running };
         }
 
+        /* The blocking child only: callbacks belong to the main loop. */
         if (msg.mode === "exec") {
-            const r = Exec.Wait(TaskWork.say("hi"));
+            const r = Exec.Wait(msg.child);
             let   async = "";
 
             try { Exec.Run(["/bin/true"]); }

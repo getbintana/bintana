@@ -35126,7 +35126,16 @@ class F extends Form {
      */
     testExecOpen() {
         if (Environment.OS === "Windows") {
-            check("Exec.Open is a verb", typeof Exec.Open === "function", typeof Exec.Open);
+            /* A pipe being read cannot be cancelled there, so the program is
+             * ended before the read is waited for: this took the two minutes. */
+            const slow  = Exec.Open(Programs.Long);
+            const watch = new Stopwatch().Start();
+            let late = "";
+            try { slow.Ask("q", { Timeout: 200 }); } catch (e) { late = e.message; }
+            check("a call past its Timeout throws", late.includes("no answer in 200 ms"), late);
+            check("...ends the program", slow.TimedOut && !slow.Running,
+                  `${slow.TimedOut} ${slow.Running}`);
+            check("...and does not wait for it", watch.Elapsed < 60000, watch.Elapsed);
             return;
         }
         const cat = Exec.Open(["cat"]);
@@ -41782,7 +41791,7 @@ function Main() {
                       String(r.said).includes("cancel"), r.said);
                 next();
             };
-            t.Start({ mode: "own-token" });
+            t.Start({ mode: "own-token", child: Programs.Long });
         });
 
         steps.push(() => {
@@ -41797,7 +41806,7 @@ function Main() {
                       String(r.async).includes("callbacks"), r.async);
                 next();
             };
-            t.Start({ mode: "exec" });
+            t.Start({ mode: "exec", child: Programs.Say("hi") });
         });
 
         steps.push(() => {
@@ -41813,7 +41822,24 @@ function Main() {
                       r.stopped);
                 next();
             };
-            t.Start({ mode: "open" });
+            t.Start({ mode: "open", child: Programs.Reader, slow: Programs.Long });
+        });
+
+        /* A `Stop` reaches a question nobody answers: the token it raises ends
+         * the program, on Windows too, where it cannot end the read. */
+        steps.push(() => {
+            const t = new TaskWork();
+            const watch = new Stopwatch();
+
+            t.Progress = () => { watch.Start(); Timer.After(200, () => t.Stop({ KillAfter: 60000 })); };
+            t.Done  = () => fail("a stopped question must not reach Done");
+            t.Error = (m) => {
+                check("a Stop ends a question under way",
+                      String(m).includes("cancelled") && watch.Elapsed < 30000,
+                      `${m} after ${watch.Elapsed} ms`);
+                next();
+            };
+            t.Start({ mode: "open-stop", child: Programs.Long });
         });
 
         steps.push(() => {
@@ -41916,7 +41942,7 @@ function Main() {
                 Directory.DeleteTree(Path.Join(SCRATCH, "wind-down"));
                 next();
             };
-            t.Start({ mode: "wind-down", dir: Path.Join(SCRATCH, "wind-down") });
+            t.Start({ mode: "wind-down", child: Programs.Say("wound"), dir: Path.Join(SCRATCH, "wind-down") });
         });
 
         /* **A stop reaches a streaming verb part-way**, between two 64 KB
@@ -41983,7 +42009,7 @@ function Main() {
                       Date.now() - from < 60000, String(Date.now() - from));
                 next();
             };
-            t.Start({ mode: "block-plain" }, { Timeout: 1000 });
+            t.Start({ mode: "block-plain", child: Programs.Long }, { Timeout: 1000 });
         });
         steps.push(() => {
             const t = new TaskWork();
@@ -41998,7 +42024,7 @@ function Main() {
                       Date.now() - from < 60000, String(Date.now() - from));
                 next();
             };
-            t.Start({ mode: "block-plain" });
+            t.Start({ mode: "block-plain", child: Programs.Long });
         });
 
         /* Cancellable is what reaches a native wait: the flag alone cannot. */
@@ -42014,7 +42040,7 @@ function Main() {
                       Date.now() - from < 60000, String(Date.now() - from));
                 next();
             };
-            t.Start({ mode: "block" });
+            t.Start({ mode: "block", child: Programs.Long });
             Timer.After(250, () => t.Stop({ KillAfter: 2000 }));
         });
 
