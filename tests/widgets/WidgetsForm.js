@@ -38898,18 +38898,30 @@ function Main() {
                 Http.Get(web.Url, { Timeout: 100 }, () => { late.said.push("Http"); },
                          (e) => { late.said.push(`Http ${e.Kind}`); });
             }
+            /* What "already made" means here: one with no deadline near, asked
+             * with the others. CI's Windows lost `Reach` and `Socket` and nothing
+             * said whether the connection had been there to see. */
+            const from = Date.now(), took = [];
+            let turns = 0;
+            const plain = new Socket({ Host: "127.0.0.1", Port: ear.Port, Timeout: 60000 });
+            plain.OnConnected = () => { took.push(`connected at ${Date.now() - from} ms, turn ${turns}`); };
+            plain.OnError = (e) => { took.push(`${e.Kind} at ${Date.now() - from} ms`); };
+            plain.Connect();
             let stretches = times;
             const hold = () => {
+                turns++;
                 const from = Date.now();
                 while (Date.now() - from < ms) { /* the program, busy */ }
                 if (--stretches) Timer.After(0, hold);
             };
             hold();
             until(`seven answers to a program busy ${ms} ms at a time`,
-                  () => late.said.length === 7, () => {
+                  () => late.said.length === 7 && took.length, () => {
                 eq("...none of them timed out", late.said.sort(Locale.Compare).join(),
-                   "Http,Http,Http,Http,Http,Reach,Socket");
+                   "Http,Http,Http,Http,Http,Reach,Socket",
+                   `${ms} ms at a time; one with no deadline ${took[0]}, now ${Date.now() - from} ms`);
                 line.Close();
+                plain.Close();
                 ear.Stop();
                 web.Stop();
                 if (ms === 150) busyIn(60, 20);
