@@ -63,8 +63,11 @@ function assertTrace(name) {
     if (Environment.Get("BTA_TEST_ASSERT_TRACE") === "1") Console.WriteLine(`ASSERT ${name}`);
 }
 
-function eq(name, got, want) {
-    check(name, got === want, `expected ${JSON.stringify(want)}, got ${JSON.stringify(got)}`);
+/* `detail` is what the values alone do not say: a child's output beside its code,
+ * on one line because CI's annotations carry no more. */
+function eq(name, got, want, detail) {
+    check(name, got === want, `expected ${JSON.stringify(want)}, got ${JSON.stringify(got)}` +
+                              (detail ? ` -- ${String(detail).trim().split("\n").join(" | ")}` : ""));
 }
 
 /*
@@ -9191,7 +9194,23 @@ class F extends Form {
 
         eq("a form answers whether it is drawn dark", typeof this.Dark, "boolean");
         eq("and so does every control", typeof b.Dark, "boolean");
-        eq("with the same answer, since it is the same desktop", b.Dark, this.Dark);
+        /* CI's Windows answered two different ones once (2026-12-30), and the
+         * values did not say whether it was the button, the form or a moment. */
+        const seen = () => [["form", this], ["its panel", this.Fixed1], ["button", b]]
+            .map(([what, w]) => `${what} ${w.Dark}`).join(", ") +
+            `, Theme "${Application.Theme}", shown ${Application.CurrentForm() !== null}`;
+        const same = b.Dark === this.Dark;
+        if (same) check("with the same answer, since it is the same desktop", true);
+        else {
+            const first = `${seen()}, waiting: ${[...owing.keys()].join("; ")}`;
+            owe("the ground, half a second later");
+            Timer.After(500, () => {
+                check("with the same answer, since it is the same desktop", false,
+                      `${first} -- half a second later: ${seen()}`);
+                b.Delete();
+                paid("the ground, half a second later");
+            });
+        }
 
         /* A widget in no window has no resolved style and answers white in
          * every theme -- which would be *dark* on the lightest desktop there
@@ -9213,7 +9232,7 @@ class F extends Form {
               !b.EventNames().includes("ThemeChange"),
               b.EventNames().join(","));
 
-        b.Delete();
+        if (same) b.Delete();
     }
 
     /*
@@ -33634,27 +33653,33 @@ export class FileChild extends Form {
          */
         if (Environment.OS === "Windows") {
             let firstExit = null;
+            const from = Date.now(), said = [];
+            const since = () => `at ${Date.now() - from} ms`;
 
-            Exec.Run([Application.Executable, proj], { Timeout: 60000 },
-                     () => {},
-                     (code) => { firstExit = code; });
+            const one = Exec.Run([Application.Executable, proj], { Timeout: 60000 },
+                     (line) => { said.push(line); },
+                     (code) => { firstExit = code; said.push(`(ended ${since()})`); });
 
             until("the first instance came up",
                   () => File.Exists(Path.Join(proj, "started")), () => {
+                said.push(`(started ${since()})`);
                 const second = Exec.Wait(
                     [Application.Executable, proj, "hello", "wor ld"],
                     { Directory: proj, Timeout: 30000 });
 
-                eq("the second run exits 0", second.ExitCode, 0, second.Output);
+                eq("the second run exits 0", second.ExitCode, 0,
+                   `${since()}, timed out ${second.TimedOut}: ${second.Output}`);
 
                 until("and the first heard it and quit",
                       () => firstExit !== null, () => {
-                    eq("the first exits 0", firstExit, 0);
+                    eq("the first exits 0", firstExit, 0,
+                       `timed out ${one.TimedOut}: ${said.join(" | ")}`);
                     check("the handoff was recorded",
                           File.Exists(Path.Join(proj, "second")),
                           "no second file");
                     eq("with the arguments after the project, and the directory it ran in",
-                       File.Load(Path.Join(proj, "second")),
+                       File.Exists(Path.Join(proj, "second"))
+                           ? File.Load(Path.Join(proj, "second")) : "(nothing)",
                        JSON.stringify([["hello", "wor ld"], proj]));
                 }, 15000);
             }, 15000);
