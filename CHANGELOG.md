@@ -13,6 +13,8 @@ one-page answer to *what is new since the release I have*.
 - **An answer that arrived while the program was busy is not a `Timeout`**, even if
   the program was busy several times in a row: `Http`, `Network.Reach`, `Socket` and
   `ServerSocket`.
+- **A context menu set in `MouseDown` shows its last item.** On a `DrawingArea`, a
+  `Label`, an `Image`, an editor or a list it opened 13 pixels short and cut it.
 - **A second run of a `singleInstance` project is not lost on Windows.** Two files
   opened together started two copies, and one's arguments were dropped about half the
   time, with that copy leaving `0`. `OnSecondInstance` hears it once `Form_Open` is
