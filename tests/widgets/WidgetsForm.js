@@ -31396,6 +31396,22 @@ function Main() {
         eq("and writes no design block at all",
            drawn.Serialize(false).design, undefined);
 
+        /* **A value the control refuses is noted nowhere.** The note was left
+         * before the assignment, so the next save wrote the refused value, and
+         * the control did not build from that file. */
+        const pick = host.AddNode({ type: "ComboBox", name: "C1",
+                                    properties: { Items: ["a", "b"] }, design: { Text: "b" } }, true);
+        let refused = "";
+        try { pick.SetDesign("Text", "zz"); } catch (e) { refused = e.message; }
+        eq("a refused design value says so and leaves the one there was",
+           `${refused} | ${pick.DesignValue("Text")} ${pick.Text} ${JSON.stringify(pick.Serialize(false).design)}`,
+           `'zz' is not one of C1's items | b b {"Text":"b"}`);
+        try { drawn.SetDesign("Width", "x"); } catch (e) { refused = e.message; }
+        eq("...and none where there was none",
+           `${refused} | ${drawn.DesignValue("Width")} ${drawn.Serialize(false).design}`,
+           `Width: "x" is not a number | undefined undefined`);
+        pick.Delete();
+
         /* Prose is left alone while designing: a designer that translated would
          * show one language and save another. */
         Locale.Current = "zz";

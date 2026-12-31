@@ -1988,6 +1988,23 @@ export class PropertyGrid {
         this.editTarget = this.target;
     }
 
+    /* An edit the control may refuse, which is said and is no edit: no step
+     * that undoes nothing, no star on the tab, no redo thrown away. */
+    tryEdit(key, assign) {
+        const history = this.designer.history();
+        this.beginEdit(key);
+        try {
+            assign();
+            return true;
+        } catch (e) {
+            Message.Error(`${key}: ${e.message}`);
+            this.closeEdit();
+            this.designer.rewind(history);
+            this.sync();
+            return false;
+        }
+    }
+
     closeEdit() {
         this.editKey    = null;
         this.editTarget = null;
@@ -2074,17 +2091,18 @@ export class PropertyGrid {
     applyDesign(key, value) {
         if (sameJsonValue(value, this.designValue(key) ?? "")) return;
 
-        this.beginEdit(key);
-
-        if (!this.target)                this.designer.setFormDesign(key, value);
-        else if (this.target.__node) {
-            const node = this.target.__node;
-            node.design = node.design || {};
-            if (value === "") delete node.design[key];
-            else              node.design[key] = value;
-        } else {
-            this.target.SetDesign(key, value);
-        }
+        const done = this.tryEdit(key, () => {
+            if (!this.target)                this.designer.setFormDesign(key, value);
+            else if (this.target.__node) {
+                const node = this.target.__node;
+                node.design = node.design || {};
+                if (value === "") delete node.design[key];
+                else              node.design[key] = value;
+            } else {
+                this.target.SetDesign(key, value);
+            }
+        });
+        if (!done) return;
 
         this.sync();
         this.designer.chrome.position();
@@ -2193,14 +2211,7 @@ export class PropertyGrid {
             return;
         }
 
-        this.beginEdit(key);
-        try {
-            this.target[key] = value;
-        } catch (e) {
-            Message.Error(`${key}: ${e.message}`);
-            this.sync();
-            return;
-        }
+        if (!this.tryEdit(key, () => { this.target[key] = value; })) return;
 
         /* A base property of a control subclass was just written to the live
          * control; the node has to say the same or the next save drops it. */

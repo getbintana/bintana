@@ -944,15 +944,17 @@ Widget.prototype.SetDesign = function (name, value) {
     const declared = this.Declared(name);
 
     if (value === undefined || value === "") {
+        this[name] = declared;
         const design = designNotes.get(this);
         if (design) delete design[name];
         if (this.__declared) delete this.__declared[name];
-        this[name] = declared;
         return this;
     }
 
-    noteBag(designNotes, this)[name] = value;
+    /* Assigned first: a value the control refuses throws here, and one noted
+     * already would be written by the next save. */
     this[name]                       = value;
+    noteBag(designNotes, this)[name] = value;
     declaredNotes(this)[name]        = [declared, value];
     return this;
 };

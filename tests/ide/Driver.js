@@ -2445,6 +2445,24 @@ function* p_undomemory(ide) {
     d.redo();
     eq("...and a redo brings it back", `${design()} ${d.dirty}`, '{"Text":"Sample"} true');
     d.undo();
+
+    /* A value the control refuses is said, and is no edit: it left a step that
+     * undid nothing, and a design value threw out of the grid. */
+    const said = [], error = Message.Error;
+    d.setSelection([d.allControls()[0]]);
+    d.dirty = false;
+    const steps = d.undoStack.length;
+    Message.Error = (...args) => { said.push(Locale.Text(...args)); };
+    try {
+        d.grid.applyDesign("Padding", "zz");
+        d.grid.editors.Padding.Text = "zz";
+        d.grid.applyEditor("Padding");
+    } catch (e) { said.push(`THROWN ${e.message}`); } finally { Message.Error = error; }
+    check("a value the control refuses is said, as a design value or its own",
+          said.length === 2 && said.every((s) => s.startsWith("Padding: ")), JSON.stringify(said));
+    eq("...and is not an edit",
+       `${d.undoStack.length - steps} ${d.dirty} ${JSON.stringify(d.selected.Serialize().design)}`, "0 false undefined");
+
     d.rewind(was);
     d.setSelection(d.allControls().filter((c) => chosen.some((o) => o.Name === c.Name)));
 }

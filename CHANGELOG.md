@@ -29,6 +29,10 @@ one-page answer to *what is new since the release I have*.
   button inside a nameless `Panel` ran no handler. Now it is `Separator1`, its class and
   the first number free, which is what the IDE writes when it opens the file; `bintana
   check` still warns, since another control can move the number.
+- **A value a control refuses is not saved as its design value.** `SetDesign` threw and
+  had noted it already, so the next save wrote it and the control did not build from
+  that file. In the property grid a refused value, of either kind, is said and leaves
+  no undo step.
 - **`Namespace()` is gone, and a class goes by its own name.** `Gadgets.Stepper = class
   Stepper` is `export class Stepper`; two of one name are told apart by `import`. A
   `.form`, `startup` or `Widget.New` that names a class with a dot is refused, by the
