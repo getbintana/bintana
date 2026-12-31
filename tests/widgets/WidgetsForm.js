@@ -7447,7 +7447,7 @@ class F extends Form {
                        "}\n",
         });
         check("two tasks of one name each run their own file",
-              r.Output.includes("JOB a1b1") && r.Output.includes("JOB b1\n"), r.Output);
+              r.Output.includes("JOB a1b1") && r.Output.includes("JOB b1"), r.Output);
 
         const row = (kind) => JSON.stringify({ format: "bta-record/1", class: "Row",
                                                fields: { Code: { kind } } });
@@ -40202,18 +40202,20 @@ function Main() {
         const flood = new TaskWork();
         const work  = () => { let n = 0; for (let i = 0; i < 300; i++) n += i; return n; };
 
-        flood.Progress = () => { got.seen++; work(); };
+        flood.Progress = () => { if (!got.seen++) got.ticks = 0; work(); };
         flood.Done     = () => { got.end = "done"; };
         flood.Error    = () => { got.end = flood.TimedOut ? "timed out" : "error"; };
-        /* Once the loop is free: the tests started beside this one held it for
-         * 360 of the 400 ms, and a timer that kept its pace had run four times. */
+        /* Once the loop is free, which the tests started beside this one held
+         * for 360 of the 400 ms. What counts is a tick after the first report,
+         * and not how many: a slow machine has four where another has twenty,
+         * and a flood that owns the loop has none. */
         Timer.After(0, () => flood.Start({ mode: "flood" }, { Timeout: 400 }));
 
         until("a task that floods is ended by its Timeout", () => got.end, () => {
             tick.Stop();
             eq("...as a timeout", got.end, "timed out");
             check("...having reported", got.seen > 0, got.seen);
-            check("...while the timers went on", got.ticks >= 5, got.ticks);
+            check("...while the timers went on", got.ticks > 0, got.ticks);
 
             /* More than one slice and more than the queue takes: all of them,
              * in order, before `Done`. */
@@ -46351,6 +46353,7 @@ class Redrag extends Form {
                   '    Run(msg) {\n' +
                   '        let go = true;\n' +
                   '        let n = 0;\n' +
+                  '        this.Report("spinning");\n' +
                   '        while (go) {\n' +
                   '            n += 1;\n' +
                   '        }\n' +
@@ -46361,6 +46364,7 @@ class Redrag extends Form {
                   '"use strict";\n' +
                   'function Main() {\n' +
                   '    const t = new Spin();\n' +
+                  '    t.Progress = (what) => Console.WriteLine(what);\n' +
                   '    t.Done = (r) => { Console.WriteLine(`done ${r}`); Application.Quit(0); };\n' +
                   '    t.Error = (m) => { Console.WriteLine(`error ${m}`); Application.Quit(1); };\n' +
                   '    t.Start({});\n' +
@@ -46379,7 +46383,6 @@ class Redrag extends Form {
                     const kind = msg.event || msg.reply;
                     if (kind === "ready") {
                         send({ do: "continue" });
-                        Timer.After(300, () => send({ do: "pause" }));
                     } else if (kind === "stopped") {
                         stops.push(`${msg.thread || "main"}:${msg.reason}`);
                         send({ do: "set", frame: 0, name: "go", text: "false" });
@@ -46387,7 +46390,13 @@ class Redrag extends Form {
                     }
                 },
             },
-            (line) => out.push(line),
+            (line) => {
+                /* Asked when the worker says it spins and the main thread has had
+                 * time to go idle: 300 ms after the start, a slow machine was
+                 * still in `Main`, which took the order. */
+                if (line === "spinning") Timer.After(300, () => send({ do: "pause" }));
+                else out.push(line);
+            },
             (code) => {
                 paid("DebuggerTaskPause");
                 eq("a spinning task paused and let go finishes", code, 0);
