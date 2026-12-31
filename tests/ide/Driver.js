@@ -9480,13 +9480,13 @@ function* p_nested(ide) {
      * gets is the window less the project's tree and the tab's two panels, and
      * since those became the tab's own a window at the IDE's declared 1100
      * leaves 281 -- less than this 360 form, so the board scrolled and every
-     * assertion below about the room around it failed -- in a run that
-     * inherited a wider window from the last session it passed, which is how it
-     * stayed red unnoticed. The room is set here, and put back after the save.
+     * assertion below about the room around it failed. **The tree is folded, and
+     * the window is not widened**: it was, to 1260, and Windows keeps a window
+     * inside its screen, which on the CI runner is narrower than that
+     * (2026-12-31). It is brought back after the save.
      */
-    const boardWas = { w: ide.Width, h: ide.Height };
-    ide.Resize(1260, ide.Height);
-    yield* until(() => ide.CanvasScroll.Bounds().Width > 400);
+    ide.foldSide();
+    yield* until(() => ide.CanvasScroll.Bounds().Width > 360);
     yield* settled(ide);   // GTK has to have laid it out
 
     eq("the declared size comes from the form node",
@@ -9552,7 +9552,7 @@ function* p_nested(ide) {
     ide.save();
     eq("and the size is what gets written",
        JSON.parse(File.Load(Path.Join(TMP, "Anidado.form"))).properties.Width, 360);
-    ide.Resize(boardWas.w, boardWas.h);
+    ide.unfoldSide();
     yield* settled(ide);
 
     /* --- distributing --------------------------------------------------------- */
@@ -9847,16 +9847,16 @@ function* p_projects(ide) {
 
     /* --- the new-project dialog ------------------------------------------- */
     let asked = null;
-    const np = NewProjectForm.ask("/tmp", (info) => { asked = info; });
+    const np = NewProjectForm.ask(TEMP, (info) => { asked = info; });
 
-    eq("it opens on the base folder it was given", np.TxtBase.Text, "/tmp");
+    eq("it opens on the base folder it was given", np.TxtBase.Text, TEMP);
     eq("with a folder icon inside the field", np.TxtBase.Icon, "folder-open");
     eq("and nothing to create yet", np.BtnCreate.Enabled, false);
 
     np.TxtName.Text = "MiApp";
     /* Showing the path before accepting avoids finding it out afterwards. */
     check("it spells out the path it will create",
-          np.LblHint.Text.includes(Path.Join("/tmp", "MiApp")), np.LblHint.Text);
+          np.LblHint.Text.includes(Path.Join(TEMP, "MiApp")), np.LblHint.Text);
     eq("and now there is something to create", np.BtnCreate.Enabled, true);
 
     /*
@@ -9914,14 +9914,14 @@ function* p_projects(ide) {
     np.BtnCreate_Click();
     eq("so is a base folder that is not there", asked, null);
 
-    np.TxtBase.Text = "/tmp";
+    np.TxtBase.Text = TEMP;
     np.TxtDesc.Text = "  a test  ";
     np.TxtId.Text   = "io.github.getbintana.MiApp";
     np.BtnCreate_Click();
 
     check("accepting answers with what was filled in", asked !== null);
     eq("the name", asked.name, "MiApp");
-    eq("the base", asked.base, "/tmp");
+    eq("the base", asked.base, TEMP);
     eq("and the description, trimmed", asked.description, "a test");
     eq("and which kind of project it is", asked.console, false);
     eq("and the application id it was given", asked.id,
@@ -9930,7 +9930,7 @@ function* p_projects(ide) {
     /* And the kind travels with the rest: the dialog is what asks, and creating
      * is what obeys. */
     asked = null;
-    const np2 = NewProjectForm.ask("/tmp", (info) => { asked = info; });
+    const np2 = NewProjectForm.ask(TEMP, (info) => { asked = info; });
     np2.TxtName.Text = "MiHerramienta";
     np2.CmbKind.Text = "a function";
     np2.BtnCreate_Click();
@@ -9972,7 +9972,7 @@ function* p_projects(ide) {
     asked = null;
     const realIdError = Message.Error;
     const idSaid = [];
-    const npId = NewProjectForm.ask("/tmp", (info) => { asked = info; });
+    const npId = NewProjectForm.ask(TEMP, (info) => { asked = info; });
     try {
         Message.Error = (...args) => { idSaid.push(Locale.Text(...args)); };
 
