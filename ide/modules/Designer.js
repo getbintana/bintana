@@ -3690,10 +3690,7 @@ export class Designer {
      * carries handlers along.
      */
     uniqueName(type, claimed = []) {
-        /* After the class, not the namespace: a control's name is a JS
-         * identifier -- its handlers are Name_Event methods -- and
-         * "Partes.Chip1" is not one. */
-        const stem  = type.split(".").pop();
+        const stem = type;
 
         /* `claimed` is what a paste has already promised to the nodes it has not
          * built yet: they are not in the tree, so asking the tree alone would

@@ -39,7 +39,7 @@
  * runs here -- so it publishes that object itself and evaluates `forms.js`
  * alone. The names that matter to a class's metadata are the reflection
  * (`defineProperty`, `prototypeOf`, `ownNames`, `ownDescriptor`, `objectProto`,
- * `hasOwn`), the namespace list `Widget.TypeName` reads, and the three
+ * `hasOwn`), and the three
  * comparisons the serialiser's functions mention but this host never calls.
  * **Keep the keys in step with rad.js's `__prelude__`**: forms.js destructures
  * them, and one missing here is `undefined` there -- a metadata build that
@@ -54,7 +54,6 @@ static const char meta_prelude_shim[] =
     "    ownDescriptor:  Object.getOwnPropertyDescriptor,\n"
     "    objectProto:    Object.prototype,\n"
     "    hasOwn:         Object.prototype.hasOwnProperty,\n"
-    "    namespaces:     [],\n"
     "    defaultsFor()      { return {}; },\n"
     "    sameValue(a, b)    { return a === b; },\n"
     "    savableValue()     { return true; },\n"

@@ -18,7 +18,7 @@ Renaming is the wrong tool here **by design**, not by taste:
 - Events dispatch by name: `BtnSave_Click` is looked up on the form from
   `widget.Name`. Rename the handler and the button silently calls nobody.
 - `Widget.New("Stepper")`, `"type": "Stepper"` nodes in the `.form`,
-  `startup: "MainForm"`, `Namespace("Ventas")` — all resolve by name at load.
+  `startup: "MainForm"` — all resolve by name at load.
   A renamer cannot tell which strings are live names and which are not.
 - Even a locals-only obfuscator buys little: the business logic lives in class
   names, handlers and properties that are contract with the `.form` and the C,
@@ -83,7 +83,7 @@ sentence rather than running empty.
 
 Keeping the `.form` and `project.btp` names unchanged means `index_forms`
 (`bta_form.c`, suffix match on `.form`) and the whole `form_path` /
-namespace / ambiguity logic need no changes: the loader sniffs the magic
+ambiguity logic need no changes: the loader sniffs the magic
 first line and decodes before parsing. No compression in v1 (`.jsc` and forms
 are kilobytes; icons dominate); no new dependencies — a minimal ustar writer
 and reader in C (~100 lines each, regular files only, no symlinks/sparse),

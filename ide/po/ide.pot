@@ -3425,11 +3425,7 @@ msgstr[1] ""
 
 #: modules/Classes.js:343
 msgid ""
-"Warning: {0} are all {1}; the runtime cannot tell which one to load\n"
-msgstr ""
-
-#: modules/Classes.js:364
-msgid "Put the class in {0}, like the others here"
+"Warning: {0} are all {1}; a .form cannot say which one it means\n"
 msgstr ""
 
 #: modules/ControlPort.js:108
@@ -3947,6 +3943,10 @@ msgstr ""
 #: modules/FormFiles.js:559
 msgid ""
 "Renamed {0} to {1} in {2}\n"
+msgstr ""
+
+#: modules/FormFiles.js:505
+msgid "{0} still place {1}, which another file declares\n"
 msgstr ""
 
 #: modules/FormFiles.js:652

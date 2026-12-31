@@ -3496,12 +3496,8 @@ msgstr[0] "Comprobación: {0} hallazgo\n"
 msgstr[1] "Comprobación: {0} hallazgos\n"
 
 #: modules/Classes.js:343
-msgid "Warning: {0} are all {1}; the runtime cannot tell which one to load\n"
-msgstr "Atención: {0} son todos {1}; el runtime no puede saber cuál cargar\n"
-
-#: modules/Classes.js:364
-msgid "Put the class in {0}, like the others here"
-msgstr "Poner la clase en {0}, como las demás de acá"
+msgid "Warning: {0} are all {1}; a .form cannot say which one it means\n"
+msgstr "Atención: {0} son todos {1}; un .form no puede decir cuál es\n"
 
 #: modules/ControlPort.js:108
 msgid ""
@@ -4030,6 +4026,10 @@ msgstr "Nombre nuevo (una carpeta lo mueve):"
 #: modules/FormFiles.js:559
 msgid "Renamed {0} to {1} in {2}\n"
 msgstr "Renombrado {0} a {1} en {2}\n"
+
+#: modules/FormFiles.js:505
+msgid "{0} still place {1}, which another file declares\n"
+msgstr "{0} siguen usando {1}, que declara otro archivo\n"
 
 #: modules/FormFiles.js:652
 msgid "Careful: {0} still name {1}\n"

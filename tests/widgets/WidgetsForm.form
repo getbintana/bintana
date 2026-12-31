@@ -79,7 +79,7 @@
       }
     },
     {
-      "type": "Gadgets.Stepper",
+      "type": "Counter",
       "name": "Gad1",
       "properties": {
         "X": 200,

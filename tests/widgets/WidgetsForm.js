@@ -844,7 +844,7 @@ const TESTS = [
     "Toggle", "Switch", "Progress", "Slider", "DecimalBox", "DecimalBoxShown", "SpinEnter", "Date", "Calendar", "Drawing", "PrintPreview", "Pdf", "Metrics", "Library", "Plugin", "ListMulti", "MenuState", "MenuVisible", "MenuWhole", "HandlerRemakes",
     "RowList", "RowFilter", "ListOnly", "ListFurniture", "Reveal", "PropertyOptions", "CssNode", "TabAction", "Popover", "Image", "Switcher", "SwitcherHeir", "PainterStaysAlive", "Reorder", "Aspect",
     "Removal", "AddMoves", "NumericSetters", "MissingArgs", "StrictArgs",
-    "Caption", "LabelWrap", "LabelEllipsize", "LabelAlignment", "EnumCase", "PropertyTypes", "ChildRefs", "DragDrop", "Errors", "Component", "Namespace", "FormScope",
+    "Caption", "LabelWrap", "LabelEllipsize", "LabelAlignment", "EnumCase", "PropertyTypes", "ChildRefs", "DragDrop", "Errors", "Component", "DottedName", "FormScope",
     "CuratedLanguage", "RenamedProperties", "OptionsDeclared", "OptionsRefused", "ReferenceHint", "NotAFunction", "LongAppend", "StringSearch", "StyleSameValue", "StyleIsLocal", "StyleNoAccumulation", "Dictionary", "Csv", "Regex", "Bytes", "Hash", "Cipher", "Random", "Gzip", "Zlib", "Zip", "ZipWrite", "ZipOptionsRunCode", "Screen", "JsonFiles", "XmlFiles", "XmlWrite", "XmlNamespaces", "XmlRecord", "XmlOrder", "XmlSchema", "Keyring", "Log", "Privilege", "Apply", "TimerShorthand", "Terminal", "Console",
     "Settings", "Parts", "OnEveryEvent", "ModelReopens", "PartSurface", "Timer", "ArgumentRefusals", "Icons", "Font", "Style", "Radius", "Padding", "Shadow", "StyleRule",
     "Toast",
@@ -7410,6 +7410,26 @@ class F extends Form {
         });
         check("...and one built in code does not take the other's",
               r.Output.includes("PART a none") && r.Output.includes("PART b b"), r.Output);
+
+        /* A method's bare names are the controls of its own form, too. */
+        const named = (who) => JSON.stringify({ format: "bintana-form/1", class: "Part",
+            properties: { Width: 60, Height: 30 },
+            children: [{ type: "Label", name: "Tag" + who,
+                         properties: { X: 0, Y: 0, Width: 50, Height: 20, Text: who } }] });
+        const reads = (who) => `export class Part extends Component { Own() { return Tag${who}.Text; } }\n`;
+        r = run("scopeBeside", { startup: "F", sources: ["F.js"] }, {
+            "F.js": 'import { Part as One } from "./deep/a/Part.js";\nimport { Part as Two } from "./b/Part.js";\n' +
+                    "export class F extends Form {\n" +
+                    "    Form_Open() {\n" +
+                    "        Console.WriteLine(`OWN ${new One().Own()} ${new Two().Own()}`);\n" +
+                    "        Application.Quit(0);\n" +
+                    "    }\n" +
+                    "}\n",
+            "F.form": window,
+            "deep/a/Part.js": reads("A"), "deep/a/Part.form": named("A"),
+            "b/Part.js": reads("B"),      "b/Part.form": named("B"),
+        });
+        check("the names in scope of each are its own form's", r.Output.includes("OWN A B"), r.Output);
 
         r = run("taskBeside", { main: "Main", sources: ["Main.js"] }, {
             "a/Job.js": 'import { Job as Other } from "../b/Job.js";\n' +
@@ -21067,7 +21087,7 @@ wait $child; echo "child=$?"
 
         /* Inherited statics are read as the parent's, at the parent's step: a
          * class that declares nothing adds nothing of its own. */
-        const quiet = new Gadgets.Stepper();
+        const quiet = new Counter();
         eq("a component that declares no events publishes what it inherits",
            quiet.EventNames()[0], "MouseDown");
         eq("and no prose of its own", JSON.stringify(quiet.TextProperties()),
@@ -21086,81 +21106,64 @@ wait $child; echo "child=$?"
         step.Value = 5;   /* what the round-trip assertions expect */
     }
 
-    /* --- namespaces ----------------------------------------------------------
+    /* --- a class goes by its own name -----------------------------------------
      *
-     * Gadgets/Stepper.js declares `Gadgets.Stepper`, which shares its short name
-     * with the Stepper at the project root and is a different class entirely.
-     * That is the whole point: without namespaces the second one could not
-     * exist, because a .form names a type and there would be no way to say
-     * which of the two it means.
+     * Whatever folder its file is in, and with no dot: `Gadgets/Counter.js`
+     * declares `Counter`, and `Gadgets.Counter` is refused saying what to write.
      */
-    testNamespace() {
+    testDottedName() {
         const plain = this.Step1;
         const gad   = this.Gad1;
 
-        /* Two classes, not one used twice. */
-        check("a namespace is an object on globalThis", typeof Gadgets === "object");
-        check("holding the class", Gadgets.Stepper === gad.constructor);
-        check("which is not the one at the root", gad.constructor !== plain.constructor);
-        eq("though both are called Stepper", gad.constructor.name, plain.constructor.name);
-
-        /* Each loaded its own .form, which is what the bare/qualified split
-         * buys: the root file for the bare name, the folder's for the other. */
-        eq("the root class got the root .form", plain.Children.length, 3);
-        eq("and the namespaced one got its own", gad.Children.length, 2);
+        eq("a class in a folder got the .form beside it", gad.Children.length, 2);
         eq("with its own children", gad.Bump.Text, "bump");
-
-        /* Its own setter ran: this one counts by tens. */
-        eq("a property from the file reached the right class", gad.Value, 3);
-        eq("through its own accessor", gad.Shown.Text, "30");
-        eq("without disturbing the other", plain.Shown.Text, "5");
-
+        eq("a property from the file reached its accessor", gad.Shown.Text, "30");
         gad.Bump_Click();
-        eq("its own handler works", gad.Value, 4);
-        eq("and Emit still arrives by control name", this.gadSaid, 4);
+        eq("its handler works", gad.Value, 4);
+        eq("and Emit arrives by control name", this.gadSaid, 4);
 
-        /* The name it goes by in a .form -- which a constructor cannot answer
-         * on its own, since the class expression was named before the
-         * assignment that put it in the namespace. */
-        eq("TypeName qualifies a class in a namespace",
-           Widget.TypeName(Gadgets.Stepper), "Gadgets.Stepper");
-        eq("and leaves a class in none alone",
-           Widget.TypeName(plain.constructor), "Stepper");
-        eq("a runtime class is itself", Widget.TypeName(Button), "Button");
-
-        /* Serialised by that name, so what the designer writes loads back. */
+        eq("TypeName is the class's name", Widget.TypeName(plain.constructor), "Stepper");
+        eq("a runtime class's too", Widget.TypeName(Button), "Button");
+        eq("and nothing for what has none", Widget.TypeName(null), "");
         const node = gad.Serialize();
-        eq("a component serialises under its qualified type", node.type, "Gadgets.Stepper");
-        eq("and the bare one under its bare type", plain.Serialize().type, "Stepper");
+        eq("a component serialises under it", node.type, "Counter");
 
-        /*
-         * Defaults are per class and not per name.  Both declare a Width in
-         * their own .form -- 180 and 140 -- so each has to be compared against
-         * its own bare instance; sharing one by name would make one of the two
-         * write a Width it never changed.
-         */
+        /* Defaults are per class and not per name: two called `Twin` start at
+         * different widths, and each is compared against its own. */
+        const make = (width) => {
+            class Twin extends Component { constructor() { super(); this.Width = width; } }
+            return new Twin();
+        };
         check("a value equal to its own default is left out",
               !("Width" in node.properties), JSON.stringify(node.properties));
-        check("for the other class too",
-              !("Width" in plain.Serialize().properties),
-              JSON.stringify(plain.Serialize().properties));
+        for (const twin of [make(180), make(140)]) {
+            check("for each of two classes of one name",
+                  !("Width" in twin.Serialize().properties),
+                  JSON.stringify(twin.Serialize().properties));
+            twin.Delete();
+        }
 
-        /* Built by name, which is what the .form loader and the designer do. */
-        const made = Widget.New("Gadgets.Stepper");
+        const made = Widget.New("Counter");
         this.Fixed1.Add(made);
         made.Value = 7;
-        eq("Widget.New takes a qualified name", made.Shown.Text, "70");
-        check("and builds the right class", made.constructor === Gadgets.Stepper);
+        eq("Widget.New takes the name", made.Shown.Text, "70");
+        check("and builds the class", made.constructor === gad.constructor);
         made.Delete();
 
-        /* Declaring a namespace twice is not a reset: it is how every file of a
-         * folder says which one it belongs to. */
-        const again = Namespace("Gadgets");
-        check("Namespace returns the object", again === Gadgets);
-        check("and does not clear it", Gadgets.Stepper !== undefined);
+        eq("a name with a dot is refused, saying what to write",
+           refusal(() => Widget.New("Gadgets.Counter")),
+           "'Gadgets.Counter' is not a class name: a class goes by its own name, with no dot; write 'Counter'");
+        check("it is not available either", !Widget.Available("Gadgets.Counter"));
+        eq("and one that ends in nothing is no name at all",
+           refusal(() => Widget.New("Gadgets.")), "'Gadgets.' is not a valid class name");
+        check("asking what the runtime's own nested object holds still walks to it",
+              Widget.Members("Desktop.Entries").some((m) => m.Name === "Installed"),
+              JSON.stringify(Widget.Members("Desktop.Entries").map((m) => m.Name)));
 
-        throws("a namespace has to be nameable", () => Namespace("no-dashes"));
-        throws("an empty segment is refused", () => Namespace("A..B"));
+        eq("Namespace is gone", typeof this.globalNamed("Namespace"), "undefined");
+        check("and its row says what to write",
+              Runtime.Replacements().Namespace.startsWith("export on the class"),
+              Runtime.Replacements().Namespace);
     }
 
     /* --- JSON files, without the ceremony -----------------------------------
@@ -23292,9 +23295,9 @@ wait $child; echo "child=$?"
          * red, which is the moment somebody would otherwise ship a sentence
          * pointing at nothing. */
         check("every word the table points at is a name this runtime has",
-              ["Application", "Namespace", "Regex", "Timer", "Stopwatch",
+              ["Application", "Regex", "Timer", "Stopwatch",
                "Dictionary"].every((n) => installed.includes(n)),
-              JSON.stringify(["Application", "Namespace", "Regex", "Timer",
+              JSON.stringify(["Application", "Regex", "Timer",
                               "Stopwatch", "Dictionary"]
                   .filter((n) => !installed.includes(n))));
 
@@ -23447,7 +23450,7 @@ wait $child; echo "child=$?"
          */
         eq("the engine accepts an accented identifier",
            Source.Check("class Peón { }"), null);
-        eq("...and so does a namespaced one",
+        eq("...in a constant too",
            Source.Check("const año = 1;"), null);
         throws("but Widget.New refuses a class name it cannot spell",
                () => Widget.New("Peón"));
@@ -23576,11 +23579,8 @@ wait $child; echo "child=$?"
         const counted = [...(function* () { yield 1; yield 2; })()];
         eq("generators still work", counted.join(","), "1,2");
 
-        /* The back door to everything at once.  Namespace() is how a project
-         * publishes here, and it still works because rad.js captured the object
-         * before the name went away. */
+        /* The back door to everything at once: a project publishes by `export`. */
         eq("globalThis is not part of the language", typeof globalThis, "undefined");
-        check("but a namespace still publishes", typeof Gadgets === "object");
 
         /*
          * **`RegExp` went the way `setInterval` did, and the engine did not.**
@@ -23606,7 +23606,7 @@ wait $child; echo "child=$?"
 
         /* What the language is made of, and what it would be absurd without. */
         for (const kept of ["JSON", "Regex", "Dictionary", "Map", "Set", "Date", "Math",
-                            "Namespace", "Widget", "Settings", "Timer", "Logger"]) {
+                            "Widget", "Settings", "Timer", "Logger"]) {
             check(`${kept} is there`, typeof this.globalNamed(kept) !== "undefined");
         }
 
@@ -24004,7 +24004,7 @@ wait $child; echo "child=$?"
         case "encodeURI":   return typeof encodeURI   === "undefined" ? undefined : encodeURI;
         case "decodeURI":   return typeof decodeURI   === "undefined" ? undefined : decodeURI;
         case "Logger":      return Logger;
-        case "Namespace":   return Namespace;
+        case "Namespace":   return typeof Namespace === "undefined" ? undefined : Namespace;
         case "Widget":      return Widget;
         case "Settings":    return Settings;
         case "Timer":       return Timer;
@@ -30056,7 +30056,7 @@ function Main() {
         /* A class of the project's own is JavaScript, and JavaScript this
          * runtime can always run. */
         check("a component of the project is available too",
-              Widget.Available("Gadgets.Stepper"));
+              Widget.Available("Counter"));
 
         /* And a name that is nothing at all answers rather than throwing: what
          * a caller does with the answer is skip a button, and wrapping that in
@@ -30250,11 +30250,10 @@ function Main() {
            (() => { try { Widget.Members("NoSuchThingHere"); return ""; }
                     catch (e) { return e.message; } })(),
            "Members: 'NoSuchThingHere' is not a class");
-        /* A qualified name walks an object, and an object that is not there
-         * walked to `undefined` and answered `[]` -- which `bintana check`
-         * took for a class, so the graphical check refused a namespaced
-         * component's `.form` that the console check passed. */
-        eq("and a qualified name whose namespace is nothing, the same way",
+        /* A name with a dot walks an object, and one that is not there walked to
+         * `undefined` and answered `[]` -- which `bintana check` took for a
+         * class. */
+        eq("and a dotted name whose first step is nothing, the same way",
            (() => { try { Widget.Members("NoSuchSpace.Thing"); return ""; }
                     catch (e) { return e.message; } })(),
            "Members: 'NoSuchSpace.Thing' is not a class");
@@ -30692,25 +30691,20 @@ function Main() {
               Widget.EventNames("Container").includes("MouseDown"),
               JSON.stringify(Widget.PropertyNames("Widget").slice(0, 5)));
 
-        /* A class of the project, resolved by the name a .form would use --
-         * qualified, because the two Steppers share a short name. */
-        const stepper = new Gadgets.Stepper();
+        /* A class of the project, resolved by the name a .form would use. */
+        const counter = new Counter();
         check("a component's class answers too",
-              sameJson(Widget.EventNames("Gadgets.Stepper"), stepper.EventNames()));
+              sameJson(Widget.EventNames("Counter"), counter.EventNames()));
         check("...and its declared prose",
-              sameJson(Widget.TextProperties("Gadgets.Stepper"),
-                       stepper.TextProperties()));
-        eq("...and a member of its class",
-           Widget.Member("Gadgets.Stepper", "Value"), "Property");
-        stepper.Delete();
+              sameJson(Widget.TextProperties("Counter"), counter.TextProperties()));
+        eq("...and a member of its class", Widget.Member("Counter", "Value"), "Property");
+        counter.Delete();
 
-        /* The root Stepper declares the statics; the namespaced one does not,
-         * and they are different classes. */
-        eq("the root Stepper's own event is first",
-           Widget.EventNames("Stepper")[0], "Change");
-        check("the two Steppers answer differently",
-              Widget.EventNames("Gadgets.Stepper")[0] !== "Change",
-              JSON.stringify(Widget.EventNames("Gadgets.Stepper").slice(0, 2)));
+        /* `Stepper` declares the statics and `Counter` does not. */
+        eq("a component's own event is first", Widget.EventNames("Stepper")[0], "Change");
+        check("one that declares none has no such event",
+              Widget.EventNames("Counter")[0] !== "Change",
+              JSON.stringify(Widget.EventNames("Counter").slice(0, 2)));
 
         /* A name that is no class is refused the way `Widget.New` refuses it. */
         throws("a name that is no class is refused",
@@ -30872,9 +30866,9 @@ function Main() {
         eq("...which its subclass inherits",
            Widget.EventSignature("Chip", "Change"), "(value)");
         eq("an inherited method answers from the class that declares it",
-           Widget.Signature("Gadgets.Stepper", "Show"), "()");
+           Widget.Signature("Counter", "Show"), "()");
         eq("and one with nothing said is null",
-           Widget.Signature("Gadgets.Stepper", "Up_Click"), null);
+           Widget.Signature("Counter", "Bump_Click"), null);
         eq("...as is a name that is no member at all",
            Widget.Signature("Button", "Nonsense"), null);
     }
@@ -44180,85 +44174,98 @@ function Main() {
             check("two forms with one name is an error", code !== 0, `exit ${code}`);
             check("and it says which name",
                   lines.some((l) => l.includes("Twin.form")), JSON.stringify(lines));
-            this.testNamespaceProject();
+            this.testFolders();
         });
     }
 
     /*
-     * The rest of the namespace machinery, which only shows up in a real run:
-     * a qualified `startup`, a namespace two levels deep, and a class whose file
-     * is not where its namespace would suggest.  No "sources" either, so the
-     * whole tree is walked for both the code and the .form files.
+     * A project in folders, with no "sources", so the whole tree is walked for
+     * both the code and the `.form` files -- and one of them is not beside its
+     * class.
      */
-    testNamespaceProject() {
+    testFolders() {
         const dir = Path.Join(SCRATCH, "spaces");
         Directory.Make(Path.Join(dir, "App"));
         Directory.Make(Path.Join(dir, "Deep", "Parts"));
 
-        File.Save(Path.Join(dir, "project.btp"),
-                  JSON.stringify({ id: "io.github.getbintana.test.Spaces", name: "spaces", startup: "App.Main" }));
-
-        File.Save(Path.Join(dir, "App", "Main.form"), JSON.stringify({
+        const manifest = (startup) => File.Save(Path.Join(dir, "project.btp"),
+            JSON.stringify({ id: "io.github.getbintana.test.Spaces", name: "spaces", startup }));
+        const main = (chip) => File.Save(Path.Join(dir, "App", "Main.form"), JSON.stringify({
             format: "bintana-form/1",
-            class: "App.Main",
+            class: "Main",
             properties: { Text: "spaces", Width: 320, Height: 200 },
             children: [
-                { type: "Deep.Parts.Chip", name: "C1",
+                { type: chip, name: "C1",
                   properties: { X: 10, Y: 10, Width: 120, Height: 30, Level: 4 } },
-                { type: "Away.Loose", name: "L1",
+                { type: "Loose", name: "L1",
                   properties: { X: 10, Y: 60, Width: 120, Height: 30 } },
             ],
         }));
+        manifest("Main");
+        main("Chip");
         File.Save(Path.Join(dir, "App", "Main.js"),
-                  'Namespace("App");\n' +
-                  'App.Main = class Main extends Form {\n' +
+                  'class Main extends Form {\n' +
                   '    Form_Open() {\n' +
                   '        Console.WriteLine("chip " + this.C1.Shown.Text);\n' +
                   '        Console.WriteLine("loose " + this.L1.Children.length);\n' +
-                  '        Console.WriteLine("type " + Widget.TypeName(this.C1.constructor));\n' +
                   '        Application.Quit(0);\n' +
                   '    }\n' +
-                  '};\n');
-
-        /* Two levels down, and the folders spell out the namespace. */
+                  '}\n');
         File.Save(Path.Join(dir, "Deep", "Parts", "Chip.form"), JSON.stringify({
-            format: "bintana-form/1", class: "Deep.Parts.Chip",
+            format: "bintana-form/1", class: "Chip",
             properties: { Width: 120, Height: 30 },
             children: [{ type: "Label", name: "Shown",
                          properties: { X: 0, Y: 0, Width: 80, Height: 24, Text: "-" } }],
         }));
         File.Save(Path.Join(dir, "Deep", "Parts", "Chip.js"),
-                  'Namespace("Deep.Parts");\n' +
-                  'Deep.Parts.Chip = class Chip extends Component {\n' +
+                  'class Chip extends Component {\n' +
                   '    set Level(v) { this._l = v; this.Shown.Text = "n" + v; }\n' +
                   '    get Level()  { return this._l || 0; }\n' +
-                  '};\n');
-
-        /* Declares itself Away.Loose, but its file sits at the root: the class
-         * name is what locates the file, and there is only one Loose. */
+                  '}\n');
         File.Save(Path.Join(dir, "Loose.form"), JSON.stringify({
-            format: "bintana-form/1", class: "Away.Loose",
+            format: "bintana-form/1", class: "Loose",
             properties: { Width: 120, Height: 30 },
             children: [{ type: "Label", name: "Tag",
                          properties: { X: 0, Y: 0, Width: 60, Height: 20, Text: "l" } }],
         }));
-        File.Save(Path.Join(dir, "Loose.js"),
-                  'Namespace("Away");\n' +
-                  'Away.Loose = class Loose extends Component {};\n');
+        File.Save(Path.Join(dir, "Deep", "Loose.js"), "class Loose extends Component {}\n");
 
-        const lines = [];
-        Exec.Run([Application.Executable, dir], (line) => lines.push(line), (code) => {
-            eq("a project of namespaces starts", code, 0);
-            check("a qualified startup class was found",
-                  lines.length > 0, JSON.stringify(lines));
-            check("a namespace two folders deep resolved",
-                  lines.includes("chip n4"), JSON.stringify(lines));
-            check("and reports itself by its qualified name",
-                  lines.includes("type Deep.Parts.Chip"), JSON.stringify(lines));
-            check("a class found its .form outside its namespace's folder",
-                  lines.includes("loose 1"), JSON.stringify(lines));
+        const run = (then, ...verb) => {
+            const lines = [];
+            Exec.Run([Application.Executable, ...verb, dir], (line) => lines.push(line),
+                     (code) => then(code, lines.join("\n")));
+        };
+        run((code, said) => {
+            eq("a project in folders starts", code, 0);
+            check("a class two folders deep is found by its name", said.includes("chip n4"), said);
+            check("and one whose .form is in another folder", said.includes("loose 1"), said);
 
-            this.testConsoleProject();
+            /* What a project of before says, each with the word to write. */
+            manifest("App.Main");
+            run((code, said) => {
+                check("a startup with a dot is refused",
+                      code !== 0 && said.includes("'App.Main' is not a class name") &&
+                      said.includes("write 'Main'"), said);
+                manifest("Main");
+                main("Deep.Parts.Chip");
+                run((code, said) => {
+                    check("so is the type of a control",
+                          code !== 0 && said.includes("'Deep.Parts.Chip' is not a class name") &&
+                          said.includes("write 'Chip'"), said);
+                    File.Save(Path.Join(dir, "Deep", "Loose.js"),
+                              'Namespace("Deep");\nDeep.Loose = class Loose extends Component {};\n');
+                    manifest("App.Main");
+                    run((code, said) => {
+                        check("the project check says the three, and the call",
+                              code !== 0 &&
+                              said.includes("project.btp:0: error: startup: App.Main is not a class name") &&
+                              said.includes("App/Main.form:0: error: Deep.Parts.Chip is not a class name") &&
+                              said.includes("Deep/Loose.js:1: warning: Namespace is not part of this language"),
+                              said);
+                        this.testConsoleProject();
+                    }, "check");
+                });
+            });
         });
     }
 

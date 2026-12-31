@@ -109,8 +109,8 @@ The test keeps both spellings on purpose: its self-check proves `this.Lbl` and
   runtime's names. A broken `.form` is skipped; the loader reports it when it is
   used. `bta_form_scope_clear` takes the handler out before the context.
 - **Two `.form`s with one short name.** The handler receives the file being
-  compiled and picks the **sibling** `.form`, so the root `Stepper` and
-  `Gadgets/Stepper` -- two different `Stepper` classes -- do not share names.
+  compiled and picks the **sibling** `.form`, so two modules' `Part`,
+  each with its own form, do not share names.
 - **The same bytecode as `this.`.** `Btn1.Text` compiles to `get_loc <form>;
   get_field Btn1; get_field Text`, the same property read as `this.Btn1.Text`.
   All a call pays is a `push_this` and a `put_loc` for the hidden variable;

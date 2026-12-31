@@ -297,8 +297,8 @@ is what a `.form` buys: the tree groups it, a dialog edits it, and there is one
 place the shape lives.
 
 The runtime would find it the way it finds a form — `index_forms` already maps a
-class name, qualified by the folders above it, to a file anywhere in the project,
-and it is parameterised by depth and namespace prefix. A second extension is a
+class name to a file anywhere in the project,
+and it is parameterised by depth. A second extension is a
 small change there, not a new mechanism.
 
 ### The form would name the record; a control would name the field
@@ -346,8 +346,7 @@ incoherent to accept it here. Instead:
 3. failing both, an error naming **both places it looked**.
 
 That is the shape of resolution the runtime already uses twice:
-`bta_lookup_global` resolves a bare name in the lexical scope and a qualified one
-by walking properties, and the form index resolves a class name to a file in any
+`bta_lookup_global` resolves a class name in the lexical scope, and the form index resolves a class name to a file in any
 folder. And in the designer the ambiguity mostly evaporates, because the value is
 *picked*: the grid would offer the tables of the declared connections and the
 project's `.json` files as one computed list, the way the `Style` row already

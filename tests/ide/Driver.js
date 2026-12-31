@@ -4998,51 +4998,6 @@ function* p_completion(ide) {
           !new Regex(/[`*]/).IsMatch(ask("", "        File.").find((p) => p.Text === "LoadBytes").Doc || "x`"),
           ask("", "        File.").find((p) => p.Text === "LoadBytes").Doc);
 
-    /* --- a namespace of this project ------------------------------------------
-     *
-     * Whatever a project declares with `Namespace`. It cannot be asked of the object the way `File.` is: the
-     * namespace belongs to the project, which runs in another process, so this
-     * reads the same two halves the runtime will act on -- the declaration, and
-     * an assignment that really puts a class there.
-     *
-     * A loose `.js` and not a form, because that is what a namespace is mostly
-     * made of: most loose classes have no `.form` at all.
-     */
-    Directory.Make(Path.Join(TMP, "modules"));
-    File.Save(Path.Join(TMP, "modules", "Util.js"),
-              'Namespace("Herr");\n\nHerr.Util = class Util {\n};\n');
-    File.Save(Path.Join(TMP, "modules", "Otro.js"),
-              'Namespace("Herr");\n\nHerr.Otro = class Otro {\n};\n');
-    File.Save(Path.Join(TMP, "modules", "Suelto.js"), "class Suelto {\n}\n");
-    ide.listFiles();
-    yield;
-
-    const ns = answer("", "        Herr.");
-    check("a namespace offers what the project puts in it",
-          ns.includes("Util") && ns.includes("Otro"), JSON.stringify(ns));
-    eq("and nothing else", ns.length, 2);
-    eq("a class in no namespace is not in one",
-       answer("", "        Suelto.").length, 0);
-
-    /* Declaring the namespace is not being in it: the assignment is what puts a
-     * class there, and it is what the runtime will resolve. */
-    File.Save(Path.Join(TMP, "modules", "Otro.js"),
-              'Namespace("Herr");\n\nclass Otro {\n}\n');
-    ide.listFiles();
-    yield;
-
-    const still = answer("", "        Herr.");
-    check("a file that only declares it adds no member",
-          !still.includes("Otro") && still.includes("Util"), JSON.stringify(still));
-
-    File.Delete(Path.Join(TMP, "modules", "Util.js"));
-    File.Delete(Path.Join(TMP, "modules", "Otro.js"));
-    File.Delete(Path.Join(TMP, "modules", "Suelto.js"));
-    File.Delete(Path.Join(TMP, "modules"));
-    ide.listFiles();
-    yield;
-    eq("and it goes with the files", answer("", "        Herr.").length, 0);
-
     /* --- a menu item, which is a thing a form has --------------------------- *
      *
      * It was not, for three flatteners at once: `Completion`, `Names`
@@ -6872,122 +6827,62 @@ function* p_tooldirs(ide) {
 }
 
 /*
- * The hierarchy of the project view is the namespaces.
- *
- * A namespace is what the *runtime* resolves -- `Cosas.Uno` is the name a
- * `.form` writes and `startup` names -- and it is declared by the code, so it is
- * free of where the file sits. That is the whole reason it is the hierarchy
- * here: two folders feeding one namespace are one node, which no folder tree can
- * draw, and the folders are still there in the other view for the question they
- * do answer.
+ * A folder the programmer made is a node of the project view, with the same
+ * categories inside it, and one inside another nests.
  */
-function* p_namespaces(ide) {
-    /* `una/` and not `lib/`: a folder called `lib` is where `project.btp`'s
-     * `uses` looks first, so it is a vendored library and never a namespace --
-     * asserted at the end of this phase. Which folder these sit in is arbitrary
-     * here, and that is the point of the phase. */
-    Directory.Make(Path.Join(TMP, "una"));
+function* p_treefolders(ide) {
+    /* `una/` and not `lib/`: that is where `uses` looks for a vendored library. */
+    Directory.Make(Path.Join(TMP, "una", "muy"));
     Directory.Make(Path.Join(TMP, "otra"));
-    File.Save(Path.Join(TMP, "una", "Uno.js"),
-              'Namespace("Cosas");\n\nCosas.Uno = class Uno {\n};\n');
-    File.Save(Path.Join(TMP, "otra", "Dos.js"),
-              'Namespace("Cosas");\n\nCosas.Dos = class Dos {\n};\n');
-    File.Save(Path.Join(TMP, "una", "Hondo.js"),
-              'Namespace("Cosas.Muy");\n\nCosas.Muy.Hondo = class Hondo {\n};\n');
+    File.Save(Path.Join(TMP, "una", "Uno.js"), "class Uno {\n}\n");
+    File.Save(Path.Join(TMP, "una", "muy", "Hondo.js"), "class Hondo {\n}\n");
     File.Save(Path.Join(TMP, "otra", "Plana.js"), "class Plana {\n}\n");
     ide.listFiles();
     yield;
 
-    /* --- one node per namespace, wherever the files are --------------------- */
-    check("a namespace is a node", ide.FileTree.Exists("ns:Cosas"));
-    check("holding what the code put in it, from either folder",
-          ide.FileTree.Exists("una/Uno.js") && ide.FileTree.Exists("otra/Dos.js"));
-    check("under a category, as everything in this view is",
-          ide.FileTree.Exists("cat:mods:ns:Cosas"));
+    check("a folder is a node", ide.FileTree.Exists("dir:una") && ide.FileTree.Exists("dir:otra"));
+    check("with its class in it, under a category of its own",
+          ide.FileTree.Exists("una/Uno.js") && ide.FileTree.Exists("cat:mods:una") &&
+          ide.FileTree.Exists("cat:mods:otra"));
+    check("and one inside another is a node too", ide.FileTree.Exists("dir:una/muy"));
 
-    /* And it must not look like a folder: what it groups is a name classes are
-     * inside of, gathered from wherever their files are. A package, which is
-     * what every other IDE draws for this. */
-    check("with an icon of its own, which is not the folder one",
-          ide.treeIcon("namespace") !== "" &&
-          ide.treeIcon("namespace") !== ide.treeIcon("folder"),
-          `${ide.treeIcon("namespace")} vs ${ide.treeIcon("folder")}`);
-
-    check("a folder that only fed a namespace is not drawn as well",
-          !ide.FileTree.Exists("dir:una"), JSON.stringify(Dictionary.Keys(ide.byKey)));
-
-    /* A class in no namespace lives at the top -- which is what the runtime says
-     * of a bare name -- so the folder somebody made for it is still a folder. */
-    check("a folder with a class in no namespace stays a folder",
-          ide.FileTree.Exists("dir:otra"));
-    check("with that class in it", ide.FileTree.Exists("otra/Plana.js"));
-
-    /* --- and they nest ------------------------------------------------------ */
-    check("a nested namespace is a node of its own",
-          ide.FileTree.Exists("ns:Cosas.Muy"));
-    /*
-     * Under it in the tree, and not merely in the key this file chose to write.
-     * `Expanded` answers false for a node whose ancestors are closed -- it has
-     * no row then -- so closing `Cosas` is what proves `Cosas.Muy` hangs from
-     * it. The folder beside it is the control: it stays open, being nobody's
-     * child.
-     */
-    ide.FileTree.ExpandNode("ns:Cosas");
-    ide.FileTree.ExpandNode("ns:Cosas.Muy");
+    /* Under it in the tree, and not merely in the key: `Expanded` answers false
+     * for a node whose ancestors are closed, since it has no row then. The
+     * folder beside it is the control. */
+    ide.FileTree.ExpandNode("dir:una");
+    ide.FileTree.ExpandNode("dir:una/muy");
     ide.FileTree.ExpandNode("dir:otra");
-    check("the nested one can be opened", ide.FileTree.Expanded("ns:Cosas.Muy"));
-
-    ide.FileTree.CollapseNode("ns:Cosas");
+    check("the nested one can be opened", ide.FileTree.Expanded("dir:una/muy"));
+    ide.FileTree.CollapseNode("dir:una");
     check("and closing the one above takes it off the tree",
-          !ide.FileTree.Expanded("ns:Cosas.Muy"));
+          !ide.FileTree.Expanded("dir:una/muy"));
     check("...while a node of the top level is untouched",
           ide.FileTree.Expanded("dir:otra"));
-    check("and holds its own class", ide.FileTree.Exists("una/Hondo.js"));
-
-    /* A level nobody is directly in is still a step of a name somebody wrote. */
-    File.Delete(Path.Join(TMP, "una", "Uno.js"));
-    File.Delete(Path.Join(TMP, "otra", "Dos.js"));
-    ide.listFiles();
-    yield;
-
-    check("a namespace with only a nested one under it is still a node",
-          ide.FileTree.Exists("ns:Cosas") && ide.FileTree.Exists("ns:Cosas.Muy"));
-    check("and has no category of its own, having nothing of its own",
-          !ide.FileTree.Exists("cat:mods:ns:Cosas"));
 
     /* --- what the other view says, which is the directory ------------------- */
     ide.CmbView.Index = 1;
     ide.CmbView_Select();
     yield;
 
-    check("the files view draws the folders, because that is what is there",
+    check("the files view draws the folders too",
           ide.FileTree.Exists("dir:lib") && ide.FileTree.Exists("dir:otra"));
-    check("and no namespace at all, since none is a directory",
-          !ide.FileTree.Exists("ns:Cosas"));
+    check("and no category at all, since none is a directory",
+          !ide.FileTree.Exists("cat:mods:otra"));
 
     ide.CmbView.Index = 0;
     ide.CmbView_Select();
     yield;
 
-    /* --- it is read from the code, and follows it --------------------------- */
-    File.Save(Path.Join(TMP, "una", "Hondo.js"),
-              'Namespace("Otras");\n\nOtras.Hondo = class Hondo {\n};\n');
-    ide.listFiles();
-    yield;
-
-    check("editing the declaration moves the class in the tree",
-          ide.FileTree.Exists("ns:Otras") && !ide.FileTree.Exists("ns:Cosas"),
-          JSON.stringify(Dictionary.Keys(ide.byKey)));
-
-    File.Delete(Path.Join(TMP, "una", "Hondo.js"));
+    File.Delete(Path.Join(TMP, "una", "muy", "Hondo.js"));
+    File.Delete(Path.Join(TMP, "una", "Uno.js"));
     File.Delete(Path.Join(TMP, "otra", "Plana.js"));
+    File.Delete(Path.Join(TMP, "una", "muy"));
     File.Delete(Path.Join(TMP, "una"));
     File.Delete(Path.Join(TMP, "otra"));
     ide.listFiles();
     yield;
 
-    check("and a namespace nobody is in is not a node",
-          !ide.FileTree.Exists("ns:Otras"));
+    check("and a folder that is gone is not a node", !ide.FileTree.Exists("dir:una"));
 }
 
 /*
@@ -6995,7 +6890,7 @@ function* p_namespaces(ide) {
  *
  * It is the largest Bintana project there is: forty-five loose classes, each a
  * module that exports it, twenty-six forms, and a `forms/` and a `modules/` the
- * tool named. No file declares a namespace, so nothing is drawn under one.
+ * tool named.
  * Opening it read-only is the cheapest check that this fits together in
  * something real rather than in fixtures.
  */
@@ -7003,8 +6898,7 @@ function* p_selfns(ide) {
     openFresh(ide, Path.Join(Application.Directory, "..", "..", "ide"));
     yield;
 
-    check("its own modules are in no namespace", !ide.FileTree.Exists("ns:Ide"));
-    check("but under a category of the top level, being loose classes",
+    check("its own modules are a category of the top level",
           ide.FileTree.Exists("cat:mods"));
     check("with the files themselves in it",
           ide.FileTree.Exists("modules/Designer.js") &&
@@ -7012,9 +6906,7 @@ function* p_selfns(ide) {
     check("and the folder they are in is not drawn as well",
           !ide.FileTree.Exists("dir:modules"));
 
-    /* The forms are in no namespace, so they are at the top -- where a bare
-     * name lives -- and `forms/` is a folder the tool named, so it is not a
-     * node either. */
+    /* `forms/` is a folder the tool named, so it is not a node either. */
     check("its forms are a category of the top level",
           ide.FileTree.Exists("cat:forms") && !ide.FileTree.Exists("dir:forms"));
     check("with the startup form among them", ide.FileTree.Exists("form:forms/MainForm"));
@@ -7500,31 +7392,6 @@ function* p_forms(ide) {
     check("and what Enter presses", dlg2.BtnOk.Default);
     check("with the field handing Enter over", dlg2.TxtValue.ActivatesDefault);
 
-    /* The optional checkbox: one dialog carries both the name and the question
-     * about it, so Cancel still means "not at all". */
-    eq("without an option there is no checkbox", dlg2.ChkOption.Visible, false);
-
-    let chose = null;
-    const dlg3 = AskForm.prompt("t", "l", "x", (v, on) => { chose = [v, on]; },
-                                { text: "una opcion", checked: true });
-    eq("the option is shown", dlg3.ChkOption.Visible, true);
-    eq("with its own text", dlg3.ChkOption.Text, "una opcion");
-    eq("and the state it was given", dlg3.ChkOption.Active, true);
-
-    /* Room was made for it: the buttons moved down and the window grew with
-     * them, or the checkbox would sit on top of them. */
-    check("the buttons moved below it",
-          dlg3.BtnOk.Y > dlg3.ChkOption.Y + dlg3.ChkOption.Height,
-          `chk ${dlg3.ChkOption.Y}+${dlg3.ChkOption.Height}, ok ${dlg3.BtnOk.Y}`);
-    check("and the dialog is tall enough for them",
-          dlg3.Height >= dlg3.BtnOk.Y + dlg3.BtnOk.Height,
-          `height ${dlg3.Height}, ok at ${dlg3.BtnOk.Y}`);
-
-    dlg3.ChkOption.Active = false;
-    dlg3.BtnOk_Click();
-    eq("the answer carries the name", chose[0], "x");
-    eq("and what was chosen with it", chose[1], false);
-
     /* --- creating a form --------------------------------------------------
      *
      * **With nothing open, a new form goes to `forms/`.** The root is where
@@ -7532,8 +7399,7 @@ function* p_forms(ide) {
      * project of twenty forms is forty files in one directory with
      * `project.btp` somewhere among them. The folder is named after the
      * category the project view groups by, so the directory ends up shaped like
-     * the view -- and a folder is not a namespace by itself, so this moves the
-     * file and not the class's name.
+     * the view -- and only the file moves: the class is called the same.
      */
     eq("with nothing open a form goes to its own folder",
        ide.suggestFormName(), "forms/Form1");
@@ -9770,7 +9636,7 @@ function* p_projects(ide) {
 
     const newCfg = JSON.parse(File.Load(Path.Join(NEWPROJ, "project.btp")));
     eq("the startup class matches the form", newCfg.startup, "Form1");
-    eq("the class is still the bare name, since a folder is not a namespace",
+    eq("the class is the bare name, whatever folder it is in",
        newCfg.startup, "Form1");
     check("whose source is registered by its path",
           newCfg.sources.includes("forms/Form1.js"), JSON.stringify(newCfg.sources));
@@ -11580,40 +11446,13 @@ function* p_menus(ide) {
 }
 
 function* p_folders(ide) {
-    /* --- directories and namespaces -------------------------------------------
+    /* --- directories -----------------------------------------------------------
      *
-     * A project grows out of one flat folder.  A folder that could be a
-     * namespace becomes one -- the IDE writes the declaration, and from then on
-     * the class answers to Folder.Class everywhere.  So what has to be right is
-     * the tree, the pairs, "sources", the prologue, and every .form that names
-     * the class when it moves.
+     * A project grows out of one flat folder. A folder says where a file is and
+     * never what its class is called, so what has to be right is the tree, the
+     * pairs, "sources", and every .form that names the class when it is renamed.
      */
-    /* A namespace is opted into: the same call without the flag writes a plain
-     * class, because a folder is only a folder until someone says otherwise. */
-    eq("a form can be created in a folder", ide.createForm("Suelto/Plano"), true);
-    yield;
-    const planoJs = File.Load(Path.Join(TMP, "Suelto", "Plano.js"));
-    check("with no namespace unless it was asked for",
-          !planoJs.includes("Namespace("), planoJs);
-    eq("so its class is the bare name",
-       ide.qualifiedName("Suelto/Plano.form"), "Plano");
-    /* **Nothing is offered where there is nothing to join**: the option names the
-     * namespace the folder's other classes are in, and a folder whose classes are
-     * bare has none. It is not a checkbox that starts unticked -- there is no
-     * checkbox, because a *new* namespace is a decision and not a default. */
-    eq("nothing is offered for a folder whose classes are bare",
-       ide.namespaceOption("Suelto/X"), null);
-    eq("nor at the top, where the same is true",
-       ide.namespaceOption("Algo"), null);
-
-    /*
-     * **The first class of a namespace is told which one.** A folder's name is
-     * not a namespace any more -- so `true` has nothing to name and the caller
-     * says it: `"Widgets"`. Everything created there afterwards follows its
-     * neighbours, which is the assertion further down.
-     */
-    eq("a form can be created in a namespace it is given",
-       ide.createForm("Widgets/Marco", "Form", "Widgets"), true);
+    eq("a form can be created in a folder", ide.createForm("Widgets/Marco"), true);
     yield;
 
     check("the files went into the folder",
@@ -11625,45 +11464,22 @@ function* p_folders(ide) {
           JSON.parse(File.Load(Path.Join(TMP, "project.btp")))
               .sources.includes("Widgets/Marco.js"));
 
-    /*
-     * **And the node it grew is the namespace, not the folder.** The project
-     * view groups by what a thing *is*, and what this class is is
-     * `Widgets.Marco` -- the name a `.form` writes, `startup` names and the
-     * runtime resolves. The directory it happens to sit in is the other view's
-     * subject. Drawing both would say one thing twice, which is the rule the
-     * tool-named folders already follow.
-     */
-    check("the tree grew a namespace, not a folder",
-          ide.FileTree.Exists("ns:Widgets") && !ide.FileTree.Exists("dir:Widgets"));
+    check("the tree grew the folder", ide.FileTree.Exists("dir:Widgets"),
+          JSON.stringify(Dictionary.Keys(ide.byKey)));
     check("with the form inside it", ide.FileTree.Exists("form:Widgets/Marco"));
     check("and the categories under it are its own",
-          ide.FileTree.Exists("cat:forms:ns:Widgets"));
+          ide.FileTree.Exists("cat:forms:Widgets"));
     check("while the top level keeps its own", ide.FileTree.Exists("cat:forms"));
-
-    /* A class in no namespace is at the top -- which is what the runtime says of
-     * a bare name -- so the folder somebody made for it is still a folder. */
-    check("a folder that is not a namespace is still drawn",
-          ide.FileTree.Exists("dir:Suelto"), JSON.stringify(Dictionary.Keys(ide.byKey)));
-    check("with its own class in it", ide.FileTree.Exists("form:Suelto/Plano"));
 
     eq("it opened in the designer", ide.activeFile, "Widgets/Marco.form");
 
-    /* The folder became the namespace, which is a fact about the code and not
-     * about the directory: the prologue is what makes it true. */
     const marcoJs = File.Load(Path.Join(TMP, "Widgets", "Marco.js"));
-    check("the code declares the namespace",
-          marcoJs.includes('Namespace("Widgets")'), marcoJs);
-    check("and assigns the class into it",
-          marcoJs.includes("Widgets.Marco = class Marco extends Form"), marcoJs);
-    check("which is still valid JavaScript", parses(marcoJs), marcoJs);
-
-    eq("the .form is keyed by the qualified name",
-       JSON.parse(File.Load(Path.Join(TMP, "Widgets", "Marco.form"))).class,
-       "Widgets.Marco");
-    eq("and the IDE reads it back from the code",
-       ide.qualifiedName("Widgets/Marco.form"), "Widgets.Marco");
-    eq("while a form at the top has no namespace",
-       ide.qualifiedName("Refactor.form"), "Refactor");
+    check("the code declares the class by its own name",
+          marcoJs.startsWith("class Marco extends Form {"), marcoJs);
+    check("which is valid JavaScript", parses(marcoJs), marcoJs);
+    eq("and so does the .form",
+       JSON.parse(File.Load(Path.Join(TMP, "Widgets", "Marco.form"))).class, "Marco");
+    eq("which is the name the IDE has for it", ide.className("Widgets/Marco.form"), "Marco");
 
     /* The pair is the file *beside* it, which is what makes deleting and
      * renaming a form move both files and only those two. */
@@ -11672,48 +11488,15 @@ function* p_folders(ide) {
           ide.pairOf("Widgets/Marco.form").every((f) => f.startsWith("Widgets/")),
           JSON.stringify(ide.pairOf("Widgets/Marco.form")));
 
-    /* Asked once per folder: what the neighbours do is what the next class
-     * gets, so a batch written in one place stays consistent. */
-    eq("a folder that uses namespaces keeps using them",
-       ide.namespaceDefault("Widgets"), true);
-    eq("and one that does not, does not", ide.namespaceDefault("Suelto"), false);
-    eq("which is what the dialog offers",
-       ide.namespaceOption("Widgets/Otro").checked, true);
-    eq("...naming the namespace, since that is the answer",
-       ide.namespaceOption("Widgets/Otro").namespace, "Widgets");
-    check("...and saying so where the name is typed",
-          ide.namespaceOption("Widgets/Otro").text.includes("Widgets"),
-          ide.namespaceOption("Widgets/Otro").text);
-    /* Read from the neighbours' code and not from the folder's name, which is
-     * the whole of the rule: a folder called Widgets whose classes said Parts
-     * would answer Parts. */
-    eq("the namespace of a folder is what its classes declare",
-       ide.namespaceHere("Widgets"), "Widgets");
-    eq("and a folder whose classes declare none has none",
-       ide.namespaceHere("Suelto"), "");
-
-    eq("so the next class there needs no flag", ide.createForm("Widgets/Segundo"), true);
-    yield;
-    eq("and joins the namespace anyway",
-       ide.qualifiedName("Widgets/Segundo.form"), "Widgets.Segundo");
-
-    /* The point of namespaces: the same short name in another folder is another
-     * class, and both may exist. */
-    eq("the same short name in another namespace is allowed",
-       ide.createForm("Otros/Marco", "Form", "Otros"), true);
-    yield;
-    check("and it is a class of its own",
-          ide.classExists("Otros.Marco") && ide.classExists("Widgets.Marco"),
-          JSON.stringify(ide.classNames()));
-
-    /* What is still refused is what the runtime could not tell apart. */
-    eq("but the very same qualified name is refused",
-       ide.createForm("Otros/Marco", "Form", "Otros"), false);
+    /* A `.form` could not say which of the two it means. */
+    eq("the same name in another folder is refused", ide.createForm("Otros/Marco"), false);
+    eq("for a module too", ide.createModule("Otros/Marco"), false);
+    check("with nothing written", !File.Exists(Path.Join(TMP, "Otros")));
     eq("a path that climbs out of the project is refused",
        ide.createForm("../fuera/Marco2"), false);
 
     /* A new name is suggested in the folder being worked in, and it is free as
-     * a class -- namespace included. */
+     * a class. */
     ide.openNamed("Widgets/Marco.form");
     yield;                 // let GTK allocate the design area
     check("the suggested name follows the open file",
@@ -11738,13 +11521,12 @@ function* p_folders(ide) {
     const handlerJs = File.Load(Path.Join(TMP, "Widgets", "Marco.js"));
     check("and was written there",
           handlerJs.includes(`${folderBtn.Name}_Click`), handlerJs);
-    check("inside the namespaced class, which is still valid",
-          parses(handlerJs), handlerJs);
+    check("inside the class, which is still valid", parses(handlerJs), handlerJs);
 
-    /* Renaming: a bare name keeps the folder, and so the namespace. */
+    /* Renaming: a bare name keeps the folder. */
     ide.openNamed("Widgets/Marco.form");
     yield;                 // let GTK allocate the design area
-    eq("renaming keeps the folder", ide.renameForm("Widgets.Marco", "Cuadro"), true);
+    eq("renaming keeps the folder", ide.renameForm("Marco", "Cuadro"), true);
     check("both files moved inside it",
           File.Exists(Path.Join(TMP, "Widgets", "Cuadro.form")) &&
           File.Exists(Path.Join(TMP, "Widgets", "Cuadro.js")) &&
@@ -11752,26 +11534,14 @@ function* p_folders(ide) {
     check("and sources followed",
           JSON.parse(File.Load(Path.Join(TMP, "project.btp")))
               .sources.includes("Widgets/Cuadro.js"));
-    eq("the class kept its namespace",
-       JSON.parse(File.Load(Path.Join(TMP, "Widgets", "Cuadro.form"))).class,
-       "Widgets.Cuadro");
-    check("and so did its code",
-          File.Load(Path.Join(TMP, "Widgets", "Cuadro.js"))
-              .includes("Widgets.Cuadro = class Cuadro"),
+    eq("the .form names the class anew",
+       JSON.parse(File.Load(Path.Join(TMP, "Widgets", "Cuadro.form"))).class, "Cuadro");
+    check("and so does its code",
+          File.Load(Path.Join(TMP, "Widgets", "Cuadro.js")).includes("class Cuadro extends"),
           File.Load(Path.Join(TMP, "Widgets", "Cuadro.js")));
 
-    /*
-     * **A path in the rename moves the file and leaves the namespace alone.**
-     *
-     * It used to move it between namespaces, rewriting the class's own source to
-     * match the new folder -- so dragging a file in the tree renamed a class and
-     * every `.form` that placed it. A namespace is what the code declares, and a
-     * file operation is not a way to declare anything: the class stays
-     * `Widgets.Cuadro` in `Paneles/`, which reads oddly for exactly one second
-     * and is the truth. Changing it is an edit to the `Namespace(...)` line.
-     */
-    eq("a path in the rename moves it",
-       ide.renameForm("Widgets.Cuadro", "Paneles/Cuadro"), true);
+    /* A path in the rename moves the file and leaves the class alone. */
+    eq("a path in the rename moves it", ide.renameForm("Cuadro", "Paneles/Cuadro"), true);
     check("to the new folder",
           File.Exists(Path.Join(TMP, "Paneles", "Cuadro.form")) &&
           File.Exists(Path.Join(TMP, "Paneles", "Cuadro.js")));
@@ -11780,51 +11550,69 @@ function* p_folders(ide) {
     check("with sources pointing at the move",
           JSON.parse(File.Load(Path.Join(TMP, "project.btp")))
               .sources.includes("Paneles/Cuadro.js"));
-
-    const movedJs = File.Load(Path.Join(TMP, "Paneles", "Cuadro.js"));
-    check("the declaration did not move with the file",
-          movedJs.includes('Namespace("Widgets")') && !movedJs.includes('"Paneles"'),
-          movedJs);
-    check("and neither did the assignment",
-          movedJs.includes("Widgets.Cuadro = class Cuadro"), movedJs);
-    check("still valid JavaScript", parses(movedJs), movedJs);
     eq("the .form still names the class it is",
-       JSON.parse(File.Load(Path.Join(TMP, "Paneles", "Cuadro.form"))).class,
-       "Widgets.Cuadro");
-    check("the namespace it was in is where the tree still files it",
-          ide.FileTree.Exists("ns:Widgets"));
-    check("and the folder it moved into is not a namespace",
-          !ide.FileTree.Exists("ns:Paneles"));
-    /* The folder is drawn as a folder in the *other* view -- which is the point:
-     * a folder is where a file sits and a namespace is what a class is in, and
-     * moving the file changed only the first. */
-    eq("the class is what it always was", ide.qualifiedName("Paneles/Cuadro.form"),
-       "Widgets.Cuadro");
+       JSON.parse(File.Load(Path.Join(TMP, "Paneles", "Cuadro.form"))).class, "Cuadro");
+    check("and the tree follows the file",
+          ide.FileTree.Exists("dir:Paneles") && !ide.FileTree.Exists("dir:Widgets"));
 
-    /* The tree is built from what the code says, so a namespace nobody is in
-     * any more is not a node any more. Two classes are in `Widgets` now -- the
-     * one that moved kept it -- so both have to go. */
-    eq("removing one class of a namespace succeeds",
-       deleteAnswering(ide, ide.pairOf("Widgets/Segundo.form")), true);
-    check("and the namespace stays while a class is still in it",
-          ide.FileTree.Exists("ns:Widgets"));
-    eq("removing the last one succeeds too",
-       deleteAnswering(ide, ide.pairOf("Paneles/Cuadro.form")), true);
-    check("and the namespace goes with it",
-          !ide.FileTree.Exists("ns:Widgets"));
-    check("and so does the folder it was in, which is now empty",
-          !ide.FileTree.Exists("dir:Widgets"));
-
-    /* A component in a folder is a component all the same, and the palette
-     * offers it by the name a .form will use. */
-    eq("a component can live in a folder",
-       ide.createForm("Partes/Chip", "Component", "Partes"), true);
+    /*
+     * **Two files about a class of one name**, which only a hand can write: two
+     * modules, told apart by `import`. A `.form` that places it cannot say which,
+     * and renaming one is the way out -- so the rename goes by the file, and
+     * what says the name is left to the one that keeps it.
+     */
+    const TWINS = `${TMP}-twins`;
+    removeTree(TWINS);
+    Directory.Make(TWINS);
+    File.SaveJson(Path.Join(TWINS, "project.btp"), {
+        name: "twins", id: "io.github.getbintana.test.Twins", startup: "Main",
+        sources: ["a/Gemelo.js", "b/Gemelo.js", "Main.js"],
+    });
+    for (const dir of ["a", "b"]) {
+        Directory.Make(Path.Join(TWINS, dir));
+        File.SaveJson(Path.Join(TWINS, dir, "Gemelo.form"), {
+            format: "bintana-form/1", class: "Gemelo",
+            properties: { Width: 80, Height: 24 }, children: [],
+        });
+        File.Save(Path.Join(TWINS, dir, "Gemelo.js"),
+                  "export class Gemelo extends Component {\n}\n");
+    }
+    File.SaveJson(Path.Join(TWINS, "Main.form"), {
+        format: "bintana-form/1", class: "Main",
+        properties: { Text: "Main", Width: 300, Height: 200 },
+        children: [{ type: "Gemelo", name: "G1", properties: { X: 8, Y: 8 } }],
+    });
+    File.Save(Path.Join(TWINS, "Main.js"), "class Main extends Form {\n}\n");
+    openFresh(ide, TWINS);
     yield;
-    check("the palette offers it by its qualified name",
-          palette(ide, "Partes.Chip") !== undefined,
+
+    eq("by the name alone, neither of two is renamed", ide.renameForm("Gemelo", "Mellizo"), false);
+    eq("by its file, the second one is", ide.renameForm("b/Gemelo.form", "Mellizo"), true);
+    yield;
+    check("that one and not the other",
+          File.Exists(Path.Join(TWINS, "b", "Mellizo.form")) &&
+          File.Load(Path.Join(TWINS, "b", "Mellizo.js")).includes("class Mellizo") &&
+          File.Exists(Path.Join(TWINS, "a", "Gemelo.form")) &&
+          File.Load(Path.Join(TWINS, "a", "Gemelo.js")).includes("class Gemelo"));
+    eq("and the form that places the name was left alone",
+       File.LoadJson(Path.Join(TWINS, "Main.form")).children[0].type, "Gemelo");
+    eq("with one of the name left, the name is enough", ide.renameForm("Gemelo", "Unico"), true);
+    yield;
+    eq("and the form that places it follows",
+       File.LoadJson(Path.Join(TWINS, "Main.form")).children[0].type, "Unico");
+
+    openFresh(ide, TMP);
+    yield;
+    removeTree(TWINS);
+
+    /* A component in a folder is a component all the same. */
+    eq("a component can live in a folder", ide.createForm("Partes/Chip", "Component"), true);
+    yield;
+    check("the palette offers it by its name",
+          palette(ide, "Chip") !== undefined,
           JSON.stringify(Dictionary.Keys(ide.palette.buttons)));
-    check("and the tree files it as a component of its namespace",
-          ide.FileTree.Exists("cat:components:ns:Partes"));
+    check("and the tree files it as a component of its folder",
+          ide.FileTree.Exists("cat:components:Partes"));
 
     /* Placing a component has to leave a project that loads its class: whoever
      * edited "sources" by hand did not know a form was about to name it. */
@@ -11835,7 +11623,7 @@ function* p_folders(ide) {
 
     ide.openNamed("Refactor.form");
     yield;                 // let GTK allocate the design area
-    palette(ide, "Partes.Chip").Click();
+    palette(ide, "Chip").Click();
     yield;                 // a just-created control has no layout until the next frame
 
     check("placing a component registers its class again",
@@ -11843,13 +11631,13 @@ function* p_folders(ide) {
               .sources.includes("Partes/Chip.js"));
 
     const chip = ide.designer.selected;
-    eq("the control is named after the class, not the namespace", chip.Name, "Chip1");
-    eq("but it stands in for the qualified type", chip.__node.type, "Partes.Chip");
+    eq("the control is named after the class", chip.Name, "Chip1");
+    eq("and it stands in for it", chip.__node.type, "Chip");
 
     ide.save();
     const chipNode = JSON.parse(File.Load(Path.Join(TMP, "Refactor.form")))
                          .children.find((c) => c.name === "Chip1");
-    eq("and the .form says the qualified type", chipNode.type, "Partes.Chip");
+    eq("and the .form says the type", chipNode.type, "Chip");
 
     /*
      * **Moving that component changes no name at all**, so there is nothing for
@@ -11857,13 +11645,10 @@ function* p_folders(ide) {
      * rename now: a rename changes the class and every `.form` naming it is
      * rewritten; a move puts the same class in another directory.
      */
-    eq("moving the component succeeds",
-       ide.renameForm("Partes.Chip", "Otras/Chip"), true);
+    eq("moving the component succeeds", ide.renameForm("Chip", "Otras/Chip"), true);
     const followed = JSON.parse(File.Load(Path.Join(TMP, "Refactor.form")))
                          .children.find((c) => c.name === "Chip1");
-    eq("and the form that places it needed no rewrite", followed.type, "Partes.Chip");
-    eq("because the class is where its code put it, wherever the file is",
-       ide.qualifiedName("Otras/Chip.form"), "Partes.Chip");
+    eq("and the form that places it needed no rewrite", followed.type, "Chip");
 
     /* --- tidying a project that was written before the convention -----------
      *
@@ -11917,9 +11702,7 @@ function* p_folders(ide) {
 
     /*
      * **Only the root moves.** A file in a folder is where the programmer put
-     * it, and `Widgets/Marco` is possibly `Widgets.Marco`: moving that would
-     * rename the class, which is the IDE overruling a decision that was not
-     * its to make. What is not a class file stays too -- the convention names
+     * it, and overruling that is not the IDE's to do. What is not a class file stays too -- the convention names
      * three kinds of class, not a place for everything.
      */
     check("what is already in a folder is left alone",
@@ -11947,8 +11730,7 @@ function* p_folders(ide) {
     check("sources followed: nothing it loads is at the root any more",
           !loads.some((f) => !f.includes("/")), JSON.stringify(loads));
 
-    /* The name does **not** change: a folder a tool named is not a namespace,
-     * which is what makes tidying safe to offer at all. */
+    /* The name does **not** change, which is what makes tidying safe to offer. */
     eq("the class is the name it always had",
        JSON.parse(File.Load(Path.Join(FLAT, "forms", "Main.form"))).class, "Main");
     eq("so the startup form still names something",
@@ -12013,19 +11795,14 @@ function* p_folders(ide) {
     eq("the same name twice is refused", ide.createModule("modules/Herramienta"), false);
     eq("nor one that is not a class name", ide.createModule("3d"), false);
 
-    /* A folder in the name works the way it does everywhere else here -- and the
-     * namespace is named rather than taken from the folder. `Extra` and not
+    /* A folder in the name works the way it does everywhere else here. `Extra` and not
      * `Lib`: this project has a `lib/`, and on a file system that ignores case
      * (Windows) the two are one folder, so the module landed in `lib/` and the
      * IDE asked its tree for `Lib/Auxiliar.js` (2026-11-12). */
-    eq("a module can be created in a folder",
-       ide.createModule("Extra/Auxiliar", "Auxiliares"), true);
+    eq("a module can be created in a folder", ide.createModule("Extra/Auxiliar"), true);
     yield;
-    const nsSource = File.Load(Path.Join(TMP, "Extra", "Auxiliar.js"));
-    check("and joins the namespace it was given, which is not the folder's name",
-          nsSource.includes('Namespace("Auxiliares")') &&
-          nsSource.includes("Auxiliares.Auxiliar = class Auxiliar {"), nsSource);
-    check("still valid JavaScript", parses(nsSource), nsSource);
+    eq("and its class has the name it was given",
+       File.Load(Path.Join(TMP, "Extra", "Auxiliar.js")), "class Auxiliar {\n\n}\n");
 
     ide.closeTabByName(modFile, true);
     File.Delete(Path.Join(TMP, modFile));
@@ -12036,33 +11813,16 @@ function* p_folders(ide) {
     ide.listFiles();
     yield;
 
-    /*
-     * **And a folder a tool named needs no exception any more.**
-     *
-     * `forms/`, `components/` and `modules/` are the IDE's own doing, and while a
-     * folder's name was a namespace they had to be exempted from it -- or tidying
-     * a project renamed somebody's class to `components.Chip` and rewrote every
-     * `.form` that placed one. That exemption is gone with the rule that needed
-     * it: no folder names a namespace, so there is nothing to exempt, and moving
-     * a file into `components/` is a move like any other.
-     */
+    /* Moving into a folder the tool named is a move like any other. */
     eq("moving into a folder the tool named succeeds",
-       ide.renameForm("Partes.Chip", "components/Chip"), true);
-
-    const tidied = File.Load(Path.Join(TMP, "components", "Chip.js"));
-    check("and the class is untouched -- neither renamed nor stripped",
-          tidied.includes('Namespace("Partes")') &&
-          tidied.includes("Partes.Chip = class Chip"), tidied);
+       ide.renameForm("Chip", "components/Chip"), true);
+    check("and the class is untouched",
+          File.Load(Path.Join(TMP, "components", "Chip.js")).includes("class Chip extends Component"));
     eq("the .form says the same",
-       JSON.parse(File.Load(Path.Join(TMP, "components", "Chip.form"))).class,
-       "Partes.Chip");
+       JSON.parse(File.Load(Path.Join(TMP, "components", "Chip.form"))).class, "Chip");
     eq("and the form placing it was left alone",
        JSON.parse(File.Load(Path.Join(TMP, "Refactor.form")))
-           .children.find((c) => c.name === "Chip1").type, "Partes.Chip");
-    /* Nothing is offered there, and now for the ordinary reason: no class in that
-     * folder is in a namespace... except the one just moved in, which is. */
-    eq("what is offered there is what its own classes declare",
-       ide.namespaceOption("components/Otro").namespace, "Partes");
+           .children.find((c) => c.name === "Chip1").type, "Chip");
 
     /* Deleting a pair inside a folder takes both files and its source entry. */
     ide.openNamed("Paneles/Cuadro.form");
@@ -12084,13 +11844,13 @@ function* p_folders(ide) {
      * and neither its output nor a clean exit would arrive.
      */
     eq("a component can be created in the child project",
-       ide.createForm("parts/Badge", "Component", "parts"), true);
+       ide.createForm("parts/Badge", "Component"), true);
     yield;
 
     ide.openNamed("Tabs.form");
     yield;                 // let GTK allocate the design area
 
-    const badge = palette(ide, "parts.Badge");
+    const badge = palette(ide, "Badge");
     check("the new component reaches the palette", badge !== undefined,
           JSON.stringify(Dictionary.Keys(ide.palette.buttons)));
 
@@ -12100,7 +11860,7 @@ function* p_folders(ide) {
 
     const runnable = JSON.parse(File.Load(Path.Join(TMP, "Tabs.form")));
     check("and the startup form carries it",
-          runnable.children.some((c) => c.type === "parts.Badge"),
+          runnable.children.some((c) => c.type === "Badge"),
           JSON.stringify(runnable.children.map((c) => c.type)));
     check("with its class registered to load, folder and all",
           JSON.parse(File.Load(Path.Join(TMP, "project.btp")))
@@ -13304,7 +13064,7 @@ function* p_settings(ide) {
 
     const otherClass = ide.files
         .filter((f) => Path.IsExtension(f, "form"))
-        .map((f) => ide.qualifiedName(f))
+        .map((f) => ide.className(f))
         .find((n) => n !== ide.startupClass);
     check("the project has another form to point at", !!otherClass, otherClass);
 
@@ -23017,7 +22777,7 @@ const PHASES = [
     { name: "prefixes", run: p_prefixes },
     { name: "background", run: p_background },
     { name: "tooldirs", run: p_tooldirs },
-    { name: "namespaces", run: p_namespaces },
+    { name: "treefolders", run: p_treefolders },
     { name: "selfns", run: p_selfns },
     { name: "views", run: p_views },
     { name: "document", run: p_document },

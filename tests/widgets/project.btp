@@ -7,7 +7,7 @@
     "Chip.js",
     "Tile.js",
     "Fielded.js",
-    "Gadgets/Stepper.js",
+    "Gadgets/Counter.js",
     "FormScope.js",
     "Translated.js",
     "Programs.js",

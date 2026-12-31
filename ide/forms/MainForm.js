@@ -834,10 +834,10 @@ export class MainForm extends Form {
     /* --- the project's classes ----------------------------------------------
      *
      * All of it is `Classes`: what the project has, and what each class is
-     * called once a namespace is in play.  These read as the window's own and
+     * called.  These read as the window's own and
      * `tests/ide` drives them by name, which is why they stay in sight here.
      */
-    qualifiedName(file) { return this.classes.qualifiedName(file); }
+    className(file)     { return this.classes.className(file); }
     classNames()        { return this.classes.names(); }
     classExists(name)   { return this.classes.exists(name); }
     formOfClass(name)   { return this.classes.formOfClass(name); }
@@ -848,14 +848,8 @@ export class MainForm extends Form {
     isFormPair(file) { return this.classes.isFormPair(file); }
     formOf(file)     { return this.classes.formOf(file); }
 
-    /* What a new class would be called, and whether it should join a namespace
-     * named after its folder. */
+    /* What a new class would be called. */
     suggestFormName(stem)      { return this.classes.suggestName(stem); }
-    namespaceDefault(folder)   { return this.classes.namespaceDefault(folder); }
-    namespaceOption(suggested) { return this.classes.namespaceOption(suggested); }
-    /* The namespace the classes in a folder are in, read from their code -- never
-     * from the folder's name. See the note above `namespaceHere`. */
-    namespaceHere(folder)      { return this.classes.namespaceHere(folder); }
 
     /*
      * The folder chooser only lets one pick a folder that already exists, so the
@@ -1029,8 +1023,7 @@ export class MainForm extends Form {
          * **It starts in `forms/`**, the shape a project would be tidied into
          * later anyway -- and starting there is what keeps it from being a
          * special case that only new files follow. The class is still `Form1`:
-         * the runtime finds a form by name wherever the file is, and a folder is
-         * a namespace only where somebody asked for one.
+         * the runtime finds a form by name wherever the file is.
          */
         if (console) return this.createConsoleProject(dir, description, id);
 
@@ -1199,12 +1192,12 @@ export class MainForm extends Form {
     tidyProject()  { this.formFiles.tidyProject(); }
     tidyPlan()     { return this.formFiles.tidyPlan(); }
     tidy(plan)     { return this.formFiles.tidy(plan); }
-    createModule(name, useNs) { return this.formFiles.createModule(name, useNs); }
-    writeForm(where, kind, useNs) { return this.formFiles.writeForm(where, kind, useNs); }
-    createForm(name, kind, useNs) { return this.formFiles.createForm(name, kind, useNs); }
+    createModule(name)        { return this.formFiles.createModule(name); }
+    writeForm(where, kind)    { return this.formFiles.writeForm(where, kind); }
+    createForm(name, kind)    { return this.formFiles.createForm(name, kind); }
 
     renameSelectedFile()          { this.formFiles.renameSelectedFile(); }
-    renameForm(oldClass, target)  { return this.formFiles.renameForm(oldClass, target); }
+    renameForm(which, target)  { return this.formFiles.renameForm(which, target); }
     renameFile(oldFile, target)   { return this.formFiles.renameFile(oldFile, target); }
     deleteSelectedFile()          { this.formFiles.deleteSelectedFile(); }
     deleteFiles(targets)          { return this.formFiles.deleteFiles(targets); }
@@ -3975,7 +3968,7 @@ export class MainForm extends Form {
             Message.Warning("Open a form to preview it.");
             return;
         }
-        const name = this.qualifiedName(form);
+        const name = this.className(form);
         const dir  = Path.Join(this.project, "po");
         const langs = File.Exists(dir)
             ? Directory.List(dir, "*.po").map((f) => new Regex(/\.po$/).Replace(f, "", 1)).sort()

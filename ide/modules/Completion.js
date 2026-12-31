@@ -459,16 +459,11 @@ export class Completion {
          * object -- so `Timer.` offered nothing at all while `Timer` sat in the
          * hand-written table of globals, known and useless.
          *
-         * **Then a namespace of this project**, read out of the code rather than
-         * from an object, because the project is not loaded here. **Then a local
-         * this file built**: `const btn = new Button(); btn.`
+         * **Then a local this file built**: `const btn = new Button(); btn.`
          */
         if (parts.length === 1) {
             const members = this.membersOfName(parts[0]);
             if (members.length) return members;
-
-            const ns = this.ide.classes.namespaceMembers(parts[0]);
-            if (ns.length) return ns.map((m) => ({ Text: m, Detail: "" }));
 
             const declared = this.membersOfDeclared(parts[0]);
             return declared.length ? declared : this.chainAnswer(path.Group(1));
@@ -1149,8 +1144,7 @@ export class Completion {
         const tops = [];
         const owners = new Map();
         /* What the program answers by name, for `Names.unresolved`: every name
-         * a file publishes or a `Namespace` call makes, and what a module keeps
-         * to itself, with who keeps it. The same reading `Owners.answers` makes
+         * a file publishes, and what a module keeps to itself, with who keeps it. The same reading `Owners.answers` makes
          * from disk, made here over the tabs' live text. */
         const known = new Set();
         const kept  = new Map();
@@ -1172,8 +1166,7 @@ export class Completion {
                     ({ classes, tops, own, kept: held, module } =
                         completionPublished(Source.Symbols(text)));
                 } catch (e) { /* half a file is still a file */ }
-                cached = { text, classes, tops, own, held, module,
-                           spaces: Owners.namespaces(text) };
+                cached = { text, classes, tops, own, held, module };
                 this._parsed.set(path, cached);
                 changed = true;
             }
@@ -1182,7 +1175,6 @@ export class Completion {
             for (const t of cached.tops) if (!tops.includes(t)) tops.push(t);
             for (const n of cached.tops)    known.add(n);
             for (const n of cached.classes) known.add(n);
-            for (const n of cached.spaces)  known.add(n);
             for (const n of cached.held) {
                 if (!kept.has(n)) kept.set(n, []);
                 if (!kept.get(n).includes(path)) kept.get(n).push(path);

@@ -1100,21 +1100,14 @@ static void form_scope_read(JSContext *ctx, const char *path)
 
             if (names->len) {
                 BtaForm *form = g_new0(BtaForm, 1);
-                const char *dot;
 
                 form->names = names;
                 form->path  = g_strdup(path);
                 g_ptr_array_add(g_form_scopes->forms, form);
 
-                /* The parser knows a class by the name it declares, and a
-                 * namespaced class declares `Stepper` inside
-                 * `Gadgets.Stepper` -- the same fallback `index_find` makes for
-                 * the file.  Both keys keep a candidate, and the file being
+                /* Every form of the name is a candidate: the file being
                  * compiled chooses between them. */
                 form_scope_index(class_name, form);
-                dot = strrchr(class_name, '.');
-                if (dot)
-                    form_scope_index(dot + 1, form);
             } else {
                 g_ptr_array_unref(names);
             }
@@ -1515,10 +1508,9 @@ static char *class_file_beside(JSContext *ctx, JSValueConst ctor,
     if (!source)
         return NULL;
 
-    const char *dot  = strrchr(class_name, '.');
-    char       *dir  = g_path_get_dirname(source);
-    char       *base = g_strconcat(dot ? dot + 1 : class_name, suffix, NULL);
-    char       *path = g_build_filename(dir, base, NULL);
+    char *dir  = g_path_get_dirname(source);
+    char *base = g_strconcat(class_name, suffix, NULL);
+    char *path = g_build_filename(dir, base, NULL);
 
     g_free(base);
     g_free(dir);
@@ -1541,14 +1533,10 @@ static void class_file_free(gpointer p)
 }
 
 /*
- * Takes ownership of `key`; `path` is copied, since one file is indexed under
- * both its bare name and its qualified one and the table frees its values.
+ * Takes ownership of `key`; `path` is copied.
  *
- * Nearer the root wins.  A bare class name is the name of a class in no
- * namespace, and a class in no namespace lives at the top -- so a project that
- * has both `Stepper.form` and `Widgets/Stepper.form` still resolves a plain
- * Stepper to the first, and Widgets.Stepper to the second.  Without that,
- * putting one class in a namespace would break the one that was already there.
+ * Nearer the root wins: a `Stepper.form` left in some folder does not stop the
+ * one at the top from being the answer.
  *
  * Two files at the same depth is a genuine ambiguity: neither is "the" one.
  */
@@ -1578,16 +1566,12 @@ static void index_add(GHashTable *out, char *key, const char *path, int depth)
 }
 
 /*
- * `prefix` is the namespace the folders walked so far spell out -- "" at the
- * project root, "Widgets" inside Widgets/ -- or NULL once a directory has a
- * name no namespace could have, since nothing below it is qualifiable either.
- *
  * `suffix` is ".form" or ".record": one walk, one lookup, and the file a class
  * is built from and the file its shape is declared in cannot resolve
  * differently.
  */
-static void index_class_files(GHashTable *out, const char *dir,
-                              const char *prefix, int depth, const char *suffix)
+static void index_class_files(GHashTable *out, const char *dir, int depth,
+                              const char *suffix)
 {
     GDir *d = g_dir_open(dir, 0, NULL);
     if (!d)
@@ -1602,13 +1586,7 @@ static void index_class_files(GHashTable *out, const char *dir,
         char *path = g_build_filename(dir, name, NULL);
 
         if (g_file_test(path, G_FILE_TEST_IS_DIR)) {
-            char *deeper = NULL;
-            if (prefix && bta_is_identifier(name))
-                deeper = *prefix ? g_strdup_printf("%s.%s", prefix, name)
-                                 : g_strdup(name);
-
-            index_class_files(out, path, deeper, depth + 1, suffix);
-            g_free(deeper);
+            index_class_files(out, path, depth + 1, suffix);
             g_free(path);
             continue;
         }
@@ -1627,42 +1605,13 @@ static void index_class_files(GHashTable *out, const char *dir,
         bool  owned = g_file_test(owner, G_FILE_TEST_EXISTS);
         g_free(owner);
         g_free(js);
-        if (owned) {
+        if (owned)
             g_free(base);
-            g_free(path);
-            continue;
-        }
-        index_add(out, g_strdup(base), path, depth);
-
-        /* Also under the name its folders spell out, which is what a project
-         * using namespaces asks for.  A path is unique, so this key cannot
-         * collide the way a bare name can. */
-        if (prefix && *prefix && bta_is_identifier(base))
-            index_add(out, g_strdup_printf("%s.%s", prefix, base), path, depth);
-
-        g_free(base);
+        else
+            index_add(out, base, path, depth);
         g_free(path);
     }
     g_dir_close(d);
-}
-
-/*
- * Qualified name first, then the bare one it ends with.
- *
- * The fallback is what keeps the namespace a property of the *code*: a class
- * that calls itself Widgets.Stepper is still found when its file sits
- * somewhere else, as long as only one folder has a Stepper.  When two do, the
- * bare key is marked ambiguous and saying which one is exactly what qualifying
- * the name is for.
- */
-static const ClassFile *index_find(GHashTable *files, const char *class_name)
-{
-    const ClassFile *hit = g_hash_table_lookup(files, class_name);
-    if (hit)
-        return hit;
-
-    const char *dot = strrchr(class_name, '.');
-    return dot ? g_hash_table_lookup(files, dot + 1) : NULL;
 }
 
 /*
@@ -1694,7 +1643,7 @@ static const ClassFile *form_path(BtaApp *app, const char *class_name)
         app->forms = g_hash_table_new_full(g_str_hash, g_str_equal,
                                            g_free, class_file_free);
     } else {
-        const ClassFile *hit = index_find(app->forms, class_name);
+        const ClassFile *hit = g_hash_table_lookup(app->forms, class_name);
         if (hit)
             return hit;
         g_hash_table_remove_all(app->forms);
@@ -1704,12 +1653,12 @@ static const ClassFile *form_path(BtaApp *app, const char *class_name)
      * **A library's forms are indexed with the project's**, which is what lets a
      * library keep a form in another folder than its class.
      */
-    index_class_files(app->forms, app->dir, "", 0, ".form");
+    index_class_files(app->forms, app->dir, 0, ".form");
     for (guint i = 0; app->libs && i < app->libs->len; i++)
-        index_class_files(app->forms, g_ptr_array_index(app->libs, i), "", 0,
+        index_class_files(app->forms, g_ptr_array_index(app->libs, i), 0,
                           ".form");
 
-    return index_find(app->forms, class_name);
+    return g_hash_table_lookup(app->forms, class_name);
 }
 
 /* -------------------------------------------------------- where a .record lives */
@@ -1747,7 +1696,7 @@ static void record_files_rebuild(RecordFiles *rf)
         g_hash_table_remove_all(rf->by_name);
 
     for (guint i = 0; i < rf->dirs->len; i++)
-        index_class_files(rf->by_name, g_ptr_array_index(rf->dirs, i), "", 0,
+        index_class_files(rf->by_name, g_ptr_array_index(rf->dirs, i), 0,
                           ".record");
 }
 
@@ -1759,10 +1708,10 @@ static const ClassFile *record_files_lookup(RecordFiles *rf, const char *name)
 {
     if (!rf->by_name)
         record_files_rebuild(rf);
-    else if (!index_find(rf->by_name, name))
+    else if (!g_hash_table_lookup(rf->by_name, name))
         record_files_rebuild(rf);   /* a file may have appeared since */
 
-    return index_find(rf->by_name, name);
+    return g_hash_table_lookup(rf->by_name, name);
 }
 
 static JSValue record_file_js(JSContext *ctx, JSValueConst this_val, int argc,

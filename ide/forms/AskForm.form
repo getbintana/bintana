@@ -35,19 +35,6 @@
       }
     },
     {
-      "type": "CheckButton",
-      "name": "ChkOption",
-      "properties": {
-        "X": 12,
-        "Y": 80,
-        "Width": 348,
-        "Height": 26,
-        "Text": "",
-        "Visible": false,
-        "HAlign": "Fill"
-      }
-    },
-    {
       "type": "Button",
       "name": "BtnCancel",
       "properties": {

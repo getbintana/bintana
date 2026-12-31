@@ -40,8 +40,7 @@
  * close, and the record helpers it shares. Its own block keeps them from the
  * program, so they come through `__prelude__`, which the hatches delete. */
 const { defineProperty, prototypeOf, ownNames, ownDescriptor, objectProto,
-        hasOwn, defaultsFor, sameValue, savableValue,
-        namespaces } = globalThis.__prelude__;
+        hasOwn, defaultsFor, sameValue, savableValue } = globalThis.__prelude__;
 
 /* The runtime's own listener on a control, which `Form.Bind` writes back
  * through: apart from `On`, so a program's handler and it never meet. */
@@ -105,37 +104,12 @@ function declaredNotes(widget) {
     return widget.__declared || (widget.__declared = {});
 }
 
-/*
- * The name this class goes by in a .form -- qualified when it lives in a
- * namespace, bare when it does not.
- *
- * A constructor does not know its namespace: `Widgets.Stepper = class Stepper`
- * gives a ctor whose .name is "Stepper", because the class expression is what
- * was named and the assignment came after.  So it is looked up, once.
- */
 /**
- * the name a class is written under in a `.form` — qualified by its namespace,
- * which a constructor does not know by itself
+ * the name a class is written under in a `.form`: the class's own, `""` for
+ * one that has none
  */
 Widget.TypeName = function (ctor) {
-    if (!ctor || !ctor.name) return "";
-
-    /* Own property only: class constructors inherit from their parent's, so a
-     * plain `A extends B` would otherwise report B's qualified name. */
-    if (hasOwn.call(ctor, "__type")) return ctor.__type;
-
-    for (const ns of namespaces) {
-        if (ns.obj[ctor.name] === ctor) {
-            const full = `${ns.name}.${ctor.name}`;
-            defineProperty(ctor, "__type", { value: full });
-            return full;
-        }
-    }
-
-    /* Not cached: a class assigned to a namespace after its first use would be
-     * stuck with the bare name, and the walk above costs one property read per
-     * namespace -- of which a project has a handful. */
-    return ctor.name;
+    return (ctor && ctor.name) || "";
 };
 
 /*

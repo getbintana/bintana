@@ -19,20 +19,13 @@ in `ide/modules/Classes.js` lists the four -- `forms`, `components`, `modules`,
 says one thing twice. A folder the programmer organised means something; a folder
 a tool named does not.
 
-That rule used to have a second half -- *and it is not a namespace either* --
-which is gone, because **no folder's name is a namespace any more**: a namespace
-is what the code declares and nothing else, so there is nothing to exempt.
-`namespaceHere(folder)` answers what the classes already in a folder declare,
-which is what the New form dialog offers; the first class of a namespace is told
-which one. See the note above it, and [`docs/ide.md`](https://github.com/getbintana/bintana-docs/blob/main/docs/ide.md#folders-and-namespaces-which-are-not-the-same-thing).
-
 **Every file of the IDE is a module** (see *A file with `export` is a
 module*). A file in `ide/modules/` says `export class <name>`, named like the
 file -- `Designer`, `TabSet`, `Classes` -- and a form says `export class
 MainForm extends Form`, since a form's name is what the runtime looks it up by.
 What one file uses of another is exported where it is declared and reached by
 its bare name, with no `import`; everything else is the file's own. It was
-`Namespace("Ide")` and `Ide.Designer` until the modules plan, and the move
+one global object with all of them until the modules plan, and the move
 found what the shared scope had been hiding: of its top-level names, **100 are
 exported** -- the 46 classes, the 26 forms and 28 more another file uses
 (`SOURCE_LINK`, `PALETTE`, `inFolder` ...) -- and the rest are private now. The

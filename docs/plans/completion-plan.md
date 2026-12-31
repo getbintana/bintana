@@ -66,7 +66,7 @@ tree to find out. Two results.
 
 **It does not merely know nothing about Bintana; it knows something wrong.**
 Over `ide/modules/Runner.js`, most of what it says is the honest *"Cannot find
-name"* -- `Exec`, `Application`, `Locale`, `Namespace`, `Ide`. Some of it is not:
+name"* -- `Exec`, `Application`, `Locale`, `Ide`. Some of it is not:
 
 ```
 Property 'Exists' does not exist on type

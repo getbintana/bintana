@@ -209,7 +209,7 @@ C, check whether the thing is expressible as a Bintana form (`AskForm` and
   list of the uses at load.
 - **The IDE's tree is `forms/` and `modules/`**, and a folder a tool named
   (`TOOL_DIRS` in `ide/modules/Classes.js`) is not a node in the project view.
-  No folder name is a namespace.
+  A folder says where a file is, never what its class is called.
 - **`tests/ide` loads the real `ide/**/*.js`.** Its `.form` files are symlinks
   to the IDE's own: a form added to the IDE is a symlink added there, and its
   `.js` goes in **both** `tests/ide/project.btp`'s `sources` and the IDE's own

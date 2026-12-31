@@ -114,7 +114,7 @@ the whole signal.
   and the second has the worse failure: a global nobody listed is invisible to
   every list in `Check.js`, so nothing fails and its documentation is free to be
   absent. Measured when the check was added: **six** were in that state --
-  `BTA_VERSION`, `Field`, `Multipart`, `Namespace`, `Painter` and `Record` were
+  `BTA_VERSION`, `Field`, `Multipart`, the `Namespace` of then, `Painter` and `Record` were
   installed and named nowhere in that file.
   **The runtime answers the installed half now**: `Runtime.Globals()` is
   what is on the global object -- so a name added in the C or the prelude is in

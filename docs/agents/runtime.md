@@ -1431,18 +1431,13 @@ every global the runtime installs beat the project's own declaration, and the
 program did not start. Found by adding the global `Probe`, which two
 `tests/widgets` fixtures were already called (they are `Showcase` and `Slab`).
 
-**And a qualified name it cannot walk is `undefined`, not a throw**: `Nope`
-throws a `ReferenceError`, `Nope.Thing` (or `Desktop.Nope`) answers
-`undefined`. `Widget.Members` took that `undefined` for a class with no
-members and answered `[]` -- and `Check.formBase` in `lib/check` asks
-`if (Widget.Members(at))`, which an empty array passes. So in the graphical
-host, where the check never runs `Gadgets/Stepper.js`, a `.form` of class
-`Gadgets.Stepper` got that class as its base, `Widget.Member` refused it, and
-`bintana-gui check tests/widgets` exited 1 while the console check said 0:
-`tests/headless.sh` was red on 0.4.0-rc2. `Members` now treats a resolved
-`undefined` or `null` as not defined (the catalogue still answers a type no
-global holds). A caller of `bta_lookup_global` with a dotted name checks for
-`undefined` itself.
+**A name with a dot is refused there**, saying the word to write: a class goes
+by its own name, and `Library.Class` stays free for the day something needs it.
+Only the class questions walk one (`lookup_beside_sources`), because the
+runtime has nested objects to ask about: `Widget.Members("Desktop.Entries")`. A
+step that is nothing answers `undefined` there, and `Members` treats a resolved
+`undefined` or `null` as not defined -- it once answered `[]`, which
+`Check.formBase` took for a class with no members.
 
 **It failed two different ways, and the second one points nowhere near the
 cause.** A global written in C (`File`, `Probe`, `Field`) gave `startup class
@@ -1453,8 +1448,7 @@ found the runtime's object, and building a form out of it is what failed.
 
 A bare name is now `JS_Eval`'d, which is JavaScript's own order: the lexical
 declaration, then the global property, and a `ReferenceError` for a name that is
-neither -- the same error the fallback always threw. A qualified name
-(`Designer`) is still a walk down properties. **Nothing got slower**: every
+neither -- the same error the fallback always threw. **Nothing got slower**: every
 caller asks the class table first, so `Button` and `Label` never arrive here,
 and the names that do are a project's or a library's, which always went through
 `JS_Eval` before. `tests/widgets`' `ClassNamedLikeAGlobal` runs three children

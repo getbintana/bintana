@@ -1144,15 +1144,15 @@ asked where it is used.** The fork's `bintana-test.c` has the spellings.
 
 `JSFormScopeHandler` gains `filename`, the name the compile was given: the
 parser passes its own source name and `JS_DebugEval` the frame's bytecode file.
-A class short name is not unique -- the root `Stepper.form` and
-`Gadgets/Stepper.form` both say `class Stepper` -- so the runtime keeps the
+A class name is not unique -- two modules may each keep a `Part`, with
+`a/Part.form` and `b/Part.form` beside them -- so the runtime keeps the
 `.form` path with each candidate and answers the one beside the file; without a
 file of its own it falls back to the first, which is the old answer.
 
 **Dropping it does not fail to build**: the compiler reads the first candidate's
-names for both classes. `tests/widgets`' namespace test is the one that says so:
-the root class names `Down` and the namespaced one `Bump`, and with the file
-ignored the root's setter answers *ReferenceError: Down is not defined*.
+names for both classes. `tests/widgets`' `Modules` is the one that says so
+(`scopeBeside`): one `Part` names `TagA` and the other `TagB`, and with the file
+ignored one of them answers *ReferenceError: TagB is not defined*.
 
 ### 28. `==` is `===`, and `__proto__`, `using` and `var` are refused
 
@@ -1284,7 +1284,7 @@ worker, and `bintana-test.c` each spelling.
   code units by specification, so this is true on every desktop and under `C`.
   It cannot go the same way as `localeCompare` because it is *right* almost
   everywhere it is used: all 26 bare sorts in this tree order paths, file
-  extensions, class names, namespaces and the keys of a bag, and **not one of
+  extensions, class names and the keys of a bag, and **not one of
   them sorts text a person reads**. So this one is documentation and an
   assertion rather than a refusal, and `a < b` is in the same position.
   There is deliberately **no `Locale.Sort`**: `list.sort(Locale.Compare)` is the
@@ -1389,15 +1389,10 @@ worker, and `bintana-test.c` each spelling.
   `Source.Check("class Peón {}")` answers `null` -- and
   `is_identifier` does not: `bta_runtime.c`, `bta_form.c` and `bta_task.c` each
   keep a byte-at-a-time copy on `g_ascii_isalpha`. It covers a `.form` node's
-  `type` and `name`, `startup` and `entry`, and a `Task` subclass. **The three
-  copies refuse three different things with three different sentences**, so a
-  single fix does not cover them and reading one tells you little about the
-  others: `bta_runtime.c` answers *"'%s' is not a valid class name"*,
-  `bta_form.c` answers *"form: '%s' is not a usable control name"* and is about
-  the control's `name` rather than its `type`, and `bta_task.c`'s is not a
-  refusal at all -- a folder it cannot spell contributes no namespace prefix and
-  what is under it stays findable by its bare name, which is deliberate and says
-  so. A *file* called `Peón.js` is indexed; it is the class the code declares
+  `type` and `name`, `startup` and `entry`, and a `Task` subclass. **They
+  refuse with two sentences**: the name of a class answers *"'%s' is not a valid
+  class name"* (`bta_language.c`) and a control's *"form: '%s' is not a usable
+  control name"* (`bta_form.c`). A *file* called `Peón.js` is indexed; it is the class the code declares
   that has to be spellable, and that is refused later at lookup with the first
   sentence, which is what makes it read as *the class is missing*.
   Documented in `formats.md` and `llm/forms.md` rather than widened: reading

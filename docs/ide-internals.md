@@ -5,39 +5,14 @@ it keeps, how a form is built and drawn, the shape of the tree -- the
 machinery, written down where somebody changing it will look rather than
 where somebody using it does.
 
-### The hierarchy is the namespaces
+### The two views
 
-A namespace is a node, nested for `A.B`, and the classes in it hang under it
-wherever their files are. `Widgets.Stepper` is what a `.form` writes, what
-`startup` names and what the runtime resolves — it is what that class *is*, and
-this is the view that groups by that. The directory it sits in is the other
-view's subject.
-
-It buys three things a folder tree cannot say:
-
-- **One namespace declared in two folders is one node.** That is the case the
-  directory can only show twice, and the reason this is the hierarchy rather
-  than a decoration on it.
-- **A folder that only fed a namespace stops being drawn** — the same rule as
-  `forms/` and `po/`, for the same reason: `widgets` holding one `Widgets` says
-  it twice. A folder holding anything else — an image, a class in no namespace —
-  is still a folder, with what is left in it.
-- **A class in no namespace is at the top**, which is exactly what the runtime
-  says of a bare name when it resolves one.
-
-`Classes.namespaceOf(file)` is the answer, read out of the code — the
-`Namespace(...)` call plus an assignment that really puts *this* file's class
-there — because that is what the runtime will act on. The scan is kept from one
-listing to the next by each file's timestamp and length: reading every source on
-every save cost 38 ms on the IDE's own project against 11 ms for the whole of
-`rescan`, and a `stat` for a file nobody touched brings it back to 1 ms. It is
-`make`'s bargain one notch finer, and the notch is why `File.Info().Modified`
-now carries milliseconds instead of whole seconds.
-
+**Project groups by what a thing is.** A form's two files are one node, and
+under each folder the programmer made are its own *Forms*, *Components* and
+*Modules*; a folder a tool named (`forms/`, `modules/`, `po/`) is not a node.
 The IDE's own project is the demonstration, and `tests/ide` opens it to check:
-its loose classes under a *Modules* category and its forms beside them, at the
-top level -- every file is a module and none declares a namespace -- and neither
-`modules/` nor `forms/` drawn as a folder.
+its classes under a *Modules* category and its forms beside them, at the top
+level, and neither `modules/` nor `forms/` drawn as a folder.
 
 **Files is the directory as it is**: folders first, then files, everything shown
 — including what the project does not recognise. A `README`, a `.tar` an export
@@ -87,17 +62,6 @@ here and `this.ide.` is **509 of them** -- a constructor parameter, so no `new`
 names it, and TypeScript infers `any` for it too. One line fixes it for both, and
 30 lines cover the tree. They are in now, one per constructor that takes a
 parameter, and an editor outside this one reads the same lines.
-
-The last one is the one the project cannot be *asked*. A namespace is an
-ordinary object built at load time, and it belongs to the project — which runs in
-another process the IDE does not load — so `namespaceMembers` reads the two
-halves the runtime itself will act on: the `Namespace("Parts")` declaration, and
-an assignment that really puts a class there. Declaring it is not being in it. It
-reads loose `.js` files and not only forms, because that is what a namespace is
-mostly made of. It was written while the IDE's own classes were
-`Ide.Designer` and the like, when completion went quiet on the prefix its
-authors typed most; they are modules now, and a project's namespaces are what
-it reads.
 
 Nothing is inferred, which is why the answers can be exact. A completion engine
 for JavaScript normally needs a parser and a type inferencer because nothing in
@@ -398,80 +362,29 @@ standing in, and `tests/ide` opens a form built to fail that way and checks the
 save writes it once.
 
 
-## Folders, and namespaces, which are not the same thing
+## Folders
 
-A project outgrows one flat directory, so the IDE works in paths. **A folder's
-name is never a namespace.** What makes a class answer to `Widgets.Stepper` is its
-own code:
-
-```js
-Namespace("Widgets");
-
-Widgets.Stepper = class Stepper extends Component {
-};
-```
-
-the declaration and not the directory — which is what the runtime resolves, and
-therefore the only thing the IDE may read.
-
-**This replaced a rule where a folder did spell one**, and the replacement is
-smaller in every direction, so the old rule is worth recording rather than
-forgetting:
-
-- It needed an **exception per folder a tool had named** — `forms/`,
-  `components/`, `modules/`, `po/`, and `lib/` the moment libraries arrived —
-  because otherwise tidying a project renamed somebody's class: moving `Chip`
-  into `components/` made it `components.Chip`, folder case and all, and rewrote
-  every `.form` that placed one. Five exceptions is the rule telling you it is
-  wrong.
-- It made a **file move a semantic change**. Dragging a file in the tree renamed
-  a class and every reference to it. Now a move moves a file; the class keeps the
-  namespace its code declares, wherever the file lands.
-- It could not express **two folders feeding one namespace**, which is what a
-  namespace is *for* and what the project view is built to draw.
-
-What the IDE offers instead, when you create a class in a folder, is **the
-namespace the classes already there are in** — `namespaceHere(folder)`, read from
-their code through `namespaceOf`. So a batch written in one place stays
-consistent, and the checkbox names the namespace it would join: *Put the class in
-`Widgets`, like the others here*. Where no class in the folder is in a namespace
-there is **no checkbox at all**, because there is nothing to join: the first class
-of a namespace is told which one, and `createForm(path, kind, "Widgets")` is how a
-caller says it. A namespace is a decision, not a side effect of `mkdir`.
-
-The option rides in the same dialog as the name rather than a second one, because
-the name may grow a folder while it is being typed, and because *Cancel* should
-mean "not at all" rather than "not that way". `AskForm.prompt` takes an optional
-`{text, checked}` and hands the state back as a second argument; it makes room by
-moving the buttons down and growing the window by the same amount.
-
-The rule is that no folder names anything: a class in `modules/` is never
-`Modules.Designer`. The IDE's own classes are plain `Designer` and `TabSet`, and
-each file is a module that exports its class.
+A project outgrows one flat directory, so the IDE works in paths. **A folder
+says where a file is, and never what its class is called**: the class goes by
+the name it declares, which is what a `.form`, `startup` and the runtime use.
+It did name something once, and the cost was an exception per folder a tool had
+made (`components/Chip.js` became `components.Chip`) and a file move that
+renamed a class and rewrote every `.form` that placed it. `Namespace()`, which
+let the code say `Widgets.Stepper`, went after it: a file with `export` keeps
+its own names, and `import` tells two of one name apart.
 
 - *New form...* and *New component...* accept a folder in the name, create it,
-  and register `Widgets/Stepper.js` in `sources`. The suggested name is offered
-  in the folder of the file being worked on, and is free as a *class*.
-- **Identity is the qualified name.** `qualifiedName(file)` reads it out of the
-  `.js` — the `Namespace(...)` call plus an assignment that actually puts *this*
-  class there — because that is what the runtime will act on. Deducing it from
-  the folder would let the two disagree, and the IDE would then write types
-  naming a class nobody declared. `classNames()` caches the answers per listing.
-- `Widgets.Stepper` and `Parts.Stepper` may both exist; two bare `Stepper` may
-  not, and `warnDuplicateClasses()` says so in the console for the ones that
-  arrived some other way.
-- *Rename*: a bare name renames in place, a name with a folder moves the pair —
-  and **a move changes no namespace**, so nothing in the class's own source is
-  rewritten. `retargetNamespace()` is still there for the case that does change a
-  class's namespace deliberately, and makes two precise edits rather than a global
-  replace: a namespace is a common enough word to appear elsewhere in the file.
+  and register `widgets/Stepper.js` in `sources`. The suggested name is offered
+  in the folder of the file being worked on, and is free as a class.
+- **Two forms of one name are not created here**, in whatever folder: a `.form`
+  could not say which it places. Two that arrived some other way are said in the
+  console (`warnDuplicateClasses`), and *Rename* goes by the **file**, so either
+  can be given another name. While one keeps the old name, the forms that place
+  it are left alone: it is what they mean from then on.
+- *Rename*: a bare name renames in place, a name with a folder moves the pair.
 - **Renaming a class changes the name every `.form` uses for it**, so
   `retypeForms()` rewrites those nodes. They are JSON and the IDE owns their
   shape; the `.js` of *other* classes is only warned about, which is the honest
   limit. A *move* needs none of this, which is the point of it.
-- The class being renamed is identified by its qualified name: two namespaces may
-  hold the same short name, and only the open file says which one is meant.
-- Control names use the **last segment**. A control's handlers are `Name_Event`
-  methods, and `Partes.Chip1` is not an identifier.
 - A folder with no files in it is not shown: the tree is built from the files,
   so an emptied folder disappears on its own.

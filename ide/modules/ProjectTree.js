@@ -9,12 +9,11 @@
  *
  * The project view is a *lie about the disk*, deliberately: a form's two files
  * are one node, catalogues from anywhere in the tree gather under one category,
- * the hierarchy is the namespaces rather than the directories, and `po/` is not
- * drawn at all. But it is no longer a *short* list of the disk: a file no
- * category claims -- a `README` with no extension, a `.tar` an export left
- * behind, an `.svg` in `icons/`, the `.gpx` of a track -- sits under `Other`.
- * A file left out of this view is a file the person who put it there cannot
- * see.
+ * and a folder a tool named (`forms/`, `po/`) is not drawn at all. But it is
+ * no longer a *short* list of the disk: a file no category claims -- a
+ * `README` with no extension, a `.tar` an export left behind, an `.svg` in
+ * `icons/`, the `.gpx` of a track -- sits under `Other`. A file left out of
+ * this view is a file the person who put it there cannot see.
  *
  * Both fill the same `byKey`, so selecting, renaming and deleting work the same
  * in either and nothing downstream has to know which view is up.
@@ -26,15 +25,11 @@
  * The grouping is the whole of it.  A form is one thing even though it lives in
  * two files, so the `.form` and the `.js` beside it hang under one node;
  * components are apart, because they are in the project to be *used* by the
- * other forms rather than opened; and a class hangs under the *namespace* its
- * code declares rather than the folder its file sits in -- `Widgets.Stepper` is
- * what a .form writes and what the runtime resolves, and one namespace declared
- * in two folders is one node here. A folder is still a folder for everything
- * else, which is where a class in no namespace stays: at the top, which is what
- * the runtime says of a bare name.
+ * other forms rather than opened; and a folder the programmer made is a node
+ * with the same groups inside it.
  *
  * Leaf keys are the file name, so a selection is a file.  Grouping nodes carry a
- * prefix (`dir:`, `ns:`, `cat:`, `form:`) so they can never collide with one, and
+ * prefix (`dir:`, `cat:`, `form:`) so they can never collide with one, and
  * `byKey` says which file a key stands for -- a group node stands for the design
  * of the form it names.
  *
@@ -102,7 +97,7 @@ export class ProjectTree {
      * form's node matches on its class name and keeps both of its files, since
      * design and code are one thing here. Case is ignored. A group is kept when
      * something under it is, and a **match keeps its whole subtree** -- typing a
-     * namespace or a folder shows what is in it.
+     * folder shows what is in it.
      */
     prune() {
         const needle = this.filter.toLowerCase();
@@ -164,8 +159,7 @@ export class ProjectTree {
         return [
             { text:  Locale.Text("Project"),
               tip:   Locale.Text("Show the project view"),
-              /* The grouped view: drawn with the package the tree gives a
-               * namespace, since namespaces are its hierarchy. */
+              /* The grouped view: what the project is made of, as a package. */
               icons: ["package-x-generic-symbolic", "view-grid-symbolic",
                       "bta-grid-symbolic"],
               page:  0,
@@ -213,7 +207,6 @@ export class ProjectTree {
             if (this.view === VIEW_FILES) {
                 this.addRealFolder("", undefined);
             } else {
-                this.addNamespaces(undefined);
                 this.addFolder("", undefined);
             }
         }
@@ -293,10 +286,6 @@ export class ProjectTree {
     icon(kind) {
         const names = {
             folder:     ["folder-symbolic"],
-            /* A namespace is not a folder and must not look like one: it is a
-             * name classes are inside of, gathered from wherever their files
-             * are. A package, which is what every other IDE draws for this. */
-            namespace:  ["package-x-generic-symbolic", "folder-symbolic"],
             forms:      ["folder-documents-symbolic", "bta-frame-symbolic"],
             components: ["application-x-addon-symbolic", "bta-component-symbolic"],
             mods:       ["folder-scripts-symbolic", "folder-symbolic"],
@@ -352,11 +341,6 @@ export class ProjectTree {
         const names  = new Set();
 
         for (const file of this.ide.files) {
-            /* Placed by its namespace, so it makes no folder here: a `widgets/`
-             * holding nothing but `Widgets` classes is a folder with nothing
-             * left to show. */
-            if (this.ide.classes.namespaceOf(file)) continue;
-
             const dir = folderOf(file);
             if (!dir.startsWith(prefix)) continue;
 
@@ -403,75 +387,15 @@ export class ProjectTree {
         this.addCategories(this.filesOf(folder), parentKey, folder);
     }
 
-    /* --- the namespaces ------------------------------------------------------
-     *
-     * **The hierarchy of the project view is the namespaces, not the folders**,
-     * which is the difference between this view and the other one. A namespace
-     * is what the runtime resolves -- `Widgets.Stepper` is the name a `.form`
-     * writes and `startup` names -- and it is declared by the code, so it is
-     * free of where the file happens to sit. Two folders feeding one namespace
-     * are one node here, which no folder tree can show.
-     *
-     * `A.B` nests under `A`, and a level with no class of its own is still a
-     * node: it is a step of a name somebody wrote.
-     *
-     * What is left -- a class in no namespace -- stays where it was. It
-     * conceptually lives at the top, which is what the runtime says of it when
-     * it resolves a bare name, and what the folders below draw.
-     */
-    addNamespaces(parentKey) {
-        const byPath = new Map();
-
-        for (const file of this.ide.files) {
-            const ns = this.ide.classes.namespaceOf(file);
-            if (!ns) continue;
-            if (!byPath.has(ns)) byPath.set(ns, []);
-            byPath.get(ns).push(file);
-        }
-        if (!byPath.size) return;
-
-        for (const top of this.namespacesUnder("", byPath))
-            this.addNamespace(top, parentKey, byPath);
-    }
-
-    /* The next segment of every namespace below this one, once each: `A.B` and
-     * `A.C` under "A" are `A.B` and `A.C`, and both give `A` under "". */
-    namespacesUnder(path, byPath) {
-        const prefix = path ? `${path}.` : "";
-        const names  = new Set();
-
-        for (const ns of byPath.keys()) {
-            if (!ns.startsWith(prefix)) continue;
-            const rest = ns.slice(prefix.length);
-            if (rest) names.add(prefix + rest.split(".")[0]);
-        }
-        return [...names].sort(Locale.Compare);
-    }
-
-    addNamespace(path, parentKey, byPath) {
-        const key = `ns:${path}`;
-
-        /* The last segment, since the ones before it are the nodes above. */
-        this.node(key, path.slice(path.lastIndexOf(".") + 1),
-                              parentKey, this.icon("namespace"));
-
-        for (const child of this.namespacesUnder(path, byPath))
-            this.addNamespace(child, key, byPath);
-
-        this.addCategories(byPath.get(path) || [], key, key);
-    }
-
     /*
-     * The files a folder node shows: the ones really in it, minus whatever a
-     * namespace took -- and, at the root, whatever a folder a tool named holds,
-     * since that folder is not drawn and its files have nowhere else to be.
-     * Which is what the catalogues already did: `langs` collects them from the
-     * whole project rather than from a folder.
+     * The files a folder node shows: the ones really in it -- and, at the
+     * root, whatever a folder a tool named holds, since that folder is not
+     * drawn and its files have nowhere else to be. Which is what the
+     * catalogues already did: `langs` collects them from the whole project
+     * rather than from a folder.
      */
     filesOf(folder) {
         return this.ide.files.filter((f) => {
-            if (this.ide.classes.namespaceOf(f)) return false;
-
             const dir = folderOf(f);
             if (dir === folder) return true;
             return !folder && this.isToolFolder(dir);
@@ -484,12 +408,10 @@ export class ProjectTree {
      * shown -- then loose modules and the rest.
      */
     addCategories(here, parentKey, scope) {
-        /* Components are known by the name a .form uses for them, which is
-         * qualified once they live in a namespace. */
         const isComponent = (file) =>
             this.ide.components.some((c) => c.file === file);
-        /* The scope is the folder or the namespace this is filling in, so the
-         * same category under two of them cannot collide. */
+        /* The scope is the folder this is filling in, so the same category under
+         * two of them cannot collide. */
         const catKey = (base) => (scope ? `cat:${base}:${scope}` : `cat:${base}`);
 
         const paired = [];
@@ -511,11 +433,9 @@ export class ProjectTree {
                  * name in two folders will not run, but the tree that says so
                  * has to be able to show both. */
                 const group = `form:${form.slice(0, -".form".length)}`;
-                /* The one that runs says so, by the name the runtime looks it up
-                 * by -- qualified when its code puts it in a namespace, since
-                 * that is what `startup` has to name to be found. */
+                /* The one that runs says so, by the name the runtime looks it up by. */
                 const starts = this.ide.startupClass &&
-                               this.ide.qualifiedName(form) === this.ide.startupClass;
+                               this.ide.className(form) === this.ide.startupClass;
                 this.addFile(group, Path.Stem(form), cat.key,
                                   this.icon(starts ? "startup" : "form"));
                 this.byKey[group] = form;

@@ -27,7 +27,7 @@
  * The global object, held before the name is taken away.
  *
  * `globalThis` is not part of the language a Bintana project sees: it is the
- * back door to everything at once, and Namespace() is the way to publish here.
+ * back door to everything at once, and `export` is the way to publish here.
  * The runtime deletes the name once this file has run, so anything below that
  * still needs the object has to have captured it -- which is what this is.
  */
@@ -4848,8 +4848,8 @@ GLOBAL.Regex = class Regex {
      *
      * All of them by default, with no flag to say so, because a Replace that did
      * one was never what anybody meant by the word -- and `count` when one is
-     * exactly what was meant, which is .NET's own overload.  The IDE moves a
-     * class between namespaces by rewriting its *declaration*, and a comment
+     * exactly what was meant, which is .NET's own overload.  Renaming a
+     * class rewrites its *declaration*, and a comment
      * further down that happens to name it is not a second declaration.
      *
      * The function is handed the `Match` rather than JavaScript's list of
@@ -4945,56 +4945,9 @@ GLOBAL.Regex = class Regex {
     }
 };
 
-/* ------------------------------------------------------------------------
- * Namespaces -- a folder's worth of classes under one name.
- *
- *   Namespace("Widgets");
- *   Widgets.Stepper = class Stepper extends Component { ... };
- *
- * A namespace is an ordinary object on the global object and nothing more: no module
- * system, no imports, no compile step.  What it buys is that two folders may
- * each have a Stepper, since what a .form names is "Widgets.Stepper" and the
- * loader walks those properties.
- *
- * The namespace is declared by the code and not deduced from the directory:
- * the runtime obeys what the file says.  The IDE keeps folder and namespace in
- * step because that is a sane convention, not because anything requires it.
- * ---------------------------------------------------------------------- */
-
-const IDENTIFIER = new Regex(/^[A-Za-z_$][A-Za-z0-9_$]*$/);
-
-/* Every namespace object ever declared, with the name it goes by.  Small by
- * construction -- one entry per namespace, not per class. */
-const namespaces = [];
-
-/**
- * the object at that dotted path, created level by level when it is not there:
- * `Namespace("A.B")` makes both
- */
-GLOBAL.Namespace = function (path) {
-    const parts = String(path).split(".");
-    if (!parts.length || !parts.every((p) => IDENTIFIER.IsMatch(p))) {
-        throw new TypeError(`"${path}" is not usable as a namespace`);
-    }
-
-    let here = GLOBAL;
-    let name = "";
-
-    for (const part of parts) {
-        if (!here[part]) here[part] = {};
-        here = here[part];
-        name = name ? `${name}.${part}` : part;
-
-        /* Every level, not just the last: `Namespace("A.B")` also makes A a
-         * place where a class can legitimately be put. */
-        if (!namespaces.some((ns) => ns.obj === here)) namespaces.push({ name, obj: here });
-    }
-    return here;
-};
-
 /*
  * One bare instance per class, to compare against.  Keyed by the constructor
- * itself and not by its name: two namespaces may each hold a Stepper, and
+ * itself and not by its name: two modules may each keep a Stepper, and
  * keying by name would hand one class the other's defaults.
  */
 const defaultsByClass = new Map();
@@ -8475,7 +8428,7 @@ GLOBAL.Cursor = class Cursor {
 defineProperty(GLOBAL, "__prelude__", {
     configurable: true,
     value: { defineProperty, prototypeOf, ownNames, ownDescriptor, objectProto,
-             hasOwn, defaultsFor, sameValue, savableValue, namespaces },
+             hasOwn, defaultsFor, sameValue, savableValue },
 });
 if (typeof preludeHooks === "function") preludeHooks({ runTests });
 }

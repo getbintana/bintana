@@ -350,17 +350,13 @@ export class Manifest {
      * that aimed at the row it was opened over would act on a different one.  What
      * a left click does is open, so selecting a form and then asking is the
      * gesture; the menu speaks about the file one is looking at.
-     *
-     * The name written down is the qualified one, because that is what the runtime
-     * looks a class up by: a form in a namespace whose bare name was written would
-     * not be found.
      */
     setStartupForm() {
         const ide  = this.ide;
         const form = ide.formOf(ide.activeFile);
         if (!form) return;
 
-        const name = ide.qualifiedName(form);
+        const name = ide.className(form);
         let changed = false;
 
         this.update((config) => {

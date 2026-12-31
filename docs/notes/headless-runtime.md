@@ -101,8 +101,7 @@ evaluates the ten captures `forms.js` expects from `rad.js` (plus a stub
 `bintana-meta`**, which is how the test compares them.
 
 The captures are the reflection (`defineProperty`, `prototypeOf`, `ownNames`,
-`ownDescriptor`, `objectProto`, `hasOwn`), the `namespaces` list
-`Widget.TypeName` reads, and three functions the serialiser's body mentions but
+`ownDescriptor`, `objectProto`, `hasOwn`), and three functions the serialiser's body mentions but
 the metadata queries never call. The language half of `rad.js` is not needed
 for class metadata; the widget half is.
 

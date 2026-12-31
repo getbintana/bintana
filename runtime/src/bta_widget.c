@@ -2910,8 +2910,7 @@ static JSValue w_remove(JSContext *ctx, JSValueConst this_val,
  *
  * Own, because a class constructor inherits its parent's statics: reading
  * through would have `class Chip extends Stepper {}` report Stepper's `Change`
- * at Chip's step of the walk, and again at Stepper's.  The same reason
- * `Widget.TypeName` reads `__type` as an own property.
+ * at Chip's step of the walk, and again at Stepper's.
  *
  * An absent property and an object that will not answer for one are the same
  * answer here, so both come back undefined.
@@ -5823,28 +5822,37 @@ static void take_form_children(JSContext *ctx, char **forms,
  * `AskForm.` and `Markdown.` in a project that has neither and was answered
  * with the IDE's own form and the IDE's own library, 119 and 124 members.
  * Here a bare name is a property of the global object that was there before
- * the program's first file (`bta_module_runtime_owns`), and a qualified one
- * walks down from such a property. A name that is not throws the same
- * `TypeError` a name that resolves to nothing does, which every caller
- * already consumes.
+ * the program's first file (`bta_module_runtime_owns`). A name that is not
+ * throws the same `TypeError` a name that resolves to nothing does, which
+ * every caller already consumes.
+ *
+ * **`Desktop.Entries` is the runtime's own nested object, and only here does a
+ * dot mean anything**: the walk is for asking what a name holds, sources or
+ * not. What makes a control or starts a form refuses a dot
+ * (`bta_lookup_global`).
  */
 static JSValue lookup_beside_sources(JSContext *ctx, const char *name,
                                      char **sources)
 {
-    if (!sources)
+    const char *dot = strchr(name, '.');
+    if (!sources && !dot)
         return bta_lookup_global(ctx, name);
 
-    const char *dot  = strchr(name, '.');
     char       *head = dot ? g_strndup(name, (gsize)(dot - name)) : g_strdup(name);
     bool        ours = bta_module_runtime_owns(ctx, head);
     JSValue     v    = JS_UNDEFINED;
 
-    if (ours && !dot) {
-        JSValue global = JS_GetGlobalObject(ctx);
-        v = JS_GetPropertyStr(ctx, global, head);
-        JS_FreeValue(ctx, global);
-    } else if (ours) {
-        v = bta_lookup_global(ctx, name);   /* a qualified name walks the object */
+    if (ours) {
+        char **parts = g_strsplit(name, ".", -1);
+
+        v = JS_GetGlobalObject(ctx);
+        for (int i = 0; parts[i] && !JS_IsException(v) && !JS_IsUndefined(v) &&
+                        !JS_IsNull(v); i++) {
+            JSValue next = JS_GetPropertyStr(ctx, v, parts[i]);
+            JS_FreeValue(ctx, v);
+            v = next;
+        }
+        g_strfreev(parts);
     }
     g_free(head);
 
@@ -6042,11 +6050,8 @@ static JSValue w_members_by_type(JSContext *ctx, JSValueConst this_val,
     if (!JS_IsUndefined(given) || !sources || !g_hash_table_contains(index, type)) {
         JSValue klass = !JS_IsUndefined(given) ? JS_DupValue(ctx, given)
                                                : lookup_beside_sources(ctx, type, sources);
-        /* **A qualified name nothing holds resolves to `undefined`**, where a
-         * bare one throws: `Gadgets.Stepper` in a process that never ran the
-         * file declaring `Gadgets` walked to nothing and answered `[]` -- a
-         * class with no members, which `bintana check`'s `formBase` took for a
-         * class, and `Widget.Member` then refused. Nothing is not a class. */
+        /* A variable of the program may hold nothing, and nothing is not a
+         * class: answering `[]` for it is a class with no members. */
         if (JS_IsUndefined(klass) || JS_IsNull(klass))
             klass = JS_ThrowReferenceError(ctx, "%s is not defined", type);
         if (!JS_IsException(klass)) {
@@ -11196,52 +11201,16 @@ static const JSClassDef widget_class_def = {
 #endif
 
 /*
- * The name this class goes by, which is what locates its .form: qualified when
- * it lives in a namespace, bare when it does not.
- *
- * A constructor cannot answer this itself -- `Widgets.Stepper = class Stepper`
- * has a .name of "Stepper", the assignment came after the class expression was
- * named -- so rad.js works it out from the namespaces it registered.  A runtime
- * whose rad.js has not been evaluated yet falls back to the bare name, which is
- * what every project without namespaces gets anyway.
+ * The name this class goes by, which is what locates its .form.
  *
  * Returns NULL only with an exception pending; an unnamed class gives "".
  */
 static char *class_name_of(JSContext *ctx, JSValueConst ctor)
 {
-    JSValue global = JS_GetGlobalObject(ctx);
-    JSValue widget = JS_GetPropertyStr(ctx, global, "Widget");
-    JS_FreeValue(ctx, global);
+    JSValue     nv  = JS_GetPropertyStr(ctx, ctor, "name");
+    const char *s   = JS_IsException(nv) ? NULL : JS_ToCString(ctx, nv);
+    char       *out = s ? g_strdup(s) : NULL;
 
-    JSValue fn  = JS_GetPropertyStr(ctx, widget, "TypeName");
-    char   *out = NULL;
-    bool    bad = false;
-
-    if (JS_IsFunction(ctx, fn)) {
-        JSValue r = JS_Call(ctx, fn, widget, 1, &ctor);
-        if (JS_IsException(r)) {
-            bad = true;
-        } else {
-            const char *s = JS_ToCString(ctx, r);
-            if (s)
-                out = g_strdup(s);
-            else
-                bad = true;
-            JS_FreeCString(ctx, s);
-        }
-        JS_FreeValue(ctx, r);
-    }
-    JS_FreeValue(ctx, fn);
-    JS_FreeValue(ctx, widget);
-
-    if (bad)
-        return NULL;
-    if (out)
-        return out;
-
-    JSValue     nv = JS_GetPropertyStr(ctx, ctor, "name");
-    const char *s  = JS_ToCString(ctx, nv);
-    out = g_strdup(s ? s : "");
     JS_FreeCString(ctx, s);
     JS_FreeValue(ctx, nv);
     return out;

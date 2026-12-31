@@ -167,8 +167,8 @@ it, a local never is), compiled on first use -- 13 ms (Debug), against 29 ms of
 `Symbols` over both files at every start and in every `Task` -- and confirmed
 per context with `lexical_has` (`bta_module_runtime_binds`). What is left is
 read against `Owners.answers`: what every file of the project and of its
-libraries publishes, the `Namespace("A")` calls, and what a module keeps, which
-is said as *declared in X and not exported*.
+libraries publishes, and what a module keeps, which is said as *declared in X
+and not exported*.
 
 Measured over every project in the repository before it was wired in: one real
 bug (`examples/clients` lost `dialog` from `uses` in `bc9a8af` and deleted a

@@ -714,26 +714,24 @@ export class Refactor {
      * One text with its form's class renamed: `{ Text, Left }`, or `{ Refused }`
      * with `"broken"`, `"taken"` or `"unclear"`.
      *
-     * The class and its uses, and `Ns.Word` where the class is in a namespace. A
-     * member, a key, a string and a comment that say the word are not the class --
+     * The class and its uses. A member, a key, a string and a comment that say the word are not the class --
      * a form is often called what its table is -- so they stay, and `Left` is the
      * lines of the last two, for a person to read.
      */
-    classIn(source, word, to, ns) {
+    classIn(source, word, to) {
         if (Source.Check(source)) return { Refused: "broken" };
 
         const code  = Lex.blank(source);
         const spots = (text, name) => this.wordPattern(name).Matches(text)
                                           .map((m) => m.Index + m.Value.indexOf(name));
         const role  = (at, name) => this.roleOf(source, code, at, name);
-        const under = ns ? new Regex(`(^|[^\\w$.])${Regex.Escape(ns)}\\s*\\.\\s*$`) : null;
 
         if (spots(code, to).some((at) => role(at, to) !== "name"))
             return { Refused: "taken" };
 
         const named = spots(code, word);
         const rows  = named.map((At) => ({ At, Of: "own",
-                Role: under && under.IsMatch(code.slice(0, At)) ? "qualified" : role(At, word) }))
+                Role: role(At, word) }))
             .filter((row) => row.Role !== "name");
         if (!this.proven(source, word, rows, true)) return { Refused: "unclear" };
 
@@ -930,15 +928,10 @@ export class Refactor {
          * through `FormFiles.retypeForms` -- the same road F2 takes, which
          * already follows an open designer and a tab with unsaved work -- and
          * not by a second implementation here, which would be the one to get
-         * the dirty tab wrong. `newFull` keeps the namespace the form spelled:
-         * a class in `Widgets/Stepper.js` is placed as `Widgets.Stepper`.
+         * the dirty tab wrong.
          */
         if (decl.Decl === "Class" && placed) {
-            const oldFull = placed.Type || word;
-            const cut     = oldFull.lastIndexOf(".");
-            const newFull = cut >= 0 ? oldFull.slice(0, cut + 1) + to : to;
-
-            for (const file of this.ide.formFiles.retypeForms(oldFull, newFull, ""))
+            for (const file of this.ide.formFiles.retypeForms(word, to, ""))
                 if (!files.includes(file)) files.push(file);
         }
 

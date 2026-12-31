@@ -202,10 +202,9 @@ main()                       first bare argument is the project directory
                                close_hatches()
         eval each source       in the order sources gives, else every *.js
                                under the project, sorted by path
-        bta_lookup_global(startup)   a bare name from the global lexical
-                               scope, a qualified one by walking properties
-        new <startup>()        the constructor asks Widget.TypeName for the
-                               name the class goes by, and loads <Class>.form,
+        bta_lookup_global(startup)   by name, from the global lexical scope
+        new <startup>()        the constructor takes the name the
+                               class goes by, and loads <Class>.form,
                                found by that name anywhere in the tree
         .Show()                fires Form_Open, then presents the window
     bta_sys_cleanup()

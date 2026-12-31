@@ -13306,7 +13306,7 @@
           "Params": 1,
           "Signature": "(ctor)",
           "Returns": "",
-          "Doc": "the name a class is written under in a `.form` — qualified by its namespace, which a constructor does not know by itself",
+          "Doc": "the name a class is written under in a `.form`: the class's own, `\"\"` for one that has none",
           "Native": false
         },
         {

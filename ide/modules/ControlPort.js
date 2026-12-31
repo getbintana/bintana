@@ -677,18 +677,13 @@ export class ControlPort {
             if (!File.Exists(path)) throw new Error(`no form at ${name}`);
             return Path.Relative(path, ide.project);
         }
-        const short = name.includes(".") ? name.split(".").pop() : name;
         const forms = Directory.Files(ide.project, { Pattern: "*.form", Recursive: true });
         const classes = [];
-        let found = "";
         for (const path of forms) {
             const tree = File.LoadJson(path);
             classes.push(tree.class);
             if (tree.class === name) return Path.Relative(path, ide.project);
-            if (!found && (tree.class === short || tree.class.endsWith(`.${short}`)))
-                found = Path.Relative(path, ide.project);
         }
-        if (found) return found;
         throw new Error(`no form called ${name}; the forms are ${classes.join(", ")}`);
     }
 

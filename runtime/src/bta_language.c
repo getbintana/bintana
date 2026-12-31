@@ -47,7 +47,7 @@ static void    options_learn_prelude(JSContext *ctx);
  * that thing in this language**, which is more use to a reader than being
  * pointed at a neighbour that does a different job. Every entry that has a
  * replacement has one that exists -- `Timer` and `Stopwatch` are in `rad.js`,
- * `Namespace` and `Source.Check` and `Regex` are installed here -- and no entry
+ * `Source.Check` and `Regex` are installed here -- and no entry
  * points at a thing this runtime has never heard of.
  */
 /* A name that was taken away, and the sentence that says what to use instead.
@@ -61,7 +61,7 @@ typedef struct { const char *name; const char *use; } BtaReplacement;
 static const BtaReplacement bta_replacements[] = {
     { "eval",  "Source.Check(text) answers whether text would compile" },
     { "Function", "" },     /* the other way to turn a string into code */
-    { "globalThis", "Namespace(\"Name\") publishes into the global scope" },
+    { "globalThis", "export, which publishes a name to every file" },
     { "Reflect", "" },      /* metaprogramming this language has no use for */
     { "Symbol", "" },       /* see the note in bta_close_hatches: no replacement
                              * can be reached without the name it needs */
@@ -98,6 +98,10 @@ static const BtaReplacement bta_replacements[] = {
      * Console to put it in. A line of output is a member of the terminal it
      * goes to, beside the rest of what talks to that terminal. */
     { "print", "Console.WriteLine(...values) -- Console.Write leaves the line open" },
+    /* A second way to publish a class, from before a file could `export`: it
+     * put `Gadgets.Stepper` on the global object, where no `import` reached. */
+    { "Namespace", "export on the class, and its own name to use it; two of one "
+                   "name are told apart by import" },
     /* The runtime's version was the one global in capitals with a prefix; it
      * is read beside the project's `Application.Version`, so it is there. */
     { "BTA_VERSION", "Runtime.Version" },
@@ -539,7 +543,7 @@ JSValue bta_application_replacements(JSContext *ctx, JSValueConst this_val,
  * The ways back into the raw language, closed once rad.js has what it needs.
  *
  * Deleting a global does not take away what it reached -- a project's classes
- * are still there, Namespace still publishes, and rad.js still schedules -- it
+ * are still there, `export` still publishes, and rad.js still schedules -- it
  * takes away the *name*.  Whatever needs one of these captured it in a closure
  * while it still existed, which is why this runs after the prelude and before
  * the first line of any project.
@@ -552,8 +556,7 @@ JSValue bta_application_replacements(JSContext *ctx, JSValueConst this_val,
  *                    Function.prototype.constructor is the same function by
  *                    another road, so it goes too.
  *   globalThis       the language's own back door to everything at once.  A
- *                    project publishes with Namespace(), which is the name for
- *                    that here.
+ *                    project publishes a name by exporting it.
  *   Reflect          metaprogramming this language has no use for, and the
  *                    remaining way to poke at objects by name.
  *   setTimeout &c    the raw scheduling primitives, replaced by Timer --
@@ -920,43 +923,30 @@ JSContext *bta_new_context(JSRuntime *rt)
 
 /* ------------------------------------------------ names, as the language binds them */
 
-/* Every dot-separated segment an identifier, and at least one segment. */
-static bool is_class_path(const char *s)
-{
-    if (!s || !*s)
-        return false;
-
-    char **parts = g_strsplit(s, ".", -1);
-    bool   ok    = true;
-
-    for (int i = 0; parts[i]; i++)
-        if (!bta_is_identifier(parts[i]))
-            ok = false;
-
-    g_strfreev(parts);
-    return ok;
-}
-
 /*
  * A class by name, which is how a .form names a type and how project.btp names
  * the startup form.
  *
- * Two ways a class can be reachable, and both have to work:
+ * `class Form1 {}` at the top level of a script binds into the global lexical
+ * scope and *not* onto globalThis, so a plain property read misses it.
+ * Evaluating the bare identifier is what makes Gambas-style "every class is
+ * visible everywhere, no imports" work.
  *
- *   Form1            `class Form1 {}` at the top level of a script binds into
- *                    the global lexical scope and *not* onto globalThis, so a
- *                    plain property read misses it.  Evaluating the bare
- *                    identifier is what makes Gambas-style "every class is
- *                    visible everywhere, no imports" work.
- *
- *   Widgets.Stepper  a namespace is an ordinary object on globalThis, so a
- *                    qualified name is a walk down properties -- no eval, which
- *                    is the point: nothing here needs the compiler.
+ * **A name with a dot is refused**, wherever it is written: a class goes by the
+ * name it is declared with, and two that share one are told apart by `import`
+ * in code. The refusal names what to write, and keeps `Library.Class` free for
+ * the day something needs it.
  */
 JSValue bta_lookup_global(JSContext *ctx, const char *name)
 {
-    if (!is_class_path(name))
+    if (!bta_is_identifier(name)) {
+        const char *last = name ? strrchr(name, '.') : NULL;
+        if (last && bta_is_identifier(last + 1))
+            return bta_throw_text(ctx, "'%s' is not a class name: a class goes by "
+                                  "its own name, with no dot; write '%s'",
+                                  name, last + 1);
         return JS_ThrowTypeError(ctx, "'%s' is not a valid class name", name);
+    }
 
     /*
      * **A bare name is evaluated, and that is JavaScript's own order**: the
@@ -966,48 +956,22 @@ JSValue bta_lookup_global(JSContext *ctx, const char *name)
      * `startup class 'File' not found` for a C global, and a `TypeError: not a
      * function` from inside `Form` for a prelude one (`Timer`, `Record`), with
      * the class there, loaded and evaluated. An identifier that names nothing
-     * at all is a ReferenceError, which is what the fallback below always threw.
+     * at all is a ReferenceError.
      */
-    if (!strchr(name, '.')) {
-        /* A name in a `.form`, a `startup` or a string has no `import` to say
-         * whose it is, so the getter's advice would be one nobody can take. */
+
+    /* A name in a `.form`, a `startup` or a string has no `import` to say
+     * whose it is, so the getter's advice would be one nobody can take. */
 #ifndef BTA_META_ONLY     /* which loads no project, and links no modules */
-        char *rivals = bta_module_rivals(ctx, name);
-        if (rivals) {
-            JSValue e = bta_throw_text(ctx, "'%s' is exported by %s, and the "
-                            "name alone cannot say which: give one of them "
-                            "another name", name, rivals);
-            g_free(rivals);
-            return e;
-        }
+    char *rivals = bta_module_rivals(ctx, name);
+    if (rivals) {
+        JSValue e = bta_throw_text(ctx, "'%s' is exported by %s, and the "
+                        "name alone cannot say which: give one of them "
+                        "another name", name, rivals);
+        g_free(rivals);
+        return e;
+    }
 #endif
-        return JS_Eval(ctx, name, strlen(name), "<class-lookup>", JS_EVAL_TYPE_GLOBAL);
-    }
-
-    char  **parts = g_strsplit(name, ".", -1);
-    JSValue v     = JS_GetGlobalObject(ctx);
-
-    for (int i = 0; parts[i]; i++) {
-        JSValue next = JS_GetPropertyStr(ctx, v, parts[i]);
-        JS_FreeValue(ctx, v);
-
-        if (JS_IsException(next)) {
-            g_strfreev(parts);
-            return next;
-        }
-        /* A qualified name that goes nowhere is an error and not a miss: there
-         * is no lexical scope to fall back to for `A.B`, and pretending the
-         * class is merely "built in code" would hide the typo. */
-        if (JS_IsUndefined(next) || JS_IsNull(next)) {
-            JS_FreeValue(ctx, next);
-            v = JS_UNDEFINED;
-            break;
-        }
-        v = next;
-    }
-
-    g_strfreev(parts);
-    return v;
+    return JS_Eval(ctx, name, strlen(name), "<class-lookup>", JS_EVAL_TYPE_GLOBAL);
 }
 
 static JSValue js_class_of_name(JSContext *ctx, JSValueConst this_val, int argc,

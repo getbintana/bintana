@@ -11,13 +11,8 @@ export class AskForm extends Form {
 
     /*
      * AskForm.prompt("New form", "Name:", "Form2", (name) => ...)
-     *
-     * `option` adds a checkbox to the same dialog -- {text, checked} -- and its
-     * state arrives as the second argument.  One dialog and not two: a question
-     * about what is being created belongs next to the field that names it, and
-     * Cancel then means "not at all" rather than "not that way".
      */
-    static prompt(title, label, initial, onAccept, option) {
+    static prompt(title, label, initial, onAccept) {
         const dlg = new AskForm();
 
         dlg.Text            = title;
@@ -25,24 +20,6 @@ export class AskForm extends Form {
         dlg.TxtValue.Text   = initial || "";
         dlg.onAccept        = onAccept;
         dlg.Modal           = true;
-
-        if (option) {
-            dlg.ChkOption.Text    = option.text;
-            dlg.ChkOption.Active = !!option.checked;
-            dlg.ChkOption.Visible = true;
-
-            /* The dialog is laid out by coordinates, so making room is moving
-             * what is below and growing the window by the same amount.
-             *
-             * The buttons' VAlign "End" does not do this for us and is not
-             * redundant with it: all of this runs before Show(), so it is the
-             * design size being decided rather than a resize being reacted to.
-             * What the anchor covers is the user resizing the dialog after. */
-            const room = 34;
-            dlg.BtnCancel.Move(dlg.BtnCancel.X, dlg.BtnCancel.Y + room);
-            dlg.BtnOk.Move(dlg.BtnOk.X, dlg.BtnOk.Y + room);
-            dlg.Height += room;
-        }
 
         dlg.Show();
         dlg.TxtValue.SetFocus();
@@ -69,11 +46,9 @@ export class AskForm extends Form {
         const value = TxtValue.Text.trim();
         if (!value) return;          // with no text there is nothing to accept
 
-        const checked = ChkOption.Visible && ChkOption.Active;
-
         this.dismiss();
         /* After closing: whoever answers often opens another dialog. */
-        if (this.onAccept) this.onAccept(value, checked);
+        if (this.onAccept) this.onAccept(value);
     }
 
     dismiss() { this.Close(); }

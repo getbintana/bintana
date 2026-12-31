@@ -17,6 +17,10 @@ one-page answer to *what is new since the release I have*.
   `Record` takes the `.form` or `.record` beside its own file: with a `Stepper.form`
   in two folders, one class could come up with the other's form and nothing said.
   Two `Task` classes of one name run, chosen with `import`; they were refused.
+- **`Namespace()` is gone, and a class goes by its own name.** `Gadgets.Stepper = class
+  Stepper` is `export class Stepper`; two of one name are told apart by `import`. A
+  `.form`, `startup` or `Widget.New` that names a class with a dot is refused, by the
+  runtime and by `bintana check`, saying the word to write.
 - **`bintana check` says when a `.form` or `startup` names a class that two files
   export**, the libraries' included: it does not load. And it no longer asks for an
   `import` on the line that has it.

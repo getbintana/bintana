@@ -4,10 +4,10 @@
  *
  * A form is two files that travel together, so nothing here touches one alone:
  * renaming a form moves the `.form` and the `.js`, rewrites the class in the
- * code, follows the namespace its folder implies, retypes every other `.form`
- * that places the class, and tells `project.btp`.  Doing four of those five and
- * forgetting the fifth is a project that no longer runs, and the failure would
- * turn up in a running program rather than here.
+ * code, retypes every other `.form` that places the class, and tells
+ * `project.btp`.  Doing three of those four and forgetting the last is a
+ * project that no longer runs, and the failure would turn up in a running
+ * program rather than here.
  *
  * The line it will not cross is *someone else's code*: references from other
  * `.js` files are reported (`warnDanglingReferences`), never rewritten.  The
@@ -148,15 +148,14 @@ export class FormFiles {
         const suggested = this.ide.suggestFormName();
         return AskForm.prompt(Locale.Text("New form"),
                               Locale.Text("Class name (a folder is allowed):"), suggested,
-                              (name, useNs) => this.createForm(name, "Form", useNs),
-                              this.ide.namespaceOption(suggested)).selectName();
+                              (name) => this.createForm(name)).selectName();
     }
 
     /* Writes both files and registers them.  Without touching the UI, so it
      * serves just as well when creating a project from scratch.  Answers with the
      * `.form` it wrote, or null -- which was a boolean and a field on the window
      * that the one caller needing the name read back out of. */
-    writeForm(where, kind = "Form", useNamespace) {
+    writeForm(where, kind = "Form") {
         const folder = folderOf(where);
         const name   = Path.Stem(where);
 
@@ -169,30 +168,9 @@ export class FormFiles {
             return null;
         }
 
-        /*
-         * **The namespace comes from the neighbours' code, never from the folder's
-         * name.** A folder is where a file sits; a namespace is what the code
-         * says, and the prologue written below is what makes it true. So what is
-         * on offer here is the namespace the classes already in this folder are
-         * in -- which keeps a batch written in one place consistent -- and a
-         * folder with no namespaced class in it offers nothing.
-         *
-         * `useNamespace` may also be a string, which is how a caller asks for a
-         * namespace outright: creating the *first* class of one is a decision
-         * nobody can infer.
-         */
-        const here = this.ide.namespaceHere(folder);
-        const ns   = typeof useNamespace === "string" ? useNamespace
-                   : useNamespace === false          ? ""
-                   : useNamespace === undefined      ? here
-                   : here;
-        const full = ns ? `${ns}.${name}` : name;
-
-        /* By the name a .form would use: Widgets.Stepper and Parts.Stepper are
-         * two classes and both may exist, but two bare Steppers are a project
-         * that cannot say which one it means. */
-        if (this.ide.classExists(full)) {
-            Message.Error("The project already has a {0}.", full);
+        /* A `.form` that places it has only the name to say which. */
+        if (this.ide.classExists(name)) {
+            Message.Error("The project already has a {0}.", name);
             return null;
         }
 
@@ -215,12 +193,12 @@ export class FormFiles {
 
         File.SaveJson(formPath, {
             format: "bintana-form/1",
-            class: full,
+            class: name,
             properties,
             children: [],
         });
 
-        File.Save(jsPath, this.classSource(name, ns, kind));
+        File.Save(jsPath, this.classSource(name, kind));
 
         /* Without this the class never loads and the form does not exist at run
          * time.  With its folder: "sources" is a list of paths. */
@@ -228,13 +206,8 @@ export class FormFiles {
         return formFile;
     }
 
-    /*
-     * The code for a new class.  With a namespace it is declared and then
-     * assigned into it -- plain JavaScript, no module system: `Namespace` makes
-     * the object, the assignment puts the class in it, and `class Name` keeps
-     * the constructor named after the file.
-     */
-    classSource(name, ns, kind) {
+    /* The code for a new class. */
+    classSource(name, kind) {
         /* A module extends nothing: it is a class of the project's own, and the
          * two the runtime offers are for the two things that go on a screen. */
         const extend = kind === "Component" ? " extends Component"
@@ -242,10 +215,7 @@ export class FormFiles {
                      :                        " extends Form";
         const body   = kind === "Form" ? "\n\n    Form_Open() {\n    }\n" : "\n\n";
 
-        if (!ns) return `class ${name}${extend} {${body}}\n`;
-
-        return `Namespace("${ns}");\n\n` +
-               `${ns}.${name} = class ${name}${extend} {${body}};\n`;
+        return `class ${name}${extend} {${body}}\n`;
     }
 
     /*
@@ -268,12 +238,11 @@ export class FormFiles {
         const suggested = this.ide.suggestFormName("Module");
         return AskForm.prompt(Locale.Text("New module"),
                               Locale.Text("Class name (a folder is allowed):"), suggested,
-                              (name, useNs) => this.createModule(name, useNs),
-                              this.ide.namespaceOption(suggested)).selectName();
+                              (name) => this.createModule(name)).selectName();
     }
 
-    createModule(name, useNamespace) {
-        const jsFile = this.writeModule(name, useNamespace);
+    createModule(name) {
+        const jsFile = this.writeModule(name);
         if (!jsFile) return false;
 
         this.ide.listFiles();
@@ -291,7 +260,7 @@ export class FormFiles {
      * the runtime will refuse to load and this will not have warned about. The
      * file's own path is checked, which catches it in the folder that matters.
      */
-    writeModule(where, useNamespace) {
+    writeModule(where) {
         const folder = folderOf(where);
         const name   = Path.Stem(where);
 
@@ -304,14 +273,8 @@ export class FormFiles {
             return null;
         }
 
-        /* The neighbours' namespace, or the one the caller named: see `newForm`. */
-        const here = this.ide.namespaceHere(folder);
-        const ns   = typeof useNamespace === "string" ? useNamespace
-                   : useNamespace === false          ? "" : here;
-        const full = ns ? `${ns}.${name}` : name;
-
-        if (this.ide.classExists(full)) {
-            Message.Error("The project already has a {0}.", full);
+        if (this.ide.classExists(name)) {
+            Message.Error("The project already has a {0}.", name);
             return null;
         }
 
@@ -324,7 +287,7 @@ export class FormFiles {
         }
         if (folder) Directory.Make(Path.Join(this.ide.project, folder));
 
-        File.Save(jsPath, this.classSource(name, ns, "Module"));
+        File.Save(jsPath, this.classSource(name, "Module"));
 
         /* Without this the class never loads, and the first thing that names it
          * fails at run time with a word nobody wrote. */
@@ -332,8 +295,8 @@ export class FormFiles {
         return jsFile;
     }
 
-    createForm(name, kind = "Form", useNamespace) {
-        const formFile = this.writeForm(name, kind, useNamespace);
+    createForm(name, kind = "Form") {
+        const formFile = this.writeForm(name, kind);
         if (!formFile) return false;
 
         this.ide.listFiles();
@@ -354,8 +317,7 @@ export class FormFiles {
         const suggested = this.ide.suggestFormName("Part");
         return AskForm.prompt(Locale.Text("New component"),
                               Locale.Text("Class name (a folder is allowed):"), suggested,
-                              (name, useNs) => this.createForm(name, "Component", useNs),
-                              this.ide.namespaceOption(suggested)).selectName();
+                              (name) => this.createForm(name, "Component")).selectName();
     }
 
     /*
@@ -379,15 +341,14 @@ export class FormFiles {
         }
 
         if (this.ide.isFormPair(this.ide.activeFile)) {
-            /* Asked by its short name, resolved by its qualified one: two
-             * namespaces may hold a class of the same name, and only the file
-             * being looked at says which one is being renamed. */
+            /* By its file: two may be about a class of the same name, and
+             * renaming one of them is the way out of that. */
             const file = this.ide.activeFile;
             this.ide.renamePrompt = AskForm.prompt(
                 Locale.Text("Rename form"),
                 Locale.Text("New class name (a folder moves it):"),
                 Path.Stem(file),
-                (name) => this.renameForm(this.ide.qualifiedName(file), name));
+                (name) => this.renameForm(file, name));
         } else {
             this.ide.renamePrompt = AskForm.prompt(
                 Locale.Text("Rename file"),
@@ -401,16 +362,16 @@ export class FormFiles {
      * Renaming a form moves both files and rewrites the class name: if only the
      * .form moved, the runtime would look for <Class>.form and not find it.  It
      * renames the corresponding tab as well.
+     *
+     * `which` is the class, or either of its files -- the one way to say which
+     * when two folders have one of that name.
      */
-    renameForm(oldClass, target) {
-        const oldFormFile = this.ide.formOfClass(oldClass);
+    renameForm(which, target) {
+        const oldFormFile = this.ide.formOf(which) || this.ide.formOfClass(which);
         if (!oldFormFile) {
-            Message.Error("The project has no single class called {0}.", oldClass);
+            Message.Error("The project has no single class called {0}.", which);
             return false;
         }
-        /* Everything below works on the short name -- what the class is called
-         * in its own file -- and on the qualified one, which is what a .form
-         * and project.btp use for it. */
         const oldName = Path.Stem(oldFormFile);
 
         /* A bare name renames in place; one with a folder moves the pair as
@@ -455,13 +416,10 @@ export class FormFiles {
             return false;
         }
 
-        const oldFull = this.ide.qualifiedName(oldFormFile);
-        const oldNs   = oldFull.includes(".") ? oldFull.slice(0, oldFull.lastIndexOf(".")) : "";
-
         /* The class is renamed in the file and in its open tab, which are two
          * texts when something was typed: both have to be possible before either
          * is written. */
-        const retext = (source) => this.ide.refactor.classIn(source, oldName, newName, oldNs);
+        const retext = (source) => this.ide.refactor.classIn(source, oldName, newName);
         let   onDisk = null;
         if (hasJs && newName !== oldName) {
             onDisk = retext(File.Load(Path.Join(this.ide.project, oldJsFile)));
@@ -487,34 +445,26 @@ export class FormFiles {
             !this.ide.tabs.saveAllDirty([oldFormFile])) return false;
         if (newFolder) Directory.Make(Path.Join(this.ide.project, newFolder));
 
-        /*
-         * **A move does not change a namespace.** It used to: moving a file
-         * between folders rewrote its `Namespace(...)` to match the new folder,
-         * so dragging a file in the tree renamed a class and every `.form` that
-         * placed it. A namespace is what the code declares, so a file operation
-         * cannot be what changes it -- and the class keeps the one it had,
-         * wherever the file lands.
-         *
-         * Changing a class's namespace is an edit to that line, which is a change
-         * to the code and belongs to whoever is writing it.
-         */
-        const newFull = oldNs ? `${oldNs}.${newName}` : newName;
-
-        if (newFull !== oldFull && this.ide.classExists(newFull)) {
-            Message.Error("The project already has a {0}.", newFull);
+        if (newName !== oldName && this.ide.classExists(newName)) {
+            Message.Error("The project already has a {0}.", newName);
             return false;
         }
 
+        /* **While another file keeps the old name, what says it stays as it
+         * is**: a `.form` cannot say which of the two it meant, and from here on
+         * it means the one that is left. */
+        const only = this.ide.classes.formsOfClass(oldName).length === 1;
+
         if (TabSet.refuseForeign(this.ide.project,
                 [oldFormFile, "project.btp",
-                 ...(newFull !== oldFull ? this.formsPlacing(oldFull) : [])]))
+                 ...(only && newName !== oldName ? this.formsPlacing(oldName) : [])]))
             return false;
 
         const oldForm = Path.Join(this.ide.project, oldFormFile);
         const newForm = Path.Join(this.ide.project, newFormFile);
 
         const node = File.LoadJson(oldForm);
-        node.class = newFull;
+        node.class = newName;
         File.SaveJson(newForm, node);
         File.Delete(oldForm);
 
@@ -534,15 +484,22 @@ export class FormFiles {
             this.ide.renameSource(oldJsFile, newJsFile);
         }
 
-        this.ide.renameEntry(oldFull, newFull);
+        if (only) this.ide.renameEntry(oldName, newName);
         this.warnDanglingReferences(oldName, newName);
 
         /* Every .form that places this class names it by its old name.  They are
          * JSON and the IDE owns their shape, so they are rewritten rather than
          * reported -- unlike the .js, where a warning is the honest limit. */
-        const retyped = this.retypeForms(oldFull, newFull, newFormFile);
+        const retyped = only ? this.retypeForms(oldName, newName, newFormFile) : [];
         if (retyped.length) {
-            this.ide.log(Locale.Text("Renamed {0} to {1} in {2}\n", oldFull, newFull, retyped.join(", ")));
+            this.ide.log(Locale.Text("Renamed {0} to {1} in {2}\n", oldName, newName, retyped.join(", ")));
+        }
+
+        if (!only && newName !== oldName) {
+            const kept = this.formsPlacing(oldName);
+            if (kept.length)
+                this.ide.log(Locale.Text("{0} still place {1}, which another file declares\n",
+                                         kept.join(", "), oldName));
         }
 
         /* The tabs follow the files, and **their text follows too**: the `.js`
@@ -569,15 +526,14 @@ export class FormFiles {
     }
 
     /*
-     * Rewrites the type of every control that places this class.  A form that
-     * says "Widgets.Stepper" would silently stop finding it once the class moved
-     * to another namespace, and the failure would surface as an empty control in
-     * a running program rather than here.
+     * Rewrites the type of every control that places this class: a form left with
+     * the old name does not load, and the failure would surface in a running
+     * program rather than here.
      *
      * `skip` is the file just written, which is the class's own.
      */
-    retypeForms(oldFull, newFull, skip) {
-        if (oldFull === newFull) return [];
+    retypeForms(oldName, newName, skip) {
+        if (oldName === newName) return [];
         const touched = [];
 
         for (const file of this.ide.files) {
@@ -594,8 +550,8 @@ export class FormFiles {
             let changed = false;
             const walk = (nodes) => {
                 for (const node of nodes || []) {
-                    if (node.type === oldFull) {
-                        node.type = newFull;
+                    if (node.type === oldName) {
+                        node.type = newName;
                         changed = true;
                     }
                     walk(node.children);
@@ -631,9 +587,9 @@ export class FormFiles {
     }
 
     /* The forms that place a class, which `retypeForms` will write. */
-    formsPlacing(full) {
+    formsPlacing(name) {
         const places = (nodes) => (nodes || []).some((node) =>
-            node.type === full || places(node.children));
+            node.type === name || places(node.children));
 
         return this.ide.files.filter((file) => {
             if (!Path.IsExtension(file, "form")) return false;
@@ -774,12 +730,10 @@ export class FormFiles {
         let moved = 0;
 
         for (const move of plan) {
-            /* A pair is moved by its *class*, which is what carries the `.form`
-             * and the `.js` together and what every other `.form` names it by.
-             * The name does not change: a folder a tool named is not a
-             * namespace, so `Form1` stays `Form1`. */
+            /* A pair moves as a form, which is what carries the `.form` and
+             * the `.js` together. The name does not change. */
             const ok = move.pair
-                ? this.renameForm(this.ide.qualifiedName(move.file), move.to)
+                ? this.renameForm(move.file, move.to)
                 : this.renameFile(move.file, move.to);
 
             if (ok) moved++;
@@ -1082,7 +1036,7 @@ export class FormFiles {
         walk(root.actions, false);
 
         for (const node of unnamed) {
-            const stem = node.type.split(".").pop();
+            const stem = node.type;
             let n = 1;
             while (taken.has(`${stem}${n}`) ||
                    FormFiles.handlersIn(source, `${stem}${n}`).length) n++;

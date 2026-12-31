@@ -3,20 +3,17 @@
  * called.
  *
  * The scan is the answer to every question here, and it is worked out once per
- * listing rather than per caller: a class's name has to be read out of its `.js`
- * (see `qualifiedName`), and the callers ask in loops.
+ * listing rather than per caller, because the callers ask in loops.
  *
  * The rules this file holds are the *runtime's*, written down:
  *
- *   - a class is found by name and not by path, so the same name in two folders
- *     is a project that will not run -- which is what `warnDuplicateClasses`
- *     says out loud;
- *   - a namespace is what a file *declares*, never what its folder suggests, so
- *     the IDE reads the declaration exactly as the runtime does;
+ *   - a class goes by its own name, whatever folder its file is in: a `.form`
+ *     and `startup` name it that way, and two that share one cannot be told
+ *     apart there -- which is what `warnDuplicateClasses` says out loud;
  *   - a form is two files that travel together, and its `.js` is the one beside
  *     it -- two folders may each have a `notes.js`.
  *
- * `MainForm` keeps the surface: `files`, `components`, `qualifiedName` and the
+ * `MainForm` keeps the surface: `files`, `components`, `className` and the
  * rest read as the window's own, and `tests/ide` drives them by name.
  */
 "use strict";
@@ -46,11 +43,6 @@ export const MODULE_DIR    = "modules";
  *     second half a translation of the first.
  *   - The organiser files into them and leaves everything else alone.
  *
- * They used to need a second exemption -- *and they are not namespaces* -- which
- * is gone with the rule that needed it: no folder's name is a namespace now, so
- * `forms.Chip` was never a name anybody could arrive at. See the note above
- * `namespaceHere`.
- *
  * Only at the root, and only while the folder holds nothing but its own kind:
  * a `src/forms/` somebody nested is theirs, and so is a `.png` left in
  * `modules/`.
@@ -67,13 +59,6 @@ export const CLASS_NAME = new Regex("^[A-Za-z_$][A-Za-z0-9_$]*$");
 /* What may name a folder inside the project: no dots, so no "..", and nothing
  * that would turn a relative path into an absolute one. */
 export const FOLDER_NAME = new Regex("^[A-Za-z0-9_-]+$");
-
-/* What a file says about the namespace it belongs to.  The declaration is what
- * the runtime acts on, so it is what the IDE reads -- deducing it from the
- * folder would let the two disagree, and the IDE would then write types into
- * .form files that name a class nobody declared. */
-const DECLARES_NAMESPACE = new Regex(
-    `\\bNamespace\\s*\\(\\s*["']([A-Za-z_$][A-Za-z0-9_$.]*)["']\\s*\\)`);
 
 /* ------------------------------------------------------------------------
  * What a component's class publishes about itself.
@@ -190,34 +175,6 @@ function ownThenInherited(own, inherited) {
 }
 
 /*
- * ---------------------------------------------------------------------------
- * **A namespace is not a folder's name, and there is no function here that
- * turns one into the other any more.**
- *
- * There used to be: `namespaceOfFolder("Widgets")` answered `Widgets`, a new
- * class created there declared `Namespace("Widgets")`, and moving a file between
- * folders rewrote its namespace to match. It was convenient and it was two
- * sources of truth for one fact -- the runtime resolves a namespace only from
- * what the code declares -- and the cost of that showed up as a list of
- * exceptions: `forms/`, `components/`, `modules/` and `po/` had to be exempted
- * (moving `Chip` into `components/` renamed the class to `components.Chip` and
- * rewrote every `.form` that placed one), and `lib/` was about to become the
- * fifth when a vendored library arrived. A rule that needs five exceptions is
- * the wrong rule.
- *
- * What replaces it is the same fact read from the only place it is ever stated:
- * **the neighbours' code**. `namespaceHere(folder)` answers what the classes
- * already in a folder put themselves in, so a batch written together stays
- * consistent -- and two folders may feed one namespace, which is what a
- * namespace is *for* and what no folder-derived rule could express.
- *
- * And moving a file no longer changes a class's namespace. A file move renames a
- * file; changing what namespace a class is in is an edit to its `Namespace(...)`
- * line, which is a change to the code and belongs to whoever is writing it.
- * ---------------------------------------------------------------------------
- */
-
-/*
  * A project file is a path relative to the project -- "widgets/Stepper.form" --
  * and its folder is "" when it sits at the top.  The empty string, and not ".",
  * so that joining is plain concatenation and two paths for the same file cannot
@@ -272,7 +229,6 @@ export class Classes {
         this.startupClass = "";
         this.offered      = null;
         this.cache        = null;
-        this.byNamespace  = null;
         this.controlClasses = null;
         if (!this.ide.project) return;
 
@@ -324,10 +280,10 @@ export class Classes {
     }
 
     /*
-     * Class names are global -- the runtime looks a form up by name, not by
-     * path -- so the same name in two folders is a project that will not run.
-     * Said in the console and not in a dialog: this is rebuilt on every refresh,
-     * and a modal on every refresh would be unusable.
+     * Two modules may each keep a class of one name, and `import` says which --
+     * but a `.form` and `startup` have only the name, and cannot. Said in the
+     * console and not in a dialog: this is rebuilt on every refresh, and a
+     * modal on every refresh would be unusable.
      */
     warnDuplicateClasses() {
         const seen = {};
@@ -340,62 +296,10 @@ export class Classes {
 
         for (const name in seen) {
             if (seen[name].length > 1) {
-                this.ide.log(Locale.Text("Warning: {0} are all {1}; the runtime cannot tell which one to load\n",
+                this.ide.log(Locale.Text("Warning: {0} are all {1}; a .form cannot say which one it means\n",
                                           seen[name].join(", "), name));
             }
         }
-    }
-
-    /*
-     * The namespace question, asked where the name is typed -- **and only when
-     * there is one to ask about**.
-     *
-     * It names the namespace, because that is the answer: *put it in `Parts`,
-     * like its neighbours*. The old wording was "in a namespace named after its
-     * folder", which was the design this no longer has. With no neighbour in a
-     * namespace there is nothing to offer and no checkbox: a *new* namespace is
-     * declared in code, where namespaces live.
-     */
-    namespaceOption(suggested) {
-        const ns = this.namespaceHere(folderOf(suggested));
-        if (!ns) return null;
-
-        return {
-            text: Locale.Text("Put the class in {0}, like the others here", ns),
-            checked: true,
-            namespace: ns,
-        };
-    }
-
-    /*
-     * The namespace the classes already in this folder are in, or "".
-     *
-     * **Read from their code**, which is the only place a namespace is ever
-     * stated -- `namespaceOf` has already parsed every `.js` in the project for
-     * the tree, so this costs a lookup. The folder's *name* has nothing to do
-     * with the answer: a folder called `Widgets` whose classes declare
-     * `Namespace("Parts")` answers `Parts`, and one whose classes declare nothing
-     * answers "".
-     *
-     * What it is for is keeping a batch consistent: create three forms in a
-     * folder where the first one joined `Parts`, and the other two are offered
-     * `Parts` as well. The first one had to be told, and that is right -- a
-     * namespace is a decision, not a side effect of `mkdir`.
-     */
-    namespaceHere(folder) {
-        for (const file of this.files) {
-            if (folderOf(file) !== folder) continue;
-            if (!this.isActiveSource(file)) continue;
-
-            const ns = this.namespaceOf(file);
-            if (ns) return ns;
-        }
-        return "";
-    }
-
-    /* Whether a class created in this folder has a namespace to join. */
-    namespaceDefault(folder) {
-        return !!this.namespaceHere(folder);
     }
 
     /*
@@ -417,10 +321,7 @@ export class Classes {
      * `components/`. The same words the project view groups by, which is the
      * point -- the directory ends up shaped like the view one reads it in.
      *
-     * **A folder is not a namespace by itself**, which is what makes this safe:
-     * `namespaceDefault` proposes one only where a folder is *already* being
-     * used that way, so `forms/` changes where a file lives and not what the
-     * class is called.
+     * A folder says where a file lives and not what the class is called.
      */
     homeFor(stem) {
         const folder = this.ide.activeFile ? folderOf(this.ide.activeFile) : "";
@@ -433,31 +334,25 @@ export class Classes {
 
     suggestName(stem = "Form") {
         const folder = this.homeFor(stem);
-        /* Free under the name it would really get, which is the namespace the
-         * folder's own classes are in -- not one made out of its name. */
-        const ns = this.namespaceHere(folder);
 
         let n = 1;
-        while (this.exists(ns ? `${ns}.${stem}${n}` : `${stem}${n}`)) n++;
+        while (this.exists(`${stem}${n}`)) n++;
         return inFolder(folder, `${stem}${n}`);
     }
 
     /*
-     * The .form of a class, wherever it is; null when the project has none.
-     *
-     * By qualified name first, because that is what identifies a class now that
-     * Widgets.Marco and Otros.Marco can both exist.  A bare name is still
-     * accepted, but only while exactly one class answers to it -- guessing which
-     * of two the caller meant is how a rename moves the wrong file.
+     * The .form of a class, wherever it is; null when the project has none --
+     * or has two, since guessing which one the caller meant is how a rename
+     * moves the wrong file.
      */
     formOfClass(name) {
-        const forms = this.files.filter((f) => Path.IsExtension(f, "form"));
+        const forms = this.formsOfClass(name);
+        return forms.length === 1 ? forms[0] : null;
+    }
 
-        const exact = forms.find((f) => this.qualifiedName(f) === name);
-        if (exact) return exact;
-
-        const bare = forms.filter((f) => Path.Stem(f) === name);
-        return bare.length === 1 ? bare[0] : null;
+    formsOfClass(name) {
+        return this.files.filter((f) => Path.IsExtension(f, "form") &&
+                                        this.className(f) === name);
     }
 
     /*
@@ -470,51 +365,19 @@ export class Classes {
      * and a completion that can only reach the ones that do would answer for a
      * form and go quiet for a module.
      *
-     * By qualified name first, for the reason `formOfClass` does it: a bare name
-     * is accepted only while one class answers to it, because guessing which of
-     * two was meant is how a lookup starts lying.
+     * Only while one file answers to it, for the reason `formOfClass` gives.
      */
     fileOfClass(name) {
         const sources = this.files.filter(
             (f) => Path.IsExtension(f, "js") && this.isActiveSource(f));
 
-        const dot  = String(name).lastIndexOf(".");
-        const ns   = dot < 0 ? "" : name.slice(0, dot);
-        const base = dot < 0 ? name : name.slice(dot + 1);
-
-        const mine = sources.filter(
-            (f) => Path.Stem(ProjectFiles.logicalPath(f)) === base &&
-                   this.namespaceOf(f) === ns);
+        const mine = sources.filter((f) => this.className(f) === name);
         return mine.length === 1 ? mine[0] : null;
     }
 
-    /*
-     * The name this class goes by in a .form: qualified when its code declares a
-     * namespace and assigns itself into it, bare otherwise.
-     *
-     * Read from the .js and not deduced from the folder, for the same reason the
-     * runtime reads it there: the declaration is what will actually run.  A file
-     * that names a namespace but assigns the class plainly is not in it.
-     */
-    qualifiedName(file) {
-        const base = Path.Stem(ProjectFiles.logicalPath(file));
-        const js   = Path.Join(this.ide.project, sibling(file, "js"));
-        if (!File.Exists(js)) return base;
-
-        try {
-            const source = File.Load(js);
-            const found  = DECLARES_NAMESPACE.Match(source);
-            if (!found) return base;
-
-            const ns = found.Group(1);
-            /* It has to put *this* class there; declaring the namespace alone
-             * says nothing about where the class ended up. */
-            const assigns = new Regex(
-                `\\b${Regex.Escape(ns)}\\.${Regex.Escape(base)}\\s*=`);
-            return assigns.IsMatch(source) ? `${ns}.${base}` : base;
-        } catch (e) {
-            return base;
-        }
+    /* The class a file of the project is about: the one named after it. */
+    className(file) {
+        return Path.Stem(ProjectFiles.logicalPath(file));
     }
 
     /*
@@ -592,171 +455,27 @@ export class Classes {
     }
 
     /* Whether the running build loads this file. The project tree shows every
-     * variant; the class index and namespaces read only the one this platform
-     * runs, as the runtime does (`ProjectFiles.isActive`). */
+     * variant; the class index reads only the one this platform runs, as the
+     * runtime does (`ProjectFiles.isActive`). */
     isActiveSource(file) {
         return ProjectFiles.isActive(file, this.ide.project);
     }
 
     /*
-     * Every class of the project, by the name a .form would use for it.  Worked
-     * out once per listing: each answer costs reading a .js, and the callers ask
-     * in loops.
+     * Every class of the project that has a `.form`.  Worked out once per
+     * listing, because the callers ask in loops.
      */
     names() {
         if (!this.cache) {
             this.cache = this.files
                                 .filter((f) => Path.IsExtension(f, "form"))
-                                .map((f) => this.qualifiedName(f));
+                                .map((f) => this.className(f));
         }
         return this.cache;
     }
 
     /*
-     * What a namespace holds, by what the code says -- a file that declares
-     * `Namespace("Parts")` and assigns `Parts.Gear` puts `Gear` in `Parts`.
-     *
-     * The IDE cannot ask the namespace object: it belongs to the project, which
-     * runs in another process, and the whole point of `Namespace` is that it is
-     * an ordinary object built at load time. So this reads the two halves the
-     * runtime will act on -- the declaration and an assignment into it -- the
-     * same pair `qualifiedName` reads for a form.
-     *
-     * Loose `.js` files and not only forms, because a namespace is mostly made
-     * of classes that have no `.form` at all: eighteen of the IDE's own do.
-     * Worked out on demand rather than in `rescan`, since it costs reading every
-     * source and only completion asks -- and dropped with the rest when the
-     * listing changes.
-     */
-    namespaceMembers(ns) {
-        return this.scanNamespaces().members[ns] || [];
-    }
-
-    /*
-     * The namespace a file's own class is in, or "" for a class in none.
-     *
-     * A file, and not a class name, because this is what the tree asks -- and it
-     * is the file that has to end up somewhere.  A `.js` answers for the class
-     * named after it; a `.form` answers what its code says, which is where its
-     * qualified name comes from too.
-     */
-    namespaceOf(file) {
-        return this.scanNamespaces().of[file] || "";
-    }
-
-    scanNamespaces() {
-        if (!this.byNamespace) this.byNamespace = this.readNamespaces();
-        return this.byNamespace;
-    }
-
-    readNamespaces() {
-        const members = {};             /* namespace -> what is in it */
-        const of      = {};             /* file -> the namespace of its class */
-        const fresh   = new Map();
-
-        for (const file of this.files) {
-            if (!Path.IsExtension(file, "js")) continue;
-            if (!this.isActiveSource(file)) continue;
-
-            const said = this.namespaceIn(file, fresh);
-            if (!said) continue;
-
-            for (const name of said.names) {
-                const here = members[said.ns] || (members[said.ns] = []);
-                if (!here.includes(name)) here.push(name);
-            }
-
-            /* The file belongs to the namespace when what it puts there is its
-             * own class.  A file that merely writes into one -- as any caller
-             * may -- is not a member of it. */
-            if (said.names.includes(Path.Stem(ProjectFiles.logicalPath(file))))
-                of[file] = said.ns;
-        }
-
-        /*
-         * A form is placed by what its code says -- and its code is the `.js`
-         * beside it, which the loop above has already read. Asking
-         * `qualifiedName` here instead would read every one of them a second
-         * time, and this runs on every listing.
-         */
-        for (const file of this.files) {
-            if (!Path.IsExtension(file, "form")) continue;
-
-            const ns = of[sibling(file, "js")];
-            if (ns) of[file] = ns;
-        }
-
-        this.parsed = fresh;
-        for (const ns in members) members[ns].sort();
-        return { members, of };
-    }
-
-    /*
-     * What one `.js` says about a namespace: the declaration, and every name it
-     * assigns into it.  Null when it says nothing.
-     *
-     * **Kept from one listing to the next, by the file's own timestamp.** The
-     * tree is rebuilt on every save and every refresh, and reading the project's
-     * sources is what this costs: measured on the IDE itself -- 44 files, 29 of
-     * them `.js` -- a full read is 38 ms against 11 ms for the whole of
-     * `rescan`, which would have made a listing three times its own cost. A
-     * `stat` instead of a read for a file nobody touched brings it back to 1 ms.
-     *
-     * The bargain is `make`'s, one notch finer: two writes in the same
-     * *millisecond* that leave the file the same length are one write here. A
-     * person saving twice cannot do that, and a program that can has the tree it
-     * asked for by asking again.
-     */
-    namespaceIn(file, fresh) {
-        const path = Path.Join(this.ide.project, file);
-
-        /* The size as well as the time: a timestamp is only as fine as the
-         * filesystem keeps it, and two writes it cannot tell apart almost
-         * always differ in length. */
-        const info  = File.Info(path);
-        const stamp = info && info.Modified
-                          ? `${info.Modified.getTime()}:${info.Size}` : "";
-        const known = this.parsed && this.parsed.get(file);
-
-        /* No timestamp is no answer about staleness, so it is read. */
-        if (stamp && known && known.stamp === stamp) {
-            fresh.set(file, known);
-            return known.said;
-        }
-
-        let source;
-        try {
-            source = File.Load(path);
-        } catch (e) {
-            return null;                /* unreadable is not an answer */
-        }
-
-        const found = DECLARES_NAMESPACE.Match(source);
-        let   said  = null;
-
-        if (found) {
-            const ns      = found.Group(1);
-            const names   = [];
-            const assigns = new Regex(
-                `\\b${Regex.Escape(ns)}\\.([A-Za-z_$][\\w$]*)\\s*=`);
-
-            for (const match of assigns.Matches(source)) {
-                const name = match.Group(1);
-                if (!names.includes(name)) names.push(name);
-            }
-
-            said = { ns, names };
-        }
-
-        fresh.set(file, { stamp, said });
-        return said;
-    }
-
-    /*
-     * Whether the project already has this class.  By qualified name, which is
-     * what the runtime resolves: Widgets.Stepper and Parts.Stepper are two
-     * classes and both may exist.  A bare name still collides with a bare one,
-     * and that is the case the runtime cannot tell apart.
+     * Whether the project already has a form or component of this name.
      */
     exists(name) {
         return this.names().includes(name);
@@ -795,14 +514,12 @@ export class Classes {
                  * the designer should give it when it is placed. */
                 const props = File.LoadJson(Path.Join(this.ide.project, file))
                                   .properties || {};
-                /* By the name a .form will use for it, which is what the
-                 * palette has to write when the component is placed. */
                 /* Everything the class publishes about itself, read while its
                  * source is already open -- so what the designer, the grid, the
                  * completion and the extractor ask costs no read of their own,
                  * and none of them can be looking at an older file than the
                  * others. */
-                out.push({ name: this.qualifiedName(file), file,
+                out.push({ name: this.className(file), file,
                            source: sibling(file, "js"),
                            Width: props.Width, Height: props.Height,
                            properties: accessorsIn(code), ...contractIn(code) });

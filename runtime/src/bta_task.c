@@ -647,18 +647,7 @@ static void js_add(GHashTable *out, const char *key, const char *path, int depth
     }
 }
 
-static bool js_is_ident(const char *name)
-{
-    if (!name || (!g_ascii_isalpha(name[0]) && name[0] != '_' && name[0] != '$'))
-        return false;
-    for (const char *p = name + 1; *p; p++)
-        if (!g_ascii_isalnum(*p) && *p != '_' && *p != '$')
-            return false;
-    return true;
-}
-
-static void js_walk(GHashTable *out, const char *dir, const char *prefix,
-                    int depth)
+static void js_walk(GHashTable *out, const char *dir, int depth)
 {
     GDir       *d = g_dir_open(dir, 0, NULL);
     const char *name;
@@ -672,27 +661,11 @@ static void js_walk(GHashTable *out, const char *dir, const char *prefix,
             continue;
         path = g_build_filename(dir, name, NULL);
         if (g_file_test(path, G_FILE_TEST_IS_DIR)) {
-            /* A folder the code cannot name is not a namespace either: what is
-             * underneath stays findable by its bare name, like index_forms. */
-            if (js_is_ident(name)) {
-                char *sub = prefix ? g_strjoin(".", prefix, name, NULL)
-                                   : g_strdup(name);
-
-                js_walk(out, path, sub, depth + 1);
-                g_free(sub);
-            } else {
-                js_walk(out, path, prefix, depth + 1);
-            }
+            js_walk(out, path, depth + 1);
         } else if (g_str_has_suffix(name, ".js")) {
             char *base = g_strndup(name, strlen(name) - 3);
 
             js_add(out, base, path, depth);
-            if (prefix) {
-                char *qual = g_strjoin(".", prefix, base, NULL);
-
-                js_add(out, qual, path, depth);
-                g_free(qual);
-            }
             g_free(base);
         }
         g_free(path);
@@ -708,26 +681,10 @@ static void js_index_build(BtaApp *app)
     js_index_dir = g_strdup(app->dir);
     js_index     = g_hash_table_new_full(g_str_hash, g_str_equal,
                                          g_free, js_entry_free);
-    js_walk(js_index, app->dir, NULL, 0);
+    js_walk(js_index, app->dir, 0);
     if (app->libs)
         for (guint i = 0; i < app->libs->len; i++)
-            js_walk(js_index, app->libs->pdata[i], NULL, 0);
-}
-
-/* Qualified first, then the bare name: a `Jobs.Sizer` may be declared in a file
- * that only says `Sizer`. */
-static JsEntry *js_index_find(const char *class_name)
-{
-    JsEntry    *e = g_hash_table_lookup(js_index, class_name);
-    const char *dot;
-
-    if (!e && (dot = strrchr(class_name, '.'))) {
-        char *bare = g_strdup(dot + 1);
-
-        e = g_hash_table_lookup(js_index, bare);
-        g_free(bare);
-    }
-    return e;
+            js_walk(js_index, app->libs->pdata[i], 0);
 }
 
 /*
@@ -759,10 +716,10 @@ static const char *task_class_file(BtaApp *app, const char *class_name)
         fresh = true;
     }
 
-    e = js_index_find(class_name);
+    e = g_hash_table_lookup(js_index, class_name);
     if (!e && !fresh) {
         js_index_build(app);
-        e = js_index_find(class_name);
+        e = g_hash_table_lookup(js_index, class_name);
     }
     if (!e)
         return NULL;
@@ -1559,7 +1516,7 @@ static bool task_build_worker(JSContext *ctx, BtaTaskJob *job)
     }
 
     /* rad.js, the same one the main thread runs: Dictionary, Regex,
-     * Stopwatch, Record, Field, Table and Namespace come from here, and
+     * Stopwatch, Record, Field and Table come from here, and
      * without it a worker would have no way to walk the keys of the plain
      * object a message is defined to be -- bta_close_hatches empties `Object`
      * and rad.js is what republishes the equivalent.  forms.js is the half
