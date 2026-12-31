@@ -11348,15 +11348,11 @@ static JSValue bta_ctor(JSContext *ctx, JSValueConst new_target,
             return obj;
         }
 
-        if (*cn) {
-            int rc = bta_form_build(ctx, obj, new_target, cn);
-            g_free(cn);
-            if (rc < 0) {
-                JS_FreeValue(ctx, obj);
-                return JS_EXCEPTION;
-            }
-        } else {
-            g_free(cn);
+        int rc = bta_form_build(ctx, obj, new_target, cn);
+        g_free(cn);
+        if (rc < 0) {
+            JS_FreeValue(ctx, obj);
+            return JS_EXCEPTION;
         }
     }
     return obj;

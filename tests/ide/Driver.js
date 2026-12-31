@@ -6886,6 +6886,80 @@ function* p_treefolders(ide) {
 }
 
 /*
+ * A class with no `.form` of its own, which the runtime builds from its
+ * parent's: what the IDE reads of a class has to be read of that one.
+ */
+function* p_inherited(ide) {
+    const at    = (name) => Path.Join(TMP, name);
+    const write = (name, value) => typeof value === "string" ? File.Save(at(name), value)
+                                                             : File.SaveJson(at(name), value);
+    write("Padre.form", { format: 1, class: "Padre", type: "Form", name: "Padre",
+        properties: { Text: "Padre" },
+        children: [{ type: "Button", name: "BtnOk", properties: { Text: "Ok" } }] });
+    write("Padre.js", "class Padre extends Form {\n    BtnOk_Click() { BtnOk.Text = 'x'; }\n}\n");
+    write("Hija.js", "class Hija extends Padre {\n    Go() { return BtnOk.Text + this.BtnOk.Name; }\n" +
+                     "    BtnOk_Click() { super.BtnOk_Click(); }\n}\n");
+    write("Ficha.form", { format: 1, class: "Ficha", type: "Component", name: "Ficha",
+        properties: { Width: 120, Height: 40 },
+        children: [{ type: "Label", name: "Lbl", properties: {} }] });
+    write("Ficha.js", "class Ficha extends Component {\n    static Events = [\"Tocada\"];\n" +
+                      "    get Titulo() { return this.Lbl.Text; }\n    set Titulo(v) { this.Lbl.Text = v; }\n}\n");
+    write("FichaRoja.js", "class FichaRoja extends Ficha {\n    static Events = [\"Roja\"];\n" +
+                          "    get Tono() { return 1; }\n    set Tono(v) { }\n}\n");
+    ide.listFiles();
+    yield;
+
+    eq("a class with no .form has none of its own", ide.formOf("Hija.js"), null);
+    eq("...and is built from its parent's", ide.builtFrom("Hija.js"), "Padre.form");
+    eq("while the parent is built from its own", ide.builtFrom("Padre.js"), "Padre.form");
+    eq("and a component's child from the component's", ide.builtFrom("FichaRoja.js"), "Ficha.form");
+
+    ide.openNamed("Hija.js");
+    yield* until(() => ide.activeFile === "Hija.js");
+    check("the completion offers the controls it inherits",
+          ide.completion.formControls("").some((c) => c.Text === "BtnOk"));
+    ide.live.pass();
+    eq("and nothing is said of a name it inherits",
+       JSON.stringify(ide.problems.of("names:Hija.js")), "[]");
+    ide.Editor.Text = ide.Editor.Text.replace("this.BtnOk.Name", "BtnKo.Name");
+    ide.live.pass();
+    check("...but of one that is not there it is, with the one that is",
+          JSON.stringify(ide.problems.of("names:Hija.js")).includes("this.BtnOk?"),
+          JSON.stringify(ide.problems.of("names:Hija.js")));
+    ide.Editor.Text = ide.Editor.Text.replace("BtnKo.Name", "this.BtnOk.Name");
+
+    const red = ide.components.find((c) => c.name === "FichaRoja");
+    check("a class that extends a component is one, for the palette", !!red);
+    eq("at the size of the one it inherits", red && `${red.Width}x${red.Height}`, "120x40");
+    eq("with both classes' properties", red && red.properties.join(), "Titulo,Tono");
+    eq("and both classes' events, its own first",
+       ide.classes.componentEvents("FichaRoja").slice(0, 2).join(), "Roja,Tocada");
+    check("drawn from the inherited .form",
+          (ide.classes.componentTree("FichaRoja") || {}).class === "Ficha");
+
+    /* Renamed where it is declared, it is renamed where it is inherited. */
+    ide.renameHandlers(at("Padre.form"), "BtnOk", "BtnYes", ["Click"], ["BtnOk"]);
+    yield;
+    const hija = ide.Editor.Text;
+    check("a control's new name reaches the classes that inherit it",
+          hija.includes("BtnYes.Text + this.BtnYes.Name") && hija.includes("BtnYes_Click() {") &&
+          !hija.includes("BtnOk.Text"), hija);
+
+    /* `extends` changed and saved is another answer, with no new listing. */
+    ide.Editor.Text = "class Hija extends Form {\n}\n";
+    ide.tabs.saveAllDirty();
+    yield;
+    eq("a class that stops extending it has none", ide.builtFrom("Hija.js"), null);
+
+    for (const name of ["Hija.js", "Padre.js", "Padre.form", "Ficha.js", "Ficha.form", "FichaRoja.js"]) {
+        ide.closeTabByName(name, true);
+        File.Delete(at(name));
+    }
+    ide.listFiles();
+    yield;
+}
+
+/*
  * The IDE's own project, drawn by the IDE.
  *
  * It is the largest Bintana project there is: forty-five loose classes, each a
@@ -22778,6 +22852,7 @@ const PHASES = [
     { name: "background", run: p_background },
     { name: "tooldirs", run: p_tooldirs },
     { name: "treefolders", run: p_treefolders },
+    { name: "inherited", run: p_inherited },
     { name: "selfns", run: p_selfns },
     { name: "views", run: p_views },
     { name: "document", run: p_document },

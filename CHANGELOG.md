@@ -17,6 +17,12 @@ one-page answer to *what is new since the release I have*.
   `Record` takes the `.form` or `.record` beside its own file: with a `Stepper.form`
   in two folders, one class could come up with the other's form and nothing said.
   Two `Task` classes of one name run, chosen with `import`; they were refused.
+- **A class with no `.form` is built from its parent's.** `class Invoice extends
+  Document`, with only a `Document.form`, opened an empty window and said nothing; a
+  component did not load. Now it has the parent's controls, by name in its own methods
+  too, and one of its own still replaces the parent's whole. `bintana check`, the
+  completion and the palette know it. **A program that relied on the empty window** gives
+  the class a `.form` with no children.
 - **`Namespace()` is gone, and a class goes by its own name.** `Gadgets.Stepper = class
   Stepper` is `export class Stepper`; two of one name are told apart by `import`. A
   `.form`, `startup` or `Widget.New` that names a class with a dot is refused, by the

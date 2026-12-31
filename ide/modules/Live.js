@@ -125,7 +125,7 @@ export class Live {
          * three. What belongs to this class is the *moment*: the pause, and the
          * caret rule that goes with it. */
         const controls = ide.completion.controls();
-        const form     = ide.formOf(name);
+        const form     = ide.builtFrom(name);
         const found = [...ide.names.curated(text, name, at),
                        ...ide.names.ambiguous(text, name, at),
                        ...ide.names.unresolved(text, name, at, controls,

@@ -216,6 +216,11 @@ export class Classes {
          * a control subclass the designer can draw as its base. Read on the
          * first such node, not on every listing. */
         this.controlClasses = null;
+        /* Which `.form` a class with none of its own is built from: on demand
+         * too, since most projects have no such class. */
+        this.heritage = null;
+        /* file -> what its class extends, as it is asked. */
+        this.extending = new Map();
     }
 
     /*
@@ -229,7 +234,7 @@ export class Classes {
         this.startupClass = "";
         this.offered      = null;
         this.cache        = null;
-        this.controlClasses = null;
+        this.sourcesChanged();
         if (!this.ide.project) return;
 
         this.files      = this.scan("");
@@ -242,11 +247,19 @@ export class Classes {
          * same order the runtime's own library search has. */
         this.components = this.componentsInProject()
                               .concat(this.componentsInLibraries());
+        this.components.push(...this.componentsByParent());
 
         const config = this.ide.manifest.read();
         this.startupClass = config ? config.Startup : "";
 
         this.warnDuplicateClasses();
+    }
+
+    /* A saved source may extend something else than it did. */
+    sourcesChanged() {
+        this.controlClasses = null;
+        this.heritage       = null;
+        this.extending      = new Map();
     }
 
     /*
@@ -385,7 +398,8 @@ export class Classes {
      *
      * **Read and parsed, never run.** `Source.Symbols` is the parser the
      * completion and the checker already use; a class's `Super` is the name
-     * written after `extends`, and a heritage that is an expression is empty.
+     * written after `extends` -- the one its own file declares, when an `import`
+     * calls it something else -- and a heritage that is an expression is empty.
      * That is exactly enough to know that `MyList extends ListBox` can be drawn
      * as the `ListBox` it will be, without evaluating a line of the project.
      *
@@ -401,9 +415,9 @@ export class Classes {
             if (!this.isActiveSource(file)) continue;
             try {
                 const source = File.Load(Path.Join(this.ide.project, file));
-                for (const sym of Source.Symbols(source))
-                    if (sym.Kind === "Class" && !map.has(sym.Name))
-                        map.set(sym.Name, { super: sym.Super || "", file, source });
+                for (const { Name, Super } of Heritage.supers(Source.Symbols(source)))
+                    if (!map.has(Name))
+                        map.set(Name, { super: Super, file, source });
             } catch (e) {
                 /* A file that does not parse is not a class to draw; the
                  * checker, not the designer, reports it. */
@@ -527,6 +541,63 @@ export class Classes {
                 /* Unreadable, or not JSON: not something to offer in a palette. */
             }
         }
+        return out;
+    }
+
+    /*
+     * The project's classes that extend a component and not `Component` itself:
+     * components as well, drawn from their own `.form` or from the one they
+     * inherit, with what the parent publishes behind what they publish.
+     *
+     * Asked of the text first. Parsing every source of a project on each
+     * listing is what `classBases` avoids, and most have no class like this.
+     */
+    componentsByParent() {
+        if (!this.components.length) return [];
+
+        const extend = new Regex(/\bclass\s+[\w$]+\s+extends\s+([A-Za-z_$][\w$]*)/);
+        const known  = new Map(this.components.map((c) => [c.name, c]));
+        const some   = this.files.some((file) => {
+            if (!Path.IsExtension(file, "js") || this.inLibrary(file) ||
+                !this.isActiveSource(file)) return false;
+            try {
+                return extend.Matches(File.Load(Path.Join(this.ide.project, file)))
+                             .some((m) => Heritage.mayInherit(m.Group(1)));
+            } catch (e) { return false; }
+        });
+        if (!some) return [];
+
+        const bases = this.classBases();
+        const out   = [];
+        const made  = (name, hops) => {
+            if (known.has(name)) return known.get(name);
+            const info = bases.get(name);
+            if (!info || !info.super || hops > 32 || this.inLibrary(info.file) ||
+                this.className(info.file) !== name) return null;
+
+            const parent = made(info.super, hops + 1);
+            const file   = parent && this.builtFrom(info.file);
+            if (!file) return null;
+
+            const own = contractIn(info.source);
+            let   size = parent;
+            if (file !== parent.file)
+                try {
+                    size = File.LoadJson(Path.Join(this.ide.project, file)).properties || {};
+                } catch (e) { return null; }
+
+            const one = {
+                name, file, source: info.file, Width: size.Width, Height: size.Height,
+                properties:     ownThenInherited(accessorsIn(info.source), parent.properties).sort(),
+                events:         ownThenInherited(own.events, parent.events),
+                textProperties: ownThenInherited(own.textProperties, parent.textProperties),
+                options:        { ...parent.options, ...own.options },
+            };
+            known.set(name, one);
+            out.push(one);
+            return one;
+        };
+        for (const name of bases.keys()) made(name, 0);
         return out;
     }
 
@@ -699,8 +770,8 @@ export class Classes {
         const spec = this.components.find((c) => c.name === type);
         if (!spec || !spec.file) return null;
 
-        const path = spec.library ? spec.file
-                                  : Path.Join(this.ide.project, spec.file);
+        const path = Path.IsAbsolute(spec.file)
+            ? spec.file : Path.Join(this.ide.project, spec.file);
         try {
             return File.LoadJson(path);
         } catch (e) {
@@ -790,5 +861,71 @@ export class Classes {
 
         const form = sibling(file, "form");
         return this.files.includes(form) ? form : null;
+    }
+
+    /*
+     * The `.form` whose controls a file's class has: its own, or its parent's
+     * when it has none, as the runtime builds it. **For reading**: what is
+     * opened, renamed or deleted with a file is `formOf`'s, since this one may
+     * be another class's -- or a library's, and then it is a whole path.
+     */
+    builtFrom(file) {
+        const own = this.formOf(file);
+        if (own || !file || !Path.IsExtension(file, "js")) return own;
+
+        /* Its own text first, which is all most classes cost: this is asked on
+         * every pause, and the whole project is read only for one that extends
+         * a class of the program. */
+        if (!this.extending.has(file)) this.extending.set(file, this.superOf(file));
+        if (!Heritage.mayInherit(this.extending.get(file))) return null;
+
+        const form = this.heritageOf().formOf(Path.Absolute(Path.Join(this.ide.project, file)));
+        if (!form) return null;
+        const root = Path.Absolute(this.ide.project);
+        return Path.Within(form, root) ? Path.Relative(form, root) : form;
+    }
+
+    superOf(file) {
+        try {
+            const source = File.Load(Path.Join(this.ide.project, file));
+            const mine   = Heritage.supers(Source.Symbols(source))
+                                   .find((c) => c.Name === this.className(file));
+            return mine ? mine.Super : "";
+        } catch (e) { return ""; }     /* one that does not parse is the checker's */
+    }
+
+    heritageOf() {
+        if (this.heritage) return this.heritage;
+
+        const root    = Path.Absolute(this.ide.project);
+        const whole   = (file) => Path.Join(root, file);
+        const sources = [], forms = [];
+
+        for (const file of this.files) {
+            if (Path.IsExtension(file, "form")) forms.push(whole(file));
+            if (!Path.IsExtension(file, "js") || !this.isActiveSource(file)) continue;
+            try { sources.push({ path: whole(file), text: File.Load(whole(file)) }); }
+            catch (e) { /* an unreadable file declares nothing */ }
+        }
+
+        for (const { dir } of this.libraries || []) {
+            const lib = Path.Absolute(dir);
+            for (const file of Directory.Files(lib, { Pattern: "*.js", Recursive: true })) {
+                if (!ProjectFiles.isActive(file, lib)) continue;
+                try { sources.push({ path: file, text: File.Load(file) }); }
+                catch (e) { /* an unreadable file declares nothing */ }
+            }
+            forms.push(...Directory.Files(lib, { Pattern: "*.form", Recursive: true }));
+        }
+        return this.heritage = new Heritage(sources, forms);
+    }
+
+    /* The files whose classes are built from this `.form` and are not beside
+     * it: a control renamed there is renamed in their code too. */
+    heirsOf(form) {
+        return this.files.filter((f) => Path.IsExtension(f, "js") &&
+                                        this.isActiveSource(f) &&
+                                        !this.isFormPair(f) &&
+                                        this.builtFrom(f) === form);
     }
 }

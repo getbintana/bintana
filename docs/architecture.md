@@ -204,8 +204,9 @@ main()                       first bare argument is the project directory
                                under the project, sorted by path
         bta_lookup_global(startup)   by name, from the global lexical scope
         new <startup>()        the constructor takes the name the
-                               class goes by, and loads <Class>.form,
-                               found by that name anywhere in the tree
+                               class goes by, and loads <Class>.form:
+                               beside its source, then by that name
+                               anywhere in the tree, then its parent's
         .Show()                fires Form_Open, then presents the window
     bta_sys_cleanup()
     bta_widgets_cleanup()
@@ -321,7 +322,8 @@ Widget ├── Control ── Label Button Image TextBox CheckButton
 ```
 
 `Form` and `Component` are the two classes whose *subclass* loads a `.form` of
-its own -- that is what a component is: a form that is not a window. Its children
+its own -- that is what a component is: a form that is not a window. A subclass
+with none is built from its parent's (`form_of_class`). Its children
 are bound to it, so their events are its own; the host that adds it renames and
 rebinds the component itself, which is what makes its `Emit` arrive as
 `Name_Event` on the host.

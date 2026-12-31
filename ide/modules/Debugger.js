@@ -784,8 +784,7 @@ export class Debugger {
         const before = this.loaded.get(file);
         if (before === undefined) return false;
 
-        const form  = this.ide.formOf(file);
-        const scope = form ? this.ide.formFiles.formScopeOf(form) : null;
+        const scope = this.ide.formFiles.scopeOfFile(file);
         const plan  = HotSwap.Plan(before, text, scope);
         const save = { file, text, applied: [], refused: plan.refused.slice(), waiting: 0 };
 

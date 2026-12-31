@@ -73,8 +73,13 @@ before touching it:
   own (`bta_module_rivals`, in `bta_lookup_global`): give one another name.
   `bintana check` says it as an error (`Names.rivals`), counting the libraries'
   exports with the project's (`Names.exporters`), which it did not. A subclass of
-  another name is a way out only for a component built in code: **a class does
-  not inherit its parent's `.form`**, and comes up empty.
+  another name is a way out: it is built from its parent's `.form`.
+- **A class with no `.form` is built from the nearest its parents have**, and three
+  places go up that chain: `form_of_class` over the constructors, `form_scope_of`
+  over the text (the compile runs before the parent exists) and `Heritage` in
+  `lib/check`, for the check and the IDE. They have to agree: with the first alone
+  the window was right and `Hello.Text` in the subclass a `ReferenceError`. It came
+  up empty in silence until 2026-12-31, while a `.record` was always inherited.
 - **`export default` reaches nobody by name** and is skipped when the exports
   are handed out; an `import` is the one way to it. It was refused at load
   until stage 3 gave it that way.

@@ -740,9 +740,21 @@ typedef struct {
     char      *path;
 } BtaForm;
 
+/* What a class extends, read from its source: `super` by the name its own file
+ * declares, and the folder an `import` brought it from, NULL when it is a bare
+ * name. */
+typedef struct {
+    char *super;
+    char *dir;
+} FormHeritage;
+
 typedef struct {
     GPtrArray  *forms;      /* owns every BtaForm */
     GHashTable *by_class;   /* class name -> GPtrArray of BtaForm* (borrowed) */
+    GHashTable *beside;     /* <folder>/<Class>, canonical -> BtaForm* (borrowed) */
+    GHashTable *heritage;   /* <folder>/<Class>, canonical -> FormHeritage */
+    GHashTable *home;       /* class name -> its key in `heritage` */
+    GHashTable *read;       /* sources whose heritage is known, canonical */
     GHashTable *reserved;   /* name -> why it cannot be a control (char *) */
 } BtaFormScopes;
 
@@ -917,6 +929,134 @@ static void form_scope_form_free(gpointer p)
     g_free(form);
 }
 
+static void form_heritage_free(gpointer p)
+{
+    FormHeritage *h = p;
+
+    g_free(h->super);
+    g_free(h->dir);
+    g_free(h);
+}
+
+/* `<folder>/<Class>`, which is where the loader looks for a class's own file,
+ * whatever platform's variant the source is. */
+static char *form_scope_key(const char *source, const char *class_name)
+{
+    char *here = g_path_get_dirname(source);
+    char *dir  = g_canonicalize_filename(here, NULL);
+    char *full = g_canonicalize_filename(class_name, dir);
+
+    g_free(dir);
+    g_free(here);
+    return full;
+}
+
+/*
+ * **What each class of a source extends**, so that one with no `.form` has the
+ * names of its parent's in scope -- the loader builds it from that one.  Read
+ * off the text and not off the compile, because the compiler meets a class
+ * before the file its parent is in.
+ *
+ * An `import` says which file the parent is in and may call it something else;
+ * the rows carry both.  A file only an import names is not in `sources`, and is
+ * read here too: a grandparent may be in it.
+ */
+static void form_scope_heritage(JSContext *ctx, JSValueConst list, uint32_t n,
+                                const char *path)
+{
+    GHashTable *from = g_hash_table_new_full(g_str_hash, g_str_equal, g_free,
+                                             form_heritage_free);
+    GPtrArray  *more = g_ptr_array_new_with_free_func(g_free);
+
+    for (int pass = 0; pass < 2; pass++) {
+        for (uint32_t i = 0; i < n; i++) {
+            JSValue row  = JS_GetPropertyUint32(ctx, list, i);
+            char   *kind = form_scope_string(ctx, row, "Kind");
+            char   *name = form_scope_string(ctx, row, "Name");
+
+            if (pass == 0 && kind && name && !strcmp(kind, "Import")) {
+                char *file = form_scope_string(ctx, row, "From");
+                char *real = form_scope_string(ctx, row, "Parent");
+
+                if (file && real && (g_str_has_prefix(file, "./") ||
+                                     g_str_has_prefix(file, "../") ||
+                                     g_path_is_absolute(file))) {
+                    char         *here = g_path_get_dirname(path);
+                    char         *dir  = g_canonicalize_filename(here, NULL);
+                    char         *full = g_canonicalize_filename(file, dir);
+                    FormHeritage *h    = g_new0(FormHeritage, 1);
+
+                    h->dir = g_path_get_dirname(full);
+                    if (!strcmp(real, "default")) {
+                        h->super = g_path_get_basename(full);
+                        h->super[strcspn(h->super, ".")] = '\0';
+                    } else {
+                        h->super = g_strdup(real);
+                    }
+                    g_hash_table_insert(from, g_strdup(name), h);
+                    g_ptr_array_add(more, full);
+                    g_free(dir);
+                    g_free(here);
+                } else if (real && strcmp(real, "default") && strcmp(real, "*")) {
+                    FormHeritage *h = g_new0(FormHeritage, 1);
+
+                    h->super = g_strdup(real);
+                    g_hash_table_insert(from, g_strdup(name), h);
+                }
+                g_free(file);
+                g_free(real);
+            } else if (pass == 1 && kind && name && *name && !strcmp(kind, "Class")) {
+                char *super = form_scope_string(ctx, row, "Super");
+                char *key   = form_scope_key(path, name);
+
+                if (super && *super &&
+                    !g_hash_table_contains(g_form_scopes->heritage, key)) {
+                    FormHeritage *known = g_hash_table_lookup(from, super);
+                    FormHeritage *h     = g_new0(FormHeritage, 1);
+
+                    h->super = g_strdup(known ? known->super : super);
+                    h->dir   = g_strdup(known ? known->dir : NULL);
+                    if (!g_hash_table_contains(g_form_scopes->home, name))
+                        g_hash_table_insert(g_form_scopes->home, g_strdup(name),
+                                            g_strdup(key));
+                    g_hash_table_insert(g_form_scopes->heritage, g_strdup(key), h);
+                }
+                g_free(key);
+                g_free(super);
+            }
+            g_free(kind);
+            g_free(name);
+            JS_FreeValue(ctx, row);
+        }
+    }
+    g_hash_table_unref(from);
+
+    for (guint i = 0; i < more->len; i++) {
+        const char *file = g_ptr_array_index(more, i);
+        char       *src  = NULL;
+        size_t      len;
+
+        if (g_hash_table_add(g_form_scopes->read, g_strdup(file)))
+            src = bta_read_file(file, &len);
+        if (!src)
+            continue;
+
+        JSValue rows = bta_symbols(ctx, src);
+
+        g_free(src);
+        if (JS_IsArray(rows)) {
+            JSValue  lenv = JS_GetPropertyStr(ctx, rows, "length");
+            uint32_t m    = 0;
+
+            JS_ToUint32(ctx, &m, lenv);
+            JS_FreeValue(ctx, lenv);
+            form_scope_heritage(ctx, rows, m, file);
+        }
+        JS_FreeValue(ctx, rows);
+    }
+    g_ptr_array_unref(more);
+}
+
 static void form_scope_note(GHashTable *reserved, const char *name,
                             const char *kind, const char *path,
                             const char *root)
@@ -1027,6 +1167,7 @@ static void form_scope_reserve(JSContext *ctx, const char *path, const char *roo
     }
 
     g_array_free(spans, TRUE);
+    form_scope_heritage(ctx, list, n, path);
     JS_FreeValue(ctx, list);
 }
 
@@ -1098,19 +1239,21 @@ static void form_scope_read(JSContext *ctx, const char *path)
                     i++;
             }
 
-            if (names->len) {
-                BtaForm *form = g_new0(BtaForm, 1);
+            /* One that names nothing counts: its class has a form of its own,
+             * and not its parent's names. */
+            BtaForm *form = g_new0(BtaForm, 1);
+            char    *stem = g_strndup(path, strlen(path) - strlen(".form"));
 
-                form->names = names;
-                form->path  = g_strdup(path);
-                g_ptr_array_add(g_form_scopes->forms, form);
+            form->names = names;
+            form->path  = g_strdup(path);
+            g_ptr_array_add(g_form_scopes->forms, form);
 
-                /* Every form of the name is a candidate: the file being
-                 * compiled chooses between them. */
-                form_scope_index(class_name, form);
-            } else {
-                g_ptr_array_unref(names);
-            }
+            /* Every form of the name is a candidate: the file being
+             * compiled chooses between them. */
+            form_scope_index(class_name, form);
+            g_hash_table_replace(g_form_scopes->beside,
+                                 g_canonicalize_filename(stem, NULL), form);
+            g_free(stem);
         }
         JS_FreeCString(ctx, class_name);
     }
@@ -1143,38 +1286,89 @@ static void form_scope_scan(JSContext *ctx, const char *dir, int depth)
     g_dir_close(d);
 }
 
-/* Whether `form_path` is the `.form` beside `source`: same directory and the
- * same class name, which is what tells the root `Stepper` from
- * `Gadgets/Stepper` when both declare `class Stepper`. */
-static bool form_scope_sibling(const char *source, const char *form_path)
+/* Whether a `.form` has a `.js` of its name beside it: then it is that file's
+ * class's, and never another's of the same name (`index_class_files`). */
+static bool form_scope_owned(const BtaForm *form)
 {
-    if (!source || !form_path)
-        return false;
+    char *stem  = g_strndup(form->path, strlen(form->path) - strlen(".form"));
+    char *js    = g_strconcat(stem, ".js", NULL);
+    bool  owned = g_file_test(js, G_FILE_TEST_EXISTS);
 
-    char *sdir  = g_path_get_dirname(source);
-    char *fdir  = g_path_get_dirname(form_path);
-    char *sbase = g_path_get_basename(source);
-    char *fbase = g_path_get_basename(form_path);
-    char *dot;
+    g_free(js);
+    g_free(stem);
+    return owned;
+}
 
-    if ((dot = strrchr(sbase, '.')) != NULL)
-        *dot = '\0';
-    if ((dot = strrchr(fbase, '.')) != NULL)
-        *dot = '\0';
+/*
+ * The form a class is built from, found the way `form_build` finds it: the one
+ * beside its file, one that no other file owns, and then its parent's.
+ */
+static BtaForm *form_scope_of(const char *class_name, const char *filename)
+{
+    char    *name = g_strdup(class_name);
+    char    *key  = form_scope_key(filename ? filename : "", name);
+    BtaForm *form = NULL;
 
-    bool same = !g_ascii_strcasecmp(sdir, fdir) &&
-                !g_ascii_strcasecmp(sbase, fbase);
+    /* A text that is no file (`Source.Check`, a method the debugger replaces: a
+     * name in brackets) sits beside nothing: the class's name is all there is
+     * to go by. */
+    if (!filename || *filename == '<') {
+        GPtrArray  *list = g_hash_table_lookup(g_form_scopes->by_class, name);
+        const char *home = g_hash_table_lookup(g_form_scopes->home, name);
 
-    g_free(sdir);
-    g_free(fdir);
-    g_free(sbase);
-    g_free(fbase);
-    return same;
+        if (list && list->len) {
+            form = list->pdata[0];
+        } else if (home) {
+            g_free(key);
+            key = g_strdup(home);
+        }
+    }
+
+    for (int hops = 0; !form && key && hops < BTA_FORM_MAX_DEPTH; hops++) {
+        GPtrArray *list = g_hash_table_lookup(g_form_scopes->by_class, name);
+
+        form = g_hash_table_lookup(g_form_scopes->beside, key);
+        for (guint i = 0; !form && list && i < list->len; i++)
+            if (!form_scope_owned(list->pdata[i]))
+                form = list->pdata[i];
+        if (form)
+            break;
+
+        const FormHeritage *up = g_hash_table_lookup(g_form_scopes->heritage, key);
+        char               *next = NULL;
+
+        if (up && up->dir) {
+            next = g_canonicalize_filename(up->super, up->dir);
+        } else if (up) {
+            /* A bare name is the file's own class or what one file exports. */
+            char *dir = g_path_get_dirname(key);
+
+            next = g_canonicalize_filename(up->super, dir);
+            g_free(dir);
+            if (!g_hash_table_contains(g_form_scopes->beside, next) &&
+                !g_hash_table_contains(g_form_scopes->heritage, next)) {
+                const char *home = g_hash_table_lookup(g_form_scopes->home, up->super);
+
+                if (home) {
+                    g_free(next);
+                    next = g_strdup(home);
+                }
+            }
+        }
+        if (up) {
+            g_free(name);
+            name = g_strdup(up->super);
+        }
+        g_free(key);
+        key = next;
+    }
+    g_free(key);
+    g_free(name);
+    return form;
 }
 
 /* The parser asks this, once per class, with the class name as written and the
- * file being compiled.  The file picks the `.form` beside it when two classes
- * share a short name; without one, the first candidate is the answer. */
+ * file being compiled. */
 static const char *const *form_scope_lookup(JSContext *ctx, JSAtom class_name,
                                             const char *filename,
                                             int *count, void *opaque)
@@ -1193,21 +1387,7 @@ static const char *const *form_scope_lookup(JSContext *ctx, JSAtom class_name,
         return NULL;
     }
 
-    GPtrArray *list = g_hash_table_lookup(g_form_scopes->by_class, name);
-    BtaForm   *chosen = NULL;
-
-    if (list) {
-        for (guint i = 0; i < list->len; i++) {
-            BtaForm *form = list->pdata[i];
-
-            if (form_scope_sibling(filename, form->path)) {
-                chosen = form;
-                break;
-            }
-        }
-        if (!chosen)
-            chosen = list->pdata[0];
-    }
+    BtaForm *chosen = form_scope_of(name, filename);
 
     JS_FreeCString(ctx, name);
     if (!chosen)
@@ -1429,6 +1609,14 @@ void bta_form_scope_install(JSContext *ctx, const char *dir, GPtrArray *libs,
     g_form_scopes->by_class =
         g_hash_table_new_full(g_str_hash, g_str_equal, g_free,
                               (GDestroyNotify)g_ptr_array_unref);
+    g_form_scopes->beside =
+        g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+    g_form_scopes->heritage =
+        g_hash_table_new_full(g_str_hash, g_str_equal, g_free, form_heritage_free);
+    g_form_scopes->home =
+        g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
+    g_form_scopes->read =
+        g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
     g_form_scopes->reserved =
         g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
 
@@ -1436,6 +1624,9 @@ void bta_form_scope_install(JSContext *ctx, const char *dir, GPtrArray *libs,
      * loader refuses a form that tries to take one.  `bta_symbols` runs with
      * `bta_modules_checking` up, so its compile does not leave a second
      * `Uses` row for a file the load compiles again. */
+    for (guint i = 0; sources && i < sources->len; i++)
+        g_hash_table_add(g_form_scopes->read,
+                         g_canonicalize_filename(g_ptr_array_index(sources, i), NULL));
     for (guint i = 0; sources && i < sources->len; i++)
         form_scope_reserve(ctx, g_ptr_array_index(sources, i), dir);
 
@@ -1472,6 +1663,10 @@ void bta_form_scope_clear(JSContext *ctx)
     }
     if (g_form_scopes) {
         g_hash_table_unref(g_form_scopes->by_class);
+        g_hash_table_unref(g_form_scopes->beside);
+        g_hash_table_unref(g_form_scopes->heritage);
+        g_hash_table_unref(g_form_scopes->home);
+        g_hash_table_unref(g_form_scopes->read);
         g_hash_table_unref(g_form_scopes->reserved);
         g_ptr_array_unref(g_form_scopes->forms);
         g_free(g_form_scopes);
@@ -1808,6 +2003,71 @@ static int check_form_names(JSContext *ctx, JSValueConst root, const char *path)
     return form_names_each(ctx, root, check_name, (void *)path) ? 0 : -1;
 }
 
+/*
+ * The `.form` a class is built from: 1 with `*path`, 0 when there is none, -1
+ * with an exception.
+ *
+ * **Its own, or else the nearest its parents have.**  A class inherits the
+ * methods that use the controls, so it inherits the controls; one of its own
+ * replaces the parent's whole.  A `.record` always went this way, through the
+ * fields of the class above.
+ */
+static int form_of_class(JSContext *ctx, BtaApp *app, JSValueConst ctor,
+                         const char *class_name, char **path)
+{
+    JSValue at   = JS_DupValue(ctx, ctor);
+    char   *name = g_strdup(class_name);
+    int     got  = 0;
+
+    /* The two the runtime has are where the chain of the program's ends. */
+    while (name && strcmp(name, "Form") && strcmp(name, "Component")) {
+        /* A class with no name has no file, and may still extend one that has. */
+        if (*name) {
+            *path = class_file_beside(ctx, at, name, ".form");
+            if (*path) {
+                got = 1;
+                break;
+            }
+
+            const ClassFile *found = form_path(app, name);
+            if (found && !found->path) {
+                JS_ThrowPlainError(ctx, "more than one %s.form in the project",
+                                   name);
+                got = -1;
+                break;
+            }
+            if (found) {
+                *path = g_strdup(found->path);
+                got   = 1;
+                break;
+            }
+        }
+
+        JSValue up = JS_GetPrototype(ctx, at);
+        JS_FreeValue(ctx, at);
+        at = up;
+        g_free(name);
+        name = NULL;
+        if (JS_IsException(at)) {
+            got = -1;
+            break;
+        }
+        if (!JS_IsObject(at))
+            break;
+
+        JSValue     nv = JS_GetPropertyStr(ctx, at, "name");
+        const char *s  = JS_IsException(nv) ? NULL : JS_ToCString(ctx, nv);
+        name = s ? g_strdup(s) : NULL;
+        JS_FreeCString(ctx, s);
+        JS_FreeValue(ctx, nv);
+        if (!name)
+            got = -1;
+    }
+    g_free(name);
+    JS_FreeValue(ctx, at);
+    return got;
+}
+
 /* The body, wrapped below by the profiler's span. */
 static int form_build(JSContext *ctx, JSValueConst form_obj,
                       JSValueConst ctor, const char *class_name)
@@ -1816,21 +2076,12 @@ static int form_build(JSContext *ctx, JSValueConst form_obj,
     if (!app)
         return 0;
 
-    char *path = class_file_beside(ctx, ctor, class_name, ".form");
-    if (!path) {
-        const ClassFile *found = form_path(app, class_name);
+    char *path = NULL;
+    int   found = form_of_class(ctx, app, ctor, class_name, &path);
 
-        /* A form with no .form file is legal: it is simply built in code. */
-        if (!found)
-            return 0;
-
-        if (!found->path) {
-            JS_ThrowPlainError(ctx, "more than one %s.form in the project",
-                               class_name);
-            return -1;
-        }
-        path = g_strdup(found->path);
-    }
+    /* A form with no .form file is legal: it is simply built in code. */
+    if (found <= 0)
+        return found;
 
     size_t len;
     char  *src = bta_read_file(path, &len);

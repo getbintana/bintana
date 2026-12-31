@@ -382,6 +382,13 @@ its own names, and `import` tells two of one name apart.
   can be given another name. While one keeps the old name, the forms that place
   it are left alone: it is what they mean from then on.
 - *Rename*: a bare name renames in place, a name with a folder moves the pair.
+
+**Which `.form` a class is about has two answers.** `Classes.formOf(file)` is the
+one beside it: what is opened, renamed, moved or deleted with the file.
+`Classes.builtFrom(file)` is the one its controls come from, a parent's when it has
+none: what the completion, the checks, the debugger and a control's rename read
+(`heirsOf`). A class that extends a component is one too, own `.form` or not, and is
+in the palette with what both classes publish (`componentsByParent`).
 - **Renaming a class changes the name every `.form` uses for it**, so
   `retypeForms()` rewrites those nodes. They are JSON and the IDE owns their
   shape; the `.js` of *other* classes is only warned about, which is the honest

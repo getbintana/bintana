@@ -964,7 +964,7 @@ export class Refactor {
      * event list the control's class publishes, so it cannot drift.
      */
     handlerOf(file, word) {
-        const form = this.ide.classes.formOf(file);
+        const form = this.ide.classes.builtFrom(file);
         if (!form) return null;
 
         const under = word.indexOf("_");
@@ -974,8 +974,10 @@ export class Refactor {
         const event   = word.slice(under + 1);
 
         let root;
-        try { root = File.LoadJson(Path.Join(this.ide.project, form)); }
-        catch (e) { return null; }
+        try {
+            root = File.LoadJson(Path.IsAbsolute(form)
+                ? form : Path.Join(this.ide.project, form));
+        } catch (e) { return null; }
 
         const node = this.ide.names.tableOf(root).find((n) => n.name === control);
         if (!node) return null;

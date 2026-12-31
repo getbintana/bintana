@@ -26804,6 +26804,12 @@
           "Events": []
         },
         {
+          "Name": "Heritage",
+          "Parent": "",
+          "Members": [],
+          "Events": []
+        },
+        {
           "Name": "LaunchConfig",
           "Parent": "Record",
           "Members": [

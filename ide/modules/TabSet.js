@@ -1187,6 +1187,7 @@ export class TabSet {
         catch (e) { /* saved and then removed: the watch will say so */ }
         state.changedOnDisk = false;
         this.ide.log(Locale.Text("Saved {0}\n", this.ide.activeFile));
+        this.ide.classes.sourcesChanged();
         this.checkSyntax(this.ide.activeFile, this.ide.Editor);
         /* A program running under the debugger is offered what changed. */
         if (state.mode !== "design")
@@ -1230,8 +1231,7 @@ export class TabSet {
         /* A form's own file is compiled under its `.form` names, so a bare
          * assignment or `delete` of a control is the compiler's refusal here,
          * where it is typed, and not only when the form loads. */
-        const form  = this.ide.formOf(name);
-        const scope = form ? this.ide.formFiles.formScopeOf(form) : null;
+        const scope = this.ide.formFiles.scopeOfFile(name);
         const bad   = scope
             ? Source.Check(editor.Text, scope.Class, scope.Names)
             : Source.Check(editor.Text);
@@ -1475,6 +1475,7 @@ export class TabSet {
                 state.editor.Modified = false;
                 state.onDisk = state.editor.Text;   /* ours, not somebody else's */
                 state.changedOnDisk = false;
+                this.ide.classes.sourcesChanged();
                 this.checkSyntax(name, state.editor);
                 this.ide.debugger_.saved(name, state.editor.Text);
             }
@@ -1488,6 +1489,7 @@ export class TabSet {
                 newer.length, newer.join(", ")));
         }
         if (wasActive && this.ide.activeFile !== wasActive) this.switchTo(wasActive);
+        this.ide.completion.forget();
         this.render();
         this.ide.afterSave();
         this.ide.refresh();

@@ -867,8 +867,19 @@ export class FormFiles {
     renameHandlers(formPath, oldName, newName, events, names) {
         const jsPath = Path.Join(Path.Parent(formPath),
                                  `${Path.Stem(formPath)}.js`);
-        if (!File.Exists(jsPath)) return 0;
+        /* And in the classes that are built from this form without being its
+         * own: they inherit the control, and wrote its name. */
+        const heirs = this.ide.classes.heirsOf(Path.Relative(formPath, this.ide.project));
+        const files = heirs.map((f) => Path.Join(this.ide.project, f));
+        if (File.Exists(jsPath)) files.unshift(jsPath);
 
+        let moved = 0;
+        for (const file of files)
+            moved += this.renameIn(file, formPath, oldName, newName, events, names);
+        return moved;
+    }
+
+    renameIn(jsPath, formPath, oldName, newName, events, names) {
         const quoted  = Regex.Escape(oldName);
         const member  = new Regex(`\\bthis\\.${quoted}\\b`);
         const suffix  = events && events.length
@@ -877,6 +888,8 @@ export class FormFiles {
         const handler = new Regex(`\\b${quoted}_${suffix}\\b`);
         const scope   = this.formScopeOf(formPath);
         if (scope && names) scope.Names = names;
+        if (scope && Path.Stem(jsPath) !== Path.Stem(formPath))
+            scope.Class = this.ide.classes.className(jsPath);
         let   moved   = 0;
 
         /* Counted on the text the user is looking at: the file and the tab can
@@ -930,6 +943,15 @@ export class FormFiles {
             Class: typeof root.class === "string" ? root.class : Path.Stem(formPath),
             Names: names,
         };
+    }
+
+    /* The same for a source: the class it is about, and the names of the
+     * `.form` that class is built from. Null when it is built from none. */
+    scopeOfFile(file) {
+        const form  = this.ide.builtFrom(file);
+        const scope = form ? this.formScopeOf(form) : null;
+        if (scope && !this.ide.formOf(file)) scope.Class = this.ide.classes.className(file);
+        return scope;
     }
 
     /*

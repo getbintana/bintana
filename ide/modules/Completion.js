@@ -1045,8 +1045,6 @@ export class Completion {
      * costs the cached lookup, not a parse.
      */
     formControls(word) {
-        const form = this.ide.formOf(this.ide.activeFile);
-        if (!form) return [];
         return this.controls()
                    .filter((c) => c.name !== word)
                    .map((c) => ({ Text: c.name, Detail: c.type === "MenuItem" ? "menu item"
@@ -1332,11 +1330,12 @@ export class Completion {
             out.push({ Text: text, Detail: detail });
         };
 
-        const form = this.ide.classes.formOfClass(type);
+        const form = this.ide.classes.formOfClass(type) ||
+                     this.ide.builtFrom(this.ide.classes.fileOfClass(type));
         if (form) {
             try {
-                for (const node of this.ide.names.tableOf(
-                         File.LoadJson(Path.Join(this.ide.project, form))))
+                for (const node of this.ide.names.tableOf(File.LoadJson(
+                         Path.IsAbsolute(form) ? form : Path.Join(this.ide.project, form))))
                     add(node.name, node.type);
             } catch (e) {
                 /* A form half written is not this feature's business to report. */
@@ -1360,7 +1359,7 @@ export class Completion {
     /* --- what the sibling .form says ---------------------------------------- */
 
     /*
-     * Everything the form beside this file names, flattened -- a control is
+     * Everything the form this file's class is built from names, flattened -- a control is
      * addressed by name whatever it is nested in, because a handler is
      * `Name_Event` on the form and names are unique across it.
      *
@@ -1369,7 +1368,7 @@ export class Completion {
      * flatteners came to agree that a menu item is not a thing a form has.
      */
     controls() {
-        const form = this.ide.formOf(this.ide.activeFile);
+        const form = this.ide.builtFrom(this.ide.activeFile);
         if (!form) return [];
 
         /*
@@ -1390,8 +1389,8 @@ export class Completion {
 
         let out = [];
         try {
-            out = this.ide.names.tableOf(
-                File.LoadJson(Path.Join(this.ide.project, form)));
+            out = this.ide.names.tableOf(File.LoadJson(
+                Path.IsAbsolute(form) ? form : Path.Join(this.ide.project, form)));
         } catch (e) {
             /* A form half written is not this feature's business to report. */
         }

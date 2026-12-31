@@ -844,7 +844,7 @@ const TESTS = [
     "Toggle", "Switch", "Progress", "Slider", "DecimalBox", "DecimalBoxShown", "SpinEnter", "Date", "Calendar", "Drawing", "PrintPreview", "Pdf", "Metrics", "Library", "Plugin", "ListMulti", "MenuState", "MenuVisible", "MenuWhole", "HandlerRemakes",
     "RowList", "RowFilter", "ListOnly", "ListFurniture", "Reveal", "PropertyOptions", "CssNode", "TabAction", "Popover", "Image", "Switcher", "SwitcherHeir", "PainterStaysAlive", "Reorder", "Aspect",
     "Removal", "AddMoves", "NumericSetters", "MissingArgs", "StrictArgs",
-    "Caption", "LabelWrap", "LabelEllipsize", "LabelAlignment", "EnumCase", "PropertyTypes", "ChildRefs", "DragDrop", "Errors", "Component", "DottedName", "FormScope",
+    "Caption", "LabelWrap", "LabelEllipsize", "LabelAlignment", "EnumCase", "PropertyTypes", "ChildRefs", "DragDrop", "Errors", "Component", "DottedName", "InheritedForms", "FormScope",
     "CuratedLanguage", "RenamedProperties", "OptionsDeclared", "OptionsRefused", "ReferenceHint", "NotAFunction", "LongAppend", "StringSearch", "StyleSameValue", "StyleIsLocal", "StyleNoAccumulation", "Dictionary", "Csv", "Regex", "Bytes", "Hash", "Cipher", "Random", "Gzip", "Zlib", "Zip", "ZipWrite", "ZipOptionsRunCode", "Screen", "JsonFiles", "XmlFiles", "XmlWrite", "XmlNamespaces", "XmlRecord", "XmlOrder", "XmlSchema", "Keyring", "Log", "Privilege", "Apply", "TimerShorthand", "Terminal", "Console",
     "Settings", "Parts", "OnEveryEvent", "ModelReopens", "PartSurface", "Timer", "ArgumentRefusals", "Icons", "Font", "Style", "Radius", "Padding", "Shadow", "StyleRule",
     "Toast",
@@ -23201,6 +23201,98 @@ wait $child; echo "child=$?"
               !said(() => [1].map(5)).includes("map"), said(() => [1].map(5)));
         eq("nor a value a native function calls",
            said(() => nothing.call.call(5)), "not a function");
+    }
+
+    /*
+     * Which `.form` a class with none of its own is built from. Each is a
+     * program run as a child: what is asked is how the files are found, and a
+     * `startup` that is one.
+     */
+    testInheritedForms() {
+        const at   = (name) => Path.Join(SCRATCH, "form-" + name);
+        const held = (name) => Exec.Wait([Application.Executable, "check", at(name)], { Timeout: 30000 });
+        const run  = (name, project, files) => {
+            for (const f of Dictionary.Keys(files)) {
+                Directory.Make(Path.Parent(Path.Join(at(name), f)));
+                File.Save(Path.Join(at(name), f), files[f]);
+            }
+            File.SaveJson(Path.Join(at(name), "project.btp"),
+                          { id: "io.github.getbintana.test.Form" + name, name: "form" + name, ...project });
+            return Exec.Wait([Application.Executable, at(name)], { Timeout: 30000 });
+        };
+
+        /* **A class with no `.form` is built from its parent's**, whoever that
+         * is and whatever an import calls it, with the controls' names in its
+         * own methods. It came up empty, with nothing said. */
+        const label = (cls, names) => JSON.stringify({
+            class: cls, type: "Form", properties: { Text: cls },
+            children: names.map((name) => ({ type: "Label", name, properties: { Text: name.toLowerCase() } })),
+        });
+        let r = run("inherits", { startup: "Kid" }, {
+            "ui/Base.js": "export class Base extends Form {\n" +
+                          "    Greet() { return Hello.Text; }\n" +
+                          "    Form_Open() { this.Show_(); Application.Quit(0); }\n}\n",
+            "ui/Base.form": label("Base", ["Hello"]),
+            /* Read before its parent, and its parent's parent only imported. */
+            "a/Leaf.js": 'import { Mid as Between } from "./Mid.js";\n' +
+                         "export class Leaf extends Between { Leafs() { return 'leaf ' + Hello.Text; } }\n",
+            "a/Mid.js": 'import { Base as Common } from "../ui/Base.js";\n' +
+                        "export class Mid extends Common { Mids() { return 'mid ' + Hello.Text; } }\n",
+            "a/Own.js": 'import { Mid } from "./Mid.js";\n' +
+                        "export class Own extends Mid { Has() { return `${typeof Hello} ${Other.Text}`; } }\n",
+            "a/Own.form": label("Own", ["Other"]),
+            "a/Bare.js": 'import { Mid } from "./Mid.js";\n' +
+                         "export class Bare extends Mid { Has() { return typeof Hello; } }\n",
+            "a/Bare.form": label("Bare", []),
+            "Chip.js": "export class Chip extends Component {\n" +
+                       "    get Caption()  { return this.L.Text; }\n" +
+                       "    set Caption(v) { this.L.Text = v; }\n}\n",
+            "Chip.form": JSON.stringify({ class: "Chip", type: "Component", children: [{ type: "Label", name: "L" }] }),
+            "RedChip.js": "export class RedChip extends Chip { Read() { return 'red ' + L.Text; } }\n",
+            "Holder.js": "export class Holder extends Form {}\n",
+            "Holder.form": JSON.stringify({ class: "Holder", type: "Form", children: [
+                { type: "RedChip", name: "Red1", properties: { Caption: "hi" } }] }),
+            "Kid.js": 'import { Leaf } from "./a/Leaf.js";\nimport { Own } from "./a/Own.js";\n' +
+                      'import { Bare } from "./a/Bare.js";\nimport { Base } from "./ui/Base.js";\n' +
+                      "export class Kid extends Base {\n" +
+                      "    Show_() {\n" +
+                      "        const say = (what) => Console.WriteLine(`GOT ${what}.`);\n" +
+                      "        say(`${this.Text} ${this.Greet()} ${Hello.Text} ${this.Children.length}`);\n" +
+                      "        const leaf = new Leaf(), own = new Own(), bare = new Bare();\n" +
+                      "        say(`${leaf.Text} ${leaf.Greet()} ${leaf.Mids()} ${leaf.Leafs()}`);\n" +
+                      "        say(`${own.Text} ${own.Has()} ${own.Children.length}`);\n" +
+                      "        say(`${bare.Text} ${bare.Has()} ${bare.Children.length}`);\n" +
+                      "        say(new (class extends Base { Up() { return this.Hello.Text; } })().Up());\n" +
+                      "        const bad = Source.Check('class Kid extends Base { X() { Hello = 1; } }');\n" +
+                      "        say(bad ? bad.Message : 'nothing');\n" +
+                      "        const red = new Holder().Red1;\n" +
+                      "        say(`${red.Caption} ${red.Read()}`);\n" +
+                      "    }\n}\n",
+        });
+        check("a class with no .form is built from its parent's, and startup may be one",
+              r.Output.includes("GOT Base hello hello 1."), r.Output);
+        check("...from the nearest above that has one, by the names its files import",
+              r.Output.includes("GOT Base hello mid hello leaf hello."), r.Output);
+        check("one of its own replaces it whole, names included",
+              r.Output.includes("GOT Own undefined other 1."), r.Output);
+        check("...and so does an empty one", r.Output.includes("GOT Bare undefined 0."), r.Output);
+        check("a class with no name inherits it too", r.Output.includes("GOT hello."), r.Output);
+        check("a text that is no file, as a method the debugger replaces, has them by its class",
+              r.Output.includes("this.Hello"), r.Output);
+        check("and a component, placed by a .form that sets what the parent declares",
+              r.Output.includes("GOT hi red hi."), r.Output);
+        let c = held("inherits");
+        check("bintana check knows the names it inherits",
+              c.ExitCode === 0 && !c.Output.includes("Hello") && !c.Output.includes("L is"), c.Output);
+        run("inheritsWrong", { startup: "Kid" }, {
+            "Base.js": "export class Base extends Form { Form_Open() { Application.Quit(0); } }\n",
+            "Base.form": label("Base", ["Hello"]),
+            "Kid.js": "export class Kid extends Base {\n    Go() { return Helo.Text; }\n    Hallo_Click() {}\n}\n",
+        });
+        c = held("inheritsWrong");
+        check("...and says a name it does not have, or a handler for none of them",
+              c.Output.includes("did you mean this.Hello") &&
+              c.Output.includes("Hallo_Click will never be called"), c.Output);
     }
 
     /* The form scope, end to end: a form class whose methods name its controls,

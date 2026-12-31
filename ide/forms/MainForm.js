@@ -847,6 +847,7 @@ export class MainForm extends Form {
     pairOf(file)     { return this.classes.pairOf(file); }
     isFormPair(file) { return this.classes.isFormPair(file); }
     formOf(file)     { return this.classes.formOf(file); }
+    builtFrom(file)  { return this.classes.builtFrom(file); }
 
     /* What a new class would be called. */
     suggestFormName(stem)      { return this.classes.suggestName(stem); }

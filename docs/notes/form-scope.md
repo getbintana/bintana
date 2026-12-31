@@ -111,6 +111,12 @@ The test keeps both spellings on purpose: its self-check proves `this.Lbl` and
 - **Two `.form`s with one short name.** The handler receives the file being
   compiled and picks the **sibling** `.form`, so two modules' `Part`,
   each with its own form, do not share names.
+- **A class with no `.form` has its parent's names**, because that is the form it
+  is built from. The parser meets a class before the file its parent is in, so
+  the answer cannot come from the compile: `form_scope_heritage` reads what each
+  class extends off the same symbols the reserved set is read from, following
+  an `import` to the file and the name behind it. A class with **no name** has
+  none to be asked by: its methods reach an inherited control through `this.`.
 - **The same bytecode as `this.`.** `Btn1.Text` compiles to `get_loc <form>;
   get_field Btn1; get_field Text`, the same property read as `this.Btn1.Text`.
   All a call pays is a `push_this` and a `put_loc` for the hidden variable;
