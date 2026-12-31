@@ -56,18 +56,12 @@ The popover failure is the first job:
 A quarantined test is the last resort, and it gets a date and an owner. There is
 no "known flake" list.
 
-### 2. The `.form` layer is fuzzed where the suite only round-trips
+### 2. The `.form` layer: random trees at the desk, cases in the suite
 
-`form-fuzz-plan.md` already covers the loader and `bintana check`; the missing
-half is `Serialize` and the designer's `BuildChildren`. A malformed saved
-snapshot is the risk:
-
-- a mutation of a valid form through `Serialize` -> `Load` -> `Serialize`;
-- structural equality, not byte equality, with properties that a node did not
-  declare left out;
-- no crash, no dropped unknown property, no control added twice (the 38 -> 44
-  regression the designer already paid for);
-- under ASan, with a seed corpus from `examples/` and `tests/ide/forms/`.
+`tests/formfuzz` covers the loader and `bintana check`. The other half,
+`Serialize` and the designer's `BuildChildren`, is fuzzed locally when it is
+worth looking, not on every run: each defect a random tree finds is fixed and
+goes in `tests/widgets` as a case of its own.
 
 ### 3. The platform matrix is honest
 
@@ -119,8 +113,9 @@ needs the weights.
    and the machine; run `alone.sh` and `asan.sh` once.
 1. **The popover failure and the focus rule** (1-2 days): reproduce in the
    suite, fix the test or the code, put the fix back once to see it red.
-2. **The serializer fuzzer** (3-5 days): `Serialize`/`BuildChildren`, seed
-   corpus, ASan; the plan in `form-fuzz-plan.md` is the design.
+2. **The serializer** (done 2026-12-31): random trees through
+   `Serialize`/`BuildChildren` on a desk, what they found fixed and tested. Left: a `Notebook` whose
+   pages are all hidden gains `Current: 0` on the second save.
 3. **The matrix** (parallel with 1-2): Windows windowed, macOS Stage 0, no-GTK
    when the headless host exists.
 4. **The numbers** (1-2 days): a `tests/footprint.sh` or a documented command
