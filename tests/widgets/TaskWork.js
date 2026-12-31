@@ -350,7 +350,9 @@ export class TaskWork extends Task {
 
         /* The blocking HTTP spelling, on this worker's own session. */
         if (msg.mode === "http") {
-            const r = Http.GetWait(msg.url, { Timeout: 5000 });
+            /* The server is the window's, which other tests keep busy: the
+             * deadline only ends a hang, and 5 s was not enough under ASan. */
+            const r = Http.GetWait(msg.url, { Timeout: 30000 });
 
             return { status: r.Status, body: r.Body.ToText() };
         }
@@ -359,7 +361,7 @@ export class TaskWork extends Task {
          * `examples/downloads` does. `Progress` runs here, inside the wait. */
         if (msg.mode === "save") {
             const r = Http.GetWait(msg.url, {
-                Timeout:  5000,
+                Timeout:  30000,
                 SaveTo:   msg.path,
                 Progress: (received, total) => this.Report({ received, total }),
             });
