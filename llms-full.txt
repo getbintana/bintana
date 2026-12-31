@@ -3539,7 +3539,9 @@ whenever the collector came. `tests/widgets`' `RunningObjects` has one of each;
   `bta_widget_watch` — which is what a module that connects a signal on something
   that is **not** the widget (a `GtkTextBuffer`, a selection model) has to call.
 - **Every path that adds a child has to call `bta_widget_adopt`, and every path
-  that removes one `bta_widget_release`.** The JS wrapper owns the `BtaWidget`: a
+  that removes one `bta_widget_release`.** The `.form` loader did not until
+  2026-12-31: a property of the form held each named control, so a nameless one, or
+  the first of two of a name, was on the screen and out of the tree. The JS wrapper owns the `BtaWidget`: a
   child only GTK holds gets collected while GTK still shows it, and the next mouse
   motion over it reads freed memory. It bit
   `Notebook.Append`, and went unnoticed while the IDE happened to keep a
@@ -7039,9 +7041,8 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   `GtkBox` mirrors its order when it hears `direction-changed`; a child added
   under a parent that was set before the child arrived never hears one, so the
   box stays left-to-right while the `Fixed` around it mirrors.  `Direction` on a
-  control therefore walks the subtree (`direction_apply`) and every attach --
-  `bta_container_attach` for the `.form` loader, `bta_widget_adopt` for the
-  code roads -- says the parent's direction on the child.  A child with its own
+  control therefore walks the subtree (`direction_apply`) and every arrival --
+  `bta_widget_adopt` -- says the parent's direction on the child.  A child with its own
   stored direction keeps it.  `Fixed` mirrors the **design rect** and only then
   applies the anchor with `Start` and `End` swapped, so the slack the window
   gained lands on the side the anchor promises; mirroring the final `x` instead
@@ -8334,8 +8335,7 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   function, because `Add` re-applies the declared alignment after the attach,
   which undid the first version of this and brought the band back. Measured: the
   same rule loose in a 40-pixel bar is **1x1**, and the room itself is computed
-  on arrival (`bta_container_attach`, plus `bta_widget_adopt` for a page
-  appended to a notebook, which never attaches) and on every relayout.
+  on arrival (`bta_widget_adopt`) and on every relayout.
 - **A hand-written list in a test drifts exactly like a hand-written list in the
   code.** The icon walk was seven form names typed out; by the time anybody
   looked the IDE had eleven forms, and `ColumnForm`, `PoForm`, `ProjectForm` and
@@ -10582,9 +10582,11 @@ install are too short to be worth an interruption.
   written by hand may not (`bintana-math-papper` had twelve nameless
   `Separator`s), so `FormFiles.nameUnnamed` names those where `TabSet` reads
   the file -- after the class, past what the file and the sibling `.js`'s
-  handlers hold -- and the tab is unsaved until they are written. A
+  members and the project hold -- and the tab is unsaved until they are written. A
   synthetic key in the tree alone was tried (2026-12-16) and left every other
-  lookup by name blind to the control. `bintana check` warns of the same.
+  lookup by name blind to the control. `bintana check` warns of the same, and the
+  loader gives the same name as it runs (`name_the_nameless`, `bta_form.c`):
+  **the two rules are one, changed together**.
 - **The options buttons beside both filters are commands, never named items.**
   The project tree's is declared in `MainForm.form` (`BtnFtOptions`, `Menu` of
   `ActFt*` actions, popped by `BtnFtOptions_Click`); the control tree's is
@@ -19476,7 +19478,7 @@ and a TagLib wrapper worked through.
 # Testing
 
 ```sh
-./tests/run.sh                          # all seven projects, 15154 assertions
+./tests/run.sh                          # all seven projects, 15157 assertions
 ./tests/run.sh widgets                  # one project
 ./tests/run.sh widgets record           # one test of it
 ./tests/run.sh ide designer             # one project, stopping after a phase of it
@@ -19762,7 +19764,7 @@ own says so with `reportsItself`.
 
 `tests/widgets` is 417 tests listed in `TESTS`, and a filter there **selects** rather
 than running a prefix — `./tests/run.sh widgets record` is 201 assertions in a
-few seconds, against 9705 for the whole project. It can select because these tests are
+few seconds, against 9708 for the whole project. It can select because these tests are
 independent: each builds the controls it needs and deletes them again. The two that
 are not say so in the file:
 
@@ -20470,10 +20472,12 @@ tests/headless/projects/formnames`, both hosts the same lines, exit 0 and 1
 under `--strict`: one at the top and two inside a panel, each by its place in
 the file (`children[2].children[1]`), and not a menu, which needs no name. The
 IDE's `subclass` phase opens such a form and finds every control named --
-after its class, past a `Separator1_Click` the `.js` already had -- each with
+after its class, past a `Separator1_Click` and a `function Label2` the `.js`
+already had -- each with
 its row in the control tree, the tab unsaved, and the names in the file once
 saved; without `FormFiles.nameUnnamed` the tree's `TreeView.Add` throws on
-the empty key.
+the empty key. `tests/widgets`' `NamelessControls` holds the loader to the same
+names, to `Children` and to what a save writes.
 
 **What the language lacks or renamed is named**, before a run and during one.
 `bintana check tests/headless/projects/retired` gives one line per row of

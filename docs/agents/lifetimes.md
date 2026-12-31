@@ -320,7 +320,9 @@ whenever the collector came. `tests/widgets`' `RunningObjects` has one of each;
   `bta_widget_watch` — which is what a module that connects a signal on something
   that is **not** the widget (a `GtkTextBuffer`, a selection model) has to call.
 - **Every path that adds a child has to call `bta_widget_adopt`, and every path
-  that removes one `bta_widget_release`.** The JS wrapper owns the `BtaWidget`: a
+  that removes one `bta_widget_release`.** The `.form` loader did not until
+  2026-12-31: a property of the form held each named control, so a nameless one, or
+  the first of two of a name, was on the screen and out of the tree. The JS wrapper owns the `BtaWidget`: a
   child only GTK holds gets collected while GTK still shows it, and the next mouse
   motion over it reads freed memory. It bit
   `Notebook.Append`, and went unnoticed while the IDE happened to keep a

@@ -527,6 +527,12 @@ static int build_one(JSContext *ctx, JSValueConst form_obj,
     } else {
         /* Parent it before applying properties, so X/Y reach a live layout. */
         ok = bta_container_attach(ctx, parent, w);
+
+        /* The container keeps it, as on every other road: the name on the form
+         * below is a property, which a second control of that name takes and
+         * the program may assign. */
+        if (ok)
+            bta_widget_adopt(ctx, parent->self, parent, obj, w);
     }
     g_free(strip);
 
@@ -599,7 +605,7 @@ static int build_one(JSContext *ctx, JSValueConst form_obj,
     bta_strict_seal(ctx, obj);
 
     /*
-     * form.Button1 = <widget>: how handlers reach it, and what keeps it alive.
+     * form.Button1 = <widget>: how handlers reach it.
      *
      * **And the answer is looked at**, which it was not -- the one difference
      * between this line and the property loop a hundred lines up, which has
@@ -2068,6 +2074,131 @@ static int form_of_class(JSContext *ctx, BtaApp *app, JSValueConst ctor,
     return got;
 }
 
+/*
+ * **Every control of a `.form` has a name, and one the file left without is
+ * given one**: its class and the first number free -- `Separator1` -- which is
+ * the name the IDE writes when it opens that file (`FormFiles.nameUnnamed`), so
+ * the two are changed together.
+ *
+ * Free is: no node of the file has it, nothing the program publishes does
+ * (`check_name`), the form has no member of that name, and no method is already
+ * a handler for it, which is there for a control made in code.
+ */
+typedef struct {
+    GHashTable *names;      /* what the file declares */
+    GPtrArray  *members;    /* every member of the form and its classes */
+} TakenNames;
+
+static bool taken_note(JSContext *ctx, const char *name, FormNameKind kind,
+                       void *data)
+{
+    (void)ctx;
+    (void)kind;
+    g_hash_table_add(((TakenNames *)data)->names, g_strdup(name));
+    return true;
+}
+
+static bool taken_members(JSContext *ctx, JSValueConst form_obj, GPtrArray *into)
+{
+    JSValue at = JS_DupValue(ctx, form_obj);
+    bool    ok = true;
+
+    while (ok && JS_IsObject(at)) {
+        JSPropertyEnum *tab = NULL;
+        uint32_t        n   = 0;
+
+        ok = JS_GetOwnPropertyNames(ctx, &tab, &n, at, JS_GPN_STRING_MASK) >= 0;
+        for (uint32_t i = 0; ok && i < n; i++) {
+            const char *s = JS_AtomToCString(ctx, tab[i].atom);
+
+            ok = s != NULL;
+            if (s)
+                g_ptr_array_add(into, g_strdup(s));
+            JS_FreeCString(ctx, s);
+        }
+        JS_FreePropertyEnum(ctx, tab, n);
+
+        JSValue up = JS_GetPrototype(ctx, at);
+        JS_FreeValue(ctx, at);
+        at = up;
+    }
+    if (JS_IsException(at))
+        ok = false;
+    JS_FreeValue(ctx, at);
+    return ok;
+}
+
+static bool name_is_taken(JSContext *ctx, const TakenNames *taken, const char *name)
+{
+    size_t len = strlen(name);
+
+    if (g_hash_table_contains(taken->names, name) ||
+        bta_form_scope_reserved(ctx, name))
+        return true;
+    for (guint i = 0; i < taken->members->len; i++) {
+        const char *m = taken->members->pdata[i];
+
+        /* `Btn_Ok_Click` is `Btn_Ok`'s and not `Btn`'s. */
+        if (!strncmp(m, name, len) &&
+            (!m[len] || (m[len] == '_' && m[len + 1] && !strchr(m + len + 1, '_'))))
+            return true;
+    }
+    return false;
+}
+
+static bool name_the_nameless(JSContext *ctx, JSValueConst form_obj,
+                              JSValueConst root, JSValueConst owner,
+                              TakenNames *taken, int depth)
+{
+    JSValue  list = JS_GetPropertyStr(ctx, owner, "children");
+    uint32_t n    = 0;
+    bool     ok   = !JS_IsException(list);
+
+    /* A shape that is wrong is refused where the control is built. */
+    if (ok && depth <= BTA_FORM_MAX_DEPTH && JS_IsArray(list)) {
+        JSValue lenv = JS_GetPropertyStr(ctx, list, "length");
+        JS_ToUint32(ctx, &n, lenv);
+        JS_FreeValue(ctx, lenv);
+    }
+    for (uint32_t i = 0; ok && i < n; i++) {
+        JSValue node = JS_GetPropertyUint32(ctx, list, i);
+
+        if (is_json_object(node)) {
+            char *name = spec_string(ctx, node, "name");
+            char *type = spec_string(ctx, node, "type");
+
+            if ((!name || !*name) && type && bta_is_identifier(type)) {
+                /* Read for the first one: most files have none. */
+                if (!taken->names) {
+                    taken->names   = g_hash_table_new_full(g_str_hash, g_str_equal,
+                                                           g_free, NULL);
+                    taken->members = g_ptr_array_new_with_free_func(g_free);
+                    ok = form_names_each(ctx, root, taken_note, taken) &&
+                         taken_members(ctx, form_obj, taken->members);
+                }
+                g_free(name);
+                name = NULL;
+                for (unsigned k = 1; ok && !name; k++) {
+                    name = g_strdup_printf("%s%u", type, k);
+                    if (name_is_taken(ctx, taken, name))
+                        g_clear_pointer(&name, g_free);
+                }
+                if (ok) {
+                    g_hash_table_add(taken->names, g_strdup(name));
+                    ok = JS_SetPropertyStr(ctx, node, "name",
+                                           JS_NewString(ctx, name)) >= 0;
+                }
+            }
+            g_free(name);
+            g_free(type);
+            ok = ok && name_the_nameless(ctx, form_obj, root, node, taken, depth + 1);
+        }
+        JS_FreeValue(ctx, node);
+    }
+    JS_FreeValue(ctx, list);
+    return ok;
+}
+
 /* The body, wrapped below by the profiler's span. */
 static int form_build(JSContext *ctx, JSValueConst form_obj,
                       JSValueConst ctor, const char *class_name)
@@ -2112,6 +2243,19 @@ static int form_build(JSContext *ctx, JSValueConst form_obj,
     }
 
     if (check_form_names(ctx, root, path) < 0) {
+        JS_FreeValue(ctx, root);
+        g_free(path);
+        return -1;
+    }
+
+    TakenNames taken = { NULL, NULL };
+    bool       named = name_the_nameless(ctx, form_obj, root, root, &taken, 1);
+
+    if (taken.names) {
+        g_hash_table_unref(taken.names);
+        g_ptr_array_unref(taken.members);
+    }
+    if (!named) {
         JS_FreeValue(ctx, root);
         g_free(path);
         return -1;

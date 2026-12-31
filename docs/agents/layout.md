@@ -253,9 +253,8 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   `GtkBox` mirrors its order when it hears `direction-changed`; a child added
   under a parent that was set before the child arrived never hears one, so the
   box stays left-to-right while the `Fixed` around it mirrors.  `Direction` on a
-  control therefore walks the subtree (`direction_apply`) and every attach --
-  `bta_container_attach` for the `.form` loader, `bta_widget_adopt` for the
-  code roads -- says the parent's direction on the child.  A child with its own
+  control therefore walks the subtree (`direction_apply`) and every arrival --
+  `bta_widget_adopt` -- says the parent's direction on the child.  A child with its own
   stored direction keeps it.  `Fixed` mirrors the **design rect** and only then
   applies the anchor with `Start` and `End` swapped, so the slack the window
   gained lands on the side the anchor promises; mirroring the final `x` instead

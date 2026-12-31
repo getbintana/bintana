@@ -2533,17 +2533,17 @@ function* p_subclass(ide) {
 
     /*
      * **A control the file left nameless is named when the form is opened.**
-     * The runtime builds one, and a hand-written `.form` often has one (a
+     * The loader names it as it runs, and a hand-written `.form` often has one (a
      * rule between two rows; `bintana-math-papper` had twelve) -- but the IDE
      * finds a control by its name: the control tree keys its rows by it and
      * `TreeView.Add` refuses an empty key, and the grid, a rename, a handler
      * and the agent port all go by it. So `FormFiles.nameUnnamed` names it
      * where the file is read, after its class as the palette would, past a
-     * name the file or the `.js` beside it already holds, and the tab is
+     * name the file, the project or the `.js` beside it already holds, and the tab is
      * unsaved until the names are written.
      */
     File.Save(Path.Join(dir, "Nameless.js"),
-              "class Nameless extends Form {\n    Separator1_Click() {}\n}\n");
+              "function Label2() {}\nclass Nameless extends Form {\n    Separator1_Click() {}\n}\n");
     File.SaveJson(Path.Join(dir, "Nameless.form"), {
         format: "bintana-form/1",
         class: "Nameless",
@@ -2561,17 +2561,17 @@ function* p_subclass(ide) {
     yield* settled(ide);
     eq("every control has a name once the form is open",
        ide.designer.allControls().map((c) => c.Name).sort().join(" "),
-       "Label1 Label2 Panel1 Separator2");
+       "Label1 Label3 Panel1 Separator2");
     check("...past a handler the .js already has for the first",
           byName(ide, "Separator2") !== undefined);
     check("...each with its row in the control tree",
-          ide.WidgetTree.Exists("Separator2") && ide.WidgetTree.Exists("Label2"));
+          ide.WidgetTree.Exists("Separator2") && ide.WidgetTree.Exists("Label3"));
     check("...and the tab unsaved, since the file says otherwise", ide.designer.dirty);
     ide.save();
     const namedOnDisk = File.LoadJson(Path.Join(dir, "Nameless.form"));
     eq("saving writes the names",
        [namedOnDisk.children[1].name, namedOnDisk.children[2].children[0].name].join(" "),
-       "Separator2 Label2");
+       "Separator2 Label3");
     ide.closeTabByName("Nameless.form", true);
     openFresh(ide, TMP);
     Directory.DeleteTree(dir);

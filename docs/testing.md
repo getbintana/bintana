@@ -1,7 +1,7 @@
 # Testing
 
 ```sh
-./tests/run.sh                          # all seven projects, 15154 assertions
+./tests/run.sh                          # all seven projects, 15157 assertions
 ./tests/run.sh widgets                  # one project
 ./tests/run.sh widgets record           # one test of it
 ./tests/run.sh ide designer             # one project, stopping after a phase of it
@@ -287,7 +287,7 @@ own says so with `reportsItself`.
 
 `tests/widgets` is 417 tests listed in `TESTS`, and a filter there **selects** rather
 than running a prefix — `./tests/run.sh widgets record` is 201 assertions in a
-few seconds, against 9705 for the whole project. It can select because these tests are
+few seconds, against 9708 for the whole project. It can select because these tests are
 independent: each builds the controls it needs and deletes them again. The two that
 are not say so in the file:
 
@@ -995,10 +995,12 @@ tests/headless/projects/formnames`, both hosts the same lines, exit 0 and 1
 under `--strict`: one at the top and two inside a panel, each by its place in
 the file (`children[2].children[1]`), and not a menu, which needs no name. The
 IDE's `subclass` phase opens such a form and finds every control named --
-after its class, past a `Separator1_Click` the `.js` already had -- each with
+after its class, past a `Separator1_Click` and a `function Label2` the `.js`
+already had -- each with
 its row in the control tree, the tab unsaved, and the names in the file once
 saved; without `FormFiles.nameUnnamed` the tree's `TreeView.Add` throws on
-the empty key.
+the empty key. `tests/widgets`' `NamelessControls` holds the loader to the same
+names, to `Children` and to what a save writes.
 
 **What the language lacks or renamed is named**, before a run and during one.
 `bintana check tests/headless/projects/retired` gives one line per row of

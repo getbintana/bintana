@@ -24,6 +24,11 @@ one-page answer to *what is new since the release I have*.
   completion and the palette know it, and `check` says when a `.form` that replaces the
   parent's leaves out a control the parent's methods use. **A program that relied on the empty window** gives
   the class a `.form` with no children.
+- **A control with no name in a `.form` is given one, and is no longer lost.** It was on
+  the screen and nowhere else: out of `Children`, dropped by `SaveForm`, and a named
+  button inside a nameless `Panel` ran no handler. Now it is `Separator1`, its class and
+  the first number free, which is what the IDE writes when it opens the file; `bintana
+  check` still warns, since another control can move the number.
 - **`Namespace()` is gone, and a class goes by its own name.** `Gadgets.Stepper = class
   Stepper` is `export class Stepper`; two of one name are told apart by `import`. A
   `.form`, `startup` or `Widget.New` that names a class with a dot is refused, by the

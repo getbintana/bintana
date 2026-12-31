@@ -584,7 +584,7 @@ export class TabSet {
             const root = File.LoadJson(path);
             /* A control the file left nameless is named now, and the tab is
              * unsaved until the names are written (FormFiles.nameUnnamed). */
-            const named = FormFiles.nameUnnamed(root, TabSet.siblingText(path));
+            const named = FormFiles.nameUnnamed(root, TabSet.siblingText(path), this.ide.names);
             return { name, mode: "design", root, onDisk, dirty: named > 0 };
         }
         return {
@@ -983,7 +983,7 @@ export class TabSet {
         } else if (state.mode === "design") {
             state.foreign = false;
             const root  = File.LoadJson(path);
-            const named = FormFiles.nameUnnamed(root, TabSet.siblingText(path));
+            const named = FormFiles.nameUnnamed(root, TabSet.siblingText(path), this.ide.names);
             this.setRoot(name, root, named > 0);
         } else {
             state.text     = File.Load(path);

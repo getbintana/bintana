@@ -116,9 +116,9 @@ void bta_widget_adopt(JSContext *ctx, JSValueConst parent_val, BtaWidget *parent
     direction_apply(child->gtk, gtk_widget_get_direction(parent->gtk));
     bta_widget_relayout(child);
 
-    /* ...and a `Separator` computes the room its size means here too, for the
-     * roads that arrive without `bta_container_attach` (a page appended to a
-     * notebook or a switcher): the alignment above is the pick's business, and
+    /* ...and a `Separator` computes the room its size means: which axis that is
+     * on, and whether the container may stretch it at all, are facts about
+     * where it just arrived. The alignment above is the pick's business, and
      * this is the paint's. */
     if (GTK_IS_SEPARATOR(child->gtk))
         bta_separator_room(child);
@@ -10312,18 +10312,6 @@ bool bta_container_attach(JSContext *ctx, BtaWidget *parent, BtaWidget *child)
     /* A radio's set is its container, so arriving in one joins it. */
     bta_radio_regroup(slot, child->gtk);
     bta_grid_reflow(slot);
-
-    /* The loader takes this road and never adopts, so the parent's direction
-     * is said here as well: a `Panel` whose `Arrangement` swaps in a GtkBox
-     * after this point only mirrors if it already knows. */
-    direction_apply(child->gtk, gtk_widget_get_direction(parent->gtk));
-
-    /* ...and a `Separator` asks what its own size means here, where every way
-     * of adding a child arrives -- the loader's included, which is the one that
-     * never adopts. Which axis its room is on, and whether the container may
-     * stretch it at all, are facts about where it just arrived. */
-    if (GTK_IS_SEPARATOR(child->gtk))
-        bta_separator_room(child);
 
     /* Last, since a page that arrived may be the first one shown and `Switch`
      * is the program's: after this nothing here may be what it was. */

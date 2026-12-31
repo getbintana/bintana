@@ -844,7 +844,7 @@ const TESTS = [
     "Toggle", "Switch", "Progress", "Slider", "DecimalBox", "DecimalBoxShown", "SpinEnter", "Date", "Calendar", "Drawing", "PrintPreview", "Pdf", "Metrics", "Library", "Plugin", "ListMulti", "MenuState", "MenuVisible", "MenuWhole", "HandlerRemakes",
     "RowList", "RowFilter", "ListOnly", "ListFurniture", "Reveal", "PropertyOptions", "CssNode", "TabAction", "Popover", "Image", "Switcher", "SwitcherHeir", "PainterStaysAlive", "Reorder", "Aspect",
     "Removal", "AddMoves", "NumericSetters", "MissingArgs", "StrictArgs",
-    "Caption", "LabelWrap", "LabelEllipsize", "LabelAlignment", "EnumCase", "PropertyTypes", "ChildRefs", "DragDrop", "Errors", "Component", "DottedName", "InheritedForms", "FormScope",
+    "Caption", "LabelWrap", "LabelEllipsize", "LabelAlignment", "EnumCase", "PropertyTypes", "ChildRefs", "DragDrop", "Errors", "Component", "DottedName", "InheritedForms", "NamelessControls", "FormScope",
     "CuratedLanguage", "RenamedProperties", "OptionsDeclared", "OptionsRefused", "ReferenceHint", "NotAFunction", "LongAppend", "StringSearch", "StyleSameValue", "StyleIsLocal", "StyleNoAccumulation", "Dictionary", "Csv", "Regex", "Bytes", "Hash", "Cipher", "Random", "Gzip", "Zlib", "Zip", "ZipWrite", "ZipOptionsRunCode", "Screen", "JsonFiles", "XmlFiles", "XmlWrite", "XmlNamespaces", "XmlRecord", "XmlOrder", "XmlSchema", "Keyring", "Log", "Privilege", "Apply", "TimerShorthand", "Terminal", "Console",
     "Settings", "Parts", "OnEveryEvent", "ModelReopens", "PartSurface", "Timer", "ArgumentRefusals", "Icons", "Font", "Style", "Radius", "Padding", "Shadow", "StyleRule",
     "Toast",
@@ -23208,6 +23208,47 @@ wait $child; echo "child=$?"
      * program run as a child: what is asked is how the files are found, and a
      * `startup` that is one.
      */
+    /* **Every control of a `.form` has a name and is its container's child.** The
+     * loader handed one without a name to GTK and to nobody else: it was on the
+     * screen, out of `Children`, a save dropped it with what was inside, and a
+     * named button in a nameless panel ran no handler. */
+    testNamelessControls() {
+        const dir  = Path.Join(SCRATCH, "form-nameless");
+        const node = (type, name, more) => ({ type, ...(name === undefined ? {} : { name }), ...more });
+        Directory.Make(dir);
+        File.SaveJson(Path.Join(dir, "project.btp"),
+                      { id: "io.github.getbintana.test.Nameless", name: "nameless", startup: "Main" });
+        File.SaveJson(Path.Join(dir, "Main.form"), { class: "Main", type: "Form", children: [
+            node("Label", "Label1"), node("Label"), node("Label", ""),
+            node("Panel", undefined, { children: [node("Button", "In"), node("Button")] }),
+            node("Separator"), node("TextBox"), node("Label", "Twin"), node("Label", "Twin"), node("Panel", "Gone"),
+        ], menus: [{ name: "Separator1", text: "x" }] });
+        File.Save(Path.Join(dir, "Main.js"),
+            "function Label2() {}\n" +
+            "class Main extends Form {\n" +
+            "    get TextBox1() { return 'mine'; }\n" +
+            "    In_Click() { this.ran = true; }\n" +
+            "    Button1_Click() {}\n" +
+            "    Form_Open() {\n" +
+            "        const names = (c) => c.Children.map((k) => k.Name + (k.Children ? `(${names(k)})` : '')).join(' ');\n" +
+            "        Console.WriteLine('names ' + names(this));\n" +
+            "        this.In.Emit('Click');\n" +
+            "        this.Gone = null;\n" +
+            "        Console.WriteLine(`in ${this.ran} ${this.Panel1.Children[0] === this.In} ${this.TextBox1} ${this.Children.length}`);\n" +
+            "        this.SaveForm(Path.Join(Application.Directory, 'Saved.form'));\n" +
+            "        Application.Quit(0);\n    }\n}\n");
+        const r = Exec.Wait([Application.Executable, dir], { Timeout: 30000 });
+        check("a control with no name in a .form is given one nothing else has",
+              r.Output.includes("names Label1 Label3 Label4 Panel1(In Button2) Separator2 TextBox2 Twin Twin Gone()"),
+              r.Output);
+        check("...is its container's child, and what is inside it raises its events",
+              r.Output.includes("in true true mine 9"), r.Output);
+        const saved = File.Exists(Path.Join(dir, "Saved.form"))
+            ? File.LoadJson(Path.Join(dir, "Saved.form")).children : [];
+        eq("...and is saved, with what is in it",
+           `${saved.length} ${((saved[3] || {}).children || []).map((c) => c.name).join(" ")}`, "9 In Button2");
+    }
+
     testInheritedForms() {
         const at   = (name) => Path.Join(SCRATCH, "form-" + name);
         const held = (name) => Exec.Wait([Application.Executable, "check", at(name)], { Timeout: 30000 });

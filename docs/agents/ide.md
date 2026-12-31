@@ -479,9 +479,11 @@ install are too short to be worth an interruption.
   written by hand may not (`bintana-math-papper` had twelve nameless
   `Separator`s), so `FormFiles.nameUnnamed` names those where `TabSet` reads
   the file -- after the class, past what the file and the sibling `.js`'s
-  handlers hold -- and the tab is unsaved until they are written. A
+  members and the project hold -- and the tab is unsaved until they are written. A
   synthetic key in the tree alone was tried (2026-12-16) and left every other
-  lookup by name blind to the control. `bintana check` warns of the same.
+  lookup by name blind to the control. `bintana check` warns of the same, and the
+  loader gives the same name as it runs (`name_the_nameless`, `bta_form.c`):
+  **the two rules are one, changed together**.
 - **The options buttons beside both filters are commands, never named items.**
   The project tree's is declared in `MainForm.form` (`BtnFtOptions`, `Menu` of
   `ActFt*` actions, popped by `BtnFtOptions_Click`); the control tree's is

@@ -864,8 +864,7 @@ The traps and decisions of this area, each with what it cost and the rule it lef
   function, because `Add` re-applies the declared alignment after the attach,
   which undid the first version of this and brought the band back. Measured: the
   same rule loose in a 40-pixel bar is **1x1**, and the room itself is computed
-  on arrival (`bta_container_attach`, plus `bta_widget_adopt` for a page
-  appended to a notebook, which never attaches) and on every relayout.
+  on arrival (`bta_widget_adopt`) and on every relayout.
 - **A hand-written list in a test drifts exactly like a hand-written list in the
   code.** The icon walk was seven form names typed out; by the time anybody
   looked the IDE had eleven forms, and `ColumnForm`, `PoForm`, `ProjectForm` and

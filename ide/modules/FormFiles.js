@@ -1025,7 +1025,8 @@ export class FormFiles {
     /*
      * **Every control of a `.form` has a name, and one without is given one
      * where the file is read** -- `Separator1`, as the palette would have
-     * named it. The runtime loads a nameless control, and a hand-written form
+     * named it. The loader gives it that name as it runs (`name_the_nameless`
+     * in `bta_form.c`, changed together with this), and a hand-written form
      * often has one (a rule between two rows); but the name is the control's
      * identity everywhere in the IDE: the control tree keys its rows by it
      * (and `TreeView.Add` refuses an empty key), the property grid's title,
@@ -1036,31 +1037,34 @@ export class FormFiles {
      * how many were named.
      *
      * A name is free when no node of the file binds it -- controls, parts,
-     * menu items and commands share one scope on the form -- and no handler in
-     * `source` already answers to it, as `Designer.uniqueName` asks.
+     * menu items and commands share one scope on the form -- nothing publishes
+     * it (`names`, the project's `Names`: the loader refuses such a form), and
+     * no member of `source` is it or a handler for it.
      */
-    static nameUnnamed(root, source) {
+    static nameUnnamed(root, source, names) {
         if (!root || typeof root !== "object") return 0;
-        const taken = new Set();
         const unnamed = [];
-        const walk = (nodes, controls) => {
+        const walk = (nodes) => {
             if (!Array.isArray(nodes)) return;
             for (const node of nodes) {
                 if (!node || typeof node !== "object") continue;
-                if (typeof node.name === "string" && node.name !== "") taken.add(node.name);
-                else if (controls && typeof node.type === "string") unnamed.push(node);
-                walk(node.children, controls);
+                if (typeof node.type === "string" &&
+                    !(typeof node.name === "string" && node.name !== "")) unnamed.push(node);
+                walk(node.children);
             }
         };
-        walk(root.children, true);
-        walk(root.components, false);
-        walk(root.menus, false);
-        walk(root.actions, false);
+        walk(root.children);
+        if (!unnamed.length) return 0;
+
+        const taken = new Set(names.tableOf(root).map((node) => node.name));
+        try {
+            for (const s of Source.Symbols(source || "")) if (s.Parent) taken.add(s.Name);
+        } catch (e) { /* half-written: its handlers are read below, or none are */ }
 
         for (const node of unnamed) {
             const stem = node.type;
             let n = 1;
-            while (taken.has(`${stem}${n}`) ||
+            while (taken.has(`${stem}${n}`) || names.publishedBy(`${stem}${n}`) ||
                    FormFiles.handlersIn(source, `${stem}${n}`).length) n++;
             node.name = `${stem}${n}`;
             taken.add(node.name);
