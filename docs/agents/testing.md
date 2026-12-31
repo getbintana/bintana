@@ -669,6 +669,8 @@ save will edit `examples/hello` for real.
   either separator, the terminal's `COMSPEC` and prompt, the debugger matching
   a file component by component, and the branch's upstream read from porcelain
   v2 (`@{u}` does not survive the MSYS layer).
+  CI runs it by hand since 2026-12-31 (`.github/workflows/windows-ide.yml`), with
+  Git for Windows on `PATH`: a gate in `ci.yml` once it is green.
 - **Windows editors write UTF-8 BOM and UTF-16, and the loader has to meet
   them.** PowerShell 5.1's `Set-Content -Encoding UTF8`/`Out-File`, Notepad's
   older *Unicode* and Visual Studio all write a BOM; a `project.btp` or `.form` saved that way

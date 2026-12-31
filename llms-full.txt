@@ -6151,6 +6151,8 @@ save will edit `examples/hello` for real.
   either separator, the terminal's `COMSPEC` and prompt, the debugger matching
   a file component by component, and the branch's upstream read from porcelain
   v2 (`@{u}` does not survive the MSYS layer).
+  CI runs it by hand since 2026-12-31 (`.github/workflows/windows-ide.yml`), with
+  Git for Windows on `PATH`: a gate in `ci.yml` once it is green.
 - **Windows editors write UTF-8 BOM and UTF-16, and the loader has to meet
   them.** PowerShell 5.1's `Set-Content -Encoding UTF8`/`Out-File`, Notepad's
   older *Unicode* and Visual Studio all write a BOM; a `project.btp` or `.form` saved that way
@@ -19636,6 +19638,12 @@ in CI: `.github/workflows/ci.yml` installs the dependencies plus `xvfb` and runs
 --strict ide` and every project under `examples/`, with no display at all — the
 checker is a console project, so that step is also the answer to how an
 application's CI uses it.
+
+**`tests/ide` on Windows is a workflow of its own, started by hand**
+(`.github/workflows/windows-ide.yml`): the `windows` job of `ci.yml` runs `smoke`
+and `widgets` only. It stops when the project's `.form` symlinks came out as text or
+there is no `git`, since the suite skips both without a red line, and
+`BTA_TEST_TRACE=1` prints each phase as it starts, so a hang says where.
 
 `liblanguage` is optional at build time, so the jobs that build the runtime keep
 its no-library branch. A **`spell`** job builds PCRE2 10.50 and the pinned

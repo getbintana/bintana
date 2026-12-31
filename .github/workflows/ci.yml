@@ -1001,7 +1001,7 @@ jobs:
   # 2026-12-24**: as diagnostics they hid a hang for a week behind a green job
   # (docs/agents/testing.md). `Terminal` is ConPTY and libvterm there. The IDE
   # is started once, in `windows-package`, and left to a timeout as a
-  # diagnostic.
+  # diagnostic; its suite is `windows-ide.yml`, by hand.
   #
   # The packages are MSYS2's UCRT64 ones, which is the toolchain the plan named:
   # MinGW-w64 with the UCRT C runtime, and GTK4 from the same ecosystem. **Never

@@ -22993,8 +22993,12 @@ function* runIdeTests(ide) {
         failures.push(`uncaught in a handler: ${message}${where ? ` (${where.trim()})` : ""}`);
     };
 
+    /* A hang is reported by its last line, and `report` never runs: with the
+     * trace on that line is the phase, and how many failures came before it. */
+    const trace = Environment.Get("BTA_TEST_TRACE") === "1";
     for (const phase of phases) {
         ran.push(phase.name);
+        if (trace) Console.WriteLine(`== ${phase.name} (${failures.length} failed so far)`);
         yield* phase.run(ide);
     }
 }
