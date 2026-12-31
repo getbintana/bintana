@@ -33,6 +33,13 @@ one-page answer to *what is new since the release I have*.
   had noted it already, so the next save wrote it and the control did not build from
   that file. In the property grid a refused value, of either kind, is said and leaves
   no undo step.
+- **`BuildChildren` and `AddNode` refuse a node that is not one before they touch
+  anything.** `BuildChildren` emptied the container first, so a bad tree cost what was
+  in it. Both keep a `.form`'s rules now and say its sentences: a `name` such as `a b`,
+  a `properties` that is a list, `children` on a `Label` (an empty list too), a `strip`
+  where there is no tab strip or a tree deeper than 128 is an error, where some of them
+  passed. A value only the control can refuse is still met while building: `AddNode`
+  takes out what it had added.
 - **A control taken out of a `Notebook`'s tab strip is out of it.** After `Delete`,
   `Remove` or an `Add` elsewhere, `GetAction` still answered it, a save wrote it, and
   the next `SetAction` was a GTK error.

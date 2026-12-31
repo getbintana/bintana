@@ -238,13 +238,14 @@ mixIn(FormMembers, Form);
  * be written twice; Modified is editing state, not design state. */
 const NOT_SAVED = ["Name", "Caption", "Modified", "Designing"];
 
-/* The name a `.form` may give a part: a JavaScript identifier, because the
- * name is the prefix of its handlers (`Clock_Tick`). Made when first asked:
- * the metadata host evaluates this file without rad.js, so with no `Regex`. */
-let formPartName = null;
-function isFormPartName(name) {
-    if (!formPartName) formPartName = new Regex(/^[A-Za-z_$][\w$]*$/);
-    return typeof name === "string" && formPartName.IsMatch(name);
+/* The name a `.form` may give a control or a part: a JavaScript identifier,
+ * because the name is the prefix of its handlers (`Clock_Tick`). Made when first
+ * asked: the metadata host evaluates this file without rad.js, so with no
+ * `Regex`. */
+let formName = null;
+function isFormName(name) {
+    if (!formName) formName = new Regex(/^[A-Za-z_$][\w$]*$/);
+    return typeof name === "string" && formName.IsMatch(name);
 }
 
 /* Only meaningful when the parent lays children out by coordinate. */
@@ -686,7 +687,7 @@ Form.prototype.BuildParts = function (root, designing = false) {
             throw new TypeError(`form: components[${i}] has no type`);
 
         const name = node.name;
-        if (!isFormPartName(name))
+        if (!isFormName(name))
             throw new TypeError(`form: '${name}' is not a usable component name`);
         if (seen.has(name) || name in this)
             throw new TypeError(`form: a form already has a member named '${name}'`);
@@ -705,7 +706,7 @@ Form.prototype.BuildParts = function (root, designing = false) {
 Form.prototype.AddPart = function (part) {
     if (!(part instanceof FormPart))
         throw new TypeError("Form.AddPart: expected a FormPart");
-    if (!isFormPartName(part.Name))
+    if (!isFormName(part.Name))
         throw new TypeError(`Form.AddPart: '${part.Name}' is not a usable name`);
     if (this.Components.includes(part)) return part;
     if (this[part.Name] !== undefined && this[part.Name] !== part)
@@ -1081,6 +1082,84 @@ function applyNode(widget, node, designing, deferred = false) {
 }
 
 /*
+ * The shape of a node, asked before anything is built or emptied: these are the
+ * loader's rules and its sentences (`build_one` in bta_form.c), so a tree is
+ * refused alike from a file and from a program. What is left to find out while
+ * building is what only the control knows, a value it will not take.
+ */
+const MAX_DEPTH = 128;          /* BTA_FORM_MAX_DEPTH */
+
+const written = (value) => value !== undefined && value !== null;
+const isNode  = (value) => written(value) && typeof value === "object" &&
+                           !Array.isArray(value);
+
+/* What a class can hold, asked of the class: by type, as `DEFERRED` is. */
+const ROOM = new Map();
+function roomOf(type) {
+    let room = ROOM.get(type);
+    if (!room) {
+        const methods = Widget.Methods(type);
+        if (!methods.includes("SetDesign"))
+            throw new TypeError(`'${type}' is not a widget`);
+        if (methods.includes("BuildParts"))
+            throw new TypeError("a form cannot be added to a container");
+        room = { Children: methods.includes("AddNode"),
+                 Strip:    methods.includes("SetAction") };
+        ROOM.set(type, room);
+    }
+    return room;
+}
+
+const stripless = (container) =>
+    "SetAction" in container ? "" : container.Name || Widget.TypeName(container.constructor);
+
+/* Every node of a list and what is under it, in the order they are built.  A
+ * list of what is left and not a call per level: a deep tree is refused by the
+ * limit and not by the stack.  `bare` is the name of a holder with no tab
+ * strip, for the sentence; empty when it has one. */
+function checkNodes(nodes, ats, bare) {
+    const left = [];
+    const add  = (list, at, holder, depth) => {
+        for (let i = list.length - 1; i >= 0; i--)
+            left.push([list[i], at || `children[${i}]`, holder, depth]);
+    };
+
+    for (add(nodes, ats, bare, 1); left.length;) {
+        const [node, at, holder, depth] = left.pop();
+        if (depth > MAX_DEPTH)
+            throw new RangeError(`form: the tree nests deeper than ${MAX_DEPTH}`);
+        if (!isNode(node))
+            throw new TypeError(`form: ${at} is not a control`);
+
+        const { type, name, children } = node;
+        if (typeof type !== "string" || type === "")
+            throw new TypeError('form: a child is missing its "type"');
+        if (written(name) && name !== "" && !isFormName(name))
+            throw new TypeError(`form: ${typeof name === "string" ? `'${name}'` : JSON.stringify(name)}` +
+                                " is not a usable control name");
+
+        const room  = roomOf(type);
+        const where = name || type;
+        for (const key of ["properties", "design"])
+            if (written(node[key]) && !isNode(node[key]))
+                throw new TypeError(`form: ${where}: "${key}" is not an object`);
+        if (node.strip && holder)
+            throw new TypeError('form: "strip" needs a container with a tab strip, ' +
+                                `and ${holder} has none`);
+        if (!written(children)) continue;
+        checkList(children, where);
+        if (!room.Children)
+            throw new TypeError(`form: ${type} is not a container but has children`);
+        add(children, "", room.Strip ? "" : where, depth + 1);
+    }
+}
+
+function checkList(children, where) {
+    if (!Array.isArray(children))
+        throw new TypeError(`form: ${where}: "children" is not a list`);
+}
+
+/*
  * `designing` says this tree is a *drawing* of an application rather than one:
  * prose is left as the file wrote it (so the designer shows msgids and a save
  * cannot bake a translation into the file), and the `design` block is applied
@@ -1090,8 +1169,7 @@ function applyNode(widget, node, designing, deferred = false) {
  * the whole subtree being built and a container's children change parents; the
  * designer already turns `Anchored` off by hand for the same kind of reason.
  */
-/** builds a live widget from a `.form` node and adds it */
-Container.prototype.AddNode = function (node, designing = false) {
+function addNode(container, node, designing) {
     /* Widget.New and not a global by name: a project's own classes -- a
      * component's above all -- live in the global lexical scope and never land
      * on the global object, so looking one up there finds nothing. */
@@ -1107,26 +1185,46 @@ Container.prototype.AddNode = function (node, designing = false) {
      * Named before it goes in, because that is what its events are looked up
      * by, and the properties applied after, exactly as for a page.
      */
-    if (node.strip && "SetAction" in this) this.SetAction(widget, node.strip);
-    else                                   this.Add(widget);
+    try {
+        if (node.strip) container.SetAction(widget, node.strip);
+        else            container.Add(widget);
 
-    applyNode(widget, node, designing);
+        applyNode(widget, node, designing);
 
-    for (const child of node.children || []) {
-        widget.AddNode(child, designing);
+        for (const child of node.children || []) addNode(widget, child, designing);
+
+        /* The properties the class said wait for the children: `Index` after
+         * the rows `Items` brought. */
+        applyNode(widget, node, designing, true);
+    } catch (e) {
+        /* It went in before its properties did, so it comes out: half a
+         * control in the container is what the next save would write. */
+        widget.Delete();
+        throw e;
     }
-
-    /* The properties the class said wait for the children: `Index` after the
-     * rows `Items` brought. */
-    applyNode(widget, node, designing, true);
     return widget;
+}
+
+/** builds a live widget from a `.form` node and adds it. A node that is not one
+ *  is refused, and nothing is added */
+Container.prototype.AddNode = function (node, designing = false) {
+    checkNodes([node], "the node", stripless(this));
+    return addNode(this, node, designing);
 };
 
 /* Replaces this container's contents with the node's children. */
-/** replaces the contents with that node's children */
+/** replaces the contents with that node's children. A tree that is not one is
+ *  refused with the contents as they were */
 Container.prototype.BuildChildren = function (node, designing = false) {
+    if (!isNode(node))
+        throw new TypeError("BuildChildren(node) expects a node: { children: [...] }");
+    if (written(node.children)) {
+        checkList(node.children, node.name || node.type || "BuildChildren");
+        checkNodes(node.children, "", stripless(this));
+    }
+
     this.Clear();
-    for (const child of node.children || []) this.AddNode(child, designing);
+    for (const child of node.children || []) addNode(this, child, designing);
 };
 
 /* ------------------------------------------------------------------------

@@ -831,13 +831,12 @@ export class Designer {
         if (this.isReport(node.type)) return this.reportStandIn(parent, node);
 
         /*
-         * What is left behind when it fails matters as much as the stand-in.
-         * `AddNode` parents a control *before* applying its properties, so a
-         * value the runtime refuses -- a `Style` that is not a class name, a
-         * colour that is not one -- throws with a half-built subtree already in
-         * the container.  The stand-in then carries the same node, and the next
-         * save writes it twice: the controls built before the throw, and the
-         * whole node again.  A form of 38 controls came back with 44.
+         * What is left behind when it fails matters as much as the stand-in,
+         * which carries the whole node: a control left beside it is written
+         * twice by the next save.  A form of 38 controls came back with 44.
+         * `AddNode` takes out what it had put in, and what throws after it --
+         * a child, a property that waits for the children -- finds the control
+         * already there.
          *
          * So whatever the attempt added comes out before the stand-in goes in.
          */
@@ -868,7 +867,7 @@ export class Designer {
              * the form opens on. */
             const shown = node.design && node.design.Current;
             const base  = this.subclassBase(node.type);
-            let   spec  = { ...node, children: [] };
+            let   spec  = { ...node, children: null };
             if (shown !== undefined) {
                 const design = {};
                 for (const k of Dictionary.Keys(node.design))

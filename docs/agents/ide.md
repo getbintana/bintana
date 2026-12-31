@@ -660,10 +660,10 @@ install are too short to be worth an interruption.
   process, with no `delete` anywhere. It is wired **once** now and reads
   `this.sampleKey`. A handler that cannot live on a widget has to be given a
   target it looks up rather than one it closes over.
-- **`AddNode` parents a control before it applies its properties**, so a value the
-  runtime refuses throws with the subtree already half built. Anything that
-  catches that -- the designer, which stands in for what it could not build --
-  has to take the leftovers out first, or the stand-in's node and the controls
+- **`AddNode` parents a control before it applies its properties**, and takes it
+  out again when one is refused. What is built *after* it is the caller's: the
+  designer adds the children and the deferred properties itself, so it takes the
+  leftovers out before it stands in, or the stand-in's node and the controls
   that did get built are both written to the file. The IDE's own `MainForm` went
   through one save and came back with six controls duplicated.
 - **...and `AddNode` builds the node *and its whole subtree* in one call, which
@@ -673,7 +673,7 @@ install are too short to be worth an interruption.
   `examples/qr/QrForm.form` was a board with one grey `[Panel TextPage]` and
   nothing else on it, and the save was innocent (a stand-in carries its node),
   which is why it read as "the IDE cannot open this form". `buildNode` builds
-  one level at a time now -- `parent.AddNode({ ...node, children: [] }, true)`
+  one level at a time now -- `parent.AddNode({ ...node, children: null }, true)`
   and then recurses -- so the stand-in replaces exactly the node that failed.
   `tests/ide`'s `forms` phase has the nested case.
 - **...and `Serialize` writes a stand-in as the `Component` it is drawn with.**

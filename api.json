@@ -1566,7 +1566,7 @@
           "Params": 1,
           "Signature": "(node)",
           "Returns": "",
-          "Doc": "builds a live widget from a `.form` node and adds it",
+          "Doc": "builds a live widget from a `.form` node and adds it. A node that is not one is refused, and nothing is added",
           "Native": false
         },
         {
@@ -1593,7 +1593,7 @@
           "Params": 1,
           "Signature": "(node)",
           "Returns": "",
-          "Doc": "replaces the contents with that node's children",
+          "Doc": "replaces the contents with that node's children. A tree that is not one is refused with the contents as they were",
           "Native": false
         },
         {

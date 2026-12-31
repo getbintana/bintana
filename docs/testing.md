@@ -1,7 +1,7 @@
 # Testing
 
 ```sh
-./tests/run.sh                          # all seven projects, 15161 assertions
+./tests/run.sh                          # all seven projects, 15331 assertions
 ./tests/run.sh widgets                  # one project
 ./tests/run.sh widgets record           # one test of it
 ./tests/run.sh ide designer             # one project, stopping after a phase of it
@@ -287,7 +287,7 @@ own says so with `reportsItself`.
 
 `tests/widgets` is 417 tests listed in `TESTS`, and a filter there **selects** rather
 than running a prefix — `./tests/run.sh widgets record` is 201 assertions in a
-few seconds, against 9710 for the whole project. It can select because these tests are
+few seconds, against 9880 for the whole project. It can select because these tests are
 independent: each builds the controls it needs and deletes them again. The two that
 are not say so in the file:
 
@@ -1000,7 +1000,9 @@ already had -- each with
 its row in the control tree, the tab unsaved, and the names in the file once
 saved; without `FormFiles.nameUnnamed` the tree's `TreeView.Add` throws on
 the empty key. `tests/widgets`' `NamelessControls` holds the loader to the same
-names, to `Children` and to what a save writes.
+names, to `Children` and to what a save writes. `NodeShape` holds
+`AddNode` and `BuildChildren` to the loader's rules, with the container as it was
+after each refusal.
 
 **What the language lacks or renamed is named**, before a run and during one.
 `bintana check tests/headless/projects/retired` gives one line per row of

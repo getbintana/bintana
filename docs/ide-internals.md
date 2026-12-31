@@ -348,17 +348,16 @@ subtree* in one call, so a descendant the IDE cannot instantiate threw out of
 the container being built — and the container became the stand-in with every
 sibling deleted. A form whose component sat two levels down opened as a board
 with one grey `[Panel]` on it. `buildNode` now calls
-`parent.AddNode({ ...node, children: [] }, true)` and recurses over the node's
+`parent.AddNode({ ...node, children: null }, true)` and recurses over the node's
 own children, so the throw is caught where it happened and the rest of the tree
 is built beside it.
 
-What that costs, and what has to be paid before the stand-in goes in:
-`Container.AddNode` parents a control **before** it applies its properties, so a
-throw leaves a half-built subtree in the container. A stand-in beside it means
-the next save writes the node twice — the controls that did get built, and the
-whole node again. The IDE's own `MainForm`, 38 controls, came back from one save
-with 44. So `buildNode` deletes whatever the failed attempt added before
-standing in, and `tests/ide` opens a form built to fail that way and checks the
+What has to be paid before the stand-in goes in: a control left beside it is
+written twice by the next save — by itself, and in the whole node again. The IDE's
+own `MainForm`, 38 controls, came back from one save with 44. `Container.AddNode`
+takes out what it had put in when it throws, but `buildNode` goes on after it, with
+the children and the properties that wait for them. So `buildNode` deletes whatever
+the failed attempt added before standing in, and `tests/ide` opens a form built to fail that way and checks the
 save writes it once.
 
 

@@ -844,7 +844,7 @@ const TESTS = [
     "Toggle", "Switch", "Progress", "Slider", "DecimalBox", "DecimalBoxShown", "SpinEnter", "Date", "Calendar", "Drawing", "PrintPreview", "Pdf", "Metrics", "Library", "Plugin", "ListMulti", "MenuState", "MenuVisible", "MenuWhole", "HandlerRemakes",
     "RowList", "RowFilter", "ListOnly", "ListFurniture", "Reveal", "PropertyOptions", "CssNode", "TabAction", "Popover", "Image", "Switcher", "SwitcherHeir", "PainterStaysAlive", "Reorder", "Aspect",
     "Removal", "AddMoves", "NumericSetters", "MissingArgs", "StrictArgs",
-    "Caption", "LabelWrap", "LabelEllipsize", "LabelAlignment", "EnumCase", "PropertyTypes", "ChildRefs", "DragDrop", "Errors", "Component", "DottedName", "InheritedForms", "NamelessControls", "FormScope",
+    "Caption", "LabelWrap", "LabelEllipsize", "LabelAlignment", "EnumCase", "PropertyTypes", "ChildRefs", "DragDrop", "Errors", "Component", "DottedName", "InheritedForms", "NamelessControls", "NodeShape", "FormScope",
     "CuratedLanguage", "RenamedProperties", "OptionsDeclared", "OptionsRefused", "ReferenceHint", "NotAFunction", "LongAppend", "StringSearch", "StyleSameValue", "StyleIsLocal", "StyleNoAccumulation", "Dictionary", "Csv", "Regex", "Bytes", "Hash", "Cipher", "Random", "Gzip", "Zlib", "Zip", "ZipWrite", "ZipOptionsRunCode", "Screen", "JsonFiles", "XmlFiles", "XmlWrite", "XmlNamespaces", "XmlRecord", "XmlOrder", "XmlSchema", "Keyring", "Log", "Privilege", "Apply", "TimerShorthand", "Terminal", "Console",
     "Settings", "Parts", "OnEveryEvent", "ModelReopens", "PartSurface", "Timer", "ArgumentRefusals", "Icons", "Font", "Style", "Radius", "Padding", "Shadow", "StyleRule",
     "Toast",
@@ -19955,6 +19955,106 @@ wait $child; echo "child=$?"
         eq("a menu name with a hyphen loads", dashed.ExitCode, 0);
 
         Directory.DeleteTree(dir);
+    }
+
+    /*
+     * `BuildChildren` and `AddNode` take a node from wherever a program got it,
+     * and a node that is wrong is refused before anything is touched: the
+     * container used to be emptied first, so a refusal cost what was in it.
+     * The rules and the sentences are the loader's, asserted above.
+     */
+    testNodeShape() {
+        const box = new Panel();
+        this.Add(box);
+
+        const kept = new Button();
+        kept.Name = "Kept";
+        box.Add(kept);
+
+        const left = () => box.Children.map((c) => c.Name || "?").join(",");
+        const said = (fn) => { try { fn(); return "built"; } catch (e) { return e.message; } };
+        const ok   = { type: "Label", name: "Ok" };
+        const deep = (n) => {
+            let node = { type: "Panel" };
+            for (let i = 1; i < n; i++) node = { type: "Panel", children: [node] };
+            return node;
+        };
+
+        const nodes = [
+            ["a null",             null,                            "is not a control"],
+            ["a number",           42,                              "is not a control"],
+            ["a list",             [],                              "is not a control"],
+            ["one with no type",   { name: "N" },                   'missing its "type"'],
+            ["a type nobody has",  { type: "Nope" },                "Nope"],
+            ["a class that is no control", { type: "Timer" },       "Timer"],
+            ["a form",             { type: "Form" },
+             "a form cannot be added to a container"],
+            ["a name with a line end", { type: "Label", name: "a\n" },
+             "is not a usable control name"],
+            ["a name with a space", { type: "Label", name: "a b" },
+             "'a b' is not a usable control name"],
+            ["a name that is a number", { type: "Label", name: 42 },
+             "42 is not a usable control name"],
+            ["a list for properties", { type: "Label", properties: [1] },
+             '"properties" is not an object'],
+            ["a number for children", { type: "Panel", name: "P", children: 42 },
+             'P: "children" is not a list'],
+            ["a text for design",  { type: "Label", design: "ab" },
+             '"design" is not an object'],
+            ["children on a Label", { type: "Label", children: [ok] },
+             "Label is not a container but has children"],
+            ["a strip where there is none", { type: "Label", strip: "End" },
+             '"strip" needs a container with a tab strip'],
+            ["a wrong one deep inside",
+             { type: "Panel", children: [{ type: "Panel", children: [ok, null] }] },
+             "children[1] is not a control"],
+            ["a tree too deep",    deep(129),                       "nests deeper than 128"],
+            ["a tree far too deep", deep(5000),                     "nests deeper than 128"],
+        ];
+        for (const [what, node, words] of nodes) {
+            for (const drawing of [false, true]) {
+                const how = drawing ? ", drawn" : "";
+                const all = said(() => box.BuildChildren({ children: [ok, node] }, drawing));
+                check(`BuildChildren refuses ${what}${how}`, all.includes(words), all);
+                eq("...and leaves what was there", left(), "Kept");
+
+                const one = said(() => box.AddNode(node, drawing));
+                check(`AddNode refuses ${what}${how}`, one.includes(words), one);
+                eq("...and adds nothing", left(), "Kept");
+            }
+        }
+        for (const [what, node] of [["nothing", undefined], ["null", null], ["a number", 42],
+                                    ["the list itself", [ok]], ["children that are no list", { children: "xy" }]]) {
+            check(`BuildChildren refuses ${what}`, said(() => box.BuildChildren(node)) !== "built", what);
+            eq("...and leaves what was there", left(), "Kept");
+        }
+
+        /* A value only the control can refuse is met while building, and what
+         * had gone in comes out again: the whole of it, from the top. */
+        const refused = { type: "Panel", name: "Outer", children: [
+            { type: "Label", name: "First" },
+            { type: "Label", name: "Second", properties: { Width: "x" } }] };
+        check("a value the control refuses is an error",
+              said(() => box.AddNode(refused)) !== "built");
+        eq("...and nothing half built is left", left(), "Kept");
+
+        const book = new Notebook();
+        box.Add(book);
+        check("the same in a tab strip",
+              said(() => book.AddNode({ type: "Button", name: "S", strip: "End",
+                                        properties: { Width: "x" } })) !== "built");
+        eq("...with the strip left empty", book.Serialize().children, undefined);
+        eq("a strip goes where there is one",
+           said(() => book.AddNode({ type: "Button", name: "S", strip: "End" })), "built");
+        book.Delete();
+
+        /* What is not written is not wrong. */
+        const loose = { type: "Panel", name: null, properties: null, children: null, design: null };
+        eq("null is not written", said(() => box.BuildChildren({ children: [loose, deep(128)] })), "built");
+        eq("...and both are there", box.Children.length, 2);
+        eq("a node with no children empties it", said(() => box.BuildChildren({})), "built");
+        eq("...", box.Children.length, 0);
+        box.Delete();
     }
 
     /* --- the encodings a Windows editor writes -----------------------------

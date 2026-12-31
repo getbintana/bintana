@@ -10763,10 +10763,10 @@ install are too short to be worth an interruption.
   process, with no `delete` anywhere. It is wired **once** now and reads
   `this.sampleKey`. A handler that cannot live on a widget has to be given a
   target it looks up rather than one it closes over.
-- **`AddNode` parents a control before it applies its properties**, so a value the
-  runtime refuses throws with the subtree already half built. Anything that
-  catches that -- the designer, which stands in for what it could not build --
-  has to take the leftovers out first, or the stand-in's node and the controls
+- **`AddNode` parents a control before it applies its properties**, and takes it
+  out again when one is refused. What is built *after* it is the caller's: the
+  designer adds the children and the deferred properties itself, so it takes the
+  leftovers out before it stands in, or the stand-in's node and the controls
   that did get built are both written to the file. The IDE's own `MainForm` went
   through one save and came back with six controls duplicated.
 - **...and `AddNode` builds the node *and its whole subtree* in one call, which
@@ -10776,7 +10776,7 @@ install are too short to be worth an interruption.
   `examples/qr/QrForm.form` was a board with one grey `[Panel TextPage]` and
   nothing else on it, and the save was innocent (a stand-in carries its node),
   which is why it read as "the IDE cannot open this form". `buildNode` builds
-  one level at a time now -- `parent.AddNode({ ...node, children: [] }, true)`
+  one level at a time now -- `parent.AddNode({ ...node, children: null }, true)`
   and then recurses -- so the stand-in replaces exactly the node that failed.
   `tests/ide`'s `forms` phase has the nested case.
 - **...and `Serialize` writes a stand-in as the `Component` it is drawn with.**
@@ -19478,7 +19478,7 @@ and a TagLib wrapper worked through.
 # Testing
 
 ```sh
-./tests/run.sh                          # all seven projects, 15161 assertions
+./tests/run.sh                          # all seven projects, 15331 assertions
 ./tests/run.sh widgets                  # one project
 ./tests/run.sh widgets record           # one test of it
 ./tests/run.sh ide designer             # one project, stopping after a phase of it
@@ -19764,7 +19764,7 @@ own says so with `reportsItself`.
 
 `tests/widgets` is 417 tests listed in `TESTS`, and a filter there **selects** rather
 than running a prefix — `./tests/run.sh widgets record` is 201 assertions in a
-few seconds, against 9710 for the whole project. It can select because these tests are
+few seconds, against 9880 for the whole project. It can select because these tests are
 independent: each builds the controls it needs and deletes them again. The two that
 are not say so in the file:
 
@@ -20477,7 +20477,9 @@ already had -- each with
 its row in the control tree, the tab unsaved, and the names in the file once
 saved; without `FormFiles.nameUnnamed` the tree's `TreeView.Add` throws on
 the empty key. `tests/widgets`' `NamelessControls` holds the loader to the same
-names, to `Children` and to what a save writes.
+names, to `Children` and to what a save writes. `NodeShape` holds
+`AddNode` and `BuildChildren` to the loader's rules, with the container as it was
+after each refusal.
 
 **What the language lacks or renamed is named**, before a run and during one.
 `bintana check tests/headless/projects/retired` gives one line per row of
@@ -21343,17 +21345,16 @@ subtree* in one call, so a descendant the IDE cannot instantiate threw out of
 the container being built — and the container became the stand-in with every
 sibling deleted. A form whose component sat two levels down opened as a board
 with one grey `[Panel]` on it. `buildNode` now calls
-`parent.AddNode({ ...node, children: [] }, true)` and recurses over the node's
+`parent.AddNode({ ...node, children: null }, true)` and recurses over the node's
 own children, so the throw is caught where it happened and the rest of the tree
 is built beside it.
 
-What that costs, and what has to be paid before the stand-in goes in:
-`Container.AddNode` parents a control **before** it applies its properties, so a
-throw leaves a half-built subtree in the container. A stand-in beside it means
-the next save writes the node twice — the controls that did get built, and the
-whole node again. The IDE's own `MainForm`, 38 controls, came back from one save
-with 44. So `buildNode` deletes whatever the failed attempt added before
-standing in, and `tests/ide` opens a form built to fail that way and checks the
+What has to be paid before the stand-in goes in: a control left beside it is
+written twice by the next save — by itself, and in the whole node again. The IDE's
+own `MainForm`, 38 controls, came back from one save with 44. `Container.AddNode`
+takes out what it had put in when it throws, but `buildNode` goes on after it, with
+the children and the properties that wait for them. So `buildNode` deletes whatever
+the failed attempt added before standing in, and `tests/ide` opens a form built to fail that way and checks the
 save writes it once.
 
 ## Folders

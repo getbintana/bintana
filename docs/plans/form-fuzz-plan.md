@@ -16,20 +16,17 @@ both are covered by round trips over trees the tests build by hand.
 
 **Why it matters.** The serialiser is the inverse of the loader: a property it
 writes in the wrong shape is a `.form` the next open refuses, or a form that
-looks right until the first save. `BuildChildren` clears the container before it
-builds anything, and it trusts `node`: a malformed snapshot leaves the designer's
-panel cleared or half-built, and the assertion that would say so is the one that
-never ran. Neither path has the shape rules the C loader now has.
+looks right until the first save. The malformed half is held already: `AddNode`
+and `BuildChildren` ask the shape of the whole tree before they touch the
+container, by the loader's rules (`checkNodes` in `forms.js`), and `tests/widgets`'
+`NodeShape` has the nodes that are almost one.
 
 **The shape of the work.** A deterministic generator of widget trees (a few
-containers, every property kind, a deferred property, a table, a menu), and a
-corpus of nodes that are almost one (`children` as an object or `null`, a
-`properties` array, a numeric `name`, a node that is the form itself). For each:
+containers, every property kind, a deferred property, a table, a menu). For each:
 `Serialize` then load it back through `BuildChildren`, under `tests/widgets` and
-`build-asan`, and assert the tree that comes out is the tree that went in -- and
-that a malformed node throws a sentence rather than clearing the panel and
-carrying on. The first half is in-process: GTK is the point, so `tests/widgets`
-is where it belongs, not a console child.
+`build-asan`, and assert the tree that comes out is the tree that went in. It is
+in-process: GTK is the point, so `tests/widgets` is where it belongs, not a
+console child.
 
 **Out of scope.** Random property values (the columns of a `TableView`, the
 paths of a `Picture`): those are the property grid's and the format's, and a
