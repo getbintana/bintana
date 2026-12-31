@@ -871,18 +871,27 @@ export class Classes {
      */
     builtFrom(file) {
         const own = this.formOf(file);
-        if (own || !file || !Path.IsExtension(file, "js")) return own;
-
-        /* Its own text first, which is all most classes cost: this is asked on
-         * every pause, and the whole project is read only for one that extends
-         * a class of the program. */
-        if (!this.extending.has(file)) this.extending.set(file, this.superOf(file));
-        if (!Heritage.mayInherit(this.extending.get(file))) return null;
+        if (own || !this.extendsOne(file)) return own;
 
         const form = this.heritageOf().formOf(Path.Absolute(Path.Join(this.ide.project, file)));
         if (!form) return null;
         const root = Path.Absolute(this.ide.project);
         return Path.Within(form, root) ? Path.Relative(form, root) : form;
+    }
+
+    /* The program's classes above a file's, nearest first (`Heritage.above`). */
+    above(file) {
+        return this.extendsOne(file)
+            ? this.heritageOf().above(Path.Absolute(Path.Join(this.ide.project, file))) : [];
+    }
+
+    /* Whether a file's class extends one of the program's. Its own text answers,
+     * which is all most classes cost: this is asked on every pause, and the
+     * whole project is read only for one that does. */
+    extendsOne(file) {
+        if (!file || !Path.IsExtension(file, "js")) return false;
+        if (!this.extending.has(file)) this.extending.set(file, this.superOf(file));
+        return Heritage.mayInherit(this.extending.get(file));
     }
 
     superOf(file) {

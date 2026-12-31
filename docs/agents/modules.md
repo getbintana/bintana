@@ -80,6 +80,8 @@ before touching it:
   `lib/check`, for the check and the IDE. They have to agree: with the first alone
   the window was right and `Hello.Text` in the subclass a `ReferenceError`. It came
   up empty in silence until 2026-12-31, while a `.record` was always inherited.
+  One of its own replaces the parent's whole, so a parent's method may be left with
+  no control: `Check.lacking` says it, on the `.form`.
 - **`export default` reaches nobody by name** and is skipped when the exports
   are handed out; an `import` is the one way to it. It was refused at load
   until stage 3 gave it that way.

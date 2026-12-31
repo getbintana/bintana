@@ -5313,6 +5313,8 @@ before touching it:
   `lib/check`, for the check and the IDE. They have to agree: with the first alone
   the window was right and `Hello.Text` in the subclass a `ReferenceError`. It came
   up empty in silence until 2026-12-31, while a `.record` was always inherited.
+  One of its own replaces the parent's whole, so a parent's method may be left with
+  no control: `Check.lacking` says it, on the `.form`.
 - **`export default` reaches nobody by name** and is skipped when the exports
   are handed out; an `import` is the one way to it. It was refused at load
   until stage 3 gave it that way.
@@ -19474,7 +19476,7 @@ and a TagLib wrapper worked through.
 # Testing
 
 ```sh
-./tests/run.sh                          # all seven projects, 15152 assertions
+./tests/run.sh                          # all seven projects, 15154 assertions
 ./tests/run.sh widgets                  # one project
 ./tests/run.sh widgets record           # one test of it
 ./tests/run.sh ide designer             # one project, stopping after a phase of it
@@ -19760,7 +19762,7 @@ own says so with `reportsItself`.
 
 `tests/widgets` is 417 tests listed in `TESTS`, and a filter there **selects** rather
 than running a prefix — `./tests/run.sh widgets record` is 201 assertions in a
-few seconds, against 9704 for the whole project. It can select because these tests are
+few seconds, against 9705 for the whole project. It can select because these tests are
 independent: each builds the controls it needs and deletes them again. The two that
 are not say so in the file:
 

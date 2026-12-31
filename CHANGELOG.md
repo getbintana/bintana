@@ -21,7 +21,8 @@ one-page answer to *what is new since the release I have*.
   Document`, with only a `Document.form`, opened an empty window and said nothing; a
   component did not load. Now it has the parent's controls, by name in its own methods
   too, and one of its own still replaces the parent's whole. `bintana check`, the
-  completion and the palette know it. **A program that relied on the empty window** gives
+  completion and the palette know it, and `check` says when a `.form` that replaces the
+  parent's leaves out a control the parent's methods use. **A program that relied on the empty window** gives
   the class a `.form` with no children.
 - **`Namespace()` is gone, and a class goes by its own name.** `Gadgets.Stepper = class
   Stepper` is `export class Stepper`; two of one name are told apart by `import`. A

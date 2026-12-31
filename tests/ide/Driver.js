@@ -6945,6 +6945,16 @@ function* p_inherited(ide) {
           hija.includes("BtnYes.Text + this.BtnYes.Name") && hija.includes("BtnYes_Click() {") &&
           !hija.includes("BtnOk.Text"), hija);
 
+    /* One of its own replaces the parent's, and the parent's method stays. */
+    write("Hija.form", { format: 1, class: "Hija", type: "Form", name: "Hija", properties: {}, children: [] });
+    write("Padre.js", "class Padre extends Form {\n    Sumar() { return BtnOk.Text; }\n}\n");
+    ide.listFiles();
+    check("the project check says what a form of its own leaves its parent without",
+          ide.check.run().some((p) => p.file === "Hija.form" && p.text.includes("Padre.Sumar uses it")),
+          JSON.stringify(ide.problems.of("project").filter((p) => p.file.startsWith("Hija"))));
+    File.Delete(at("Hija.form"));
+    ide.listFiles();
+
     /* `extends` changed and saved is another answer, with no new listing. */
     ide.Editor.Text = "class Hija extends Form {\n}\n";
     ide.tabs.saveAllDirty();

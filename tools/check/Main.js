@@ -180,7 +180,7 @@ function main() {
     /* The `.form` a class with none of its own is built from. Worked out the
      * first time a class extends one of the program's: most projects have none. */
     let heritage = null;
-    const builtFrom = (rel) => {
+    const heritageFor = (rel) => {
         const own = sources.find((s) => s.path === rel);
         if (!own) return null;
 
@@ -195,13 +195,22 @@ function main() {
                 ? s.path : Path.Absolute(Path.Join(root, s.path)) })),
             [root, ...libraries].flatMap((dir) =>
                 Directory.Files(Path.Absolute(dir), { Pattern: "*.form", Recursive: true })));
-        return heritage.formOf(Path.Absolute(Path.Join(root, rel))) || null;
+        return heritage;
+    };
+    const whole = (rel) => Path.Absolute(Path.Join(root, rel));
+    const builtFrom = (rel) => {
+        const h = heritageFor(rel);
+        return h ? h.formOf(whole(rel)) || null : null;
+    };
+    const above = (rel) => {
+        const h = heritageFor(rel);
+        return h ? h.above(whole(rel)) : [];
     };
 
     const host = {
         project: root,
         classes: { files: files.activeFiles(),
-                   formOf: (rel) => files.formOf(rel), builtFrom },
+                   formOf: (rel) => files.formOf(rel), builtFrom, above },
         names,
         problems: { report() {}, clear() {} },
     };

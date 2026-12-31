@@ -23282,8 +23282,31 @@ wait $child; echo "child=$?"
         check("and a component, placed by a .form that sets what the parent declares",
               r.Output.includes("GOT hi red hi."), r.Output);
         let c = held("inherits");
+        /* `Own` and `Bare` have a form of their own without it, said below. */
         check("bintana check knows the names it inherits",
-              c.ExitCode === 0 && !c.Output.includes("Hello") && !c.Output.includes("L is"), c.Output);
+              c.ExitCode === 0 && !c.Output.includes("L is") &&
+              c.Output.split("\n").every((l) => !l.includes("Hello") || (l.startsWith("a/Own.form") || l.startsWith("a/Bare.form"))),
+              c.Output);
+        run("inheritsLacks", { startup: "Kid" }, {
+            "Base.js": "export class Base extends Form {\n" +
+                       "    Form_Open() { Application.Quit(0); }\n" +
+                       "    Sum()   { return Total.Text; }\n" +
+                       "    Paint() { this.Mark.Text = ''; }\n" +
+                       "    Again() { return Redone.Text; }\n" +
+                       "    Maybe() { return Extra?.Text; }\n" +
+                       "    Both()  { return Shared.Text; }\n" +
+                       "    Made()  { return Answer.Text; }\n}\n",
+            "Base.form": label("Base", ["Total", "Mark", "Redone", "Extra", "Shared", "Answer", "Quiet"]),
+            "Kid.js": "export class Kid extends Base {\n    Again() { return Shared.Text; }\n" +
+                      "    get Answer() { return Shared; }\n}\n",
+            "Kid.form": label("Kid", ["Shared"]),
+        });
+        c = held("inheritsLacks");
+        const lacks = c.Output.split("\n").filter((l) => l.startsWith("Kid.form:"));
+        check("a .form that replaces the parent's without a control its methods use is said",
+              lacks.length === 2 && lacks.some((l) => l.includes("Total is not in this form") &&
+                                                      l.includes("Base.Sum uses it (Base.js:3)")) &&
+              lacks.some((l) => l.includes("Mark is not") && l.includes("Base.Paint")), c.Output);
         run("inheritsWrong", { startup: "Kid" }, {
             "Base.js": "export class Base extends Form { Form_Open() { Application.Quit(0); } }\n",
             "Base.form": label("Base", ["Hello"]),
