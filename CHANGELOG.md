@@ -40,6 +40,8 @@ one-page answer to *what is new since the release I have*.
   Stepper` is `export class Stepper`; two of one name are told apart by `import`. A
   `.form`, `startup` or `Widget.New` that names a class with a dot is refused, by the
   runtime and by `bintana check`, saying the word to write.
+- **`bintana check` finds the `.form` of a class in a folder on Windows.** It took each
+  control named in `ui/Base.js` for a name nobody declared, with `ui/Base.form` beside it.
 - **`bintana check` says when a `.form` or `startup` names a class that two files
   export**, the libraries' included: it does not load. And it no longer asks for an
   `import` on the line that has it.

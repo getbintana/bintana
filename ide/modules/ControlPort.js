@@ -281,8 +281,7 @@ export class ControlPort {
     designer() {
         if (!this.ide.designing) {
             const file = this.ide.activeFile || "";
-            const form = file.endsWith(".js")
-                ? Path.Join(Path.Parent(file), `${Path.Stem(file)}.form`) : "";
+            const form = file.endsWith(".js") ? sibling(file, "form") : "";
             if (form && File.Exists(Path.Join(this.ide.project, form))) {
                 this.ide.openInTab(form);
                 this.ide.switchToTab(form);
@@ -990,7 +989,7 @@ export class ControlPort {
         if (!state || state.mode !== "edit") {
             const form = this.ide.activeFile || "";
             if (form.endsWith(".form")) {
-                const js = Path.Join(Path.Parent(form), `${Path.Stem(form)}.js`);
+                const js = sibling(form, "js");
                 if (File.Exists(Path.Join(this.ide.project, js))) {
                     this.ide.openInTab(js);
                     this.ide.switchToTab(js);
