@@ -10382,6 +10382,15 @@ bool bta_container_detach(JSContext *ctx, BtaWidget *child)
     gint       page_index = page_of
         ? gtk_notebook_page_num(GTK_NOTEBOOK(page_of), child->gtk) : -1;
 
+    /* ...or what is in its tab strip, which sits in a box of GTK's own beside a
+     * pointer the notebook keeps: out of the box alone, the notebook went on
+     * answering a control that had left, and saving it. */
+    int strip = -1;
+    for (int end = GTK_PACK_START; page_of && end <= GTK_PACK_END; end++)
+        if (gtk_notebook_get_action_widget(GTK_NOTEBOOK(page_of),
+                                           (GtkPackType)end) == child->gtk)
+            strip = end;
+
     /* In a RowList the child sits in a row of its own, and the row is what the
      * list box holds: taking the child out has to take its row with it, or the
      * list keeps an empty row where the control used to be.  Our own reference
@@ -10406,6 +10415,10 @@ bool bta_container_detach(JSContext *ctx, BtaWidget *child)
         gtk_flow_box_child_set_child(GTK_FLOW_BOX_CHILD(cell), NULL);
         if (GTK_IS_FLOW_BOX(slot))
             gtk_flow_box_remove(GTK_FLOW_BOX(slot), cell);
+    } else if (strip >= 0) {
+        slot = page_of;
+        gtk_notebook_set_action_widget(GTK_NOTEBOOK(page_of), NULL,
+                                       (GtkPackType)strip);
     } else if (BTA_IS_FIXED(slot))
         gtk_widget_unparent(child->gtk);
     else if (GTK_IS_BOX(slot))

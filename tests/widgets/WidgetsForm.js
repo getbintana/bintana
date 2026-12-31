@@ -18778,6 +18778,27 @@ class Form1 extends Form {
         book.SetAction(b, "End");
         eq("both ends can be used at once", book.Count, 2);
 
+        /* Out by every road there is, and the notebook knows it: it kept a
+         * pointer to the one that left, and wrote it in the next save. */
+        const beside = new Panel();
+        this.Add(beside);
+        for (const [how, leave] of [["Delete", (c) => c.Delete()], ["Remove", (c) => c.Remove()],
+                                    ["another container", (c) => beside.Add(c)],
+                                    ["the other end", (c) => book.SetAction(c, "End")]]) {
+            const gone = new Button();
+            gone.Name = "StripGone";
+            book.SetAction(gone, "Start");
+            leave(gone);
+            eq(`${how} takes a control out of the strip`, book.GetAction("Start"), null);
+        }
+        check("the one in the other container is there", beside.Children.length === 1);
+        check("and the one at the other end", book.GetAction("End").Name === "StripGone");
+        book.GetAction("End").Delete();
+        eq("a save writes the pages alone", book.Serialize().children.length, 2);
+        beside.Delete();
+        book.SetAction(left, "Start");
+        book.SetAction(b, "End");
+
         /*
          * **Where the tabs are is `Strip`, which is what a `Switcher` calls it.**
          * The same question about the same thing, and answering to `Strip` on one

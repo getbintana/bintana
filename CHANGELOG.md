@@ -33,6 +33,9 @@ one-page answer to *what is new since the release I have*.
   had noted it already, so the next save wrote it and the control did not build from
   that file. In the property grid a refused value, of either kind, is said and leaves
   no undo step.
+- **A control taken out of a `Notebook`'s tab strip is out of it.** After `Delete`,
+  `Remove` or an `Add` elsewhere, `GetAction` still answered it, a save wrote it, and
+  the next `SetAction` was a GTK error.
 - **`Namespace()` is gone, and a class goes by its own name.** `Gadgets.Stepper = class
   Stepper` is `export class Stepper`; two of one name are told apart by `import`. A
   `.form`, `startup` or `Widget.New` that names a class with a dot is refused, by the
