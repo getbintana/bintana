@@ -1495,10 +1495,38 @@ void bta_form_scope_clear(JSContext *ctx)
  * question with the other extension -- where the class's *shape* is declared --
  * which is why the walk and the lookup are shared and only the suffix changes.
  *
- * Two files with the same name are an error and not a choice -- the classes
- * would collide as well -- but only when one of them is asked for: a project
- * with an unused leftover somewhere still runs.
+ * **The file beside the class comes first** (`class_file_beside`): two modules
+ * may each export a `Stepper` with a Stepper.form next to it, and `import` is
+ * how code says which.  By the name alone, the one picked was drawn with the
+ * other's form -- in silence when one sat nearer the root.  The index is what
+ * is left: a class whose file is somewhere else.
+ *
+ * There, two files with the same name are an error and not a choice, but only
+ * when one of them is asked for: a project with an unused leftover somewhere
+ * still runs.
  */
+
+/* `<Name><suffix>` in the folder of the file the class is written in, or NULL
+ * when there is none there. */
+static char *class_file_beside(JSContext *ctx, JSValueConst ctor,
+                               const char *class_name, const char *suffix)
+{
+    char *source = bta_class_source(ctx, ctor);
+    if (!source)
+        return NULL;
+
+    const char *dot  = strrchr(class_name, '.');
+    char       *dir  = g_path_get_dirname(source);
+    char       *base = g_strconcat(dot ? dot + 1 : class_name, suffix, NULL);
+    char       *path = g_build_filename(dir, base, NULL);
+
+    g_free(base);
+    g_free(dir);
+    g_free(source);
+    if (!g_file_test(path, G_FILE_TEST_IS_REGULAR))
+        g_clear_pointer(&path, g_free);
+    return path;
+}
 
 typedef struct {
     char *path;    /* NULL once more than one file claims this name */
@@ -1590,6 +1618,20 @@ static void index_class_files(GHashTable *out, const char *dir,
         }
 
         char *base = g_strndup(name, strlen(name) - strlen(suffix));
+
+        /* With a `.js` of its name beside it, it is that file's class's, which
+         * finds it there; answering it to another class of the name is how one
+         * was drawn with the other's form. */
+        char *js    = g_strconcat(base, ".js", NULL);
+        char *owner = g_build_filename(dir, js, NULL);
+        bool  owned = g_file_test(owner, G_FILE_TEST_EXISTS);
+        g_free(owner);
+        g_free(js);
+        if (owned) {
+            g_free(base);
+            g_free(path);
+            continue;
+        }
         index_add(out, g_strdup(base), path, depth);
 
         /* Also under the name its folders spell out, which is what a project
@@ -1660,10 +1702,7 @@ static const ClassFile *form_path(BtaApp *app, const char *class_name)
 
     /*
      * **A library's forms are indexed with the project's**, which is what lets a
-     * `.form` say `"type": "Chart"` about a class that lives in `lib/charts`.
-     * The project goes first, so a project that keeps its own copy of a form
-     * shadows the library's rather than being shadowed by it -- the same order
-     * the library search itself has.
+     * library keep a form in another folder than its class.
      */
     index_class_files(app->forms, app->dir, "", 0, ".form");
     for (guint i = 0; app->libs && i < app->libs->len; i++)
@@ -1731,12 +1770,21 @@ static JSValue record_file_js(JSContext *ctx, JSValueConst this_val, int argc,
 {
     RecordFiles *rf = opaque;
 
-    if (argc < 1 || !JS_IsString(argv[0]))
-        return JS_ThrowTypeError(ctx, "the record-file lookup needs a class name");
+    if (argc < 2 || !JS_IsString(argv[0]))
+        return JS_ThrowTypeError(ctx, "the record-file lookup needs a class and "
+                                      "its name");
 
     const char *name = JS_ToCString(ctx, argv[0]);
     if (!name)
         return JS_EXCEPTION;
+
+    char *beside = class_file_beside(ctx, argv[1], name, ".record");
+    if (beside) {
+        JSValue out = JS_NewString(ctx, beside);
+        g_free(beside);
+        JS_FreeCString(ctx, name);
+        return out;
+    }
 
     const ClassFile *found = record_files_lookup(rf, name);
 
@@ -1772,7 +1820,7 @@ void bta_record_init(JSContext *ctx, JSValueConst global, const char *dir,
         g_ptr_array_add(rf->dirs, g_strdup(g_ptr_array_index(libs, i)));
 
     JSValue fn = JS_NewCClosure(ctx, record_file_js, "recordFile",
-                                record_files_free, 1, 0, rf);
+                                record_files_free, 2, 0, rf);
     JS_SetPropertyStr(ctx, global, "recordFile", fn);
 }
 
@@ -1813,24 +1861,27 @@ static int check_form_names(JSContext *ctx, JSValueConst root, const char *path)
 
 /* The body, wrapped below by the profiler's span. */
 static int form_build(JSContext *ctx, JSValueConst form_obj,
-                      const char *class_name)
+                      JSValueConst ctor, const char *class_name)
 {
     BtaApp *app = bta_current_app();
     if (!app)
         return 0;
 
-    const ClassFile *found = form_path(app, class_name);
+    char *path = class_file_beside(ctx, ctor, class_name, ".form");
+    if (!path) {
+        const ClassFile *found = form_path(app, class_name);
 
-    /* A form with no .form file is legal: it is simply built in code. */
-    if (!found)
-        return 0;
+        /* A form with no .form file is legal: it is simply built in code. */
+        if (!found)
+            return 0;
 
-    if (!found->path) {
-        JS_ThrowPlainError(ctx, "more than one %s.form in the project",
-                           class_name);
-        return -1;
+        if (!found->path) {
+            JS_ThrowPlainError(ctx, "more than one %s.form in the project",
+                               class_name);
+            return -1;
+        }
+        path = g_strdup(found->path);
     }
-    char *path = g_strdup(found->path);
 
     size_t len;
     char  *src = bta_read_file(path, &len);
@@ -1958,10 +2009,11 @@ out:
     return rc;
 }
 
-int bta_form_build(JSContext *ctx, JSValueConst form_obj, const char *class_name)
+int bta_form_build(JSContext *ctx, JSValueConst form_obj, JSValueConst ctor,
+                   const char *class_name)
 {
     int64_t prof = bta_profile_begin();
-    int     rc   = form_build(ctx, form_obj, class_name);
+    int     rc   = form_build(ctx, form_obj, ctor, class_name);
 
     /* The class name is the message and not the mark's name, which is fixed:
      * which form cost what is what a capture of a project is read for. */

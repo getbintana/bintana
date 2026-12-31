@@ -71,7 +71,9 @@
   the line its own `Logger.Debug` writes. A plugin enters a task only with
   `BTA_PLUGIN_WORKER_SAFE`, its author's promise that its C runs on threads
   ([plugins.md](../plugins.md#in-a-task)).
-- **A task file is found by class name, and only the basename matches.** A
+- **A task's file is the one its class is written in, when it is named after
+  the class** (`task_file`): two modules may each export a `Job`. Otherwise it is
+  found by class name, and only the basename matches. A
   second class in the same file is invisible to the worker: the index maps
   `<name>.js`, not declarations, so `class Helper extends Task` inside
   `WidgetsForm.js` answers `cannot find task class`. One file per task class,

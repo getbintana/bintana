@@ -7228,7 +7228,10 @@ class F extends Form {
             File.SaveJson(Path.Join(dir, "project.btp"),
                           { id: "io.github.getbintana.test.Module" + name,
                             name: "module" + name, sources, ...project });
-            for (const f of Dictionary.Keys(files)) File.Save(Path.Join(dir, f), files[f]);
+            for (const f of Dictionary.Keys(files)) {
+                Directory.Make(Path.Parent(Path.Join(dir, f)));
+                File.Save(Path.Join(dir, f), files[f]);
+            }
             return Exec.Wait([Application.Executable, dir], { Timeout: 30000 });
         };
         const main = (body) => `function Main() {\n${body}\n    Application.Quit(0);\n}\n`;
@@ -7368,6 +7371,97 @@ class F extends Form {
         });
         check("a task class exported by a module runs in a worker",
               r.Output.includes("TASK 42 undefined"), r.Output);
+
+        /* Two modules may export one name, and a class keeps what is written
+         * beside its own file: its `.form`, its `.record` and, for a task, the
+         * file the worker loads. All three went by the name alone, so the one
+         * nearer the root answered for both -- in silence -- and two at one
+         * depth, or two tasks at any, were refused though `import` had said
+         * which. */
+        const tag = (text) => JSON.stringify({ format: "bintana-form/1", class: "Part",
+            properties: { Width: 60, Height: 30 },
+            children: [{ type: "Label", name: "Tag",
+                         properties: { X: 0, Y: 0, Width: 50, Height: 20, Text: text } }] });
+        const part = (who) => `export class Part extends Component { static Who = "${who}"; }\n`;
+        const both = 'import { Part as One } from "./DIR/Part.js";\n' +
+                     'import { Part as Two } from "./b/Part.js";\n' +
+                     "export class F extends Form {\n" +
+                     "    Form_Open() {\n" +
+                     "        this.Visible = false;\n" +
+                     "        for (const K of [One, Two]) {\n" +
+                     "            const p = new K();\n" +
+                     "            Console.WriteLine(`PART ${K.Who} ${p.Tag ? p.Tag.Text : 'none'}`);\n" +
+                     "        }\n" +
+                     "        Application.Quit(0);\n" +
+                     "    }\n" +
+                     "}\n";
+        const window = JSON.stringify({ format: "bintana-form/1", class: "F",
+                                        properties: { Width: 200, Height: 100 }, children: [] });
+        r = run("formBeside", { startup: "F", sources: ["F.js"] }, {
+            "F.js": both.replace("DIR", "deep/a"), "F.form": window,
+            "deep/a/Part.js": part("a"), "deep/a/Part.form": tag("a"),
+            "b/Part.js": part("b"),      "b/Part.form": tag("b"),
+        });
+        check("two components of one name have each the form beside it, whichever is nearer the root",
+              r.Output.includes("PART a a") && r.Output.includes("PART b b"), r.Output);
+        r = run("formBesideNone", { startup: "F", sources: ["F.js"] }, {
+            "F.js": both.replace("DIR", "a"), "F.form": window,
+            "a/Part.js": part("a"), "b/Part.js": part("b"), "b/Part.form": tag("b"),
+        });
+        check("...and one built in code does not take the other's",
+              r.Output.includes("PART a none") && r.Output.includes("PART b b"), r.Output);
+
+        r = run("taskBeside", { main: "Main", sources: ["Main.js"] }, {
+            "a/Job.js": 'import { Job as Other } from "../b/Job.js";\n' +
+                        "export class Job extends Task { Run(m) { return 'a' + m + new Other().Run(m); } }\n",
+            "b/Job.js": "export class Job extends Task { Run(m) { return 'b' + m; } }\n",
+            "Main.js": 'import { Job as A } from "./a/Job.js";\nimport { Job as B } from "./b/Job.js";\n' +
+                       "export function Main() {\n" +
+                       "    let left = 2;\n" +
+                       "    for (const K of [A, B]) {\n" +
+                       "        const t = new K();\n" +
+                       "        t.Done  = (v) => { Console.WriteLine('JOB ' + v); if (!--left) Application.Quit(0); };\n" +
+                       "        t.Error = (m) => { Console.WriteLine('JOB FAILED ' + m); Application.Quit(1); };\n" +
+                       "        t.Start(1);\n" +
+                       "    }\n" +
+                       "}\n",
+        });
+        check("two tasks of one name each run their own file",
+              r.Output.includes("JOB a1b1") && r.Output.includes("JOB b1\n"), r.Output);
+
+        const row = (kind) => JSON.stringify({ format: "bta-record/1", class: "Row",
+                                               fields: { Code: { kind } } });
+        r = run("recordBeside", { main: "Main", sources: ["Main.js"] }, {
+            "deep/a/Row.js": "export class Row extends Record {}\n", "deep/a/Row.record": row("text"),
+            "b/Row.js":      "export class Row extends Record {}\n", "b/Row.record":      row("number"),
+            "Main.js": 'import { Row as A } from "./deep/a/Row.js";\nimport { Row as B } from "./b/Row.js";\n' +
+                       "export function Main() {\n" +
+                       "    Console.WriteLine('ROW ' + typeof new A().Code + ' ' + typeof new B().Code);\n" +
+                       "    Application.Quit(0);\n" +
+                       "}\n",
+        });
+        check("two records of one name each read the shape beside it",
+              r.Output.includes("ROW string number"), r.Output);
+
+        /* A name in a file has no `import`: the sentence does not ask for one,
+         * and `bintana check` says it before the run. */
+        r = run("formRivals", { startup: "F" }, {
+            "a/Part.js": part("a"), "b/Part.js": part("b"),
+            "F.js": "export class F extends Form {}\n",
+            "F.form": JSON.stringify({ format: "bintana-form/1", class: "F",
+                properties: { Width: 200, Height: 100 },
+                children: [{ type: "Part", name: "P1", properties: { X: 0, Y: 0, Width: 60, Height: 30 } }] }),
+        });
+        check("a .form naming a class two modules export says so, and does not ask for an import",
+              r.ExitCode !== 0 && !r.Output.includes("choose one with import") &&
+              r.Output.includes("'Part' is exported by a/Part.js and b/Part.js, and the name alone cannot say which"),
+              r.Output);
+        const checked = (name) => Exec.Wait([Application.Executable, "check",
+                                             Path.Join(SCRATCH, "module-" + name)], { Timeout: 30000 }).Output;
+        check("...and so does the project check",
+              checked("formRivals").includes("F.form:0: error: Part is exported by a/Part.js and b/Part.js"),
+              checked("formRivals"));
+        eq("...which says nothing of an import that chooses one", checked("taskBeside").trim(), "");
 
         /* The editor's two questions read a module as a module. */
         const src = "const K = 1;\n/** doubles */\nexport function twice(n) { return n * K; }\n";
@@ -44077,8 +44171,9 @@ function Main() {
 
         File.Save(Path.Join(dir, "project.btp"),
                   JSON.stringify({ id: "io.github.getbintana.test.Ambiguous", name: "ambiguous", startup: "Twin",
-                                   sources: ["a/Twin.js"] }));
-        File.Save(Path.Join(dir, "a", "Twin.js"), "class Twin extends Form {}\n");
+                                   sources: ["Twin.js"] }));
+        /* Beside neither: next to one of them, that one is its form. */
+        File.Save(Path.Join(dir, "Twin.js"), "class Twin extends Form {}\n");
 
         const lines = [];
         Exec.Run([Application.Executable, dir], (line) => lines.push(line), (code) => {

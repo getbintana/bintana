@@ -968,8 +968,21 @@ JSValue bta_lookup_global(JSContext *ctx, const char *name)
      * the class there, loaded and evaluated. An identifier that names nothing
      * at all is a ReferenceError, which is what the fallback below always threw.
      */
-    if (!strchr(name, '.'))
+    if (!strchr(name, '.')) {
+        /* A name in a `.form`, a `startup` or a string has no `import` to say
+         * whose it is, so the getter's advice would be one nobody can take. */
+#ifndef BTA_META_ONLY     /* which loads no project, and links no modules */
+        char *rivals = bta_module_rivals(ctx, name);
+        if (rivals) {
+            JSValue e = bta_throw_text(ctx, "'%s' is exported by %s, and the "
+                            "name alone cannot say which: give one of them "
+                            "another name", name, rivals);
+            g_free(rivals);
+            return e;
+        }
+#endif
         return JS_Eval(ctx, name, strlen(name), "<class-lookup>", JS_EVAL_TYPE_GLOBAL);
+    }
 
     char  **parts = g_strsplit(name, ".", -1);
     JSValue v     = JS_GetGlobalObject(ctx);
@@ -995,6 +1008,52 @@ JSValue bta_lookup_global(JSContext *ctx, const char *name)
 
     g_strfreev(parts);
     return v;
+}
+
+static JSValue js_class_of_name(JSContext *ctx, JSValueConst this_val, int argc,
+                                JSValueConst *argv);
+
+/*
+ * The file a class is written in.
+ *
+ * The engine keeps it with the bytecode, for a script and a module alike, and
+ * publishes it as `Function.prototype.fileName`.  **That accessor is what is
+ * called, never the property**: a class may declare a `static fileName` of its
+ * own.  A prelude class answers `<rad.js>` and a C one nothing, and neither is
+ * a file.
+ */
+char *bta_class_source(JSContext *ctx, JSValueConst ctor)
+{
+    if (!JS_IsFunction(ctx, ctor))
+        return NULL;
+
+    /* Any C function's prototype is Function.prototype, whatever the language
+     * has done to the global names. */
+    JSValue fn    = JS_NewCFunction(ctx, js_class_of_name, "", 0);
+    JSValue proto = JS_GetPrototype(ctx, fn);
+    JSAtom  atom  = JS_NewAtom(ctx, "fileName");
+    char   *out   = NULL;
+
+    JSPropertyDescriptor desc;
+    if (JS_GetOwnProperty(ctx, &desc, proto, atom) > 0) {
+        JSValue v = JS_Call(ctx, desc.getter, ctor, 0, NULL);
+        if (JS_IsString(v)) {
+            const char *s = JS_ToCString(ctx, v);
+            if (s && g_path_is_absolute(s))
+                out = g_strdup(s);
+            JS_FreeCString(ctx, s);
+        }
+        JS_FreeValue(ctx, v);
+        JS_FreeValue(ctx, desc.value);
+        JS_FreeValue(ctx, desc.getter);
+        JS_FreeValue(ctx, desc.setter);
+    }
+    if (JS_HasException(ctx))
+        JS_FreeValue(ctx, JS_GetException(ctx));
+    JS_FreeAtom(ctx, atom);
+    JS_FreeValue(ctx, proto);
+    JS_FreeValue(ctx, fn);
+    return out;
 }
 
 /*

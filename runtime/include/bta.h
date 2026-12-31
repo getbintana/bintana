@@ -1240,6 +1240,12 @@ void    bta_logger_init(JSContext *ctx, JSValueConst global);
  * live in the global lexical scope rather than on globalThis. */
 JSValue bta_lookup_global(JSContext *ctx, const char *name);
 
+/* The file a class is written in, or NULL for one no file holds (a class of
+ * the runtime's).  A class's `.form`, its `.record` and a task's own file are
+ * looked for beside it before they are looked for by name, so two files that
+ * each export a `Stepper` keep a Stepper.form each.  Free it with g_free. */
+char *bta_class_source(JSContext *ctx, JSValueConst ctor);
+
 /* What a compile declares -- the array `Source.Symbols` hands back, and
  * what `Widget.Members` reads a class's own shape out of.  Takes the text and
  * owns the result. */
@@ -1348,6 +1354,10 @@ void    bta_modules_explain(JSContext *ctx, const char *path);
 /* Whether a module put `name` on the global object -- a program's name, not
  * the runtime's, which is what `Runtime.Globals` needs to tell apart. */
 bool    bta_module_exported(JSContext *ctx, const char *name);
+
+/* The files that export `name`, as a sentence, when more than one does; NULL
+ * otherwise.  Free it with g_free. */
+char   *bta_module_rivals(JSContext *ctx, const char *name);
 /* Whether `name` was on the global object before the program's first file --
  * the runtime's own, and not the running program's. Yes when no photograph
  * was taken. What `Widget.Members` with `Sources` resolves an undeclared name
@@ -2508,7 +2518,8 @@ char *bta_locale_format(JSContext *ctx, const char *text,
 /* --- .form loader ------------------------------------------------------- */
 /* Reads <project>/<class_name>.form and populates `form_obj` with the widget
  * tree, wiring each control to its Name_Event handlers. */
-int bta_form_build(JSContext *ctx, JSValueConst form_obj, const char *class_name);
+int bta_form_build(JSContext *ctx, JSValueConst form_obj, JSValueConst ctor,
+                   const char *class_name);
 
 /* Installs `recordFile(name)`, the hook `Record.File` is written on: where a
  * class's `.record` file is, or "" when it is built in code.  Its own index per

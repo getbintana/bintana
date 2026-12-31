@@ -769,6 +769,34 @@ static const char *task_class_file(BtaApp *app, const char *class_name)
     return e->path ? e->path : "";
 }
 
+/*
+ * The file to load for this class: the one it is written in, when that file is
+ * named after it (`Job.js`, or this platform's `Job.linux.js`).  Two modules
+ * may each export a `Job`, and `import` is how the program said which; the name
+ * alone could only refuse both.  A class declared in a file named after
+ * something else goes by the index, which asks for a file of its own.
+ */
+static char *task_file(JSContext *ctx, BtaApp *app, JSValueConst ctor,
+                       const char *class_name)
+{
+    char *source = bta_class_source(ctx, ctor);
+
+    if (source) {
+        char  *base = g_path_get_basename(source);
+        size_t n    = strlen(class_name);
+        bool   own  = n && !strncmp(base, class_name, n) && base[n] == '.' &&
+                      g_file_test(source, G_FILE_TEST_IS_REGULAR);
+
+        g_free(base);
+        if (own)
+            return source;
+        g_free(source);
+    }
+
+    const char *found = app ? task_class_file(app, class_name) : NULL;
+    return g_strdup(found);
+}
+
 /* -------------------------------------------------------- crossing values */
 
 /* `Decimal.prototype` in this context, or JS_UNDEFINED.  Both sides have the
@@ -1719,11 +1747,13 @@ static gpointer task_thread(gpointer data)
     bool is_module = false;
     r = bta_compile(ctx, job->file_text, strlen(job->file_text), job->file_path,
                     &is_module);
+    JSModuleDef *module = NULL;
     if (!JS_IsException(r)) {
-        if (is_module)
+        if (is_module) {
+            module = JS_VALUE_GET_PTR(r);
             r = bta_module_run(ctx, r, job->file_path) < 0 ? JS_EXCEPTION
                                                             : JS_UNDEFINED;
-        else
+        } else
             r = JS_EvalFunction(ctx, r);
     }
     if (!JS_IsException(r) && bta_modules_check(ctx) < 0) {
@@ -1740,8 +1770,18 @@ static gpointer task_thread(gpointer data)
 
     /* A top-level `class` lives in the global lexical scope and not on
      * globalThis -- the reason bta_lookup_global exists -- so the class is
-     * looked up the way the runtime looks up a form's class. */
-    cls = bta_lookup_global(ctx, job->class_name);
+     * looked up the way the runtime looks up a form's class.  A module is
+     * asked for its own export first: what it imports may export a class of
+     * the same name, and by name alone neither would answer. */
+    cls = JS_UNDEFINED;
+    if (module) {
+        JSValue ns = JS_GetModuleNamespace(ctx, module);
+        cls = JS_IsException(ns) ? ns : JS_GetPropertyStr(ctx, ns, job->class_name);
+        if (!JS_IsException(ns))
+            JS_FreeValue(ctx, ns);
+    }
+    if (JS_IsUndefined(cls))
+        cls = bta_lookup_global(ctx, job->class_name);
     if (JS_IsException(cls)) {
         task_exc_text(ctx, &job->fail_msg, &job->fail_stack);
         job->fail = 1;
@@ -2117,7 +2157,7 @@ static JSValue task_start(JSContext *ctx, JSValueConst this_val,
     JSValue     ctor, name;
     const char *s;
     char       *class_name, *text, *path;
-    const char *found;
+    char       *found;
     size_t      len = 0;
     BtaApp     *app;
     BtaTaskJob *job;
@@ -2166,10 +2206,10 @@ static JSValue task_start(JSContext *ctx, JSValueConst this_val,
     class_name = g_strdup(s ? s : "");
     JS_FreeCString(ctx, s);
     JS_FreeValue(ctx, name);
-    JS_FreeValue(ctx, ctor);
 
     app   = bta_current_app();
-    found = app ? task_class_file(app, class_name) : NULL;
+    found = task_file(ctx, app, ctor, class_name);
+    JS_FreeValue(ctx, ctor);
     if (!found) {
         JSValue r = JS_ThrowTypeError(ctx, "Task: cannot find task class '%s'",
                                       class_name);
@@ -2180,10 +2220,12 @@ static JSValue task_start(JSContext *ctx, JSValueConst this_val,
         JSValue r = JS_ThrowTypeError(ctx, "Task: more than one file declares "
                                            "'%s'", class_name);
         g_free(class_name);
+        g_free(found);
         return r;
     }
     text = bta_read_file(found, &len);
     path = g_canonicalize_filename(found, NULL);   /* a module's name */
+    g_free(found);
     if (!text) {
         JSValue r = JS_ThrowTypeError(ctx, "Task: cannot read %s", path);
         g_free(class_name);

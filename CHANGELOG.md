@@ -13,6 +13,13 @@ one-page answer to *what is new since the release I have*.
 - **An answer that arrived while the program was busy is not a `Timeout`**, even if
   the program was busy several times in a row: `Http`, `Network.Reach`, `Socket` and
   `ServerSocket`.
+- **Two classes with one name each keep what is theirs.** A component, form or
+  `Record` takes the `.form` or `.record` beside its own file: with a `Stepper.form`
+  in two folders, one class could come up with the other's form and nothing said.
+  Two `Task` classes of one name run, chosen with `import`; they were refused.
+- **`bintana check` says when a `.form` or `startup` names a class that two files
+  export**, the libraries' included: it does not load. And it no longer asks for an
+  `import` on the line that has it.
 - **A context menu set in `MouseDown` shows its last item.** On a `DrawingArea`, a
   `Label`, an `Image`, an editor or a list it opened 13 pixels short and cut it.
 - **A second run of a `singleInstance` project is not lost on Windows.** Two files

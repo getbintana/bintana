@@ -714,6 +714,22 @@ void bta_modules_explain(JSContext *ctx, const char *path)
     g_free(name);
 }
 
+char *bta_module_rivals(JSContext *ctx, const char *name)
+{
+    ModState *st  = state_of(ctx, false);
+    char     *out = NULL;
+
+    if (!st || !st->owners)
+        return NULL;
+
+    g_mutex_lock(&owners_lock);
+    GPtrArray *owners = g_hash_table_lookup(st->owners, name);
+    if (owners && owners->len > 1)
+        out = owners_text(st, owners);
+    g_mutex_unlock(&owners_lock);
+    return out;
+}
+
 /*
  * The getter every export is reached through.  data[0] is the name, data[1]
  * the namespace of the module that exported it first.
@@ -727,15 +743,7 @@ static JSValue export_get(JSContext *ctx, JSValueConst this_val, int argc,
     if (!name)
         return JS_EXCEPTION;
 
-    ModState   *st        = state_of(ctx, false);
-    GHashTable *t         = st ? st->owners : NULL;
-    char       *ambiguous = NULL;
-
-    g_mutex_lock(&owners_lock);
-    GPtrArray *owners = t ? g_hash_table_lookup(t, name) : NULL;
-    if (owners && owners->len > 1)
-        ambiguous = owners_text(st, owners);
-    g_mutex_unlock(&owners_lock);
+    char *ambiguous = bta_module_rivals(ctx, name);
 
     if (ambiguous) {
         JSValue e = JS_ThrowReferenceError(ctx, "'%s' is exported by %s: choose "

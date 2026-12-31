@@ -6137,11 +6137,11 @@ GLOBAL.Record = class Record {
         return fields;
     }
 
-    /* The class's `.record` file, "" when it is built in code: the runtime's
-     * own index, keyed the way a `.form` is (qualified name, then the bare
+    /* The class's `.record` file, "" when it is built in code: the one
+     * beside the class's own file, then the runtime's index, keyed the way a `.form` is (qualified name, then the bare
      * one), and its own table per thread. */
     static #fileOf(ctor) {
-        return ctor.name ? findRecordFile(ctor.name) : "";
+        return ctor.name ? findRecordFile(ctor.name, ctor) : "";
     }
 
     /*

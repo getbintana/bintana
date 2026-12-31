@@ -54,6 +54,27 @@ before touching it:
   `bta_modules_forget` can run after `JS_FreeRuntime` and nothing in it is a
   `JSValue` the runtime would assert on; the namespace lives in the getter's own
   function data, which the collector owns.
+- **What a class goes with is found beside its own file, never by its name
+  alone** (2026-12-31). An `import` chose the class and nothing else: two
+  modules exporting a `Stepper`, each with its `Stepper.form`, and the class of
+  one came up **with the other's form, in silence**, when that one was nearer
+  the root -- or refused both at one depth; `.record` files the same; and two
+  `Task`s of one name never ran. The engine keeps the file with the bytecode
+  (`Function.prototype.fileName`, a script's too), so `bta_class_source`
+  answers it and `class_file_beside` looks there first. It calls the accessor and
+  does not read the property, which a `static fileName` would shadow. The index by name
+  is what is left for a class written somewhere else, and it leaves out a
+  `.form` or `.record` with a `.js` of its name beside it: that one has an owner,
+  and a class built in code used to take it. A worker takes the class from its
+  module's namespace before the shared names, since a `Job` may import another
+  `Job`.
+- **A name in a file has no `import` to choose with** -- a `.form`'s `type`,
+  `startup`, `Widget.New("X")` -- so two owners there get a sentence of their
+  own (`bta_module_rivals`, in `bta_lookup_global`): give one another name.
+  `bintana check` says it as an error (`Names.rivals`), counting the libraries'
+  exports with the project's (`Names.exporters`), which it did not. A subclass of
+  another name is a way out only for a component built in code: **a class does
+  not inherit its parent's `.form`**, and comes up empty.
 - **`export default` reaches nobody by name** and is skipped when the exports
   are handed out; an `import` is the one way to it. It was refused at load
   until stage 3 gave it that way.

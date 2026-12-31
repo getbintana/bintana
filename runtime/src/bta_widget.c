@@ -11380,7 +11380,7 @@ static JSValue bta_ctor(JSContext *ctx, JSValueConst new_target,
         }
 
         if (*cn) {
-            int rc = bta_form_build(ctx, obj, cn);
+            int rc = bta_form_build(ctx, obj, new_target, cn);
             g_free(cn);
             if (rc < 0) {
                 JS_FreeValue(ctx, obj);
