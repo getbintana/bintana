@@ -6164,6 +6164,16 @@ save will edit `examples/hello` for real.
   so the hook can be tried on Linux: attach, `set $pc=0`, `detach`. **Any gdb command
   that fails ends the script**, gdb lets go and the fault calls it again for ever, so
   `tests/win-crash.gdb` asks everything through `thread apply -s`.
+  **GitHub keeps 4 KB of an annotation and ten of a step**: the first report was one,
+  and the other threads were cut from it, so `tests/win-crash.sh` splits it.
+- **The crash in `welcome`, as far as it is known (2027-01-01).** The report of the
+  third one: `gtk_css_style_snapshot_outline`, called at the end of
+  `gtk_widget_create_render_node`, reads the outline of a style that is no longer
+  one. By the shape of the stack the widget is the page showing in the IDE's
+  `Pages`. No thread was loading an icon then, though GTK starts some eighteen such
+  loads as the window opens. Under Wine no style changed between the two ends of a
+  widget's drawing, in 846 of them. MSYS2 has no symbols for GTK: an address less
+  the library's base, plus `ImageBase`, is found in `objdump -d` of the same build.
 - **Windows editors write UTF-8 BOM and UTF-16, and the loader has to meet
   them.** PowerShell 5.1's `Set-Content -Encoding UTF8`/`Out-File`, Notepad's
   older *Unicode* and Visual Studio all write a BOM; a `project.btp` or `.form` saved that way
@@ -19660,7 +19670,8 @@ and `widgets` only. It stops when the project's `.form` symlinks came out as tex
 there is no `git`, since the suite skips both without a red line, and
 `BTA_TEST_TRACE=1` prints each phase as it starts, so a hang says where. A crash
 says where too: `G_DEBUGGER` has GLib call gdb when a program faults, and
-`tests/win-crash.gdb` writes its stacks, which the run publishes as an annotation.
+`tests/win-crash.gdb` writes its stacks, which `tests/win-crash.sh` publishes as
+annotations of the run.
 
 `liblanguage` is optional at build time, so the jobs that build the runtime keep
 its no-library branch. A **`spell`** job builds PCRE2 10.50 and the pinned

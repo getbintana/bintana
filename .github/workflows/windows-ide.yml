@@ -108,15 +108,8 @@ jobs:
           fi
           ./tests/run.sh ide
 
-      # The stack, as an annotation: this log needs a login and those do not.
-      # A crash is a red run whatever the suite made of it.
+      # As annotations: this log needs a login and those do not. A crash is a red
+      # run whatever the suite made of it.
       - name: Where it crashed
         if: ${{ !cancelled() }}
-        run: |
-          [[ -s build/crash.txt ]] || { echo "nothing crashed"; exit 0; }
-          cat build/crash.txt
-          text=$(grep -v "^\[Thread .* exited" build/crash.txt | head -n 110 | cut -c1-240)
-          text=${text//%/%25}
-          text=${text//$'\r'/%0D}
-          echo "::error title=crash::${text//$'\n'/%0A}"
-          exit 1
+        run: ./tests/win-crash.sh build/crash.txt

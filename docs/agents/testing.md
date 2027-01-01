@@ -682,6 +682,16 @@ save will edit `examples/hello` for real.
   so the hook can be tried on Linux: attach, `set $pc=0`, `detach`. **Any gdb command
   that fails ends the script**, gdb lets go and the fault calls it again for ever, so
   `tests/win-crash.gdb` asks everything through `thread apply -s`.
+  **GitHub keeps 4 KB of an annotation and ten of a step**: the first report was one,
+  and the other threads were cut from it, so `tests/win-crash.sh` splits it.
+- **The crash in `welcome`, as far as it is known (2027-01-01).** The report of the
+  third one: `gtk_css_style_snapshot_outline`, called at the end of
+  `gtk_widget_create_render_node`, reads the outline of a style that is no longer
+  one. By the shape of the stack the widget is the page showing in the IDE's
+  `Pages`. No thread was loading an icon then, though GTK starts some eighteen such
+  loads as the window opens. Under Wine no style changed between the two ends of a
+  widget's drawing, in 846 of them. MSYS2 has no symbols for GTK: an address less
+  the library's base, plus `ImageBase`, is found in `objdump -d` of the same build.
 - **Windows editors write UTF-8 BOM and UTF-16, and the loader has to meet
   them.** PowerShell 5.1's `Set-Content -Encoding UTF8`/`Out-File`, Notepad's
   older *Unicode* and Visual Studio all write a BOM; a `project.btp` or `.form` saved that way
