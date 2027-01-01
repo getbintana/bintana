@@ -18271,6 +18271,10 @@ function* p_git(ide) {
      * suite is not required to have one configured. */
     run("config", "user.email", "suite@bintana");
     run("config", "user.name", "Suite");
+    /* And its own answer about line endings: Git for Windows is installed with
+     * `core.autocrlf` on, and a restored file came back with CRLF where the
+     * assertions below compare the bytes that were committed. */
+    run("config", "core.autocrlf", "false");
 
     File.Save(Path.Join(repo, "project.btp"),
               JSON.stringify({ name: "gitrepo", id: "io.github.getbintana.test.GitRepo",
@@ -21904,8 +21908,10 @@ function* p_control(ide) {
        line(["--control", TMP]), want(TMP, "0"));
     eq("...and so is a .btp", line(["--control", `${TMP}/project.btp`]),
        want(`${TMP}/project.btp`, "0"));
+    /* A Unix path whatever the system: a Unix socket is the only kind there is,
+     * and Windows, which has none here, says so when the port is started. */
     eq("an absolute path that is nothing yet is a socket",
-       line(["--control", `${TMP}-ide.sock`, TMP]), want(TMP, `${TMP}-ide.sock`));
+       line(["--control", "/nowhere/ide.sock", TMP]), want(TMP, "/nowhere/ide.sock"));
 
     const file = ControlPort.tokenFile;
     const kept = File.Exists(file) ? File.Load(file) : null;
