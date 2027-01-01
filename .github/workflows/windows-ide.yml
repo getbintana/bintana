@@ -66,6 +66,7 @@ jobs:
             mingw-w64-ucrt-x86_64-libvterm
             mingw-w64-ucrt-x86_64-tzdata
             mingw-w64-ucrt-x86_64-python
+            mingw-w64-ucrt-x86_64-gdb
 
       # **Both of these are a skip and not a failure in the suite**, so a run
       # without them would be green and have proved nothing. Git for Windows is
@@ -94,4 +95,28 @@ jobs:
           BTA_TEST_TRACE: 1
         run: |
           export PATH="$PATH:/c/Program Files/Git/cmd"
+          # **A crash says where.** Two runs of the first five ended in
+          # `welcome` with 0xC0000005 and nothing else. GLib runs this command
+          # when a program of its own faults, and only then: nothing is slower
+          # until it does, which a run under gdb would be. 260 characters at
+          # most, and gdb by its Windows path, since GLib starts it itself.
+          export MSYS2_ENV_CONV_EXCL=G_DEBUGGER
+          export G_DEBUGGER="$(cygpath -m "$(command -v gdb)") -batch -p %p -ex \"signal-event %e\" -ex \"set logging file $(cygpath -m "$PWD/build/crash.txt")\" -x $(cygpath -m "$PWD/tests/win-crash.gdb")"
+          if (( ${#G_DEBUGGER} >= 260 )); then
+              echo "::error::G_DEBUGGER is ${#G_DEBUGGER} characters, and GLib takes 259"
+              exit 1
+          fi
           ./tests/run.sh ide
+
+      # The stack, as an annotation: this log needs a login and those do not.
+      # A crash is a red run whatever the suite made of it.
+      - name: Where it crashed
+        if: ${{ !cancelled() }}
+        run: |
+          [[ -s build/crash.txt ]] || { echo "nothing crashed"; exit 0; }
+          cat build/crash.txt
+          text=$(grep -v "^\[Thread .* exited" build/crash.txt | head -n 110 | cut -c1-240)
+          text=${text//%/%25}
+          text=${text//$'\r'/%0D}
+          echo "::error title=crash::${text//$'\n'/%0A}"
+          exit 1

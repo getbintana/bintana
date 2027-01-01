@@ -670,7 +670,18 @@ save will edit `examples/hello` for real.
   a file component by component, and the branch's upstream read from porcelain
   v2 (`@{u}` does not survive the MSYS layer).
   CI runs it by hand since 2026-12-31 (`.github/workflows/windows-ide.yml`), with
-  Git for Windows on `PATH`: a gate in `ci.yml` once it is green.
+  Git for Windows on `PATH`: a gate in `ci.yml` once it is green. The whole suite
+  passed there on 2027-01-01, and two runs of the five so far had ended in `welcome`
+  with `0xC0000005`, the same commit passing and crashing. Not reproduced under
+  Wine 11.20 with the 0.5.0 package (the same GTK 4.24.2): some forty runs, three
+  renderers, two cores, heap checking.
+- **A Windows crash is read with GLib's own hook.** `G_DEBUGGER` holds a command GLib
+  runs from its exception handler, `%p` the process and `%e` an event to signal, 259
+  characters at most; the program runs at full speed until it faults, where gdb from
+  the start is slow enough to hide a race. Wine runs the package and MSYS2's gdb both,
+  so the hook can be tried on Linux: attach, `set $pc=0`, `detach`. **Any gdb command
+  that fails ends the script**, gdb lets go and the fault calls it again for ever, so
+  `tests/win-crash.gdb` asks everything through `thread apply -s`.
 - **Windows editors write UTF-8 BOM and UTF-16, and the loader has to meet
   them.** PowerShell 5.1's `Set-Content -Encoding UTF8`/`Out-File`, Notepad's
   older *Unicode* and Visual Studio all write a BOM; a `project.btp` or `.form` saved that way
