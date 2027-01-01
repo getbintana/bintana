@@ -6,6 +6,8 @@ one-page answer to *what is new since the release I have*.
 
 ## Unreleased
 
+- **The IDE's project panel can be widened on a small screen.** In a window about 1000 px
+  wide it stopped at 174 px.
 - **`GotoLine`, `Select` and `Append` on an editor made a moment ago show what they
   were asked for.** A `TextEditor` mostly stayed at its first line, and a log filled
   before it was shown always did. One whose text was set before it was shown could

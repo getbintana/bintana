@@ -21099,6 +21099,19 @@ function* p_session(ide) {
     eq("the window asks for the size it was left at", ide.Width, 1200);
     eq("and the height", ide.Height, 800);
 
+    /* Two places the console's divider can really be on this screen: as far
+     * down as it goes, up to 30 px, and somewhere above. 1200 x 800 is asked
+     * for and not given on a small one, and there the console may be at its
+     * minimum height already. */
+    ide.RightSplit.Position = console_;
+    yield* settled(ide);
+    const reach = ide.RightSplit.Position;
+    ide.RightSplit.Position = reach - 30;
+    yield* settled(ide);
+    const above = ide.RightSplit.Position;
+    check("the console's divider has somewhere to go", above < reach,
+          `${reach} -> ${above}`);
+
     /*
      * The dividers, put back where they were -- and with two names in the same
      * file that are not dividers at all. **The list is read in one direction**:
@@ -21107,17 +21120,17 @@ function* p_session(ide) {
      * the two real ones are restored around them.
      */
     ide.Split1.Position      = home;
-    ide.RightSplit.Position = wasConsole;
     yield* settled(ide);
     eq("moved away", ide.Split1.Position, home);
+    eq("...and the one under it", ide.RightSplit.Position, above);
 
     Settings.Set("session.window",
-                 { dividers: { Split1: home + 40, RightSplit: console_,
+                 { dividers: { Split1: home + 40, RightSplit: reach,
                                Tabs: 3, FileTree: 7 } });
     ide.session.restoreWindow();
     yield* settled(ide);
     eq("a divider is put back where it was left", ide.Split1.Position, home + 40);
-    eq("...and so is the one under it", ide.RightSplit.Position, console_);
+    eq("...and so is the one under it", ide.RightSplit.Position, reach);
 
     /*
      * The project panel, folded to its strip.  What goes is the content and

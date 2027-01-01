@@ -1816,9 +1816,7 @@
                   "properties": {
                     "Arrangement": "Vertical",
                     "Grows": "Start",
-                    "Height": 648,
-                    "Position": 463,
-                    "Width": 839
+                    "Position": 463
                   },
                   "children": [
                     {
