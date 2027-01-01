@@ -22540,6 +22540,10 @@ function* p_agentform(ide) {
         check("...and one that only reads is not",
               !new Regex("Agent: [0-9:]+ IDE state").IsMatch(output()));
 
+        /* The same listener through every change of token below: closing it to
+         * take the number again is what Windows refused, and the port was lost. */
+        const listener = ide.controlPort.mcp;
+
         dlg.BtnAgentNewToken.Emit("Click");
         check("a new token asks first", dlg.confirm instanceof ConfirmForm);
         if (dlg.confirm) dlg.confirm.BtnYes.Emit("Click");
@@ -22552,8 +22556,8 @@ function* p_agentform(ide) {
         r = yield* controlPost(url, state, as(fresh));
         eq("...and the new one let in", r.Status, 200);
 
-        /* No token: for a client that cannot send a header. The port starts
-         * again on its number with the new rule, a client is let in with no
+        /* No token: for a client that cannot send a header. The open port
+         * takes the new rule as it is, a client is let in with no
          * Authorization, and a web page is still refused. */
         check("a token is required unless the person says otherwise",
               dlg.ChkAgentToken.Active && ControlPort.requireToken);
@@ -22572,6 +22576,8 @@ function* p_agentform(ide) {
         dlg.ChkAgentToken.Active = true;
         r = yield* controlPost(url, state, { Accept: "application/json" });
         eq("ticking it again refuses a client with no token at once", r.Status, 401);
+        check("...and no change of token closed the port",
+              ide.controlPort !== null && ide.controlPort.mcp === listener);
 
         dlg.ChkAgent.Active = false;
         check("unticking closes the port", ide.controlPort === null &&

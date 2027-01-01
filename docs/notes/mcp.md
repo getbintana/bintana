@@ -118,7 +118,8 @@ would be a runtime verb; nothing here needs one today.
 
 `tests/headless/projects/mcp` is the library's test, a server in the same
 process asked over `Http.Post`: `initialize`, `tools/list`, a tool, a refusal,
-a notification, a batch, a wrong token, the SSE fallback; held calls (answered
+a notification, a batch, a wrong token, the token changed while it listens, the
+SSE fallback; held calls (answered
 late, failed late, past their time with the late `Answer` saying `false`,
 answered before the handler returned, `Answer` without `Hold` refused, a batch
 waiting for one); the schema refusing seven ways and a call that fits running
@@ -177,12 +178,14 @@ text in the client's configuration anyway.
   a door a click left open last week is not a decision made today;
 - the address and the token, each with a Copy button, and the client's
   configuration ready to paste;
-- **New token...** asks, replaces the file and, if the port is open, starts it
-  again on the same port with the new token: a client holding the old one is
-  refused from the next request (`ControlPort.renewToken`);
+- **New token...** asks, replaces the file and, if the port is open, gives it the
+  new token (`ControlPort.renewToken`, `McpServer.Token`): a client holding the
+  old one is refused from the next request. **The port is not closed for it**:
+  it used to be, to listen again on the same number, and on Windows CI that
+  number was refused as already in use (2027-01-01), so the port was lost;
 - **"Require a token"** can be unticked, for a client that cannot send a
   header (remembered as `control.token`, read at every start so `--control`
-  follows it too). The port starts again on its number with no token; any
+  follows it too). The open port takes that at once, with no token; any
   program on this computer can then drive the IDE, the window says so in those
   words, and a web page still cannot. On unless unticked: the IDE writes code
   that is then run;

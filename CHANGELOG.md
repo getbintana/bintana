@@ -6,6 +6,10 @@ one-page answer to *what is new since the release I have*.
 
 ## Unreleased
 
+- **`McpServer.Token` can be changed while the server listens.** The old token is
+  refused from the next request, with the port and the calls being answered left as they
+  are. In the IDE, *New token* and *Require a token* no longer close the port and open it
+  again, which on Windows could lose it.
 - **The IDE's project panel can be widened on a small screen.** In a window about 1000 px
   wide it stopped at 174 px.
 - **`GotoLine`, `Select` and `Append` on an editor made a moment ago show what they

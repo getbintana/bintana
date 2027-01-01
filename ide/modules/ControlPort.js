@@ -74,12 +74,11 @@ export class ControlPort {
         /* The token is asked for unless the person turned it off
            (`requireToken`): then the boundary is loopback and the Origin and
            Host checks, which keep a web page out either way. */
-        const token  = ControlPort.requireToken ? this.token() : "";
-        this.secret  = token;
+        this.secret  = ControlPort.requireToken ? this.token() : "";
         const server = new McpServer({
             Name: "bintana-ide",
             Version: "0.1",
-            Token: token,
+            Token: this.secret,
             Instructions:
                 "This is a running Bintana IDE, with a person at it. " +
                 "ide_state shows the project, the tabs and the form in the " +
@@ -101,13 +100,31 @@ export class ControlPort {
 
         this.mcp     = server;
         this.address = server.Start(target);
-        this.ide.log(token
-            ? `Control: ${this.address}\n` +
-              `Control: send "Authorization: Bearer ${token}" ` +
-              `(kept in ${ControlPort.tokenFile})\n`
-            : `Control: ${this.address}\n` +
-              Locale.Text("Control: no token -- any program on this computer can drive this IDE; a web page still cannot\n"));
+        this.ide.log(`Control: ${this.address}\n`);
+        this.announceToken();
         return this.address;
+    }
+
+    /* What a client has to send, in the log. */
+    announceToken() {
+        this.ide.log(this.secret
+            ? `Control: send "Authorization: Bearer ${this.secret}" ` +
+              `(kept in ${ControlPort.tokenFile})\n`
+            : Locale.Text("Control: no token -- any program on this computer can drive this IDE; a web page still cannot\n"));
+    }
+
+    /*
+     * The token as the file and `requireToken` have it now, on a port that is
+     * open: a client holding another is refused from its next request. **The
+     * port is not closed for it.** Closing it and listening again on the same
+     * number is a moment when the number can be refused -- Windows answered
+     * "already in use" -- and then asking for a new token closed the port.
+     */
+    applyToken() {
+        if (!this.mcp) return;
+        this.secret    = ControlPort.requireToken ? this.token() : "";
+        this.mcp.Token = this.secret;
+        this.announceToken();
     }
 
     /*
@@ -159,15 +176,6 @@ export class ControlPort {
         return { project: project, control: control };
     }
 
-    /* The port the server listens on, as `start` takes it again: the number
-       the system gave for `0`, or the socket path. `""` when it is closed. */
-    get port() {
-        const at = this.address;
-        if (!at) return "";
-        return at.startsWith("unix:") ? at.slice(5)
-            : at.slice(at.lastIndexOf(":") + 1, at.lastIndexOf("/"));
-    }
-
     /*
      * Whether a client must send the token: `true` unless the person turned
      * it off in Agent access. Remembered, like the port number, because it is
@@ -191,19 +199,16 @@ export class ControlPort {
     }
 
     /*
-     * A new token, and the old one revoked: the file is replaced, and a
-     * running port is started again on the port it had -- the server takes its
-     * token when it is made -- so a client holding the old token is refused
-     * from the next request on. Answers the new token.
+     * A new token, and the old one revoked: the file is replaced, and an open
+     * port takes it at once (`applyToken`), so a client holding the old token
+     * is refused from the next request on. Answers the new token.
      */
     renewToken() {
         const file = ControlPort.tokenFile;
         if (File.Exists(file)) File.Delete(file);
-        if (!this.address) return this.token();
-        const port = this.port;
-        this.stop();
-        this.start(port);
-        return this.token();
+        const made = this.token();
+        this.applyToken();
+        return made;
     }
 
     /*

@@ -27552,6 +27552,15 @@
               "Native": false
             },
             {
+              "Name": "Token",
+              "Kind": "Property",
+              "Params": -1,
+              "Signature": "",
+              "Returns": "",
+              "Doc": "The token every request must carry in `Authorization: Bearer <token>`, or it is `401`; `\"\"` for an open loopback. It can be changed while the server listens: it is compared on every request, so a client holding the old one is refused from its next, and the port and a call already being answered stay as they are. Anything that is not a string is refused, rather than read as no token.",
+              "Native": false
+            },
+            {
               "Name": "Tool",
               "Kind": "Method",
               "Params": 4,

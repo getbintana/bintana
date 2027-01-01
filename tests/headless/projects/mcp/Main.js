@@ -249,6 +249,30 @@ function Main() {
             go();
         }));
 
+    /* The token changed while the server listens: the old one is refused from
+       the next request, the new one let in, and what is not text changes
+       nothing -- `undefined` read as no token would open the server. */
+    steps.push((go) => {
+        server.Token = "second-token";
+        post({ jsonrpc: "2.0", id: 60, method: "ping" }, HEADERS, (r) => {
+            check(r.Status === 401, "a token changed while listening refuses the old one");
+            go();
+        });
+    });
+    steps.push((go) => {
+        let said = "";
+        try { server.Token = undefined; } catch (e) { said = e.message; }
+        check(said.includes("takes a string") && server.Token === "second-token",
+              "a token that is not text is refused and changes nothing");
+        post({ jsonrpc: "2.0", id: 61, method: "ping" },
+            { Authorization: "Bearer second-token", Accept: "application/json" }, (r) => {
+                check(r.Status === 200 && server.Url === url,
+                      "...and the new one is let in, at the same address");
+                server.Token = TOKEN;
+                go();
+            });
+    });
+
     steps.push((go) => post({ jsonrpc: "2.0", id: 7, method: "ping" },
         { Authorization: `Bearer ${TOKEN}`, Accept: "text/event-stream" }, (r) => {
             const text = r.Body.ToText();

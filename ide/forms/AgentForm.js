@@ -107,14 +107,12 @@ export class AgentForm extends Form {
         this.fill();
     }
 
-    /* Whether a client must send the token. Remembered, and applied at once:
-     * an open port starts again on the same port with the new rule, so a
-     * client is refused (or let in) from its next request. */
+    /* Whether a client must send the token. Remembered, and applied at once to
+     * an open port, so a client is refused (or let in) from its next request. */
     ChkAgentToken_Click() {
         if (this.filling) return;
         ControlPort.requireToken = ChkAgentToken.Active;
-        const port = this.ide.controlPort;
-        if (port && port.address) this.ide.startControl(port.port);
+        if (this.ide.controlPort) this.ide.controlPort.applyToken();
         this.fill();
     }
 
