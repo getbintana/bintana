@@ -67,6 +67,32 @@ jobs:
             mingw-w64-ucrt-x86_64-python
             mingw-w64-ucrt-x86_64-gdb
 
+      # **The crash was last seen with these**, on 2027-01-01 at 14:05 UTC, and
+      # not in the nine runs after it, with the same code and the same GTK. What
+      # that run had installed is in `tests/win-crash-packages.txt`, and anything
+      # that still differs is said.
+      - name: The packages of the run that crashed
+        run: |
+          at=https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64
+          mingw=14.0.0.r861.g1ab7bf398-1
+          packages=()
+          for p in headers-$mingw crt-$mingw libwinpthread-$mingw winpthreads-$mingw \
+                   libpng-1.6.59-2 librsvg-2.63.5-1 ggml-1.3.0-1; do
+              packages+=("$at-$p-any.pkg.tar.zst")
+          done
+          pacman -U --noconfirm "${packages[@]}"
+          pacman -Q | grep '^mingw-w64-ucrt-x86_64-' | LC_ALL=C sort > now.txt
+          tr -d '\r' < tests/win-crash-packages.txt | LC_ALL=C sort > then.txt
+          for p in libwinpthread crt libpng; do
+              grep -qxF "$(grep "^mingw-w64-ucrt-x86_64-$p " then.txt)" now.txt || {
+                  echo "::error::$p is not the version of the run that crashed"
+                  exit 1
+              }
+          done
+          other=$({ LC_ALL=C comm -23 then.txt now.txt | sed 's/^/then /'; LC_ALL=C comm -13 then.txt now.txt | sed 's/^/now /'; } | sed 's/mingw-w64-ucrt-x86_64-//' | sort -k2 | head -60) || true
+          echo "::notice title=packages::$(wc -l < now.txt) installed; other than in the run that crashed:%0A${other//$'\n'/%0A}"
+          rm now.txt then.txt
+
       # **Both of these are a skip and not a failure in the suite**, so a run
       # without them would be green and have proved nothing. Git for Windows is
       # the git an IDE user has; MSYS2's answers paths as `/d/...`.
