@@ -1,7 +1,7 @@
 # **This branch is an experiment and is not merged**: one pass of the IDE's suite
-# up to `welcome`, where it crashes some of the time, with Windows' page heap on.
-# Memory that was freed is then not there to be read, so the fault comes at once,
-# and cdb's `!ext.heap -p -a` says who freed it. On `main` this file is the whole suite.
+# up to `welcome`, where it crashes some of the time, with Windows' page heap on
+# and `tests/win-freelog.c` loaded. Page heap makes touching freed memory fault at
+# once; the library says who had freed it. On `main` this file is the whole suite.
 name: IDE on Windows
 
 on:
@@ -79,9 +79,9 @@ jobs:
           export PATH="$PATH:/c/Program Files/Git/cmd"
           command -v git && git --version
 
-      # cdb, which reads what page heap keeps and gdb does not, and gflags: one
-      # package of the Windows SDK, unpacked and not installed.
-      - name: The debugger, and page heap for our programs
+      # gflags, from the debuggers' package of the Windows SDK, unpacked and not
+      # installed: it is who writes the two values of page heap.
+      - name: Page heap for our programs
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -91,44 +91,33 @@ jobs:
           if ($sum -ne 'dd96ddde9460b4579e83992157e7aa2b11e8d916577e68ebbc000ef75adf9b56') { throw "dbg.msi is another file: $sum" }
           $p = Start-Process msiexec -Wait -PassThru -ArgumentList '/a C:\dbg.msi /qn TARGETDIR=C:\dbg'
           if ($p.ExitCode) { throw "msiexec: $($p.ExitCode)" }
-          Move-Item 'C:\dbg\Windows Kits\10\Debuggers\x64' C:\cdb
-          New-Item C:\cdb\symsrv.yes -ItemType File -Force | Out-Null
-          foreach ($exe in 'heap-probe.exe', 'bintana-gui.exe', 'bintana.exe') {
-              Start-Process C:\cdb\gflags.exe -Wait -ArgumentList "/p /enable $exe /full"
+          foreach ($exe in 'heap-probe.exe', 'bintana-gui.exe') {
+              Start-Process 'C:\dbg\Windows Kits\10\Debuggers\x64\gflags.exe' -Wait -ArgumentList "/p /enable $exe /full"
               reg query "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\$exe"
               if ($LASTEXITCODE) { throw "page heap is not on for $exe" }
           }
 
-      # **Before the long build: a known use after free has to be caught and its
-      # culprit named**, or a green run below says nothing. Two ways of starting
-      # cdb, since neither could be tried under Wine; the one that works is kept.
+      # **Before the long build: a known use after free has to fault and its
+      # culprit be named**, or a green run below says nothing.
       - name: Does it name who freed a block
         run: |
-          mkdir -p build
-          gcc -g -O0 tests/win-heap.c -o build/heap-probe.exe $(pkg-config --cflags --libs glib-2.0)
-          { echo g; cat tests/win-heap.cdb; } > build/after-go.cdb
+          mkdir -p build/freelog
+          gcc -O1 -Wall -shared tests/win-freelog.c -o build/freelog/freelog.dll
+          gcc -g -O1 -fno-optimize-sibling-calls tests/win-heap.c -o build/heap-probe.exe $(pkg-config --cflags --libs gio-2.0)
           here=$(cygpath -m "$PWD")
-          export MSYS2_ENV_CONV_EXCL=G_DEBUGGER
-          for way in "-g|tests/win-heap.cdb" "|build/after-go.cdb"; do
-              rm -f build/probe.txt
-              start="C:/cdb/cdb.exe ${way%%|*} -p %p -e %e"
-              script="-cf $here/${way#*|}"
-              rc=0
-              G_DEBUGGER="$start -logo $here/build/probe.txt $script" timeout 180 ./build/heap-probe.exe || rc=$?
-              echo "== [$way] ended with $rc"
-              cat build/probe.txt || true
-              if grep -A12 'free-ed allocation' build/probe.txt | grep -qE 'g_free|heap_probe'; then
-                  printf '%s -logo %s/build/crash.txt %s' "$start" "$here" "$script" > build/hook.txt
-                  echo "::notice title=probe::page heap and cdb name who freed a block, with [$way]"
-                  exit 0
-              fi
-              taskkill //F //IM cdb.exe //IM heap-probe.exe || true
-              sed -n '/^-- the fault --/,$p' build/probe.txt | grep -vE '^0:[0-9]+> ' > build/short.txt || true
-              ./tests/win-crash.sh build/short.txt > build/said.txt || true
-              grep '^::error' build/said.txt | head -4 || true
-          done
-          echo "::error::cdb did not say who freed a block known to be freed"
-          exit 1
+          export MSYS2_ENV_CONV_EXCL="G_DEBUGGER;GIO_EXTRA_MODULES;BTA_FREELOG"
+          export GIO_EXTRA_MODULES=$here/build/freelog BTA_FREELOG=$here/build/probe-free.txt
+          export G_DEBUGGER="$(cygpath -m "$(command -v gdb)") -batch -p %p -ex \"signal-event %e\" -ex \"set logging file $here/build/probe.txt\" -x $here/tests/win-crash.gdb"
+          rc=0
+          timeout 180 ./build/heap-probe.exe || rc=$?
+          echo "ended with $rc"
+          cat build/probe-free.txt build/probe.txt || true
+          if grep -A8 'of a block of 400 freed' build/probe-free.txt | grep -q 'heap-probe.exe+' && [[ -s build/probe.txt ]]; then
+              echo "::notice title=probe::a use after free faults, and who freed the block is named"
+          else
+              { echo "ended with $rc"; cat build/probe-free.txt build/probe.txt || true; } > build/said.txt 2>&1
+              ./tests/win-crash.sh build/said.txt
+          fi
 
       - name: Build
         run: |
@@ -145,8 +134,10 @@ jobs:
           BTA_TEST_TRACE: 1
         run: |
           export PATH="$PATH:/c/Program Files/Git/cmd"
-          export MSYS2_ENV_CONV_EXCL=G_DEBUGGER
-          export G_DEBUGGER="$(cat build/hook.txt)"
+          here=$(cygpath -m "$PWD")
+          export MSYS2_ENV_CONV_EXCL="G_DEBUGGER;GIO_EXTRA_MODULES;BTA_FREELOG"
+          export GIO_EXTRA_MODULES=$here/build/freelog BTA_FREELOG=$here/build/free.txt
+          export G_DEBUGGER="$(cygpath -m "$(command -v gdb)") -batch -p %p -ex \"signal-event %e\" -ex \"set logging file $here/build/crash.txt\" -x $here/tests/win-crash.gdb"
           # Page heap stops with a breakpoint for a block freed twice or written
           # past its end, and the heap with 0xC0000374.
           export G_VEH_CATCH=0x80000003,0xC0000374
@@ -156,32 +147,26 @@ jobs:
           fi
           ./tests/run.sh ide welcome
 
-      # cdb has no names for what is ours and not exported: our own addresses,
-      # wherever the report has them, in lines of the source.
-      - name: Where it crashed
+      # Each in a step of its own, since a step has ten annotations. Our own
+      # addresses in lines of the source first, where there are any.
+      - name: Who had freed it
         if: ${{ !cancelled() && steps.suite.outcome != 'skipped' }}
         run: |
-          report=build/crash.txt
-          if [[ -s $report ]]; then
-              # What cdb says as it starts is long, and an annotation is not.
-              tr -d '\r`' < "$report" | sed -n '/^-- the fault --/,$p' | grep -vE '^0:[0-9]+> ' > build/plain.txt || true
-              [[ -s build/plain.txt ]] || tr -d '\r`' < "$report" > build/plain.txt
-              cat "$report"
-              read -r low high < <(awk '$3 == "bintana_gui" { print $1, $2; exit }' build/plain.txt) || true
-              if [[ -n ${low:-} ]]; then
-                  image=$(objdump -p build/bintana-gui.exe | awk '/^ImageBase/ { print $2 }')
-                  {
-                      echo "-- our own addresses --"
-                      grep -oE '\b0000[0-9a-f]{12}\b' build/plain.txt | awk '!seen[$0]++' | while read -r a; do
-                          if (( 16#$a > 16#$low && 16#$a < 16#$high )); then
-                              printf '%s ' "$a"
-                              addr2line -fpse build/bintana-gui.exe "$(printf '0x%x' $(( 16#$a - 16#$low + 16#$image )))"
-                          fi
-                      done
-                  } > build/ours.txt
-                  cat build/ours.txt build/plain.txt > "$report"
-              fi
-          else
+          if [[ ! -s build/free.txt ]]; then
               echo "::notice title=page heap::nothing touched freed memory in this pass"
+              exit 0
           fi
-          ./tests/win-crash.sh "$report"
+          cat build/free.txt
+          image=$(objdump -p build/bintana-gui.exe | awk '/^ImageBase/ { print $2 }')
+          {
+              tr -d '\r' < build/free.txt | grep -oE 'bintana-gui\.exe\+0x[0-9a-f]+' | awk '!seen[$0]++' | while IFS=+ read -r _ at; do
+                  printf '+%s ' "$at"
+                  addr2line -fpse build/bintana-gui.exe "$(printf '0x%x' $(( 16#$image + at )))"
+              done || true
+              tr -d '\r' < build/free.txt | grep -v 'in no block freed lately'
+          } > build/who.txt
+          ./tests/win-crash.sh build/who.txt
+
+      - name: Where it crashed
+        if: ${{ !cancelled() && steps.suite.outcome != 'skipped' }}
+        run: ./tests/win-crash.sh build/crash.txt
