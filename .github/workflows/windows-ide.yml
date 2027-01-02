@@ -1,7 +1,9 @@
-# **This branch is an experiment and is not merged**: one pass of the IDE's suite
-# up to `welcome`, where it crashes some of the time, with Windows' page heap on
-# and `tests/win-freelog.c` loaded. Page heap makes touching freed memory fault at
-# once; the library says who had freed it. On `main` this file is the whole suite.
+# **This branch is an experiment and is not merged**: the IDE's suite up to
+# `welcome`, where it crashes some of the time, with `tests/win-freelog.c` saying
+# who had freed what the crash touched. Two passes: one at the program's own
+# speed, which is when it crashes, and first, as on `main`, with nothing cached by
+# an earlier one; and one with Windows' page heap, where touching freed memory
+# faults at once and everything is slower. On `main` this file is the whole suite.
 name: IDE on Windows
 
 on:
@@ -81,7 +83,7 @@ jobs:
 
       # gflags, from the debuggers' package of the Windows SDK, unpacked and not
       # installed: it is who writes the two values of page heap.
-      - name: Page heap for our programs
+      - name: Page heap for the probe
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -91,11 +93,10 @@ jobs:
           if ($sum -ne 'dd96ddde9460b4579e83992157e7aa2b11e8d916577e68ebbc000ef75adf9b56') { throw "dbg.msi is another file: $sum" }
           $p = Start-Process msiexec -Wait -PassThru -ArgumentList '/a C:\dbg.msi /qn TARGETDIR=C:\dbg'
           if ($p.ExitCode) { throw "msiexec: $($p.ExitCode)" }
-          foreach ($exe in 'heap-probe.exe', 'bintana-gui.exe') {
-              Start-Process 'C:\dbg\Windows Kits\10\Debuggers\x64\gflags.exe' -Wait -ArgumentList "/p /enable $exe /full"
-              reg query "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\$exe"
-              if ($LASTEXITCODE) { throw "page heap is not on for $exe" }
-          }
+          Move-Item 'C:\dbg\Windows Kits\10\Debuggers\x64' C:\cdb
+          Start-Process C:\cdb\gflags.exe -Wait -ArgumentList '/p /enable heap-probe.exe /full'
+          reg query 'HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\heap-probe.exe'
+          if ($LASTEXITCODE) { throw 'page heap is not on for heap-probe.exe' }
 
       # **Before the long build: a known use after free has to fault and its
       # culprit be named**, or a green run below says nothing.
@@ -112,6 +113,7 @@ jobs:
           timeout 180 ./build/heap-probe.exe || rc=$?
           echo "ended with $rc"
           cat build/probe-free.txt build/probe.txt || true
+          echo                    # gdb may end in the middle of a line
           if grep -A8 'of a block of 400 freed' build/probe-free.txt | grep -q 'heap-probe.exe+' && [[ -s build/probe.txt ]]; then
               echo "::notice title=probe::a use after free faults, and who freed the block is named"
           else
@@ -124,11 +126,49 @@ jobs:
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
           cmake --build build -j"$(nproc)"
 
-      - name: The IDE suite up to welcome, with page heap
-        id: suite
+      - name: Up to welcome, at its own speed
+        id: own
         env:
           BINTANA: ./build/bintana.exe
-          TIMEOUT: 1200
+          TIMEOUT: 900
+          BTA_TEST_SLOW: 2
+          BTA_TEST_TRACE: 1
+        run: |
+          export PATH="$PATH:/c/Program Files/Git/cmd"
+          here=$(cygpath -m "$PWD")
+          export MSYS2_ENV_CONV_EXCL="G_DEBUGGER;GIO_EXTRA_MODULES;BTA_FREELOG"
+          export GIO_EXTRA_MODULES=$here/build/freelog BTA_FREELOG=$here/build/own-speed-free.txt
+          export G_DEBUGGER="$(cygpath -m "$(command -v gdb)") -batch -p %p -ex \"signal-event %e\" -ex \"set logging file $here/build/own-speed-crash.txt\" -x $here/tests/win-crash.gdb"
+          if (( ${#G_DEBUGGER} >= 260 )); then
+              echo "::error::G_DEBUGGER is ${#G_DEBUGGER} characters, and GLib takes 259"
+              exit 1
+          fi
+          ./tests/run.sh ide welcome
+
+      # Each report in a step of its own, since a step has ten annotations.
+      - name: Who had freed it (own-speed)
+        if: ${{ !cancelled() && steps.own.outcome != 'skipped' }}
+        run: ./tests/win-who.sh build/own-speed-free.txt "own-speed"
+
+      - name: Where it crashed (own-speed)
+        if: ${{ !cancelled() && steps.own.outcome != 'skipped' }}
+        run: ./tests/win-crash.sh build/own-speed-crash.txt
+
+      - name: Page heap for the IDE
+        id: heap
+        if: ${{ !cancelled() && steps.own.outcome != 'skipped' }}
+        shell: pwsh
+        run: |
+          Start-Process C:\cdb\gflags.exe -Wait -ArgumentList '/p /enable bintana-gui.exe /full'
+          reg query 'HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\bintana-gui.exe'
+          if ($LASTEXITCODE) { throw 'page heap is not on for bintana-gui.exe' }
+
+      - name: Up to welcome, with page heap
+        id: paged
+        if: ${{ !cancelled() && steps.heap.outcome == 'success' }}
+        env:
+          BINTANA: ./build/bintana.exe
+          TIMEOUT: 900
           # Every allocation is a page of its own: slower, and the waits with it.
           BTA_TEST_SLOW: 10
           BTA_TEST_TRACE: 1
@@ -136,8 +176,8 @@ jobs:
           export PATH="$PATH:/c/Program Files/Git/cmd"
           here=$(cygpath -m "$PWD")
           export MSYS2_ENV_CONV_EXCL="G_DEBUGGER;GIO_EXTRA_MODULES;BTA_FREELOG"
-          export GIO_EXTRA_MODULES=$here/build/freelog BTA_FREELOG=$here/build/free.txt
-          export G_DEBUGGER="$(cygpath -m "$(command -v gdb)") -batch -p %p -ex \"signal-event %e\" -ex \"set logging file $here/build/crash.txt\" -x $here/tests/win-crash.gdb"
+          export GIO_EXTRA_MODULES=$here/build/freelog BTA_FREELOG=$here/build/page-heap-free.txt
+          export G_DEBUGGER="$(cygpath -m "$(command -v gdb)") -batch -p %p -ex \"signal-event %e\" -ex \"set logging file $here/build/page-heap-crash.txt\" -x $here/tests/win-crash.gdb"
           # Page heap stops with a breakpoint for a block freed twice or written
           # past its end, and the heap with 0xC0000374.
           export G_VEH_CATCH=0x80000003,0xC0000374
@@ -147,26 +187,11 @@ jobs:
           fi
           ./tests/run.sh ide welcome
 
-      # Each in a step of its own, since a step has ten annotations. Our own
-      # addresses in lines of the source first, where there are any.
-      - name: Who had freed it
-        if: ${{ !cancelled() && steps.suite.outcome != 'skipped' }}
-        run: |
-          if [[ ! -s build/free.txt ]]; then
-              echo "::notice title=page heap::nothing touched freed memory in this pass"
-              exit 0
-          fi
-          cat build/free.txt
-          image=$(objdump -p build/bintana-gui.exe | awk '/^ImageBase/ { print $2 }')
-          {
-              tr -d '\r' < build/free.txt | grep -oE 'bintana-gui\.exe\+0x[0-9a-f]+' | awk '!seen[$0]++' | while IFS=+ read -r _ at; do
-                  printf '+%s ' "$at"
-                  addr2line -fpse build/bintana-gui.exe "$(printf '0x%x' $(( 16#$image + at )))"
-              done || true
-              tr -d '\r' < build/free.txt | grep -v 'in no block freed lately'
-          } > build/who.txt
-          ./tests/win-crash.sh build/who.txt
+      # Each report in a step of its own, since a step has ten annotations.
+      - name: Who had freed it (page-heap)
+        if: ${{ !cancelled() && steps.paged.outcome != 'skipped' }}
+        run: ./tests/win-who.sh build/page-heap-free.txt "page-heap"
 
-      - name: Where it crashed
-        if: ${{ !cancelled() && steps.suite.outcome != 'skipped' }}
-        run: ./tests/win-crash.sh build/crash.txt
+      - name: Where it crashed (page-heap)
+        if: ${{ !cancelled() && steps.paged.outcome != 'skipped' }}
+        run: ./tests/win-crash.sh build/page-heap-crash.txt

@@ -8,7 +8,8 @@ set -euo pipefail
 
 report=${1:?usage: win-crash.sh <report>}
 [[ -s $report ]] || { echo "nothing crashed"; exit 0; }
-cat "$report"
+# A report may end in the middle of a line, and a command is one of its own.
+cat "$report"; echo
 
 tr -d '\r' < "$report" | LC_ALL=C awk '
     /^\[Thread .* exited/ || /^error return / || /^$/ { next }
