@@ -6,7 +6,11 @@
 # faults at once and everything is slower. On `main` this file is the whole suite.
 name: IDE on Windows
 
+# It runs when the branch is pushed: a run by hand needs this file on `main`, and
+# it is not there any more. *Re-run all jobs* repeats one.
 on:
+  push:
+    branches: [windows-page-heap]
   workflow_dispatch:
 
 permissions:
