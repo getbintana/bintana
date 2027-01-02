@@ -1,0 +1,35 @@
+.sympath srv*C:\sym*https://msdl.microsoft.com/download/symbols
+.reload /f ntdll.dll
+.echo -- the fault --
+.lastevent
+.exr -1
+r
+u @rip L4
+kn 40
+.echo -- whose memory: rdi, and then the other registers --
+!heap -p -a @rdi
+!heap -p -a @rsi
+!heap -p -a @rax
+!heap -p -a @rcx
+!heap -p -a @rdx
+!heap -p -a @rbx
+!heap -p -a @rbp
+!heap -p -a @r8
+!heap -p -a @r9
+!heap -p -a @r10
+!heap -p -a @r11
+!heap -p -a @r12
+!heap -p -a @r13
+!heap -p -a @r14
+!heap -p -a @r15
+.echo -- where the libraries are --
+lm m bintana*
+lm m heap_probe*
+lm m libgtk*
+lm m libgobject*
+lm m libglib*
+lm m libgio*
+.echo -- every thread --
+~*kn 12
+.echo -- end --
+q
