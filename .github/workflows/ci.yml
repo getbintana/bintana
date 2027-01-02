@@ -1001,7 +1001,7 @@ jobs:
   # 2026-12-24**: as diagnostics they hid a hang for a week behind a green job
   # (docs/agents/testing.md). `Terminal` is ConPTY and libvterm there. The IDE
   # is started once, in `windows-package`, and left to a timeout as a
-  # diagnostic; its suite is `windows-ide.yml`, by hand.
+  # diagnostic; its suite is a job of its own, `windows-ide`.
   #
   # The packages are MSYS2's UCRT64 ones, which is the toolchain the plan named:
   # MinGW-w64 with the UCRT C runtime, and GTK4 from the same ecosystem. **Never
@@ -1114,6 +1114,88 @@ jobs:
           BTA_TEST_TRACE: 1
         run: ./tests/run.sh widgets
 
+  # The IDE's own suite, beside `windows` and not inside it: it takes as long as
+  # everything there. A gate since 2027-01-02, and by hand before that, until it
+  # was green run after run (docs/agents/testing.md).
+  windows-ide:
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')))
+    runs-on: windows-latest
+    # The suite's own TIMEOUT below comes first, and is the one that says where
+    # it stopped.
+    timeout-minutes: 75
+
+    defaults:
+      run:
+        shell: msys2 {0}
+
+    steps:
+      # The project's `.form` files are symlinks to the IDE's. Git writes them as
+      # text where it is not told otherwise, and `tests/run.sh` then skips the
+      # project.
+      - name: Check symlinks out as symlinks
+        shell: bash
+        run: git config --global core.symlinks true
+
+      - uses: actions/checkout@v7.0.1
+        with:
+          submodules: recursive
+
+      # The packages of the `windows` job.
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-gtk4
+            mingw-w64-ucrt-x86_64-vulkan-loader
+            mingw-w64-ucrt-x86_64-gtksourceview5
+            mingw-w64-ucrt-x86_64-sqlite3
+            mingw-w64-ucrt-x86_64-libsoup3
+            mingw-w64-ucrt-x86_64-libxml2
+            mingw-w64-ucrt-x86_64-gstreamer
+            mingw-w64-ucrt-x86_64-gst-plugins-base
+            mingw-w64-ucrt-x86_64-gst-plugins-good
+            mingw-w64-ucrt-x86_64-gst-plugins-bad
+            mingw-w64-ucrt-x86_64-gst-libav
+            mingw-w64-ucrt-x86_64-gst-plugins-rs
+            mingw-w64-ucrt-x86_64-poppler
+            mingw-w64-ucrt-x86_64-libvterm
+            mingw-w64-ucrt-x86_64-tzdata
+            mingw-w64-ucrt-x86_64-python
+
+      # **Both of these are a skip and not a failure in the suite**, so a run
+      # without them would be green and have proved nothing. Git for Windows is
+      # the git an IDE user has; MSYS2's answers paths as `/d/...`.
+      - name: What the suite would skip without
+        run: |
+          for form in tests/ide/*.form; do
+              if [[ $(head -c 1 "$form") != "{" ]]; then
+                  echo "::error::$form is not the IDE's form: symlinks were checked out as text"
+                  exit 1
+              fi
+          done
+          export PATH="$PATH:/c/Program Files/Git/cmd"
+          command -v git && git --version
+
+      - name: Build
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
+          cmake --build build -j"$(nproc)"
+
+      - name: The IDE suite
+        env:
+          BINTANA: ./build/bintana.exe
+          TIMEOUT: 2400
+          BTA_TEST_SLOW: 2
+          BTA_TEST_TRACE: 1
+        run: |
+          export PATH="$PATH:/c/Program Files/Git/cmd"
+          ./tests/run.sh ide
+
   # Packaging is its own job: the core Windows job above runs the same
   # build/API/check gates as Linux and macOS on every commit, in parallel; this
   # one builds the zip and the installer only for main pushes, tags and manual
@@ -1122,7 +1204,7 @@ jobs:
   # gated job.
   windows-package:
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')))
-    needs: [spell, test, sanitizer, pin, windows]
+    needs: [spell, test, sanitizer, pin, windows, windows-ide]
     runs-on: windows-latest
 
     defaults:

@@ -669,29 +669,19 @@ save will edit `examples/hello` for real.
   either separator, the terminal's `COMSPEC` and prompt, the debugger matching
   a file component by component, and the branch's upstream read from porcelain
   v2 (`@{u}` does not survive the MSYS layer).
-  CI runs it by hand since 2026-12-31 (`.github/workflows/windows-ide.yml`), with
-  Git for Windows on `PATH`: a gate in `ci.yml` once it is green. The whole suite
-  passed there on 2027-01-01, and two runs of the five so far had ended in `welcome`
-  with `0xC0000005`, the same commit passing and crashing. Not reproduced under
-  Wine 11.20 with the 0.5.0 package (the same GTK 4.24.2): some forty runs, three
-  renderers, two cores, heap checking.
-- **A Windows crash is read with GLib's own hook.** `G_DEBUGGER` holds a command GLib
-  runs from its exception handler, `%p` the process and `%e` an event to signal, 259
-  characters at most; the program runs at full speed until it faults, where gdb from
-  the start is slow enough to hide a race. Wine runs the package and MSYS2's gdb both,
-  so the hook can be tried on Linux: attach, `set $pc=0`, `detach`. **Any gdb command
-  that fails ends the script**, gdb lets go and the fault calls it again for ever, so
-  `tests/win-crash.gdb` asks everything through `thread apply -s`.
-  **GitHub keeps 4 KB of an annotation and ten of a step**: the first report was one,
-  and the other threads were cut from it, so `tests/win-crash.sh` splits it.
-- **The crash in `welcome`, as far as it is known (2027-01-01).** The report of the
-  third one: `gtk_css_style_snapshot_outline`, called at the end of
-  `gtk_widget_create_render_node`, reads the outline of a style that is no longer
-  one. By the shape of the stack the widget is the page showing in the IDE's
-  `Pages`. No thread was loading an icon then, though GTK starts some eighteen such
-  loads as the window opens. Under Wine no style changed between the two ends of a
-  widget's drawing, in 846 of them. MSYS2 has no symbols for GTK: an address less
-  the library's base, plus `ImageBase`, is found in `objdump -d` of the same build.
+  CI runs it since 2026-12-31, with Git for Windows on `PATH`, and it is a gate
+  since 2027-01-02 (`windows-ide` in `ci.yml`).
+- **A crash in `welcome` on Windows' runners, not explained (2027-01-01).** Three
+  runs of six ended there with `0xC0000005`, the same commit passing and crashing:
+  `gtk_css_style_snapshot_outline`, called at the end of
+  `gtk_widget_create_render_node`, read a style that was no longer one. The eighteen
+  after them passed, seven with the very packages of a run that crashed, and eleven
+  passes with page heap touched no freed memory; Wine never showed it. Nothing of
+  ours changed between the two, so the runners are what is left. **The tools are on
+  the branch `windows-page-heap`**, which runs when it is pushed: page heap, a
+  library that says who had freed a block, and gdb from GLib's own hook
+  (`G_DEBUGGER`, 259 characters at most). A failure there alone is run again with
+  *Re-run failed jobs*.
 - **Windows editors write UTF-8 BOM and UTF-16, and the loader has to meet
   them.** PowerShell 5.1's `Set-Content -Encoding UTF8`/`Out-File`, Notepad's
   older *Unicode* and Visual Studio all write a BOM; a `project.btp` or `.form` saved that way

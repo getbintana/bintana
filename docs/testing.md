@@ -157,14 +157,11 @@ in CI: `.github/workflows/ci.yml` installs the dependencies plus `xvfb` and runs
 checker is a console project, so that step is also the answer to how an
 application's CI uses it.
 
-**`tests/ide` on Windows is a workflow of its own, started by hand**
-(`.github/workflows/windows-ide.yml`): the `windows` job of `ci.yml` runs `smoke`
-and `widgets` only. It stops when the project's `.form` symlinks came out as text or
-there is no `git`, since the suite skips both without a red line, and
-`BTA_TEST_TRACE=1` prints each phase as it starts, so a hang says where. A crash
-says where too: `G_DEBUGGER` has GLib call gdb when a program faults, and
-`tests/win-crash.gdb` writes its stacks, which `tests/win-crash.sh` publishes as
-annotations of the run.
+**`tests/ide` on Windows is a job of its own**, `windows-ide` in `ci.yml`, on
+pushes to `main`, tags and manual runs; the `windows` job runs `smoke` and
+`widgets`. It stops when the project's `.form` symlinks came out as text or there
+is no `git`, since the suite skips both without a red line, and `BTA_TEST_TRACE=1`
+prints each phase as it starts, so a hang or a crash says where.
 
 `liblanguage` is optional at build time, so the jobs that build the runtime keep
 its no-library branch. A **`spell`** job builds PCRE2 10.50 and the pinned
