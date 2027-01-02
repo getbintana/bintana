@@ -1,7 +1,7 @@
 # **This branch is an experiment and is not merged**: one pass of the IDE's suite
 # up to `welcome`, where it crashes some of the time, with Windows' page heap on.
 # Memory that was freed is then not there to be read, so the fault comes at once,
-# and cdb's `!heap -p -a` says who freed it. On `main` this file is the whole suite.
+# and cdb's `!ext.heap -p -a` says who freed it. On `main` this file is the whole suite.
 name: IDE on Windows
 
 on:
@@ -123,7 +123,8 @@ jobs:
                   exit 0
               fi
               taskkill //F //IM cdb.exe //IM heap-probe.exe || true
-              [[ ! -s build/probe.txt ]] || ./tests/win-crash.sh build/probe.txt > build/said.txt || true
+              sed -n '/^-- the fault --/,$p' build/probe.txt | grep -vE '^0:[0-9]+> ' > build/short.txt || true
+              ./tests/win-crash.sh build/short.txt > build/said.txt || true
               grep '^::error' build/said.txt | head -4 || true
           done
           echo "::error::cdb did not say who freed a block known to be freed"
@@ -162,7 +163,10 @@ jobs:
         run: |
           report=build/crash.txt
           if [[ -s $report ]]; then
-              tr -d '\r`' < "$report" > build/plain.txt
+              # What cdb says as it starts is long, and an annotation is not.
+              tr -d '\r`' < "$report" | sed -n '/^-- the fault --/,$p' | grep -vE '^0:[0-9]+> ' > build/plain.txt || true
+              [[ -s build/plain.txt ]] || tr -d '\r`' < "$report" > build/plain.txt
+              cat "$report"
               read -r low high < <(awk '$3 == "bintana_gui" { print $1, $2; exit }' build/plain.txt) || true
               if [[ -n ${low:-} ]]; then
                   image=$(objdump -p build/bintana-gui.exe | awk '/^ImageBase/ { print $2 }')

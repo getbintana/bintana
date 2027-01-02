@@ -1,5 +1,6 @@
 .sympath srv*C:\sym*https://msdl.microsoft.com/download/symbols
 .reload /f ntdll.dll
+.reload /f verifier.dll
 .echo -- the fault --
 .lastevent
 .exr -1
@@ -7,21 +8,36 @@ r
 u @rip L4
 kn 40
 .echo -- whose memory: rdi, and then the other registers --
-!heap -p -a @rdi
-!heap -p -a @rsi
-!heap -p -a @rax
-!heap -p -a @rcx
-!heap -p -a @rdx
-!heap -p -a @rbx
-!heap -p -a @rbp
-!heap -p -a @r8
-!heap -p -a @r9
-!heap -p -a @r10
-!heap -p -a @r11
-!heap -p -a @r12
-!heap -p -a @r13
-!heap -p -a @r14
-!heap -p -a @r15
+.echo rdi
+!ext.heap -p -a @rdi
+.echo rsi
+!ext.heap -p -a @rsi
+.echo rax
+!ext.heap -p -a @rax
+.echo rcx
+!ext.heap -p -a @rcx
+.echo rdx
+!ext.heap -p -a @rdx
+.echo rbx
+!ext.heap -p -a @rbx
+.echo rbp
+!ext.heap -p -a @rbp
+.echo r8
+!ext.heap -p -a @r8
+.echo r9
+!ext.heap -p -a @r9
+.echo r10
+!ext.heap -p -a @r10
+.echo r11
+!ext.heap -p -a @r11
+.echo r12
+!ext.heap -p -a @r12
+.echo r13
+!ext.heap -p -a @r13
+.echo r14
+!ext.heap -p -a @r14
+.echo r15
+!ext.heap -p -a @r15
 .echo -- where the libraries are --
 lm m bintana*
 lm m heap_probe*
